@@ -11,6 +11,7 @@ import com.intellij.platform.settings.v2.SettingsValue.StringValue
 import com.intellij.psi.PsiFile
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.jetbrains.annotations.ApiStatus.Experimental
+import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.ApiStatus.NonExtendable
 
 /**
@@ -133,15 +134,21 @@ interface SettingsContext {
  * narrowest kind, so a [SettingsContextKindRange] compares them by their order.
  */
 @Experimental
-enum class SettingsContextKind {
+enum class SettingsContextKind(
+  /**
+   * Holds whether a context of this kind is ready only after the first reload of its own scope (ADR 00RW6Y). The
+   * application and a project load on their own. A file loads only as a part of its project.
+   */
+  @get:Internal val awaitsFirstReload: Boolean,
+) {
   /** The application context, the widest node. */
-  APPLICATION,
+  APPLICATION(awaitsFirstReload = true),
 
   /** A project context. */
-  PROJECT,
+  PROJECT(awaitsFirstReload = true),
 
   /** The context of a VFS node, which is a file or a directory. */
-  FILE,
+  FILE(awaitsFirstReload = false),
 }
 
 /**
