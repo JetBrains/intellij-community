@@ -8,6 +8,8 @@ import com.intellij.openapi.roots.ui.configuration.SdkLookupProvider.SdkInfo
 import com.intellij.openapi.roots.ui.configuration.SdkLookupProviderImpl
 import com.intellij.testFramework.common.timeoutRunBlocking
 
+@Deprecated("Use externalSystemJdkNonblockingFixture(jdkFixture, resolveJdkInfo) with JUnit 6")
+@Suppress("DEPRECATION")
 abstract class ExternalSystemJdkNonblockingUtilTestCase : ExternalSystemJdkUtilTestCase() {
 
   lateinit var sdkLookupProvider: SdkLookupProvider

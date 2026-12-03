@@ -3,9 +3,9 @@ package org.jetbrains.plugins.gradle.importing
 
 import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.JAVA_HOME
-import com.intellij.openapi.roots.ui.configuration.SdkTestCase.Companion.assertNewlyRegisteredSdks
-import com.intellij.openapi.roots.ui.configuration.SdkTestCase.Companion.assertUnexpectedSdksRegistration
-import com.intellij.openapi.roots.ui.configuration.SdkTestCase.Companion.withRegisteredSdks
+import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.assertNewlyRegisteredSdks
+import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.assertUnexpectedSdksRegistration
+import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.withRegisteredSdks
 import com.intellij.testFramework.roots.ui.configuration.TestSdkGenerator
 import kotlinx.coroutines.runBlocking
 import org.junit.Ignore

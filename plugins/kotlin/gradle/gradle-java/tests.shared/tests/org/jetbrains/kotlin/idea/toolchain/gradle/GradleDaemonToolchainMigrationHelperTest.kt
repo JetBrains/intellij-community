@@ -5,7 +5,7 @@ import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.idea.IJIgnore
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.JAVA_HOME
-import com.intellij.openapi.roots.ui.configuration.SdkTestCase.Companion.withRegisteredSdks
+import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.withRegisteredSdks
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.jps.model.java.JdkVersionDetector
 import org.jetbrains.kotlin.idea.gradleCodeInsightCommon.getTopLevelBuildScriptSettingsPsiFile

@@ -16,6 +16,8 @@ import com.intellij.openapi.roots.ui.configuration.SdkLookupProvider
 import com.intellij.openapi.roots.ui.configuration.SdkLookupProviderImpl
 import com.intellij.testFramework.replaceService
 
+@Deprecated("Use externalSystemJdkComboBoxFixture(projectFixture, setSelectedJdkReference, getSelectedJdkReference, resolveJdkReference) with JUnit 6")
+@Suppress("DEPRECATION")
 abstract class ExternalSystemJdkComboBoxUtilTestCase : SdkComboBoxTestCase() {
 
   val environment get() = Environment.getInstance() as TestEnvironment

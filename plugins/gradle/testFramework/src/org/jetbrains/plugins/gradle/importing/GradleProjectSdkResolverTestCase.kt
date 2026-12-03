@@ -11,7 +11,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.externalSystem.importing.ImportSpecBuilder
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkProvider
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil
-import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtilTestCase.TestJdkProvider
+import com.intellij.openapi.externalSystem.service.execution.ExternalSystemTestJdkProvider
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
 import com.intellij.openapi.externalSystem.util.environment.Environment
 import com.intellij.openapi.externalSystem.util.environment.TestEnvironment
@@ -20,8 +20,8 @@ import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.projectRoots.SdkType
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ProjectRootManager
-import com.intellij.openapi.roots.ui.configuration.SdkTestCase
-import com.intellij.openapi.roots.ui.configuration.SdkTestCase.Companion.assertSdk
+import com.intellij.openapi.roots.ui.configuration.SdkTestUtil
+import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.assertSdk
 import com.intellij.platform.externalSystem.testFramework.ExternalSystemTestObservation.awaitProjectActivity
 import com.intellij.platform.externalSystem.testFramework.service.execution.ExternalSystemTestUnknownSdkResolver
 import com.intellij.testFramework.VfsTestUtil
@@ -44,7 +44,7 @@ abstract class GradleProjectSdkResolverTestCase : GradleImportingTestCase() {
 
     val application = ApplicationManager.getApplication()
     application.replaceService(Environment::class.java, TestEnvironment(), testRootDisposable)
-    application.replaceService(ExternalSystemJdkProvider::class.java, TestJdkProvider(), testRootDisposable)
+    application.replaceService(ExternalSystemJdkProvider::class.java, ExternalSystemTestJdkProvider(), testRootDisposable)
 
     setRegistryPropertyForTest("unknown.sdk.auto", "false")
     setRegistryPropertyForTest("use.jdk.vendor.in.suggested.jdk.name", "false") //we have inconsistency between SDK names in JDK
@@ -115,7 +115,7 @@ abstract class GradleProjectSdkResolverTestCase : GradleImportingTestCase() {
   }
 
   protected inline fun withProjectSdk(sdk: Sdk, action: () -> Unit) {
-    SdkTestCase.withProjectSdk(myProject, sdk, action)
+    SdkTestUtil.withProjectSdk(myProject, sdk, action)
   }
 
   fun createGradleSubProject() {

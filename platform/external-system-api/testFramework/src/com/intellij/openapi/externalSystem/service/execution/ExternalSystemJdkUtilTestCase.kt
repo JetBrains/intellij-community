@@ -16,6 +16,8 @@ import com.intellij.testFramework.roots.ui.configuration.TestSdkGenerator
 import com.intellij.testFramework.roots.ui.configuration.TestSdkType
 import com.intellij.testFramework.roots.ui.configuration.TestUnknownSdkResolver
 
+@Deprecated("Use externalSystemJdkFixture(projectFixture) with JUnit 6")
+@Suppress("DEPRECATION")
 abstract class ExternalSystemJdkUtilTestCase : SdkTestCase() {
 
   val environment get() = Environment.getInstance() as TestEnvironment

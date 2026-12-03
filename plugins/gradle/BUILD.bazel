@@ -192,6 +192,7 @@ jvm_library(
         "//platform/lang-core",
         "//platform/projectModel-api:projectModel",
         "//platform/testFramework",
+        "//platform/testFramework/junit5",
         "//platform/external-system-api/testFramework",
         "//java/testFramework",
         "//plugins/gradle/tooling-extension-impl:toolingExtension-tests_test_lib",

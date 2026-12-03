@@ -16,6 +16,8 @@ import com.intellij.testFramework.roots.ui.configuration.TestSdkGenerator
 import com.intellij.testFramework.roots.ui.configuration.TestSdkType
 import java.util.function.Predicate
 
+@Deprecated("Use SdkComboBoxTestUtil and SdkTestUtil with a JUnit 6 projectFixture(openAfterCreation = true) and a @TestDisposable disposable")
+@Suppress("DEPRECATION")
 abstract class SdkComboBoxTestCase : SdkTestCase() {
 
   fun createJdkComboBox(): SdkComboBox {

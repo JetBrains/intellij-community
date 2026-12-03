@@ -4,218 +4,230 @@ package org.jetbrains.plugins.gradle.util
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.JAVA_HOME
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.USE_JAVA_HOME
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.USE_PROJECT_JDK
+import com.intellij.openapi.externalSystem.service.execution.externalSystemJdkFixture
+import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.assertUnexpectedSdksRegistration
+import com.intellij.openapi.roots.ui.configuration.SdkTestUtil.withRegisteredSdks
 import com.intellij.platform.externalSystem.testFramework.service.execution.ExternalSystemTestUnknownSdkResolver
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.roots.ui.configuration.TestSdkGenerator
 import com.intellij.testFramework.roots.ui.configuration.TestUnknownSdkResolver
 import org.jetbrains.plugins.gradle.util.GradleConstants.GRADLE_USER_HOME_ENV_KEY
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.jetbrains.plugins.gradle.util.GradleJdkResolutionFixture.Companion.withGradleLocalProperties
+import org.jetbrains.plugins.gradle.util.GradleJdkResolutionFixture.Companion.withGradleProperties
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-class GradleJdkResolutionTest : GradleJdkResolutionTestCase() {
+@TestApplication
+class GradleJdkResolutionTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val jdkFixture = externalSystemJdkFixture(projectFixture)
+  private val jdk by jdkFixture
+  private val gradle by gradleJdkResolutionFixture(jdkFixture)
 
   @Test
   fun `test simple gradle jvm resolution`() {
-    withGradleProperties(externalProjectPath, java = latestSdk) {
-      assertGradleJvmSuggestion(expected = USE_GRADLE_JAVA_HOME)
+    withGradleProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+      gradle.assertGradleJvmSuggestion(expected = USE_GRADLE_JAVA_HOME)
     }
-    withGradleLocalProperties(externalProjectPath, java = latestSdk) {
-      assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+    withGradleLocalProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+      gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk, expectsSdkRegistration = true)
     }
-    withRegisteredSdks(earliestSdk, latestSdk, unsupportedSdk) {
+    withRegisteredSdks(gradle.earliestSdk, gradle.latestSdk, gradle.unsupportedSdk) {
       assertUnexpectedSdksRegistration {
-        withGradleLinkedProject(java = earliestSdk) {
-          assertGradleJvmSuggestion(expected = earliestSdk)
+        gradle.withGradleLinkedProject(java = gradle.earliestSdk) {
+          gradle.assertGradleJvmSuggestion(expected = gradle.earliestSdk)
         }
       }
     }
-    withRegisteredSdks(latestSdk) {
-      withProjectSdk(latestSdk) {
-        assertGradleJvmSuggestion(expected = USE_PROJECT_JDK)
+    withRegisteredSdks(gradle.latestSdk) {
+      jdk.withProjectSdk(gradle.latestSdk) {
+        gradle.assertGradleJvmSuggestion(expected = USE_PROJECT_JDK)
       }
     }
-    environment.withVariables(JAVA_HOME to latestSdk.homePath) {
-      assertGradleJvmSuggestion(expected = USE_JAVA_HOME)
+    jdk.environment.withVariables(JAVA_HOME to gradle.latestSdk.homePath) {
+      gradle.assertGradleJvmSuggestion(expected = USE_JAVA_HOME)
     }
-    withRegisteredSdks(earliestSdk, latestSdk, unsupportedSdk) {
+    withRegisteredSdks(gradle.earliestSdk, gradle.latestSdk, gradle.unsupportedSdk) {
       assertUnexpectedSdksRegistration {
-        assertGradleJvmSuggestion(expected = latestSdk)
+        gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk)
       }
     }
-    assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+    gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk, expectsSdkRegistration = true)
   }
 
   @Test
   fun `test gradle jvm resolution (heuristic suggestion)`() {
     ExternalSystemTestUnknownSdkResolver.unknownSdkFixMode = TestUnknownSdkResolver.TestUnknownSdkFixMode.TEST_LOCAL_FIX
-    assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+    gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk, expectsSdkRegistration = true)
     ExternalSystemTestUnknownSdkResolver.unknownSdkFixMode = TestUnknownSdkResolver.TestUnknownSdkFixMode.TEST_DOWNLOADABLE_FIX
-    assertGradleJvmSuggestion(expected = { TestSdkGenerator.getCurrentSdk() }, expectsSdkRegistration = true)
+    gradle.assertGradleJvmSuggestion(expected = { TestSdkGenerator.getCurrentSdk() }, expectsSdkRegistration = true)
   }
 
   @Test
   fun `test gradle jvm resolution (linked project)`() {
-    withRegisteredSdks(earliestSdk, latestSdk, unsupportedSdk) {
-      withGradleLinkedProject(java = earliestSdk) {
-        assertGradleJvmSuggestion(expected = earliestSdk)
+    withRegisteredSdks(gradle.earliestSdk, gradle.latestSdk, gradle.unsupportedSdk) {
+      gradle.withGradleLinkedProject(java = gradle.earliestSdk) {
+        gradle.assertGradleJvmSuggestion(expected = gradle.earliestSdk)
       }
-      withGradleLinkedProject(java = latestSdk) {
-        assertGradleJvmSuggestion(expected = latestSdk)
+      gradle.withGradleLinkedProject(java = gradle.latestSdk) {
+        gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk)
       }
-      withGradleLinkedProject(java = unsupportedSdk) {
-        assertGradleJvmSuggestion(expected = unsupportedSdk)
+      gradle.withGradleLinkedProject(java = gradle.unsupportedSdk) {
+        gradle.assertGradleJvmSuggestion(expected = gradle.unsupportedSdk)
       }
     }
   }
 
   @Test
   fun `test gradle jvm resolution (project sdk)`() {
-    withRegisteredSdks(earliestSdk) {
-      withProjectSdk(earliestSdk) {
-        assertGradleJvmSuggestion(expected = USE_PROJECT_JDK)
+    withRegisteredSdks(gradle.earliestSdk) {
+      jdk.withProjectSdk(gradle.earliestSdk) {
+        gradle.assertGradleJvmSuggestion(expected = USE_PROJECT_JDK)
       }
     }
-    withRegisteredSdks(latestSdk) {
-      withProjectSdk(latestSdk) {
-        assertGradleJvmSuggestion(expected = USE_PROJECT_JDK)
+    withRegisteredSdks(gradle.latestSdk) {
+      jdk.withProjectSdk(gradle.latestSdk) {
+        gradle.assertGradleJvmSuggestion(expected = USE_PROJECT_JDK)
       }
     }
-    withRegisteredSdks(unsupportedSdk) {
-      withProjectSdk(unsupportedSdk) {
-        assertGradleJvmSuggestion(expected = USE_PROJECT_JDK)
+    withRegisteredSdks(gradle.unsupportedSdk) {
+      jdk.withProjectSdk(gradle.unsupportedSdk) {
+        gradle.assertGradleJvmSuggestion(expected = USE_PROJECT_JDK)
       }
     }
   }
 
   @Test
   fun `test gradle jvm resolution (java home)`() {
-    environment.variables(JAVA_HOME to earliestSdk.homePath)
-    assertGradleJvmSuggestion(expected = USE_JAVA_HOME)
-    environment.variables(JAVA_HOME to latestSdk.homePath)
-    assertGradleJvmSuggestion(expected = USE_JAVA_HOME)
-    environment.variables(JAVA_HOME to unsupportedSdk.homePath)
-    assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+    jdk.environment.variables(JAVA_HOME to gradle.earliestSdk.homePath)
+    gradle.assertGradleJvmSuggestion(expected = USE_JAVA_HOME)
+    jdk.environment.variables(JAVA_HOME to gradle.latestSdk.homePath)
+    gradle.assertGradleJvmSuggestion(expected = USE_JAVA_HOME)
+    jdk.environment.variables(JAVA_HOME to gradle.unsupportedSdk.homePath)
+    gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk, expectsSdkRegistration = true)
   }
 
   @Test
   fun `test gradle jvm resolution (gradle properties)`() {
-    withGradleProperties(externalProjectPath, java = earliestSdk) {
-      assertGradleJvmSuggestion(expected = USE_GRADLE_JAVA_HOME)
+    withGradleProperties(gradle.externalProjectPath, java = gradle.earliestSdk) {
+      gradle.assertGradleJvmSuggestion(expected = USE_GRADLE_JAVA_HOME)
     }
-    withGradleProperties(externalProjectPath, java = latestSdk) {
-      assertGradleJvmSuggestion(expected = USE_GRADLE_JAVA_HOME)
+    withGradleProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+      gradle.assertGradleJvmSuggestion(expected = USE_GRADLE_JAVA_HOME)
     }
-    withGradleProperties(externalProjectPath, java = unsupportedSdk) {
-      assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+    withGradleProperties(gradle.externalProjectPath, java = gradle.unsupportedSdk) {
+      gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk, expectsSdkRegistration = true)
     }
   }
 
   @Test
   fun `test gradle jvm resolution (gradle local properties)`() {
-    withGradleLocalProperties(externalProjectPath, java = earliestSdk) {
-      assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+    withGradleLocalProperties(gradle.externalProjectPath, java = gradle.earliestSdk) {
+      gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk, expectsSdkRegistration = true)
     }
-    withGradleLocalProperties(externalProjectPath, java = latestSdk) {
-      assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+    withGradleLocalProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+      gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk, expectsSdkRegistration = true)
     }
-    withGradleLocalProperties(externalProjectPath, java = unsupportedSdk) {
-      assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+    withGradleLocalProperties(gradle.externalProjectPath, java = gradle.unsupportedSdk) {
+      gradle.assertGradleJvmSuggestion(expected = gradle.latestSdk, expectsSdkRegistration = true)
     }
   }
 
   @Test
   fun `test gradle local properties resolution (project properties)`() {
-    assertGradleLocalProperties(java = null)
-    withGradleLocalProperties(externalProjectPath, java = earliestSdk) {
-      assertGradleLocalProperties(java = earliestSdk)
+    gradle.assertGradleLocalProperties(java = null)
+    withGradleLocalProperties(gradle.externalProjectPath, java = gradle.earliestSdk) {
+      gradle.assertGradleLocalProperties(java = gradle.earliestSdk)
     }
-    withGradleLocalProperties(externalProjectPath, java = latestSdk) {
-      assertGradleLocalProperties(java = latestSdk)
+    withGradleLocalProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+      gradle.assertGradleLocalProperties(java = gradle.latestSdk)
     }
-    withGradleLocalProperties(externalProjectPath, java = null) {
-      assertGradleLocalProperties(java = null)
+    withGradleLocalProperties(gradle.externalProjectPath, java = null) {
+      gradle.assertGradleLocalProperties(java = null)
     }
   }
 
   @Test
   fun `test gradle properties resolution (project properties)`() {
-    assertGradleProperties(java = null)
-    withGradleProperties(externalProjectPath, java = earliestSdk) {
-      assertGradleProperties(java = earliestSdk)
+    gradle.assertGradleProperties(java = null)
+    withGradleProperties(gradle.externalProjectPath, java = gradle.earliestSdk) {
+      gradle.assertGradleProperties(java = gradle.earliestSdk)
     }
-    withGradleProperties(externalProjectPath, java = latestSdk) {
-      assertGradleProperties(java = latestSdk)
+    withGradleProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+      gradle.assertGradleProperties(java = gradle.latestSdk)
     }
-    withGradleProperties(externalProjectPath, java = null) {
-      assertGradleProperties(java = null)
+    withGradleProperties(gradle.externalProjectPath, java = null) {
+      gradle.assertGradleProperties(java = null)
     }
   }
 
   @Test
   fun `test gradle properties resolution (user_home properties)`() {
-    withGradleProperties(userCache, java = earliestSdk) {
-      assertGradleProperties(java = earliestSdk)
-      withGradleProperties(externalProjectPath, java = latestSdk) {
-        assertGradleProperties(java = earliestSdk)
+    withGradleProperties(gradle.userCache, java = gradle.earliestSdk) {
+      gradle.assertGradleProperties(java = gradle.earliestSdk)
+      withGradleProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+        gradle.assertGradleProperties(java = gradle.earliestSdk)
       }
     }
-    withGradleProperties(userCache, java = latestSdk) {
-      assertGradleProperties(java = latestSdk)
-      withGradleProperties(externalProjectPath, java = null) {
-        assertGradleProperties(java = latestSdk)
+    withGradleProperties(gradle.userCache, java = gradle.latestSdk) {
+      gradle.assertGradleProperties(java = gradle.latestSdk)
+      withGradleProperties(gradle.externalProjectPath, java = null) {
+        gradle.assertGradleProperties(java = gradle.latestSdk)
       }
     }
-    withGradleProperties(userCache, java = null) {
-      assertGradleProperties(java = null)
-      withGradleProperties(externalProjectPath, java = latestSdk) {
-        assertGradleProperties(java = latestSdk)
+    withGradleProperties(gradle.userCache, java = null) {
+      gradle.assertGradleProperties(java = null)
+      withGradleProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+        gradle.assertGradleProperties(java = gradle.latestSdk)
       }
     }
   }
 
   @Test
   fun `test gradle properties resolution (GRADLE_USER_HOME properties)`() {
-    environment.variables(GRADLE_USER_HOME_ENV_KEY to gradleUserHome)
-    withGradleProperties(gradleUserHome, java = earliestSdk) {
-      assertGradleProperties(java = earliestSdk)
-      withGradleProperties(externalProjectPath, java = latestSdk) {
-        assertGradleProperties(java = earliestSdk)
+    jdk.environment.variables(GRADLE_USER_HOME_ENV_KEY to gradle.gradleUserHome)
+    withGradleProperties(gradle.gradleUserHome, java = gradle.earliestSdk) {
+      gradle.assertGradleProperties(java = gradle.earliestSdk)
+      withGradleProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+        gradle.assertGradleProperties(java = gradle.earliestSdk)
       }
     }
-    withGradleProperties(gradleUserHome, java = latestSdk) {
-      assertGradleProperties(java = latestSdk)
-      withGradleProperties(externalProjectPath, java = null) {
-        assertGradleProperties(java = latestSdk)
+    withGradleProperties(gradle.gradleUserHome, java = gradle.latestSdk) {
+      gradle.assertGradleProperties(java = gradle.latestSdk)
+      withGradleProperties(gradle.externalProjectPath, java = null) {
+        gradle.assertGradleProperties(java = gradle.latestSdk)
       }
     }
-    withGradleProperties(gradleUserHome, java = null) {
-      assertGradleProperties(java = null)
-      withGradleProperties(externalProjectPath, java = latestSdk) {
-        assertGradleProperties(java = latestSdk)
+    withGradleProperties(gradle.gradleUserHome, java = null) {
+      gradle.assertGradleProperties(java = null)
+      withGradleProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+        gradle.assertGradleProperties(java = gradle.latestSdk)
       }
     }
   }
 
   @Test
   fun `test gradle properties resolution (Idea gradle user home properties)`() {
-    withServiceGradleUserHome {
-      withGradleProperties(gradleUserHome, java = earliestSdk) {
-        assertGradleProperties(java = earliestSdk)
-        withGradleProperties(externalProjectPath, java = latestSdk) {
-          assertGradleProperties(java = earliestSdk)
+    gradle.withServiceGradleUserHome {
+      withGradleProperties(gradle.gradleUserHome, java = gradle.earliestSdk) {
+        gradle.assertGradleProperties(java = gradle.earliestSdk)
+        withGradleProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+          gradle.assertGradleProperties(java = gradle.earliestSdk)
         }
       }
-      withGradleProperties(gradleUserHome, java = latestSdk) {
-        assertGradleProperties(java = latestSdk)
-        withGradleProperties(externalProjectPath, java = null) {
-          assertGradleProperties(java = latestSdk)
+      withGradleProperties(gradle.gradleUserHome, java = gradle.latestSdk) {
+        gradle.assertGradleProperties(java = gradle.latestSdk)
+        withGradleProperties(gradle.externalProjectPath, java = null) {
+          gradle.assertGradleProperties(java = gradle.latestSdk)
         }
       }
-      withGradleProperties(gradleUserHome, java = null) {
-        assertGradleProperties(java = null)
-        withGradleProperties(externalProjectPath, java = latestSdk) {
-          assertGradleProperties(java = latestSdk)
+      withGradleProperties(gradle.gradleUserHome, java = null) {
+        gradle.assertGradleProperties(java = null)
+        withGradleProperties(gradle.externalProjectPath, java = gradle.latestSdk) {
+          gradle.assertGradleProperties(java = gradle.latestSdk)
         }
       }
     }
@@ -223,15 +235,15 @@ class GradleJdkResolutionTest : GradleJdkResolutionTestCase() {
 
   @Test
   fun `test gradle properties resolution (GRADLE_USER_HOME overrides user_home)`() {
-    environment.variables(GRADLE_USER_HOME_ENV_KEY to gradleUserHome)
-    withGradleProperties(gradleUserHome, java = earliestSdk) {
-      withGradleProperties(userCache, java = latestSdk) {
-        assertGradleProperties(java = earliestSdk)
+    jdk.environment.variables(GRADLE_USER_HOME_ENV_KEY to gradle.gradleUserHome)
+    withGradleProperties(gradle.gradleUserHome, java = gradle.earliestSdk) {
+      withGradleProperties(gradle.userCache, java = gradle.latestSdk) {
+        gradle.assertGradleProperties(java = gradle.earliestSdk)
       }
     }
-    withGradleProperties(gradleUserHome, java = null) {
-      withGradleProperties(userCache, java = latestSdk) {
-        assertGradleProperties(java = null)
+    withGradleProperties(gradle.gradleUserHome, java = null) {
+      withGradleProperties(gradle.userCache, java = gradle.latestSdk) {
+        gradle.assertGradleProperties(java = null)
       }
     }
   }
