@@ -126,14 +126,21 @@ class ContainerFileChooserTabTest {
     ContainerEelRoots.descriptorOf(connection.providerId, snapshot.ref.nativeKey, connection.id)!!.rootPathString
 
   @Test
-  fun `the roots are the running containers of all connections`(): Unit = timeoutRunBlocking {
+  fun `the roots are the running and the stopped containers of all connections`(): Unit = timeoutRunBlocking {
     val tab = tab(twoConnections())
 
     val roots = tab.getRoots()
 
-    assertEquals(listOf("Api", "web"), roots.map { it.presentation.presentableName })
-    assertEquals(listOf("Podman machine", "Local Docker"), roots.map { it.presentation.comment })
-    assertEquals(listOf(rootPathOf(podmanConnection, podmanApi), rootPathOf(dockerConnection, dockerWeb)), roots.map { it.id })
+    // The running and the stopped containers go in one order, by the name.
+    assertEquals(listOf("Api", "old", "stopped-db", "web"), roots.map { it.presentation.presentableName })
+    assertEquals(listOf("Podman machine", "Stopped", "Stopped", "Local Docker"), roots.map { it.presentation.comment })
+    assertEquals(
+      listOf(
+        rootPathOf(podmanConnection, podmanApi), rootPathOf(podmanConnection, podmanStopped),
+        rootPathOf(dockerConnection, dockerStopped), rootPathOf(dockerConnection, dockerWeb),
+      ),
+      roots.map { it.id },
+    )
     assertEquals("/\$podman.ij/fedcba987654@c~podman-1", roots[0].id.replace("//podman.ij/", "/\$podman.ij/"))
     assertTrue(roots.all { it.presentation.icon === AllIcons.FileTypes.Docker })
     // No session exists, so each root is virtual. The fakes prove that no inspect and no exec ran, and the starter that no deployment ran.
@@ -143,7 +150,7 @@ class ContainerFileChooserTabTest {
     assertEquals(roots, tab.getRoots())
 
     assertEquals(ContainerRootInfo(podmanConnection.id, "Podman machine", "alpine:latest", null), tab.rootInfoOf(roots[0].id))
-    assertEquals(ContainerRootInfo(dockerConnection.id, "Local Docker", "alpine:latest", null), tab.rootInfoOf(roots[1].id))
+    assertEquals(ContainerRootInfo(dockerConnection.id, "Local Docker", "alpine:latest", null), tab.rootInfoOf(roots[3].id))
     assertNull(tab.rootInfoOf(rootPathOf(dockerConnection, dockerStopped)))
   }
 
@@ -435,7 +442,8 @@ class ContainerFileChooserTabTest {
     assertEquals(addConnection, tab(noService).getNoEntriesText())
     assertEquals(addConnection, tab(noConnections).getNoEntriesText())
     assertTrue(addConnection.contains("Container Engines"), addConnection)
-    assertEquals(ContainerEngineEelBundle.message("file.chooser.no.running.containers"), tab(withConnections).getNoEntriesText())
+    assertEquals("No engine connection. Add one in the Container Engines settings.", addConnection)
+    assertEquals(ContainerEngineEelBundle.message("file.chooser.no.containers"), tab(withConnections).getNoEntriesText())
     assertEquals("Containers", tab(noService).tabTitle)
   }
 
@@ -492,8 +500,8 @@ class ContainerFileChooserTabTest {
       tab.connectionStatuses(),
     )
     assertEquals("The engine did not answer in 1 seconds.", ContainerEngineEelBundle.message("container.list.timeout", "1"))
-    // Some connections answered, so the text tells that no container runs.
-    assertEquals(ContainerEngineEelBundle.message("file.chooser.no.running.containers"), tab.getNoEntriesText())
+    // Some connections answered, so the text tells that no container exists.
+    assertEquals(ContainerEngineEelBundle.message("file.chooser.no.containers"), tab.getNoEntriesText())
   }
 
   @Test
@@ -535,7 +543,7 @@ class ContainerFileChooserTabTest {
       tab.connectionStatuses().map { it.failure },
     )
     assertEquals(ContainerEngineEelBundle.message("file.chooser.engines.unavailable"), tab.getNoEntriesText())
-    assertEquals("The IDE cannot list the containers of the saved engine connections.", tab.getNoEntriesText())
+    assertEquals("The IDE cannot list the containers of the engine connections.", tab.getNoEntriesText())
   }
 
   // region The stopped containers and the start and stop operations
@@ -573,7 +581,7 @@ class ContainerFileChooserTabTest {
     FakeEnvironment(listOf(dockerConnection), FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(operations) })
 
   @Test
-  fun `the stopped containers are not roots and have the root ID of a running container`(): Unit = timeoutRunBlocking {
+  fun `the stopped containers are virtual roots with the comment Stopped and the root ID of a running container`(): Unit = timeoutRunBlocking {
     val tab = tab(twoConnections())
     assertEquals(emptyList<ContainerStoppedInfo>(), tab.stoppedContainers())
 
@@ -587,7 +595,11 @@ class ContainerFileChooserTabTest {
       tab.stoppedContainers(),
     )
     val stoppedIds = tab.stoppedContainers().map { it.rootId }
-    assertTrue(roots.none { it.id in stoppedIds }, "$roots")
+    val stoppedRoots = roots.filter { it.id in stoppedIds }
+    assertEquals(stoppedIds.toSet(), stoppedRoots.map { it.id }.toSet())
+    assertTrue(stoppedRoots.all { it.path == null && it.presentation.comment == "Stopped" }, "$stoppedRoots")
+    assertTrue(stoppedRoots.all { it.presentation.icon === AllIcons.FileTypes.Docker }, "$stoppedRoots")
+    assertEquals(ContainerEngineEelBundle.message("file.chooser.root.stopped"), stoppedRoots[0].presentation.comment)
     assertTrue(stoppedIds.all { tab.rootInfoOf(it) == null })
     assertEquals("/\$podman.ij/111111111111@c~podman-1", stoppedIds[0].replace("//podman.ij/", "/\$podman.ij/"))
   }
@@ -597,15 +609,16 @@ class ContainerFileChooserTabTest {
     val operations = StateOperations(listOf(dockerStopped))
     val tab = tab(stateEnvironment(operations))
 
-    assertEquals(emptyList<Root>(), tab.getRoots())
+    val roots = tab.getRoots()
     val stoppedId = tab.stoppedContainers().single().rootId
+    assertEquals(listOf(stoppedId), roots.map { it.id })
 
     operations.listed = listOf(dockerStopped.copy(state = ContainerState.RUNNING))
     assertEquals(listOf(stoppedId), tab.getRoots().map { it.id })
     assertEquals(emptyList<ContainerStoppedInfo>(), tab.stoppedContainers())
 
     operations.listed = listOf(dockerStopped)
-    assertEquals(emptyList<Root>(), tab.getRoots())
+    assertEquals(listOf(stoppedId), tab.getRoots().map { it.id })
     assertEquals(listOf(stoppedId), tab.stoppedContainers().map { it.rootId })
     assertEquals(listOf(ContainerConnectionStatus(dockerConnection.id, "Local Docker", 0, null, stoppedContainers = 1)), tab.connectionStatuses())
   }
@@ -735,6 +748,63 @@ class ContainerFileChooserTabTest {
     session.isRunning = false
     assertFalse(tab.hasSession(virtual.id))
     assertFalse(tab.hasSession("/home/user"))
+  }
+
+  @Test
+  fun `a container that stops stays a root, and after a new start a mount works`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerWeb))
+    val session = FakeSession()
+    val starts = AtomicInteger()
+    val tab = tab(stateEnvironment(operations), shellOpeningStarter { starts.incrementAndGet(); session.session })
+    val running = tab.getRoots().single()
+    assertEquals("Local Docker", running.presentation.comment)
+
+    // The container stops. The chooser lists again and keeps the root.
+    operations.listed = listOf(dockerWeb.copy(state = ContainerState.NOT_RUNNING))
+    val stopped = tab.getRoots().single()
+    assertEquals(running.id, stopped.id)
+    assertNull(stopped.path)
+    assertEquals("Stopped", stopped.presentation.comment)
+    assertSame(AllIcons.FileTypes.Docker, stopped.presentation.icon)
+    assertNull(tab.rootInfoOf(stopped.id))
+
+    // The container runs again. The next listing shows a running root, and a mount of the root deploys.
+    operations.listed = listOf(dockerWeb)
+    val again = tab.getRoots().single()
+    assertEquals(running, again)
+    assertEquals(Path.of(again.id), tab.mountVirtualRoot(again))
+    assertEquals(1, starts.get())
+    assertEquals(Path.of(again.id), tab.getRoots().single().path)
+  }
+
+  @Test
+  fun `a mount of a stopped root gives the failure Container not running, and a mount after a start works`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerStopped))
+    val session = FakeSession()
+    val starts = AtomicInteger()
+    val tab = tab(stateEnvironment(operations), shellOpeningStarter { starts.incrementAndGet(); session.session })
+    val stopped = tab.getRoots().single()
+    assertEquals("Stopped", stopped.presentation.comment)
+
+    assertNull(tab.mountVirtualRoot(stopped))
+
+    assertEquals(0, starts.get())
+    // The failure stays on each next listing of the stopped root and wins over the comment Stopped.
+    repeat(2) {
+      val failed = tab.getRoots().single()
+      assertNull(failed.path)
+      assertEquals("Container not running", failed.presentation.comment)
+      assertSame(AllIcons.General.Error, failed.presentation.icon)
+    }
+
+    // The user starts the container outside of the chooser. The root of the chooser still has the comment of the stop.
+    operations.listed = listOf(dockerStopped.copy(state = ContainerState.RUNNING))
+    assertEquals(Path.of(stopped.id), tab.mountVirtualRoot(stopped))
+    assertEquals(1, starts.get())
+    val real = tab.getRoots().single()
+    assertEquals(Path.of(stopped.id), real.path)
+    assertEquals("Local Docker", real.presentation.comment)
+    assertSame(AllIcons.FileTypes.Docker, real.presentation.icon)
   }
 
   // endregion

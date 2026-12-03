@@ -39,7 +39,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The extension `com.intellij.universalFileChooserContributor`: the "Containers" tab of the universal file chooser.
  *
- * The tab shows the running containers of the saved engine connections, see [ContainerFileChooserTab].
+ * The tab shows the running and the stopped containers of the saved engine connections, see [ContainerFileChooserTab].
  *
  * Known limitation: when the Docker plugin is loaded, a container can appear in the Docker tab and in this tab.
  * The two tabs give different root paths for the same container. The Docker tab uses a path of the Docker plugin,
@@ -66,7 +66,7 @@ internal class ContainerFileChooserContributor private constructor(tab: Containe
 fun createContainerFileChooserContributor(): ContainerRootsContributor = ContainerFileChooserContributor()
 
 /**
- * What the "Containers" tab knows about one root of its last [UniversalFileChooserContributor.getRoots].
+ * What the "Containers" tab knows about one running root of its last [UniversalFileChooserContributor.getRoots].
  *
  * @property connectionId the ID of the saved engine connection of the container.
  * @property connectionName the name of that connection.
@@ -82,7 +82,7 @@ data class ContainerRootInfo(
 )
 
 /**
- * A stopped container of the last [UniversalFileChooserContributor.getRoots]. The tab shows no root for it.
+ * A stopped container of the last [UniversalFileChooserContributor.getRoots]. The tab shows it as a virtual root.
  *
  * @property rootId the root ID that the container has when it runs, see [ContainerFileChooserTab].
  * A start or a stop of the container keeps this ID.
@@ -122,8 +122,8 @@ data class ContainerConnectionStatus(
 @ApiStatus.Internal
 interface ContainerRootsContributor : UniversalFileChooserContributor {
   /**
-   * Returns the data of the root [rootId] of the last [getRoots], or null when the last listing did not give that root.
-   * The comment of a failed root shows only [ContainerFailure.summary].
+   * Returns the data of the running root [rootId] of the last [getRoots], or null when the last listing did not give a running root.
+   * So a stopped root gives null, see [stoppedContainers]. The comment of a failed root shows only [ContainerFailure.summary].
    */
   fun rootInfoOf(rootId: String): ContainerRootInfo?
 
@@ -134,7 +134,7 @@ interface ContainerRootsContributor : UniversalFileChooserContributor {
   fun connectionStatuses(): List<ContainerConnectionStatus>
 
   /**
-   * Returns the stopped containers of the last [getRoots], in the order of the roots. [getRoots] does not give them as roots.
+   * Returns the stopped containers of the last [getRoots], in the order of the roots. [getRoots] also gives them as virtual roots.
    * The list is empty before the first [getRoots]. The function does no I/O.
    */
   fun stoppedContainers(): List<ContainerStoppedInfo>
@@ -192,7 +192,7 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
 }
 
 /**
- * The roots of the "Containers" tab: one root for each running container of each saved engine connection.
+ * The roots of the "Containers" tab: one root for each container of each saved engine connection, running or stopped.
  *
  * [getRoots] lists the containers of all connections at the same time, with [com.intellij.platform.containerEngine.ContainerOperations.list].
  * Each listing has the limit [listTimeout]. A connection that fails or does not answer in time gives no roots and a log line.
@@ -200,8 +200,10 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
  * It also gives the numbers of running and stopped containers of each other connection.
  * The function does no other engine operation and deploys no IJent. It lists again on each call, so a new dialog shows new roots.
  *
- * A container whose machine has a running session is a real root with its root path.
+ * A running container whose machine has a running session is a real root with its root path.
  * Each other container is a virtual root, so the tab opens without a deployment of IJent.
+ * A stopped container is a virtual root with the comment "Stopped". So the chooser keeps a container that stops.
+ * When the user starts the container again, a mount of the root deploys IJent.
  * [mountVirtualRoot] and [mount] deploy IJent in the container. A deployment that lasts long shows a cancellable progress
  * with the name of the container, see [progress]. The universal file chooser shows only a wait cursor during a mount.
  * When the user cancels the progress, the deployment stops, no failure message stays, and the root stays a virtual root.
@@ -209,11 +211,11 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
  *
  * The chooser shows no error of [mountVirtualRoot] to the user. So when the deployment fails, [mountVirtualRoot] keeps the
  * [ContainerFailure]. Each next [getRoots] shows the root with an error icon and [ContainerFailure.summary] as the comment.
- * [rootInfoOf] gives the full failure. A healthy root has the connection name as the comment.
+ * [rootInfoOf] gives the full failure of a running root. A healthy running root has the connection name as the comment.
  * The failure stays until the next mount attempt of the root, or until [getRoots] no longer lists the container.
  *
  * The root ID is the root path of the container, see [ContainerEelRoots.descriptorOf]. A stopped container has the same root ID.
- * So the ID stays the same when the container starts or stops. [stoppedContainers] gives the stopped containers of the last listing.
+ * So the ID stays the same when the container starts or stops. [stoppedContainers] gives the stopped roots of the last listing.
  *
  * The universal file chooser shows no status of a connection. When each saved connection failed, [getNoEntriesText] tells it.
  */
@@ -226,7 +228,7 @@ internal class ContainerFileChooserTab(
   /** The key is the root ID. The value is the last failed deployment of [mountVirtualRoot]. */
   private val mountFailures = ConcurrentHashMap<String, ContainerFailure>()
 
-  /** The key is the root ID. The value is the container of the last [getRoots]. [rootInfoOf] and the progress of [mount] read it. */
+  /** The key is the root ID. The value is the running container of the last [getRoots]. [rootInfoOf] reads it. */
   private val listedContainers = ConcurrentHashMap<String, ListedContainer>()
 
   /** The statuses of the connections in the last [getRoots]. */
@@ -246,15 +248,13 @@ internal class ContainerFileChooserTab(
       connections.map { connection -> async { listContainers(connection) } }.awaitAll()
     }
     statuses = listings.map { it.status }
-    stopped = listings.flatMap { it.stopped }.sortedWith(CONTAINER_ORDER)
-    val containers = listings.flatMap { it.running }
-    val listedIds = containers.mapTo(HashSet()) { it.rootId }
-    mountFailures.keys.retainAll(listedIds)
-    listedContainers.keys.retainAll(listedIds)
-    containers
-      .sortedWith(CONTAINER_ORDER)
-      .onEach { container -> listedContainers[container.rootId] = container }
-      .map { container -> container.toRoot(mountFailures[container.rootId]) }
+    val containers = listings.flatMap { it.containers }.sortedWith(CONTAINER_ORDER)
+    val running = containers.filter { it.isRunning }
+    stopped = containers.filterNot { it.isRunning }
+    mountFailures.keys.retainAll(containers.mapTo(HashSet()) { it.rootId })
+    listedContainers.keys.retainAll(running.mapTo(HashSet()) { it.rootId })
+    running.forEach { container -> listedContainers[container.rootId] = container }
+    containers.map { container -> container.toRoot(mountFailures[container.rootId]) }
   }
 
   override fun rootInfoOf(rootId: String): ContainerRootInfo? {
@@ -369,7 +369,7 @@ internal class ContainerFileChooserTab(
   override suspend fun mount(path: Path) {
     val descriptor = descriptorOrNull(path) ?: return
     mountFailures.remove(descriptor.rootPathString)
-    val name = listedContainers[descriptor.rootPathString]?.name ?: descriptor.containerId
+    val name = knownName(descriptor.rootPathString) ?: descriptor.containerId
     if (!progress.run(name) { sessions.connect(descriptor) }) {
       LOG.info("The user cancelled the deployment in the container root ${descriptor.rootPathString}")
     }
@@ -402,13 +402,13 @@ internal class ContainerFileChooserTab(
 
   override fun getCustomLoadingText(): @Nls String = ContainerEngineEelBundle.message("file.chooser.loading")
 
-  /** The text tells that no connection is saved, that each connection of the last [getRoots] failed, or that no container runs. */
+  /** The text tells that no connection is saved, that each connection of the last [getRoots] failed, or that no container exists. */
   override fun getNoEntriesText(): @Nls String {
     val lastStatuses = statuses
     return when {
       environment.connections().isNullOrEmpty() -> ContainerEngineEelBundle.message("file.chooser.no.connections")
       lastStatuses.isNotEmpty() && lastStatuses.all { it.failure != null } -> ContainerEngineEelBundle.message("file.chooser.engines.unavailable")
-      else -> ContainerEngineEelBundle.message("file.chooser.no.running.containers")
+      else -> ContainerEngineEelBundle.message("file.chooser.no.containers")
     }
   }
 
@@ -425,7 +425,7 @@ internal class ContainerFileChooserTab(
   }
 
   /** The containers of [connection] in one listing, or the reason of a failed listing. */
-  private class ConnectionListing(val connection: EngineConnection, containers: List<ListedContainer>, val failure: ContainerFailure?) {
+  private class ConnectionListing(val connection: EngineConnection, val containers: List<ListedContainer>, val failure: ContainerFailure?) {
     val running: List<ListedContainer> = containers.filter { it.isRunning }
 
     val stopped: List<ListedContainer> = containers.filterNot { it.isRunning }
@@ -491,12 +491,14 @@ internal class ContainerFileChooserTab(
     return ListedContainer(connection, snapshot, descriptor)
   }
 
+  /** A stopped container is always a virtual root. Its comment is "Stopped", and a [failure] replaces the comment of each root. */
   private fun ListedContainer.toRoot(failure: ContainerFailure?): Root {
     val icon: Icon = if (failure != null) AllIcons.General.Error else CONTAINER_ICON
+    val stateComment = if (isRunning) connection.name else ContainerEngineEelBundle.message("file.chooser.root.stopped")
     return Root(
       id = rootId,
-      presentation = Presentation(presentableName = name, icon = icon, comment = failure?.summary ?: connection.name),
-      path = if (sessions.isConnected(descriptor)) Path.of(rootId) else null,
+      presentation = Presentation(presentableName = name, icon = icon, comment = failure?.summary ?: stateComment),
+      path = if (isRunning && sessions.isConnected(descriptor)) Path.of(rootId) else null,
     )
   }
 
