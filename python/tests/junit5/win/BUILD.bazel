@@ -107,7 +107,7 @@ jvm_library(
         "//python/testAssertions",
         "//platform/xdebugger-testFramework:debugger-testFramework",
         "//python/python-psi-impl:psi-impl",
-        "//python:python-commonTests_test_lib",
+        "//python:python-common-testFramework",
         "//plugins/restructuredtext",
         "//python/python-restructuredtext:restructuredtext-python",
         "//libraries/stream",

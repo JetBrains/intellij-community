@@ -2054,7 +2054,7 @@ plugins/yaml/backend/tests/exploratory intellij.yaml.backend.tests.exploratory
 plugins/yaml/plugin intellij.yaml.plugin
 plugins/yaml/spellchecker intellij.yaml.spellchecker
 plugins/yaml/syntax intellij.yaml.syntax
-python intellij.pycharm.community intellij.pycharm.community.customization intellij.pycharm.community.main intellij.python.bundledPyiStubs intellij.python.commonTests intellij.python.community.impl intellij.python.community.impl.tests intellij.python.community.plugin.main intellij.python.community.plugin.modules intellij.python.community.tests intellij.python.helpers intellij.python.helpers.tests intellij.python.pydev
+python intellij.pycharm.community intellij.pycharm.community.customization intellij.pycharm.community.main intellij.python.bundledPyiStubs intellij.python.common.testFramework intellij.python.community.impl intellij.python.community.impl.tests intellij.python.community.plugin.main intellij.python.community.plugin.modules intellij.python.community.tests intellij.python.helpers intellij.python.helpers.tests intellij.python.pydev
 python/IntelliLang-python intellij.python.langInjection
 python/aliasProvider intellij.python.community.aliasProvider
 python/basic-plugin intellij.python.basic.plugin

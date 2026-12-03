@@ -229,10 +229,9 @@ jps_module(
 )
 ### auto-generated section `iml intellij.python.bundledPyiStubs` end
 
-### auto-generated section `build intellij.python.commonTests` start
+### auto-generated section `build intellij.python.common.testFramework` start
 jvm_library(
-    name = "python-commonTests_test_lib",
-    testonly = True,
+    name = "python-common-testFramework",
     srcs = glob(
         [
             "python-common-tests/**/*.kt",
@@ -241,7 +240,7 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    module_name = "intellij.python.commonTests",
+    module_name = "intellij.python.common.testFramework",
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
@@ -273,22 +272,15 @@ jvm_library(
         "//platform/testFramework/common",
     ],
 )
-### auto-generated section `build intellij.python.commonTests` end
+### auto-generated section `build intellij.python.common.testFramework` end
 
-### auto-generated section `iml intellij.python.commonTests` start
+### auto-generated section `iml intellij.python.common.testFramework` start
 jps_module(
-    name = "intellij.python.commonTests",
+    name = "intellij.python.common.testFramework",
     resources = False,
-    target = "python-commonTests_test_lib",
+    target = "python-common-testFramework",
 )
-### auto-generated section `iml intellij.python.commonTests` end
-
-### auto-generated section `test intellij.python.commonTests` start
-jps_test(
-    name = "python-commonTests_test",
-    runtime_deps = [":python-commonTests_test_lib"],
-)
-### auto-generated section `test intellij.python.commonTests` end
+### auto-generated section `iml intellij.python.common.testFramework` end
 
 ### auto-generated section `build intellij.python.community.impl` start
 create_kotlinc_options(
@@ -681,7 +673,7 @@ jvm_library(
         "//python/testAssertions",
         "//platform/xdebugger-testFramework:debugger-testFramework",
         "//python/python-psi-impl:psi-impl",
-        "//python:python-commonTests_test_lib",
+        "//python:python-common-testFramework",
         "//plugins/restructuredtext",
         "//python/python-restructuredtext:restructuredtext-python",
         "//libraries/stream",

@@ -476,7 +476,7 @@ jvm_library(
         "//plugins/gradle/completion/toml:gradle-completion-toml-tests_test_lib",
         "//plugins/groovy/groovy-uast-tests:uast-tests_test_lib",
         "//platform/remote-servers/target-integration-tests:remoteServers-targetsIntegrationTests_test_lib",
-        "//python:python-commonTests_test_lib",
+        "//python:python-common-testFramework",
         "//python/python-sdk/backend",
         "//plugins/restructuredtext",
         "//plugins/markdown/test:tests_test_lib",
