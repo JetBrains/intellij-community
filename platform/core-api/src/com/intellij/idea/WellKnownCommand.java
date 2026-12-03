@@ -79,7 +79,6 @@ public final class WellKnownCommand {
     put("dump-launch-parameters", HEADLESS);
     put("dump-shared-index", HEADLESS);
     put("buildEventsScheme", HEADLESS);
-    put("cherryPickAnalyzer", HEADLESS);
     put("full-line", HEADLESS);
 
     put("ant", HEADLESS);

@@ -96,6 +96,9 @@ internal object LibrariesRequiredForWorkspace {
       "intellij.cidr.projectModel" -> {
         listOf(cidrPsiBase, cidrUtilExecution, workspaceJpsEntities)
       }
+      "intellij.appcode.legacy" -> {
+        listOf(cidrUtilExecution, workspaceJpsEntities)
+      }
       "intellij.android.projectSystem.gradle" -> {
         listOf(androidProjectSystem, androidGradleModels, androidStudioPlatform, gradle, gradleToolingExtension)
       }
