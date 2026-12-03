@@ -649,6 +649,9 @@ public class ListPopupImpl extends WizardPopup implements ListPopup, NextStepHan
 
   public boolean handleNextStep(PopupStep nextStep, Object parentValue, InputEvent e) {
     disposeAsyncPopupWaiter();
+    if (myMouseMotionListener != null) {
+      myMouseMotionListener.cancelSubmenuTimer();
+    }
     if (nextStep == PopupStep.FINAL_CHOICE) {
       disposePopup(e);
       return true;
@@ -801,7 +804,7 @@ public class ListPopupImpl extends WizardPopup implements ListPopup, NextStepHan
           myExtendMode = calcExtendMode(index);
           if (!isMultiSelectionEnabled() || !UIUtil.isSelectionButtonDown(e) && myList.getSelectedIndices().length <= 1) {
             myList.setSelectedIndex(index);
-            if (myShowSubmenuOnHover) {
+            if (myShowSubmenuOnHover || isChildOfHoverRow()) {
               disposeChildren();
             }
             if (myExtendMode == ExtendMode.EXTEND_ON_HOVER) {
@@ -843,7 +846,18 @@ public class ListPopupImpl extends WizardPopup implements ListPopup, NextStepHan
       Object selectedValue = myListModel.getElementAt(index);
       if (selectedValue == null || !listStep.hasSubstep(selectedValue)) return ExtendMode.NO_EXTEND;
 
-      return myShowSubmenuOnHover ? ExtendMode.EXTEND_ON_HOVER : ExtendMode.NO_EXTEND;
+      return isSubmenuShownOnHover(selectedValue) ? ExtendMode.EXTEND_ON_HOVER : ExtendMode.NO_EXTEND;
+    }
+
+    /**
+     * Tells whether the child popup belongs to a row that opens its sub-step on hover.
+     * Such a child closes when the pointer selects another row.
+     */
+    private boolean isChildOfHoverRow() {
+      int index = getIndexForShowingChild();
+      if (index < 0 || index >= myListModel.getSize()) return false;
+      Object value = myListModel.getElementAt(index);
+      return value != null && isSubmenuShownOnHover(value);
     }
 
     private boolean isMovingToSubmenu(MouseEvent e) {
@@ -858,15 +872,22 @@ public class ListPopupImpl extends WizardPopup implements ListPopup, NextStepHan
       return myMouseMovementTracker.isMovingTowards(e, childBounds);
     }
 
+    /**
+     * Stops the timer of a hover that shows a sub-step later.
+     * An explicit choice of a row shows its sub-step at once, and a later timer would show it again after the user closes it.
+     */
+    void cancelSubmenuTimer() {
+      if (myShowSubmenuTimer != null) {
+        myShowSubmenuTimer.stop();
+        myShowSubmenuTimer = null;
+      }
+    }
+
     private void showSubMenu(int forIndex, boolean withTimer) {
       if (getIndexForShowingChild() == forIndex) return;
 
       disposeChildren();
-
-      if (myShowSubmenuTimer != null && myShowSubmenuTimer.isRunning()) {
-        myShowSubmenuTimer.stop();
-        myShowSubmenuTimer = null;
-      }
+      cancelSubmenuTimer();
 
       ListPopupStep<Object> listStep = getListStep();
       Object selectedValue = myListModel.getElementAt(forIndex);
@@ -1153,6 +1174,16 @@ public class ListPopupImpl extends WizardPopup implements ListPopup, NextStepHan
   @Override
   public void setShowSubmenuOnHover(boolean showSubmenuOnHover) {
     myShowSubmenuOnHover = showSubmenuOnHover;
+  }
+
+  /**
+   * Tells whether a hover of the row of {@code value} opens the sub-step of the row.
+   * By default, each row follows the setting of the popup, see {@link #setShowSubmenuOnHover}.
+   * An override lets some rows open on hover in a popup whose other rows open on a click.
+   */
+  @ApiStatus.Internal
+  protected boolean isSubmenuShownOnHover(@NotNull Object value) {
+    return myShowSubmenuOnHover;
   }
 
   @Override

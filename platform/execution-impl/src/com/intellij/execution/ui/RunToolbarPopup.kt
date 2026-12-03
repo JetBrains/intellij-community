@@ -488,6 +488,11 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
     return MyListElementRenderer()
   }
 
+  /** A project directory opens on hover. A folder, a compound configuration and the More button of a row open on a click. */
+  override fun isSubmenuShownOnHover(value: Any): Boolean {
+    return (value as? PopupFactoryImpl.ActionItem)?.getClientProperty(ROW_DIRECTORY_PROJECT) != null
+  }
+
   override fun shouldBeShowing(value: Any?): Boolean {
     @Suppress("SENSELESS_COMPARISON")
     if (serviceState == null) return true
