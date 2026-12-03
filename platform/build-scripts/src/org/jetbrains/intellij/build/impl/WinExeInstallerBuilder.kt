@@ -26,13 +26,15 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.setLastModifiedTime
 import kotlin.time.Duration.Companion.hours
 
+/**
+ * Writes the `.exe` installer with the files of [installationDirectories], in order. [productInfoJsonFile] is the
+ * `product-info.json` file that the installer holds.
+ */
 internal fun buildNsisInstaller(
-  winDistPath: Path,
+  installationDirectories: List<Path>,
   productInfoJsonFile: Path,
-  additionalDirectoryToInclude: Path,
   suffix: String,
   customizer: WindowsDistributionCustomizer,
-  runtimeDir: Path,
   context: BuildContext,
   arch: JvmArchitecture,
 ): Path? {
@@ -66,10 +68,9 @@ internal fun buildNsisInstaller(
   }
 
   val generator = NsisFileListGenerator()
-  generator.addDirectory(context.paths.distAllDir)
-  generator.addDirectory(winDistPath)
-  generator.addDirectory(additionalDirectoryToInclude)
-  generator.addDirectory(runtimeDir)
+  for (directory in installationDirectories) {
+    generator.addDirectory(directory)
+  }
   generator.generateInstallerFile(nsiConfDir.resolve("idea_win.nsh"))
   generator.generateUninstallerFile(nsiConfDir.resolve("un_idea_win.nsh"))
 

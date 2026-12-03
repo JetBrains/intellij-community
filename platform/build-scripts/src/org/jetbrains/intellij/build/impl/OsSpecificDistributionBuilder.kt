@@ -3,6 +3,7 @@ package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.FileUtilRt
+import com.intellij.openapi.util.io.NioFiles
 import com.intellij.util.io.PosixFilePermissionsUtil
 import com.intellij.util.text.nullize
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -16,16 +17,24 @@ import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.dependencies.TeamCityHelper
 import org.jetbrains.intellij.build.executeStep
+import org.jetbrains.intellij.build.impl.productInfo.productInfoJsonWithoutRuntime
 import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.io.runProcess
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
 import java.io.BufferedInputStream
+import java.nio.file.FileSystemException
 import java.nio.file.FileSystems
+import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.PathMatcher
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE
+import java.util.concurrent.TimeUnit
 import java.util.function.Predicate
 import kotlin.io.path.isDirectory
 import kotlin.io.path.name
@@ -122,6 +131,20 @@ interface OsSpecificDistributionBuilder {
 
   fun buildArtifacts(osAndArchSpecificDistPath: Path, arch: JvmArchitecture)
 
+  /**
+   * Writes the artifacts of this OS and [arch] from [home], as [buildArtifacts] does: the same files, checksums and signatures.
+   *
+   * [home] is a staged IDE home with the final content. It holds the launcher, `product-info.json` and the runtime in
+   * [HOME_RUNTIME_DIR_NAME]. On macOS, it is the content of `Contents`. The method does not call [copyFilesForOsDistribution],
+   * and it reads neither [org.jetbrains.intellij.build.BuildPaths.distAllDir] nor the bundled runtime of the build.
+   *
+   * The method changes [home] in place. It removes [org.jetbrains.intellij.build.ProductProperties.excludedRuntimePaths] from
+   * the runtime, and it sets the file times and the executable bits. A Windows or a macOS build also signs the binaries of [home].
+   */
+  fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture) {
+    throw UnsupportedOperationException("${targetOs.osName} has no artifacts from an IDE home")
+  }
+
   fun writeProductInfoFile(targetDir: Path, arch: JvmArchitecture): Path
 
   fun generateExecutableFilesPatterns(includeRuntime: Boolean, arch: JvmArchitecture, libc: LibcImpl): Sequence<String> = emptySequence()
@@ -199,6 +222,70 @@ interface OsSpecificDistributionBuilder {
         listOf(hashFile), context,
       )
     }
+  }
+}
+
+/** The directory of the bundled runtime in an IDE home, for [OsSpecificDistributionBuilder.buildArtifactsFromHome]. */
+internal const val HOME_RUNTIME_DIR_NAME: String = "jbr"
+
+/**
+ * Deletes from [runtimeHome] the files and directories that [excludedRuntimePaths] lists. Each path is relative to [runtimeHome].
+ * The result is the same as the copy of [stageRuntimeWithoutExcludedPaths], without a copy.
+ */
+internal fun deleteExcludedRuntimePaths(runtimeHome: Path, excludedRuntimePaths: List<String>) {
+  for (path in excludedRuntimePaths) {
+    NioFiles.deleteRecursively(runtimeHome.resolve(path))
+  }
+}
+
+/**
+ * Stages [home] without the runtime into [targetDir], for an artifact without a runtime, and returns [targetDir].
+ *
+ * The stage holds a hard link to each file of [home], or a copy when the file system cannot link. It keeps each symbolic link.
+ * It has no [HOME_RUNTIME_DIR_NAME] directory. In place of the file [productInfoPath] of [home], the stage gets a new file with
+ * the content of [productInfoJsonWithoutRuntime]. Thus, a change in the stage does not change [home].
+ *
+ * Call it after the last change of [home]: a file that a later step replaces keeps its old content in the stage.
+ */
+internal fun stageHomeWithoutRuntime(home: Path, productInfoPath: String, targetDir: Path, buildDateInSeconds: Long): Path {
+  val runtimeDir = home.resolve(HOME_RUNTIME_DIR_NAME)
+  val productInfoFile = home.resolve(productInfoPath)
+  NioFiles.deleteRecursively(targetDir)
+  Files.walkFileTree(home, object : SimpleFileVisitor<Path>() {
+    override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
+      if (dir == runtimeDir) {
+        return FileVisitResult.SKIP_SUBTREE
+      }
+      Files.createDirectories(targetDir.resolve(home.relativize(dir).toString()))
+      return FileVisitResult.CONTINUE
+    }
+
+    override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+      val target = targetDir.resolve(home.relativize(file).toString())
+      when {
+        file == productInfoFile -> {}
+        attrs.isSymbolicLink -> Files.createSymbolicLink(target, Files.readSymbolicLink(file))
+        else -> linkOrCopyFile(file, target)
+      }
+      return FileVisitResult.CONTINUE
+    }
+  })
+  val productInfoCopy = targetDir.resolve(productInfoPath)
+  Files.createDirectories(productInfoCopy.parent)
+  Files.writeString(productInfoCopy, productInfoJsonWithoutRuntime(Files.readString(productInfoFile)))
+  Files.setLastModifiedTime(productInfoCopy, FileTime.from(buildDateInSeconds, TimeUnit.SECONDS))
+  return targetDir
+}
+
+private fun linkOrCopyFile(file: Path, target: Path) {
+  try {
+    Files.createLink(target, file)
+  }
+  catch (_: UnsupportedOperationException) {
+    Files.copy(file, target, StandardCopyOption.COPY_ATTRIBUTES)
+  }
+  catch (_: FileSystemException) {
+    Files.copy(file, target, StandardCopyOption.COPY_ATTRIBUTES)
   }
 }
 

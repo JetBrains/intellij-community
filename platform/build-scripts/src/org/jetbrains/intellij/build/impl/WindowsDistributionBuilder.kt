@@ -116,14 +116,19 @@ internal class WindowsDistributionBuilder(
 
     customizer.copyAdditionalFiles(targetPath, arch, context)
 
+    signWindowsBinaries(targetPath)
+  }
+
+  /** Signs the `.exe`, `.dll` and `.ps1` files of `bin` in [distDir], and the binaries that the customizer names. */
+  private fun signWindowsBinaries(distDir: Path) {
     context.executeStep(spanBuilder("sign windows"), BuildOptions.WIN_SIGN_STEP) {
-      val distBinDir = targetPath.resolve("bin")
+      val distBinDir = distDir.resolve("bin")
       val binFiles = Files.walk(distBinDir, Int.MAX_VALUE).use { stream ->
         stream.filter { it.extension in setOf("exe", "dll", "ps1") && Files.isRegularFile(it) }.toList()
       }
       Span.current().setAttribute(AttributeKey.stringArrayKey("files"), binFiles.map(Path::toString))
 
-      val additionalFiles = customizer.getBinariesToSign(context).map { targetPath.resolve(it) }
+      val additionalFiles = customizer.getBinariesToSign(context).map { distDir.resolve(it) }
       val unsignedFiles = collectUnsignedWindowsBinaries(targetPath, excludedDir = distBinDir)
       Span.current().setAttribute(AttributeKey.stringArrayKey("unsignedFiles"), unsignedFiles.map(Path::toString))
 
@@ -135,27 +140,88 @@ internal class WindowsDistributionBuilder(
   }
 
   override fun buildArtifacts(osAndArchSpecificDistPath: Path, arch: JvmArchitecture) {
-    Regex("\\d+").findAll(context.buildNumber).forEach {
-      val number = it.value.toIntOrNull() ?: return@forEach
-      require(number <= 65535) {
-        "${context.buildNumber}: the build number component '$number' cannot exceed 65535"
-      }
-    }
-
+    checkBuildNumber()
     copyFilesForOsDistribution(osAndArchSpecificDistPath, arch)
     val runtimeDir = stageRuntimeWithoutExcludedPaths(
       runtimeDir = context.bundledRuntime.extract(OsFamily.WINDOWS, arch, WindowsLibcImpl.DEFAULT),
       excludedRuntimePaths = context.productProperties.excludedRuntimePaths,
       tempDir = context.paths.tempDir,
     )
+    buildWindowsArtifacts(
+      arch = arch,
+      distDir = osAndArchSpecificDistPath,
+      zipContent = { includeRuntime, zipNameSuffix ->
+        val productJsonDir = context.paths.tempDir.resolve("win.dist.product-info.json.zip${zipNameSuffix}")
+        WinContent(
+          directories = listOfNotNull(context.paths.distAllDir, osAndArchSpecificDistPath, runtimeDir.takeIf { includeRuntime }, productJsonDir),
+          productJsonFile = writeProductJsonFile(productJsonDir, arch, withRuntime = includeRuntime, context),
+        )
+      },
+      exeContent = {
+        val productJsonDir = Files.createTempDirectory(context.paths.tempDir, "win-product-info")
+        WinContent(
+          directories = listOf(context.paths.distAllDir, osAndArchSpecificDistPath, productJsonDir, runtimeDir),
+          productJsonFile = writeProductJsonFile(productJsonDir, arch, withRuntime = true, context),
+        )
+      },
+    )
+  }
 
+  override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture) {
+    checkBuildNumber()
+    deleteExcludedRuntimePaths(home.resolve(HOME_RUNTIME_DIR_NAME), context.productProperties.excludedRuntimePaths)
+    signWindowsBinaries(home)
+    val homeContent = WinContent(directories = listOf(home), productJsonFile = home.resolve(PRODUCT_INFO_FILE_NAME))
+    buildWindowsArtifacts(
+      arch = arch,
+      distDir = home,
+      zipContent = { includeRuntime, zipNameSuffix ->
+        if (includeRuntime) {
+          homeContent
+        }
+        else {
+          val stage = context.paths.tempDir.resolve("win.home-without-runtime${zipNameSuffix}")
+          stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, stage, context.options.buildDateInSeconds)
+          WinContent(directories = listOf(stage), productJsonFile = stage.resolve(PRODUCT_INFO_FILE_NAME))
+        }
+      },
+      exeContent = { homeContent },
+    )
+  }
+
+  private fun checkBuildNumber() {
+    Regex("\\d+").findAll(context.buildNumber).forEach {
+      val number = it.value.toIntOrNull() ?: return@forEach
+      require(number <= 65535) {
+        "${context.buildNumber}: the build number component '$number' cannot exceed 65535"
+      }
+    }
+  }
+
+  /**
+   * The content of a Windows `.zip` or `.exe`: the [directories] to pack, in order, and the [productJsonFile] that the
+   * [directories] hold.
+   */
+  private class WinContent(@JvmField val directories: List<Path>, @JvmField val productJsonFile: Path)
+
+  /**
+   * Writes the `.zip` files and the `.exe` installer, then compares the `.exe` with the `.zip` that has the runtime.
+   * [zipContent] gives the content of a `.zip` with or without the runtime, for its name suffix. [exeContent] gives the content
+   * of the installer.
+   */
+  private fun buildWindowsArtifacts(
+    arch: JvmArchitecture,
+    distDir: Path,
+    zipContent: (includeRuntime: Boolean, zipNameSuffix: String) -> WinContent,
+    exeContent: () -> WinContent,
+  ) {
     val (zipWithJbrPath, exePath) = context.executeStep(spanBuilder("build Windows artifacts"), stepId = BuildOptions.WINDOWS_ARTIFACTS_STEP) {
-      setLastModifiedTime(osAndArchSpecificDistPath, context)
+      setLastModifiedTime(distDir, context)
 
       val zipWithJbrJob = if (customizer.buildZipArchiveWithBundledJre && !context.isStepSkipped(BuildOptions.WINDOWS_ZIP_STEP)) {
         val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithBundledJreSuffix
         fork("build Windows ${zipNameSuffix}.zip distribution") {
-          val zipWithJbrPath = createBuildWinZipTask(runtimeDir, zipNameSuffix, osAndArchSpecificDistPath, arch, customizer, context)
+          val zipWithJbrPath = createBuildWinZipTask(zipContent(true, zipNameSuffix), zipNameSuffix, arch)
           createChecksumAndGpgSignFiles(context) {
             zipWithJbrPath
           }
@@ -170,18 +236,16 @@ internal class WindowsDistributionBuilder(
         val zipNameSuffix = suffix(arch) + customizer.zipArchiveWithoutBundledJreSuffix
         fork("build Windows ${zipNameSuffix}.zip distribution") {
           createChecksumAndGpgSignFiles(context) {
-            createBuildWinZipTask(runtimeDir = null, zipNameSuffix, osAndArchSpecificDistPath, arch, customizer, context)
+            createBuildWinZipTask(zipContent(false, zipNameSuffix), zipNameSuffix, arch)
           }
         }
       }
 
       val exeJob = context.executeStep(spanBuilder("build Windows installer").setAttribute("arch", arch.dirName), BuildOptions.WINDOWS_EXE_INSTALLER_STEP) {
-        val productJsonDir = Files.createTempDirectory(context.paths.tempDir, "win-product-info")
-        val productJsonFile = writeProductJsonFile(productJsonDir, arch, withRuntime = true, context)
-        val installationDirectories = listOf(context.paths.distAllDir, osAndArchSpecificDistPath, runtimeDir)
-        validateProductJson(jsonText = productJsonFile.readText(), installationDirectories, installationArchives = emptyList(), context)
+        val content = exeContent()
+        validateProductJson(jsonText = content.productJsonFile.readText(), content.directories, installationArchives = emptyList(), context)
         fork("build Windows ${arch.dirName} installer") {
-          buildNsisInstaller(osAndArchSpecificDistPath, productJsonFile, productJsonDir, suffix(arch), customizer, runtimeDir, context, arch)?.also {
+          buildNsisInstaller(content.directories, content.productJsonFile, suffix(arch), customizer, context, arch)?.also {
             createChecksumAndGpgSignFiles(context) {
               it
             }
@@ -298,14 +362,7 @@ internal class WindowsDistributionBuilder(
       }
   }
 
-  private fun createBuildWinZipTask(
-    runtimeDir: Path?,
-    zipNameSuffix: String,
-    winDistPath: Path,
-    arch: JvmArchitecture,
-    customizer: WindowsDistributionCustomizer,
-    context: BuildContext,
-  ): Path {
+  private fun createBuildWinZipTask(content: WinContent, zipNameSuffix: String, arch: JvmArchitecture): Path {
     val baseName = context.productProperties.getBaseArtifactName(context)
     val targetFile = context.paths.artifactDir.resolve("${baseName}${zipNameSuffix}.zip")
     val targetFileProductInfoJson = targetFile.resolveProductInfoJsonSibling()
@@ -314,16 +371,8 @@ internal class WindowsDistributionBuilder(
       .setAttribute("targetFile", targetFile.toString())
       .setAttribute("arch", arch.dirName)
       .use {
-        val dirs = mutableListOf(context.paths.distAllDir, winDistPath)
-
-        if (runtimeDir != null) {
-          dirs.add(runtimeDir)
-        }
-
-        val productJsonDir = context.paths.tempDir.resolve("win.dist.product-info.json.zip${zipNameSuffix}")
-        val productJsonFile = writeProductJsonFile(targetDir = productJsonDir, arch = arch, withRuntime = runtimeDir != null, context = context)
-        dirs.add(productJsonDir)
-        copyFile(productJsonFile, targetFileProductInfoJson)
+        val dirs = content.directories
+        copyFile(content.productJsonFile, targetFileProductInfoJson)
 
         val zipPrefix = customizer.getRootDirectoryName(context.applicationInfo, context.buildNumber)
 

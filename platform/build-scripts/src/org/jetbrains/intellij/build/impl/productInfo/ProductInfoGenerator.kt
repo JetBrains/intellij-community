@@ -11,6 +11,11 @@ import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
 import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItemKind
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuiltinModulesFileData
 import org.jetbrains.intellij.build.JvmArchitecture
@@ -49,7 +54,7 @@ internal fun generateProductInfoJson(
 ): String {
   val appInfo = context.applicationInfo
   val jbrFlavors = if (launch.any { it.javaExecutablePath != null } && context.bundledRuntime.build.startsWith("17.")) {
-    listOf(ProductFlavorData("jbr17"))
+    listOf(JBR17_FLAVOR_DATA)
   }
   else {
     emptyList()
@@ -117,6 +122,31 @@ private fun findGitRoot(context: BuildContext): Path? {
   }
   return projectHome
 }
+
+/**
+ * Converts [json], the `product-info.json` of an installation with the bundled runtime, into the file of the same installation
+ * without a runtime. The result is the file that [generateProductInfoJson] writes for launches without `javaExecutablePath`.
+ * Each launch loses its `javaExecutablePath`, and the flavor list loses the runtime flavor.
+ */
+internal fun productInfoJsonWithoutRuntime(json: String): String {
+  val productInfo = jsonEncoder.parseToJsonElement(json).jsonObject
+  val launch = productInfo.getValue("launch").jsonArray.map { item -> JsonObject(item.jsonObject - "javaExecutablePath") }
+  val flavors = productInfo["flavors"]?.jsonArray?.filter { it != JBR17_FLAVOR }
+  val result = LinkedHashMap<String, JsonElement>(productInfo.size)
+  for ((key, value) in productInfo) {
+    when (key) {
+      "launch" -> result[key] = JsonArray(launch)
+      // `encodeDefaults = false` of the generator writes no empty list
+      "flavors" -> if (!flavors.isNullOrEmpty()) result[key] = JsonArray(flavors)
+      else -> result[key] = value
+    }
+  }
+  return jsonEncoder.encodeToString(JsonObject.serializer(), JsonObject(result))
+}
+
+private val JBR17_FLAVOR_DATA: ProductFlavorData = ProductFlavorData("jbr17")
+
+private val JBR17_FLAVOR: JsonElement = jsonEncoder.encodeToJsonElement(ProductFlavorData.serializer(), JBR17_FLAVOR_DATA)
 
 internal fun writeProductInfoJson(targetFile: Path, json: String, context: BuildContext) {
   Files.createDirectories(targetFile.parent)
