@@ -4,22 +4,22 @@ package com.intellij.openapi.updateSettings.impl.productMigration
 import com.intellij.openapi.application.productMigration.readInstalledProductInfo
 import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.util.system.OS
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
 import kotlin.io.path.setPosixFilePermissions
 import kotlin.io.path.writeText
 
 class InstalledProductInfoTest {
-  @get:Rule
-  val tempDir = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
-  private val app: Path by lazy { tempDir.root.toPath().resolve("Unified IDE.app").createDirectories() }
+  private val app: Path by lazy { tempDir.resolve("Unified IDE.app").createDirectories() }
 
   @Test
   fun `product code of a macOS application`() {
@@ -36,7 +36,7 @@ class InstalledProductInfoTest {
   @Test
   fun `no product info without the file`() {
     assertNull(readInstalledProductInfo(app))
-    assertNull(readInstalledProductInfo(tempDir.root.toPath().resolve("Missing.app")))
+    assertNull(readInstalledProductInfo(tempDir.resolve("Missing.app")))
   }
 
   @Test
@@ -101,7 +101,7 @@ class InstalledProductInfoTest {
     assertNull(info.name)
     assertNull(info.icon)
     assertNull(info.startupWmClass)
-    tempDir.newFile("outside.svg")
+    tempDir.resolve("outside.svg").createFile()
     write("product-info.json", """{ "productCode": "JB", "svgIconPath": "../outside.svg" }""")
     assertNull(readInstalledProductInfo(app, OS.Linux)!!.icon)
   }
@@ -130,7 +130,7 @@ class InstalledProductInfoTest {
     for (os in listOf(OS.macOS, OS.Linux, OS.FreeBSD, OS.Other)) {
       val info = readInstalledProductInfo(app, os)!!
       assertEquals("JB", info.productCode)
-      assertNull(os.name, info.launcher)
+      assertNull(info.launcher, os.name)
     }
   }
 

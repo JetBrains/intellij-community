@@ -8,6 +8,7 @@ import com.intellij.codeInspection.GlobalInspectionTool
 import com.intellij.codeInspection.InspectionEP
 import com.intellij.codeInspection.ex.InspectionToolRegistrar
 import com.intellij.ide.actions.ContextHelpAction
+import com.intellij.ide.highlighter.ProjectFileType
 import com.intellij.ide.plugins.testPluginSrc.IJPL207058.DefaultService
 import com.intellij.ide.plugins.testPluginSrc.IJPL207058.ServiceInterface
 import com.intellij.ide.plugins.testPluginSrc.IJPL207058.module.OverriddenService
@@ -50,7 +51,8 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.impl.ActionManagerImpl
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.useBackgroundWriteAction
 import com.intellij.openapi.components.ComponentManager
 import com.intellij.openapi.diagnostic.logger
@@ -66,6 +68,7 @@ import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.RootsChangeRescanningInfo
+import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.roots.ModuleRootEvent
 import com.intellij.openapi.roots.ModuleRootListener
 import com.intellij.openapi.roots.ex.ProjectRootManagerEx
@@ -76,8 +79,6 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.use
 import com.intellij.openapi.workspace.workspace
 import com.intellij.packageDependencies.DependencyValidationManager
-import com.intellij.platform.ide.progress.ModalTaskOwner
-import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.pluginSystem.parser.impl.elements.ModuleLoadingRuleValue
 import com.intellij.platform.pluginSystem.parser.impl.elements.ModuleVisibilityValue
 import com.intellij.platform.pluginSystem.testFramework.buildPluginSet
@@ -104,22 +105,27 @@ import com.intellij.platform.testFramework.plugins.module
 import com.intellij.platform.testFramework.plugins.plugin
 import com.intellij.platform.testFramework.unloadAndUninstallPlugin
 import com.intellij.psi.PsiFile
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.EdtRule
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RunsInEdt
-import com.intellij.testFramework.SystemPropertyRule
+import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.SystemProperty
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.testFixture
 import com.intellij.ui.switcher.ShowQuickActionPopupAction
 import com.intellij.util.KeyedLazyInstanceEP
 import com.intellij.util.application
 import com.intellij.util.ref.GCWatcher
 import com.intellij.util.ui.UIUtil
-import org.junit.Rule
-import org.junit.Test
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.lang.ref.WeakReference
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
@@ -129,50 +135,48 @@ private const val ALLOW_NON_DYNAMIC_EPS_IN_SAME_RMG_REGISTRY_KEY =
   "ide.plugins.allow.load.non.dynamic.extension.points.with.extensions.in.the.same.module"
 
 @Suppress("UnresolvedPluginConfigReference")
-@RunsInEdt
+@TestApplication
+// Synthetic plugins in this test do not contribute index extensions.
+@SystemProperty(propertyKey = "intellij.indexes.skip.reload.on.plugin.load.unload", propertyValue = "true")
 class DynamicPluginsTest {
   // per test
-  @Rule
-  @JvmField
-  val projectRule = ProjectRule()
+  private val projectFixture = lazyProjectFixture()
 
-  @Rule
-  @JvmField
-  val testDisposable = DisposableRule()
+  private val testProject: Project get() = projectFixture.get().value
+
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   // FIXME in-memory fs does not work, NonShareableJavaZipFilePool wants .toFile()
-  //@Rule
+  //@RegisterExtension
   //@JvmField
-  //val inMemoryFs = InMemoryFsRule()
+  //val inMemoryFs = InMemoryFsExtension()
   // private val rootPath get() = inMemoryFs.fs.getPath("/")
 
-  @Rule
-  @JvmField
-  val tempDir: TempDirectory = TempDirectory()
+  @TempDir
+  lateinit var tempDir: Path
 
-  private val rootPath get() = tempDir.rootPath
+  private val rootPath get() = tempDir
   private val pluginsDir get() = rootPath.resolve("plugins")
 
-  @Rule
-  @JvmField
-  val runInEdt = EdtRule()
+  @BeforeEach
+  fun setUp() {
+    tempDir = tempDir.toRealPath()
+  }
 
-  @Rule
-  @JvmField
-  // Synthetic plugins in this test do not contribute index extensions.
-  val skipIndexReload = SystemPropertyRule("intellij.indexes.skip.reload.on.plugin.load.unload", "true")
-
-  private fun loadPluginWithText(
+  private suspend fun loadPluginWithText(
     pluginSpec: PluginSpec,
   ): Disposable {
-    return com.intellij.platform.testFramework.loadPluginWithText(
-      pluginSpec = pluginSpec,
-      pluginsDir = pluginsDir,
-    )
+    return withContext(Dispatchers.EDT) {
+      com.intellij.platform.testFramework.loadPluginWithText(
+        pluginSpec = pluginSpec,
+        pluginsDir = pluginsDir,
+      )
+    }
   }
 
   @Test
-  fun `app level listeners are loaded with plugin load`() {
+  fun `app level listeners are loaded with plugin load`(): Unit = timeoutRunBlocking {
     val app = ApplicationManager.getApplication()
     app.messageBus.syncPublisher(UISettingsListener.TOPIC).uiSettingsChanged(UISettings())
     val pluginSet = buildPluginSet(pluginsDir) {
@@ -194,7 +198,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `loading of a plugin also loads dependent content modules of other plugins`() {
+  fun `loading of a plugin also loads dependent content modules of other plugins`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("foo") { }
       plugin("listeners") {
@@ -231,7 +235,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `PSC data is preserved between unload and load`() {
+  fun `PSC data is preserved between unload and load`(): Unit = timeoutRunBlocking {
     val data = "hello world"
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("psc") {
@@ -252,7 +256,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadActionReference() {
+  fun unloadActionReference(): Unit = timeoutRunBlocking {
     val disposable = loadPluginWithText(plugin {
       dependsIntellijModulesLang()
       actions = """
@@ -268,7 +272,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadActionReferenceDeclaredBeforeAction() {
+  fun unloadActionReferenceDeclaredBeforeAction(): Unit = timeoutRunBlocking {
     val disposable = loadPluginWithText(plugin {
       dependsIntellijModulesLang()
       actions = """
@@ -286,7 +290,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadGroupWithActions() {
+  fun unloadGroupWithActions(): Unit = timeoutRunBlocking {
     val disposable = loadPluginWithText(plugin {
       dependsIntellijModulesLang()
       actions = """
@@ -300,7 +304,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadGroupWithActionReferences() {
+  fun unloadGroupWithActionReferences(): Unit = timeoutRunBlocking {
     ActionManager.getInstance()
     val disposable = loadPluginWithText(plugin {
       dependsIntellijModulesLang()
@@ -318,7 +322,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadNestedGroupWithActions() {
+  fun unloadNestedGroupWithActions(): Unit = timeoutRunBlocking {
     val disposable = loadPluginWithText(plugin {
       dependsIntellijModulesLang()
       actions = """
@@ -334,7 +338,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadGroupWithoutId() {
+  fun unloadGroupWithoutId(): Unit = timeoutRunBlocking {
     val disposable = loadPluginWithText(plugin {
       dependsIntellijModulesLang()
       actions = """
@@ -356,7 +360,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadActionOverride() {
+  fun unloadActionOverride(): Unit = timeoutRunBlocking {
     val disposable = loadPluginWithText(plugin {
       dependsIntellijModulesLang()
       actions = """<action id="ContextHelp" class="${MyAction::class.java.name}" overrides="true"/>"""
@@ -368,7 +372,7 @@ class DynamicPluginsTest {
 
   @Test
   @TestFor(issues = ["IJPL-260787"])
-  fun unloadActionOverrideWithAddToGroup() {
+  fun unloadActionOverrideWithAddToGroup(): Unit = timeoutRunBlocking {
     val actionManager = ActionManager.getInstance()
     loadPluginWithText(plugin {
       dependsIntellijModulesLang()
@@ -399,7 +403,7 @@ class DynamicPluginsTest {
 
   @Test
   @TestFor(issues = ["IJPL-260787"])
-  fun unloadGroupOverride() {
+  fun unloadGroupOverride(): Unit = timeoutRunBlocking {
     val actionManager = ActionManager.getInstance() as ActionManagerImpl
     loadPluginWithText(plugin {
       dependsIntellijModulesLang()
@@ -434,7 +438,7 @@ class DynamicPluginsTest {
 
   @Test
   @TestFor(issues = ["IJPL-260787"])
-  fun loadKeepContentGroupOverrideAgainAfterUnload() {
+  fun loadKeepContentGroupOverrideAgainAfterUnload(): Unit = timeoutRunBlocking {
     val actionManager = ActionManager.getInstance() as ActionManagerImpl
     loadPluginWithText(plugin {
       dependsIntellijModulesLang()
@@ -460,7 +464,7 @@ class DynamicPluginsTest {
 
   @Test
   @TestFor(issues = ["IJPL-260787", "LLM-31048"])
-  fun loadKeepContentGroupOverrideOfConvertedBase() {
+  fun loadKeepContentGroupOverrideOfConvertedBase(): Unit = timeoutRunBlocking {
     val actionManager = ActionManager.getInstance()
     loadPluginWithText(plugin {
       dependsIntellijModulesLang()
@@ -489,7 +493,7 @@ class DynamicPluginsTest {
 
   @Test
   @TestFor(issues = ["IJPL-260787"])
-  fun unloadGroupOverrideWithMissingBaseReportsError() {
+  fun unloadGroupOverrideWithMissingBaseReportsError(): Unit = timeoutRunBlocking {
     val actionManager = ActionManager.getInstance()
     loadPluginWithText(plugin {
       dependsIntellijModulesLang()
@@ -518,7 +522,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun loadOptionalDependency() {
+  fun loadOptionalDependency(): Unit = timeoutRunBlocking {
     // match production - on plugin load/unload ActionManager is already initialized
     val actionManager = ActionManager.getInstance()
 
@@ -554,7 +558,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun loadOptionalDependencyDuplicateNotification() {
+  fun loadOptionalDependencyDuplicateNotification(): Unit = timeoutRunBlocking {
     InspectionToolRegistrar.getInstance().createTools()
 
     val barBuilder = plugin("bar") { dependsIntellijModulesLang() }
@@ -575,7 +579,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun loadOptionalDependencyExtension() {
+  fun loadOptionalDependencyExtension(): Unit = timeoutRunBlocking {
     val pluginTwoBuilder = plugin("optionalDependencyExtension-two") {
       packagePrefix = "org.foo.two"
       dependsIntellijModulesLang()
@@ -612,7 +616,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `cross-dependent content modules loading with classloading check`() {
+  fun `cross-dependent content modules loading with classloading check`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("foo") {
         packagePrefix = FooBarService::class.java.packageName.let { it.substring(0, it.lastIndexOf('.')) }
@@ -647,7 +651,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `optional plugin dependency loading`() {
+  fun `optional plugin dependency loading`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("foo") {
         depends("bar", "bar.xml") {
@@ -675,7 +679,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `separate content module jar unloading`() {
+  fun `separate content module jar unloading`(): Unit = timeoutRunBlocking {
     val fooDir = plugin("foo") {
       content {
         module("foo.bar") {
@@ -700,18 +704,18 @@ class DynamicPluginsTest {
     val foo = loadDescriptorInTest(fooDir)
     try {
       val fooBar = foo.contentModules.first()
-      assertThat(DynamicPlugins.loadPlugins(listOf(foo, bar), null)).isTrue
+      assertThat(withContext(Dispatchers.EDT) { DynamicPlugins.loadPlugins(listOf(foo, bar), null) }).isTrue
       assertThat(fooBar.pluginClassLoader).isNotNull()
-      assertThat(DynamicPlugins.unloadPlugins(listOf(bar), null)).isTrue
+      assertThat(withContext(Dispatchers.EDT) { DynamicPlugins.unloadPlugins(listOf(bar), null) }).isTrue
       assertThat(fooBar.pluginClassLoader).isNull()
     }
     finally {
-      assertThat(DynamicPlugins.unloadPlugins(listOf(foo), null)).isTrue
+      assertThat(withContext(Dispatchers.EDT) { DynamicPlugins.unloadPlugins(listOf(foo), null) }).isTrue
     }
   }
 
   @Test
-  fun `extension point from an embedded content module used in main descriptor`() {
+  fun `extension point from an embedded content module used in main descriptor`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("foo") {
         content {
@@ -735,7 +739,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun loadOptionalDependencyOwnExtension() {
+  fun loadOptionalDependencyOwnExtension(): Unit = timeoutRunBlocking {
     val bar = plugin("bar") {
       packagePrefix = "bar"
       dependsIntellijModulesLang()
@@ -772,7 +776,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun testExcessDependency() {
+  fun testExcessDependency(): Unit = timeoutRunBlocking {
     val foo = plugin("com.intellij.foo") {
       packagePrefix = "com.intellij.foo"
       dependsIntellijModulesLang()
@@ -823,7 +827,7 @@ class DynamicPluginsTest {
 
   @Test
   @TestFor(issues = ["IDEA-287123"])
-  fun testModulesConfiguration() {
+  fun testModulesConfiguration(): Unit = timeoutRunBlocking {
     val foo = plugin("foo") {
       packagePrefix = "foo"
     }
@@ -866,7 +870,7 @@ class DynamicPluginsTest {
       ).forEach(assertion)
     }
 
-    val ep = MultiHostInjector.MULTIHOST_INJECTOR_EP_NAME.getPoint(projectRule.project) as ExtensionPointImpl<MultiHostInjector>
+    val ep = MultiHostInjector.MULTIHOST_INJECTOR_EP_NAME.getPoint(testProject) as ExtensionPointImpl<MultiHostInjector>
     val coreInjectorsCount = ep.size()
 
     loadPluginWithText(pluginSpec = baz).use {
@@ -886,7 +890,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `service registration from dynamic loading of optional depends`() {
+  fun `service registration from dynamic loading of optional depends`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("foo") {
         includePackageClassFiles<MyPersistentComponent>()
@@ -912,7 +916,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `service registration from dynamic loading of optional depends for default project`() {
+  fun `service registration from dynamic loading of optional depends for default project`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("foo") {
         includePackageClassFiles<MyPersistentComponent>()
@@ -939,7 +943,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun loadOptionalDependencyEP() {
+  fun loadOptionalDependencyEP(): Unit = timeoutRunBlocking {
     val pluginTwo = plugin("optionalDependencyListener-two") { dependsIntellijModulesLang() }
     val pluginTwoDisposable = loadPluginWithText(pluginTwo)
     try {
@@ -959,7 +963,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun loadOptionalDependencyEPAdjacentDescriptor() {
+  fun loadOptionalDependencyEPAdjacentDescriptor(): Unit = timeoutRunBlocking {
     val pluginTwo = plugin("optionalDependencyListener-two") { dependsIntellijModulesLang() }
     val pluginThree = plugin("optionalDependencyListener-three") { dependsIntellijModulesLang() }
     val pluginTwoDisposable = loadPluginWithText(pluginTwo)
@@ -986,8 +990,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `project service loads`() {
-    val project = projectRule.project
+  fun `project service loads`(): Unit = timeoutRunBlocking {
+    val project = testProject
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("plugin") {
         extensions("""<projectService serviceImplementation="${MyProjectService::class.java.name}"/>""")
@@ -1001,9 +1005,9 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `module service loads into existing module`() {
-    val moduleManager = ModuleManager.getInstance(projectRule.project)
-    val module = runWriteAction { moduleManager.newNonPersistentModule("moduleServiceTest", "") }
+  fun `module service loads into existing module`(): Unit = timeoutRunBlocking {
+    val moduleManager = ModuleManager.getInstance(testProject)
+    val module = edtWriteAction { moduleManager.newNonPersistentModule("moduleServiceTest", "") }
     try {
       val pluginSet = buildPluginSet(pluginsDir) {
         plugin("plugin") {
@@ -1017,13 +1021,13 @@ class DynamicPluginsTest {
       }
     }
     finally {
-      runWriteAction { moduleManager.disposeModule(module) }
+      edtWriteAction { moduleManager.disposeModule(module) }
     }
   }
 
   @Test
-  fun `workspace service loads and unloads`() {
-    val workspace = projectRule.project.workspace
+  fun `workspace service loads and unloads`(): Unit = timeoutRunBlocking {
+    val workspace = testProject.workspace
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("plugin") {
         extensions("""<workspaceService serviceImplementation="${MyWorkspaceService::class.java.name}"/>""")
@@ -1041,8 +1045,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `light workspace service unloads`() {
-    val workspace = projectRule.project.workspace
+  fun `light workspace service unloads`(): Unit = timeoutRunBlocking {
+    val workspace = testProject.workspace
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("plugin") {
         includePackageClassFiles<MyLightWorkspaceService>()
@@ -1059,8 +1063,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `workspace listener loads and unloads`() {
-    val workspace = projectRule.project.workspace
+  fun `workspace listener loads and unloads`(): Unit = timeoutRunBlocking {
+    val workspace = testProject.workspace
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("listeners") {
         body = """
@@ -1084,8 +1088,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `plugin with workspace elements unloads without restart`() {
-    projectRule.project.workspace
+  fun `plugin with workspace elements unloads without restart`(): Unit = timeoutRunBlocking {
+    testProject.workspace
     val wsPlugin = plugin("ws.all") {
       extensions("""<workspaceService serviceImplementation="${MyWorkspaceService::class.java.name}"/>""")
       body = """
@@ -1100,9 +1104,9 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `workspace service override is declined`() {
-    projectRule.project.workspace
-    Registry.get("ide.plugins.allow.dynamic.services.overrides").setValue(false, testDisposable.disposable)
+  fun `workspace service override is declined`(): Unit = timeoutRunBlocking {
+    testProject.workspace
+    Registry.get("ide.plugins.allow.dynamic.services.overrides").setValue(false, testDisposable)
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("wsServiceOverride") {
         extensions("""
@@ -1117,7 +1121,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `type presentation lookup during unload does not keep plugin class loader`() {
+  fun `type presentation lookup during unload does not keep plugin class loader`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("plugin") {
         includePackageClassFiles<TypePresentationLookupService>()
@@ -1130,8 +1134,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `custom scope of plugin is removed from cached scopes on unload`() {
-    val project = projectRule.project
+  fun `custom scope of plugin is removed from cached scopes on unload`(): Unit = timeoutRunBlocking {
+    val project = testProject
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("plugin") {
         extensions("""<customScopesProvider implementation="${MyCustomScopesProvider::class.java.name}"/>""")
@@ -1148,8 +1152,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `project service can be acquired from extension listener - StartupActivity`() {
-    val project = projectRule.project
+  fun `project service can be acquired from extension listener - StartupActivity`(): Unit = timeoutRunBlocking {
+    val project = testProject
     StartupManagerImpl.addActivityEpListener(project)
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("plugin") {
@@ -1166,8 +1170,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadEPWithDefaultAttributes() {
-    loadExtensionWithText(
+  fun unloadEPWithDefaultAttributes(): Unit = timeoutRunBlocking {
+    loadExtensionWithTextOnEdt(
       "<globalInspection implementationClass=\"${MyInspectionTool::class.java.name}\" cleanupTool=\"false\"/>").use {
       assertThat(InspectionEP.GLOBAL_INSPECTION.extensionList.any { it.implementationClass == MyInspectionTool::class.java.name }).isTrue()
     }
@@ -1175,8 +1179,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadEPWithTags() {
-    val disposable = loadExtensionWithText(
+  fun unloadEPWithTags(): Unit = timeoutRunBlocking {
+    val disposable = loadExtensionWithTextOnEdt(
       """
         <intentionAction>
           <bundleName>messages.CommonBundle</bundleName>
@@ -1195,8 +1199,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadEPCollection() {
-    val project = projectRule.project
+  fun unloadEPCollection(): Unit = timeoutRunBlocking {
+    val project = testProject
     assertThat(Configurable.PROJECT_CONFIGURABLE.getExtensions(project).any { it.instanceClass == MyConfigurable::class.java.name }).isFalse()
     val listenerDisposable = Disposer.newDisposable()
 
@@ -1205,7 +1209,7 @@ class DynamicPluginsTest {
       checked.incrementAndGet()
     }, listenerDisposable)
 
-    val disposable = loadExtensionWithText("<projectConfigurable instance=\"${MyConfigurable::class.java.name}\" displayName=\"foo\"/>")
+    val disposable = loadExtensionWithTextOnEdt("<projectConfigurable instance=\"${MyConfigurable::class.java.name}\" displayName=\"foo\"/>")
     try {
       assertThat(checked.get()).isEqualTo(1)
       assertThat(
@@ -1221,29 +1225,29 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun unloadModuleEP() {
-    val disposable = loadExtensionWithText(
+  fun unloadModuleEP(): Unit = timeoutRunBlocking {
+    val disposable = loadExtensionWithTextOnEdt(
       """<moduleConfigurationEditorProvider implementation="${MyModuleConfigurationEditorProvider::class.java.name}"/>""")
     Disposer.dispose(disposable)
   }
 
   @Test
-  fun loadExistingFileTypeModification() {
+  fun loadExistingFileTypeModification(): Unit = timeoutRunBlocking {
     checkFileTypeEventsAfterPluginLoad()
   }
 
   @Test
-  fun loadExistingFileTypeModificationWithoutDeferredExtensionListeners() {
-    Registry.get("ide.plugins.defer.listener.notifications.on.load").setValue(false, testDisposable.disposable)
+  fun loadExistingFileTypeModificationWithoutDeferredExtensionListeners(): Unit = timeoutRunBlocking {
+    Registry.get("ide.plugins.defer.listener.notifications.on.load").setValue(false, testDisposable)
     checkFileTypeEventsAfterPluginLoad()
   }
 
   @Test
-  fun loadRootsModification() {
-    val project = projectRule.project
+  fun loadRootsModification(): Unit = timeoutRunBlocking {
+    val project = testProject
     val rootManager = ProjectRootManagerEx.getInstanceEx(project)
     val notifications = mutableListOf<String>()
-    val listenerDisposable = Disposer.newDisposable(testDisposable.disposable)
+    val listenerDisposable = Disposer.newDisposable(testDisposable)
     application.messageBus.connect(listenerDisposable).subscribe(DynamicPluginListener.TOPIC, object : DynamicPluginListener {
       override fun pluginLoaded(pluginDescriptor: IdeaPluginDescriptor) {
         application.assertIsDispatchThread()
@@ -1278,11 +1282,11 @@ class DynamicPluginsTest {
     }
   }
 
-  private fun checkFileTypeEventsAfterPluginLoad() {
+  private suspend fun checkFileTypeEventsAfterPluginLoad() {
     FileTypeManager.getInstance()
     val notifications = mutableListOf<String>()
     val loading = AtomicBoolean()
-    val connection = application.messageBus.connect(testDisposable.disposable)
+    val connection = application.messageBus.connect(testDisposable)
     connection.subscribe(DynamicPluginListener.TOPIC, object : DynamicPluginListener {
       override fun pluginLoaded(pluginDescriptor: IdeaPluginDescriptor) {
         application.assertIsDispatchThread()
@@ -1301,7 +1305,7 @@ class DynamicPluginsTest {
         notifications.add("file types changed")
       }
     })
-    projectRule.project.messageBus.connect(testDisposable.disposable).subscribe(ProjectTopics.PROJECT_ROOTS, object : ModuleRootListener {
+    testProject.messageBus.connect(testDisposable).subscribe(ProjectTopics.PROJECT_ROOTS, object : ModuleRootListener {
       override fun rootsChanged(event: ModuleRootEvent) {
         if (event.isCausedByFileTypesChange) {
           application.assertWriteAccessAllowed()
@@ -1315,7 +1319,7 @@ class DynamicPluginsTest {
     repeat(2) {
       notifications.clear()
       loading.set(true)
-      val disposable = loadExtensionWithText(textToLoad)
+      val disposable = loadExtensionWithTextOnEdt(textToLoad)
       try {
         assertThat(notifications).containsExactly("plugin loaded", "file types changed", "plugins loaded", "roots changed")
       }
@@ -1323,12 +1327,12 @@ class DynamicPluginsTest {
         loading.set(false)
         Disposer.dispose(disposable)
       }
-      UIUtil.dispatchAllInvocationEvents()
+      withContext(Dispatchers.EDT) { UIUtil.dispatchAllInvocationEvents() }
     }
   }
 
   @Test
-  fun `service load and unload without restart through PluginEnabler`() {
+  fun `service load and unload without restart through PluginEnabler`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir) {
       plugin("disableWithoutRestart") {
         applicationService<MyPersistentComponentImpl, MyPersistentComponent>()
@@ -1339,13 +1343,13 @@ class DynamicPluginsTest {
     val plugin = pluginSet.enabledPlugins.first()
     loadPluginInTest(plugin) {
       val weakHandleClass = WeakReference(plugin.loadClassInsideSelf<MyPersistentComponent>())
-      val disabled = PluginEnabler.getInstance().disable(listOf(plugin))
+      val disabled = withContext(Dispatchers.EDT) { PluginEnabler.getInstance().disable(listOf(plugin)) }
       assertThat(disabled).isTrue()
       assertThat(plugin.isLoaded).isFalse()
       val handleClass = weakHandleClass.get()
       if (handleClass != null) assertThat(application.getService(handleClass)).isNull()
 
-      val enabled = PluginEnabler.getInstance().enable(listOf(plugin))
+      val enabled = withContext(Dispatchers.EDT) { PluginEnabler.getInstance().enable(listOf(plugin)) }
       assertThat(enabled).isTrue()
       assertThat(plugin.isLoaded).isTrue()
       assertThat(application.getService(plugin.loadClassInsideSelf<MyPersistentComponent>()!!)).isNotNull()
@@ -1353,7 +1357,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `loading of non-dynamic EP and extension from different RMGs is prohibited even if registry allows same RMG`() {
+  fun `loading of non-dynamic EP and extension from different RMGs is prohibited even if registry allows same RMG`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("bar") {
         content(namespace = "custom") {
@@ -1378,7 +1382,7 @@ class DynamicPluginsTest {
     val extensionPointSource = bar.contentModules.single()
     val extensionSource = main.contentModules.single()
     loadPluginInTest(bar) {
-      Registry.get(ALLOW_NON_DYNAMIC_EPS_IN_SAME_RMG_REGISTRY_KEY).setValue(true, testDisposable.disposable)
+      Registry.get(ALLOW_NON_DYNAMIC_EPS_IN_SAME_RMG_REGISTRY_KEY).setValue(true, testDisposable)
       assertThat(DynamicPlugins.validateCanLoadWithoutRestart(main)).contains(
         extensionSource.shortLogDescription,
         "non-dynamic extension point 'foo.barExtension'",
@@ -1388,8 +1392,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `loading of non-dynamic EP and extension from different descriptors in the same RMG is prohibited by default`() {
-    Registry.get(ALLOW_NON_DYNAMIC_EPS_IN_SAME_RMG_REGISTRY_KEY).setValue(false, testDisposable.disposable)
+  fun `loading of non-dynamic EP and extension from different descriptors in the same RMG is prohibited by default`(): Unit = timeoutRunBlocking {
+    Registry.get(ALLOW_NON_DYNAMIC_EPS_IN_SAME_RMG_REGISTRY_KEY).setValue(false, testDisposable)
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("nonDynamicDisabled") {
         content {
@@ -1409,8 +1413,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `loading of non-dynamic EP and extension from different descriptors in the same RMG is allowed by registry`() {
-    Registry.get(ALLOW_NON_DYNAMIC_EPS_IN_SAME_RMG_REGISTRY_KEY).setValue(true, testDisposable.disposable)
+  fun `loading of non-dynamic EP and extension from different descriptors in the same RMG is allowed by registry`(): Unit = timeoutRunBlocking {
+    Registry.get(ALLOW_NON_DYNAMIC_EPS_IN_SAME_RMG_REGISTRY_KEY).setValue(true, testDisposable)
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("nonDynamicAllowed") {
         content {
@@ -1429,7 +1433,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `loading of dynamic EP and extension from different descriptors in the same RMG is allowed`() {
+  fun `loading of dynamic EP and extension from different descriptors in the same RMG is allowed`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("dynamic") {
         content {
@@ -1448,7 +1452,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `registry access of key from same plugin`() {
+  fun `registry access of key from same plugin`(): Unit = timeoutRunBlocking {
     /**
      * This is tricky and possibly flaky. The point here is to make sure that registry keys, that are declared in the same config,
      * are initialized before other extensions: there might be tricky cases of extension point listeners triggering some plugin's internal
@@ -1488,7 +1492,7 @@ class DynamicPluginsTest {
       val (parent, child) = pluginSet.getEnabledPlugins(parentId, childId)
       loadPluginInTest(parent) {
         val ep = ApplicationManager.getApplication().extensionArea.getExtensionPoint<Runnable>(epFqn)
-        ep.addChangeListener(Runnable { ep.extensionList.forEach(Runnable::run) }, testDisposable.disposable)
+        ep.addChangeListener(Runnable { ep.extensionList.forEach(Runnable::run) }, testDisposable)
         loadPluginInTest(child) {
           val handle = application.getTestHandleService<MyRegistryAccessorService, _, _>(child)!!
           assertThat(handle.test(Unit)).isEqualTo(1)
@@ -1498,8 +1502,8 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `IJPL-233642 registry access of key from same plugin with multiple modules`() {
-    StartupManagerImpl.addActivityEpListener(projectRule.project)
+  fun `IJPL-233642 registry access of key from same plugin with multiple modules`(): Unit = timeoutRunBlocking {
+    StartupManagerImpl.addActivityEpListener(testProject)
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("foo") {
         content {
@@ -1533,7 +1537,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `incompatible plugins cannot be enabled dynamically`() {
+  fun `incompatible plugins cannot be enabled dynamically`(): Unit = timeoutRunBlocking {
     // Create an incompatible plugin
     val incompatiblePlugin = plugin("incompatiblePlugin") {
       dependsIntellijModulesLang()
@@ -1545,11 +1549,11 @@ class DynamicPluginsTest {
     }
     val descriptor = loadDescriptorInTest(incompatiblePlugin, pluginsDir)
 
-    PluginEnabler.getInstance().disable(listOf(descriptor))
+    withContext(Dispatchers.EDT) { PluginEnabler.getInstance().disable(listOf(descriptor)) }
     assertThat(PluginEnabler.getInstance().isDisabled(PluginId.getId(incompatiblePlugin.id!!))).isTrue()
 
     // This should return false since the plugin is incompatible
-    val result = PluginEnabler.getInstance().enable(listOf(descriptor))
+    val result = withContext(Dispatchers.EDT) { PluginEnabler.getInstance().enable(listOf(descriptor)) }
 
     assertThat(result).isFalse() // restart required
 
@@ -1561,7 +1565,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `enabling a plugin will not load actions form a module with an unsatisfied dependency`() {
+  fun `enabling a plugin will not load actions form a module with an unsatisfied dependency`(): Unit = timeoutRunBlocking {
     val barPluginPath = plugin("bar") {}.installAt(pluginsDir)
     val fooPluginPath = plugin("foo") {
       content(namespace = "test_ns") {
@@ -1591,7 +1595,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `implementation-detail plugin participates in dynamic loading as a regular plugin`() {
+  fun `implementation-detail plugin participates in dynamic loading as a regular plugin`(): Unit = timeoutRunBlocking {
     val barPluginPath = plugin("bar") {}.installAt(pluginsDir)
     val fooPluginPath = plugin("foo") {
       implementationDetail = true
@@ -1612,7 +1616,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `IJPL-207058 dynamic load of a plugin with service overrides is declined`() {
+  fun `IJPL-207058 dynamic load of a plugin with service overrides is declined`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("foo") {
         content {
@@ -1637,9 +1641,9 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `test ide-plugins-allow-dynamic-services-overrides registry flag`() {
+  fun `test ide-plugins-allow-dynamic-services-overrides registry flag`(): Unit = timeoutRunBlocking {
     for (dynamicServiceOverridesAllowed in listOf(true, false)) {
-      Registry.get("ide.plugins.allow.dynamic.services.overrides").setValue(dynamicServiceOverridesAllowed, testDisposable.disposable)
+      Registry.get("ide.plugins.allow.dynamic.services.overrides").setValue(dynamicServiceOverridesAllowed, testDisposable)
       val pluginId = "serviceOverride.$dynamicServiceOverridesAllowed"
       val pluginSet = buildPluginSet(pluginsDir.resolve(dynamicServiceOverridesAllowed.toString()), configureClassLoaders = false) {
         plugin(pluginId) {
@@ -1674,7 +1678,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `IJPL-218420 dependent modules loading order is correct`() {
+  fun `IJPL-218420 dependent modules loading order is correct`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("ai") {}
       plugin("completion") {
@@ -1721,7 +1725,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `IJPL-218420 dependent modules loading order is correct - transitive dependency`() {
+  fun `IJPL-218420 dependent modules loading order is correct - transitive dependency`(): Unit = timeoutRunBlocking {
     val pluginSet = buildPluginSet(pluginsDir, configureClassLoaders = false) {
       plugin("ai") {}
       plugin("completion") {
@@ -1760,7 +1764,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `IJPL-257812 max loadable subset leaves out a plugin that requires restart and its dependents`() {
+  fun `IJPL-257812 max loadable subset leaves out a plugin that requires restart and its dependents`(): Unit = timeoutRunBlocking {
     val gate = loadDescriptorInTest(plugin("gate") {}, pluginsDir)
     val paidA = loadDescriptorInTest(plugin("paid.a") { dependencies { plugin("gate") } }, pluginsDir)
     val paidB = loadDescriptorInTest(plugin("paid.b") {
@@ -1777,15 +1781,13 @@ class DynamicPluginsTest {
       PluginEnabler.HEADLESS.enable(listOf(gate))
       assertThat(allPlugins.map { PluginManagerCore.isLoaded(it.pluginId) }).containsOnly(false)
 
-      val loadable = runWithModalProgressBlocking(ModalTaskOwner.guess(), "") {
-        DynamicPlugins.findMaxLoadableSubsetApproximation(listOf(paidA, paidB, paidC).map { it.pluginId })
-      }
+      val loadable = DynamicPlugins.findMaxLoadableSubsetApproximation(listOf(paidA, paidB, paidC).map { it.pluginId })
       assertThat(loadable).containsExactly(paidA.pluginId)
 
       // The real load also resolves paid.b and paid.c, unless they are disabled.
-      assertThat(DynamicPlugins.loadPlugins(listOf(paidA), project = null)).isFalse()
+      assertThat(withContext(Dispatchers.EDT) { DynamicPlugins.loadPlugins(listOf(paidA), project = null) }).isFalse()
       PluginEnabler.HEADLESS.disable(listOf(paidB, paidC))
-      assertThat(DynamicPlugins.loadPlugins(listOf(paidA), project = null)).isTrue()
+      assertThat(withContext(Dispatchers.EDT) { DynamicPlugins.loadPlugins(listOf(paidA), project = null) }).isTrue()
       PluginEnabler.HEADLESS.enable(listOf(paidB, paidC))
       assertThat(allPlugins.map { PluginManagerCore.isLoaded(it.pluginId) }).containsExactly(true, true, false, false)
     }
@@ -1796,7 +1798,7 @@ class DynamicPluginsTest {
   }
 
   @Test
-  fun `dynamically loaded plugin that bundles JNA takes JNA from the JNA module`() {
+  fun `dynamically loaded plugin that bundles JNA takes JNA from the JNA module`(): Unit = timeoutRunBlocking {
     val jnaModuleId = PluginModuleId("intellij.libraries.jna", PluginModuleId.JETBRAINS_NAMESPACE)
     val jnaLoader = PluginManagerCore.getPluginSet().findEnabledModule(jnaModuleId)!!.pluginClassLoader!!
 
@@ -1813,14 +1815,33 @@ class DynamicPluginsTest {
   }
 }
 
-private fun reconfigureInTest(addNewCustomPlugins: List<PluginMainDescriptor>, forceRemovePlugins: List<PluginMainDescriptor>): Boolean {
-  return runWithModalProgressBlocking(ModalTaskOwner.guess(), "") {
-    DynamicPlugins.reconfigure(
-      project = null,
-      addNewCustomPlugins = addNewCustomPlugins,
-      forceRemovePlugins = forceRemovePlugins,
-      extraStateValidator = DynamicPlugins.expectPluginsState(),
-    )
+private suspend fun reconfigureInTest(addNewCustomPlugins: List<PluginMainDescriptor>, forceRemovePlugins: List<PluginMainDescriptor>): Boolean {
+  return DynamicPlugins.reconfigure(
+    project = null,
+    addNewCustomPlugins = addNewCustomPlugins,
+    forceRemovePlugins = forceRemovePlugins,
+    extraStateValidator = DynamicPlugins.expectPluginsState(),
+  )
+}
+
+private suspend fun loadExtensionWithTextOnEdt(extensionTag: String): Disposable {
+  return withContext(Dispatchers.EDT) { loadExtensionWithText(extensionTag) }
+}
+
+/**
+ * Opens a project on the first use of the value, and closes it after the test.
+ * A test that does not use the project opens no project.
+ * The project runs no startup activities.
+ */
+private fun lazyProjectFixture(): TestFixture<Lazy<Project>> = testFixture {
+  val project = lazy {
+    val projectFile = TemporaryDirectory.generateTemporaryPath("project_DynamicPluginsTest${ProjectFileType.DOT_DEFAULT_EXTENSION}")
+    ProjectManagerEx.getInstanceEx().openProject(projectFile, createTestOpenProjectOptions(runPostStartUpActivities = false))!!
+  }
+  initialized(project) {
+    if (project.isInitialized()) {
+      ProjectManagerEx.getInstanceEx().forceCloseProjectAsync(project.value, save = false)
+    }
   }
 }
 
@@ -1887,31 +1908,33 @@ private fun assertModuleIsLoaded(moduleName: String) {
   assertThat(findEnabledModuleByName(moduleName)?.pluginClassLoader).isNotNull()
 }
 
-private fun loadPluginInTest(pluginPath: Path, actionWithPluginLoaded: () -> Unit) {
+private suspend fun loadPluginInTest(pluginPath: Path, actionWithPluginLoaded: suspend () -> Unit) {
   return loadPluginInTest(loadDescriptorInTest(pluginPath), actionWithPluginLoaded)
 }
 
-private fun loadPluginInTest(plugin: PluginMainDescriptor, actionWithPluginLoaded: () -> Unit) {
+private suspend fun loadPluginInTest(plugin: PluginMainDescriptor, actionWithPluginLoaded: suspend () -> Unit) {
   try {
-    assertThat(DynamicPlugins.loadPlugin(pluginDescriptor = plugin)).isTrue()
+    assertThat(withContext(Dispatchers.EDT) { DynamicPlugins.loadPlugin(pluginDescriptor = plugin) }).isTrue()
     IndexingTestUtil.waitUntilIndexesAreReadyInAllOpenedProjects()
     actionWithPluginLoaded()
   }
   finally {
-    assertThat(unloadAndUninstallPlugin(plugin)).isTrue()
+    assertThat(withContext(Dispatchers.EDT) { unloadAndUninstallPlugin(plugin) }).isTrue()
   }
 }
 
 /**
  * Runs [loadPluginInTest] and then checks that nothing keeps the class loader of the plugin after the unload.
  */
-private fun loadPluginInTestAndCheckClassLoaderCollected(plugin: PluginMainDescriptor, actionWithPluginLoaded: () -> Unit) {
+private suspend fun loadPluginInTestAndCheckClassLoaderCollected(plugin: PluginMainDescriptor, actionWithPluginLoaded: suspend () -> Unit) {
   lateinit var classLoaderWatcher: GCWatcher
   loadPluginInTest(plugin) {
     classLoaderWatcher = GCWatcher.tracking(plugin.pluginClassLoader)
     actionWithPluginLoaded()
   }
-  classLoaderWatcher.ensureCollectedWithinTimeout(10_000) { UIUtil.dispatchAllInvocationEvents() }
+  withContext(Dispatchers.EDT) {
+    classLoaderWatcher.ensureCollectedWithinTimeout(10_000) { UIUtil.dispatchAllInvocationEvents() }
+  }
 }
 
 /** note: can't cast the output to [T], [T] can only be loaded by the isolated classloader of [descriptor] */

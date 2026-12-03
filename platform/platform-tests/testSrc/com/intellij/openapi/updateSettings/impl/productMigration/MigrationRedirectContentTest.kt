@@ -5,14 +5,13 @@ import com.intellij.openapi.application.productMigration.migrationRedirectConten
 import com.intellij.openapi.application.productMigration.migrationStateFile
 import com.intellij.openapi.application.productMigration.readMigrationRedirectContent
 import com.intellij.openapi.application.productMigration.writeMigrationRedirectContent
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import java.util.Base64
 import kotlin.io.path.createDirectories
@@ -20,10 +19,10 @@ import kotlin.io.path.exists
 import kotlin.io.path.writeText
 
 class MigrationRedirectContentTest {
-  @get:Rule
-  val tempDir = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
-  private val configDir: Path by lazy { tempDir.root.toPath().resolve("config") }
+  private val configDir: Path by lazy { tempDir.resolve("config") }
   private val file: Path by lazy { migrationRedirectContentFile(migrationStateFile(configDir)) }
 
   @Test
@@ -85,7 +84,7 @@ class MigrationRedirectContentTest {
     }
     for (text in invalid) {
       write(text)
-      assertNull(text, readMigrationRedirectContent(file))
+      assertNull(readMigrationRedirectContent(file), text)
     }
   }
 

@@ -9,22 +9,28 @@ import com.intellij.openapi.util.BuildNumber
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.platform.productMode.ProductMode
-import com.intellij.testFramework.rules.TempDirectory
 import com.intellij.util.TriConsumer
 import com.intellij.util.system.CpuArch
 import com.intellij.util.system.OS
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert
-import org.junit.Assert.assertEquals
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.Path
 
 class PluginManagerTest {
-  @Rule
-  @JvmField
-  val tempDir: TempDirectory = TempDirectory()
+  @TempDir
+  lateinit var tempDir: Path
+
+  @BeforeEach
+  fun setUp() {
+    tempDir = tempDir.toRealPath()
+  }
 
   @Test
   fun compatibilityBranchBased() {
@@ -148,8 +154,8 @@ class PluginManagerTest {
   fun testSymlinkInConfigPath() {
     IoTestUtil.assumeSymLinkCreationIsSupported()
 
-    val configPath = tempDir.root.toPath().resolve("config-link")
-    val target = tempDir.newDirectory("config-target").toPath()
+    val configPath = tempDir.resolve("config-link")
+    val target = Files.createDirectories(tempDir.resolve("config-target"))
     Files.createSymbolicLink(configPath, target)
     saveDisabledPluginsAndInvalidate(configPath, mutableListOf("a"))
     com.intellij.testFramework.assertions.Assertions.assertThat(configPath.resolve(
@@ -252,7 +258,7 @@ class PluginManagerTest {
       val actual = map.map { it.key.name to it.value.isAvailable }.sortedBy { it.first }
         .joinToString("\n") { (if (it.second) "+ " else "- ") + it.first }
       val expected = expectedValues.joinToString("\n")
-      assertEquals("Product modules for '${currentMode.id}' do not match gold data", expected, actual)
+      assertEquals(expected, actual, "Product modules for '${currentMode.id}' do not match gold data")
     }
   }
 
@@ -376,7 +382,7 @@ class PluginManagerTest {
     }
 
     private fun assertIncompatible(ideVersion: String?, sinceBuild: String?, untilBuild: String?) {
-      Assert.assertNotNull(checkCompatibility(ideVersion, sinceBuild, untilBuild))
+      assertNotNull(checkCompatibility(ideVersion, sinceBuild, untilBuild))
     }
 
     private fun checkCompatibility(ideVersion: String?, sinceBuild: String?, untilBuild: String?): PluginIncompatibilityReason? {
@@ -409,7 +415,7 @@ class PluginManagerTest {
     }
 
     private fun assertCompatible(ideVersion: String?, sinceBuild: String?, untilBuild: String?) {
-      Assert.assertNull(checkCompatibility(ideVersion, sinceBuild, untilBuild))
+      assertNull(checkCompatibility(ideVersion, sinceBuild, untilBuild))
     }
   }
 }

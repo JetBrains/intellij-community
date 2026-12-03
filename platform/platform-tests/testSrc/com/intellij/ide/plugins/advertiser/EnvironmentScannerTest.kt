@@ -5,9 +5,9 @@ import com.intellij.openapi.util.EnvironmentScanner
 import com.intellij.testFramework.common.withEnvVars
 import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.nio.file.Files
 import kotlin.io.path.name
@@ -23,13 +23,13 @@ class EnvironmentScannerTest {
 
     withEnvVars("PATH" to executableFiles.joinToString(File.pathSeparator)) {
       val pathNames = EnvironmentScanner.getPathNames()
-      assertTrue("PATH is not empty", pathNames.isNotEmpty())
-      assertTrue("PATH contains example names", pathNames.map { it.name }.containsAll(names))
+      assertTrue(pathNames.isNotEmpty(), "PATH is not empty")
+      assertTrue(pathNames.map { it.name }.containsAll(names), "PATH contains example names")
       assertTrue(
-        "PATH names do not have File.pathSeparatorChar symbols",
-        pathNames.none { it.toString().contains(File.pathSeparatorChar) }
+        pathNames.none { it.toString().contains(File.pathSeparatorChar) },
+        "PATH names do not have File.pathSeparatorChar symbols"
       )
-      assertTrue("PATH names exist on disk", pathNames.all { Files.exists(it) })
+      assertTrue(pathNames.all { Files.exists(it) }, "PATH names exist on disk")
     }
   }
 
@@ -41,16 +41,16 @@ class EnvironmentScannerTest {
     executableFile.toFile().setExecutable(true)
 
     assertTrue(
-      "Executable files are present in PATH",
-      EnvironmentScanner.hasToolInLocalPath(listOf(tmpDir), "docker")
+      EnvironmentScanner.hasToolInLocalPath(listOf(tmpDir), "docker"),
+      "Executable files are present in PATH"
     )
 
     val nonExecutableFile = Files.createFile(tmpDir.resolve(makeExeName("podman")))
     nonExecutableFile.toFile().setExecutable(false)
 
     assertFalse(
-      "Non-executable files are not present in PATH",
-      EnvironmentScanner.hasToolInLocalPath(listOf(tmpDir), "podman")
+      EnvironmentScanner.hasToolInLocalPath(listOf(tmpDir), "podman"),
+      "Non-executable files are not present in PATH"
     )
   }
 

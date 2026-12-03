@@ -5,47 +5,48 @@ import com.intellij.notification.Notification
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationType
 import com.intellij.notification.Notifications
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.PluginAdvertiserServiceImpl
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.PluginSuggestionNotificationProvider
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.getPluginSuggestionNotificationGroup
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.showPluginSuggestionNotification
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.ProjectRule
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@TestApplication
 class PluginSuggestionNotificationProviderTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val projectRule: ProjectRule = ProjectRule()
+    private val projectFixture = projectFixture(openProjectTask = createTestOpenProjectOptions(runPostStartUpActivities = false), openAfterCreation = true)
   }
 
-  @JvmField
-  @Rule
-  val disposableRule: DisposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  private val project get() = projectFixture.get()
 
   private val published = mutableListOf<Notification>()
 
   /** The thread each notification was published on. */
   private val publishedOnEdt = mutableListOf<Boolean>()
 
-  @Before
+  @BeforeEach
   fun subscribe() {
-    projectRule.project.messageBus.connect(disposableRule.disposable).subscribe(Notifications.TOPIC, object : Notifications {
+    project.messageBus.connect(disposable).subscribe(Notifications.TOPIC, object : Notifications {
       override fun notify(notification: Notification) {
         if (notification.displayId != DISPLAY_ID) return
         published.add(notification)
@@ -63,11 +64,11 @@ class PluginSuggestionNotificationProviderTest {
    * branch that raises no balloon. So the case needs no network.
    */
   @Test
-  fun theAdvertiserAsksWhenItHasNoOfferOfItsOwn() = runBlocking {
+  fun theAdvertiserAsksWhenItHasNoOfferOfItsOwn(): Unit = runBlocking {
     register("from the advertiser")
     val scope = childScope("plugin advertiser service")
     try {
-      PluginAdvertiserServiceImpl(projectRule.project, scope).run(
+      PluginAdvertiserServiceImpl(project, scope).run(
         customPlugins = emptyList(),
         unknownFeatures = emptyList(),
         includeIgnored = false,
@@ -88,7 +89,7 @@ class PluginSuggestionNotificationProviderTest {
    */
   @Test
   fun nothingIsPublishedWithoutProviders() {
-    runBlocking { showPluginSuggestionNotification(projectRule.project) }
+    runBlocking { showPluginSuggestionNotification(project) }
 
     assertTrue(published.isEmpty(), "a notification was published with no provider registered")
   }
@@ -100,7 +101,7 @@ class PluginSuggestionNotificationProviderTest {
     register("first") { asked.add("first") }
     register("second") { asked.add("second") }
 
-    runBlocking { showPluginSuggestionNotification(projectRule.project) }
+    runBlocking { showPluginSuggestionNotification(project) }
 
     assertEquals(listOf("first"), asked)
     assertEquals(1, published.size)
@@ -112,10 +113,10 @@ class PluginSuggestionNotificationProviderTest {
   fun aProviderThatOffersNothingIsSkipped() {
     PluginSuggestionNotificationProvider.EP_NAME.point.registerExtension(object : PluginSuggestionNotificationProvider {
       override suspend fun createNotification(project: Project): Notification? = null
-    }, disposableRule.disposable)
+    }, disposable)
     register("second")
 
-    runBlocking { showPluginSuggestionNotification(projectRule.project) }
+    runBlocking { showPluginSuggestionNotification(project) }
 
     assertEquals("second", published.single().content)
   }
@@ -128,13 +129,13 @@ class PluginSuggestionNotificationProviderTest {
   fun aProviderThatFailsIsSkipped() {
     PluginSuggestionNotificationProvider.EP_NAME.point.registerExtension(object : PluginSuggestionNotificationProvider {
       override suspend fun createNotification(project: Project): Notification = throw UnsupportedOperationException("broken provider")
-    }, disposableRule.disposable)
+    }, disposable)
     register("second")
 
     LoggedErrorProcessor.executeWith<Throwable>(object : LoggedErrorProcessor() {
       override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> = setOf(Action.LOG)
     }) {
-      runBlocking { showPluginSuggestionNotification(projectRule.project) }
+      runBlocking { showPluginSuggestionNotification(project) }
     }
 
     assertEquals("second", published.single().content)
@@ -145,9 +146,9 @@ class PluginSuggestionNotificationProviderTest {
   fun anExpiredNotificationIsNotPublished() {
     PluginSuggestionNotificationProvider.EP_NAME.point.registerExtension(object : PluginSuggestionNotificationProvider {
       override suspend fun createNotification(project: Project): Notification = notification("expired").also { it.expire() }
-    }, disposableRule.disposable)
+    }, disposable)
 
-    runBlocking { showPluginSuggestionNotification(projectRule.project) }
+    runBlocking { showPluginSuggestionNotification(project) }
 
     assertTrue(published.isEmpty(), "an expired notification reached the notifications model")
   }
@@ -162,7 +163,7 @@ class PluginSuggestionNotificationProviderTest {
     register("on the EDT")
 
     val done = ApplicationManager.getApplication().executeOnPooledThread {
-      runBlocking { showPluginSuggestionNotification(projectRule.project) }
+      runBlocking { showPluginSuggestionNotification(project) }
     }
     done.get()
 
@@ -174,7 +175,7 @@ class PluginSuggestionNotificationProviderTest {
   fun theProviderKeepsItsActions() {
     register("with an action")
 
-    runBlocking { showPluginSuggestionNotification(projectRule.project) }
+    runBlocking { showPluginSuggestionNotification(project) }
 
     assertFalse(published.single().actions.isEmpty(), "the provider's action was dropped")
   }
@@ -185,7 +186,7 @@ class PluginSuggestionNotificationProviderTest {
         onAsked()
         return notification(content)
       }
-    }, disposableRule.disposable)
+    }, disposable)
   }
 
   private fun notification(content: String): Notification =

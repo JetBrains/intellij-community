@@ -9,15 +9,14 @@ import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.util.io.sha256Hex
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -42,8 +41,8 @@ private const val APP_NAME = "Unified IDE.app"
 
 
 class MigrationInstallerTest {
-  @get:Rule
-  val tempDir = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
   @Test
   fun `checksum file formats are accepted`() {
@@ -66,7 +65,7 @@ class MigrationInstallerTest {
   @Test
   fun `single application is found in the mounted image`() {
     IoTestUtil.assumeSymLinkCreationIsSupported()
-    val mount = tempDir.newFolder("mount").toPath()
+    val mount = tempDir.resolve("mount").createDirectory()
     val app = mount.resolve("Aqua.app").createDirectory()
     mount.resolve("Applications").createSymbolicLinkPointingTo(Path.of("/Applications"))
     mount.resolve(".background").createDirectory()
@@ -76,7 +75,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `no application or two applications give no result`() {
-    val mount = tempDir.newFolder("mount").toPath()
+    val mount = tempDir.resolve("mount").createDirectory()
     assertNull(findSingleApp(mount))
     mount.resolve("A.app").createDirectory()
     mount.resolve("B.app").createDirectory()
@@ -113,7 +112,7 @@ class MigrationInstallerTest {
   fun `checksum mismatch leaves no file`() {
     val source = source()
     checksumOf(source).writeText(HEX)
-    val workDir = tempDir.root.toPath().resolve("work")
+    val workDir = tempDir.resolve("work")
     assertChecksumError { withMigrationWorkDir(workDir) { downloadFile(url(source), it, indicator()) } }
     assertFalse(workDir.exists())
   }
@@ -132,7 +131,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `work dir is deleted after a success, a failure and a cancel`() {
-    val workDir = tempDir.root.toPath().resolve("work")
+    val workDir = tempDir.resolve("work")
     workDir.createDirectories().resolve("stale.dmg").writeText("stale")
 
     assertEquals("done", withMigrationWorkDir(workDir) {
@@ -163,7 +162,7 @@ class MigrationInstallerTest {
   fun `cancel of the download leaves no work dir`() {
     val source = source()
     Files.writeString(checksumOf(source), sha256Hex(source))
-    val workDir = tempDir.root.toPath().resolve("work")
+    val workDir = tempDir.resolve("work")
     val downloadText = IdeBundle.message("updates.migration.progress.download")
     val indicator = object : EmptyProgressIndicatorBase(ModalityState.nonModal()) {
       private var canceled = false
@@ -200,7 +199,7 @@ class MigrationInstallerTest {
     assertNull(parseCodesignTeam("Identifier=com.example"))
     assertNull(parseCodesignTeam("TeamIdentifier=2ZEFAR8TH\n3"))
     for (team in listOf("2zefar8th3", "2ZEFAR8TH", "2ZEFAR8TH3X", "2ZEFAR8TH\"", "2ZEFAR 8TH", "2ZEFAR8TH]", "${TEAM} ")) {
-      assertNull(team, parseCodesignTeam("TeamIdentifier=${team}"))
+      assertNull(parseCodesignTeam("TeamIdentifier=${team}"), team)
     }
   }
 
@@ -214,19 +213,19 @@ class MigrationInstallerTest {
   @Test
   fun `team with another character does not reach the requirement`() {
     for (team in listOf("2ZEFAR8TH\"", "2ZEFAR8TH)", "2ZEFAR 8TH", "2ZEFAR8TH\n", "")) {
-      assertThrows(team, IllegalArgumentException::class.java) { macCodeRequirement(team) }
+      assertThrows(IllegalArgumentException::class.java, { macCodeRequirement(team) }, team)
     }
   }
 
   @Test
   fun `dev property turns the signature check off`() {
-    val app = tempDir.root.toPath().resolve("Missing.app")
+    val app = tempDir.resolve("Missing.app")
     assertTrue(isTrustedMacApp(app, indicator(), allowUnsigned = true, runningTeam = { error("the check is off") }))
   }
 
   @Test
   fun `running IDE with no team fails the signature check`() {
-    val app = tempDir.root.toPath().resolve("Missing.app")
+    val app = tempDir.resolve("Missing.app")
     val error = assertThrows(MigrationInstallException::class.java) {
       isTrustedMacApp(app, indicator(), allowUnsigned = false, runningTeam = { null })
     }
@@ -235,7 +234,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `existing application that fails the signature check stays unchanged`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val target = existingApp(applications)
     val before = snapshot(target)
     var checked: Path? = null
@@ -253,7 +252,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `check that cannot run gives the install error for an existing application`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val target = existingApp(applications)
     val before = snapshot(target)
     val error = assertThrows(MigrationInstallException::class.java) {
@@ -267,7 +266,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `existing application with another product code is not checked`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val target = existingApp(applications, productCode = "GO")
     val before = snapshot(target)
     var checked = false
@@ -284,7 +283,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `installed application gives no download and no mount`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val target = existingApp(applications)
     val texts = mutableListOf<String?>()
     val indicator = object : EmptyProgressIndicatorBase(ModalityState.nonModal()) {
@@ -302,8 +301,8 @@ class MigrationInstallerTest {
 
   @Test
   fun `no installed application gives the download and the install`() {
-    val applications = tempDir.newFolder("Applications").toPath()
-    val dmg = tempDir.root.toPath().resolve("distribution.dmg")
+    val applications = tempDir.resolve("Applications").createDirectory()
+    val dmg = tempDir.resolve("distribution.dmg")
     val installed = applications.resolve(APP_NAME)
     var mounted: Path? = null
     val result = installMacApp(applications, "JB", indicator(), isTrusted = { true },
@@ -314,7 +313,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `application with another product code is not a match`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val other = existingApp(applications, productCode = "GO")
     val before = snapshot(other)
     var checked = false
@@ -325,14 +324,14 @@ class MigrationInstallerTest {
 
   @Test
   fun `application that fails the signature check is not a match and stays unchanged`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val target = existingApp(applications)
     val before = snapshot(target)
     var downloaded = false
     var checked: Path? = null
     val installed = applications.resolve("Installed.app")
     val result = installMacApp(applications, "JB", indicator(), isTrusted = { checked = it; false },
-                               download = { downloaded = true; tempDir.root.toPath() }, installImage = { installed })
+                               download = { downloaded = true; tempDir }, installImage = { installed })
     assertEquals(installed, result)
     assertTrue(downloaded)
     assertEquals(target, checked)
@@ -341,7 +340,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `from two matches the last file name wins`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val first = existingApp(applications, name = "A.app")
     val last = existingApp(applications, name = "B.app")
     assertEquals(last, findInstalledMacApp(applications, "JB") { true })
@@ -350,24 +349,24 @@ class MigrationInstallerTest {
 
   @Test
   fun `missing applications folder gives the download`() {
-    val applications = tempDir.root.toPath().resolve("Applications")
+    val applications = tempDir.resolve("Applications")
     var downloaded = false
     installMacApp(applications, "JB", indicator(), isTrusted = { true },
-                  download = { downloaded = true; tempDir.root.toPath() }, installImage = { it })
+                  download = { downloaded = true; tempDir }, installImage = { it })
     assertTrue(downloaded)
   }
 
   @Test
   fun `symbolic link to an application is not a match`() {
     IoTestUtil.assumeSymLinkCreationIsSupported()
-    val applications = tempDir.newFolder("Applications").toPath()
-    applications.resolve(APP_NAME).createSymbolicLinkPointingTo(existingApp(tempDir.newFolder("elsewhere").toPath()))
+    val applications = tempDir.resolve("Applications").createDirectory()
+    applications.resolve(APP_NAME).createSymbolicLinkPointingTo(existingApp(tempDir.resolve("elsewhere").createDirectory()))
     assertNull(findInstalledMacApp(applications, "JB") { true })
   }
 
   @Test
   fun `copy goes into a partial folder of the call with no application name`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     var copied: Path? = null
     var checked: Path? = null
     val result = installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to -> copied = to; copyTree(from, to) }) {
@@ -385,7 +384,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `second install during the copy of the first one gives one complete application`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val source = fullApp()
     val target = applications.resolve(APP_NAME)
     var second: Path? = null
@@ -403,7 +402,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `application that appears during the copy is used after the check`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val target = applications.resolve(APP_NAME)
     val checked = mutableListOf<Path>()
     val result = installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to ->
@@ -420,7 +419,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `other application that appears during the copy gives the exists error and stays unchanged`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val target = applications.resolve(APP_NAME)
     var before: Map<String, String?>? = null
     val error = assertThrows(MigrationInstallException::class.java) {
@@ -436,7 +435,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `failure and cancel of the copy leave no partial folder`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val failure = MigrationInstallException(IdeBundle.message("updates.migration.error.install"), "ditto failed")
     val error = assertThrows(MigrationInstallException::class.java) {
       installMountedApp(fullApp(), applications, "JB", indicator(), copy = { _, to -> to.createDirectories(); throw failure }) { true }
@@ -451,7 +450,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `copy that fails the signature check leaves no partial folder`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val error = assertThrows(MigrationInstallException::class.java) {
       installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to -> copyTree(from, to) }) { false }
     }
@@ -461,7 +460,7 @@ class MigrationInstallerTest {
 
   @Test
   fun `partial folder older than a day is deleted and a new one stays`() {
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val twoDaysAgo = FileTime.fromMillis(System.currentTimeMillis() - 2 * 24 * 60 * 60 * 1000L)
     val old = applications.resolve(".migration-partial-old").also { it.resolve("Unified IDE.app.partial").createDirectories() }
     val oldFixedName = applications.resolve(".Unified IDE.app.partial").createDirectories()
@@ -477,7 +476,7 @@ class MigrationInstallerTest {
   @Test
   fun `installed application keeps the mode of the copy`() {
     IoTestUtil.assumeUnix()
-    val applications = tempDir.newFolder("Applications").toPath()
+    val applications = tempDir.resolve("Applications").createDirectory()
     val mode = PosixFilePermissions.fromString("rwxr-x---")
     val result = installMountedApp(fullApp(), applications, "JB", indicator(), copy = { from, to ->
       copyTree(from, to)
@@ -486,10 +485,10 @@ class MigrationInstallerTest {
     assertEquals(mode, result.getPosixFilePermissions())
   }
 
-  private fun mountedApp(): Path = tempDir.newFolder("mount").toPath().resolve(APP_NAME).also { writeProductInfo(it) }
+  private fun mountedApp(): Path = tempDir.resolve("mount").createDirectory().resolve(APP_NAME).also { writeProductInfo(it) }
 
   private fun fullApp(mount: String = "mount"): Path =
-    tempDir.newFolder(mount).toPath().resolve(APP_NAME).also {
+    tempDir.resolve(mount).createDirectory().resolve(APP_NAME).also {
       writeProductInfo(it)
       it.resolve("Contents/MacOS").createDirectories().resolve("light").writeText("the launcher")
     }
@@ -515,13 +514,13 @@ class MigrationInstallerTest {
                       isAllowedUrl = { isAllowedContentUrl(it, allowFileUrls = true) },
                       isAllowedFinalUrl = { isAllowedFinalContentUrl(it, allowFileUrls = true) })
 
-  private fun source(): Path = tempDir.root.toPath().resolve("unified-ide-271.2227-aarch64.dmg").apply { writeBytes(ByteArray(100_000) { it.toByte() }) }
+  private fun source(): Path = tempDir.resolve("unified-ide-271.2227-aarch64.dmg").apply { writeBytes(ByteArray(100_000) { it.toByte() }) }
 
   private fun indicator(): EmptyProgressIndicator = EmptyProgressIndicator(ModalityState.nonModal())
 
   private fun checksumOf(source: Path): Path = source.resolveSibling("${source.fileName}.sha256")
 
-  private fun workDir(): Path = tempDir.newFolder("work").toPath()
+  private fun workDir(): Path = tempDir.resolve("work").createDirectory()
 
   private fun url(source: Path): String = source.toUri().toString()
 

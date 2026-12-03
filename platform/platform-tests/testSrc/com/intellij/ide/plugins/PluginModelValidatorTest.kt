@@ -5,8 +5,10 @@ import com.intellij.platform.pluginSystem.testFramework.isLibraryXiIncludeTarget
 import com.intellij.testFramework.PlatformTestUtil.getCommunityPath
 import com.intellij.testFramework.TestDataPath
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.assertions.CleanupSnapshots
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.fixture.TestFixture
+import com.intellij.testFramework.junit5.fixture.TestFixtures
+import com.intellij.testFramework.junit5.fixture.testFixture
+import com.intellij.util.io.directoryStreamIfExists
 import com.intellij.util.io.sanitizeFileName
 import com.intellij.util.io.write
 import kotlinx.coroutines.Dispatchers
@@ -17,13 +19,16 @@ import org.jetbrains.jps.model.JpsProject
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.jetbrains.jps.model.java.JpsJavaModuleType
 import org.jetbrains.jps.util.JpsPathUtil
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TestName
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.io.path.deleteExisting
 import kotlin.io.path.div
 import kotlin.io.path.invariantSeparatorsPathString
+import kotlin.io.path.isHidden
+import kotlin.io.path.isRegularFile
 
 private val testSnapshotDir = Path.of(getCommunityPath(), "platform/platform-tests/testSnapshots/plugin-validator")
 
@@ -38,29 +43,31 @@ private val testExistingPackageAttributes = mapOf(
 )
 
 @TestDataPath($$"$CONTENT_ROOT/testSnapshots/plugin-validator")
+@TestFixtures
 class PluginModelValidatorTest {
-  @Rule
-  @JvmField
-  val tempDirectory = TempDirectory()
+  @TempDir
+  lateinit var tempDirectory: Path
 
-  @Rule
-  @JvmField
-  val testName = TestName()
+  private lateinit var testMethodName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    tempDirectory = tempDirectory.toRealPath()
+    testMethodName = testInfo.testMethod.get().name
+  }
 
   private val snapshot: Path
-    get() = testSnapshotDir / "${sanitizeFileName(testName.methodName)}.json"
+    get() = testSnapshotDir / "${sanitizeFileName(testMethodName)}.json"
 
   private val root: Path
-    get() = tempDirectory.rootPath
+    get() = tempDirectory
 
   companion object {
-    @ClassRule
-    @JvmField
-    val cleanupSnapshots = CleanupSnapshots(testSnapshotDir)
+    private val cleanupSnapshots = cleanupSnapshotsFixture(testSnapshotDir)
   }
 
   @Test
-  fun `dependency on a plugin is specified as a plugin`() = runBlocking(Dispatchers.Default) {
+  fun `dependency on a plugin is specified as a plugin`(): Unit = runBlocking(Dispatchers.Default) {
     val project = produceDependencyAndDependentPlugins()
     val result = validatePluginModel(project)
     assertThat(result.errors).isEmpty()
@@ -68,7 +75,7 @@ class PluginModelValidatorTest {
   }
 
   @Test
-  fun `dependency on a plugin must be specified as a plugin`() = runBlocking(Dispatchers.Default) {
+  fun `dependency on a plugin must be specified as a plugin`(): Unit = runBlocking(Dispatchers.Default) {
     val project = produceDependencyAndDependentPlugins {
       it.replace("<plugin id=\"dependency\"/>", "<module name=\"intellij.dependent\"/>")
     }
@@ -78,7 +85,7 @@ class PluginModelValidatorTest {
   }
 
   @Test
-  fun `dependency on a plugin must be resolvable`() = runBlocking(Dispatchers.Default) {
+  fun `dependency on a plugin must be resolvable`(): Unit = runBlocking(Dispatchers.Default) {
     val project = produceDependencyAndDependentPlugins {
       it.replace("<plugin id=\"dependency\"/>", "<plugin id=\"incorrectId\"/>")
     }
@@ -88,7 +95,7 @@ class PluginModelValidatorTest {
   }
 
   @Test
-  fun `content module in the same source module`() = runBlocking(Dispatchers.Default) {
+  fun `content module in the same source module`(): Unit = runBlocking(Dispatchers.Default) {
     val project = producePluginWithContentModuleInTheSameSourceModule()
     val result = validatePluginModel(project)
     assertWithMatchSnapshot(result.errorsAsString())
@@ -288,7 +295,30 @@ class PluginModelValidatorTest {
     return project
   }
 
-  private fun assertWithMatchSnapshot(charSequence: CharSequence) = assertThat(charSequence).toMatchSnapshot(snapshot)
+  private fun assertWithMatchSnapshot(charSequence: CharSequence) {
+    cleanupSnapshots.get().add(snapshot)
+    assertThat(charSequence).toMatchSnapshot(snapshot)
+  }
+}
+
+/**
+ * Deletes each snapshot file in [dir] that no test of the class used, as `CleanupSnapshots` does.
+ * The test adds each snapshot that it matches to the set. On TeamCity, the fixture deletes nothing.
+ */
+private fun cleanupSnapshotsFixture(dir: Path): TestFixture<MutableSet<Path>> = testFixture {
+  val usedPaths = HashSet<Path>()
+  initialized(usedPaths) {
+    if (System.getenv("TEAMCITY_VERSION") == null) {
+      dir.directoryStreamIfExists {
+        for (file in it) {
+          if (!usedPaths.contains(file) && !file.isHidden() && file.isRegularFile()) {
+            file.deleteExisting()
+            println("Remove outdated snapshot ${dir.relativize(file)}")
+          }
+        }
+      }
+    }
+  }
 }
 
 private fun writeIdeaPluginXml(file: Path, @Language("xml") content: String, mutator: (String) -> String = { it }): Path {

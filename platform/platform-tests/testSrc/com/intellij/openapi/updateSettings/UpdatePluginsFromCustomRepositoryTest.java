@@ -11,8 +11,8 @@ import com.intellij.openapi.updateSettings.impl.PluginUpdateCandidateDecision;
 import com.intellij.openapi.updateSettings.impl.UpdateChecker;
 import com.intellij.openapi.util.BuildNumber;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,12 +21,13 @@ import java.util.Map;
 
 import static com.intellij.openapi.updateSettings.impl.PluginUpdateCandidateDecision.AcceptUpdateToHigherVersion;
 import static com.intellij.openapi.updateSettings.impl.PluginUpdateCandidateDecision.AcceptUpdateToLowerVersionForBrokenOrIncompatiblePlugin;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class UpdatePluginsFromCustomRepositoryTest extends BareTestFixtureTestCase {
+@TestApplication
+public class UpdatePluginsFromCustomRepositoryTest {
   @Test
   public void testRestartedUpdateKeepsPendingDescriptor() throws Exception {
     Path descriptorPath = Path.of(
@@ -65,7 +66,7 @@ public class UpdatePluginsFromCustomRepositoryTest extends BareTestFixtureTestCa
   public void testOnlyCompatiblePluginsAreChecked() throws Exception {
     Map<PluginId, PluginDownloader> toUpdate = new LinkedHashMap<>();
     Map<PluginId, PluginDownloader> toDowngrade = new LinkedHashMap<>();
-    Path base = Path.of(PlatformTestUtil.getPlatformTestDataPath(), "updates/customRepositories", getTestName(true));
+    Path base = Path.of(PlatformTestUtil.getPlatformTestDataPath(), "updates/customRepositories", "onlyCompatiblePluginsAreChecked");
     BuildNumber buildNumber = BuildNumber.fromString("IU-142.100");
     for (String name : new String[]{"plugin1.xml", "plugin2.xml"}) {
       IdeaPluginDescriptorImpl descriptor = PluginDescriptorLoadUtilsKt
@@ -80,7 +81,7 @@ public class UpdatePluginsFromCustomRepositoryTest extends BareTestFixtureTestCa
         toDowngrade.put(descriptor.getPluginId(), downloader);
       }
     }
-    assertEquals("Found: " + toUpdate.size(), 1, toUpdate.size());
+    assertEquals(1, toUpdate.size(), "Found: " + toUpdate.size());
 
     PluginDownloader downloader = toUpdate.values().iterator().next();
     assertNotNull(downloader);

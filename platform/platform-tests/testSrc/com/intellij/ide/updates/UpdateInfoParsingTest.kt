@@ -10,12 +10,12 @@ import com.intellij.openapi.updateSettings.impl.productMigration.distributionXml
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.util.system.CpuArch
 import com.intellij.util.system.OS
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -26,7 +26,7 @@ class UpdateInfoParsingTest {
       assertNotNull(parseUpdateData(URL("https://www.jetbrains.com/updates/updates.xml").readText(), "IC"))
     }
     catch (e: IOException) {
-      assumeTrue(e.toString(), false)
+      assumeTrue(false, e.toString())
     }
   }
 
@@ -35,7 +35,7 @@ class UpdateInfoParsingTest {
       assertNotNull(parseUpdateData(URL("https://dl.google.com/android/studio/patches/updates.xml").readText(), "AI"))
     }
     catch (e: IOException) {
-      assumeTrue(e.toString(), false)
+      assumeTrue(false, e.toString())
     }
   }
 
@@ -164,15 +164,15 @@ class UpdateInfoParsingTest {
       val distribution = builds[0].distribution!!
       assertEquals("JB", distribution.product)
       assertEquals("https://www.jetbrains.com/go-to-unified.json", distribution.manifestUrl)
-      assertTrue(distribution.fileUrl, distribution.fileUrl.startsWith("https://download.jetbrains.com/unified-ide/unified-ide-"))
-      assertTrue(distribution.fileUrl, distribution.fileUrl.endsWith(extension))
+      assertTrue(distribution.fileUrl.startsWith("https://download.jetbrains.com/unified-ide/unified-ide-"), distribution.fileUrl)
+      assertTrue(distribution.fileUrl.endsWith(extension), distribution.fileUrl)
 
       assertNull(builds[1].distribution)
     }
     // `unix` is also the value of the other Unix systems, and only Linux reads the element
     val unixDistribution = parseUpdateData(updateData, "GO", distributionOs = "unix")!!.channels[0].builds[0].distribution
     if (OS.CURRENT == OS.Linux) {
-      assertTrue(unixDistribution!!.fileUrl, unixDistribution.fileUrl.endsWith(".tar.gz"))
+      assertTrue(unixDistribution!!.fileUrl.endsWith(".tar.gz"), unixDistribution.fileUrl)
     }
     else {
       assertNull(unixDistribution)
@@ -226,7 +226,7 @@ class UpdateInfoParsingTest {
         <file os="unix" arch="x64" url="https://download.jetbrains.com/unified-ide.tar.gz"/>
       </distribution>""".trimIndent())
     for (os in OS.entries - OS.Linux) {
-      assertNull(os.name, parseDistribution(distribution, os = "unix", arch = "x64", currentOs = os))
+      assertNull(parseDistribution(distribution, os = "unix", arch = "x64", currentOs = os), os.name)
     }
     assertNull(parseDistribution(distribution, os = "unknown", arch = "x64"))
     assertNull(parseDistribution(distribution, os = "unknown", arch = "x64", currentOs = OS.Linux))

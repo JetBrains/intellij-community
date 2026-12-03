@@ -6,17 +6,17 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.util.system.OS
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
+import kotlin.io.path.createDirectory
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -24,11 +24,11 @@ import kotlin.io.path.writeText
 private const val LAUNCHER = "bin/jetbrains64.exe"
 
 class MigrationWindowsInstallerTest {
-  @get:Rule
-  val tempDir = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
-  private val workDir: Path by lazy { tempDir.newFolder("work").toPath() }
-  private val target: Path by lazy { tempDir.root.toPath().resolve("Programs").resolve("JetBrains") }
+  private val workDir: Path by lazy { tempDir.resolve("work").createDirectory() }
+  private val target: Path by lazy { tempDir.resolve("Programs").resolve("JetBrains") }
   private val installer: Path by lazy { workDir.resolve("distribution.exe").also { it.writeText("the installer") } }
   private val removed = ArrayList<Path>()
 
@@ -46,7 +46,7 @@ class MigrationWindowsInstallerTest {
       val target = Path.of("${root}\\Programs\\JetBrains")
       val arguments = windowsInstallerArguments(config, log, target)!!
       // Java puts quotes around an argument that is empty or has a space, and the installer rejects the quotes
-      assertTrue(root, arguments.none { it.isEmpty() || ' ' in it })
+      assertTrue(arguments.none { it.isEmpty() || ' ' in it }, root)
       assertEquals("/S /NCRC /CONFIG=${config} /LOG=${log} /D=${target}", arguments.joinToString(" "))
     }
   }
@@ -74,9 +74,9 @@ class MigrationWindowsInstallerTest {
         // Windows has no such path
         continue
       }
-      assertNull(text, windowsInstallerArguments(bad, good, good))
-      assertNull(text, windowsInstallerArguments(good, bad, good))
-      assertNull(text, windowsInstallerArguments(good, good, bad))
+      assertNull(windowsInstallerArguments(bad, good, good), text)
+      assertNull(windowsInstallerArguments(good, bad, good), text)
+      assertNull(windowsInstallerArguments(good, good, bad), text)
     }
   }
 
@@ -176,7 +176,7 @@ class MigrationWindowsInstallerTest {
 
   @Test
   fun `path that the installer cannot read gives the install error before the download`() {
-    val spaced = tempDir.root.toPath().resolve("John  Smith").resolve("JetBrains")
+    val spaced = tempDir.resolve("John  Smith").resolve("JetBrains")
     val error = assertThrows(MigrationInstallException::class.java) {
       install(target = spaced, isTrusted = { error("no check") }, download = { error("no download") }, runInstaller = { _, _ -> error("no installer") })
     }

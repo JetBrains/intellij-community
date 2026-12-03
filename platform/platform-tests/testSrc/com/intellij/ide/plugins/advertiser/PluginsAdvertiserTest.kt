@@ -10,14 +10,13 @@ import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.PluginAdvertiserExtensionsStateService
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.getSuggestionData
 import com.intellij.openapi.util.registry.Registry
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.ProjectRule
+import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.runBlocking
-import org.junit.BeforeClass
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Test
 import java.io.File
 import javax.swing.Icon
 import kotlin.test.assertEquals
@@ -25,13 +24,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+@TestApplication
 class PluginsAdvertiserTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule(preloadServices = true)
+    private val projectFixture = projectFixture(openProjectTask = createTestOpenProjectOptions(runPostStartUpActivities = false), openAfterCreation = true)
 
-    @BeforeClass
+    @BeforeAll
     @JvmStatic
     fun loadExtensions() {
       val path = PlatformTestUtil.getPlatformTestDataPath() + "plugins/pluginAdvertiser/extensions.json"
@@ -41,14 +39,12 @@ class PluginsAdvertiserTest {
     }
   }
 
-  @JvmField
-  @Rule
-  val disposableRule: DisposableRule = DisposableRule()
+  private val project get() = projectFixture.get()
 
   @Test
-  fun suggestedIde() = runBlocking {
+  fun suggestedIde(): Unit = runBlocking {
     preparePluginCache("*.js" to PluginData("JavaScript"))
-    val suggestion = getSuggestionData(project = projectRule.project,
+    val suggestion = getSuggestionData(project = project,
                                        activeProductCode = "IC",
                                        fileName = "foo.js",
                                        fileType = PlainTextFileType.INSTANCE)
@@ -60,20 +56,20 @@ class PluginsAdvertiserTest {
    * Both are plain text like, which is the property the advertiser reads.
    */
   @Test
-  fun ideSuggestionForExtensionMappedToPlainTextLikeFileType() = runBlocking {
+  fun ideSuggestionForExtensionMappedToPlainTextLikeFileType(): Unit = runBlocking {
     preparePluginCache("*.js" to PluginData("JavaScript"))
     withJsMappedToPlainText {
-      val suggestion = getSuggestionData(projectRule.project, "IC", "foo.js", PlainTextFileType.INSTANCE)
+      val suggestion = getSuggestionData(project, "IC", "foo.js", PlainTextFileType.INSTANCE)
       assertTrue(suggestion!!.hasSuggestedIde)
     }
   }
 
   @Test
-  fun suggestedIdeDismissed() = runBlocking {
+  fun suggestedIdeDismissed(): Unit = runBlocking {
     preparePluginCache("*.js" to PluginData("JavaScript", isBundled = true))
     PropertiesComponent.getInstance().setValue("promo.ignore.suggested.ide", true)
     try {
-      val suggestion = getSuggestionData(projectRule.project, "IC", "foo.js", PlainTextFileType.INSTANCE)
+      val suggestion = getSuggestionData(project, "IC", "foo.js", PlainTextFileType.INSTANCE)
       assertEquals(0, suggestion!!.suggestedIdes.size)
     }
     finally {
@@ -82,46 +78,46 @@ class PluginsAdvertiserTest {
   }
 
   @Test
-  fun suggestedIdeInPyCharmCommunity() = runBlocking {
+  fun suggestedIdeInPyCharmCommunity(): Unit = runBlocking {
     preparePluginCache("*.js" to PluginData("JavaScript"))
-    val suggestion = getSuggestionData(projectRule.project, "PC", "foo.js", PlainTextFileType.INSTANCE)
+    val suggestion = getSuggestionData(project, "PC", "foo.js", PlainTextFileType.INSTANCE)
     assertEquals(listOf("PyCharm Pro"), suggestion!!.suggestedIdes.map { it.name })
   }
 
   @Test
-  fun noSuggestionForNonPlainTextFile() = runBlocking {
+  fun noSuggestionForNonPlainTextFile(): Unit = runBlocking {
     preparePluginCache("*.xml" to null)
-    val suggestion = getSuggestionData(projectRule.project, "IU", "foo.xml", SupportedFileType())
+    val suggestion = getSuggestionData(project, "IU", "foo.xml", SupportedFileType())
     assertEquals(0, suggestion!!.suggestedIdes.size)
   }
 
   @Test
-  fun suggestionForNonPlainTextFile() = runBlocking {
+  fun suggestionForNonPlainTextFile(): Unit = runBlocking {
     preparePluginCache("build.xml" to PluginData("Ant"))
-    val suggestion = getSuggestionData(projectRule.project, "IU", "build.xml", SupportedFileType())
+    val suggestion = getSuggestionData(project, "IU", "build.xml", SupportedFileType())
 
     assertNotNull(suggestion)
     assertEquals(listOf("Ant"), suggestion.thirdParty.map { it.pluginIdString })
   }
 
   @Test
-  fun noSuggestionForUnknownExtension() = runBlocking {
+  fun noSuggestionForUnknownExtension(): Unit = runBlocking {
     preparePluginCache("*.jaba" to null)
-    val suggestion = getSuggestionData(projectRule.project, "IC", "foo.jaba", PlainTextFileType.INSTANCE)
+    val suggestion = getSuggestionData(project, "IC", "foo.jaba", PlainTextFileType.INSTANCE)
     assertEquals(0, suggestion!!.suggestedIdes.size)
   }
 
   @Test
-  fun suggestCLionInIU() = runBlocking {
+  fun suggestCLionInIU(): Unit = runBlocking {
     preparePluginCache("*.cpp" to null)
-    val suggestion = getSuggestionData(projectRule.project, "IU", "foo.cpp", PlainTextFileType.INSTANCE)
+    val suggestion = getSuggestionData(project, "IU", "foo.cpp", PlainTextFileType.INSTANCE)
     assertEquals("CLion", suggestion!!.suggestedIdes.single().name)
   }
 
   @Test
-  fun suggestPluginByExtension() = runBlocking {
+  fun suggestPluginByExtension(): Unit = runBlocking {
     preparePluginCache("*.lua" to PluginData("Lua"))
-    val suggestion = getSuggestionData(projectRule.project, "IU", "foo.lua", PlainTextFileType.INSTANCE)
+    val suggestion = getSuggestionData(project, "IU", "foo.lua", PlainTextFileType.INSTANCE)
 
     assertNotNull(suggestion)
     assertEquals(listOf("Lua"), suggestion.thirdParty.map { it.pluginIdString })

@@ -3,27 +3,26 @@ package com.intellij.openapi.updateSettings.impl.productMigration
 
 import com.intellij.openapi.application.productMigration.MigrationRedirectStart
 import com.intellij.openapi.application.productMigration.migrationRedirectStart
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 
 class MigrationRedirectStartTest {
-  @get:Rule
-  val tempDir = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
   private lateinit var currentDir: Path
   private lateinit var file: Path
   private lateinit var project: Path
 
-  @Before
+  @BeforeEach
   fun createFiles() {
-    currentDir = tempDir.root.toPath()
+    currentDir = tempDir
     file = currentDir.resolve("main.go").createFile()
     project = currentDir.resolve("project").createDirectories()
   }

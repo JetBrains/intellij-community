@@ -3,25 +3,17 @@ package com.intellij.ide.plugins
 
 import com.intellij.ide.plugins.auth.PluginRepositoryAuthProvider
 import com.intellij.ide.plugins.auth.PluginRepositoryAuthService
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.openapi.Disposable
 import com.intellij.testFramework.ExtensionTestUtil
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
+@TestApplication
 class PluginRepositoryAuthServiceTest {
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   private val headers = mapOf("Header" to "DATA")
   private val fooDomain = "foo.bar"
@@ -100,6 +92,6 @@ class PluginRepositoryAuthServiceTest {
   }
 
   private fun setupContributors(vararg contributor: PluginRepositoryAuthProvider) {
-    ExtensionTestUtil.maskExtensions(PluginRepositoryAuthProvider.EP_NAME, contributor.asList(), disposableRule.disposable)
+    ExtensionTestUtil.maskExtensions(PluginRepositoryAuthProvider.EP_NAME, contributor.asList(), disposable)
   }
 }

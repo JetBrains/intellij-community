@@ -10,22 +10,21 @@ import com.intellij.openapi.application.productMigration.migrationLauncherComman
 import com.intellij.openapi.application.productMigration.readMigrationLaunchParameters
 import com.intellij.openapi.application.productMigration.startMigrationLauncher
 import com.intellij.util.system.OS
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.readText
 
 class MigrationLaunchContractTest {
-  @get:Rule
-  val tempDir = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
   @Test
   fun `launch arguments have the version, the reason, the source product and the projects`() {
@@ -126,8 +125,8 @@ class MigrationLaunchContractTest {
   @Test
   fun `Linux launcher starts in a new session with no terminal`() {
     assumeTrue(OS.CURRENT == OS.Linux)
-    assumeTrue("no setsid", Files.isExecutable(Path.of("/usr/bin/setsid")) || Files.isExecutable(Path.of("/bin/setsid")))
-    val stat = tempDir.root.toPath().resolve("stat.txt")
+    assumeTrue(Files.isExecutable(Path.of("/usr/bin/setsid")) || Files.isExecutable(Path.of("/bin/setsid")), "no setsid")
+    val stat = tempDir.resolve("stat.txt")
     val script = "read line < /proc/self/stat; echo \"\$line\" > '${stat}'"
     val process = startMigrationLauncher(listOf("/bin/sh", "-c", script), OS.Linux)!!
     try {

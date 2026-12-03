@@ -7,20 +7,20 @@ import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.PluginAdver
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.UnknownFeature
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.UnknownFeaturesCollector
 import com.intellij.platform.util.coroutines.childScope
-import com.intellij.testFramework.ProjectRule
+import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.test.assertTrue
 
+@TestApplication
 class PluginAdvertiserRescanTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val projectRule: ProjectRule = ProjectRule()
+    private val projectFixture = projectFixture(openProjectTask = createTestOpenProjectOptions(runPostStartUpActivities = false), openAfterCreation = true)
   }
 
   /**
@@ -28,8 +28,8 @@ class PluginAdvertiserRescanTest {
    * A feature that the project open already advertised, such as an unknown run configuration type, does not come back.
    */
   @Test
-  fun aRescanAdvertisesNoFeatureOtherThanADependency() = runBlocking {
-    val project = projectRule.project
+  fun aRescanAdvertisesNoFeatureOtherThanADependency(): Unit = runBlocking {
+    val project = projectFixture.get()
     val collector = UnknownFeaturesCollector.getInstance(project)
     val runConfiguration = UnknownFeature("com.intellij.configurationType", "Run Configuration", "UNKNOWN_RUN_CONFIGURATION_TYPE")
     collector.registerUnknownFeature(runConfiguration)

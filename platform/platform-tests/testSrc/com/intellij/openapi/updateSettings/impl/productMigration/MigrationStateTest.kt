@@ -9,16 +9,15 @@ import com.intellij.openapi.application.productMigration.migrationStateFile
 import com.intellij.openapi.application.productMigration.readMigrationState
 import com.intellij.openapi.application.productMigration.writeMigrationState
 import com.intellij.util.system.OS
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.IOException
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
@@ -29,14 +28,14 @@ import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 class MigrationStateTest {
-  @get:Rule
-  val tempDir = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
-  private val configDir: Path by lazy { tempDir.root.toPath().resolve("config") }
+  private val configDir: Path by lazy { tempDir.resolve("config") }
   private val file: Path by lazy { migrationStateFile(configDir) }
-  private val app: Path by lazy { tempDir.root.toPath().resolve("Unified IDE.app").createDirectories() }
+  private val app: Path by lazy { tempDir.resolve("Unified IDE.app").createDirectories() }
 
-  @Before
+  @BeforeEach
   fun writeApp() {
     // the check reads the launcher of the OS of the test machine, and Windows needs one
     writeMacLauncher(app, osName = currentLaunchOsName())
@@ -89,8 +88,8 @@ class MigrationStateTest {
     )
     for (text in invalid) {
       write(text)
-      assertNull(text, read())
-      assertFalse(text, file.exists())
+      assertNull(read(), text)
+      assertFalse(file.exists(), text)
     }
   }
 
@@ -105,7 +104,7 @@ class MigrationStateTest {
 
   @Test
   fun `missing application is ignored and deleted`() {
-    write(json(app = quoted(tempDir.root.toPath().resolve("Missing.app").toString())))
+    write(json(app = quoted(tempDir.resolve("Missing.app").toString())))
     assertNull(read())
     assertFalse(file.exists())
   }
@@ -133,7 +132,7 @@ class MigrationStateTest {
 
   @Test
   fun `Windows application with a launcher is valid`() {
-    val windowsApp = tempDir.root.toPath().resolve("Programs/JetBrains")
+    val windowsApp = tempDir.resolve("Programs/JetBrains")
     writeRootLauncher(windowsApp, osName = "Windows", launcherPath = "bin/jetbrains64.exe")
     write(json(app = quoted(windowsApp.toString())))
     assertEquals(windowsApp, readMigrationState(file, OS.Windows)!!.app)
@@ -150,7 +149,7 @@ class MigrationStateTest {
 
   @Test
   fun `Linux application with a launcher is valid`() {
-    val linuxApp = tempDir.root.toPath().resolve("JetBrains/unified-ide-271.100")
+    val linuxApp = tempDir.resolve("JetBrains/unified-ide-271.100")
     writeRootLauncher(linuxApp, osName = "Linux", launcherPath = "bin/jetbrains")
     write(json(app = quoted(linuxApp.toString())))
     assertEquals(linuxApp, readMigrationState(file, OS.Linux)!!.app)
@@ -235,7 +234,7 @@ class MigrationStateTest {
 
   @Test
   fun `store with kill switch keeps installed state of missing app`() {
-    write(json(app = quoted(tempDir.root.toPath().resolve("Missing.app").toString())))
+    write(json(app = quoted(tempDir.resolve("Missing.app").toString())))
     val stateBytes = file.readBytes()
     assertNull(MigrationStateStore(file, isMigrationDisabled = true).get())
     assertArrayEquals(stateBytes, file.readBytes())
@@ -246,7 +245,7 @@ class MigrationStateTest {
     write(json(status = "\"moved\""))
     assertEquals(MigrationStatus.MOVED, MigrationStateStore(file, isMigrationDisabled = false).get()!!.status)
 
-    write(json(app = quoted(tempDir.root.toPath().resolve("Missing.app").toString())))
+    write(json(app = quoted(tempDir.resolve("Missing.app").toString())))
     assertNull(MigrationStateStore(file, isMigrationDisabled = false).get())
     assertFalse(file.exists())
   }

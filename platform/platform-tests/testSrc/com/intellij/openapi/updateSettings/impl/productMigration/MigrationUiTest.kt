@@ -6,9 +6,9 @@ import com.intellij.openapi.application.productMigration.plainTextArea
 import com.intellij.openapi.application.productMigration.plainTextButton
 import com.intellij.openapi.application.productMigration.plainTextLink
 import com.intellij.util.ui.JBFont
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 import javax.accessibility.AccessibleRole
 import javax.swing.plaf.basic.BasicHTML
 

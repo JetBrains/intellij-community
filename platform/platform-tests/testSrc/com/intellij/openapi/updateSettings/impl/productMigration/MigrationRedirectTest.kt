@@ -22,17 +22,16 @@ import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.util.system.OS
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.swing.Icon
@@ -47,16 +46,16 @@ import kotlin.io.path.writeText
 private const val LONG_WAIT_MILLIS = 30_000L
 
 class MigrationRedirectTest {
-  @get:Rule
-  val tempDir = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
-  private val configDir: Path by lazy { tempDir.root.toPath().resolve("config") }
+  private val configDir: Path by lazy { tempDir.resolve("config") }
   private val stateFile: Path by lazy { migrationStateFile(configDir) }
   private val contentFile: Path by lazy { migrationRedirectContentFile(stateFile) }
-  private val app: Path by lazy { tempDir.root.toPath().resolve("Unified IDE.app").createDirectories() }
+  private val app: Path by lazy { tempDir.resolve("Unified IDE.app").createDirectories() }
   private lateinit var launcher: Path
 
-  @Before
+  @BeforeEach
   fun writeApp() {
     // the redirect reads the launcher of the OS of the test machine, and Windows needs one
     launcher = writeMacLauncher(app, osName = currentLaunchOsName())
@@ -123,7 +122,7 @@ class MigrationRedirectTest {
   fun `each kind of start has the launcher of the Unified IDE`() {
     writeState(MigrationStatus.MOVED)
     for (start in MigrationRedirectStart.entries) {
-      assertEquals(start.name, launcher, load(start)!!.launcher)
+      assertEquals(launcher, load(start)!!.launcher, start.name)
     }
   }
 
@@ -133,20 +132,20 @@ class MigrationRedirectTest {
     for (start in MigrationRedirectStart.entries) {
       writeState(MigrationStatus.MOVED)
       writeContent()
-      assertNull(start.name, loadMigrationRedirect(start, stateFile, isMigrationDisabled = false, os = OS.Windows))
-      assertFalse(start.name, stateFile.exists())
-      assertFalse(start.name, contentFile.exists())
+      assertNull(loadMigrationRedirect(start, stateFile, isMigrationDisabled = false, os = OS.Windows), start.name)
+      assertFalse(stateFile.exists(), start.name)
+      assertFalse(contentFile.exists(), start.name)
     }
   }
 
   @Test
   fun `Windows application with a launcher is redirected`() {
-    val windowsApp = tempDir.root.toPath().resolve("Programs/JetBrains")
+    val windowsApp = tempDir.resolve("Programs/JetBrains")
     val windowsLauncher = writeRootLauncher(windowsApp, osName = "Windows", launcherPath = "bin/jetbrains64.exe")
     writeState(MigrationStatus.MOVED, app = windowsApp)
     for (start in MigrationRedirectStart.entries) {
       val redirect = loadMigrationRedirect(start, stateFile, isMigrationDisabled = false, os = OS.Windows)
-      assertEquals(start.name, windowsLauncher, redirect!!.launcher)
+      assertEquals(windowsLauncher, redirect!!.launcher, start.name)
     }
     assertTrue(stateFile.exists())
   }
@@ -157,20 +156,20 @@ class MigrationRedirectTest {
     for (start in MigrationRedirectStart.entries) {
       writeState(MigrationStatus.MOVED)
       writeContent()
-      assertNull(start.name, loadMigrationRedirect(start, stateFile, isMigrationDisabled = false, os = OS.Linux))
-      assertFalse(start.name, stateFile.exists())
-      assertFalse(start.name, contentFile.exists())
+      assertNull(loadMigrationRedirect(start, stateFile, isMigrationDisabled = false, os = OS.Linux), start.name)
+      assertFalse(stateFile.exists(), start.name)
+      assertFalse(contentFile.exists(), start.name)
     }
   }
 
   @Test
   fun `Linux application with a launcher is redirected`() {
-    val linuxApp = tempDir.root.toPath().resolve("JetBrains/unified-ide-271.100")
+    val linuxApp = tempDir.resolve("JetBrains/unified-ide-271.100")
     val linuxLauncher = writeRootLauncher(linuxApp, osName = "Linux", launcherPath = "bin/jetbrains")
     writeState(MigrationStatus.MOVED, app = linuxApp)
     for (start in MigrationRedirectStart.entries) {
       val redirect = loadMigrationRedirect(start, stateFile, isMigrationDisabled = false, os = OS.Linux)
-      assertEquals(start.name, linuxLauncher, redirect!!.launcher)
+      assertEquals(linuxLauncher, redirect!!.launcher, start.name)
     }
     assertTrue(stateFile.exists())
   }
@@ -181,14 +180,14 @@ class MigrationRedirectTest {
     writeState(MigrationStatus.MOVED)
     for (start in MigrationRedirectStart.entries) {
       val redirect = loadMigrationRedirect(start, stateFile, isMigrationDisabled = false, os = OS.macOS)
-      assertNull(start.name, redirect!!.launcher)
+      assertNull(redirect!!.launcher, start.name)
     }
     assertTrue(stateFile.exists())
   }
 
   @Test
   fun `missing application deletes the state and the copy`() {
-    writeState(MigrationStatus.MOVED, app = tempDir.root.toPath().resolve("Missing.app"))
+    writeState(MigrationStatus.MOVED, app = tempDir.resolve("Missing.app"))
     writeContent()
     assertNull(load(MigrationRedirectStart.OPEN))
     assertFalse(stateFile.exists())
@@ -197,7 +196,7 @@ class MigrationRedirectTest {
 
   @Test
   fun `start that is not redirected reads no file`() {
-    writeState(MigrationStatus.MOVED, app = tempDir.root.toPath().resolve("Missing.app"))
+    writeState(MigrationStatus.MOVED, app = tempDir.resolve("Missing.app"))
     writeContent()
     assertNull(load(null))
     assertTrue(stateFile.exists())
@@ -212,7 +211,7 @@ class MigrationRedirectTest {
     val base = redirectContent()
     writeMigrationRedirectContent(MigrationRedirectContent(base.texts, MigrationImageData(flat, flat), base.targetLogo), contentFile)
     val content = load(MigrationRedirectStart.OPEN)?.content
-    assertNotNull("the copy passes the check of the SVG size", content)
+    assertNotNull(content, "the copy passes the check of the SVG size")
 
     var isWindowShown = false
     val choice = show(content!!) { _, _, _, _ ->
@@ -220,7 +219,7 @@ class MigrationRedirectTest {
       MigrationRedirectChoice.EXIT
     }
     assertEquals(MigrationRedirectChoice.LAUNCH, choice)
-    assertFalse("the render fails before the window", isWindowShown)
+    assertFalse(isWindowShown, "the render fails before the window")
     assertFalse(contentFile.exists())
     assertTrue(stateFile.exists())
   }
@@ -261,7 +260,7 @@ class MigrationRedirectTest {
     writeContent()
     val failingClose = AutoCloseable { throw IllegalStateException("the look and feel cannot be restored") }
     val choice = show(loadContent(), setLookAndFeel = { failingClose }) { _, _, _, _ -> MigrationRedirectChoice.EXIT }
-    assertEquals("a failure of the cleanup does not change the choice", MigrationRedirectChoice.EXIT, choice)
+    assertEquals(MigrationRedirectChoice.EXIT, choice, "a failure of the cleanup does not change the choice")
     assertTrue(contentFile.exists())
   }
 
@@ -320,8 +319,8 @@ class MigrationRedirectTest {
         calls.add("end $customHeader")
       }
     }
-    assertEquals("the choice of the second window, not the launch of a failure", MigrationRedirectChoice.EXIT, choice)
-    assertEquals("the first window ends before the second one starts", listOf("start true", "end true", "start false", "end false"), calls)
+    assertEquals(MigrationRedirectChoice.EXIT, choice, "the choice of the second window, not the launch of a failure")
+    assertEquals(listOf("start true", "end true", "start false", "end false"), calls, "the first window ends before the second one starts")
     assertTrue(contentFile.exists())
     assertTrue(stateFile.exists())
   }
@@ -348,14 +347,14 @@ class MigrationRedirectTest {
     val launcher = app.resolve("Contents/MacOS/light")
     for (os in OS.entries) {
       val command = migrationRedirectCommand(app, "GO", listOf("--wait", "/a"), launcher, waits = true, os = os)
-      assertEquals(os.name, listOf(
+      assertEquals(listOf(
         launcher.toString(),
         "-Dide.migration.version=1",
         "-Dide.migration.reason=redirect",
         "-Dide.migration.source.product=GO",
         "--wait",
         "/a",
-      ), command)
+      ), command, os.name)
     }
   }
 
@@ -392,11 +391,11 @@ class MigrationRedirectTest {
   fun `no command without a launcher, except the macOS start that does not wait`() {
     val app = Path.of("/Users/me/Applications/Unified IDE.app")
     for (os in OS.entries) {
-      assertNull(os.name, migrationRedirectCommand(app, "GO", emptyList(), launcher = null, waits = true, os = os))
+      assertNull(migrationRedirectCommand(app, "GO", emptyList(), launcher = null, waits = true, os = os), os.name)
     }
     assertEquals("/usr/bin/open", migrationRedirectCommand(app, "GO", emptyList(), launcher = null, waits = false, os = OS.macOS)!!.first())
     for (os in OS.entries - OS.macOS) {
-      assertNull(os.name, migrationRedirectCommand(app, "GO", emptyList(), launcher = null, waits = false, os = os))
+      assertNull(migrationRedirectCommand(app, "GO", emptyList(), launcher = null, waits = false, os = os), os.name)
     }
   }
 
@@ -405,19 +404,19 @@ class MigrationRedirectTest {
     val app = Path.of("/opt/unified-ide")
     val launcher = app.resolve("bin/unified")
     for (os in OS.entries - OS.macOS - OS.Windows - OS.Linux) {
-      assertNull(os.name, migrationRedirectCommand(app, "GO", listOf("/a"), launcher, waits = false, os = os))
+      assertNull(migrationRedirectCommand(app, "GO", listOf("/a"), launcher, waits = false, os = os), os.name)
     }
   }
 
   @Test
   fun `forwarded arguments have no property of this IDE`() {
     val args = listOf("nosplash", "/a", "-Didea.config.path=/x", "-Dfoo", "--wait", "-Da=b=c", "/b")
-    assertEquals(listOf("nosplash", "/a", "-Dfoo", "--wait", "/b"), migrationRedirectArguments(args, tempDir.root.toPath()))
+    assertEquals(listOf("nosplash", "/a", "-Dfoo", "--wait", "/b"), migrationRedirectArguments(args, tempDir))
   }
 
   @Test
   fun `forwarded arguments are absolute`() {
-    val currentDir = tempDir.root.toPath().resolve("work").createDirectories()
+    val currentDir = tempDir.resolve("work").createDirectories()
     val file = currentDir.resolve("main.go").createFile()
     val a = currentDir.resolve("a").createFile()
     val b = currentDir.resolve("b").createFile()
@@ -435,7 +434,7 @@ class MigrationRedirectTest {
 
   @Test
   fun `open requests give the URL first and absolute paths`() {
-    val file = tempDir.root.toPath().resolve("a.go")
+    val file = tempDir.resolve("a.go")
     assertEquals(listOf("jetbrains://idea/navigate", file.toString()),
                  MigrationOpenRequests(listOf(file), "jetbrains://idea/navigate").toArguments())
     assertEquals(emptyList<String>(), MigrationOpenRequests(emptyList(), null).toArguments())
@@ -444,14 +443,14 @@ class MigrationRedirectTest {
   @Test
   fun `failed start returns null`() {
     // `open` fails for a missing application, and another OS has no command without a launcher
-    val state = MigrationState(MigrationStatus.MOVED, tempDir.root.toPath().resolve("Missing.app"), "JB")
+    val state = MigrationState(MigrationStatus.MOVED, tempDir.resolve("Missing.app"), "JB")
     assertNull(launch(MigrationRedirect(state, waits = false, content = null, launcher = null), emptyList()))
   }
 
   @Test
   fun `Linux launch that does not wait returns 0 for a launcher that ends with 0`() {
     assumeTrue(OS.CURRENT == OS.Linux)
-    val marker = tempDir.root.toPath().resolve("started.txt")
+    val marker = tempDir.resolve("started.txt")
     val redirect = linuxRedirect("#!/bin/sh\necho \"$@\" > '${marker}'\n")
     assertEquals(0, launch(redirect, listOf("/a b")))
     assertEquals("-Dide.migration.version=1 -Dide.migration.reason=redirect -Dide.migration.source.product=GO /a b", marker.readText().trim())
@@ -466,7 +465,7 @@ class MigrationRedirectTest {
   @Test
   fun `Linux launch that does not wait returns 0 for a launcher that runs longer than the wait`() {
     assumeTrue(OS.CURRENT == OS.Linux)
-    val pidFile = tempDir.root.toPath().resolve("pid.txt")
+    val pidFile = tempDir.resolve("pid.txt")
     // `exec` keeps the process ID, so the test can end the launcher
     val redirect = linuxRedirect("#!/bin/sh\necho $$ > '${pidFile}'\nexec sleep 600\n")
     try {
@@ -476,7 +475,7 @@ class MigrationRedirectTest {
       val deadline = System.currentTimeMillis() + 10_000
       while ((!pidFile.exists() || pidFile.readText().isBlank()) && System.currentTimeMillis() < deadline) Thread.sleep(50)
       val launcherProcess = ProcessHandle.of(pidFile.readText().trim().toLong())
-      assertTrue("the launcher runs after the wait", launcherProcess.isPresent && launcherProcess.get().isAlive)
+      assertTrue(launcherProcess.isPresent && launcherProcess.get().isAlive, "the launcher runs after the wait")
       launcherProcess.get().destroyForcibly()
     }
   }
@@ -520,7 +519,7 @@ class MigrationRedirectTest {
     val stateBytes = stateFile.readBytes()
     val contentBytes = contentFile.readBytes()
     for (start in MigrationRedirectStart.entries) {
-      assertNull(start.name, loadMigrationRedirect(start, stateFile, isMigrationDisabled = true))
+      assertNull(loadMigrationRedirect(start, stateFile, isMigrationDisabled = true), start.name)
     }
     assertArrayEquals(stateBytes, stateFile.readBytes())
     assertArrayEquals(contentBytes, contentFile.readBytes())
@@ -528,11 +527,11 @@ class MigrationRedirectTest {
 
   @Test
   fun `kill switch keeps the state of a missing app`() {
-    writeState(MigrationStatus.MOVED, app = tempDir.root.toPath().resolve("Missing.app"))
+    writeState(MigrationStatus.MOVED, app = tempDir.resolve("Missing.app"))
     writeContent()
     val stateBytes = stateFile.readBytes()
     for (start in MigrationRedirectStart.entries) {
-      assertNull(start.name, loadMigrationRedirect(start, stateFile, isMigrationDisabled = true))
+      assertNull(loadMigrationRedirect(start, stateFile, isMigrationDisabled = true), start.name)
     }
     assertArrayEquals(stateBytes, stateFile.readBytes())
     assertTrue(contentFile.exists())
@@ -543,10 +542,10 @@ class MigrationRedirectTest {
     writeState(MigrationStatus.MOVED)
     writeContent()
     for (start in MigrationRedirectStart.entries) {
-      assertNotNull(start.name, loadMigrationRedirect(start, stateFile, isMigrationDisabled = false))
+      assertNotNull(loadMigrationRedirect(start, stateFile, isMigrationDisabled = false), start.name)
     }
 
-    writeState(MigrationStatus.MOVED, app = tempDir.root.toPath().resolve("Missing.app"))
+    writeState(MigrationStatus.MOVED, app = tempDir.resolve("Missing.app"))
     assertNull(loadMigrationRedirect(MigrationRedirectStart.OPEN, stateFile, isMigrationDisabled = false))
     assertFalse(stateFile.exists())
   }
@@ -566,7 +565,7 @@ class MigrationRedirectTest {
 
   /** A redirect of a start that does not wait, to a Linux application with the launcher [script]. */
   private fun linuxRedirect(script: String): MigrationRedirect {
-    val linuxApp = tempDir.root.toPath().resolve("JetBrains/unified-ide-271.100")
+    val linuxApp = tempDir.resolve("JetBrains/unified-ide-271.100")
     val linuxLauncher = writeRootLauncher(linuxApp, osName = "Linux", launcherPath = "bin/jetbrains")
     linuxLauncher.writeText(script)
     val state = writeState(MigrationStatus.MOVED, app = linuxApp)

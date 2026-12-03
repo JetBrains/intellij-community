@@ -9,20 +9,20 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.util.system.OS
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.createDirectories
+import kotlin.io.path.createDirectory
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.exists
 import kotlin.io.path.isExecutable
@@ -36,12 +36,12 @@ private const val LAUNCHER = "bin/jetbrains"
 private const val ROOT = "unified-ide-271.100"
 
 class MigrationLinuxInstallerTest {
-  @get:Rule
-  val tempDir = TemporaryFolder()
+  @TempDir
+  lateinit var tempDir: Path
 
-  private val parent: Path by lazy { tempDir.newFolder("data").toPath().resolve("JetBrains").createDirectories() }
-  private val source: Path by lazy { tempDir.newFolder("source").toPath() }
-  private val archive: Path by lazy { tempDir.root.toPath().resolve("distribution.tar.gz").also { it.writeText("the archive") } }
+  private val parent: Path by lazy { tempDir.resolve("data").createDirectory().resolve("JetBrains").createDirectories() }
+  private val source: Path by lazy { tempDir.resolve("source").createDirectory() }
+  private val archive: Path by lazy { tempDir.resolve("distribution.tar.gz").also { it.writeText("the archive") } }
 
   @Test
   fun `download file name has the file type of the OS`() {
@@ -138,9 +138,9 @@ class MigrationLinuxInstallerTest {
     for ((index, content) in cases.withIndex()) {
       NioFiles.deleteRecursively(source)
       content(source.createDirectories())
-      val e = assertThrows("case ${index}", MigrationInstallException::class.java) { install() }
-      assertEquals("case ${index}", IdeBundle.message("updates.migration.error.install"), e.userMessage)
-      assertEquals("case ${index}", emptyList<String>(), names(parent))
+      val e = assertThrows(MigrationInstallException::class.java, { install() }, "case ${index}")
+      assertEquals(IdeBundle.message("updates.migration.error.install"), e.userMessage, "case ${index}")
+      assertEquals(emptyList<String>(), names(parent), "case ${index}")
     }
   }
 
@@ -225,16 +225,16 @@ class MigrationLinuxInstallerTest {
   @Test
   fun `real archive with an entry that goes out of the folder gives the install error and nothing stays`() {
     assumeTar()
-    val outside = tempDir.newFolder("outside").toPath()
+    val outside = tempDir.resolve("outside").createDirectory()
     val links = listOf(outside.resolve("file").toString(), "../../../outside/file")
     for (link in links) {
       NioFiles.deleteRecursively(source)
       val root = source.resolve(ROOT)
       writeApp(root)
       root.resolve("link").createSymbolicLinkPointingTo(Path.of(link))
-      val e = assertThrows(link, MigrationInstallException::class.java) { install(download = { tar(source, ROOT) }, unpack = ::unpack) }
-      assertEquals(link, IdeBundle.message("updates.migration.error.install"), e.userMessage)
-      assertEquals(link, emptyList<String>(), names(parent))
+      val e = assertThrows(MigrationInstallException::class.java, { install(download = { tar(source, ROOT) }, unpack = ::unpack) }, link)
+      assertEquals(IdeBundle.message("updates.migration.error.install"), e.userMessage, link)
+      assertEquals(emptyList<String>(), names(parent), link)
     }
 
     NioFiles.deleteRecursively(source)
@@ -269,12 +269,12 @@ class MigrationLinuxInstallerTest {
 
   private fun assumeTar() {
     IoTestUtil.assumeUnix()
-    assumeTrue("no tar", Files.isExecutable(Path.of("/usr/bin/tar")) || Files.isExecutable(Path.of("/bin/tar")))
+    assumeTrue(Files.isExecutable(Path.of("/usr/bin/tar")) || Files.isExecutable(Path.of("/bin/tar")), "no tar")
   }
 
   /** Makes a `.tar.gz` of [members] of [dir] with the `tar` program. `-P` keeps a member name with `..`. */
   private fun tar(dir: Path, vararg members: String): Path {
-    val file = tempDir.root.toPath().resolve("real.tar.gz")
+    val file = tempDir.resolve("real.tar.gz")
     Files.deleteIfExists(file)
     val process = ProcessBuilder(listOf("tar", "-czPf", file.toString(), "-C", dir.toString()) + members)
       .redirectErrorStream(true)
@@ -282,7 +282,7 @@ class MigrationLinuxInstallerTest {
       .apply { environment()["COPYFILE_DISABLE"] = "1" }
       .start()
     val output = process.inputStream.bufferedReader().readText()
-    assertEquals(output, 0, process.waitFor())
+    assertEquals(0, process.waitFor(), output)
     return file
   }
 }

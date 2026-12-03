@@ -8,31 +8,26 @@ import com.intellij.platform.testFramework.plugins.dependencies
 import com.intellij.platform.testFramework.plugins.depends
 import com.intellij.platform.testFramework.plugins.installAt
 import com.intellij.platform.testFramework.plugins.plugin
-import com.intellij.testFramework.EdtRule
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RunsInEdt
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.containers.map2Array
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 
 // TODO(IJPL-182235): add more tests for business logic of the service
-@RunsInEdt
+@TestApplication
 class DynamicPaidPluginsServiceTest {
-  @Rule
-  @JvmField
-  val projectRule = ProjectRule()
+  @TempDir
+  lateinit var tempDir: Path
 
-  @Rule
-  @JvmField
-  val runInEdt = EdtRule()
+  @BeforeEach
+  fun setUp() {
+    tempDir = tempDir.toRealPath()
+  }
 
-  @Rule
-  @JvmField
-  val tempDir: TempDirectory = TempDirectory()
-
-  private val rootPath get() = tempDir.rootPath
+  private val rootPath get() = tempDir
   private val pluginsDir get() = rootPath.resolve("plugins")
   private val ultimatePluginId = PluginManagerCore.ULTIMATE_PLUGIN_ID.idString
 

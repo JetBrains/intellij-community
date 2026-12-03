@@ -6,10 +6,11 @@ import com.intellij.openapi.updateSettings.impl.UpdateOptions
 import com.intellij.openapi.updateSettings.impl.UpdateSettings
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-class UpdateOptionsTest : BareTestFixtureTestCase() {
+@TestApplication
+class UpdateOptionsTest {
   @Test fun `auto check is enabled`() {
     // it is an important default value (true), so ensure that it is not inadvertently modified
     assertThat(UpdateSettings().isCheckNeeded).isTrue

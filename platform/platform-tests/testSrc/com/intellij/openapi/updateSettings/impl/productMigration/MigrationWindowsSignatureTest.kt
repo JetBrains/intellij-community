@@ -2,13 +2,13 @@
 package com.intellij.openapi.updateSettings.impl.productMigration
 
 import com.intellij.ide.IdeBundle
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import javax.security.auth.x500.X500Principal
 
@@ -29,7 +29,7 @@ class MigrationWindowsSignatureTest {
       "OID.1.3.6.1.4.1.311.60.2.1.2=Prague, OID.1.3.6.1.4.1.311.60.2.1.3=CZ",
     )
     for (subject in subjects) {
-      assertEquals(subject, JETBRAINS, windowsPublisher(X500Principal(subject)))
+      assertEquals(JETBRAINS, windowsPublisher(X500Principal(subject)), subject)
     }
   }
 

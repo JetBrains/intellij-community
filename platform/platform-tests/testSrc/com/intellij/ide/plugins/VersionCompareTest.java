@@ -2,50 +2,50 @@
 package com.intellij.ide.plugins;
 
 import com.intellij.util.text.VersionComparatorUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class VersionCompareTest {
   @Test
   public void testEqual() {
     String v1 = "0.0.1";
     String v2 = "0.0.1";
-    assertEquals("Version is not equal", 0,
-                 compareVersions(v1, v2));
+    assertEquals(0, compareVersions(v1, v2),
+                 "Version is not equal");
   }
 
   @Test
   public void testGreat() {
     String v1 = "0.0.2";
     String v2 = "0.0.1";
-    assertTrue("Version 1 is not great than Version 2",
-               compareVersions(v1, v2) > 0);
+    assertTrue(compareVersions(v1, v2) > 0,
+               "Version 1 is not great than Version 2");
   }
 
   @Test
   public void testLess() {
     String v1 = "0.0.1";
     String v2 = "0.0.2";
-    assertTrue("Version 1 is not less than Version 2",
-               compareVersions(v1, v2) < 0);
+    assertTrue(compareVersions(v1, v2) < 0,
+               "Version 1 is not less than Version 2");
   }
 
   @Test
   public void testGreatDiff() {
     String v1 = "0.0.2.0";
     String v2 = "0.0.1.0";
-    assertTrue("Version 1 is not great than Version 2",
-               compareVersions(v1, v2) > 0);
+    assertTrue(compareVersions(v1, v2) > 0,
+               "Version 1 is not great than Version 2");
   }
 
   @Test
   public void testLessDiff() {
     String v1 = "0.0.1.1";
     String v2 = "0.0.2.0";
-    assertTrue("Version 1 is not less than Version 2",
-               compareVersions(v1, v2) < 0);
+    assertTrue(compareVersions(v1, v2) < 0,
+               "Version 1 is not less than Version 2");
   }
 
   @Test
@@ -75,16 +75,16 @@ public class VersionCompareTest {
   public void testWord() {
     String v1 = "0.0.1a";
     String v2 = "0.0.2";
-    assertTrue("Version 1 is not less than Version 2",
-               compareVersions(v1, v2) < 0);
+    assertTrue(compareVersions(v1, v2) < 0,
+               "Version 1 is not less than Version 2");
   }
 
   @Test
   public void testNewest() {
     String serverVer = "1.0.10";
     String userVer = "1.0.9";
-    assertTrue("Server version is not great than user version",
-               compareVersions(serverVer, userVer) > 0);
+    assertTrue(compareVersions(serverVer, userVer) > 0,
+               "Server version is not great than user version");
   }
 
   @Test
@@ -139,8 +139,8 @@ public class VersionCompareTest {
   private static void ascending(String... versions) {
     assertTrue(versions.length > 1);
     for (int i = 0; i < versions.length - 1; i++) {
-      assertTrue(versions[i] + " is greater then " + versions[i + 1],
-                 compareVersions(versions[i], versions[i + 1]) < 0);
+      assertTrue(compareVersions(versions[i], versions[i + 1]) < 0,
+                 versions[i] + " is greater then " + versions[i + 1]);
     }
   }
 }

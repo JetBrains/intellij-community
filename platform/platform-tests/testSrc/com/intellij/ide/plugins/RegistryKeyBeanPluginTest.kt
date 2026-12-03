@@ -3,6 +3,7 @@ package com.intellij.ide.plugins
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.util.Disposer
@@ -14,57 +15,48 @@ import com.intellij.platform.testFramework.plugins.PluginSpec
 import com.intellij.platform.testFramework.plugins.dependsIntellijModulesLang
 import com.intellij.platform.testFramework.plugins.extensions
 import com.intellij.platform.testFramework.plugins.plugin
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.EdtRule
 import com.intellij.testFramework.LoggedErrorProcessor
-import com.intellij.testFramework.RunsInEdt
-import com.intellij.testFramework.SystemPropertyRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.SystemProperty
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.io.Ksuid
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
-@RunsInEdt
+@TestApplication
+// Synthetic plugins in this test do not contribute index extensions.
+@SystemProperty(propertyKey = "intellij.indexes.skip.reload.on.plugin.load.unload", propertyValue = "true")
 class RegistryKeyBeanPluginTest {
   // FIXME in-memory fs does not work, NonShareableJavaZipFilePool wants .toFile()
-  //@Rule
+  //@RegisterExtension
   //@JvmField
-  //val inMemoryFs = InMemoryFsRule()
+  //val inMemoryFs = InMemoryFsExtension()
   // private val rootPath get() = inMemoryFs.fs.getPath("/")
 
-  @Rule
-  @JvmField
-  // Synthetic plugins in this test do not contribute index extensions.
-  val skipIndexReload = SystemPropertyRule("intellij.indexes.skip.reload.on.plugin.load.unload", "true")
+  @TempDir
+  lateinit var tempDir: Path
 
-  @Rule
-  @JvmField
-  val tempDir: TempDirectory = TempDirectory()
-
-  private val rootPath get() = tempDir.rootPath
+  private val rootPath get() = tempDir
   private val pluginsDir get() = rootPath.resolve("plugins")
 
-  @Rule
-  @JvmField
-  val applicationRule = ApplicationRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
-  @Rule
-  @JvmField
-  val runInEdt = EdtRule()
-
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
-
-  private val testDisposable: Disposable
-    get() = disposableRule.disposable
+  @BeforeEach
+  fun setUp() {
+    tempDir = tempDir.toRealPath()
+  }
 
   @Test
-  fun `a dynamic key load is allowed`() {
+  fun `a dynamic key load is allowed`(): Unit = timeoutRunBlocking {
     val key = "test.plugin.registry.key.1"
     val plugin1 = plugin("plugin1") {
       dependsIntellijModulesLang()
@@ -75,7 +67,7 @@ class RegistryKeyBeanPluginTest {
   }
 
   @Test
-  fun `a static override of a non-existing key is allowed`() {
+  fun `a static override of a non-existing key is allowed`(): Unit = timeoutRunBlocking {
     val plugin = plugin("plugin1") {
       dependsIntellijModulesLang()
       extensions(registryKey("my.key", defaultValue = true, overrides = true))
@@ -86,7 +78,7 @@ class RegistryKeyBeanPluginTest {
   }
 
   @Test
-  fun `a static override of a key is allowed`() {
+  fun `a static override of a key is allowed`(): Unit = timeoutRunBlocking {
     val plugin1 = plugin("plugin1") {
       dependsIntellijModulesLang()
       extensions(registryKey("my.key", defaultValue = false))
@@ -101,7 +93,7 @@ class RegistryKeyBeanPluginTest {
   }
 
   @Test
-  fun `a dynamic override of an existing key is forbidden`() {
+  fun `a dynamic override of an existing key is forbidden`(): Unit = timeoutRunBlocking {
     val plugin1 = plugin("plugin1") {
       dependsIntellijModulesLang()
       extensions(registryKey("my.key", defaultValue = true))
@@ -117,7 +109,7 @@ class RegistryKeyBeanPluginTest {
   }
 
   @Test
-  fun `loading of the key owner after overrider is a no-op`() {
+  fun `loading of the key owner after overrider is a no-op`(): Unit = timeoutRunBlocking {
     val plugin1 = plugin("plugin1") {
       dependsIntellijModulesLang()
       extensions(registryKey("my.key", defaultValue = false))
@@ -132,7 +124,7 @@ class RegistryKeyBeanPluginTest {
   }
 
   @Test
-  fun `loading two owners of same key replaces the key value but reports a diagnostic`() {
+  fun `loading two owners of same key replaces the key value but reports a diagnostic`(): Unit = timeoutRunBlocking {
     val plugin1 = plugin("plugin1") {
       dependsIntellijModulesLang()
       extensions(registryKey("my.key", defaultValue = true))
@@ -152,7 +144,7 @@ class RegistryKeyBeanPluginTest {
   }
 
   @Test
-  fun `a dynamic load of a non-overriding key reports a diagnostic but works`() {
+  fun `a dynamic load of a non-overriding key reports a diagnostic but works`(): Unit = timeoutRunBlocking {
     val plugin1 = plugin("plugin1") {
       dependsIntellijModulesLang()
       extensions(registryKey("my.key", defaultValue = true))
@@ -171,7 +163,7 @@ class RegistryKeyBeanPluginTest {
   }
 
   @Test
-  fun `a second override of an already overridden key is ignored but reports a diagnostic`() {
+  fun `a second override of an already overridden key is ignored but reports a diagnostic`(): Unit = timeoutRunBlocking {
     val pluginB = plugin("pluginB") {
       dependsIntellijModulesLang()
       extensions(registryKey("my.key", defaultValue = "base"))
@@ -196,7 +188,7 @@ class RegistryKeyBeanPluginTest {
   }
 
   @Test
-  fun `a key should be deregistered after the owner plugin is unloaded`() {
+  fun `a key should be deregistered after the owner plugin is unloaded`(): Unit = timeoutRunBlocking {
     val plugin1 = plugin("plugin1") {
       dependsIntellijModulesLang()
       extensions(registryKey("my.key", defaultValue = "1"))
@@ -218,7 +210,7 @@ class RegistryKeyBeanPluginTest {
   }
 
   @Test
-  fun `a key should not be deregistered after the owner plugin wasn't actually owning it`() {
+  fun `a key should not be deregistered after the owner plugin wasn't actually owning it`(): Unit = timeoutRunBlocking {
     val plugin1 = plugin("plugin1") {
       dependsIntellijModulesLang()
       extensions(registryKey("my.key", defaultValue = "1"))
@@ -255,7 +247,7 @@ class RegistryKeyBeanPluginTest {
   /**
    * "Static" means a Registry loading as if the plugins were loaded during the startup, i.e., not dynamically.
    */
-  private fun emulateStaticRegistryLoad(vararg plugins: PluginSpec): Map<String, RegistryKeyDescriptor> {
+  private suspend fun emulateStaticRegistryLoad(vararg plugins: PluginSpec): Map<String, RegistryKeyDescriptor> {
     val point = (ApplicationManager.getApplication().extensionArea)
       .getExtensionPoint<RegistryKeyBean>("com.intellij.registryKey")
     val beans = mutableListOf<Pair<RegistryKeyBean, PluginDescriptor>>()
@@ -265,12 +257,12 @@ class RegistryKeyBeanPluginTest {
       }
     }, false, testDisposable)
 
-    LoggedErrorProcessor.executeWith<Nothing>(object : LoggedErrorProcessor() {
+    LoggedErrorProcessor.executeWith(object : LoggedErrorProcessor() {
       override fun processError(category: String, message: String, details: Array<out String>, t: Throwable?): MutableSet<Action> {
         if (category == RegistryKeyBean.KEY_CONFLICT_LOG_CATEGORY) return Action.NONE
         return super.processError(category, message, details, t)
       }
-    }) {
+    }).use {
       loadPlugins(testDisposable, *plugins)
     }
 
@@ -282,9 +274,9 @@ class RegistryKeyBeanPluginTest {
     return registryMock
   }
 
-  private fun loadPlugins(disposable: Disposable, vararg plugins: PluginSpec) {
+  private suspend fun loadPlugins(disposable: Disposable, vararg plugins: PluginSpec) {
     for (plugin in plugins) {
-      val pluginDisposable = loadPluginWithText(plugin, rootPath.resolve(Ksuid.generate()))
+      val pluginDisposable = withContext(Dispatchers.EDT) { loadPluginWithText(plugin, rootPath.resolve(Ksuid.generate())) }
       Disposer.register(disposable, pluginDisposable)
     }
   }
@@ -302,9 +294,9 @@ private fun getContributedKeyDescriptor(@Suppress("SameParameterValue") name: St
   return descriptor
 }
 
-private fun executeAndReturnPluginLoadingWarning(block: () -> Unit): String {
+private suspend fun executeAndReturnPluginLoadingWarning(block: suspend () -> Unit): String {
   val error = AtomicReference<String?>(null)
-  LoggedErrorProcessor.executeWith<Throwable>(object : LoggedErrorProcessor() {
+  LoggedErrorProcessor.executeWith(object : LoggedErrorProcessor() {
     override fun processWarn(category: String, message: String, t: Throwable?): Boolean {
       if (category == RegistryKeyBean.KEY_CONFLICT_LOG_CATEGORY) {
         assertThat(error.compareAndSet(null, message)).isTrue()
@@ -312,7 +304,9 @@ private fun executeAndReturnPluginLoadingWarning(block: () -> Unit): String {
 
       return super.processWarn(category, message, t)
     }
-  }, block)
+  }).use {
+    block()
+  }
 
   return error.get()!!
 }
