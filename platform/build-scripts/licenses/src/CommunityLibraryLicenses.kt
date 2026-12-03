@@ -332,7 +332,7 @@ val COMMUNITY_LICENSES_LIST: List<LibraryLicense> = listOf(
     .mit("https://github.com/cucumber/cucumber-jvm/blob/main/LICENSE")
     .suppliedByOrganizations("SmartBear Software"),
 
-  LibraryLicense("Cucumber-Groovy", libraryName = "cucumber-groovy", url = "https://github.com/cucumber/cucumber-jvm/")
+  LibraryLicense("Cucumber-Groovy", libraryName = "cucumber-groovy-lib", url = "https://github.com/cucumber/cucumber-jvm/")
     .mit("https://github.com/cucumber/cucumber-jvm/blob/main/LICENSE")
     .suppliedByOrganizations("SmartBear Software"),
 
