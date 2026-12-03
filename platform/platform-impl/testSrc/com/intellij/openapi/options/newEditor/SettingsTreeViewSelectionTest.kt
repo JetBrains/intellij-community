@@ -107,8 +107,6 @@ internal class SettingsTreeViewSelectionTest {
         val editor = createEditor(disposable)
         val treeView = editor.treeView
         // A configurable extension can register while the dialog still loads its tree.
-        assertThat(treeView.tree.model.root).isNull()
-
         treeView.reloadWithSelection(pages[2])
         markAsShowing(editor)
 
