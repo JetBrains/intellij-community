@@ -313,7 +313,8 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
   private int myRightFreePaintersAreaReserveWidth = 0;
   private int myLastNonDumbModeIconAreaWidth;
   boolean myDnDInProgress;
-  private EditorGutterLayout myLayout = new EditorGutterLayout(this);
+  private final EditorGutterLayout myOwnLayout = new EditorGutterLayout(this);
+  private EditorGutterLayout myLayout = myOwnLayout;
   private @Nullable AccessibleGutterLine myAccessibleGutterLine;
   private final AlphaAnimationContext myAlphaContext = new AlphaAnimationContext(_ -> {
     if (isShowing()) repaint();
@@ -333,7 +334,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     }
 
     final List<EditorGutterLayout> layouts =
-      ContainerUtil.mapNotNull(gutters, it -> it instanceof EditorGutterComponentImpl impl ? impl.myLayout : null);
+      ContainerUtil.mapNotNull(gutters, it -> it instanceof EditorGutterComponentImpl impl ? impl.myOwnLayout : null);
 
     final Function<List<EditorGutterLayout>, EditorGutterLayout> chooser = list -> {
       final var lay = list.stream().max(Comparator.comparingInt(EditorGutterLayout::getWidth));
