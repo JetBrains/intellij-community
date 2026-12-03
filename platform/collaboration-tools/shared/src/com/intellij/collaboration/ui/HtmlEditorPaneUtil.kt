@@ -42,17 +42,23 @@ fun SimpleHtmlPane(
   baseUrl: URL? = null,
   aClass: Class<*> = HtmlEditorPaneUtil::class.java,
 ): JEditorPane =
+  createHtmlPane(additionalStyleSheet, additionalStyleSheetProvider, addBrowserListener, customImageLoader, baseUrl, aClass)
+
+private const val NO_PARAGRAPH_PADDING_STYLE = "p { padding: 0 0 0 0; }\n"
+private const val CUSTOM_IMAGE_STYLE = "p.custom_image { padding: 4px 0 4px 0; }"
+
+private fun createHtmlPane(
+  additionalStyleSheet: StyleSheet?,
+  additionalStyleSheetProvider: ((JBHtmlPane) -> StyleSheet)?,
+  addBrowserListener: Boolean,
+  customImageLoader: AsyncHtmlImageLoader?,
+  baseUrl: URL?,
+  aClass: Class<*>,
+): JEditorPane =
   JBHtmlPane(
     JBHtmlPaneStyleConfiguration.builder().build(),
     JBHtmlPaneConfiguration.builder()
-      .customStyleSheet("""
-        p {
-            padding: 0 0 0 0;
-        }
-        p.custom_image {
-            padding: 4px 0 4px 0;
-        }
-      """.trimIndent())
+      .customStyleSheet(NO_PARAGRAPH_PADDING_STYLE + CUSTOM_IMAGE_STYLE)
       .customStyleSheetProvider { additionalStyleSheet ?: StyleSheet() }
       .customStyleSheetProvider { pane -> additionalStyleSheetProvider?.invoke(pane) ?: StyleSheet() }
       .extensions(ExtendableHTMLViewFactory.Extensions.WORD_WRAP,
