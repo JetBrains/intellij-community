@@ -25,7 +25,7 @@ class GradleLatestMinorVersionBuildIssueTaskExecutionTest : GradleExecutionTestC
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions("8.0.x")
+  @TargetVersions("9.0.x")
   fun testTaskExecution(gradleVersion: GradleVersion) {
     testEmptyProject(gradleVersion) {
       enableGradleLatestMinorVersionInspection(project)
@@ -55,7 +55,7 @@ class GradleLatestMinorVersionBuildIssueTaskExecutionTest : GradleExecutionTestC
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions("8.0.x")
+  @TargetVersions("9.0.x")
   fun testTaskExecutionDisabledInspection(gradleVersion: GradleVersion) {
     testEmptyProject(gradleVersion) {
       writeText("build.gradle", buildScript(gradleVersion, GradleDsl.GROOVY) {

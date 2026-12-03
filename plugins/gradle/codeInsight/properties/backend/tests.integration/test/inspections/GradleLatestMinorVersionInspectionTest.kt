@@ -51,7 +51,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions("6.1+", reason = "Test non-deprecated by Idea Gradle versions and skip 6.0")
+  @TargetVersions(NON_DEPRECATED_BY_IDEA_VERSIONS, reason = "Test non-deprecated by Idea Gradle versions")
   fun testAlreadyLatestMinorVersion(gradleVersion: GradleVersion) {
     assumeTrue(isLatestMinorGradleVersion(gradleVersion)) {
       "Gradle ${gradleVersion.version} is not the latest minor version."
@@ -88,7 +88,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
   }
 
   @ParameterizedTest
-  @GradleTestSource("8.13")
+  @GradleTestSource("8.14")
   fun testWhiteSpaceInProperty(gradleVersion: GradleVersion) {
     runTest(gradleVersion) {
       testHighlighting(
@@ -98,7 +98,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
   }
 
   @ParameterizedTest
-  @GradleTestSource("8.13")
+  @GradleTestSource("8.14")
   fun testCustomUrl(gradleVersion: GradleVersion) {
     runTest(gradleVersion) {
       testHighlighting(
@@ -108,7 +108,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
   }
 
   @ParameterizedTest
-  @GradleTestSource("8.13", "bin,all")
+  @GradleTestSource("8.14", "bin,all")
   fun testUpgrade(gradleVersion: GradleVersion, distributionType: String) {
     val latestGradle8Version = GradleJvmSupportMatrix.suggestLatestMinorGradleVersion(gradleVersion.majorVersion)!!.version
 
@@ -122,7 +122,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
   }
 
   @ParameterizedTest
-  @GradleTestSource("8.13")
+  @GradleTestSource("8.14")
   fun testUpgradeWhiteSpace(gradleVersion: GradleVersion) {
     val latestGradle8Version = GradleJvmSupportMatrix.suggestLatestMinorGradleVersion(gradleVersion.majorVersion)!!.version
 
@@ -136,7 +136,7 @@ class GradleLatestMinorVersionInspectionTest : GradleCodeInsightBaseTestCase() {
   }
 
   @ParameterizedTest
-  @GradleTestSource("8.13", "bin,all")
+  @GradleTestSource("8.14", "bin,all")
   fun testUpgradeCustomUrl(gradleVersion: GradleVersion, distributionType: String) {
     val latestGradle8Version = GradleJvmSupportMatrix.suggestLatestMinorGradleVersion(gradleVersion.majorVersion)!!.version
 

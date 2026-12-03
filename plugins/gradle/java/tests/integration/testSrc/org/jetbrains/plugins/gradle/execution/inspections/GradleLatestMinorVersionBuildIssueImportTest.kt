@@ -15,7 +15,7 @@ import org.junit.Test
 class GradleLatestMinorVersionBuildIssueImportTest : BuildViewMessagesImportingTestCase() {
 
   @Test
-  @TargetVersions("8.0.x")
+  @TargetVersions("9.0.x")
   fun testImport() {
     enableGradleLatestMinorVersionInspection(myProject)
     createSettingsFile("")
@@ -35,7 +35,7 @@ class GradleLatestMinorVersionBuildIssueImportTest : BuildViewMessagesImportingT
   }
 
   @Test
-  @TargetVersions("8.0.x")
+  @TargetVersions("9.0.x")
   fun testImportDisabledInspection() {
     createSettingsFile("")
     importProject()
