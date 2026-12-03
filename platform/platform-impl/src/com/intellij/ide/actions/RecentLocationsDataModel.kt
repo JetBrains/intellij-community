@@ -110,6 +110,8 @@ internal class RecentLocationsDataModel(
 
   /** Gives a copy of [items] where each item has its [RecentLocationItem.namesProject]. */
   private fun withProjectNames(items: List<RecentLocationItem>): List<RecentLocationItem> {
+    // the items of one project name no project
+    if (projects.size == 1) return items
     val projectsByFileName = HashMap<String, MutableSet<Project>>()
     for (item in items) {
       projectsByFileName.getOrPut(item.info.file.name) { HashSet() }.add(item.project)
