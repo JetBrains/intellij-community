@@ -98,8 +98,8 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
 
   /**
    * Guards [queuedNotifications], the [current values][SettingsKeyWatch.currentValue] of the contextual watches, the
-   * removal of a watch, and the add of an entry to [unfinishedReloads]. The vault never calls a listener under it, and
-   * it never suspends under it.
+   * removal of a watch, the add of an entry to [unfinishedReloads], and the changes of [firstReloadedScopes]. The
+   * vault never calls a listener under it, and it never suspends under it.
    */
   private val notificationLock = Any()
 
@@ -112,8 +112,9 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
    * These rules make the queue race-free:
    * - Every notification goes into the queue. In the same [notificationLock] hold, [takeReadyNotifications] takes out
    *   each notification whose context is ready.
-   * - A context gets dirty only when a reload goes into [unfinishedReloads], under [notificationLock]. So a context that
-   *   the take finds ready stays ready during the hold. A contextual watch resolves its value there.
+   * - A context gets dirty only when a reload goes into [unfinishedReloads] or its scope leaves [firstReloadedScopes],
+   *   under [notificationLock]. So a context that the take finds ready stays ready during the hold. A contextual watch
+   *   resolves its value there.
    * - A context gets ready only in [swapInReloadProgress], and a [notifyListeners] call always comes after it. That call
    *   takes out a notification that was in the queue before the change. A notification that goes in after the change
    *   finds the context ready in its own call.
@@ -175,7 +176,9 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   /**
    * Holds the identities of the scope contexts that passed their first reload (ADR 00RW6Y). A scope passes it also
    * when the reload fails or is cancelled. Only a context of a kind with [SettingsContextKind.awaitsFirstReload] goes
-   * in. [swapInReloadProgress] adds a scope, so the add is part of a readiness change. [isDirty] reads it with no lock.
+   * in. [swapInReloadProgress] adds a scope, so the add is part of a readiness change. A project scope leaves it when
+   * the project is disposed ([markFirstReloaded]). The add and the removal are under [notificationLock], because the
+   * removal makes contexts dirty (see [queuedNotifications]). [isDirty] reads it with no lock.
    */
   private val firstReloadedScopes = ConcurrentHashMap.newKeySet<String>()
 
@@ -188,11 +191,11 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
   private val reloadMutexes: Map<SettingsContextKind, Mutex> = SettingsContextKind.entries.associateWith { Mutex() }
 
   /**
-   * Holds a counter that grows on every readiness change: a reload that [unfinishedReloads] gets or drops, and a
-   * change of the [pending kinds][UnfinishedReload.pendingKinds] of a reload. A scope that goes into
-   * [firstReloadedScopes] goes in with such a change. So [awaitReady] can suspend until a
-   * context stops being dirty. Each value is new, so a `StateFlow` collector always gets it. The counter grows after
-   * the change, so a new check sees the updated state.
+   * Holds a counter that grows on every readiness change: a reload that [unfinishedReloads] gets or drops, a change
+   * of the [pending kinds][UnfinishedReload.pendingKinds] of a reload, and a scope that leaves [firstReloadedScopes]
+   * in [forgetFirstReload]. A scope that goes into [firstReloadedScopes] goes in with a change of the pending kinds.
+   * So [awaitReady] can suspend until a context stops being dirty. Each value is new, so a `StateFlow` collector
+   * always gets it. The counter grows after the change, so a new check sees the updated state.
    */
   private val loadingGeneration = MutableStateFlow(0)
 
@@ -381,7 +384,9 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     settingsChangeEvents: SettingsChangeEvents,
   ) {
     val scopeContext = reload.scopeContext.realContext
-    if (scopeContext.kind.awaitsFirstReload && scopeContext.kind !in pendingKinds) firstReloadedScopes.add(scopeContext.identity)
+    if (scopeContext.kind.awaitsFirstReload && scopeContext.kind !in pendingKinds && !markFirstReloaded(scopeContext)) {
+      heldPushes.removeAll { scopeContext.isAncestorOf(storageContextOf(it), strict = false) }
+    }
     var modelWithPushes = currentModel
     val iterator = heldPushes.iterator()
     while (iterator.hasNext()) {
@@ -395,6 +400,37 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     }
     model = modelWithPushes
     reload.pendingKinds = pendingKinds
+  }
+
+  /**
+   * Adds [scopeContext] to [firstReloadedScopes]. The scope of a project goes in only while its project is open. It
+   * leaves the set again at the disposal of the project, see [forgetFirstReload]. So a project that opens again waits
+   * for its new first reload. Call under [vaultWriteMutex].
+   *
+   * @return `false` when the project of [scopeContext] is not open or is disposed during the add, so the scope stays
+   *   out of the set. The caller then drops the held pushes under the scope. They belong to the project that closed,
+   *   and they must not apply after the first reload of a project that opens again.
+   */
+  private fun markFirstReloaded(scopeContext: SettingsContext): Boolean {
+    val identity = scopeContext.identity
+    val projectAware = scopeContext as? ProjectAware
+    val project = projectAware?.project
+    if (projectAware != null && project == null) return false
+    synchronized(notificationLock) {
+      if (identity in firstReloadedScopes) return true
+      if (project != null && !Disposer.tryRegister(project) { forgetFirstReload(identity) }) return false
+      firstReloadedScopes.add(identity)
+      return true
+    }
+  }
+
+  /**
+   * Removes the scope of [identity] from [firstReloadedScopes], so its contexts get dirty. The removal is under
+   * [notificationLock], see [queuedNotifications].
+   */
+  private fun forgetFirstReload(identity: String) {
+    synchronized(notificationLock) { firstReloadedScopes.remove(identity) }
+    loadingGeneration.update { it + 1 }
   }
 
   /** Returns whether the context of the store of [layerData] is [dirty][isDirty]. Then the vault holds a push of it. */

@@ -115,6 +115,11 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
   [ADR 0160](../adr/0160-a-reload-installs-the-layers-kind-by-kind.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsReloadSweepTest.kt
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsKindByKindReloadTest.kt
+- The vault must drop the held pushes under a project scope when a reload of that scope installs its project bucket,
+  or ends, and the project is not open. They belong to the closed project, so they must not apply after the reload
+  of the project that opens again. A push held for a project that closes before any reload of it started stays held.
+  It applies after the first reload of the project that opens again.
+  See [ADR 00RW6Y](../adr/00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md).
 - A push for a store whose context is ready must apply at once.
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsReloadSweepTest.kt
 - The vault must log an error for a pushed layer outside the range of kinds of its provider, and drop that push.
@@ -145,8 +150,13 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
   the queued notifications keep their order.
 - A context of a project that no reload covered must not be ready. This includes the default project. Its
   `awaitReady()` does not return.
+- A project must lose its passed first reload when it closes. So a context of a closed project is not ready, and a
+  project that opens again waits for its new first reload.
 - `isReady()` must be the opposite of `isDirty()`. `awaitReady()` must suspend until the context is ready.
   See [ADR 0064](../adr/0064-readiness-is-exposed-per-context.md).
+- `awaitReady()` at a project context must not return in code that the open of the project waits for. The first
+  reload of a project starts with the post-startup activities of the project. See
+  [ADR 00RW6Y](../adr/00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md).
 - `readWhenReady(key)` must wait for readiness, then read.
   See [ADR 0131](../adr/0131-a-read-that-waits-for-readiness-is-a-separate-suspend-call.md).
   [@test] ../test/src/com/intellij/platform/settings/v2/SettingsReadinessGateTest.kt

@@ -84,10 +84,10 @@ interface SettingsContext {
   /**
    * Returns whether the resolved value of this context may still be stale. It is stale while a reload of it or of a
    * wider scope has not installed the layers of its kind and of every wider kind (ADR 0160). It is stale also before
-   * the first reload of the application and of its project, if it has one (ADR 00RW6Y). A context of the default
-   * project stays stale. Only the resolution chain feeds the value of this context, so a reload of a *descendant* does
-   * not make it dirty. A read in this window may return a value that is about to change. So a read-then-write flow,
-   * such as a migration or an import, checks it first.
+   * the first reload of the application and of its project, if it has one (ADR 00RW6Y). A context of a closed project
+   * or of the default project stays stale. Only the resolution chain feeds the value of this context, so a reload of
+   * a *descendant* does not make it dirty. A read in this window may return a value that is about to change. So a
+   * read-then-write flow, such as a migration or an import, checks it first.
    */
   fun isDirty(): Boolean = SettingsVault.getInstance().isDirty(this)
 
@@ -99,10 +99,13 @@ interface SettingsContext {
 
   /**
    * Suspends until this context is [ready][isReady]. Then the application and the project of this context have passed
-   * their first reload, and every reload that covers this context, at it or at an ancestor, has installed the layers
-   * that it reads. A following read sees settled values. Use it before a read-then-decide flow that must not run on
-   * data in the middle of a load, such as a migration, an import, or a startup activity that branches on a setting.
-   * A plain `key[ctx]` read stays synchronous. At a context of the default project it never returns.
+   * their first reload. Every reload that covers this context, at it or at an ancestor, has installed the layers that
+   * it reads. A following read sees settled values. Use it before a read-then-decide flow that must not run on data in
+   * the middle of a load, such as a migration, an import, or a startup activity that branches on a setting. A plain
+   * `key[ctx]` read stays synchronous. At a context of a closed project or of the default project it never returns.
+   *
+   * The first reload of a project starts with the post-startup activities of the project. So code that the open of
+   * the project waits for, such as a pre-startup activity, must not call it at a context of that project.
    */
   suspend fun awaitReady(): Unit = SettingsVault.getInstance().awaitReady(this)
 
