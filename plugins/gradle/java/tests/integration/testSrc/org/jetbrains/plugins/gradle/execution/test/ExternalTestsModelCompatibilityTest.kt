@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.execution.test
 
-import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.runInEdtAndGet
@@ -18,37 +17,6 @@ class ExternalTestsModelCompatibilityTest : GradleImportingTestCase() {
     importProject(buildScript.generate())
     assertTestTasks(createProjectSubFile("src/test/java/package/TestCase.java", "class TestCase"),
                     listOf(":test"))
-  }
-
-  @Test
-  @TargetVersions("<5.0")
-  fun `test intellij tests finding`() {
-    val buildScript = createBuildScriptBuilder()
-      .withJavaPlugin()
-      .withJUnit4()
-      .addPrefix("""
-        sourceSets {
-          foo.java.srcDirs = ["foo-src", "foo-other-src"]
-          foo.compileClasspath += sourceSets.test.runtimeClasspath
-        }
-      """.trimIndent())
-      .addPrefix("""
-        task 'foo test task'(type: Test) {
-          testClassesDir = sourceSets.foo.output.classesDir
-          classpath += sourceSets.foo.runtimeClasspath
-        }
-        task 'super foo test task'(type: Test) {
-          testClassesDir = sourceSets.foo.output.classesDir
-          classpath += sourceSets.foo.runtimeClasspath
-        }
-      """.trimIndent())
-    importProject(buildScript.generate())
-    assertTestTasks(createProjectSubFile("foo-src/package/TestCase.java", "class TestCase"),
-                    listOf(":foo test task"),
-                    listOf(":super foo test task"))
-    assertTestTasks(createProjectSubFile("foo-other-src/package/TestCase.java", "class TestCase"),
-                    listOf(":foo test task"),
-                    listOf(":super foo test task"))
   }
 
   @Test

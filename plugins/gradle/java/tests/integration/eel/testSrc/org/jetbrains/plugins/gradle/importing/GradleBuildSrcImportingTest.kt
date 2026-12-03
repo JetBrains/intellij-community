@@ -88,22 +88,6 @@ class GradleBuildSrcImportingTest : GradleImportingTestCase() {
     }
   }
 
-  @TargetVersions("<6.0") // since 6.0 'buildSrc' is a reserved project name, https://docs.gradle.org/current/userguide/upgrading_version_5.html#buildsrc_is_now_reserved_as_a_project_and_subproject_build_name
-  @Test
-  fun `test buildSrc project is included into the main build`() {
-    createProjectSubFile("buildSrc/src/main/java/my/pack/Util.java",
-                         "package my.pack;\npublic class Util {}")
-
-    importProject("apply plugin: 'java'")
-    assertModules("project", "project.main", "project.test",
-                  "project.buildSrc", "project.buildSrc.main", "project.buildSrc.test")
-
-    createSettingsFile("include 'buildSrc'")
-    importProject("apply plugin: 'java'")
-    assertModules("project", "project.main", "project.test", "project.buildSrc")
-
-  }
-
   @TargetVersions("6.7+") // since 6.7 included builds become "visible" for `buildSrc` project https://docs.gradle.org/6.7-rc-1/release-notes.html#build-src
   @Test
   fun `test buildSrc with applied plugins provided by included build of the root project`() {
