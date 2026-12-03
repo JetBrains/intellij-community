@@ -29,6 +29,7 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.utils.coroutines.waitCoroutinesBlocking
 import com.intellij.util.SystemProperties
 import com.intellij.util.system.OS
+import kotlinx.coroutines.job
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.BeforeEach
@@ -486,7 +487,9 @@ private fun doEventsWhile(iterations: Int = Int.MAX_VALUE / 2,
     ApplicationManager.getApplication().invokeAndWait {
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
     }
-    waitCoroutinesBlocking(service<JdkUpdaterNotifications>().getNotificationScope(), 1000)
+    val scope = service<JdkUpdaterNotifications>().getNotificationScope()
+    waitCoroutinesBlocking(scope, 120_000)
+    check(scope.coroutineContext.job.children.none()) { "JDK update coroutines are still running after 120 s" }
 
     if (!condition()) return
     Thread.sleep(30)
