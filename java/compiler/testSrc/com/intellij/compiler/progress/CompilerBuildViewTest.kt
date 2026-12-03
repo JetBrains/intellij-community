@@ -27,9 +27,12 @@ import com.intellij.pom.java.LanguageLevel
 import com.intellij.testFramework.IdeaTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil.addSourceRoot
+import com.intellij.testFramework.awaitPendingNavigation
 import com.intellij.testFramework.common.runAll
+import com.intellij.testFramework.common.waitUntilAssertSucceedsBlocking
 import com.intellij.testFramework.fixtures.BuildViewTestFixture
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.junit.jupiter.api.AfterEach
@@ -253,7 +256,8 @@ class CompilerBuildViewTest {
       workspaceConfiguration.AUTO_SHOW_ERRORS_IN_EDITOR = true
       rebuildProject(true)
 
-      assertThat(fileEditorManager.selectedFiles).containsExactly(file)
+      waitUntilAssertSucceedsBlocking { assertThat(fileEditorManager.selectedFiles).containsExactly(file) }
+      runInEdtAndWait { awaitPendingNavigation(myProject) }
       val logicalPosition = (fileEditorManager.selectedEditor as TextEditor).editor.caretModel.logicalPosition
       assertEquals(0, logicalPosition.line)
       assertEquals(14, logicalPosition.column)
