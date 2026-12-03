@@ -4,6 +4,7 @@ package com.intellij.openapi.fileEditor;
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.concurrency.annotations.RequiresEdt;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.messages.Topic;
 import org.jetbrains.annotations.ApiStatus;
@@ -74,6 +75,14 @@ public interface FileEditorManagerListener extends EventListener {
   default void fileOpened(@NotNull FileEditorManager source, @NotNull VirtualFile file) {
   }
 
+  /**
+   * Invoked after the editors of {@code file} are closed.
+   * <p>
+   * Since 2027.1 the editors of a deleted file close after the VFS deletion, not before it.
+   * Thus {@code file} can be invalid here. Check {@link VirtualFile#isValid()} before you access its content,
+   * its children, its PSI or its document.
+   */
+  @RequiresEdt
   default void fileClosed(@NotNull FileEditorManager source, @NotNull VirtualFile file) {
   }
 
@@ -98,6 +107,14 @@ public interface FileEditorManagerListener extends EventListener {
     default void beforeFileOpened(@NotNull FileEditorManager source, @NotNull VirtualFile file) {
     }
 
+    /**
+     * Invoked before the editors of {@code file} are closed.
+     * <p>
+     * Since 2027.1, the editors of a deleted file close after the VFS deletion, not before it.
+     * Thus {@code file} can be invalid here. Check {@link VirtualFile#isValid()} before you access its content,
+     * its children, its PSI or its document.
+     */
+    @RequiresEdt
     default void beforeFileClosed(@NotNull FileEditorManager source, @NotNull VirtualFile file) {
     }
   }

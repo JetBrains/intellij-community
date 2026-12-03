@@ -52,6 +52,7 @@ import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.BulkFileListenerBackgroundable
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.testFramework.LightVirtualFile
@@ -113,14 +114,19 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
         }
       }
     })
-    project.messageBus.connect(this).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
+    project.messageBus.connect(this).subscribe(VirtualFileManager.VFS_CHANGES_BG, object : BulkFileListenerBackgroundable {
       override fun before(events: List<VFileEvent>) {
         for (event in events) {
           if (event is VFileDeleteEvent) {
-            for (file in openFiles) {
-              if (VfsUtilCore.isAncestor(event.file, file, false)) {
-                closeFile(file)
-              }
+            val filesToClose = openFiles.filter { VfsUtilCore.isAncestor(event.file, it, false) }
+            if (filesToClose.isNotEmpty()) {
+              ApplicationManager.getApplication().invokeLater({
+                  for (file in filesToClose) {
+                    if (openFiles.contains(file)) {
+                      closeFile(file)
+                    }
+                  }
+                }, project.disposed)
             }
           }
         }
@@ -210,6 +216,8 @@ internal class TestEditorManagerImpl(override val project: Project) : FileEditor
       val clientRequest = EditorOpenRequest(file, request.activation, request.place, request.reuseOpen, request.pin, request.preview)
       clientFileEditorManager?.openBlocking(clientRequest) ?: return FileEditorComposite.EMPTY
     }
+
+    if (!file.isValid) return FileEditorComposite.EMPTY
 
     val isNewEditor = !virtualFileToEditor.containsKey(file)
 

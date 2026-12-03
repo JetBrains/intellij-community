@@ -43,11 +43,12 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class TrailingSpacesStripper implements FileDocumentManagerListener {
   private static final Key<Boolean> DISABLE_FOR_FILE_KEY = Key.create("DISABLE_TRAILING_SPACE_STRIPPER_FOR_FILE_KEY");
 
-  private final Set<Document> myDocumentsToStripLater = new HashSet<>();
+  private final Set<Document> myDocumentsToStripLater = ConcurrentHashMap.newKeySet();
 
   @Override
   public void beforeAllDocumentsSaving() {

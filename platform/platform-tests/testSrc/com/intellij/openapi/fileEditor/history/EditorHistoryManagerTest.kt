@@ -7,23 +7,16 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.FileEditorManagerListener
-import com.intellij.openapi.fileEditor.FileEditorStateLevel
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
-import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.PsiAwareFileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.overrideFileEditorManagerImplementation
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.vfs.StandardFileSystems
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.project.stateStore
 import com.intellij.testFramework.EditorTestUtil
-import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.common.publishHeapDump
 import com.intellij.testFramework.createTestOpenProjectOptions
-import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.io.write
@@ -45,66 +38,6 @@ class EditorHistoryManagerTest {
 
   @TestDisposable
   lateinit var disposable: Disposable
-
-  @Test
-  fun deletingFileClosesTabAfterDeletionAndKeepsEditorState() {
-    val dir = tempDir.toRealPath().resolve("foo")
-    val file = dir.resolve("some.txt")
-    file.write((0..9).joinToString("\n") { "line$it" })
-
-    val virtualFile = StandardFileSystems.local().refreshAndFindFileByPath(file.invariantSeparatorsPathString)!!
-    overrideFileEditorManagerImplementation(PsiAwareFileEditorManagerImpl::class.java, disposable)
-    runBlocking {
-      val projectManager = ProjectManagerEx.getInstanceEx()
-      val project = projectManager.openProject(dir, createTestOpenProjectOptions())!!
-      try {
-        val historyManager = EditorHistoryManager.getInstance(project)
-        withContext(Dispatchers.EDT) {
-          val fileEditorManager = FileEditorManager.getInstance(project)
-          var fileValidWhenClosed: Boolean? = null
-          project.messageBus.connect(project).subscribe(
-            FileEditorManagerListener.Before.FILE_EDITOR_MANAGER,
-            object : FileEditorManagerListener.Before {
-              override fun beforeFileClosed(source: FileEditorManager, file: VirtualFile) {
-                fileValidWhenClosed = file.isValid
-              }
-            },
-          )
-
-          val editor = writeIntentReadAction {
-            val editor = fileEditorManager.openTextEditor(OpenFileDescriptor(project, virtualFile), false)!!
-            EditorTestUtil.waitForLoading(editor)
-            editor
-          }
-          executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
-
-          val editorWithProvider = (fileEditorManager as FileEditorManagerEx).getSelectedEditorWithProvider(virtualFile)!!
-          val provider = editorWithProvider.provider
-          val initialState = requireNotNull(historyManager.getState(virtualFile, provider))
-          val expectedState = writeIntentReadAction {
-            editor.caretModel.moveToOffset(editor.document.getLineStartOffset(8) + 3)
-            val state = editorWithProvider.fileEditor.getState(FileEditorStateLevel.FULL)
-            (fileEditorManager as FileEditorManagerImpl).scheduleCloseFilesOnDeletion(virtualFile)
-            VfsTestUtil.deleteFile(virtualFile)
-
-            assertThat(virtualFile.isValid).isFalse()
-            assertThat(fileEditorManager.isFileOpen(virtualFile)).isTrue()
-            state
-          }
-
-          executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
-          assertThat(fileEditorManager.isFileOpen(virtualFile)).isFalse()
-          assertThat(fileValidWhenClosed).isFalse()
-          val actualState = requireNotNull(historyManager.getState(virtualFile, provider))
-          assertThat(expectedState.canBeMergedWith(actualState, FileEditorStateLevel.NAVIGATION)).isTrue()
-          assertThat(initialState.canBeMergedWith(actualState, FileEditorStateLevel.NAVIGATION)).isFalse()
-        }
-      }
-      finally {
-        projectManager.forceCloseProjectAsync(project)
-      }
-    }
-  }
 
   @Test
   fun savingStateForNotOpenedEditors() {

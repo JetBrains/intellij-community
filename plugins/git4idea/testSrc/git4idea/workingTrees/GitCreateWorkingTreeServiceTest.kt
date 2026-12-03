@@ -4,6 +4,7 @@ package git4idea.workingTrees
 import com.intellij.ide.RecentProjectsManagerBase
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -42,9 +43,11 @@ import git4idea.test.gitSingleRepoContextFixture
 import git4idea.workingTrees.dialog.GitWorktreeCreationRequest
 import git4idea.workingTrees.dialog.WorktreeBranchSpec
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -81,7 +84,7 @@ internal class GitCreateWorkingTreeServiceTest(private val eelHolder: EelHolder)
       Messages.YES
     }
 
-    val proceed = runBlocking {
+    val proceed = runBlocking(Dispatchers.EDT) {
       GitCreateWorkingTreeService.getInstance().confirmCreateNewWorktreeInsteadOfOpening(project, branch, "/other/worktree/path")
     }
 
@@ -183,7 +186,9 @@ internal class GitCreateWorkingTreeServiceTest(private val eelHolder: EelHolder)
       delay(500.milliseconds)
       assertThat(session.hasPendingReturn(file)).isTrue()
       val editorManager = FileEditorManager.getInstance(project)
-      project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).fileClosed(editorManager, file)
+      withContext(Dispatchers.EDT) {
+        project.messageBus.syncPublisher(FileEditorManagerListener.FILE_EDITOR_MANAGER).fileClosed(editorManager, file)
+      }
       job.join()
     }
     assertThat(session.hasPendingReturn(file)).isFalse()

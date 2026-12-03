@@ -757,7 +757,12 @@ public class FileDocumentManagerImpl extends FileDocumentManagerBase implements 
                 }
               }
               case VFileDeleteEvent deleteEvent -> {
-                myFileDocumentManager.fileDeleted(deleteEvent.getFile());
+                ApplicationManager.getApplication().invokeLater(() -> {
+                  // The editor must close before the document loses its file.
+                  // FileEditorManager schedules the editor close with invokeLater in its "before" VFS listener.
+                  // This runnable is scheduled later, in the "after" VFS listener, so it runs after the editor close.
+                  myFileDocumentManager.fileDeleted(deleteEvent.getFile());
+                });
               }
               case VFilePropertyChangeEvent propEvent when propEvent.getFile().isValid() -> {
                 myFileDocumentManager.propertyChanged(propEvent);
