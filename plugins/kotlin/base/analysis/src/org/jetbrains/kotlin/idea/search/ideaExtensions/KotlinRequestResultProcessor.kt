@@ -7,6 +7,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiReference
 import com.intellij.psi.PsiReferenceService
 import com.intellij.psi.ReferenceRange
+import com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReference
 import com.intellij.psi.search.RequestResultProcessor
 import com.intellij.util.Processor
 import org.jetbrains.kotlin.asJava.unwrapped
@@ -19,6 +20,8 @@ import org.jetbrains.kotlin.idea.search.KotlinSearchUsagesSupport.SearchUtils.is
 import org.jetbrains.kotlin.idea.search.KotlinSearchUsagesSupport.SearchUtils.isUsageOfActual
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
+import org.jetbrains.kotlin.psi.KtElement
+import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 
@@ -55,6 +58,7 @@ class KotlinRequestResultProcessor(
         if (isReferenceTo(element)) {
             return true
         }
+        if (this is FileReference && element is KtElement && element !is KtFile) return false
         val unwrapped = resolve()?.unwrapped
         if (unwrapped == element.originalElement) {
             return true
