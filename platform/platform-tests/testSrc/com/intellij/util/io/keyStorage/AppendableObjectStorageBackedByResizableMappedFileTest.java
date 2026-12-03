@@ -1,19 +1,18 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.io.keyStorage;
 
-
 import com.intellij.platform.util.io.storages.StorageTestingUtils;
 import com.intellij.util.io.EnumeratorStringDescriptor;
 import com.intellij.util.io.StorageLockContext;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class AppendableObjectStorageBackedByResizableMappedFileTest extends AppendableObjectStorageTestBase<String> {
 
@@ -44,8 +43,8 @@ public class AppendableObjectStorageBackedByResizableMappedFileTest extends Appe
     }
     catch (IllegalStateException e) {
       assertTrue(
-        "Error message must be something ~ 'readLock must NOT be held', but [" + e.getMessage() + "]",
-        e.getMessage().contains("readLock must NOT")
+        e.getMessage().contains("readLock must NOT"),
+        "Error message must be something ~ 'readLock must NOT be held', but [" + e.getMessage() + "]"
       );
     }
     finally {

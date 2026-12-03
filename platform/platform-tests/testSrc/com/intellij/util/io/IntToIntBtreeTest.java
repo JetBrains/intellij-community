@@ -5,23 +5,23 @@ import com.intellij.util.indexing.impl.IndexDebugProperties;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class IntToIntBtreeTest {
 
@@ -31,8 +31,8 @@ public class IntToIntBtreeTest {
 
   private static final StorageLockContext LOCK_CONTEXT = new StorageLockContext(true, true);
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  Path temporaryFolder;
 
   private IntToIntBtree bTree;
   private Int2IntMap generatedKeyValues;
@@ -98,14 +98,14 @@ public class IntToIntBtreeTest {
     }
   }
 
-  @BeforeClass
+  @BeforeAll
   public static void beforeClass() throws Exception {
     IndexDebugProperties.DEBUG = true;
   }
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    btreeFile = temporaryFolder.newFile("btree");
+    btreeFile = Files.createFile(temporaryFolder.resolve("btree")).toFile();
     LOCK_CONTEXT.writeLock().lock();
 
     bTree = new IntToIntBtree(PAGE_SIZE, btreeFile.toPath(), LOCK_CONTEXT, /*createAnew: */ true);
@@ -120,7 +120,7 @@ public class IntToIntBtreeTest {
     }
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     try {
       if (btreeHelper != null) {
@@ -162,10 +162,10 @@ public class IntToIntBtreeTest {
 
       boolean found = bTree.get(key, valueHolder);
 
-      assertTrue("key[" + key + "] should be found in btree", found);
-      assertEquals("key[" + key + "] should be mapped to value[" + expectedValue + "] by btree",
-                   expectedValue,
-                   valueHolder[0]);
+      assertTrue(found, "key[" + key + "] should be found in btree");
+      assertEquals(expectedValue,
+                   valueHolder[0],
+                   "key[" + key + "] should be mapped to value[" + expectedValue + "] by btree");
     }
   }
 
@@ -182,9 +182,9 @@ public class IntToIntBtreeTest {
       }
     });
     assertEquals(
-      "Keys-values read from bTree should be the same as were put into bTree before",
       generatedKeyValues,
-      bTreeContent
+      bTreeContent,
+      "Keys-values read from bTree should be the same as were put into bTree before"
     );
   }
 
@@ -198,8 +198,8 @@ public class IntToIntBtreeTest {
       int key = nextKeyNotContainedInTree(current);
       boolean found = bTree.get(key, valueHolder);
 
-      assertFalse("key[" + key + "] should NOT be in BTree, but it is found, and mapped to value[" + valueHolder[0] + "]",
-                  found);
+      assertFalse(found,
+                  "key[" + key + "] should NOT be in BTree, but it is found, and mapped to value[" + valueHolder[0] + "]");
     }
   }
 
@@ -221,9 +221,9 @@ public class IntToIntBtreeTest {
 
       bTree.get(keyToOverwrite, valueHolder);
       assertEquals(
-        "Value just written must be read back as-is",
         newValue,
-        valueHolder[0]
+        valueHolder[0],
+        "Value just written must be read back as-is"
       );
     }
 
@@ -235,10 +235,10 @@ public class IntToIntBtreeTest {
 
       boolean found = bTree.get(key, valueHolder);
 
-      assertTrue("key[" + key + "] should be found in btree", found);
-      assertEquals("key[" + key + "] should be mapped to value[" + expectedValue + "] by btree",
-                   expectedValue,
-                   valueHolder[0]);
+      assertTrue(found, "key[" + key + "] should be found in btree");
+      assertEquals(expectedValue,
+                   valueHolder[0],
+                   "key[" + key + "] should be mapped to value[" + expectedValue + "] by btree");
     }
   }
 
@@ -266,10 +266,10 @@ public class IntToIntBtreeTest {
 
       boolean found = bTree.get(key, valueHolder);
 
-      assertTrue("key[" + key + "] should be found after reopen", found);
-      assertEquals("key[" + key + "] should have correct value after reopen",
-                   expectedValue,
-                   valueHolder[0]);
+      assertTrue(found, "key[" + key + "] should be found after reopen");
+      assertEquals(expectedValue,
+                   valueHolder[0],
+                   "key[" + key + "] should have correct value after reopen");
     }
   }
 
@@ -292,10 +292,10 @@ public class IntToIntBtreeTest {
 
       boolean found = bTree.get(key, valueHolder);
 
-      assertTrue("key[" + key + "] should be found after reopen (sample " + i + ")", found);
-      assertEquals("key[" + key + "] should have correct value after reopen",
-                   expectedValue,
-                   valueHolder[0]);
+      assertTrue(found, "key[" + key + "] should be found after reopen (sample " + i + ")");
+      assertEquals(expectedValue,
+                   valueHolder[0],
+                   "key[" + key + "] should have correct value after reopen");
     }
   }
 
@@ -337,9 +337,9 @@ public class IntToIntBtreeTest {
       int key = entry.getIntKey();
       int expectedValue = entry.getIntValue();
 
-      assertTrue("key[" + key + "] should be found after multiple reopens", bTree.get(key, valueHolder));
-      assertEquals("key[" + key + "] should have correct final value",
-                   expectedValue, valueHolder[0]);
+      assertTrue(bTree.get(key, valueHolder), "key[" + key + "] should be found after multiple reopens");
+      assertEquals(expectedValue,
+                   valueHolder[0], "key[" + key + "] should have correct final value");
     }
   }
 
@@ -375,10 +375,10 @@ public class IntToIntBtreeTest {
 
       boolean found = bTree.get(key, valueHolder);
 
-      assertTrue("key[" + key + "] should be found after reopen", found);
-      assertEquals("key[" + key + "] should have latest overwritten value",
-                   expectedValue,
-                   valueHolder[0]);
+      assertTrue(found, "key[" + key + "] should be found after reopen");
+      assertEquals(expectedValue,
+                   valueHolder[0],
+                   "key[" + key + "] should have latest overwritten value");
     }
   }
 
@@ -404,10 +404,10 @@ public class IntToIntBtreeTest {
 
       boolean found = bTree.get(key, valueHolder);
 
-      assertTrue("key[" + key + "] should survive flush and reopen", found);
-      assertEquals("key[" + key + "] should have correct value after flush and reopen",
-                   expectedValue,
-                   valueHolder[0]);
+      assertTrue(found, "key[" + key + "] should survive flush and reopen");
+      assertEquals(expectedValue,
+                   valueHolder[0],
+                   "key[" + key + "] should have correct value after flush and reopen");
     }
   }
 
@@ -422,8 +422,8 @@ public class IntToIntBtreeTest {
     // Verify key=0 can be retrieved
     boolean found = bTree.get(0, valueHolder);
 
-    assertTrue("key=0 should be found in BTree", found);
-    assertEquals("key=0 should have correct value", zeroKeyValue, valueHolder[0]);
+    assertTrue(found, "key=0 should be found in BTree");
+    assertEquals(zeroKeyValue, valueHolder[0], "key=0 should have correct value");
   }
 
   @Test
@@ -440,8 +440,8 @@ public class IntToIntBtreeTest {
     int[] valueHolder = new int[1];
     boolean found = bTree.get(0, valueHolder);
 
-    assertTrue("key=0 should be found after reopen", found);
-    assertEquals("key=0 should have correct value after reopen", zeroKeyValue, valueHolder[0]);
+    assertTrue(found, "key=0 should be found after reopen");
+    assertEquals(zeroKeyValue, valueHolder[0], "key=0 should have correct value after reopen");
   }
 
   @Test
@@ -452,18 +452,18 @@ public class IntToIntBtreeTest {
 
     // Put key=0 with initial value
     bTree.put(0, initialValue);
-    assertTrue("key=0 should be found", bTree.get(0, valueHolder));
-    assertEquals("key=0 should have initial value", initialValue, valueHolder[0]);
+    assertTrue(bTree.get(0, valueHolder), "key=0 should be found");
+    assertEquals(initialValue, valueHolder[0], "key=0 should have initial value");
 
     // Overwrite key=0 with new value
     bTree.put(0, updatedValue);
-    assertTrue("key=0 should still be found", bTree.get(0, valueHolder));
-    assertEquals("key=0 should have updated value", updatedValue, valueHolder[0]);
+    assertTrue(bTree.get(0, valueHolder), "key=0 should still be found");
+    assertEquals(updatedValue, valueHolder[0], "key=0 should have updated value");
 
     // Verify persistence of overwritten value
     reopenBTree();
-    assertTrue("key=0 should be found after reopen", bTree.get(0, valueHolder));
-    assertEquals("key=0 should have updated value after reopen", updatedValue, valueHolder[0]);
+    assertTrue(bTree.get(0, valueHolder), "key=0 should be found after reopen");
+    assertEquals(updatedValue, valueHolder[0], "key=0 should have updated value after reopen");
   }
 
   @Test
@@ -478,38 +478,38 @@ public class IntToIntBtreeTest {
     bTree.put(3, 333);
 
     // Verify all keys work correctly
-    assertTrue("key=0 should be found", bTree.get(0, valueHolder));
-    assertEquals("key=0 should have correct value", zeroKeyValue, valueHolder[0]);
+    assertTrue(bTree.get(0, valueHolder), "key=0 should be found");
+    assertEquals(zeroKeyValue, valueHolder[0], "key=0 should have correct value");
 
-    assertTrue("key=1 should be found", bTree.get(1, valueHolder));
-    assertEquals("key=1 should have correct value", 111, valueHolder[0]);
+    assertTrue(bTree.get(1, valueHolder), "key=1 should be found");
+    assertEquals(111, valueHolder[0], "key=1 should have correct value");
 
-    assertTrue("key=2 should be found", bTree.get(2, valueHolder));
-    assertEquals("key=2 should have correct value", 222, valueHolder[0]);
+    assertTrue(bTree.get(2, valueHolder), "key=2 should be found");
+    assertEquals(222, valueHolder[0], "key=2 should have correct value");
 
-    assertTrue("key=3 should be found", bTree.get(3, valueHolder));
-    assertEquals("key=3 should have correct value", 333, valueHolder[0]);
+    assertTrue(bTree.get(3, valueHolder), "key=3 should be found");
+    assertEquals(333, valueHolder[0], "key=3 should have correct value");
 
     // Verify both zero and regular keys persist independently
     reopenBTree();
 
-    assertTrue("key=0 should be found after reopen", bTree.get(0, valueHolder));
-    assertEquals("key=0 should have correct value after reopen", zeroKeyValue, valueHolder[0]);
+    assertTrue(bTree.get(0, valueHolder), "key=0 should be found after reopen");
+    assertEquals(zeroKeyValue, valueHolder[0], "key=0 should have correct value after reopen");
 
-    assertTrue("key=1 should be found after reopen", bTree.get(1, valueHolder));
-    assertEquals("key=1 should have correct value after reopen", 111, valueHolder[0]);
+    assertTrue(bTree.get(1, valueHolder), "key=1 should be found after reopen");
+    assertEquals(111, valueHolder[0], "key=1 should have correct value after reopen");
 
-    assertTrue("key=2 should be found after reopen", bTree.get(2, valueHolder));
-    assertEquals("key=2 should have correct value after reopen", 222, valueHolder[0]);
+    assertTrue(bTree.get(2, valueHolder), "key=2 should be found after reopen");
+    assertEquals(222, valueHolder[0], "key=2 should have correct value after reopen");
 
-    assertTrue("key=3 should be found after reopen", bTree.get(3, valueHolder));
-    assertEquals("key=3 should have correct value after reopen", 333, valueHolder[0]);
+    assertTrue(bTree.get(3, valueHolder), "key=3 should be found after reopen");
+    assertEquals(333, valueHolder[0], "key=3 should have correct value after reopen");
   }
 
   @Test
   public void emptyTreeReturnsNotFoundForAllKeys() throws IOException {
     // Create a new empty BTree (no pre-population from setUp)
-    File emptyFile = temporaryFolder.newFile("empty-btree");
+    File emptyFile = Files.createFile(temporaryFolder.resolve("empty-btree")).toFile();
     IntToIntBtree emptyBTree = new IntToIntBtree(PAGE_SIZE, emptyFile.toPath(), LOCK_CONTEXT, true);
     PersistentIntToIntBtreeTestHelper emptyHelper =
       new PersistentIntToIntBtreeTestHelper(emptyBTree,
@@ -524,7 +524,7 @@ public class IntToIntBtreeTest {
       for (int i = 0; i < 1000; i++) {
         int key = rnd.nextInt();
         boolean found = emptyBTree.get(key, valueHolder);
-        assertFalse("Empty BTree should not contain key[" + key + "]", found);
+        assertFalse(found, "Empty BTree should not contain key[" + key + "]");
       }
 
       // Verify processMappings completes with no entries
@@ -537,7 +537,7 @@ public class IntToIntBtreeTest {
         }
       });
 
-      assertEquals("Empty BTree should have 0 entries via processMappings", 0, entryCount[0]);
+      assertEquals(0, entryCount[0], "Empty BTree should have 0 entries via processMappings");
     }
     finally {
       emptyHelper.close();
@@ -547,7 +547,7 @@ public class IntToIntBtreeTest {
   @Test
   public void singleKeyTreeWorksCorrectly() throws IOException {
     // Create a new BTree with only a single key
-    File singleKeyFile = temporaryFolder.newFile("single-key-btree");
+    File singleKeyFile = Files.createFile(temporaryFolder.resolve("single-key-btree")).toFile();
     IntToIntBtree singleKeyBTree = new IntToIntBtree(PAGE_SIZE, singleKeyFile.toPath(), LOCK_CONTEXT, true);
     PersistentIntToIntBtreeTestHelper singleKeyHelper =
       new PersistentIntToIntBtreeTestHelper(singleKeyBTree,
@@ -563,8 +563,8 @@ public class IntToIntBtreeTest {
       singleKeyBTree.put(singleKey, singleValue);
 
       // Verify single key can be retrieved
-      assertTrue("Single key should be found", singleKeyBTree.get(singleKey, valueHolder));
-      assertEquals("Single key should have correct value", singleValue, valueHolder[0]);
+      assertTrue(singleKeyBTree.get(singleKey, valueHolder), "Single key should be found");
+      assertEquals(singleValue, valueHolder[0], "Single key should have correct value");
 
       // Close and reopen with helper managing metadata
       singleKeyHelper.close();
@@ -574,12 +574,12 @@ public class IntToIntBtreeTest {
         /*isNewBTree: */ false);
 
       // Verify single key persists
-      assertTrue("Single key should be found after reopen", singleKeyBTree.get(singleKey, valueHolder));
-      assertEquals("Single key should have correct value after reopen", singleValue, valueHolder[0]);
+      assertTrue(singleKeyBTree.get(singleKey, valueHolder), "Single key should be found after reopen");
+      assertEquals(singleValue, valueHolder[0], "Single key should have correct value after reopen");
 
       // Verify other keys are not found
-      assertFalse("Other keys should not be found", singleKeyBTree.get(singleKey + 1, valueHolder));
-      assertFalse("Other keys should not be found", singleKeyBTree.get(singleKey - 1, valueHolder));
+      assertFalse(singleKeyBTree.get(singleKey + 1, valueHolder), "Other keys should not be found");
+      assertFalse(singleKeyBTree.get(singleKey - 1, valueHolder), "Other keys should not be found");
     }
     finally {
       singleKeyHelper.close();
@@ -597,37 +597,37 @@ public class IntToIntBtreeTest {
     bTree.put(200, Integer.MAX_VALUE);
 
     // Verify before reopen
-    assertTrue("MIN_VALUE key should be found", bTree.get(Integer.MIN_VALUE, valueHolder));
-    assertEquals("MIN_VALUE key should have correct value", 100, valueHolder[0]);
+    assertTrue(bTree.get(Integer.MIN_VALUE, valueHolder), "MIN_VALUE key should be found");
+    assertEquals(100, valueHolder[0], "MIN_VALUE key should have correct value");
 
-    assertTrue("MAX_VALUE key should be found", bTree.get(Integer.MAX_VALUE, valueHolder));
-    assertEquals("MAX_VALUE key should have correct value", 200, valueHolder[0]);
+    assertTrue(bTree.get(Integer.MAX_VALUE, valueHolder), "MAX_VALUE key should be found");
+    assertEquals(200, valueHolder[0], "MAX_VALUE key should have correct value");
 
-    assertTrue("Key 100 should be found", bTree.get(100, valueHolder));
-    assertEquals("Key 100 should have MIN_VALUE as value", Integer.MIN_VALUE, valueHolder[0]);
+    assertTrue(bTree.get(100, valueHolder), "Key 100 should be found");
+    assertEquals(Integer.MIN_VALUE, valueHolder[0], "Key 100 should have MIN_VALUE as value");
 
-    assertTrue("Key 200 should be found", bTree.get(200, valueHolder));
-    assertEquals("Key 200 should have MAX_VALUE as value", Integer.MAX_VALUE, valueHolder[0]);
+    assertTrue(bTree.get(200, valueHolder), "Key 200 should be found");
+    assertEquals(Integer.MAX_VALUE, valueHolder[0], "Key 200 should have MAX_VALUE as value");
 
     // Verify after reopen
     reopenBTree();
 
-    assertTrue("MIN_VALUE key should be found after reopen", bTree.get(Integer.MIN_VALUE, valueHolder));
-    assertEquals("MIN_VALUE key should have correct value after reopen", 100, valueHolder[0]);
+    assertTrue(bTree.get(Integer.MIN_VALUE, valueHolder), "MIN_VALUE key should be found after reopen");
+    assertEquals(100, valueHolder[0], "MIN_VALUE key should have correct value after reopen");
 
-    assertTrue("MAX_VALUE key should be found after reopen", bTree.get(Integer.MAX_VALUE, valueHolder));
-    assertEquals("MAX_VALUE key should have correct value after reopen", 200, valueHolder[0]);
+    assertTrue(bTree.get(Integer.MAX_VALUE, valueHolder), "MAX_VALUE key should be found after reopen");
+    assertEquals(200, valueHolder[0], "MAX_VALUE key should have correct value after reopen");
 
-    assertTrue("Key 100 should be found after reopen", bTree.get(100, valueHolder));
-    assertEquals("Key 100 should have MIN_VALUE as value after reopen", Integer.MIN_VALUE, valueHolder[0]);
+    assertTrue(bTree.get(100, valueHolder), "Key 100 should be found after reopen");
+    assertEquals(Integer.MIN_VALUE, valueHolder[0], "Key 100 should have MIN_VALUE as value after reopen");
 
-    assertTrue("Key 200 should be found after reopen", bTree.get(200, valueHolder));
-    assertEquals("Key 200 should have MAX_VALUE as value after reopen", Integer.MAX_VALUE, valueHolder[0]);
+    assertTrue(bTree.get(200, valueHolder), "Key 200 should be found after reopen");
+    assertEquals(Integer.MAX_VALUE, valueHolder[0], "Key 200 should have MAX_VALUE as value after reopen");
   }
 
   @Test
   public void sequentialKeysInsertionMaintainsCorrectness() throws IOException {
-    File seqFile = temporaryFolder.newFile("sequential-btree");
+    File seqFile = Files.createFile(temporaryFolder.resolve("sequential-btree")).toFile();
     IntToIntBtree seqBTree = new IntToIntBtree(PAGE_SIZE, seqFile.toPath(), LOCK_CONTEXT, true);
     PersistentIntToIntBtreeTestHelper seqHelper =
       new PersistentIntToIntBtreeTestHelper(seqBTree,
@@ -645,8 +645,8 @@ public class IntToIntBtreeTest {
 
       // Verify all keys are retrievable
       for (int i = 0; i < sequentialKeysCount; i++) {
-        assertTrue("Sequential key[" + i + "] should be found", seqBTree.get(i, valueHolder));
-        assertEquals("Sequential key[" + i + "] should have correct value", i * 2, valueHolder[0]);
+        assertTrue(seqBTree.get(i, valueHolder), "Sequential key[" + i + "] should be found");
+        assertEquals(i * 2, valueHolder[0], "Sequential key[" + i + "] should have correct value");
       }
 
       // Close and reopen with helper managing metadata
@@ -660,10 +660,10 @@ public class IntToIntBtreeTest {
       try {
         // Verify all keys persist correctly
         for (int i = 0; i < sequentialKeysCount; i++) {
-          assertTrue("Sequential key[" + i + "] should be found after reopen",
-                     reopenedSeqBTree.get(i, valueHolder));
-          assertEquals("Sequential key[" + i + "] should have correct value after reopen",
-                       i * 2, valueHolder[0]);
+          assertTrue(reopenedSeqBTree.get(i, valueHolder),
+                     "Sequential key[" + i + "] should be found after reopen");
+          assertEquals(i * 2,
+                       valueHolder[0], "Sequential key[" + i + "] should have correct value after reopen");
         }
 
         // Verify processMappings returns all entries
@@ -676,8 +676,8 @@ public class IntToIntBtreeTest {
           }
         });
 
-        assertEquals("processMappings should return all sequential entries",
-                     sequentialKeysCount, entryCount[0]);
+        assertEquals(sequentialKeysCount,
+                     entryCount[0], "processMappings should return all sequential entries");
       }
       finally {
         reopenedHelper.close();
@@ -714,9 +714,9 @@ public class IntToIntBtreeTest {
       int key = entry.getIntKey();
       int expectedValue = entry.getIntValue();
 
-      assertTrue("key[" + key + "] should be found after multiple flushes", bTree.get(key, valueHolder));
-      assertEquals("key[" + key + "] should have correct value after multiple flushes",
-                   expectedValue, valueHolder[0]);
+      assertTrue(bTree.get(key, valueHolder), "key[" + key + "] should be found after multiple flushes");
+      assertEquals(expectedValue,
+                   valueHolder[0], "key[" + key + "] should have correct value after multiple flushes");
     }
   }
 
@@ -757,10 +757,10 @@ public class IntToIntBtreeTest {
     // Verify:
     for (Int2IntMap.Entry entry : unionOfBatches.int2IntEntrySet()) {
       int key = entry.getIntKey();
-      assertTrue("key[" + key + "] should be found after multiple flushes and reopen",
-                 bTree.get(key, valueHolder));
-      assertEquals("key[" + key + "] should have correct value",
-                   entry.getIntValue(), valueHolder[0]);
+      assertTrue(bTree.get(key, valueHolder),
+                 "key[" + key + "] should be found after multiple flushes and reopen");
+      assertEquals(entry.getIntValue(),
+                   valueHolder[0], "key[" + key + "] should have correct value");
     }
   }
 

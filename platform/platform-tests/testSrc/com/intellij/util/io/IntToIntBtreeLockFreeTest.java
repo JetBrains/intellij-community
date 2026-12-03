@@ -6,22 +6,22 @@ import com.intellij.util.io.pagecache.impl.PageContentLockingStrategy;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  *
@@ -34,21 +34,21 @@ public class IntToIntBtreeLockFreeTest {
   private static final long CACHE_CAPACITY_BYTES = 100L << 20;
   private static final StorageLockContext LOCK_CONTEXT = new StorageLockContext(true, true);
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  Path temporaryFolder;
 
   private IntToIntBtreeLockFree bTree;
   private FilePageCacheLockFree filePageCache;
   private Int2IntOpenHashMap generatedKeyValues;
 
-  @BeforeClass
+  @BeforeAll
   public static void beforeClass() throws Exception {
     IndexDebugProperties.DEBUG = true;
   }
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    final File file = temporaryFolder.newFile("btree");
+    final File file = Files.createFile(temporaryFolder.resolve("btree")).toFile();
     filePageCache = new FilePageCacheLockFree(CACHE_CAPACITY_BYTES);
     LOCK_CONTEXT.writeLock().lock();
 
@@ -67,7 +67,7 @@ public class IntToIntBtreeLockFreeTest {
     }
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     try {
       if (bTree != null) {
@@ -95,10 +95,10 @@ public class IntToIntBtreeLockFreeTest {
 
       final boolean found = bTree.get(key, valueHolder);
 
-      assertTrue("key[" + key + "] should be found in btree", found);
-      assertEquals("key[" + key + "] should be mapped to value[" + expectedValue + "] by btree",
-                   expectedValue,
-                   valueHolder[0]);
+      assertTrue(found, "key[" + key + "] should be found in btree");
+      assertEquals(expectedValue,
+                   valueHolder[0],
+                   "key[" + key + "] should be mapped to value[" + expectedValue + "] by btree");
     }
   }
 
@@ -114,9 +114,9 @@ public class IntToIntBtreeLockFreeTest {
       }
     });
     assertEquals(
-      "Keys-values read from bTree should be the same as were put into bTree before",
       generatedKeyValues,
-      bTreeContent
+      bTreeContent,
+      "Keys-values read from bTree should be the same as were put into bTree before"
     );
   }
 
@@ -129,8 +129,8 @@ public class IntToIntBtreeLockFreeTest {
       final int key = nextKeyNotContainedInTree(current);
       final boolean found = bTree.get(key, valueHolder);
 
-      assertFalse("key[" + key + "] should NOT be in BTree, but it is found, and mapped to value[" + valueHolder[0] + "]",
-                  found);
+      assertFalse(found,
+                  "key[" + key + "] should NOT be in BTree, but it is found, and mapped to value[" + valueHolder[0] + "]");
     }
   }
 
@@ -151,9 +151,9 @@ public class IntToIntBtreeLockFreeTest {
 
       bTree.get(keyToOverwrite, valueHolder);
       assertEquals(
-        "Value just written must be read back as-is",
         newValue,
-        valueHolder[0]
+        valueHolder[0],
+        "Value just written must be read back as-is"
       );
     }
 
@@ -167,10 +167,10 @@ public class IntToIntBtreeLockFreeTest {
 
       final boolean found = bTree.get(key, valueHolder);
 
-      assertTrue("key[" + key + "] should be found in btree", found);
-      assertEquals("key[" + key + "] should be mapped to value[" + expectedValue + "] by btree",
-                   expectedValue,
-                   valueHolder[0]);
+      assertTrue(found, "key[" + key + "] should be found in btree");
+      assertEquals(expectedValue,
+                   valueHolder[0],
+                   "key[" + key + "] should be mapped to value[" + expectedValue + "] by btree");
     }
   }
 

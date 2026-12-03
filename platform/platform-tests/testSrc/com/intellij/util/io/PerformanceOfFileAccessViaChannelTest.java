@@ -3,9 +3,7 @@ package com.intellij.util.io;
 
 import com.intellij.testFramework.PerformanceUnitTest;
 import org.jetbrains.annotations.NotNull;
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
@@ -27,7 +25,6 @@ import java.util.concurrent.ThreadLocalRandom;
  * 2. Better use FILE_SIZE >= RAM, so OS page cache is not able to fulfill all the requests.
  * But keep in mind: benchmark uses (FILE_SIZE * THREADS) of disk space.
  */
-@FixMethodOrder(MethodSorters.JVM)
 @PerformanceUnitTest
 public class PerformanceOfFileAccessViaChannelTest extends PerformanceOfFileAccessBaseTest {
 

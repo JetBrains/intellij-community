@@ -6,8 +6,8 @@ import com.intellij.util.io.impl.JarSpec
 import com.intellij.util.io.impl.ZipSpec
 import com.intellij.util.io.impl.drop
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import java.util.jar.Attributes
 import java.util.jar.JarInputStream

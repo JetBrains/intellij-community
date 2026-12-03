@@ -2,18 +2,39 @@
 package com.intellij.util.io.storage;
 
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.ByteArraySequence;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class StorageTest extends StorageTestBase {
+public class StorageTest {
   private static final Logger LOG = Logger.getInstance(StorageTest.class);
+
+  @TempDir
+  Path tempDir;
+
+  private Storage myStorage;
+
+  @BeforeEach
+  public void setUpStorage() throws IOException {
+    myStorage = new Storage(tempDir.resolve("test-storage"));
+  }
+
+  @AfterEach
+  public void tearDown() {
+    Disposer.dispose(myStorage);
+  }
+
   @Test
   public void testSmoke() throws Exception {
     final int record = myStorage.createNewRecord();

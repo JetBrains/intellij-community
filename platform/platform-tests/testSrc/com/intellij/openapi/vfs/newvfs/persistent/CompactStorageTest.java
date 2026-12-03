@@ -6,11 +6,13 @@ import com.intellij.util.io.StorageLockContext;
 import com.intellij.util.io.storage.AbstractRecordsTable;
 import com.intellij.util.io.storage.RecordIdIterator;
 import com.intellij.util.io.storage.Storage;
-import com.intellij.util.io.storage.StorageTestBase;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -19,15 +21,25 @@ import java.nio.file.Path;
 import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class CompactStorageTest extends StorageTestBase {
+public class CompactStorageTest {
 
   private static final int CREATED_RECORDS_COUNT = 2000;
 
-  @Override
-  protected @NotNull Storage createStorage(@NotNull Path fileName) throws IOException {
-    return new CompactStorage(fileName);
+  @TempDir
+  Path tempDir;
+
+  private Storage myStorage;
+
+  @BeforeEach
+  public void setUpStorage() throws IOException {
+    myStorage = new CompactStorage(tempDir.resolve("test-storage"));
+  }
+
+  @AfterEach
+  public void tearDown() {
+    Disposer.dispose(myStorage);
   }
 
   @Test
@@ -165,9 +177,9 @@ public class CompactStorageTest extends StorageTestBase {
         int expected = random.nextInt();
         int actual = stream.readInt();
         assertEquals(
-          "[id: " + id + "][offset: " + i + "]",
           expected,
-          actual
+          actual,
+          "[id: " + id + "][offset: " + i + "]"
         );
       }
     }

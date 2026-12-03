@@ -2,18 +2,19 @@
 package com.intellij.util.io;
 
 import org.jetbrains.annotations.NotNull;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public abstract class InputStreamOverPagedStorageTestBase {
 
@@ -21,8 +22,8 @@ public abstract class InputStreamOverPagedStorageTestBase {
 
   protected static final int BYTES_SIZE_TO_TEST = 16 << 20;
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  protected Path temporaryFolder;
 
   @Test
   public void bytesWrittenIntoStorage_ReadBackAsIs_OneByOne() throws Exception {
@@ -33,14 +34,14 @@ public abstract class InputStreamOverPagedStorageTestBase {
         final byte writtenByte = bytesWritten[i];
         final int readByte = stream.read();
         assertNotEquals(
-          "Must not return EoF marker",
           -1,
-          readByte
+          readByte,
+          "Must not return EoF marker"
         );
         assertEquals(
-          "written[" + i + "] != read[" + i + "]",
           writtenByte,
-          (byte)readByte
+          (byte)readByte,
+          "written[" + i + "] != read[" + i + "]"
         );
       }
     }
@@ -54,14 +55,14 @@ public abstract class InputStreamOverPagedStorageTestBase {
       byte[] bytesReadBack = new byte[bytesWritten.length];
       int bytesActuallyRead = stream.read(bytesReadBack);
       assertEquals(
-        "Bytes count actually read must be same as were written",
         bytesWritten.length,
-        bytesActuallyRead
+        bytesActuallyRead,
+        "Bytes count actually read must be same as were written"
       );
       assertArrayEquals(
-        "Bytes actually read must be same as were written",
         bytesWritten,
-        bytesReadBack
+        bytesReadBack,
+        "Bytes actually read must be same as were written"
       );
     }
   }
@@ -90,9 +91,9 @@ public abstract class InputStreamOverPagedStorageTestBase {
       byte[] bytesReadBack = new byte[bytesWritten.length];
       int bytesActuallyRead = stream.read(bytesReadBack, 0, 0);
       assertEquals(
-        "read(length: 0) should always return 0",
         0,
-        bytesActuallyRead
+        bytesActuallyRead,
+        "read(length: 0) should always return 0"
       );
     }
   }
@@ -104,9 +105,9 @@ public abstract class InputStreamOverPagedStorageTestBase {
       byte[] bytesReadBack = new byte[10];
       int bytesActuallyRead = stream.read(bytesReadBack);
       assertEquals(
-        "read(position >= EOF) should return -1",
         -1,
-        bytesActuallyRead
+        bytesActuallyRead,
+        "read(position >= EOF) should return -1"
       );
     }
   }
@@ -119,9 +120,9 @@ public abstract class InputStreamOverPagedStorageTestBase {
       byte[] bytesReadBack = new byte[20];
       int bytesActuallyRead = stream.read(bytesReadBack);
       assertEquals(
-        "read(length > remains) should return (remains)",
         remains,
-        bytesActuallyRead
+        bytesActuallyRead,
+        "read(length > remains) should return (remains)"
       );
     }
   }

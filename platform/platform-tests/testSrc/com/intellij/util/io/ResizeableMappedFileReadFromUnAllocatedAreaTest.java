@@ -1,18 +1,19 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.io;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.ClassRule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Basically, the testcase is about reading values from yet unallocated addresses of {@link ResizeableMappedFile}.
@@ -36,17 +37,17 @@ import static org.junit.Assert.fail;
 public class ResizeableMappedFileReadFromUnAllocatedAreaTest {
   public static final int SIZE = 1 << 16;
 
-  @ClassRule
-  public static final TemporaryFolder TEMPORARY_FOLDER = new TemporaryFolder();
+  @TempDir
+  static Path TEMPORARY_FOLDER;
 
   private ResizeableMappedFile mappedFile;
 
-  @BeforeClass
+  @BeforeAll
   public static void beforeClass() throws Exception {
     //Important piece of preparation: create RMF, fill it with Long.MAX_VALUE, and close it.
     // This dirties internal buffers with Long.MAX_VALUE, and the same buffers will be reused
     // lately in an actual test.
-    try (ResizeableMappedFile mappedFile = createResizeableMappedFile(TEMPORARY_FOLDER.newFile())) {
+    try (ResizeableMappedFile mappedFile = createResizeableMappedFile(Files.createTempFile(TEMPORARY_FOLDER, "junit", null).toFile())) {
       for (int i = 0; i < SIZE; i++) {
         final int offset = i * Long.BYTES;
         mappedFile.putLong(offset, Long.MAX_VALUE);
@@ -54,12 +55,12 @@ public class ResizeableMappedFileReadFromUnAllocatedAreaTest {
     }
   }
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    mappedFile = createResizeableMappedFile(TEMPORARY_FOLDER.newFile());
+    mappedFile = createResizeableMappedFile(Files.createTempFile(TEMPORARY_FOLDER, "junit", null).toFile());
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     mappedFile.close();
   }

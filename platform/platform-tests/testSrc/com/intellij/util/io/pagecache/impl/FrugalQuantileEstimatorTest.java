@@ -1,12 +1,12 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.io.pagecache.impl;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.IntStream;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Test is flaky: it is inherently probabilistic, so could fail sometimes just by
@@ -89,7 +89,7 @@ public class FrugalQuantileEstimatorTest {
 
     final double averageDivergence = IntStream.of(diffs).average().getAsDouble();
 
-    assertTrue("avg(estimatedPercentile-truePercentile)=" + averageDivergence + ", but should be less than " + estimationTolerance,
-               averageDivergence <= estimationTolerance);
+    assertTrue(averageDivergence <= estimationTolerance,
+               "avg(estimatedPercentile-truePercentile)=" + averageDivergence + ", but should be less than " + estimationTolerance);
   }
 }

@@ -4,24 +4,25 @@ package com.intellij.util.io;
 import com.intellij.util.io.pagecache.FilePageCacheStatistics;
 import com.intellij.util.io.pagecache.impl.PageContentLockingStrategy;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class FilePageCacheLockFreeTest {
 
   private static final long CACHE_CAPACITY_BYTES = 1 << 25;//32M
   private static final int PAGE_SIZE = 1024;
 
-  @Rule
-  public final TemporaryFolder tmpDirectory = new TemporaryFolder();
+  @TempDir
+  Path tmpDirectory;
 
   @Test
   public void housekeeperThreadNotStartUntilFirstStorageRegistered() throws Exception {
@@ -30,15 +31,15 @@ public class FilePageCacheLockFreeTest {
       Thread.sleep(1000L);
     }
     assertEquals(
-      "Housekeeper thread shouldn't start until first storage registered",
       0,
-      fpCache.getStatistics().housekeeperTurnsDone()
+      fpCache.getStatistics().housekeeperTurnsDone(),
+      "Housekeeper thread shouldn't start until first storage registered"
     );
   }
 
   @Test
   public void housekeeperThreadStartsOnFirstStorageRegistered() throws Exception {
-    File file = tmpDirectory.newFile();
+    File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
 
     FilePageCacheLockFree fpCache = new FilePageCacheLockFree(CACHE_CAPACITY_BYTES);
     try (fpCache) {
@@ -48,8 +49,8 @@ public class FilePageCacheLockFreeTest {
       }
     }
     assertTrue(
-      "Housekeeper thread shouldn't start until first storage registered",
-      fpCache.getStatistics().housekeeperTurnsDone() > 0
+      fpCache.getStatistics().housekeeperTurnsDone() > 0,
+      "Housekeeper thread shouldn't start until first storage registered"
     );
   }
 
@@ -62,25 +63,26 @@ public class FilePageCacheLockFreeTest {
 
   @Test
   public void openTheStorageWithClosedCacheFails() throws Exception {
-    File file = tmpDirectory.newFile();
+    File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
 
     FilePageCacheLockFree fpCache = new FilePageCacheLockFree(CACHE_CAPACITY_BYTES);
     fpCache.close();
 
     StorageLockContext storageContext = new StorageLockContext(true, true, true);
     assertThrows(
-      "Open storage with closed FilePageCache is prohibited",
       IllegalStateException.class,
       () -> {
         //noinspection EmptyTryBlock
         try (PagedFileStorageWithRWLockedPageContent storage = createStorage(file, storageContext, fpCache)) {
         }
-      });
+      },
+      "Open storage with closed FilePageCache is prohibited"
+    );
   }
 
   @Test
   public void cacheSettlesMostlyIdleAfterEachOperationAndDontDoAnyWorkByItself() throws Exception {
-    File file = tmpDirectory.newFile();
+    File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
 
     try (FilePageCacheLockFree fpCache = new FilePageCacheLockFree(CACHE_CAPACITY_BYTES)) {
       checkCacheIsVeryQuiet(fpCache);
@@ -107,8 +109,8 @@ public class FilePageCacheLockFreeTest {
     Thread.sleep(1000);
 
     long housekeeperTurnsAfter = statistics.housekeeperTurnsDone();
-    assertTrue("Housekeeper thread should do only minor work since there is no external load",
-               housekeeperTurnsAfter <= housekeeperTurnsBefore + 5);
+    assertTrue(housekeeperTurnsAfter <= housekeeperTurnsBefore + 5,
+               "Housekeeper thread should do only minor work since there is no external load");
   }
 
   @NotNull

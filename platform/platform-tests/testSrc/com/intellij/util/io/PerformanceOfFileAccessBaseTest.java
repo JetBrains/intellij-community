@@ -4,15 +4,16 @@ package com.intellij.util.io;
 import com.intellij.testFramework.PerformanceUnitTest;
 import org.HdrHistogram.Histogram;
 import org.jetbrains.annotations.NotNull;
-import org.junit.BeforeClass;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -22,8 +23,8 @@ import java.util.concurrent.locks.LockSupport;
 import static com.intellij.util.io.IOUtil.GiB;
 import static java.util.concurrent.TimeUnit.HOURS;
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  *
@@ -50,14 +51,14 @@ public abstract class PerformanceOfFileAccessBaseTest {
   protected static final int DIFFERENT_OFFSETS_TO_REQUEST = 1000;
 
 
-  @Rule
-  public final TemporaryFolder tmpDirectory = new TemporaryFolder();
+  @TempDir
+  protected Path tmpDirectory;
 
-  @BeforeClass
+  @BeforeAll
   public static void checkBenchmarksAreEnabled() throws Exception {
     assumeTrue(
-      "Benchmarks are disabled by default (because too heavy): set PerformanceOfFileAccessBase.RUN_BENCHMARKS = true to enable",
-      ENABLE_BENCHMARKS
+      ENABLE_BENCHMARKS,
+      "Benchmarks are disabled by default (because too heavy): set PerformanceOfFileAccessBase.RUN_BENCHMARKS = true to enable"
     );
   }
 
@@ -67,7 +68,7 @@ public abstract class PerformanceOfFileAccessBaseTest {
   }
 
   protected File createRandomContentFileOfSize(final long fileSize) throws IOException {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
 
     final byte[] randomBytes = PerformanceOfFileAccessBaseTest.randomArray(BUFFER_SIZE);
     final long batches = fileSize / BUFFER_SIZE;
@@ -115,8 +116,8 @@ public abstract class PerformanceOfFileAccessBaseTest {
     }
     pool.shutdown();
     assertTrue(
-      "All tasks should terminate in 1 hour!",
-      pool.awaitTermination(1, HOURS)
+      pool.awaitTermination(1, HOURS),
+      "All tasks should terminate in 1 hour!"
     );
   }
 
@@ -159,8 +160,8 @@ public abstract class PerformanceOfFileAccessBaseTest {
 
     pool.shutdown();
     assertTrue(
-      "All tasks should terminate in 1 hour!",
-      pool.awaitTermination(1, HOURS)
+      pool.awaitTermination(1, HOURS),
+      "All tasks should terminate in 1 hour!"
     );
 
     final Histogram totalsUs = new Histogram(2);

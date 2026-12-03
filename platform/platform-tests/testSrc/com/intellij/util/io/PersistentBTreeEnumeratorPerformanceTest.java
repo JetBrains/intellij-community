@@ -5,14 +5,15 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.SkipSlowTestLocally;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -24,10 +25,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SkipSlowTestLocally
 @PerformanceUnitTest
@@ -35,7 +36,8 @@ public class PersistentBTreeEnumeratorPerformanceTest {
   private static final Logger LOG = Logger.getInstance(PersistentBTreeEnumeratorPerformanceTest.class);
   private static final Random random = new Random(13101977);
   
-  @Rule public TemporaryFolder tempDir = new TemporaryFolder();
+  @TempDir
+  Path tempDir;
   
   private TestStringEnumerator enumerator;
   private File file;
@@ -46,13 +48,13 @@ public class PersistentBTreeEnumeratorPerformanceTest {
     }
   }
   
-  @Before
+  @BeforeEach
   public void setUp() throws IOException {
-    file = tempDir.newFile("persistent-enumerator");
+    file = Files.createFile(tempDir.resolve("persistent-enumerator")).toFile();
     enumerator = new TestStringEnumerator(file);
   }
   
-  @After
+  @AfterEach
   public void tearDown() throws IOException {
     enumerator.close();
     IOUtil.deleteAllFilesStartingWith(file);
@@ -181,7 +183,7 @@ public class PersistentBTreeEnumeratorPerformanceTest {
     // Reset
     enumerator.close();
     IOUtil.deleteAllFilesStartingWith(file);
-    file = tempDir.newFile("persistent-enumerator-collision");
+    file = Files.createFile(tempDir.resolve("persistent-enumerator-collision")).toFile();
     enumerator = new TestStringEnumerator(file);
     
     // With collisions
@@ -227,7 +229,7 @@ public class PersistentBTreeEnumeratorPerformanceTest {
       // Fresh enumerator for each size
       enumerator.close();
       IOUtil.deleteAllFilesStartingWith(file);
-      file = tempDir.newFile("persistent-enumerator-" + count);
+      file = Files.createFile(tempDir.resolve("persistent-enumerator-" + count)).toFile();
       enumerator = new TestStringEnumerator(file);
       
       // Populate with unique strings (use index to guarantee uniqueness)

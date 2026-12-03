@@ -1,10 +1,12 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.io;
 
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.SkipSlowTestLocally;
+import com.intellij.testFramework.junit5.StressTestApplication;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.CommonProcessors;
 import com.intellij.util.containers.CollectionFactory;
@@ -13,12 +15,17 @@ import com.intellij.util.io.storage.AbstractStorage;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.DataInput;
 import java.io.DataInputStream;
 import java.io.DataOutput;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -26,12 +33,48 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static com.intellij.util.io.PersistentMapTestUtil.clearMap;
+import static com.intellij.util.io.StringEnumeratorTest.createRandomString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
 /**
  * @author Eugene Zhuravlev
  */
 @SkipSlowTestLocally
 @PerformanceUnitTest
-public class PersistentMapPerformanceTest extends PersistentMapTestBase {
+@StressTestApplication
+public class PersistentMapPerformanceTest {
+  private static final Logger LOG = Logger.getInstance(PersistentMapPerformanceTest.class);
+
+  @TempDir
+  Path tempDir;
+
+  private PersistentHashMap<String, String> myMap;
+  private File myFile;
+  private File myDataFile;
+
+  @BeforeEach
+  public void setUp() throws Exception {
+    myFile = new File(tempDir.toFile(), "map");
+    assertTrue(myFile.createNewFile());
+    myDataFile = new File(tempDir.toFile(), myFile.getName() + PersistentMapImpl.DATA_FILE_EXTENSION);
+    myMap = new PersistentHashMap<>(myFile.toPath(), EnumeratorStringDescriptor.INSTANCE, EnumeratorStringDescriptor.INSTANCE);
+  }
+
+  @AfterEach
+  public void tearDown() throws Exception {
+    try {
+      clearMap(myFile, myMap);
+    }
+    finally {
+      myMap = null;
+    }
+  }
+
   interface MapConstructor<T, T2> {
     PersistentHashMap<T, T2> createMap(File file) throws IOException;
   }
@@ -83,6 +126,7 @@ public class PersistentMapPerformanceTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void test2GLimit() throws IOException {
     run2GTest(
       file -> new PersistentHashMap<>(file, EnumeratorStringDescriptor.INSTANCE, EnumeratorStringDescriptor.INSTANCE),
@@ -91,6 +135,7 @@ public class PersistentMapPerformanceTest extends PersistentMapTestBase {
     );
   }
 
+  @Test
   public void test2GLimit2() throws IOException {
     run2GTest(
       file -> new PersistentHashMap<>(file, EnumeratorIntegerDescriptor.INSTANCE, EnumeratorStringDescriptor.INSTANCE),
@@ -158,6 +203,7 @@ public class PersistentMapPerformanceTest extends PersistentMapTestBase {
     return PersistentMapImpl.unwrap(map).makesSenseToCompact();
   }
 
+  @Test
   public void testOpeningWithCompact3() throws IOException {
     runOpeningWithCompact3Test(
       (file) -> new PersistentHashMap<>(file, EnumeratorStringDescriptor.INSTANCE, EnumeratorIntegerDescriptor.INSTANCE),
@@ -167,6 +213,7 @@ public class PersistentMapPerformanceTest extends PersistentMapTestBase {
     );
   }
 
+  @Test
   public void testOpeningWithCompact3_2() throws IOException {
     runOpeningWithCompact3Test(
       (file) -> new PersistentHashMap<>(file, EnumeratorIntegerDescriptor.INSTANCE, EnumeratorIntegerDescriptor.INSTANCE),
@@ -176,6 +223,7 @@ public class PersistentMapPerformanceTest extends PersistentMapTestBase {
     );
   }
 
+  @Test
   public void testIntToIntMapPerformance() throws IOException {
     File file = FileUtil.createTempFile("persistent", "map");
     FileUtil.createParentDirs(file);
@@ -308,6 +356,7 @@ public class PersistentMapPerformanceTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void test2GLimitWithAppend() throws IOException {
     run2GLimitWithAppendTest(file -> new PersistentHashMap<>(file, EnumeratorStringDescriptor.INSTANCE,
                                                              PathCollectionExternalizer.INSTANCE),
@@ -316,6 +365,7 @@ public class PersistentMapPerformanceTest extends PersistentMapTestBase {
     );
   }
 
+  @Test
   public void test2GLimitWithAppend2() throws IOException {
     run2GLimitWithAppendTest(file -> new PersistentHashMap<>(file, EnumeratorIntegerDescriptor.INSTANCE,
                                                              PathCollectionExternalizer.INSTANCE),
@@ -324,6 +374,7 @@ public class PersistentMapPerformanceTest extends PersistentMapTestBase {
     );
   }
 
+  @Test
   public void testPerformance() throws IOException {
     final IntObjectCache<String> stringCache = new IntObjectCache<>(2000);
     IntObjectCache.DeletedPairsListener<String> listener = (key, mapKey) -> {
@@ -370,6 +421,7 @@ public class PersistentMapPerformanceTest extends PersistentMapTestBase {
                             new File(myDataFile.getParentFile(), myDataFile.getName() + AbstractStorage.DATA_EXTENSION).length()));
   }
 
+  @Test
   public void testPerformance1() throws IOException {
     final List<String> strings = new ArrayList<>(2000);
     for (int i = 0; i < 100000; ++i) {

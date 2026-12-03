@@ -5,9 +5,9 @@ import com.intellij.openapi.util.ThrowableNotNullFunction;
 import com.intellij.util.io.pagecache.Page;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -22,7 +22,8 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{index}: {0}")
+@MethodSource("pagesImplToCheck")
 public class PagesTableTest {
 
   private static final int PAGE_SIZE = 4096;
@@ -30,7 +31,6 @@ public class PagesTableTest {
 
   private final IntFunction<PageImpl> pagesFactory;
 
-  @Parameterized.Parameters(name = "{index}: {0}")
   public static List<IntFunction<PageImpl>> pagesImplToCheck() {
     return List.of(
       new IntFunction<>() {

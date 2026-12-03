@@ -20,8 +20,10 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.containers.IntObjectCache;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
@@ -30,39 +32,39 @@ import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
 
-public class StringEnumeratorTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class StringEnumeratorTest {
   private static final String COLLISION_1 = "";
   private static final String COLLISION_2 = "\u0000";
 
   private PersistentStringEnumerator myEnumerator;
   private File myFile;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp() throws Exception {
     myFile = FileUtil.createTempFile("persistent", "trie");
     myEnumerator = new PersistentStringEnumerator(myFile.toPath());
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      myEnumerator.close();
-      myEnumerator = null;
-      IOUtil.deleteAllFilesStartingWith(myFile);
-      assertTrue(!myFile.exists());
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  public void tearDown() throws Exception {
+    myEnumerator.close();
+    myEnumerator = null;
+    IOUtil.deleteAllFilesStartingWith(myFile);
+    assertTrue(!myFile.exists());
   }
 
+  @Test
   public void testAddEqualStrings() throws IOException {
     final int index = myEnumerator.enumerate("IntelliJ IDEA");
     myEnumerator.enumerate("Just another string");
     assertEquals(index, myEnumerator.enumerate("IntelliJ IDEA"));
   }
 
+  @Test
   public void testAddEqualStringsAndMuchGarbage() throws IOException {
     final Set<String> stringsAded = new HashSet<>();
     final int index = myEnumerator.enumerate("IntelliJ IDEA");
@@ -80,6 +82,7 @@ public class StringEnumeratorTest extends TestCase {
     assertEquals(stringsAded, enumerated);
   }
 
+  @Test
   public void testCollision() throws Exception {
     int id1 = myEnumerator.enumerate(COLLISION_1);
     int id2 = myEnumerator.enumerate(COLLISION_2);
@@ -91,6 +94,7 @@ public class StringEnumeratorTest extends TestCase {
                  new HashSet<>(myEnumerator.getAllDataObjects(null)));
   }
 
+  @Test
   public void testCollision1() throws Exception {
     int id1 = myEnumerator.enumerate(COLLISION_1);
     
@@ -110,6 +114,7 @@ public class StringEnumeratorTest extends TestCase {
   }
 
 
+  @Test
   public void testUTFString() throws Exception {
     final String UTF_1 = "\ue534";
     final String UTF_2 = StringUtil.repeatSymbol('a', 624);
@@ -122,6 +127,7 @@ public class StringEnumeratorTest extends TestCase {
     assertEquals(Set.of(UTF_1, UTF_2), new HashSet<>(myEnumerator.getAllDataObjects(null)));
   }
 
+  @Test
   public void testOpeningClosing() throws IOException {
     ArrayList<String> strings = new ArrayList<>(2000);
     for (int i = 0; i < 2000; ++i) {
@@ -154,6 +160,7 @@ public class StringEnumeratorTest extends TestCase {
   }
 
   @PerformanceUnitTest
+  @Test
   public void testPerformance() throws IOException {
     final IntObjectCache<String> stringCache = new IntObjectCache<>(2000);
     final IntObjectCache.DeletedPairsListener<String> listener = (key, value) -> {
@@ -173,7 +180,7 @@ public class StringEnumeratorTest extends TestCase {
       }
       stringCache.removeDeletedPairsListener(listener);
       stringCache.removeAll();
-    }).attempts(1).start();
+    }).attempts(1).runAsStressTest().start();
     myEnumerator.close();
     System.out.printf("File size = %d bytes\n", myFile.length());
   }

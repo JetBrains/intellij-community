@@ -3,13 +3,12 @@ package com.intellij.util.io;
 
 import com.intellij.util.io.pagecache.impl.PageContentLockingStrategy.SharedLockLockingStrategy;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
-
-import static org.junit.Assume.assumeTrue;
 
 public class InputStreamOverPagedStorageTest extends InputStreamOverPagedStorageTestBase {
 
@@ -19,12 +18,12 @@ public class InputStreamOverPagedStorageTest extends InputStreamOverPagedStorage
   private PagedFileStorageWithRWLockedPageContent storage;
   private ReentrantReadWriteLock storageLock;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     filePageCache = new FilePageCacheLockFree(PAGE_SIZE * 16L);
     storageLock = new ReentrantReadWriteLock();
     storage = new PagedFileStorageWithRWLockedPageContent(
-      temporaryFolder.newFile().toPath(),
+      Files.createTempFile(temporaryFolder, "junit", null),
       CONTEXT,
       filePageCache,
       PAGE_SIZE,
@@ -34,7 +33,7 @@ public class InputStreamOverPagedStorageTest extends InputStreamOverPagedStorage
     storageLock.writeLock().lock();
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     if (storage != null) {
       storage.close();

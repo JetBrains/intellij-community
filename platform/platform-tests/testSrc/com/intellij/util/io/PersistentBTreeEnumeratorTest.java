@@ -5,19 +5,20 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
-import com.intellij.testFramework.rules.TempDirectory;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.containers.IntObjectCache;
 import com.intellij.util.io.stats.FilePageCacheStatistics;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -29,13 +30,13 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class PersistentBTreeEnumeratorTest {
   private static final Logger LOG = Logger.getInstance(PersistentBTreeEnumeratorTest.class);
@@ -51,18 +52,19 @@ public class PersistentBTreeEnumeratorTest {
     }
   }
 
-  @Rule public TempDirectory tempDir = new TempDirectory();
+  @TempDir
+  Path tempDir;
 
   private TestStringEnumerator myEnumerator;
   private File myFile;
 
-  @Before
+  @BeforeEach
   public void setUp() throws IOException {
-    myFile = tempDir.newFile("persistent-trie");
+    myFile = Files.createFile(tempDir.resolve("persistent-trie")).toFile();
     myEnumerator = new TestStringEnumerator(myFile);
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws IOException {
     myEnumerator.close();
     IOUtil.deleteAllFilesStartingWith(myFile);
@@ -251,7 +253,7 @@ public class PersistentBTreeEnumeratorTest {
           assertEquals(0, myEnumerator.tryEnumerate(item));
         }
       }
-    }).warmupIterations(0).attempts(1).start();
+    }).warmupIterations(0).attempts(1).runAsStressTest().start();
     FilePageCacheStatistics statsAfter = StorageLockContext.getStatistics();
 
     // ensure we don't cache anything
@@ -352,7 +354,7 @@ public class PersistentBTreeEnumeratorTest {
       }
       stringCache.removeDeletedPairsListener(listener);
       stringCache.removeAll();
-    }).start();
+    }).runAsStressTest().start();
     myEnumerator.close();
     LOG.debug(String.format("File size = %d bytes\n", myFile.length()));
   }
@@ -472,7 +474,7 @@ public class PersistentBTreeEnumeratorTest {
       fail("Should not be called for empty enumerator");
       return true;
     }, null);
-    assertTrue("Empty enumerator should return true from processAllDataObject", result);
+    assertTrue(result, "Empty enumerator should return true from processAllDataObject");
   }
   
   @Test
@@ -636,7 +638,7 @@ public class PersistentBTreeEnumeratorTest {
       return count[0] < 5; // Stop after processing 5 values
     }, null);
     
-    assertFalse("Should return false when processor returns false", result);
+    assertFalse(result, "Should return false when processor returns false");
     assertEquals(5, count[0]);
   }
   
@@ -654,7 +656,7 @@ public class PersistentBTreeEnumeratorTest {
       return true; // Continue for all
     }, null);
     
-    assertTrue("Should return true when processor always returns true", result);
+    assertTrue(result, "Should return true when processor always returns true");
     assertEquals(totalValues, count[0]);
   }
 

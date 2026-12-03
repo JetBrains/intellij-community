@@ -7,10 +7,8 @@ import com.intellij.util.io.pagecache.PageUnsafe;
 import com.intellij.util.io.pagecache.impl.PageContentLockingStrategy;
 import org.HdrHistogram.Histogram;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.FixMethodOrder;
-import org.junit.Test;
-import org.junit.runners.MethodSorters;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
@@ -32,7 +30,6 @@ import java.util.stream.IntStream;
  * 2. Better use FILE_SIZE >= RAM, so OS page cache is not able to fulfill all the requests.
  * But keep in mind: benchmark uses (FILE_SIZE * THREADS) of disk space.
  */
-@FixMethodOrder(MethodSorters.JVM)
 @PerformanceUnitTest
 public class PerformanceOfFileAccessWithFilePageCacheLockFreeTest extends PerformanceOfFileAccessBaseTest {
 
@@ -43,7 +40,7 @@ public class PerformanceOfFileAccessWithFilePageCacheLockFreeTest extends Perfor
   private final StorageLockContext storageContext = new StorageLockContext(true, true, true);
   private final FilePageCacheLockFree pageCache = new FilePageCacheLockFree(PageCacheUtils.FILE_PAGE_CACHES_TOTAL_CAPACITY_BYTES);
 
-  @After
+  @AfterEach
   public void closePageCache() throws InterruptedException {
     pageCache.close();
   }

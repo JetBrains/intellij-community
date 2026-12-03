@@ -9,14 +9,14 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Ignore;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,11 +31,11 @@ import java.util.stream.Stream;
 
 import static com.intellij.util.io.DataEnumeratorEx.NULL_ID;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumeratorEx<String>> {
 
@@ -45,8 +45,8 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
 
   private final int valuesCountToTest;
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  protected Path temporaryFolder;
 
   protected T enumerator;
   protected Path storageFile;
@@ -58,14 +58,14 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
     valuesCountToTest = valuesToTest;
   }
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    storageFile = temporaryFolder.newFile().toPath();
+    storageFile = Files.createTempFile(temporaryFolder, "junit", null);
     enumerator = openEnumerator(storageFile);
     manyValues = generateUniqueValues(valuesCountToTest, 1, 50);
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     //RC: it is important to first unmap _all_, and then try to clean (delete) _all_, because it could be
     //    >1 enumerators opened over same file, hence >1 mapped buffers, and on Windows one can't delete
@@ -85,14 +85,14 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
   public void emptyString_CouldBeEnumerated() throws IOException {
     int emptyStringId = enumerator.enumerate("");
     assertNotEquals(
-      "empty string gets normal id (!=NULL_ID)",
       NULL_ID,
-      emptyStringId
+      emptyStringId,
+      "empty string gets normal id (!=NULL_ID)"
     );
     assertEquals(
-      "Empty string could be get back by its id",
       "",
-      enumerator.valueOf(emptyStringId)
+      enumerator.valueOf(emptyStringId),
+      "Empty string could be get back by its id"
     );
   }
 
@@ -100,9 +100,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
   public void nullValue_EnumeratedTo_NULL_ID() throws IOException {
     int id = enumerator.enumerate(null);
     assertEquals(
-      "null value enumerated to NULL_ID",
       NULL_ID,
-      id
+      id,
+      "null value enumerated to NULL_ID"
     );
   }
 
@@ -111,8 +111,8 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
   public void valueOf_NULL_ID_IsNull() throws IOException {
     String value = enumerator.valueOf(NULL_ID);
     assertNull(
-      "valueOf(NULL_ID(=0)) must be null",
-      value
+      value,
+      "valueOf(NULL_ID(=0)) must be null"
     );
   }
 
@@ -125,9 +125,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
       enumerator.valueOf(id)
     );
     assertEquals(
-      "Only 1 object was enumerated",
       1,
-      enumerator.recordsCount()
+      enumerator.recordsCount(),
+      "Only 1 object was enumerated"
     );
   }
 
@@ -139,14 +139,14 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
     int id1 = enumerator.enumerate(value);
     int id2 = enumerator.enumerate(value);
     assertEquals(
-      "[" + value + "] must be given same ID if .enumerate()-ed subsequently",
       id1,
-      id2
+      id2,
+      "[" + value + "] must be given same ID if .enumerate()-ed subsequently"
     );
     assertEquals(
-      "Only 1 object was enumerated",
       1,
-      enumerator.recordsCount()
+      enumerator.recordsCount(),
+      "Only 1 object was enumerated"
     );
   }
 
@@ -158,14 +158,14 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
     int id1 = enumerator.enumerate(value);
     int id2 = enumerator.tryEnumerate(value);
     assertEquals(
-      "[" + value + "] must be given same ID if .enumerate()/.tryEnumerate()-ed subsequently",
       id1,
-      id2
+      id2,
+      "[" + value + "] must be given same ID if .enumerate()/.tryEnumerate()-ed subsequently"
     );
     assertEquals(
-      "Only 1 object was enumerated",
       1,
-      enumerator.recordsCount()
+      enumerator.recordsCount(),
+      "Only 1 object was enumerated"
     );
   }
 
@@ -179,9 +179,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
       int id = enumerator.enumerate(value);
       ids[i] = id;
       assertEquals(
-        (i + 1) + " unique objects were enumerated",
         i + 1,
-        enumerator.recordsCount()
+        enumerator.recordsCount(),
+        (i + 1) + " unique objects were enumerated"
       );
     }
 
@@ -189,9 +189,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
       int id = ids[i];
       String value = values[i];
       assertEquals(
-        "value[" + i + "](id: " + id + ") = " + value,
         value,
-        enumerator.valueOf(id)
+        enumerator.valueOf(id),
+        "value[" + i + "](id: " + id + ") = " + value
       );
     }
   }
@@ -202,9 +202,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
     for (String value : values) {
       int id = enumerator.enumerate(value);
       assertNotEquals(
-        "id must not be NULL_ID (which is reserved)",
         NULL_ID,
-        id
+        id,
+        "id must not be NULL_ID (which is reserved)"
       );
     }
   }
@@ -219,24 +219,24 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
       ids[i] = id;
     }
     assertEquals(
-      values.length + " unique objects were enumerated",
       values.length,
-      enumerator.recordsCount()
+      enumerator.recordsCount(),
+      values.length + " unique objects were enumerated"
     );
 
     for (int i = 0; i < ids.length; i++) {
       int id = ids[i];
       String value = values[i];
       assertEquals(
-        "[" + i + "]: enumerate(" + value + ") = " + id,
         id,
-        enumerator.enumerate(value)
+        enumerator.enumerate(value),
+        "[" + i + "]: enumerate(" + value + ") = " + id
       );
     }
     assertEquals(
-      values.length + " unique objects were enumerated",
       values.length,
-      enumerator.recordsCount()
+      enumerator.recordsCount(),
+      values.length + " unique objects were enumerated"
     );
   }
 
@@ -254,9 +254,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
       int id = ids[i];
       String value = values[i];
       assertEquals(
-        "[" + i + "]: tryEnumerate(" + value + ") = " + id,
         id,
-        enumerator.tryEnumerate(value)
+        enumerator.tryEnumerate(value),
+        "[" + i + "]: tryEnumerate(" + value + ") = " + id
       );
     }
   }
@@ -268,9 +268,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
       String value = values[i];
       int id = enumerator.enumerate(value);
       assertEquals(
-        "[" + i + "]: tryEnumerate(" + value + ") = " + id,
         id,
-        enumerator.tryEnumerate(value)
+        enumerator.tryEnumerate(value),
+        "[" + i + "]: tryEnumerate(" + value + ") = " + id
       );
     }
   }
@@ -294,16 +294,16 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
       String expectedValue = values[i];
       String actualValue = enumerator.valueOf(id);
       assertEquals(
-        "value[" + i + "](id: " + id + ") = " + expectedValue,
         expectedValue,
-        actualValue
+        actualValue,
+        "value[" + i + "](id: " + id + ") = " + expectedValue
       );
     }
 
     assertEquals(
-      values.length + " unique objects were enumerated before reload",
       values.length,
-      enumerator.recordsCount()
+      enumerator.recordsCount(),
+      values.length + " unique objects were enumerated before reload"
     );
   }
 
@@ -322,9 +322,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
     });
 
     assertEquals(
-      ".forEach() must return all names put into enumerator",
       expectedNames,
-      returnedNames
+      returnedNames,
+      ".forEach() must return all names put into enumerator"
     );
   }
 
@@ -348,9 +348,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
     Arrays.sort(returnedIds);
 
     assertArrayEquals(
-      ".forEach() must return all ids returned by .enumerate() before",
       expectedIds,
-      returnedIds
+      returnedIds,
+      ".forEach() must return all ids returned by .enumerate() before"
     );
   }
 
@@ -373,9 +373,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
     });
 
     assertEquals(
-      ".forEach() must return all names put into enumerator",
       expectedNames,
-      returnedNames
+      returnedNames,
+      ".forEach() must return all names put into enumerator"
     );
   }
 
@@ -396,9 +396,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
       int id = ids[i];
       String value = values[i];
       assertEquals(
-        "[" + i + "]: enumerate(" + value + ") = " + id,
         id,
-        enumerator.enumerate(value)
+        enumerator.enumerate(value),
+        "[" + i + "]: enumerate(" + value + ") = " + id
       );
     }
   }
@@ -420,9 +420,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
       int id = ids[i];
       String value = values[i];
       assertEquals(
-        "[" + i + "]: tryEnumerate(" + value + ") = " + id,
         id,
-        enumerator.tryEnumerate(value)
+        enumerator.tryEnumerate(value),
+        "[" + i + "]: tryEnumerate(" + value + ") = " + id
       );
     }
   }
@@ -477,7 +477,7 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
 
 
   @Test
-  @Ignore("poor-man benchmark, not a test")
+  @Disabled("poor-man benchmark, not a test")
   public void manyValuesEnumerated_CouldBeGetBack_ByForEach_AfterReload_Benchmark() throws Exception {
     String[] values = manyValues;
     for (String value : values) {
@@ -504,9 +504,9 @@ public abstract class StringEnumeratorTestBase<T extends ScannableDataEnumerator
     System.out.println(returnedNames.size() + " names: " + TimeoutUtil.getDurationMillis(startedAtNs) / 10.0 + " ms per listing");
 
     assertEquals(
-      ".forEach() must return all names put into enumerator",
       expectedNames,
-      returnedNames
+      returnedNames,
+      ".forEach() must return all names put into enumerator"
     );
   }
 

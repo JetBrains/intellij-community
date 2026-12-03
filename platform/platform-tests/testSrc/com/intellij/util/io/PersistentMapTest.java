@@ -8,9 +8,12 @@ import com.intellij.util.CommonProcessors;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.containers.ContainerUtil;
-import junit.framework.AssertionFailedError;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.opentest4j.AssertionFailedError;
 
 import java.io.DataInput;
 import java.io.DataOutput;
@@ -30,14 +33,61 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
+import static com.intellij.util.io.PersistentMapTestUtil.clearMap;
+import static com.intellij.util.io.StringEnumeratorTest.createRandomString;
 import static java.nio.file.StandardOpenOption.CREATE;
 import static java.nio.file.StandardOpenOption.READ;
 import static java.nio.file.StandardOpenOption.WRITE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * @author Eugene Zhuravlev
  */
-public class PersistentMapTest extends PersistentMapTestBase {
+public class PersistentMapTest {
+  @TempDir
+  Path tempDir;
+
+  private PersistentHashMap<String, String> myMap;
+  private File myFile;
+
+  @BeforeEach
+  public void setUp() throws Exception {
+    myFile = new File(tempDir.toFile(), "map");
+    assertTrue(myFile.createNewFile());
+    myMap = new PersistentHashMap<>(myFile.toPath(), EnumeratorStringDescriptor.INSTANCE, EnumeratorStringDescriptor.INSTANCE);
+  }
+
+  @AfterEach
+  public void tearDown() throws Exception {
+    try {
+      clearMap(myFile, myMap);
+    }
+    finally {
+      myMap = null;
+    }
+  }
+
+  private @NotNull PersistentMapImpl<String, String> unwrapMap() {
+    return PersistentMapImpl.unwrap(myMap);
+  }
+
+  private int getMapSize() {
+    return unwrapMap().getSize();
+  }
+
+  private int getGarbageSize() {
+    return unwrapMap().getGarbageSize();
+  }
+
+  private void compactMap() throws IOException {
+    unwrapMap().compact();
+  }
+
   private static OpenChannelsCache newChannelsCache() {
     return new OpenChannelsCache("test-cache", 8,
                                  (storageFile, readOnly) -> readOnly
@@ -46,6 +96,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     );
   }
 
+  @Test
   public void testRetainWriteOrderWhenCompactingBackward() throws IOException {
     clearMap(myFile, myMap);
     myMap = null;
@@ -113,6 +164,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     return result;
   }
 
+  @Test
   public void testMap() throws IOException {
     myMap.put("AAA", "AAA_VALUE");
 
@@ -150,6 +202,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     assertEquals(1, getMapSize());
   }
 
+  @Test
   public void testOpeningClosing() throws IOException {
     List<String> strings = new ArrayList<>(2000);
     for (int i = 0; i < 2000; ++i) {
@@ -182,15 +235,17 @@ public class PersistentMapTest extends PersistentMapTestBase {
     assertTrue(myMap.isDirty());
   }
 
+  @Test
   public void testPutCompactGet() throws IOException {
     myMap.put("a", "b");
     compactMap();
     assertEquals("b", myMap.get("a"));
   }
 
+  @Test
   @SuppressWarnings("resource")
   public void testCompactReportsOpenChannelFromOtherModeCacheBeforeReplacingValueStorageFiles() throws IOException {
-    File file = FileUtil.createTempFile("persistent", "map");
+    File file = FileUtil.createTempFile(tempDir.toFile(), "persistent", "map");
     Path dataFile = PersistentMapImpl.getDataFile(file.toPath());
     OpenChannelsCache cache = newChannelsCache();
     StorageLockContext lockContext = new StorageLockContext(false, cache.asReadOnly(), cache.asWritable());
@@ -218,9 +273,9 @@ public class PersistentMapTest extends PersistentMapTestBase {
       }
 
       assertNotNull(error);
-      assertTrue(error.getMessage(), error.getMessage().contains("read-only accessor"));
-      assertTrue(error.getMessage(), error.getMessage().contains(dataFile.toString()));
-      assertTrue(dataFile.toString(), Files.exists(dataFile));
+      assertTrue(error.getMessage().contains("read-only accessor"), error.getMessage());
+      assertTrue(error.getMessage().contains(dataFile.toString()), error.getMessage());
+      assertTrue(Files.exists(dataFile), dataFile.toString());
     }
     finally {
       cache.asReadOnly().closeChannel(dataFile);
@@ -232,9 +287,10 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   @SuppressWarnings("resource")
   public void testCloseAndCleanReportsOpenChannelFromOtherModeCacheBeforeDeletingFiles() throws IOException {
-    File file = FileUtil.createTempFile("persistent", "map");
+    File file = FileUtil.createTempFile(tempDir.toFile(), "persistent", "map");
     Path dataFile = PersistentMapImpl.getDataFile(file.toPath());
     OpenChannelsCache cache = newChannelsCache();
     StorageLockContext lockContext = new StorageLockContext(false, cache.asReadOnly(), cache.asWritable());
@@ -261,9 +317,9 @@ public class PersistentMapTest extends PersistentMapTestBase {
       }
 
       assertNotNull(error);
-      assertTrue(error.getMessage(), error.getMessage().contains("read-only accessor"));
-      assertTrue(error.getMessage(), error.getMessage().contains(dataFile.toString()));
-      assertTrue(dataFile.toString(), Files.exists(dataFile));
+      assertTrue(error.getMessage().contains("read-only accessor"), error.getMessage());
+      assertTrue(error.getMessage().contains(dataFile.toString()), error.getMessage());
+      assertTrue(Files.exists(dataFile), dataFile.toString());
     }
     finally {
       cache.asReadOnly().closeChannel(dataFile);
@@ -275,9 +331,10 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   @SuppressWarnings("resource")
   public void testOpeningWithOrphanDataFileReportsOpenChannelFromOtherModeCacheBeforeDeletingIt() throws IOException {
-    File file = FileUtil.createTempFile("persistent", "map");
+    File file = FileUtil.createTempFile(tempDir.toFile(), "persistent", "map");
     assertTrue(file.delete());
     Path dataFile = PersistentMapImpl.getDataFile(file.toPath());
     Files.write(dataFile, new byte[]{1});
@@ -301,9 +358,9 @@ public class PersistentMapTest extends PersistentMapTestBase {
       }
 
       assertNotNull(error);
-      assertTrue(error.getMessage(), error.getMessage().contains("read-only accessor"));
-      assertTrue(error.getMessage(), error.getMessage().contains(dataFile.toString()));
-      assertTrue(dataFile.toString(), Files.exists(dataFile));
+      assertTrue(error.getMessage().contains("read-only accessor"), error.getMessage());
+      assertTrue(error.getMessage().contains(dataFile.toString()), error.getMessage());
+      assertTrue(Files.exists(dataFile), dataFile.toString());
     }
     finally {
       cache.asReadOnly().closeChannel(dataFile);
@@ -315,6 +372,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void testOpeningWithCompact() throws IOException {
     final int stringsCount = 5/*1000000*/;
     Set<String> strings = new HashSet<>(stringsCount);
@@ -346,6 +404,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void testPersistentMapWithoutChunks() throws IOException {
     myMap.closeAndClean(); // todo rewrite test properly
     PersistentHashMapValueStorage.CreationTimeOptions.HAS_NO_CHUNKS.set(Boolean.TRUE);
@@ -396,6 +455,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void testCreationTimeOptionsAffectPersistentMapVersion() throws IOException {
     String keyWithChunks = "keyWithChunks";
     myMap.appendData(keyWithChunks, out -> out.writeUTF("BAR"));
@@ -416,6 +476,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void testForwardCompact() throws IOException {
     clearMap(myFile, myMap);
 
@@ -470,6 +531,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void testGarbageSizeUpdatedAfterCompact() throws IOException {
     final int stringsCount = 5/*1000000*/;
     Set<String> strings = new HashSet<>(stringsCount);
@@ -535,8 +597,9 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void testOpeningWithCompact2() throws IOException {
-    File file = FileUtil.createTempFile("persistent", "map");
+    File file = FileUtil.createTempFile(tempDir.toFile(), "persistent", "map");
 
     PersistentHashMap<Integer, String> map =
       new PersistentHashMap<>(file, EnumeratorIntegerDescriptor.INSTANCE, EnumeratorStringDescriptor.INSTANCE);
@@ -578,6 +641,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void testReadonlyMap() throws IOException {
     myMap.put("AAA", "AAA_VALUE");
 
@@ -619,6 +683,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void testCreatePersistentMapWithoutCompression() throws IOException {
     clearMap(myFile, myMap);
     Boolean compressionFlag = PersistentHashMapValueStorage.CreationTimeOptions.DO_COMPRESSION.get();
@@ -635,6 +700,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
   }
 
+  @Test
   public void testFailedReadWriteSetsCorruptedFlag() throws Exception {
     TestLoggerKt.rethrowLoggedErrorsIn(() -> {
       EnumeratorStringDescriptor throwingException = new EnumeratorStringDescriptor() {
@@ -676,6 +742,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     });
   }
 
+  @Test
   public void testExistingKeys() throws IOException {
     myMap.put("key", "_value");
     myMap.put("key", "value");
@@ -691,6 +758,7 @@ public class PersistentMapTest extends PersistentMapTestBase {
     assertEquals(ContainerUtil.newHashSet("key"), existingKeys);
   }
 
+  @Test
   public void testProcessKeysAllowsReadingValuesAndStopsEarly() throws IOException {
     myMap.put("first", "value");
     myMap.put("removed", "old value");
@@ -722,8 +790,9 @@ public class PersistentMapTest extends PersistentMapTestBase {
     assertEquals(Set.of("first"), active);
   }
 
+  @Test
   public void testSmallPersistentMapPhysicalSize() throws IOException {
-    File file = FileUtil.createTempFile("persistent", "map");
+    File file = FileUtil.createTempFile(tempDir.toFile(), "persistent", "map");
     try (PersistentHashMap<String, String> smallMap = new PersistentHashMap<>(file,
                                                                               EnumeratorStringDescriptor.INSTANCE,
                                                                               EnumeratorStringDescriptor.INSTANCE)) {
@@ -731,8 +800,8 @@ public class PersistentMapTest extends PersistentMapTestBase {
     }
     File[] mapFiles = file.getParentFile().listFiles((dir, name) -> name.startsWith(file.getName()));
     int size = Arrays.stream(mapFiles).mapToInt(f -> Math.toIntExact(f.length())).sum();
-    Assert.assertTrue(size < 42 * 1024);
-    Assert.assertTrue(size > 40 * 1024);
+    assertTrue(size < 42 * 1024);
+    assertTrue(size > 40 * 1024);
   }
 
   private void runIteration(PersistentMapPerformanceTest.MapConstructor<String, String> brokenMapDescritor) throws IOException {

@@ -7,20 +7,20 @@ import com.intellij.testFramework.SkipSlowTestLocally;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Random;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SkipSlowTestLocally
 @PerformanceUnitTest
@@ -30,7 +30,8 @@ public class IntToIntBtreePerformanceTest {
   private static final int PAGE_SIZE = 32768;
   private static final StorageLockContext LOCK_CONTEXT = new StorageLockContext(true, true);
   
-  @Rule public TemporaryFolder tempDir = new TemporaryFolder();
+  @TempDir
+  Path tempDir;
   
   private File btreeFile;
   private IntToIntBtree btree;
@@ -92,9 +93,9 @@ public class IntToIntBtreePerformanceTest {
     }
   }
   
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    btreeFile = tempDir.newFile("btree");
+    btreeFile = Files.createFile(tempDir.resolve("btree")).toFile();
     LOCK_CONTEXT.writeLock().lock();
     btree = new IntToIntBtree(PAGE_SIZE, btreeFile.toPath(), LOCK_CONTEXT, true);
     helper = new PersistentIntToIntBtreeTestHelper(btree, 
@@ -102,7 +103,7 @@ public class IntToIntBtreePerformanceTest {
                 true);
   }
   
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     try {
       if (helper != null) {

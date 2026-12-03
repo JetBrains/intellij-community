@@ -6,18 +6,18 @@ import com.intellij.util.io.pagecache.PagedStorageWithPageUnalignedAccess;
 import com.intellij.util.io.pagecache.impl.PageContentLockingStrategy;
 import org.assertj.core.description.TextDescription;
 import org.jetbrains.annotations.NotNull;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -35,11 +35,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIOException;
 import static org.assertj.core.api.Assertions.fail;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{index}: {0}")
+@MethodSource("strategiesToTry")
 public class PagedFileStorageWithRWLockedPageContentTest {
   private static final int THREADS = Runtime.getRuntime().availableProcessors() - 1;//leave 1 CPU for 'main'
 
@@ -50,17 +51,16 @@ public class PagedFileStorageWithRWLockedPageContentTest {
   private static final int ENOUGH_TRIES = 10_000;
 
 
-  @Rule
-  public final TemporaryFolder tmpDirectory = new TemporaryFolder();
+  @TempDir
+  Path tmpDirectory;
 
 
-  private static FilePageCacheLockFree filePageCache;
+  private FilePageCacheLockFree filePageCache;
 
   private StorageLockContext storageContext;
 
   private final PageContentLockingStrategy lockingStrategy;
 
-  @Parameterized.Parameters(name = "{index}: {0}")
   public static List<PageContentLockingStrategy> strategiesToTry() {
     return List.of(
       PageContentLockingStrategy.LOCK_PER_PAGE,
@@ -70,28 +70,24 @@ public class PagedFileStorageWithRWLockedPageContentTest {
 
   public PagedFileStorageWithRWLockedPageContentTest(@NotNull PageContentLockingStrategy strategy) { lockingStrategy = strategy; }
 
-  @BeforeClass
-  public static void beforeClass() throws Exception {
+  @BeforeEach
+  public void setUp() throws Exception {
     filePageCache = new FilePageCacheLockFree(CACHE_CAPACITY_BYTES);
+    storageContext = new StorageLockContext(true, true, false);
   }
 
-  @AfterClass
-  public static void afterClass() throws Exception {
+  @AfterEach
+  public void tearDown() throws Exception {
     if (filePageCache != null) {
       filePageCache.close();
     }
-  }
-
-  @Before
-  public void setUp() throws Exception {
-    storageContext = new StorageLockContext(true, true, false);
   }
 
   // ====================== tests:     ==============================================================
 
   @Test
   public void attemptToCreate_SecondStorageForSameFile_ThrowsException() throws Exception {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
     try (final PagedFileStorageWithRWLockedPageContent pagedStorage = openFile(file)) {
       assertThatExceptionOfType(IOException.class)
         .describedAs(new TextDescription("Attempt to open second PagedStorage for the same file must fail"))
@@ -104,7 +100,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
 
   @Test
   public void singleValueWrittenToStorage_CouldBeReadBack() throws Exception {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
 
     try (final PagedFileStorageWithRWLockedPageContent pagedStorage = openFile(file)) {
       final long valueToWrite = Long.MAX_VALUE;
@@ -118,7 +114,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
 
   @Test
   public void closedStorageCouldBeReopenedAgainImmediately() throws Exception {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
     for (int tryNo = 0; tryNo < ENOUGH_TRIES; tryNo++) {
       final PagedFileStorageWithRWLockedPageContent
         storage =
@@ -130,7 +126,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
 
   @Test
   public void storageBecomesDirty_AsValueWrittenToIt_AndBecomeNotDirtyAfterFlush() throws Exception {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
 
     try (final PagedFileStorageWithRWLockedPageContent pagedStorage = openFile(file)) {
       assertThat(pagedStorage.isDirty())
@@ -159,7 +155,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
 
   @Test
   public void singleValueWrittenToStorage_CouldBeReadBackAfterFileReopened() throws Exception {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
 
     final long valueToWrite = Long.MAX_VALUE;
     try (final PagedFileStorageWithRWLockedPageContent pagedStorage = openFile(file)) {
@@ -176,7 +172,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
 
   @Test
   public void fewPagesOfValuesWrittenToStorage_CouldBeReadBackAfterFileReopened() throws Exception {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
     final int intsCount = PAGE_SIZE * 16 + PAGE_SIZE / 6;
 
     final int[] valuesToWrite = ThreadLocalRandom.current()
@@ -205,7 +201,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
 
   @Test
   public void storageLength_ReportsTheSizeOfDataWritten() throws Exception {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
     final int lengthInBytes = ((PAGE_SIZE * 16 + PAGE_SIZE / 6) / Integer.BYTES) * Integer.BYTES; //+ test part of the page
 
     final int[] valuesToWrite = ThreadLocalRandom.current()
@@ -228,7 +224,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
 
   @Test
   public void sizeOfStorageFileOnDisk_IsTheSizeOfDataWritten() throws Exception {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
     final int lengthInBytes = ((PAGE_SIZE * 16 + PAGE_SIZE / 6) / Integer.BYTES) * Integer.BYTES; //+ test part of the page
 
     final int[] valuesToWrite = ThreadLocalRandom.current()
@@ -249,7 +245,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
 
   @Test//checking page reclaiming and reallocation
   public void moreThanCacheCapacity_CouldBeWrittenIntoSingleStorage() throws Exception {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
     final long lengthInBytes = filePageCache.getCacheCapacityBytes() * 2;
 
     final byte valueToWrite = (byte)1;
@@ -275,7 +271,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
   /** @see PagedStorageWithPageUnalignedAccess */
   @Test
   public void pageUnAlignedPrimitiveAccesses_ThrowException() throws IOException, InterruptedException {
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
     try (final PagedFileStorageWithRWLockedPageContent pagedStorage = openFile(file)) {
       final int pageSize = pagedStorage.getPageSize();
 
@@ -320,12 +316,12 @@ public class PagedFileStorageWithRWLockedPageContentTest {
     final int pagesInCache = (int)(filePageCache.getCacheCapacityBytes() / PAGE_SIZE);
     final int fileSize = (2 * pagesInCache + 20) * PAGE_SIZE;
     final int blockSize = 64;
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
 
     final ExecutorService pool = Executors.newFixedThreadPool(THREADS);
     try {
       final byte[] stamp = generateRandomByteArray(blockSize);
-      assertEquals("N stamps must fit into a page", 0, PAGE_SIZE % stamp.length);
+      assertEquals(0, PAGE_SIZE % stamp.length, "N stamps must fit into a page");
 
       try (final PagedFileStorageWithRWLockedPageContent pagedStorage = openFile(file)) {
         try {
@@ -351,8 +347,8 @@ public class PagedFileStorageWithRWLockedPageContentTest {
         finally {
           pool.shutdown();
           assertTrue(
-            "Must terminated in 10 min",
-            pool.awaitTermination(10, TimeUnit.MINUTES)
+            pool.awaitTermination(10, TimeUnit.MINUTES),
+            "Must terminated in 10 min"
           );
         }
 
@@ -404,8 +400,8 @@ public class PagedFileStorageWithRWLockedPageContentTest {
     finally {
       pool.shutdown();
       assertTrue(
-        "Pool must terminate in 1 sec",
-        pool.awaitTermination(1, SECONDS)
+        pool.awaitTermination(1, SECONDS),
+        "Pool must terminate in 1 sec"
       );
     }
   }
@@ -413,7 +409,7 @@ public class PagedFileStorageWithRWLockedPageContentTest {
   @Test//(timeout = 100_000L)
   public void closeOfStorage_SuccessfullyClosesPages_EvenInTheMiddleOfPageInitialization() throws Exception {
     final int threads = Runtime.getRuntime().availableProcessors() - 1;
-    final File file = tmpDirectory.newFile();
+    final File file = Files.createTempFile(tmpDirectory, "junit", null).toFile();
 
     final ExecutorService pool = Executors.newFixedThreadPool(threads);
     try {
@@ -457,8 +453,8 @@ public class PagedFileStorageWithRWLockedPageContentTest {
     finally {
       pool.shutdown();
       assertTrue(
-        "Pool must terminate in 1 sec",
-        pool.awaitTermination(1, SECONDS)
+        pool.awaitTermination(1, SECONDS),
+        "Pool must terminate in 1 sec"
       );
     }
   }

@@ -1,15 +1,19 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.io;
 
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.fileEditor.impl.LoadTextUtil;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PerformanceUnitTest;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.StressTestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.indexing.FileBasedIndex;
@@ -22,12 +26,18 @@ import com.intellij.util.indexing.dependencies.ProjectIndexingDependenciesServic
 import com.intellij.util.indexing.diagnostic.ProjectDumbIndexingHistoryImpl;
 import com.intellij.util.indexing.events.FileIndexingRequest;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -35,11 +45,23 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Future;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /**
  * @author Dmitry Avdeev
  */
 @PerformanceUnitTest
-public class PersistencePerformanceTest extends BasePlatformTestCase {
+@StressTestApplication
+public class PersistencePerformanceTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
+  @TempDir
+  Path tempDir;
+
   private final List<PersistentHashMap<String, Record>> myMaps = new ArrayList<>();
   private final List<String> myKeys = new ArrayList<>();
   private PersistentStringEnumerator myEnumerator;
@@ -54,9 +76,8 @@ public class PersistencePerformanceTest extends BasePlatformTestCase {
     }
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  public void setUp() throws Exception {
     Random random = new Random();
     for (int i = 0; i < 100; i++) {
       byte[] bytes = new byte[1000];
@@ -64,7 +85,7 @@ public class PersistencePerformanceTest extends BasePlatformTestCase {
       String key = new String(bytes, StandardCharsets.UTF_8);
       myKeys.add(key);
     }
-    File tempDirectory = FileUtil.createTempDirectory("map", "");
+    File tempDirectory = Files.createTempDirectory(tempDir, "map").toFile();
 
     for (int i = 0; i < 10; i++) {
       PersistentHashMap<String, Record> map = createMap(FileUtil.createTempFile(tempDirectory, "persistent", "map" + i));
@@ -74,24 +95,17 @@ public class PersistencePerformanceTest extends BasePlatformTestCase {
     myEnumerator = new PersistentStringEnumerator(FileUtil.createTempFile(tempDirectory, "persistent", "enum").toPath(), storageLockContext);
   }
 
-  @Override
+  @AfterEach
   public void tearDown() throws Exception {
-    try {
-      for (PersistentHashMap<String, Record> map : myMaps) {
-        map.close();
-      }
-      myEnumerator.close();
-      myEnumerator = null;
-      myMaps.clear();
+    for (PersistentHashMap<String, Record> map : myMaps) {
+      map.close();
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+    myEnumerator.close();
+    myEnumerator = null;
+    myMaps.clear();
   }
 
+  @Test
   public void testReadWrite() throws Exception {
     List<Future<Boolean>> futures = Collections.synchronizedList(new ArrayList<>());
     for (PersistentHashMap<String, Record> map : myMaps) {
@@ -107,10 +121,10 @@ public class PersistencePerformanceTest extends BasePlatformTestCase {
 
     List<FileIndexingRequest> files = new ArrayList<>();
     for (int i = 0; i < 100; i++) {
-      File file = FileUtil.createTempFile("", ".txt");
+      File file = FileUtil.createTempFile(tempDir.toFile(), "", ".txt");
       VirtualFile virtualFile = StandardFileSystems.local().refreshAndFindFileByPath(file.getAbsolutePath());
       assertNotNull(virtualFile);
-      HeavyPlatformTestCase.setFileText(virtualFile, "foo bar");
+      WriteAction.runAndWait(() -> LoadTextUtil.write(null, virtualFile, virtualFile, "foo bar", -1));
       files.add(FileIndexingRequest.updateRequest(virtualFile));
     }
 
@@ -118,14 +132,14 @@ public class PersistencePerformanceTest extends BasePlatformTestCase {
     while (ContainerUtil.exists(futures, future -> !future.isDone())) {
       Thread.sleep(100);
       IndexingRequestToken indexingRequest =
-        getProject().getService(ProjectIndexingDependenciesService.class).getLatestIndexingRequestToken();
+        projectFixture.get().getService(ProjectIndexingDependenciesService.class).getLatestIndexingRequestToken();
       ProgressManager.getInstance().runProcess(() -> {
         try {
           new IndexUpdateRunner(index, indexingRequest)
-            .indexFiles(getProject(),
-                        new IndexUpdateRunner.FileSet(getProject(), "test files",
+            .indexFiles(projectFixture.get(),
+                        new IndexUpdateRunner.FileSet(projectFixture.get(), "test files",
                                                       QueuedFiles.fromRequestsCollection(files, Collections.emptyList())),
-                        new ProjectDumbIndexingHistoryImpl(getProject()),
+                        new ProjectDumbIndexingHistoryImpl(projectFixture.get()),
                         IndexingProgressReporter2.Companion.createEmpty());
         }
         catch (Exception e) {

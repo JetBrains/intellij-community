@@ -3,13 +3,13 @@ package com.intellij.util.io.keyStorage;
 
 import com.intellij.openapi.util.Pair;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +24,8 @@ public abstract class AppendableObjectStorageTestBase<V> {
 
   public static final int ENOUGH_VALUES = 128 << 10;
 
-  @Rule
-  public final TemporaryFolder temporaryFolder = new TemporaryFolder();
+  @TempDir
+  protected Path temporaryFolder;
 
   protected AppendableObjectStorage<V> appendableStorage;
 
@@ -261,12 +261,12 @@ public abstract class AppendableObjectStorageTestBase<V> {
   /** introduce some (random?) modification so returned value !equals value passed in */
   protected abstract V mutateValue(@NotNull V value);
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
-    appendableStorage = createStorage(temporaryFolder.newFile().toPath());
+    appendableStorage = createStorage(Files.createTempFile(temporaryFolder, "junit", null));
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     if (appendableStorage != null) {
       appendableStorage.lockWrite();

@@ -4,12 +4,11 @@ package com.intellij.util.io;
 import com.intellij.openapi.util.Pair;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -17,6 +16,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -30,21 +31,22 @@ import java.util.function.Function;
 
 import static com.intellij.util.io.DigestUtilKt.sha256Hex;
 import static java.util.stream.Collectors.toList;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /**
  * IDEA-303801: create 'reproducible'/canonical version of {@linkplain PersistentHashMap}
  */
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{0}")
+@MethodSource("sorters")
 public class PersistentHashMapCanonicalizationTest {
   public static final int KEYS_COUNT = 10_101;
   public static final int ENOUGH_SHUFFLE_TRIES = 32;
 
   public static final int MAX_KEY_VALUE_SIZE = 50;
 
-  @Rule
-  public final TemporaryFolder tmpDirectory = new TemporaryFolder();
+  @TempDir
+  Path tmpDirectory;
 
   private final Function<? super List<String>, ? extends List<String>> sorter;
 
@@ -101,7 +103,6 @@ public class PersistentHashMapCanonicalizationTest {
     }
   }
 
-  @Parameterized.Parameters(name = "{0}")
   public static List<Object[]> sorters() {
     return Arrays.asList(
       new Object[]{
@@ -161,9 +162,9 @@ public class PersistentHashMapCanonicalizationTest {
     }
 
     assertEquals(
-      "Stable sort must produce same sorted list, regardless of initial order of items",
       1,
-      new HashSet<>(sortedKeys).size()
+      new HashSet<>(sortedKeys).size(),
+      "Stable sort must produce same sorted list, regardless of initial order of items"
     );
   }
 
@@ -190,18 +191,18 @@ public class PersistentHashMapCanonicalizationTest {
     }
 
     assertEquals(
-      "All content hashes must be the same for canonical maps",
       1,
-      new HashSet<>(canonicalMapsContentHashes).size()
+      new HashSet<>(canonicalMapsContentHashes).size(),
+      "All content hashes must be the same for canonical maps"
     );
     assertNotEquals(
-      "Content expected to be different for original maps",
       1,
-      new HashSet<>(originalMapsContentHashes).size()
+      new HashSet<>(originalMapsContentHashes).size(),
+      "Content expected to be different for original maps"
     );
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     for (PersistentHashMap<?, ?> map : mapsEntries.keySet()) {
       if (!map.isClosed()) {
@@ -258,7 +259,7 @@ public class PersistentHashMapCanonicalizationTest {
     //RC: PHM uses >1 file to store data, but doesn't provide methods to get all files it is used. Hence,
     //    the workaround here: create dedicated folder for each PHM, and treat all files in that folder
     //    as apt PHM content
-    final File folder = tmpDirectory.newFolder();
+    final File folder = Files.createTempDirectory(tmpDirectory, "junit").toFile();
     final File mainFile = new File(folder, "map");
     final PersistentHashMap<K, V> persistentMap = new PersistentHashMap<>(
       mainFile,

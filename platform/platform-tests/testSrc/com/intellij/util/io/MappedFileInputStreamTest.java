@@ -3,11 +3,12 @@ package com.intellij.util.io;
 
 import com.intellij.util.io.keyStorage.MappedFileInputStream;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 
 public class MappedFileInputStreamTest extends InputStreamOverPagedStorageTestBase {
 
@@ -15,10 +16,10 @@ public class MappedFileInputStreamTest extends InputStreamOverPagedStorageTestBa
 
   private ResizeableMappedFile storage;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     storage = new ResizeableMappedFile(
-      temporaryFolder.newFile().toPath(),
+      Files.createTempFile(temporaryFolder, "junit", null),
       PAGE_SIZE,
       CONTEXT,
       PAGE_SIZE,
@@ -28,7 +29,7 @@ public class MappedFileInputStreamTest extends InputStreamOverPagedStorageTestBa
     storage.lockWrite();
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     if (storage != null) {
       storage.close();

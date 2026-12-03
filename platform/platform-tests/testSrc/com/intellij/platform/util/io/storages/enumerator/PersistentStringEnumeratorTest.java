@@ -11,27 +11,27 @@ import com.intellij.util.io.keyStorage.AppendableStorageBackedByResizableMappedF
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import org.jetbrains.annotations.NotNull;
-import org.junit.AssumptionViolatedException;
-import org.junit.Ignore;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.opentest4j.TestAbortedException;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Just to compare 'classic' strict enumerator against non-strict
  */
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{0}")
+@MethodSource("parameters")
 public class PersistentStringEnumeratorTest extends StringEnumeratorTestBase<PersistentStringEnumerator> {
 
-  @Parameterized.Parameters(name = "{0}")
   public static Iterable<Object[]> parameters() {
     return List.of(
       new Object[]{"standard StorageLockContext",
@@ -53,15 +53,17 @@ public class PersistentStringEnumeratorTest extends StringEnumeratorTestBase<Per
   }
 
   @Override
+  @Test
   public void nullValue_EnumeratedTo_NULL_ID() {
-    throw new AssumptionViolatedException("Not satisfied now -- need to investigate");
+    throw new TestAbortedException("Not satisfied now -- need to investigate");
     //super.nullValue_EnumeratedTo_NULL_ID();
   }
 
   @Override
-  @Ignore
+  @Test
+  @Disabled
   public void runningMultiThreaded_valuesListedByForEach_alwaysKnownToTryEnumerate() {
-    throw new AssumptionViolatedException("Not satisfied now -- need to investigate");
+    throw new TestAbortedException("Not satisfied now -- need to investigate");
   }
 
   @Override
@@ -94,7 +96,7 @@ public class PersistentStringEnumeratorTest extends StringEnumeratorTestBase<Per
       String value = entry.getValue();
 
       String actualValue = enumerator.valueOf(id);
-      assertEquals("id = " + id, value, actualValue);
+      assertEquals(value, actualValue, "id = " + id);
     }
 
     for (Int2ObjectMap.Entry<String> entry : enumeratorSnapshot.int2ObjectEntrySet()) {
@@ -116,8 +118,8 @@ public class PersistentStringEnumeratorTest extends StringEnumeratorTestBase<Per
       enumerator.markCorrupted();
 
       int readLockHoldsAfter = recentLockContext.readLockHolds();
-      assertEquals("Number of storage.readLock acquisitions must not change",
-                   readLockHoldsBefore, readLockHoldsAfter);
+      assertEquals(readLockHoldsBefore,
+                   readLockHoldsAfter, "Number of storage.readLock acquisitions must not change");
     }
     finally {
       recentLockContext.unlockRead();
@@ -136,8 +138,8 @@ public class PersistentStringEnumeratorTest extends StringEnumeratorTestBase<Per
           enumerator.markCorrupted();
 
           int readLockHoldsAfter = recentLockContext.readLockHolds();
-          assertEquals("Number of storage.readLock acquisitions must not change",
-                       readLockHoldsBefore, readLockHoldsAfter);
+          assertEquals(readLockHoldsBefore,
+                       readLockHoldsAfter, "Number of storage.readLock acquisitions must not change");
         }
         finally {
           recentLockContext.unlockRead();
@@ -160,8 +162,8 @@ public class PersistentStringEnumeratorTest extends StringEnumeratorTestBase<Per
       enumerator.markCorrupted();
 
       int readLockHoldsAfter = recentLockContext.readLockHolds();
-      assertEquals("Number of storage.readLock acquisitions must not change",
-                   readLockHoldsBefore, readLockHoldsAfter);
+      assertEquals(readLockHoldsBefore,
+                   readLockHoldsAfter, "Number of storage.readLock acquisitions must not change");
     }
     finally {
       recentLockContext.unlockWrite();

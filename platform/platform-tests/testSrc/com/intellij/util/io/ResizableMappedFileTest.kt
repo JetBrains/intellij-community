@@ -3,14 +3,14 @@ package com.intellij.util.io
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.indexing.impl.IndexDebugProperties
 import com.intellij.util.io.IOUtil.MiB
-import org.junit.Assert
-import org.junit.BeforeClass
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
@@ -22,21 +22,26 @@ import kotlin.test.assertTrue
 class ResizableMappedFileTest {
   companion object {
     @JvmStatic
-    @BeforeClass
+    @BeforeAll
     fun `initialize index debug for local run`() {
       IndexDebugProperties.DEBUG = true
     }
   }
 
-  @get: Rule
-  val tempDir: TempDirectory = TempDirectory()
+  @TempDir
+  lateinit var tempDir: Path
 
-  @get: Rule
-  val disposable: DisposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
+    tempDir = tempDir.toRealPath()
+  }
 
   @Test
   fun `put data to non-existing page`() {
-    val storagePath = tempDir.newDirectoryPath().resolve("non-existing-page-test")
+    val storagePath = Files.createTempDirectory(tempDir, "").resolve("non-existing-page-test")
 
     val address = 5L * MiB + 123
     val value = 112233L
@@ -66,7 +71,7 @@ class ResizableMappedFileTest {
 
   @Test
   fun `RMF successfully opens in non-existing directory`() {
-    val nonExistingDir = tempDir.newDirectoryPath().resolve("non-existing-dir")
+    val nonExistingDir = Files.createTempDirectory(tempDir, "").resolve("non-existing-dir")
     assertFalse("Must not exist") { nonExistingDir.exists() }
 
     val pathInNonExistingDir = nonExistingDir.resolve("test-file")
@@ -87,7 +92,7 @@ class ResizableMappedFileTest {
 
   @Test
   fun `RMF successfully re-creates missed length file (but length itself is not recovered)`() {
-    val storagePath = tempDir.newDirectoryPath().resolve("test-file")
+    val storagePath = Files.createTempDirectory(tempDir, "").resolve("test-file")
     val lengthPath = deriveLengthFile(storagePath)
 
     val offset = 10L
@@ -124,7 +129,7 @@ class ResizableMappedFileTest {
 
   @Test
   fun `RMF successfully re-creates length file if main file is missed`() {
-    val storagePath = tempDir.newDirectoryPath().resolve("test-file")
+    val storagePath = Files.createTempDirectory(tempDir, "").resolve("test-file")
     val lengthPath = deriveLengthFile(storagePath)
 
     val offset = 10L
@@ -156,9 +161,9 @@ class ResizableMappedFileTest {
   fun testCacheMisses() {
     val fileCount = (StorageLockContext.getCacheMaxSize() / MiB + 10).toInt()
     val pageSize = MiB
-    Assert.assertTrue(fileCount * pageSize > StorageLockContext.getCacheMaxSize())
+    Assertions.assertTrue(fileCount * pageSize > StorageLockContext.getCacheMaxSize())
 
-    val directory = tempDir.newDirectory("resizable-mapped-files").toPath()
+    val directory = Files.createDirectories(tempDir.resolve("resizable-mapped-files"))
     val resizableMappedFiles = (0..fileCount).map {
       val file = ResizeableMappedFile(
         directory.resolve("map$it"),
@@ -168,7 +173,7 @@ class ResizableMappedFileTest {
         true
       )
 
-      Disposer.register(disposable.disposable, Disposable {
+      Disposer.register(disposable, Disposable {
         try {
           file.close()
         }
@@ -209,10 +214,10 @@ class ResizableMappedFileTest {
       val pageHitDiff = statsAfterOp.pageHits - stats.pageHits
       val pageFastCacheHit = statsAfterOp.pageFastCacheHits - stats.pageFastCacheHits
 
-      Assert.assertEquals(0, pageLoadDiff)
-      Assert.assertEquals(1, pageMissDiff)
-      Assert.assertEquals(0, pageHitDiff)
-      Assert.assertEquals(0, pageFastCacheHit)
+      Assertions.assertEquals(0, pageLoadDiff)
+      Assertions.assertEquals(1, pageMissDiff)
+      Assertions.assertEquals(0, pageHitDiff)
+      Assertions.assertEquals(0, pageFastCacheHit)
 
       stats = statsAfterOp
     }
