@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test
  * Run Anything reads its providers, help groups, command handlers and command customizers with the project,
  * so [TechnologyFilter] applies to them.
  *
- * Each test registers one extension of [excludedModule] and one of [applicableModule], with different commands and titles.
- * The extension of [applicableModule] shows that the filtered read keeps the extensions that apply.
+ * The tests register extensions of [excludedModule] and [applicableModule] with different commands and titles.
+ * An extension of [applicableModule] shows that the filtered read keeps the extensions that apply.
  */
 @TestApplication
 internal class RunAnythingTechnologyFilterTest {
