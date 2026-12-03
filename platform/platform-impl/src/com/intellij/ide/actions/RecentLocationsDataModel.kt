@@ -28,11 +28,11 @@ internal class RecentLocationsDataModel(
 
   private val changedPlaces: SynchronizedClearableLazy<List<RecentLocationItem>> = calculateItems(true)
 
-  private val navigationPlacesBreadcrumbsMap: Map<PlaceInfo, @Nls String> by lazy {
+  private val navigationPlacesBreadcrumbsMap: SynchronizedClearableLazy<Map<PlaceInfo, @Nls String>> = SynchronizedClearableLazy {
     collectBreadcrumbs(navigationPlaces.value)
   }
 
-  private val changedPlacedBreadcrumbsMap: Map<PlaceInfo, @Nls String> by lazy {
+  private val changedPlacesBreadcrumbsMap: SynchronizedClearableLazy<Map<PlaceInfo, @Nls String>> = SynchronizedClearableLazy {
     collectBreadcrumbs(changedPlaces.value)
   }
 
@@ -41,7 +41,7 @@ internal class RecentLocationsDataModel(
   }
 
   fun getBreadcrumbsMap(changed: Boolean): Map<PlaceInfo, @Nls String> {
-    return if (changed) changedPlacedBreadcrumbsMap else navigationPlacesBreadcrumbsMap
+    return if (changed) changedPlacesBreadcrumbsMap.value else navigationPlacesBreadcrumbsMap.value
   }
 
   private fun collectBreadcrumbs(items: List<RecentLocationItem>): Map<PlaceInfo, @Nls String> {
@@ -140,9 +140,11 @@ internal class RecentLocationsDataModel(
   fun removeItems(isChanged: Boolean, items: List<RecentLocationItem>) {
     if (isChanged) {
       changedPlaces.drop()
+      changedPlacesBreadcrumbsMap.drop()
     }
     else {
       navigationPlaces.drop()
+      navigationPlacesBreadcrumbsMap.drop()
     }
 
     placesRemover?.let {

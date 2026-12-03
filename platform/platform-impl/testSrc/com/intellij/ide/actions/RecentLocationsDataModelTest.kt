@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions
 
+import com.intellij.ide.ui.UISettings
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.fileEditor.FileEditorState
@@ -8,6 +9,7 @@ import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.ex.PlaceInfo
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.testFramework.LightVirtualFile
@@ -177,6 +179,50 @@ internal class RecentLocationsDataModelTest {
     val placesAfterRemove = model.getPlaces(false)
     assertThat(placesAfterRemove.map { it.info }).containsExactly(placeOfProject1)
     assertThat(placesAfterRemove.map { it.namesProject }).containsExactly(false)
+  }
+
+  @Test
+  fun `an edited place that enters the list after a removal has its breadcrumbs`() {
+    setRecentLocationsLimit(1)
+    val older = placeInfo(timeStamp = 10)
+    val newer = placeInfo(timeStamp = 20)
+    replaceHistory(project1, changePlaces = mutableListOf(older, newer))
+
+    val model = RecentLocationsDataModel(listOf(project1), null, null)
+    val newerItem = model.getPlaces(true).single()
+    assertThat(newerItem.info).isSameAs(newer)
+    assertThat(model.getBreadcrumbsMap(true)[newer]).isEqualTo(newer.file.name)
+
+    model.removeItems(true, listOf(newerItem))
+
+    assertThat(model.getPlaces(true).map { it.info }).containsExactly(older)
+    assertThat(model.getBreadcrumbsMap(true)[older]).isEqualTo(older.file.name)
+  }
+
+  @Test
+  fun `a back place that enters the list after a removal has its breadcrumbs`() {
+    setRecentLocationsLimit(1)
+    val older = placeInfo(timeStamp = 10)
+    val newer = placeInfo(timeStamp = 20)
+    replaceHistory(project1, backPlaces = mutableListOf(older, newer))
+
+    val model = RecentLocationsDataModel(listOf(project1), null, null)
+    val newerItem = model.getPlaces(false).single()
+    assertThat(newerItem.info).isSameAs(newer)
+    assertThat(model.getBreadcrumbsMap(false)[newer]).isEqualTo(newer.file.name)
+
+    model.removeItems(false, listOf(newerItem))
+
+    assertThat(model.getPlaces(false).map { it.info }).containsExactly(older)
+    assertThat(model.getBreadcrumbsMap(false)[older]).isEqualTo(older.file.name)
+  }
+
+  /** Sets the limit of the places that the model lists, until the end of the test. */
+  private fun setRecentLocationsLimit(limit: Int) {
+    val uiSettings = UISettings.getInstance()
+    val oldLimit = uiSettings.recentLocationsLimit
+    uiSettings.recentLocationsLimit = limit
+    Disposer.register(disposable) { uiSettings.recentLocationsLimit = oldLimit }
   }
 
   private fun placeInfo(timeStamp: Long, file: VirtualFile = LightVirtualFile("recent-location-$timeStamp.txt")): PlaceInfo {
