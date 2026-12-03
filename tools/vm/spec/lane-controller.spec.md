@@ -299,7 +299,7 @@ The generator publishes the suite facts that the controller reads, as
   whose story flows implement that flow. A suite id selects that one suite, generated or authored. `vm.cmd run`
   and `bt.cmd` accept both.
   [@test] ../../bt/crates/bt-core/src/suites/tests.rs
-  [@test] ../../bt/crates/bt-core/src/selector/tests.rs
+  [@test] ../../bt/crates/bt-core/src/selector/tests/kinds.rs
   [@test] ../crates/avl-vm/src/daemon/run/tests.rs
 
 - A flow or a suite selector makes the selection that `run --changed` makes, one lane or several.
