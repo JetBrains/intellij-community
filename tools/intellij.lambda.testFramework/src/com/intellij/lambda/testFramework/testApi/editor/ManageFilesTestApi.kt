@@ -7,30 +7,25 @@ import com.intellij.lambda.testFramework.testApi.getProjectOrNull
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.io.findOrCreateFile
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.remoteDev.tests.LambdaBackendContext
 import com.intellij.remoteDev.tests.LambdaFrontendContext
 import com.intellij.remoteDev.tests.LambdaIdeContext
 import com.intellij.remoteDev.tests.impl.utils.waitSuspending
 import com.intellij.remoteDev.tests.impl.utils.waitSuspendingNotNull
-import com.intellij.util.io.createDirectories
+import com.intellij.testFramework.VfsTestUtil
 import org.assertj.core.api.Assertions.assertThat
 import java.io.File
 import java.nio.file.Path
-import kotlin.io.path.Path
 import kotlin.io.path.name
 import kotlin.io.path.pathString
-import kotlin.io.path.writeText
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -333,28 +328,15 @@ private fun doOpenFile(relativePath: String, project: Project) {
 context(lambdaBackendContext: LambdaBackendContext)
 suspend fun createFile(relativePathString: String, fileContent: String? = null) {
   val project = getProject()
-  val createdFile = writeIntentReadAction {
-    frameworkLogger.info("Creating file at $relativePathString")
-
+  edtWriteAction {
     val basePath = project.basePath ?: error("Project base path is null, can't resolve relative path for file creation")
-    val projectBasePath = Path(basePath)
+    val path = Path.of(basePath).resolve(relativePathString)
+    frameworkLogger.info("Creating file at $path")
+    assertThat(path).doesNotExist()
 
-    frameworkLogger.info("Project base canonical path=${projectBasePath.pathString}")
-
-    val fileToCreate = projectBasePath.resolve(relativePathString)
-    assertThat(fileToCreate).doesNotExist()
-
-    fileToCreate.parent.createDirectories()
-    fileToCreate.findOrCreateFile()
-  }
-  waitSuspending("Wait until VFS is refreshed and file is resolved", timeout = 15.seconds) {
-    VirtualFileManager.getInstance().refreshAndFindFileByNioPath(Path(createdFile.pathString)) != null
-  }
-  frameworkLogger.info("Successfully created file for relative path: $relativePathString, full path: ${createdFile.pathString}")
-  if (fileContent != null) {
-    writeIntentReadAction {
-      createdFile.writeText(fileContent)
-    }
+    val parent = VfsUtil.createDirectoryIfMissing(path.parent.pathString) ?: error("Cannot create directory ${path.parent}")
+    val file = VfsTestUtil.createFile(parent, path.name, fileContent?.toByteArray())
+    frameworkLogger.info("Created file at ${file.path}")
   }
 }
 
