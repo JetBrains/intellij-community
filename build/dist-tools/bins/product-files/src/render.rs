@@ -549,3 +549,6 @@ fn vm_options_file_path(os: &str, base_file_name: &str, language_server: bool) -
 fn add_64_if_needed(name: &str, language_server: bool) -> String {
     if language_server { name.to_owned() } else { format!("{name}64") }
 }
+
+#[cfg(test)]
+mod tests;
