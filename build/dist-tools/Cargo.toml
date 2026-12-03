@@ -132,6 +132,7 @@ getrandom = "0.4.3"
 httpdate = "1.0.3"
 ignore = "0.4.34"
 libc = "0.2.189"
+lzma-rust2 = { version = "0.16.5", default-features = false, features = ["std", "xz"] }
 memmap2 = "0.9.11"
 quick-xml = "0.42.0"
 rayon = "1.12.0"
