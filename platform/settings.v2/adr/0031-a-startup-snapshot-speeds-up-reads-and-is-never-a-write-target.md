@@ -5,7 +5,7 @@ Date: 2026-06-20
 ## Status
 
 Accepted ([IJPL-228928](https://youtrack.jetbrains.com/issue/IJPL-228928)). Amended by
-[ADR 0144](./0144-a-write-before-the-first-reload-of-its-scope-is-not-gated.md). Amended by
+[ADR 00RW6Y](./00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md). Amended by
 [ADR 0083](./0083-the-binary-snapshot-cache-is-a-pure-accelerator.md).
 
 ## Context

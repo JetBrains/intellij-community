@@ -196,8 +196,7 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
 
 - A scope whose first reload never comes blocks every write, held push and queued notification under it. A product
   mode that runs no reload of a scope never gets its contexts ready. See
-  [ADR 00RW6Y](../adr/00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md), which
-  supersedes [ADR 0144](../adr/0144-a-write-before-the-first-reload-of-its-scope-is-not-gated.md).
+  [ADR 00RW6Y](../adr/00RW6Y-a-context-is-ready-only-after-the-first-reload-of-each-scope-of-its-chain.md).
 - A provider that never answers blocks the reload, every write under its scope at a kind of its range, and the
   same kinds of every later reload. See [ADR 0162](../adr/0162-reloads-take-one-mutex-per-context-kind-from-the-application-down.md). The case
   is rare, but it is a real problem that needs a fix later. [ADR 0116](../adr/0116-the-vault-drives-loading-with-no-timeout-and-a-provider-returns-its-layers.md)
