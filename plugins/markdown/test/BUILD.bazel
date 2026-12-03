@@ -139,6 +139,7 @@ jvm_library(
         "//plugins/markdown/vcs",
         "//platform/vcs-api:vcs",
         "//platform/vcs-impl",
+        "//platform/vcs-impl/shared",
         "//platform/vcs-tests:vcs-tests_test_lib",
         "//platform/dvcs-api:vcs-dvcs",
         "//platform/dvcs-impl:vcs-dvcs-impl",

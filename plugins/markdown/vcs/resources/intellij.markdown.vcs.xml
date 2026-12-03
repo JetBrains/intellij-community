@@ -4,6 +4,7 @@
     <plugin id="com.intellij.modules.vcs"/>
     <module name="intellij.libraries.kotlinx.coroutines.core"/>
     <module name="intellij.markdown"/>
+    <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.backend"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.core.impl"/>
@@ -13,12 +14,15 @@
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.projectModel.impl"/>
     <module name="intellij.platform.vcs"/>
+    <module name="intellij.platform.vcs.impl"/>
     <module name="intellij.platform.vcs.log"/>
     <module name="intellij.platform.vcs.log.impl"/>
   </dependencies>
   <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij">
     <ignoredFileProvider implementation="com.intellij.markdown.vcs.MarkdownIgnoredFileProvider"/>
+    <psi.implicitReferenceProvider implementation="com.intellij.markdown.vcs.MarkdownIssueReferenceContributor"/>
+    <annotator language="Markdown" implementationClass="com.intellij.markdown.vcs.MarkdownIssueReferenceContributor"/>
     <platform.backend.documentation.psiTargetProvider implementation="com.intellij.markdown.vcs.GitCommitDocumentationTargetProvider"/>
   </extensions>
   <extensions defaultExtensionNs="org.intellij.markdown">

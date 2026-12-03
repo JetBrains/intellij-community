@@ -8,9 +8,7 @@ import com.intellij.ide.BrowserUtil
 import com.intellij.lang.annotation.AnnotationBuilder
 import com.intellij.model.Pointer
 import com.intellij.model.Symbol
-import com.intellij.navigation.NavigatableSymbol
 import com.intellij.openapi.editor.colors.CodeInsightColors
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.TextRange
 import com.intellij.platform.backend.navigation.NavigationRequest
@@ -43,14 +41,12 @@ class UrlReference(private val element: PsiElement,
 private class UrlSymbol(
   @NlsSafe private val url: String
 ) : Pointer<UrlSymbol>,
-    NavigatableSymbol,
+    Symbol,
     NavigationTarget {
 
   override fun createPointer(): Pointer<out UrlSymbol> = this
 
   override fun dereference(): UrlSymbol = this
-
-  override fun getNavigationTargets(project: Project): Collection<NavigationTarget> = listOf(this)
 
   override fun computePresentation(): TargetPresentation = TargetPresentation
     .builder(url)
