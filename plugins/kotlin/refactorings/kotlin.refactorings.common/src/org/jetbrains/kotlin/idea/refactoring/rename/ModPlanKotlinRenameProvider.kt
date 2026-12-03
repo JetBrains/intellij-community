@@ -478,11 +478,16 @@ internal fun createRenameBaseDeclarationQuestion(declaration: KtCallableDeclarat
     )
 }
 
-/** @return the qualified name of the class of the member [element], else its short name */
+/**
+ * @return the qualified name of the class of the member [element], else its short name. For a member of an object expression, it is
+ * "the anonymous object".
+ */
 @ApiStatus.Internal
 fun getContainingClassName(element: PsiElement): String {
     val name = when (val unwrapped = element.unwrapped) {
-        is KtDeclaration -> unwrapped.containingClassOrObject?.let { it.fqName?.asString() ?: it.name }
+        is KtDeclaration -> unwrapped.containingClassOrObject?.let {
+            it.fqName?.asString() ?: it.name ?: KotlinBundle.message("the.anonymous.object")
+        }
         is PsiMember -> unwrapped.containingClass?.let { it.qualifiedName ?: it.name }
         else -> null
     }

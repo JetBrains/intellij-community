@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.safeDelete
 
+import com.intellij.codeInspection.options.OptDropdown
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.runReadActionBlocking
@@ -20,8 +21,10 @@ import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.ModPlanTestUtil
 import com.intellij.testFramework.SafeDeleteTestSupport.headlessSafeDelete
+import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
@@ -82,6 +85,28 @@ class K2HeadlessSafeDeleteQuestionsTest : KotlinLightCodeInsightFixtureTestCase(
         }
 
         assertTrue(message, message != null && message.contains("read-only"))
+    }
+
+    fun `test the fallback form names the anonymous object of an override in an object expression`() {
+        myFixture.configureByText(
+            "a.kt",
+            """
+            open class A { open fun run() {} }
+            fun create(): A = object : A() { override fun run() {} }
+            """.trimIndent()
+        )
+        val override = runReadActionBlocking {
+            PsiTreeUtil.findChildrenOfType(file(), KtNamedFunction::class.java).single { it.hasModifier(KtTokens.OVERRIDE_KEYWORD) }
+        }
+        val question = questionsOf(override).filterIsInstance<ModPlanQuestion.Custom>()
+            .single { ModPlanKotlinSafeDeleteOptions.DELETE_SUPER_DECLARATIONS in it.options() }
+
+        val dropdown = question.fallback()!!.pane().allControls().filterIsInstance<OptDropdown>().single()
+
+        assertEquals(
+            KotlinBundle.message("delete.only.the.declaration.in.0", KotlinBundle.message("the.anonymous.object")),
+            dropdown.findOption(false)!!.label().label(),
+        )
     }
 
     fun `test an actual declaration asks to delete the expected one`() {
