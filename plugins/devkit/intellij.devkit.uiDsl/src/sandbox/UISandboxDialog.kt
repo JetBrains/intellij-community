@@ -21,6 +21,7 @@ import com.intellij.devkit.uiDsl.sandbox.components.GotItTooltipPanel
 import com.intellij.devkit.uiDsl.sandbox.components.HelpTooltipPanel
 import com.intellij.devkit.uiDsl.sandbox.components.HideableTitledPanelPanel
 import com.intellij.devkit.uiDsl.sandbox.components.HyperlinkLabelPanel
+import com.intellij.devkit.uiDsl.sandbox.components.IconWithOverlayPanel
 import com.intellij.devkit.uiDsl.sandbox.components.IconsPanel
 import com.intellij.devkit.uiDsl.sandbox.components.InlineBannerPanel
 import com.intellij.devkit.uiDsl.sandbox.components.InplaceButtonPanel
@@ -202,6 +203,7 @@ internal class UISandboxDialog(private val project: Project?) : DialogWrapper(pr
     GotItTooltipPanel(),
     HelpTooltipPanel(),
     IconsPanel(),
+    IconWithOverlayPanel(),
     InlineBannerPanel(),
     InplaceButtonPanel(),
     JButtonPanel(),
