@@ -60,6 +60,7 @@ def _get_shell():
     if _shell is not None or _unavailable:
         return _shell
     try:
+        from IPython.core.history import HistorySavingThread
         from IPython.core.interactiveshell import InteractiveShell
         from traitlets.config import Config
         import IPython
@@ -69,6 +70,11 @@ def _get_shell():
             # of that shell, so the console keeps the plain evaluation.
             _unavailable = True
             return None
+
+        # The debugger must not suspend the thread which saves the history. IPython stops this thread before
+        # a fork, for example for `!ls`, and waits for it. The pydevd backend sets the same attribute.
+        # The class attribute is there before the thread starts, also for the thread that IPython makes after a fork.
+        HistorySavingThread.pydev_do_not_trace = True
 
         config = Config()
         if sys.version_info < (3, 12):

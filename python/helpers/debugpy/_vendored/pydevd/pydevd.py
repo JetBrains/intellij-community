@@ -2173,6 +2173,10 @@ class PyDB(object):
         """Sends a message that a new process has been created."""
         if self.writer is None or self.cmd_factory is None:
             return
+        # A child of `os.forkpty` keeps the debugger of the parent, but the writer thread did not survive the fork.
+        # Nothing sends the message then, so do not wait for it. IPython runs `!cmd` this way.
+        if not self.writer.is_alive():
+            return
         cmd = self.cmd_factory.make_process_about_to_be_replaced_message()
         if cmd is NULL_NET_COMMAND:
             return
