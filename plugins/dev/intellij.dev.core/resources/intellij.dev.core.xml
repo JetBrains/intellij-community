@@ -76,8 +76,6 @@
     <!-- The action class stays in `intellij.platform.ide.internal`, because a platform performance test uses it. -->
     <action id="IconsLoadTime" internal="true" class="com.intellij.internal.IconsLoadTime"/>
 
-    <action id="PerformGC" internal="true" class="com.intellij.dev.core.PerformGCAction"/>
-
     <action id="WorkspaceEntitiesJsonClipboard" internal="true"
             class="com.intellij.dev.core.DumpWorkspaceEntitiesToClipboardAction">
       <add-to-group group-id="Internal.WorkspaceModel"/>

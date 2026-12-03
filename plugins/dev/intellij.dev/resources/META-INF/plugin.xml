@@ -27,6 +27,7 @@
     <module name="intellij.kotlin.dev"/>
     <module name="intellij.php.dev"/>
     <module name="intellij.dev.core"/>
+    <module name="intellij.dev.shared"/>
   </content>
 
   <dependencies>

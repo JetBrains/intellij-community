@@ -17,6 +17,7 @@ dist_plugin(
         "intellij.groovy.dev": "//plugins/dev/intellij.groovy.dev:groovy-dev",
         "intellij.kotlin.dev": "//plugins/dev/intellij.kotlin.dev:kotlin-dev",
         "intellij.dev.core": "//plugins/dev/intellij.dev.core:core",
+        "intellij.dev.shared": "//plugins/dev/intellij.dev.shared:shared",
     },
     main_module = "intellij.dev",
     module_labels = {"intellij.dev": "//plugins/dev/intellij.dev:dev"},
@@ -56,6 +57,7 @@ ij_plugin(
         "//plugins/dev/intellij.groovy.dev:groovy-dev",
         "//plugins/dev/intellij.kotlin.dev:kotlin-dev",
         "//plugins/dev/intellij.dev.core:core",
+        "//plugins/dev/intellij.dev.shared:shared",
     ] + select({
         "@community//build:is_inside_ultimate": [
             "@@//phpstorm/dev",

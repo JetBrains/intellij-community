@@ -1,0 +1,13 @@
+<idea-plugin>
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="intellij.libraries.jbr"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.platform.ide"/>
+  </dependencies>
+  <!-- endregion -->
+  <actions resource-bundle="messages.DevSharedBundle">
+    <action id="PerformGC" internal="true" class="com.intellij.dev.shared.PerformGCAction"/>
+  </actions>
+</idea-plugin>

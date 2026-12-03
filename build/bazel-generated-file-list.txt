@@ -1346,6 +1346,7 @@ plugins/dev/intellij.dev.core intellij.dev.core
 plugins/dev/intellij.dev.leakDetection intellij.dev.leakDetection intellij.dev.leakDetection.tests
 plugins/dev/intellij.dev.pluginLoading intellij.dev.pluginLoading intellij.dev.pluginLoading.tests
 plugins/dev/intellij.dev.psiViewer intellij.dev.psiViewer
+plugins/dev/intellij.dev.shared intellij.dev.shared
 plugins/dev/intellij.groovy.dev intellij.groovy.dev
 plugins/dev/intellij.java.dev intellij.java.dev
 plugins/dev/intellij.kotlin.dev intellij.kotlin.dev
