@@ -177,15 +177,14 @@ internal class StickyLineComponent(private val editor: EditorEx) : JComponent() 
   private fun paintText(g: Graphics, editorY: Int, lineHeight: Int, gutterWidth: Int, textWidth: Int) {
     g.translate(gutterWidth, 0)
     g.clipRect(0, editorY, textWidth, lineHeight)
-    if (isClipEmpty(g)) {
-      return
-    }
     val textImage = dumbTextImage
     if (textImage != null && (editor as EditorImpl).isDumb) {
       // the image already contains the background image
       StartupUiUtil.drawImage(IdeBackgroundUtil.getOriginalGraphics(g), textImage, 0, editorY, null)
     } else {
-      doPaintText(g)
+      if (!isClipEmpty(g)) {
+        doPaintText(g)
+      }
       dumbTextImage = null
     }
   }
