@@ -235,10 +235,22 @@ fn the_tool_writes_the_values_of_an_installer_build() {
         "--git-revision=897abcac7e67d9c3f2b0a1e4d5c6b7a8f9e0d1c2".to_owned(),
         "--plugin-repository-artifacts-url=https://example.com/1:id".to_owned(),
         "--runtime-module-repository".to_owned(),
+        format!("--third-party-libraries={}", testdata("third-party-libraries/table.json").display()),
+        format!("--third-party-libraries-html-out={}", out("third-party-libraries.html")),
+        format!("--third-party-libraries-json-out={}", out("third-party-libraries.json")),
     ];
     args.extend(IDEA.inputs());
     let result = run_tool(&args);
     assert_eq!((result.code, result.errors.as_str()), (0, ""));
+    // The table is the JSON of the installer, and the HTML renders its entries.
+    assert_eq!(
+        std::fs::read_to_string(out("third-party-libraries.json")).unwrap(),
+        read_text(testdata("third-party-libraries/table.json"))
+    );
+    assert_eq!(
+        std::fs::read_to_string(out("third-party-libraries.html")).unwrap(),
+        read_text(testdata("third-party-libraries/table.html"))
+    );
     assert_eq!(
         std::fs::read_to_string(out("out.vmoptions")).unwrap(),
         format!("-Xmx2048m\n-XX:+Common\n{EAP_LINE}\n-Dintellij.plugins.custom.built.in.repository.url={urls}\n-Dx=linux\n")

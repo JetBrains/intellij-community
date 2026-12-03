@@ -183,11 +183,12 @@ data class SplitDistribution(
    */
   @JvmField val updatePluginHoldOuts: Map<String, String> = emptyMap(),
   /**
-   * Whether the product has the runtime module repository component without a row that asks for it. The installer of
-   * the product ships the repository, as `BuildContext.generateRuntimeModuleRepository` gives one to every installer, and
-   * the platform set of each installer platform asks for the component.
+   * Whether the installer of the product takes its content from the distribution. The plan then has the runtime module
+   * repository component without a row that asks for it, as `BuildContext.generateRuntimeModuleRepository` gives one to
+   * every installer, and the platform set of each installer platform asks for the component. The plan also has the table
+   * of the third-party libraries, as `createBuildThirdPartyLibraryListJob` writes it for every installer.
    */
-  @JvmField val runtimeModuleRepository: Boolean = false,
+  @JvmField val installer: Boolean = false,
 )
 
 /**

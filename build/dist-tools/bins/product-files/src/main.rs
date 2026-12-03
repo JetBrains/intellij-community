@@ -13,6 +13,7 @@
 //! every host platform.
 
 mod home_files;
+mod licenses;
 mod mac;
 mod model;
 mod render;
@@ -84,6 +85,15 @@ struct Options {
     /// The distribution composes the runtime module repository, as `BuildContext.generateRuntimeModuleRepository` says
     /// for an installer. The launch then names `modules/module-descriptors.dat`.
     runtime_module_repository: bool,
+    /// The table of the third-party libraries of an installer product, `license/third-party-libraries.json`.
+    third_party_libraries: Option<ThirdPartyLibraries>,
+}
+
+/// The table of the third-party libraries and the two files that the tool writes from it.
+struct ThirdPartyLibraries {
+    table: PathBuf,
+    html_out: PathBuf,
+    json_out: PathBuf,
 }
 
 /// Reads each `<name>=<path>` value of `option`.
@@ -110,7 +120,8 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
 /// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision`,
-/// `--plugin-repository-artifacts-url` and `--runtime-module-repository` is required, and the first missing one fails in
+/// `--plugin-repository-artifacts-url`, `--runtime-module-repository` and the three `--third-party-libraries` options is
+/// required, and the first missing one fails in
 /// this order. A request can state `--replacement` and `--mac-bundle-template` more than once.
 /// A replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
@@ -161,6 +172,23 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     };
     let plugin_repository_artifacts_url = options.take("--plugin-repository-artifacts-url")?;
     let runtime_module_repository = options.flag("--runtime-module-repository")?;
+    let third_party_libraries = match (
+        options.take("--third-party-libraries")?,
+        options.take("--third-party-libraries-html-out")?,
+        options.take("--third-party-libraries-json-out")?,
+    ) {
+        (Some(table), Some(html_out), Some(json_out)) if !table.is_empty() && !html_out.is_empty() && !json_out.is_empty() => {
+            Some(ThirdPartyLibraries {
+                table: table.into(),
+                html_out: html_out.into(),
+                json_out: json_out.into(),
+            })
+        }
+        (None, None, None) => None,
+        _ => anyhow::bail!(
+            "--third-party-libraries, --third-party-libraries-html-out and --third-party-libraries-json-out go together and must not be empty"
+        ),
+    };
     options.finish()?;
     if home_files_out.is_none() && !(home_files.is_empty() && templates.is_empty() && home_icons.is_empty() && home_eap_icons.is_empty()) {
         anyhow::bail!("--home-file, --template, --home-icon and --home-eap-icon need --home-files-out");
@@ -211,6 +239,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         git_revision,
         plugin_repository_artifacts_url,
         runtime_module_repository,
+        third_party_libraries,
     })
 }
 
@@ -354,6 +383,19 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         (None, _, Some(_)) => anyhow::bail!("--mac-bundle-out is set, but {} states no macBundle", options.model.display()),
         (Some(_), false, Some(_)) => anyhow::bail!("--mac-bundle-out is set, but {} is not a macOS platform", options.platform),
     };
+    // `createBuildThirdPartyLibraryListJob`: the table is the JSON of the installer, and the HTML renders its entries.
+    let licenses = match &options.third_party_libraries {
+        Some(libraries) => {
+            let json = read_text(&libraries.table)?;
+            let html = licenses::render_html(&json).with_context(|| libraries.table.display().to_string())?;
+            Some((libraries, json, html))
+        }
+        None => None,
+    };
+    if let Some((libraries, json, html)) = &licenses {
+        outputs.push((&libraries.json_out, json));
+        outputs.push((&libraries.html_out, html));
+    }
     for (path, content) in outputs {
         std::fs::write(path, content).with_context(|| format!("cannot write {}", path.display()))?;
     }

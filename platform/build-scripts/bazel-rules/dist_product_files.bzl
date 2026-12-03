@@ -221,6 +221,17 @@ def _dist_product_files_impl(ctx):
         args.add("--git-revision=" + git_revision)
     if ctx.attr.runtime_module_repository:
         args.add("--runtime-module-repository")
+    licenses = [ctx.outputs.third_party_libraries_html, ctx.outputs.third_party_libraries_json]
+    if ctx.file.third_party_libraries:
+        if None in licenses:
+            fail("%s: third_party_libraries needs third_party_libraries_html and third_party_libraries_json" % ctx.label)
+        args.add("--third-party-libraries=" + ctx.file.third_party_libraries.path)
+        args.add("--third-party-libraries-html-out=" + ctx.outputs.third_party_libraries_html.path)
+        args.add("--third-party-libraries-json-out=" + ctx.outputs.third_party_libraries_json.path)
+        inputs.append(ctx.file.third_party_libraries)
+        outputs.extend(licenses)
+    elif licenses != [None, None]:
+        fail("%s: third_party_libraries_html and third_party_libraries_json need third_party_libraries" % ctx.label)
     plugin_repository_artifacts_url = ctx.attr._plugin_repository_artifacts_url[BuildSettingInfo].value
     if plugin_repository_artifacts_url:
         args.add("--plugin-repository-artifacts-url=" + plugin_repository_artifacts_url)
@@ -329,6 +340,13 @@ dist_product_files = rule(
         "idea_properties_out": attr.output(mandatory = True),
         "vmoptions": attr.output(mandatory = True),
         "product_info": attr.output(mandatory = True),
+        "third_party_libraries": attr.label(
+            allow_single_file = [".json"],
+            doc = "The table of the third-party libraries that the plan generator writes for an installer product. It is " +
+                  "`license/third-party-libraries.json`, and the tool renders `license/third-party-libraries.html` from it.",
+        ),
+        "third_party_libraries_html": attr.output(doc = "`license/third-party-libraries.html`. Set it with `third_party_libraries`."),
+        "third_party_libraries_json": attr.output(doc = "`license/third-party-libraries.json`. Set it with `third_party_libraries`."),
         "frontend_vmoptions": attr.output(
             doc = "The vmoptions file of the embedded frontend. Set it when the launch model states `frontendVmOptions`, and only then.",
         ),

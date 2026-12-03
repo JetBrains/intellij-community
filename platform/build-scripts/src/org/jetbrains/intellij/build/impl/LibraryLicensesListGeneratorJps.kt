@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:Suppress("ReplaceGetOrSet", "ReplacePutWithAssignment")
 
 package org.jetbrains.intellij.build.impl
@@ -7,7 +7,9 @@ import com.intellij.platform.buildScripts.licenses.LibraryLicense
 import com.intellij.platform.buildScripts.licenses.LibraryLicensesListGenerator
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.Span
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
+import org.jetbrains.intellij.build.ProductProperties
 import org.jetbrains.intellij.build.getLibraryFileName
 import org.jetbrains.jps.model.JpsProject
 import org.jetbrains.jps.model.java.JpsJavaClasspathKind
@@ -15,6 +17,7 @@ import org.jetbrains.jps.model.java.JpsJavaExtensionService
 import org.jetbrains.jps.model.library.JpsLibrary
 import org.jetbrains.jps.model.library.JpsRepositoryLibraryType
 import org.jetbrains.jps.model.module.JpsModule
+import java.nio.file.Files
 
 internal fun createLibraryLicensesListGenerator(
   context: BuildContext,
@@ -38,6 +41,24 @@ fun createLibraryLicensesListGenerator(
     "Empty licenses table for ${licenseList.size} licenses and ${usedModulesNames.size} used modules names"
   }
   return LibraryLicensesListGenerator(licences)
+}
+
+/**
+ * The text of `license/third-party-libraries.json` that `createBuildThirdPartyLibraryListJob` writes for [properties] and
+ * [usedModulesNames]. The distribution plan generator states it for a product whose installer takes its content from the
+ * distribution.
+ */
+@ApiStatus.Internal
+fun thirdPartyLibrariesJson(project: JpsProject, properties: ProductProperties, usedModulesNames: Set<String>): String {
+  val generator = createLibraryLicensesListGenerator(project = project, licenseList = properties.allLibraryLicenses, usedModulesNames = usedModulesNames)
+  val file = Files.createTempFile("third-party-libraries", ".json")
+  try {
+    generator.generateJson(file)
+    return Files.readString(file)
+  }
+  finally {
+    Files.delete(file)
+  }
 }
 
 private fun generateLicenses(project: JpsProject, licensesList: List<LibraryLicense>, usedModulesNames: Set<String>): List<LibraryLicense> {

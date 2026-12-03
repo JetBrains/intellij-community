@@ -56,6 +56,8 @@ import org.jetbrains.intellij.build.impl.productInfo.devMacAppIcons
 import org.jetbrains.intellij.build.impl.productInfo.encodeProductLaunchModel
 import org.jetbrains.intellij.build.impl.productInfo.frontendVmOptionsFileName
 import org.jetbrains.intellij.build.impl.productInfo.homeFiles
+import org.jetbrains.intellij.build.impl.thirdPartyLibrariesJson
+import org.jetbrains.intellij.build.inferredAutoLayoutChildren
 import org.jetbrains.intellij.build.isTestModule
 import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.intellij.build.productLayout.COMPOSE_PLUGIN_MODULE
@@ -71,6 +73,7 @@ import org.jetbrains.intellij.build.productLayout.discovery.DiscoveredProduct
 import org.jetbrains.intellij.build.productLayout.model.error.FileDiff
 import org.jetbrains.intellij.build.productLayout.stats.DistPlanFileResult
 import org.jetbrains.intellij.build.productLayout.util.DeferredFileUpdater
+import org.jetbrains.intellij.build.productLayout.util.getProductionModuleDependencies
 import org.jetbrains.jps.model.JpsGlobal
 import org.jetbrains.jps.model.JpsProject
 import org.jetbrains.jps.model.java.JpsJavaClasspathKind
@@ -117,6 +120,8 @@ private const val LAUNCH_MODEL_SUFFIX: String = ".launch.json"
  * [caseSafeName] is the case-safe name of the product, so two products never share a file on a case-insensitive disk.
  */
 private fun launchModelRelativePath(caseSafeName: String): String = "$DIST_LAUNCH_DIRECTORY/$caseSafeName$LAUNCH_MODEL_SUFFIX"
+
+private const val THIRD_PARTY_LIBRARIES_SUFFIX: String = ".third-party-libraries.json"
 
 /**
  * The `lib/` jar order of the platform as a rule with two lists. The core plugin lists the jars of [first] in that
@@ -188,7 +193,10 @@ private fun listLaunchModels(projectRoot: Path): List<String> {
     return emptyList()
   }
   return Files.newDirectoryStream(directory).use { stream ->
-    stream.map { it.fileName.toString() }.filter { it.endsWith(LAUNCH_MODEL_SUFFIX) }.map { "$DIST_LAUNCH_DIRECTORY/$it" }.sorted()
+    stream.map { it.fileName.toString() }
+      .filter { it.endsWith(LAUNCH_MODEL_SUFFIX) || it.endsWith(THIRD_PARTY_LIBRARIES_SUFFIX) }
+      .map { "$DIST_LAUNCH_DIRECTORY/$it" }
+      .sorted()
   }
 }
 private const val DIST_COMPONENT_INPUTS_RELATIVE_PATH: String = "build/dist_component_inputs.bzl"
@@ -431,7 +439,7 @@ internal fun computeDistPlan(
       platformTable = sections.platformJars,
       targets = targets,
       runtimeModuleRepositoryProducts = distRuntimeModuleRepositoryProducts(runConfigurations, splitProducts) +
-                                        splitProducts.filter { half.splitDistributions.get(it)?.runtimeModuleRepository == true },
+                                        splitProducts.filter { half.splitDistributions.get(it)?.installer == true },
       communityProducts = communityProducts,
     )
   }
@@ -502,6 +510,7 @@ internal fun computeDistPlan(
       relocatedContentModuleJarPackage?.let { add(relocatedContentModuleJarPackagePath to it) }
       for (product in sortedProducts) {
         add(product.launchModelRelativePath to encodeProductLaunchModel(product.launchModel))
+        product.thirdPartyLibraries?.let { add(product.thirdPartyLibrariesRelativePath to it) }
       }
     }
     renderSpan.setAttribute("files", contents.size.toLong())
@@ -530,6 +539,7 @@ internal fun computeDistPlan(
     }
     // A product that leaves the split path, or that the community half now plans, leaves its launch model behind.
     val launchModelPaths = sortedProducts.mapTo(HashSet()) { it.launchModelRelativePath }
+    sortedProducts.filter { it.thirdPartyLibraries != null }.mapTo(launchModelPaths) { it.thirdPartyLibrariesRelativePath }
     for (relativePath in listLaunchModels(projectRoot)) {
       if (relativePath !in launchModelPaths) {
         updater.delete(projectRoot.resolve(relativePath))
@@ -808,6 +818,13 @@ private data class ProductComponentPlan(
   @JvmField val macAppIcons: Map<String, MacAppIconLabels>?,
   /** Where [launchModel] lives, under the case-safe name of the product. */
   @JvmField val launchModelRelativePath: String,
+  /**
+   * The text of `license/third-party-libraries.json`, as `createBuildThirdPartyLibraryListJob` writes it, or `null` for
+   * a product whose installer does not take its content from the distribution, see [SplitDistribution.installer]. It
+   * lives beside [launchModel], see [thirdPartyLibrariesRelativePath], and the product files action renders the HTML
+   * file from it.
+   */
+  @JvmField val thirdPartyLibraries: String? = null,
   /** The label of the base `idea.properties` of [launchModel], see [DistHalf.baseIdeaProperties]. */
   @JvmField val ideaProperties: String,
   /** `WindowsDistributionCustomizer.includeGuiLauncher`, or false for a product without a Windows customizer. */
@@ -1260,6 +1277,7 @@ private fun collectDescriptorFiles(
       embeddedFrontendOf = { frontendProperties -> embeddedFrontendOf(product, frontendProperties) },
       productDescriptor = productDescriptors.get(product.name),
       modeFilters = modeFilters,
+      pluginDescriptorPlan = pluginDescriptorPlans.firstOrNull { it.platformPrefix == product.name },
     )
   }
   // The label of a set member is written once here, and a product body keeps only the labels no set carries, see
@@ -1559,6 +1577,8 @@ private fun collectComponentPlan(
   productDescriptor: ProductDescriptorPlan?,
   /** The content module filter of each stated mode, keyed by mode id. The monolith has none. */
   modeFilters: Map<String, ContentModuleFilter>,
+  /** The bundled plugins of the product with their layouts and content, or `null` for a product without a plan of them. */
+  pluginDescriptorPlan: PluginDescriptorPlan?,
 ): ProductComponentPlan? {
   val config = half.splitDistributions.get(product.name) ?: return null
   val properties = product.properties as? ProductProperties
@@ -1939,6 +1959,18 @@ private fun collectComponentPlan(
     launchModel = launchModel,
     macAppIcons = macAppIcons,
     launchModelRelativePath = launchModelRelativePath(half.caseSafeProductName(product.name)),
+    thirdPartyLibraries = if (half.splitDistributions.get(product.name)?.installer == true) {
+      thirdPartyLibrariesTable(
+        layout = layout,
+        plugins = requireNotNull(pluginDescriptorPlan) { "The installer product '${product.name}' has no plan of its bundled plugins" }.plugins,
+        properties = properties,
+        project = jpsProject,
+        outputProvider = outputProvider,
+      )
+    }
+    else {
+      null
+    },
     ideaProperties = index.planLabel(half.baseIdeaProperties(product.name, languageServerBase = launchModel.ideaProperties.languageServerBase)),
     windowsGuiLauncher = windowsCustomizer?.includeGuiLauncher == true,
     windowsConsoleLauncher = windowsCustomizer?.includeConsoleLauncher == true,
@@ -3706,8 +3738,61 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
     // The module whose descriptor is the core plugin of the repository.
     append(indent).append("application_info_module = \"").append(product.applicationInfoModule).append("\",\n")
   }
+  // The product files action renders `license/third-party-libraries.html` from the table beside the launch model.
+  if (product.thirdPartyLibraries != null) {
+    append(indent).append("third_party_libraries = True,\n")
+  }
   if (bodies.containsKey("platform_assets")) appendField("platform_assets") else append(indent).append("platform_assets = {},\n")
   appendField("launch")
+}
+
+/** Where the table of the third-party libraries of [this] product lives: beside its launch model, under the same name. */
+private val ProductComponentPlan.thirdPartyLibrariesRelativePath: String
+  get() = launchModelRelativePath.removeSuffix(LAUNCH_MODEL_SUFFIX) + THIRD_PARTY_LIBRARIES_SUFFIX
+
+/**
+ * `license/third-party-libraries.json` of [properties], as `createBuildThirdPartyLibraryListJob` writes it.
+ *
+ * The module set is `getIncludedModules` of the bundled content, as `JarPackager` computes the sources of each jar: the
+ * modules of the platform [layout], and for each bundled plugin variant of [plugins] the content modules of its descriptor
+ * that the product does not refuse, the members of its layout and, for an `auto` layout, the children that
+ * `inferredAutoLayoutChildren` adds. The generator writes the JSON with the writer of the build scripts, so the bytes are
+ * the bytes of the installer.
+ */
+private fun thirdPartyLibrariesTable(
+  layout: PlatformLayout,
+  plugins: List<PluginDescriptorEntry>,
+  properties: ProductProperties,
+  project: JpsProject,
+  outputProvider: ModuleOutputProvider,
+): String {
+  val moduleNames = layout.includedModules.mapTo(HashSet()) { it.moduleName }
+  // The plan also holds the plugins that the product adds or updates, and only the bundled ones are in the installer.
+  val bundledPluginModules = getBundledPluginModules(properties, outputProvider).toHashSet()
+  for (plugin in plugins) {
+    if (plugin.mainModule !in bundledPluginModules) {
+      continue
+    }
+    val pluginLayout = requireNotNull(plugin.layout) { "The bundled plugin '${plugin.mainModule}' has no layout" }
+    val addedModules = plugin.contentModules.asSequence()
+      .map { it.name }
+      .filter { !it.contains('/') && it !in plugin.refusedContentModules }
+      .toHashSet()
+    pluginLayout.includedModules.mapTo(addedModules) { it.moduleName }
+    moduleNames.addAll(addedModules)
+    if (pluginLayout.auto) {
+      // The function also adds a candidate that another plugin packs to `addedModules`, so only its result counts.
+      moduleNames += inferredAutoLayoutChildren(
+        layout = pluginLayout,
+        directDependencies = outputProvider.findRequiredModule(pluginLayout.mainModule).getProductionModuleDependencies(withTests = false)
+          .map { it.moduleReference.moduleName },
+        addedModules = addedModules,
+        platformLayout = layout,
+        pluginLayouts = properties.productLayout.pluginLayouts.value,
+      )
+    }
+  }
+  return thirdPartyLibrariesJson(project = project, properties = properties, usedModulesNames = moduleNames)
 }
 
 private fun renderComponentInputs(products: List<ProductComponentPlan>, half: DistHalf): String = buildString {
