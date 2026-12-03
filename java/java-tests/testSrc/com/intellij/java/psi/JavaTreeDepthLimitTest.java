@@ -15,6 +15,7 @@ import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.impl.DocumentCommitThread;
+import com.intellij.psi.impl.PsiDocumentManagerEx;
 import com.intellij.psi.impl.TreeDepthMarkCheck;
 import com.intellij.psi.impl.source.tree.LazyParseableElement;
 import com.intellij.psi.text.BlockSupport;
@@ -120,6 +121,8 @@ public class JavaTreeDepthLimitTest {
     assertNotNull(document);
     // The undo manager holds the file of an undoable change.
     UndoUtil.disableUndoFor(document);
+    // A background commit of the change holds the file until its commit job ends.
+    ((PsiDocumentManagerEx)documentManager).disableBackgroundCommit(fixture.get().getTestRootDisposable());
     WriteCommandAction.runWriteCommandAction(project, () -> document.insertString(0, " "));
     documentManager.commitDocument(document);
     assertEquals(1, getCheck().registeredFileCount(), "the registered files after the commit");
