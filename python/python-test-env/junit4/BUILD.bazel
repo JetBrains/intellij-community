@@ -32,7 +32,7 @@ jvm_library(
     deps = [
         # do not sort,
         "//libraries/jetbrains/annotations",
-        "//python/python-test-env/core:core_test_lib",
+        "//python/python-test-env/core",
         "@lib//:kotlin-stdlib",
         "//platform/execution",
         "//platform/util",

@@ -1,9 +1,8 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
-### auto-generated section `build intellij.python.test.env.core` start
+### auto-generated section `build intellij.python.testFramework.core` start
 create_kotlinc_options(
     name = "custom_core",
     warn = "error",
@@ -11,7 +10,7 @@ create_kotlinc_options(
 )
 
 resourcegroup(
-    name = "core_test_resources",
+    name = "core_resources",
     srcs = glob(
         ["gen/**/*"],
     ),
@@ -19,8 +18,7 @@ resourcegroup(
 )
 
 jvm_library(
-    name = "core_test_lib",
-    testonly = True,
+    name = "core",
     srcs = glob(
         [
             "src/**/*.kt",
@@ -30,8 +28,8 @@ jvm_library(
         allow_empty = True,
     ),
     kotlinc_opts = ":custom_core",
-    module_name = "intellij.python.test.env.core",
-    resource_jars = [":core_test_resources"],
+    module_name = "intellij.python.testFramework.core",
+    resource_jars = [":core_resources"],
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
@@ -61,18 +59,12 @@ jvm_library(
         "//python/junit5Tests-framework:community-junit5Tests-testFramework",
     ],
 )
-### auto-generated section `build intellij.python.test.env.core` end
+### auto-generated section `build intellij.python.testFramework.core` end
 
-### auto-generated section `iml intellij.python.test.env.core` start
+### auto-generated section `iml intellij.python.testFramework.core` start
 jps_module(
-    name = "intellij.python.test.env.core",
-    target = "core_test_lib",
+    name = "intellij.python.testFramework.core",
+    descriptors = ["resources/intellij.python.testFramework.core.xml"],
+    target = "core",
 )
-### auto-generated section `iml intellij.python.test.env.core` end
-
-### auto-generated section `test intellij.python.test.env.core` start
-jps_test(
-    name = "core_test",
-    runtime_deps = [":core_test_lib"],
-)
-### auto-generated section `test intellij.python.test.env.core` end
+### auto-generated section `iml intellij.python.testFramework.core` end
