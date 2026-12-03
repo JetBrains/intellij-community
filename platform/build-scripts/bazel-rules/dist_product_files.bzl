@@ -221,9 +221,9 @@ def _dist_product_files_impl(ctx):
         args.add("--git-revision=" + git_revision)
     if ctx.attr.runtime_module_repository:
         args.add("--runtime-module-repository")
-    plugin_repository_url = ctx.attr._built_in_plugin_repository_url[BuildSettingInfo].value
-    if plugin_repository_url:
-        args.add("--built-in-plugin-repository-url=" + plugin_repository_url)
+    plugin_repository_artifacts_url = ctx.attr._plugin_repository_artifacts_url[BuildSettingInfo].value
+    if plugin_repository_artifacts_url:
+        args.add("--plugin-repository-artifacts-url=" + plugin_repository_artifacts_url)
     args.add("--opened-packages=" + ctx.file.opened_packages.path)
     args.add("--idea-properties=" + ctx.file.idea_properties.path)
     args.add("--common-vmoptions=" + ctx.file.common_vm_options.path)
@@ -265,7 +265,7 @@ dist_product_files = rule(
     and `build_txt_destination` state the paths of `product-info.json` and `build.txt`. The action reads the launch
     model, the application info sources, `build.txt`, `OpenedPackages.txt`, one `idea.properties`, `common.vmoptions`
     and the templates and icons of the home, and nothing else. So it does not read the project model. An installer build
-    also passes the build date, the git revision and the plugin repository of its TeamCity build as flags. The launch model states no fact of the
+    also passes the build date, the commit hash and the artifacts URL of its TeamCity build as flags. The launch model states no fact of the
     application info and no build number. The action derives them from the declared sources. So an edit of the version,
     the suffix, the release date or the EAP flag changes no generated file. An edit of a common vmoptions line changes
     only `common.vmoptions`.
@@ -315,8 +315,8 @@ dist_product_files = rule(
             default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_git_revision"),
             providers = [BuildSettingInfo],
         ),
-        "_built_in_plugin_repository_url": attr.label(
-            default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_built_in_plugin_repository_url"),
+        "_plugin_repository_artifacts_url": attr.label(
+            default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:ide_plugin_repository_artifacts_url"),
             providers = [BuildSettingInfo],
         ),
         "idea_properties": attr.label(allow_single_file = True, mandatory = True, doc = "The base `idea.properties` that the model names."),

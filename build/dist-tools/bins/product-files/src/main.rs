@@ -76,10 +76,11 @@ struct Options {
     home_icons: Vec<(String, PathBuf)>,
     /// The icon of each home path of an EAP build.
     home_eap_icons: Vec<(String, PathBuf)>,
-    /// The short hash of the source commit, for the `source.git.revision` custom property of `product-info.json`.
+    /// The short hash of the source commit, the first 13 characters of the commit hash, for the `source.git.revision`
+    /// custom property of `product-info.json`. `Git.currentCommitShortHash` gives 13 characters too.
     git_revision: Option<String>,
-    /// The comma-separated URLs of the plugin repository of the build, for a line of the vmoptions file.
-    built_in_plugin_repository_url: Option<String>,
+    /// The artifacts URL of the build, without a final `/`, that the plugin repository of the product is below.
+    plugin_repository_artifacts_url: Option<String>,
     /// The distribution composes the runtime module repository, as `BuildContext.generateRuntimeModuleRepository` says
     /// for an installer. The launch then names `modules/module-descriptors.dat`.
     runtime_module_repository: bool,
@@ -109,7 +110,7 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
 /// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision`,
-/// `--built-in-plugin-repository-url` and `--runtime-module-repository` is required, and the first missing one fails in
+/// `--plugin-repository-artifacts-url` and `--runtime-module-repository` is required, and the first missing one fails in
 /// this order. A request can state `--replacement` and `--mac-bundle-template` more than once.
 /// A replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
@@ -155,19 +156,21 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let home_icons = parse_icons("--home-icon", options.take_all("--home-icon")?)?;
     let home_eap_icons = parse_icons("--home-eap-icon", options.take_all("--home-eap-icon")?)?;
     let git_revision = match options.take("--git-revision")? {
-        Some(value) if value.is_empty() => anyhow::bail!("--git-revision must not be empty"),
-        value => value,
+        Some(value) => Some(short_git_revision(&value)?),
+        None => None,
     };
-    let built_in_plugin_repository_url = options.take("--built-in-plugin-repository-url")?;
+    let plugin_repository_artifacts_url = options.take("--plugin-repository-artifacts-url")?;
     let runtime_module_repository = options.flag("--runtime-module-repository")?;
     options.finish()?;
     if home_files_out.is_none() && !(home_files.is_empty() && templates.is_empty() && home_icons.is_empty() && home_eap_icons.is_empty()) {
         anyhow::bail!("--home-file, --template, --home-icon and --home-eap-icon need --home-files-out");
     }
-    if let Some(urls) = &built_in_plugin_repository_url {
+    if let Some(url) = &plugin_repository_artifacts_url {
         // `customPluginRepositoryOptions` refuses an insecure artifact server.
-        if urls.split(',').any(|url| url.is_empty() || url.starts_with("http:")) {
-            anyhow::bail!("--built-in-plugin-repository-url must be comma-separated URLs that do not start with http: {urls:?}");
+        if url.is_empty() || url.starts_with("http:") || url.ends_with('/') {
+            anyhow::bail!(
+                "--plugin-repository-artifacts-url must be a URL that does not start with http: and does not end with /: {url:?}"
+            );
         }
     }
     if mac_bundle_out.is_some() == mac_bundle_template.is_empty() {
@@ -206,7 +209,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         home_icons,
         home_eap_icons,
         git_revision,
-        built_in_plugin_repository_url,
+        plugin_repository_artifacts_url,
         runtime_module_repository,
     })
 }
@@ -237,6 +240,25 @@ fn read_core_class_path(file: &Path) -> anyhow::Result<Vec<String>> {
     Ok(names)
 }
 
+/// The first 13 characters of a commit hash, as `git rev-parse --short=13` gives them. A value with fewer than 13
+/// characters or with a character that is no lowercase hex digit fails.
+fn short_git_revision(value: &str) -> anyhow::Result<String> {
+    if value.len() < 13 || !value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)) {
+        anyhow::bail!("--git-revision must be a commit hash of at least 13 lowercase hex digits: {value:?}");
+    }
+    Ok(value[..13].to_owned())
+}
+
+/// The value of `-Dintellij.plugins.custom.built.in.repository.url`, as `customPluginRepositoryOptions` of
+/// `VmOptionsGenerator.kt` gives it: the `plugins.xml` of `<productCode>-plugins` (`BuildContext.nonBundledPlugins`) and
+/// of its `auto-uploading` directory (`nonBundledPluginsToBePublished`). A product without
+/// `prepareCustomPluginRepositoryForPublishedPlugins` gets none.
+fn built_in_plugin_repository_url(model: &model::LaunchModel, artifacts_url: Option<&str>) -> Option<String> {
+    let artifacts_url = artifacts_url.filter(|_| model.custom_plugin_repository)?;
+    let directory = format!("{artifacts_url}/{}-plugins", model.product_code);
+    Some(format!("{directory}/plugins.xml,{directory}/auto-uploading/plugins.xml"))
+}
+
 fn render_to_files(options: &Options) -> anyhow::Result<()> {
     let model_text = std::fs::read(&options.model).with_context(|| format!("cannot read {}", options.model.display()))?;
     let mut model = model::parse_launch_model(&model_text).with_context(|| options.model.display().to_string())?;
@@ -245,6 +267,7 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         // without the repository.
         model.launch.jvm_arguments.runtime_module_repository = true;
     }
+    let built_in_plugin_repository_url = built_in_plugin_repository_url(&model, options.plugin_repository_artifacts_url.as_deref());
     let target = render::parse_platform(&options.platform)?;
     let application_info = ApplicationInfo::load(
         &options.application_info,
@@ -278,7 +301,7 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         build_date: &build_date,
         core_class_path: core_class_path.as_deref(),
         git_revision: options.git_revision.as_deref(),
-        built_in_plugin_repository_url: options.built_in_plugin_repository_url.as_deref(),
+        built_in_plugin_repository_url: built_in_plugin_repository_url.as_deref(),
     };
     let files = render::render_launch_files(&product, target, &opened_packages, &idea_properties, &common_vm_options)
         .with_context(|| options.model.display().to_string())?;

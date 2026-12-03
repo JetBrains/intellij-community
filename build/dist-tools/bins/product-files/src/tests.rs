@@ -204,9 +204,10 @@ fn the_tool_writes_the_four_files() {
     );
 }
 
-/// An installer build passes the git revision and the plugin repository of its TeamCity build. `product-info.json` states
-/// the revision as the first custom property, and the vmoptions file states the repository after the product lines. The
-/// distribution of an installer platform composes the runtime module repository, and the launch names it.
+/// An installer build passes the commit hash and the artifacts URL of its TeamCity build. `product-info.json` states the
+/// first 13 characters of the hash as the first custom property. The vmoptions file states the plugin repository of the
+/// product code below the artifacts URL, after the product lines. The distribution of an installer platform composes the
+/// runtime module repository, and the launch names it.
 #[test]
 fn the_tool_writes_the_values_of_an_installer_build() {
     let dir = tempfile::tempdir().unwrap();
@@ -231,8 +232,8 @@ fn the_tool_writes_the_values_of_an_installer_build() {
         format!("--vmoptions-out={}", out("out.vmoptions")),
         format!("--product-info-out={}", out("product-info.json")),
         format!("--core-classpath-jar-names={}", testdata(CORE_CLASS_PATH_FILE).display()),
-        "--git-revision=897abcac7e67d".to_owned(),
-        format!("--built-in-plugin-repository-url={urls}"),
+        "--git-revision=897abcac7e67d9c3f2b0a1e4d5c6b7a8f9e0d1c2".to_owned(),
+        "--plugin-repository-artifacts-url=https://example.com/1:id".to_owned(),
         "--runtime-module-repository".to_owned(),
     ];
     args.extend(IDEA.inputs());
@@ -254,16 +255,30 @@ fn the_tool_writes_the_values_of_an_installer_build() {
         "{info}"
     );
 
+    // A product without `prepareCustomPluginRepositoryForPublishedPlugins` gets no repository line.
+    let mut model: Value = serde_json::from_str(&read_text(testdata("model.json"))).unwrap();
+    model["customPluginRepository"] = Value::Bool(false);
+    let mut without_repository = args.clone();
+    without_repository[0] = format!("--model={}", write("no-repository.json", &model.to_string()));
+    assert_eq!(run_tool(&without_repository).code, 0);
+    assert_eq!(
+        std::fs::read_to_string(out("out.vmoptions")).unwrap(),
+        format!("-Xmx2048m\n-XX:+Common\n{EAP_LINE}\n-Dx=linux\n")
+    );
+
+    let url_error = "ERROR: --plugin-repository-artifacts-url must be a URL that does not start with http: and does not end with /";
+    let revision_error = "ERROR: --git-revision must be a commit hash of at least 13 lowercase hex digits";
     for (option, message) in [
         (
-            "--built-in-plugin-repository-url=http://example.com/plugins.xml",
-            "ERROR: --built-in-plugin-repository-url must be comma-separated URLs that do not start with http: \"http://example.com/plugins.xml\"\n",
+            "--plugin-repository-artifacts-url=http://example.com/1:id",
+            format!("{url_error}: \"http://example.com/1:id\"\n"),
         ),
         (
-            "--built-in-plugin-repository-url=https://example.com/plugins.xml,",
-            "ERROR: --built-in-plugin-repository-url must be comma-separated URLs that do not start with http: \"https://example.com/plugins.xml,\"\n",
+            "--plugin-repository-artifacts-url=https://example.com/1:id/",
+            format!("{url_error}: \"https://example.com/1:id/\"\n"),
         ),
-        ("--git-revision=", "ERROR: --git-revision must not be empty\n"),
+        ("--git-revision=897abcac7e67", format!("{revision_error}: \"897abcac7e67\"\n")),
+        ("--git-revision=897ABCAC7E67D", format!("{revision_error}: \"897ABCAC7E67D\"\n")),
     ] {
         let mut refused = args.clone();
         let index = refused
@@ -272,7 +287,7 @@ fn the_tool_writes_the_values_of_an_installer_build() {
             .unwrap();
         refused[index] = option.to_owned();
         let result = run_tool(&refused);
-        assert_eq!((result.code, result.errors.as_str()), (2, message), "{option}");
+        assert_eq!((result.code, result.errors.as_str()), (2, message.as_str()), "{option}");
     }
 }
 

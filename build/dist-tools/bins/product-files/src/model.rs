@@ -53,6 +53,10 @@ pub(crate) struct LaunchModel {
     /// The template files that the distribution customizers declare, `ProductTemplateFile`.
     #[serde(default)]
     pub template_files: Vec<TemplateFile>,
+    /// `ProductModulesLayout.prepareCustomPluginRepositoryForPublishedPlugins`: an installer build names the plugin
+    /// repository of the build in the vmoptions file.
+    #[serde(default = "default_true")]
+    pub custom_plugin_repository: bool,
 }
 
 fn default_inspect_command_name() -> String {

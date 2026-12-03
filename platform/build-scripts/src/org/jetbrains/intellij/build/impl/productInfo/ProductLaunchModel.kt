@@ -107,6 +107,11 @@ data class ProductLaunchModel(
   @JvmField val windowsBatchLaunchers: Boolean = true,
   /** The template files that the distribution customizers declare for the product, see [DistTemplateFile]. */
   @JvmField val templateFiles: List<ProductTemplateFile> = emptyList(),
+  /**
+   * `ProductModulesLayout.prepareCustomPluginRepositoryForPublishedPlugins`. In an installer build the vmoptions file
+   * names the plugin repository of the build, see `customPluginRepositoryOptions` of `VmOptionsGenerator.kt`.
+   */
+  @JvmField val customPluginRepository: Boolean = true,
 )
 
 /**
@@ -464,6 +469,7 @@ fun computeProductLaunchModel(
     inspectCommandName = properties.inspectCommandName,
     windowsBatchLaunchers = windowsBatchLaunchers,
     templateFiles = templateFiles,
+    customPluginRepository = properties.productLayout.prepareCustomPluginRepositoryForPublishedPlugins,
   )
 }
 

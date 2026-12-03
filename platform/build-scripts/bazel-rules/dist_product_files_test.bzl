@@ -4,10 +4,11 @@ load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load(":dist_product_files.bzl", "dist_product_files")
 
 _BUILD_SETTINGS = "//platform/build-scripts/bazel-rules/ij-ide-build-settings:"
-_PLUGIN_REPOSITORY_URL = "https://example.com/1:id/JB-plugins/plugins.xml,https://example.com/1:id/JB-plugins/auto-uploading/plugins.xml"
+_ARTIFACTS_URL = "https://example.com/1:id"
+_COMMIT_HASH = "897abcac7e67d9c3f2b0a1e4d5c6b7a8f9e0d1c2"
 
 # The arguments that the installer flags decide.
-_INSTALLER_OPTIONS = ["--build-date-seconds", "--git-revision", "--built-in-plugin-repository-url", "--runtime-module-repository"]
+_INSTALLER_OPTIONS = ["--build-date-seconds", "--git-revision", "--plugin-repository-artifacts-url", "--runtime-module-repository"]
 
 def _fixture_file_impl(ctx):
     file = ctx.actions.declare_file(ctx.attr.file_name)
@@ -43,8 +44,8 @@ _installer_arguments_test = analysistest.make(
     attrs = _ATTRS,
     config_settings = {
         str(Label(_BUILD_SETTINGS + "ide_build_date_in_seconds")): "1796270700",
-        str(Label(_BUILD_SETTINGS + "ide_git_revision")): "897abcac7e67d",
-        str(Label(_BUILD_SETTINGS + "ide_built_in_plugin_repository_url")): _PLUGIN_REPOSITORY_URL,
+        str(Label(_BUILD_SETTINGS + "ide_git_revision")): _COMMIT_HASH,
+        str(Label(_BUILD_SETTINGS + "ide_plugin_repository_artifacts_url")): _ARTIFACTS_URL,
     },
 )
 
@@ -79,8 +80,8 @@ def dist_product_files_test_suite(name):
         target_under_test = ":" + files,
         expected = [
             "--build-date-seconds=1796270700",
-            "--git-revision=897abcac7e67d",
-            "--built-in-plugin-repository-url=" + _PLUGIN_REPOSITORY_URL,
+            "--git-revision=" + _COMMIT_HASH,
+            "--plugin-repository-artifacts-url=" + _ARTIFACTS_URL,
         ],
     )
     repository_files = name + "_repository_files"

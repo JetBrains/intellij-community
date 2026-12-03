@@ -57,18 +57,21 @@ string_flag(
     visibility = ["//platform/build-scripts/bazel-rules:__pkg__"],
 )
 
-# The short hash of the source commit, which `product-info.json` of a distribution states as `source.git.revision`.
-# If not set, the file has no such property.
+# The hash of the source commit, such as the 40 hex digits that TeamCity has. `product-info.json` of a distribution states
+# its first 13 characters as `source.git.revision`, as `git rev-parse --short=13` gives them. If not set, the file has no
+# such property.
 string_flag(
     name = "ide_git_revision",
     build_setting_default = "",
     visibility = ["//platform/build-scripts/bazel-rules:__pkg__"],
 )
 
-# The comma-separated URLs of the plugin repository of the build, which the vmoptions file of a distribution states as
-# `-Dintellij.plugins.custom.built.in.repository.url`. If not set, the file has no such line.
+# The artifacts URL of the build, such as `https://<server>/guestAuth/repository/download/<build type>/<build id>:id`.
+# The vmoptions file of a product that prepares the custom plugin repository states
+# `-Dintellij.plugins.custom.built.in.repository.url` with the two `plugins.xml` of `<product code>-plugins` below it. If
+# not set, the file has no such line.
 string_flag(
-    name = "ide_built_in_plugin_repository_url",
+    name = "ide_plugin_repository_artifacts_url",
     build_setting_default = "",
     visibility = ["//platform/build-scripts/bazel-rules:__pkg__"],
 )
