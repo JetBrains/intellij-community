@@ -2041,7 +2041,7 @@ plugins/ui-designer-core intellij.uiDesigner
 plugins/ui-designer/jps-plugin intellij.java.guiForms.jps
 plugins/ui-designer/jps-plugin/tests intellij.java.guiForms.jps.tests
 plugins/webp intellij.webp
-plugins/webp/tests intellij.webp.tests
+plugins/webp/tests intellij.webp.testFramework
 plugins/xpath intellij.xpath intellij.xpath.tests
 plugins/xpath/xslt-rt intellij.xpath.rt
 plugins/xray intellij.xray

@@ -190,7 +190,7 @@
     <orderEntry type="module" module-name="intellij.platform.workspace.storage.entities.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.eel.impl.base" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.webp.tests" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.webp.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.searchEverywhere.backend" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.searchEverywhere" scope="TEST" />
     <orderEntry type="module" module-name="intellij.markdown.plugin" scope="RUNTIME" />

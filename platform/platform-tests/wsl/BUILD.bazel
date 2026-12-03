@@ -201,7 +201,7 @@ jvm_library(
         "//platform/workspace/storage/testEntities:workspace-storage-entities-testFramework",
         "//platform/eel-impl-base",
         "//libraries/junit6-params",
-        "//plugins/webp/tests:tests_test_lib",
+        "//plugins/webp/tests:testFramework",
         "//platform/searchEverywhere/backend",
         "//aether-dependency-resolver/plugin",
         "//java/java-backend:backend",

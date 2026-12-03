@@ -1,11 +1,9 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
-### auto-generated section `build intellij.webp.tests` start
+### auto-generated section `build intellij.webp.testFramework` start
 jvm_library(
-    name = "tests_test_lib",
-    testonly = True,
+    name = "testFramework",
     srcs = glob(
         [
             "src/**/*.kt",
@@ -14,7 +12,7 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    module_name = "intellij.webp.tests",
+    module_name = "intellij.webp.testFramework",
     visibility = ["//visibility:public"],
     deps = [
         # do not sort,
@@ -24,19 +22,12 @@ jvm_library(
         "//platform/build-scripts/downloader",
     ],
 )
-### auto-generated section `build intellij.webp.tests` end
+### auto-generated section `build intellij.webp.testFramework` end
 
-### auto-generated section `iml intellij.webp.tests` start
+### auto-generated section `iml intellij.webp.testFramework` start
 jps_module(
-    name = "intellij.webp.tests",
+    name = "intellij.webp.testFramework",
     resources = False,
-    target = "tests_test_lib",
+    target = "testFramework",
 )
-### auto-generated section `iml intellij.webp.tests` end
-
-### auto-generated section `test intellij.webp.tests` start
-jps_test(
-    name = "tests_test",
-    runtime_deps = [":tests_test_lib"],
-)
-### auto-generated section `test intellij.webp.tests` end
+### auto-generated section `iml intellij.webp.testFramework` end
