@@ -28,6 +28,8 @@ import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.project.Project
 import com.intellij.ui.PopupHandler
 import com.intellij.ui.ScrollPaneFactory
+import com.intellij.ui.ScrollableContentBorder
+import com.intellij.ui.Side
 import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.panels.Wrapper
 import kotlinx.coroutines.CoroutineScope
@@ -152,7 +154,9 @@ object GHPRDetailsComponentFactory {
     val tree = CodeReviewChangeListComponentFactory.createIn(this, changeListVm, progressModel,
                                                              GithubBundle.message("pull.request.does.not.contain.changes"))
 
-    val scrollPane = ScrollPaneFactory.createScrollPane(tree, true)
+    val scrollPane = ScrollPaneFactory.createScrollPane(tree, true).apply {
+      ScrollableContentBorder.setup(scrollPane = this, sides = Side.TOP_AND_BOTTOM)
+    }
 
     DataManager.registerDataProvider(scrollPane) { dataId ->
       when {
