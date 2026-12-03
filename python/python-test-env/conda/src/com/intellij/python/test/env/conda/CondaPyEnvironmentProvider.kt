@@ -211,7 +211,7 @@ class CondaPyEnvironmentProvider : PyEnvironmentProvider<CondaPyEnvironmentSpec>
             "Miniconda $version has no MacOSX-$arch installer. " +
             "Anaconda publishes a macOS build for arm64 only, since py313_25.7.0-2. " +
             "Run the conda env tests on an arm64 Mac, on Linux, or on Windows. " +
-            "PredefinedPyEnvironments in the intellij.python.test.env.common module holds the pinned versions."
+            "PredefinedPyEnvironments in the intellij.python.testFramework.common module holds the pinned versions."
           )
         }
         "Miniconda3-$version-MacOSX-$arch.sh"

@@ -150,7 +150,7 @@ jvm_library(
         "//platform/consoleView/impl",
         "//libraries/jetcheck",
         "//platform/forms_rt:java-guiForms-rt",
-        "//python/python-test-env/common:common_test_lib",
+        "//python/python-test-env/common",
         "//platform/testFramework/junit5/eel",
         "//platform/eel-provider",
         "//python/python-exec-service/execService.python",

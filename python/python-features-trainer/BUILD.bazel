@@ -113,7 +113,7 @@ jvm_library(
         "//python/services/internal-impl:python-community-services-internal-impl",
         "//python/pluginCore:community-plugin",
         "//python/python-test-env/junit5:junit5_test_lib",
-        "//python/python-test-env/common:common_test_lib",
+        "//python/python-test-env/common",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
         "//libraries/junit6-params",

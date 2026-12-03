@@ -72,7 +72,7 @@ jvm_library(
         "//platform/testFramework",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//platform/statistics",
-        "//python/python-test-env/common:common_test_lib",
+        "//python/python-test-env/common",
         "//platform/editor-ui-api:editor-ui",
         "//platform/core-ui",
         "//python/python-requirements/common",

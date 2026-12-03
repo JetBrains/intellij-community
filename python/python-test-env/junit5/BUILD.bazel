@@ -38,7 +38,7 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//platform/util",
         "//libraries/kotlinx/coroutines/core",
-        "//python/python-test-env/common:common_test_lib",
+        "//python/python-test-env/common",
         "//platform/testFramework/junit5",
         "//python/openapi:community",
         "//platform/projectModel-api:projectModel",

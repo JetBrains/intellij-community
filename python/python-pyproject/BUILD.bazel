@@ -159,7 +159,7 @@ jvm_library(
         "//platform/statistics",
         "//libraries/hamcrest",
         "//python/python-test-env/junit5:junit5_test_lib",
-        "//python/python-test-env/common:common_test_lib",
+        "//python/python-test-env/common",
         "//platform/editor-ui-api:editor-ui",
         "//platform/core-ui",
         "//python/python-requirements/common",
