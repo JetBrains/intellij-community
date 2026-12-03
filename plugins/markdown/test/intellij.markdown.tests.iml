@@ -120,7 +120,6 @@
     <orderEntry type="module" module-name="intellij.idea.community.customization" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.productMode" scope="TEST" />
     <orderEntry type="module" module-name="intellij.json.plugin" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.markdown.tests.jcef" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.markdown.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.grazie.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.editor.testFramework" scope="TEST" />

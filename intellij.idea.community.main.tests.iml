@@ -390,6 +390,7 @@
     <orderEntry type="module" module-name="intellij.platform.vcs.impl.shared.tests.log" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.impl.shared.tests.ui" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.impl.tests.util" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.ide.impl.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.ide.impl.wsl.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.json.tests.js" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.images.build.tests.smoke" scope="RUNTIME" />
@@ -410,5 +411,13 @@
     <orderEntry type="module" module-name="intellij.platform.terminal.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.python.test.env.junit5.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.xml.tests.js" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.grazie.markdown.specification.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.markdown.tests.jcef" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.objectSerializer.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.serviceContainer.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.syntax.psi.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.tests.eelLocalApi" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.tests.jcef" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.tests.editorStress" scope="RUNTIME" />
   </component>
 </module>

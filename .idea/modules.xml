@@ -641,6 +641,7 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/grazie/properties/intellij.grazie.properties.iml" filepath="$PROJECT_DIR$/plugins/grazie/properties/intellij.grazie.properties.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/grazie/src/test/testFramework/intellij.grazie.testFramework.iml" filepath="$PROJECT_DIR$/plugins/grazie/src/test/testFramework/intellij.grazie.testFramework.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/grazie/src/test/intellij.grazie.tests.iml" filepath="$PROJECT_DIR$/plugins/grazie/src/test/intellij.grazie.tests.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/grazie/src/test/intellij.grazie.tests.main.iml" filepath="$PROJECT_DIR$/plugins/grazie/src/test/intellij.grazie.tests.main.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/grazie/todo/intellij.grazie.todo.iml" filepath="$PROJECT_DIR$/plugins/grazie/todo/intellij.grazie.todo.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/grazie/vcs/intellij.grazie.vcs.iml" filepath="$PROJECT_DIR$/plugins/grazie/vcs/intellij.grazie.vcs.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/grazie/xml/intellij.grazie.xml.iml" filepath="$PROJECT_DIR$/plugins/grazie/xml/intellij.grazie.xml.iml" />
@@ -2179,6 +2180,7 @@
       <module fileurl="file://$PROJECT_DIR$/platform/util/nanoxml/intellij.platform.util.nanoxml.iml" filepath="$PROJECT_DIR$/platform/util/nanoxml/intellij.platform.util.nanoxml.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/util/nanoxml/intellij.platform.util.nanoxml.tests.iml" filepath="$PROJECT_DIR$/platform/util/nanoxml/intellij.platform.util.nanoxml.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/util/progress/intellij.platform.util.progress.iml" filepath="$PROJECT_DIR$/platform/util/progress/intellij.platform.util.progress.iml" />
+      <module fileurl="file://$PROJECT_DIR$/platform/util/progress/testFramework/intellij.platform.util.progress.testFramework.iml" filepath="$PROJECT_DIR$/platform/util/progress/testFramework/intellij.platform.util.progress.testFramework.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/util/progress/intellij.platform.util.progress.tests.iml" filepath="$PROJECT_DIR$/platform/util/progress/intellij.platform.util.progress.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/util-rt/intellij.platform.util.rt.iml" filepath="$PROJECT_DIR$/platform/util-rt/intellij.platform.util.rt.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/util/rt-java8/intellij.platform.util.rt.java8.iml" filepath="$PROJECT_DIR$/platform/util/rt-java8/intellij.platform.util.rt.java8.iml" />
@@ -2209,6 +2211,7 @@
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-impl/lang/todo/intellij.platform.vcs.impl.lang.todo.iml" filepath="$PROJECT_DIR$/platform/vcs-impl/lang/todo/intellij.platform.vcs.impl.lang.todo.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-impl/lang/todo/frontend/intellij.platform.vcs.impl.lang.todo.frontend.iml" filepath="$PROJECT_DIR$/platform/vcs-impl/lang/todo/frontend/intellij.platform.vcs.impl.lang.todo.frontend.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-impl/shared/intellij.platform.vcs.impl.shared.iml" filepath="$PROJECT_DIR$/platform/vcs-impl/shared/intellij.platform.vcs.impl.shared.iml" />
+      <module fileurl="file://$PROJECT_DIR$/platform/vcs-impl/shared/testFramework/intellij.platform.vcs.impl.shared.testFramework.iml" filepath="$PROJECT_DIR$/platform/vcs-impl/shared/testFramework/intellij.platform.vcs.impl.shared.testFramework.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-impl/shared/intellij.platform.vcs.impl.shared.tests.iml" filepath="$PROJECT_DIR$/platform/vcs-impl/shared/intellij.platform.vcs.impl.shared.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-impl/shared/tests/changes/intellij.platform.vcs.impl.shared.tests.changes.iml" filepath="$PROJECT_DIR$/platform/vcs-impl/shared/tests/changes/intellij.platform.vcs.impl.shared.tests.changes.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-impl/shared/tests/log/intellij.platform.vcs.impl.shared.tests.log.iml" filepath="$PROJECT_DIR$/platform/vcs-impl/shared/tests/log/intellij.platform.vcs.impl.shared.tests.log.iml" />
@@ -2221,6 +2224,7 @@
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-log/graph/intellij.platform.vcs.log.graph.impl.tests.iml" filepath="$PROJECT_DIR$/platform/vcs-log/graph/intellij.platform.vcs.log.graph.impl.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-log/impl/intellij.platform.vcs.log.impl.iml" filepath="$PROJECT_DIR$/platform/vcs-log/impl/intellij.platform.vcs.log.impl.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-log/impl/bookmarks/intellij.platform.vcs.log.impl.bookmarks.iml" filepath="$PROJECT_DIR$/platform/vcs-log/impl/bookmarks/intellij.platform.vcs.log.impl.bookmarks.iml" />
+      <module fileurl="file://$PROJECT_DIR$/platform/vcs-log/impl/testFramework/intellij.platform.vcs.log.impl.testFramework.iml" filepath="$PROJECT_DIR$/platform/vcs-log/impl/testFramework/intellij.platform.vcs.log.impl.testFramework.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-log/impl/intellij.platform.vcs.log.impl.tests.iml" filepath="$PROJECT_DIR$/platform/vcs-log/impl/intellij.platform.vcs.log.impl.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs/plugin/intellij.platform.vcs.plugin.iml" filepath="$PROJECT_DIR$/platform/vcs/plugin/intellij.platform.vcs.plugin.iml" />
       <module fileurl="file://$PROJECT_DIR$/platform/vcs-api/shared/intellij.platform.vcs.shared.iml" filepath="$PROJECT_DIR$/platform/vcs-api/shared/intellij.platform.vcs.shared.iml" />
@@ -2554,6 +2558,7 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/textmate/backend/intellij.textmate.backend.iml" filepath="$PROJECT_DIR$/plugins/textmate/backend/intellij.textmate.backend.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/textmate/common/intellij.textmate.common.iml" filepath="$PROJECT_DIR$/plugins/textmate/common/intellij.textmate.common.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/textmate/core/intellij.textmate.core.iml" filepath="$PROJECT_DIR$/plugins/textmate/core/intellij.textmate.core.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/textmate/core/testFramework/intellij.textmate.core.testFramework.iml" filepath="$PROJECT_DIR$/plugins/textmate/core/testFramework/intellij.textmate.core.testFramework.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/textmate/core/tests/intellij.textmate.core.tests.iml" filepath="$PROJECT_DIR$/plugins/textmate/core/tests/intellij.textmate.core.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/textmate/joni/intellij.textmate.joni.iml" filepath="$PROJECT_DIR$/plugins/textmate/joni/intellij.textmate.joni.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/textmate/joni/intellij.textmate.joni.tests.iml" filepath="$PROJECT_DIR$/plugins/textmate/joni/intellij.textmate.joni.tests.iml" />

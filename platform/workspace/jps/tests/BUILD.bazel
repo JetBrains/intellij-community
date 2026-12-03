@@ -49,7 +49,6 @@ jvm_library(
         "//platform/testFramework",
         "//libraries/fastutil",
         "//platform/lang-impl:lang-tests_test_lib",
-        "//platform/workspace/storage/tests:tests_test_lib",
         "//libraries/assertj-core",
         "//platform/core-ui",
         "//platform/core-impl",

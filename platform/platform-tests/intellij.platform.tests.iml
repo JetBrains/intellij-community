@@ -81,7 +81,6 @@
     <orderEntry type="module" module-name="intellij.libraries.snakeyaml" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.jna" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.miglayout.swing" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.objectSerializer.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.diff.impl" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.serviceContainer" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.statistics" scope="TEST" />
@@ -134,7 +133,6 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinTestAssertionsCoreJvm" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.ijent" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.ide.ui.inspector" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.util.progress.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.jsvg" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.hash4j" scope="TEST" />
     <orderEntry type="module" module-name="intellij.java.impl" scope="TEST" />
@@ -172,7 +170,6 @@
     <orderEntry type="library" scope="TEST" name="jetbrains.fus.reporting.api.jvm" level="project" />
     <orderEntry type="module" module-name="intellij.platform.ide.impl.wsl" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.ide.progress" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.syntax.psi.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.xml.psi" scope="TEST" />
     <orderEntry type="module" module-name="intellij.xml.parser" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.runtime.product" scope="TEST" />
@@ -186,7 +183,6 @@
     <orderEntry type="module" module-name="intellij.libraries.jediterm.core" scope="TEST" />
     <orderEntry type="library" scope="TEST" name="jetbrains.kotlinx.lincheck.jvm" level="project" />
     <orderEntry type="module" module-name="intellij.platform.vcs.impl.tests" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.serviceContainer.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.workspace.storage.entities.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.eel.impl.base" scope="TEST" />
     <orderEntry type="module" module-name="intellij.libraries.junit6.params" scope="TEST" />
@@ -210,13 +206,9 @@
     <orderEntry type="module" module-name="intellij.platform.bazel.runfiles" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.monolith.main" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.idea.community.customization" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.eel.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.util.concurrency.tests" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.tests.eelLocalApi" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.tests.editorStress" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.editor.testFramework" exported="" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.scratch.plugin" scope="TEST" />
-    <orderEntry type="module" module-name="intellij.platform.tests.jcef" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.serviceContainer.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.ide.impl.wsl.testFramework" scope="TEST" />
@@ -225,5 +217,7 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinx.coroutines.test" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.settings.v2" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.settings.v2.shared" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.util.progress.testFramework" scope="TEST" />
   </component>
+  <component name="TestModuleProperties" production-module="intellij.platform.ide.impl" />
 </module>

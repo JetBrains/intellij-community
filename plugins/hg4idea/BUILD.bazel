@@ -135,6 +135,7 @@ jvm_library(
         "//platform/lang-core",
         "//plugins/hg4idea:vcs-hg",
         "//platform/vcs-log/impl:vcs-log-impl-tests_test_lib",
+        "//platform/vcs-log/impl/testFramework",
         "//libraries/junit4",
     ],
 )

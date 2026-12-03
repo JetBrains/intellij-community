@@ -176,7 +176,6 @@ jvm_library(
         "//platform/analysis-api:analysis",
         "//platform/code-style-api:codeStyle",
         "//platform/testFramework/junit5/eel",
-        "//platform/testFramework/junit5/eel:testFramework-junit5-eel-tests_test_lib",
         "//platform/editor-ui-api:editor-ui",
         "//libraries/junit6-params",
         "//platform/execution-impl",

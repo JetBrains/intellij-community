@@ -1,0 +1,40 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.textmate.core.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+            "srcMultiplatform/**/*.kt",
+            "srcMultiplatform/**/*.java",
+            "srcMultiplatform/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.textmate.core.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//libraries/kotlin/test:libraries-kotlinTest",
+        "//libraries/junit6",
+        "//plugins/textmate/core",
+        "//platform/util/xmlDom",
+        "//platform/util",
+        "@lib//:kotlin-test-junit5",
+    ],
+)
+### auto-generated section `build intellij.textmate.core.testFramework` end
+
+### auto-generated section `iml intellij.textmate.core.testFramework` start
+jps_module(
+    name = "intellij.textmate.core.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.textmate.core.testFramework` end

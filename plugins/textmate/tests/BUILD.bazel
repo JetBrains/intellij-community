@@ -62,10 +62,10 @@ jvm_library(
         "//platform/structure-view-impl/plugin",
         "//plugins/textmate/plugin",
         "//plugins/textmate/backend",
-        "//plugins/textmate/core/tests:tests_test_lib",
         "@lib//:kotlin-test-junit5",
         "//libraries/junit4",
         "//platform/core-impl",
+        "//plugins/textmate/core/testFramework",
     ],
 )
 ### auto-generated section `build intellij.textmate.tests` end

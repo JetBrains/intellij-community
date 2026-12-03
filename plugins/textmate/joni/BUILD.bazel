@@ -71,6 +71,7 @@ jvm_library(
         "//plugins/textmate/core/tests:tests_test_lib",
         "//libraries/junit6",
         "//plugins/textmate/joni",
+        "//plugins/textmate/core/testFramework",
     ],
 )
 ### auto-generated section `build intellij.textmate.joni.tests` end

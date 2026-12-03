@@ -94,6 +94,7 @@ jvm_library(
         "//platform/util/multiplatform",
         "//platform/testFramework",
         "//libraries/junit6-params",
+        "//platform/util/progress/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.util.progress.tests` end

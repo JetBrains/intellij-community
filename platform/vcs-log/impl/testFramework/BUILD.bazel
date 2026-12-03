@@ -1,0 +1,43 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.vcs.log.impl.testFramework` start
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.vcs.log.impl.testFramework",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/core-api:core",
+        "//platform/analysis-api:analysis",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/ide-core",
+        "//platform/projectModel-api:projectModel",
+        "//platform/vcs-api:vcs",
+        "//platform/vcs-impl/shared",
+        "//platform/vcs-log/api:vcs-log",
+        "//platform/vcs-log/graph-api:vcs-log-graph",
+        "//platform/vcs-log/impl",
+        "//platform/testFramework",
+        "//platform/util",
+        "//libraries/junit4",
+    ],
+)
+### auto-generated section `build intellij.platform.vcs.log.impl.testFramework` end
+
+### auto-generated section `iml intellij.platform.vcs.log.impl.testFramework` start
+jps_module(
+    name = "intellij.platform.vcs.log.impl.testFramework",
+    resources = False,
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.platform.vcs.log.impl.testFramework` end

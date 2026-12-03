@@ -22,5 +22,6 @@
     <orderEntry type="module" module-name="intellij.vcs.gitlab.yaml.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.vcs.hg.tests" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.vcs.svn.tests" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.impl.shared.tests" scope="RUNTIME" />
   </component>
 </module>

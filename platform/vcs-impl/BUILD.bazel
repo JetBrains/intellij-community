@@ -151,6 +151,7 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
+        "//libraries/mockito",
         "//platform/vcs/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
@@ -197,13 +198,13 @@ jvm_library(
         "//platform/vcs-impl/shared",
         "//platform/kernel/rpc.backend",
         "//platform/execution",
-        "//platform/vcs-impl/shared:vcs-impl-shared-tests_test_lib",
         "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/kotlinx/serialization/core",
         "//platform/vcs-tests:vcs-testFramework",
         "//platform/diff-impl/tests/testFramework",
         "//libraries/kotlinx/serialization/json",
+        "//platform/vcs-impl/shared/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.impl.tests` end

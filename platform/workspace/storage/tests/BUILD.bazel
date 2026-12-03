@@ -57,6 +57,9 @@ jvm_library(
         "//libraries/junit4",
         "//libraries/junit6",
         "//platform/workspace/storage/tests/testFramework",
+        "//platform/backend/workspace",
+        "//platform/workspace/jps/tests/testFramework",
+        "//platform/workspace/jps",
         "//libraries/junit6-params",
     ],
 )

@@ -1221,6 +1221,7 @@ platform/util/jdom intellij.platform.util.jdom
 platform/util/multiplatform intellij.platform.util.multiplatform
 platform/util/nanoxml intellij.platform.util.nanoxml intellij.platform.util.nanoxml.tests
 platform/util/progress intellij.platform.util.progress intellij.platform.util.progress.tests
+platform/util/progress/testFramework intellij.platform.util.progress.testFramework
 platform/util/rt-java8 intellij.platform.util.rt.java8
 platform/util/storages intellij.platform.util.io.storages
 platform/util/text-matching intellij.platform.util.text.matching intellij.platform.util.text.matching.tests
@@ -1241,6 +1242,7 @@ platform/vcs-impl/lang/actions intellij.platform.vcs.impl.lang.actions
 platform/vcs-impl/lang/todo intellij.platform.vcs.impl.lang.todo
 platform/vcs-impl/lang/todo/frontend intellij.platform.vcs.impl.lang.todo.frontend
 platform/vcs-impl/shared intellij.platform.vcs.impl.shared intellij.platform.vcs.impl.shared.tests
+platform/vcs-impl/shared/testFramework intellij.platform.vcs.impl.shared.testFramework
 platform/vcs-impl/shared/tests/changes intellij.platform.vcs.impl.shared.tests.changes
 platform/vcs-impl/shared/tests/log intellij.platform.vcs.impl.shared.tests.log
 platform/vcs-impl/shared/tests/ui intellij.platform.vcs.impl.shared.tests.ui
@@ -1250,6 +1252,7 @@ platform/vcs-log/graph intellij.platform.vcs.log.graph.impl intellij.platform.vc
 platform/vcs-log/graph-api intellij.platform.vcs.log.graph
 platform/vcs-log/impl intellij.platform.vcs.log.impl intellij.platform.vcs.log.impl.tests
 platform/vcs-log/impl/bookmarks intellij.platform.vcs.log.impl.bookmarks
+platform/vcs-log/impl/testFramework intellij.platform.vcs.log.impl.testFramework
 platform/vcs-tests intellij.platform.vcs.testFramework intellij.platform.vcs.tests intellij.platform.vcs.tests.main
 platform/vcs/plugin intellij.platform.vcs.plugin
 platform/versionDownloadManager intellij.platform.versionDownloadManager intellij.platform.versionDownloadManager.tests
@@ -1502,7 +1505,7 @@ plugins/grazie/markdown/specification intellij.grazie.markdown.specification
 plugins/grazie/markdown/specification/test intellij.grazie.markdown.specification.tests
 plugins/grazie/properties intellij.grazie.properties
 plugins/grazie/src intellij.grazie.core
-plugins/grazie/src/test intellij.grazie.tests
+plugins/grazie/src/test intellij.grazie.tests intellij.grazie.tests.main
 plugins/grazie/src/test/testFramework intellij.grazie.testFramework
 plugins/grazie/todo intellij.grazie.todo
 plugins/grazie/vcs intellij.grazie.vcs
@@ -2008,6 +2011,7 @@ plugins/textmate intellij.textmate
 plugins/textmate/backend intellij.textmate.backend
 plugins/textmate/common intellij.textmate.common
 plugins/textmate/core intellij.textmate.core
+plugins/textmate/core/testFramework intellij.textmate.core.testFramework
 plugins/textmate/core/tests intellij.textmate.core.tests
 plugins/textmate/joni intellij.textmate.joni intellij.textmate.joni.tests
 plugins/textmate/plugin intellij.textmate.plugin

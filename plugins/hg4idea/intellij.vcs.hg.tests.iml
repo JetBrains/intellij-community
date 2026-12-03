@@ -32,6 +32,7 @@
     <orderEntry type="module" module-name="intellij.platform.lang.core" scope="TEST" />
     <orderEntry type="module" module-name="intellij.vcs.hg" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.vcs.log.impl.tests" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.log.impl.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.vcs.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.xml.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.monolith.main" scope="RUNTIME" />

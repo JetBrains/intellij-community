@@ -324,8 +324,6 @@ jvm_library(
         "//java/java-backend:backend",
         "//platform/forms_rt:java-guiForms-rt",
         "//platform/project-frame",
-        "//platform/platform-impl:ide-impl-tests_test_lib",
-        "//platform/testFramework/junit5/eel:testFramework-junit5-eel-tests_test_lib",
         "//platform/testRunner",
         "//platform/testRunner/plugin",
         "//libraries/junit6",

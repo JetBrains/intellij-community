@@ -188,6 +188,7 @@ jvm_library(
         "//plugins/gitlab/gitlab-yaml:vcs-gitlab-yaml-tests_test_lib",
         "//plugins/hg4idea:vcs-hg-tests_test_lib",
         "//plugins/svn4idea:vcs-svn-tests_test_lib",
+        "//platform/vcs-impl/shared:vcs-impl-shared-tests_test_lib",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.tests.main` end

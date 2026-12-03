@@ -109,7 +109,6 @@ jvm_library(
         "//platform/testFramework/junit5/codeInsight",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//libraries/jetcheck",
-        "//plugins/grazie/markdown/specification/test:grazie-markdown-specification-tests_test_lib",
         "//platform/ide-core",
         "//libraries/fastutil",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
@@ -131,3 +130,33 @@ jps_module(
     target = "grazie-tests_test_lib",
 )
 ### auto-generated section `iml intellij.grazie.tests` end
+
+### auto-generated section `build intellij.grazie.tests.main` start
+jvm_library(
+    name = "grazie-tests-main_test_lib",
+    testonly = True,
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.grazie.tests.main",
+    resource_strip_prefix = "main/testResources",
+    resources = glob(
+        ["main/testResources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/bootstrap/coroutine",
+        "//plugins/grazie/src/test:grazie-tests_test_lib",
+        "//plugins/grazie/markdown/specification/test:grazie-markdown-specification-tests_test_lib",
+    ],
+)
+### auto-generated section `build intellij.grazie.tests.main` end
+
+### auto-generated section `iml intellij.grazie.tests.main` start
+jps_module(
+    name = "intellij.grazie.tests.main",
+    target = "grazie-tests-main_test_lib",
+)
+### auto-generated section `iml intellij.grazie.tests.main` end

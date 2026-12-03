@@ -236,7 +236,7 @@ jvm_library(
         "//plugins/git4idea/rpc.backend",
         "//plugins/git4idea/testFramework",
         "//platform/statistics",
-        "//platform/vcs-log/impl:vcs-log-impl-tests_test_lib",
+        "//platform/vcs-log/impl/testFramework",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//libraries/mockk",
