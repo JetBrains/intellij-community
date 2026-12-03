@@ -16,6 +16,7 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.common.FakeLspIntegration
 import com.intellij.platform.lsp.common.FakeLspServerSession
 import com.intellij.platform.lsp.common.UnansweredRequest
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
@@ -118,13 +119,7 @@ internal class LspInlayHintTest {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
       val sourceText = "hello world"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-
-      serverSession.expectRequest(
-        serverSession.INLAY_HINT,
-        { it.textDocument.uri == serverSession.fileUri(virtualFile) },
-      ) {
+      val (_, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) {
         listOf(InlayHint(Position(0, 5), Either.forLeft(": String")))
       }
 
@@ -141,13 +136,7 @@ internal class LspInlayHintTest {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
       val sourceText = "foo bar baz"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-
-      serverSession.expectRequest(
-        serverSession.INLAY_HINT,
-        { it.textDocument.uri == serverSession.fileUri(virtualFile) },
-      ) {
+      val (_, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) {
         listOf(
           InlayHint(Position(0, 3), Either.forLeft(": Int")),
           InlayHint(Position(0, 7), Either.forLeft(": String")),
@@ -167,13 +156,7 @@ internal class LspInlayHintTest {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
       val sourceText = "hello world"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-
-      serverSession.expectRequest(
-        serverSession.INLAY_HINT,
-        { it.textDocument.uri == serverSession.fileUri(virtualFile) },
-      ) { emptyList() }
+      val (_, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) { emptyList() }
 
       launch(start = CoroutineStart.UNDISPATCHED) {
         checkInlaysRetrying(sourceText, "hello world")
@@ -188,13 +171,7 @@ internal class LspInlayHintTest {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
       val sourceText = "hello world"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-
-      serverSession.expectRequest(
-        serverSession.INLAY_HINT,
-        { it.textDocument.uri == serverSession.fileUri(virtualFile) },
-      ) {
+      val (_, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) {
         listOf(InlayHint(Position(0, 5), Either.forRight(mutableListOf(
           InlayHintLabelPart("hello"),
           InlayHintLabelPart("world"),
@@ -214,13 +191,10 @@ internal class LspInlayHintTest {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
       val sourceText = "hello world"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
-
-      serverSession.expectRequest(serverSession.INLAY_HINT, { it.textDocument.uri == fileUri }) {
+      val (virtualFile, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) {
         listOf(InlayHint(Position(0, 5), Either.forLeft(": A")))
       }
+      val fileUri = serverSession.fileUri(virtualFile)
       checkInlaysRetrying(sourceText, "hello/*<# : A #>*/ world")
 
       // The server now returns no hints; the existing inlay must be disposed (the diff's "dispose leftovers" path).
@@ -241,16 +215,13 @@ internal class LspInlayHintTest {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
       val sourceText = "hello world"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
-
-      serverSession.expectRequest(serverSession.INLAY_HINT, { it.textDocument.uri == fileUri }) {
+      val (virtualFile, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) {
         listOf(
           InlayHint(Position(0, 5), Either.forLeft(": A")),
           InlayHint(Position(0, 5), Either.forLeft(": B")),
         )
       }
+      val fileUri = serverSession.fileUri(virtualFile)
       waitUntilAssertSucceeds(message = "Both same-offset inlays should be present") {
         codeInsightFixture.doHighlighting()
         assertEquals(listOf(": A", ": B"), managedInlaysAt(5).map { it.renderer.toString() }.sorted())
@@ -285,16 +256,13 @@ internal class LspInlayHintTest {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
       val sourceText = "foo bar baz"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
-
-      serverSession.expectRequest(serverSession.INLAY_HINT, { it.textDocument.uri == fileUri }) {
+      val (virtualFile, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) {
         listOf(
           InlayHint(Position(0, 3), Either.forLeft(": Int")),
           InlayHint(Position(0, 7), Either.forLeft(": String")),
         )
       }
+      val fileUri = serverSession.fileUri(virtualFile)
       checkInlaysRetrying(sourceText, "foo/*<# : Int #>*/ bar/*<# : String #>*/ baz")
 
       val intInlayBefore = managedInlayAt(3)
@@ -363,13 +331,10 @@ internal class LspInlayHintTest {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
       val sourceText = "hello world"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
-
-      serverSession.expectRequest(serverSession.INLAY_HINT, { it.textDocument.uri == fileUri }) {
+      val (virtualFile, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) {
         listOf(InlayHint(Position(0, 5), Either.forLeft(": A")))
       }
+      val fileUri = serverSession.fileUri(virtualFile)
       checkInlaysRetrying(sourceText, "hello/*<# : A #>*/ world")
 
       // The server signals its hints changed even though the document didn't — expect a fresh request, no edit.
@@ -388,13 +353,7 @@ internal class LspInlayHintTest {
 
       val settings = InlayHintsSettings.instance()
       val sourceText = "hello world"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-
-      serverSession.expectRequest(
-        serverSession.INLAY_HINT,
-        { it.textDocument.uri == serverSession.fileUri(virtualFile) },
-      ) {
+      val (_, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) {
         listOf(InlayHint(Position(0, 5), Either.forLeft(": String")))
       }
 
@@ -431,16 +390,10 @@ internal class LspInlayHintTest {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
       val sourceText = "hello world"
-      val virtualFile = codeInsightFixture.configureByText("test.txt", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-
-      serverSession.expectRequest(
-        serverSession.INLAY_HINT,
-        { it.textDocument.uri == serverSession.fileUri(virtualFile) },
-      ) {
+      val (_, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) { file ->
         listOf(InlayHint(Position(0, 5), Either.forRight(mutableListOf(
           InlayHintLabelPart("clickable").apply {
-            location = Location(serverSession.fileUri(virtualFile), Range(Position(0, 6), Position(0, 6)))
+            location = Location(fileUri(file), Range(Position(0, 6), Position(0, 6)))
           },
         ))).apply { setTooltip("Existing tooltip") })
       }
@@ -597,14 +550,9 @@ internal class LspInlayHintTest {
     @Test
     fun `existing location navigates while tooltip resolve is pending`(): Unit = timeoutRunBlocking {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
-      val virtualFile = withContext(Dispatchers.EDT) {
-        codeInsightFixture.configureByText("locationWhileTooltipResolves.txt", "hello world").virtualFile
-      }
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
-      serverSession.expectRequest(serverSession.INLAY_HINT, { it.textDocument.uri == fileUri }) {
+      val (_, serverSession) = openFileWithInlayHints(fakeLspIntegration, "hello world", "locationWhileTooltipResolves.txt") { file ->
         listOf(inlayHint("target").apply {
-          label.right.single().location = Location(fileUri, Range(Position(0, 6), Position(0, 6)))
+          label.right.single().location = Location(fileUri(file), Range(Position(0, 6), Position(0, 6)))
         })
       }
       checkInlaysRetrying("hello world", "hello/*<# [target] #>*/ world")
@@ -1111,17 +1059,7 @@ internal class LspInlayHintTest {
 
     private suspend fun inlayHintSession(hint: InlayHint = inlayHint("target"), fileName: String = "test.txt"): FakeLspServerSession {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
-      val virtualFile = withContext(Dispatchers.EDT) {
-        codeInsightFixture.configureByText(fileName, "hello world").virtualFile
-      }
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      serverSession.expectRequest(
-        serverSession.INLAY_HINT,
-        { it.textDocument.uri == serverSession.fileUri(virtualFile) },
-      ) {
-        listOf(hint)
-      }
-      return serverSession
+      return openFileWithInlayHints(fakeLspIntegration, "hello world", fileName) { listOf(hint) }.second
     }
 
     private suspend fun applyChange(serverSession: FakeLspServerSession, change: HintChange) {
@@ -1143,16 +1081,7 @@ internal class LspInlayHintTest {
     @Test
     fun `dynamic registration enables resolve for an existing hint`(): Unit = timeoutRunBlocking {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
-      val virtualFile = withContext(Dispatchers.EDT) {
-        codeInsightFixture.configureByText("test.txt", "hello world").virtualFile
-      }
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      serverSession.expectRequest(
-        serverSession.INLAY_HINT,
-        { it.textDocument.uri == serverSession.fileUri(virtualFile) },
-      ) {
-        listOf(inlayHint("target"))
-      }
+      val (_, serverSession) = openFileWithInlayHints(fakeLspIntegration, "hello world") { listOf(inlayHint("target")) }
       serverSession.sendRequest(serverSession.REGISTER_CAPABILITY) {
         RegistrationParams(listOf(Registration("inlay-hint-resolve", "textDocument/inlayHint", InlayHintRegistrationOptions().apply {
           resolveProvider = false
@@ -1193,6 +1122,30 @@ internal class LspInlayHintTest {
         resolve.cancel()
       }
     }
+  }
+
+  /**
+   * Creates [fileName] with [sourceText], expects the first `textDocument/inlayHint` request for it, then opens it.
+   * The client may request the hints of the open files as soon as it starts, so the expectation is set up before the file opens.
+   * The handler answers with [hints], so [hints] can use the URIs of the session and gets the file.
+   * Returns once the server got `didOpen` for the file.
+   */
+  private suspend fun openFileWithInlayHints(
+    fakeLspIntegration: FakeLspIntegration,
+    sourceText: String,
+    fileName: String = "test.txt",
+    hints: FakeLspServerSession.(VirtualFile) -> List<InlayHint>,
+  ): Pair<VirtualFile, FakeLspServerSession> {
+    val serverSession = fakeLspIntegration.unstartedServerSession()
+    val virtualFile = codeInsightFixture.addFileToProject(fileName, sourceText).virtualFile
+    serverSession.expectRequest(serverSession.INLAY_HINT, { it.textDocument.uri == serverSession.fileUri(virtualFile) }) {
+      serverSession.hints(virtualFile)
+    }
+    withContext(Dispatchers.EDT) {
+      codeInsightFixture.configureFromExistingVirtualFile(virtualFile)
+    }
+    fakeLspIntegration.serverSession(virtualFile)
+    return virtualFile to serverSession
   }
 
   private fun inlayHint(vararg labelParts: String, data: Any? = null): InlayHint =
