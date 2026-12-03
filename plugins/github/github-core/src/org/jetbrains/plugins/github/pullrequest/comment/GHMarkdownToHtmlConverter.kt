@@ -2,7 +2,7 @@
 package org.jetbrains.plugins.github.pullrequest.comment
 
 import com.intellij.collaboration.ui.codereview.comment.CodeReviewHtmlSanitizer
-import com.intellij.collaboration.ui.codereview.issues.processIssueIdsMarkdown
+import com.intellij.collaboration.ui.codereview.issues.processIssueIdsInHtmlText
 import com.intellij.markdown.utils.CodeFenceSyntaxHighlighterGeneratingProvider
 import com.intellij.markdown.utils.MarkdownToHtmlConverter
 import com.intellij.markdown.utils.lang.CodeBlockHtmlSyntaxHighlighter
@@ -52,12 +52,12 @@ class GHMarkdownToHtmlConverter(private val project: Project?) {
     convertMarkdown(markdownText, server, linkIssueIds = true)
 
   private fun convertMarkdown(markdownText: @NlsSafe String, server: GithubServerPath?, linkIssueIds: Boolean): @NlsSafe String {
-    val markdown = if (linkIssueIds && project != null) processIssueIdsMarkdown(project, markdownText) else markdownText
-    val text = markdown.replace("\r", "")
+    val text = markdownText.replace("\r", "")
     val flavourDescriptor = GithubFlavourDescriptor(CodeBlockHtmlSyntaxHighlighter(project))
 
     val html = MarkdownToHtmlConverter(flavourDescriptor).convertMarkdownToHtml(text, server?.toUrl())
-    return CodeReviewHtmlSanitizer.sanitize(html, CUSTOM_LINK_SCHEMES)
+    val htmlWithIssueLinks = if (linkIssueIds && project != null) processIssueIdsInHtmlText(project, html) else html
+    return CodeReviewHtmlSanitizer.sanitize(htmlWithIssueLinks, CUSTOM_LINK_SCHEMES)
   }
 
   fun convertMarkdownWithSuggestedChange(

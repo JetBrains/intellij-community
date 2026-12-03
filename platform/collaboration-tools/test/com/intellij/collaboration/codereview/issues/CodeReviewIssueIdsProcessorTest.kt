@@ -1,6 +1,7 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.codereview.issues
 
+import com.intellij.collaboration.ui.codereview.issues.processIssueIdsInHtmlText
 import com.intellij.collaboration.ui.codereview.issues.processIssueIdsMarkdown
 import com.intellij.openapi.vcs.IssueNavigationConfiguration
 import com.intellij.openapi.vcs.IssueNavigationLink
@@ -52,6 +53,34 @@ internal class CodeReviewIssueIdsProcessorTest : HeavyPlatformTestCase() {
 
 
     markdown shouldBeConvertedTo markdown
+  }
+
+  fun `test html text issue substitute`() {
+    val html = "<body><p>Check IDEA-1234 and IDEA-5678.</p></body>"
+
+    assertEquals(
+      "<body><p>Check <a href=\"https://youtrack.jetbrains.com/issue/IDEA-1234\">IDEA-1234</a> and " +
+      "<a href=\"https://youtrack.jetbrains.com/issue/IDEA-5678\">IDEA-5678</a>.</p></body>",
+      processIssueIdsInHtmlText(project, html))
+  }
+
+  fun `test html link with issue inside should stay same`() {
+    val html = "<body><p><a href=\"https://youtrack.jetbrains.com/issue/IDEA-1234\">IDEA-1234</a> fixed</p></body>"
+
+    assertEquals(html, processIssueIdsInHtmlText(project, html))
+  }
+
+  fun `test html code with issue inside should stay same`() {
+    val html = "<body><p><code>IDEA-1234</code></p><pre><code>IDEA-5678\n</code></pre></body>"
+
+    assertEquals(html, processIssueIdsInHtmlText(project, html))
+  }
+
+  fun `test html text issue is escaped`() {
+    val html = "<p>&lt;IDEA-1234&gt;</p>"
+
+    assertEquals("<p>&lt;<a href=\"https://youtrack.jetbrains.com/issue/IDEA-1234\">IDEA-1234</a>&gt;</p>",
+                 processIssueIdsInHtmlText(project, html))
   }
 
   private infix fun String.shouldBeConvertedTo(expected: String) {

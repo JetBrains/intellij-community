@@ -1,8 +1,8 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.ui
 
 import com.intellij.collaboration.ui.codereview.comment.CodeReviewHtmlSanitizer
-import com.intellij.collaboration.ui.codereview.issues.processIssueIdsMarkdown
+import com.intellij.collaboration.ui.codereview.issues.processIssueIdsInHtmlText
 import com.intellij.collaboration.util.resolveRelative
 import com.intellij.markdown.utils.CodeFenceSyntaxHighlighterGeneratingProvider
 import com.intellij.markdown.utils.MarkdownToHtmlConverter
@@ -89,12 +89,12 @@ class GitLabMarkdownToHtmlConverter(
   fun convertToHtml(markdownSource: @NonNls String): String {
     if (markdownSource.isBlank()) return markdownSource
     // TODO: fix bug with CRLF line endings from markdown library
-    val text = processIssueIdsMarkdown(project, markdownSource).replace("\r", "")
+    val text = markdownSource.replace("\r", "")
     val flavourDescriptor = GitLabFlavourDescriptor(repositoryRoot, projectPath, CodeBlockHtmlSyntaxHighlighter(project),
                                                     projectWebUrlBase, projectApiUri)
 
     val html = MarkdownToHtmlConverter(flavourDescriptor).convertMarkdownToHtml(text, serverPath.uri.ensureEndsWithSlash())
-    return CodeReviewHtmlSanitizer.sanitize(html, CUSTOM_LINK_SCHEMES)
+    return CodeReviewHtmlSanitizer.sanitize(processIssueIdsInHtmlText(project, html), CUSTOM_LINK_SCHEMES)
   }
 
   private fun String.ensureEndsWithSlash(): String = if (endsWith("/")) this else "$this/"

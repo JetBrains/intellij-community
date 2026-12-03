@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.github.pullrequest.comment
 
+import com.intellij.openapi.vcs.IssueNavigationConfiguration
+import com.intellij.openapi.vcs.IssueNavigationLink
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import org.jetbrains.plugins.github.api.GithubServerPath
@@ -208,6 +210,23 @@ class GHMarkdownToHtmlConverterTest {
     val expected =
       """<body><p>Here is <a href="@url">@link</a> which is not a mention</p></body>"""
     assertEquals(expected, convertMarkdown)
+  }
+
+  @Test
+  fun testConvertToHtmlWithIssueIdInLinkText() {
+    val configuration = IssueNavigationConfiguration.getInstance(project)
+    val oldLinks = configuration.links
+    configuration.links = listOf(IssueNavigationLink("[A-Z]+\\-\\d+", "https://youtrack.jetbrains.com/issue/\$0"))
+    try {
+      val html = """Run "[IJPL-1](https://youtrack.jetbrains.com/issue/IJPL-1) fix" for IJPL-2 and `IJPL-3`""".convertToHtml(project)
+      assertEquals(
+        "<body><p>Run \"<a href=\"https://youtrack.jetbrains.com/issue/IJPL-1\">IJPL-1</a> fix\" for " +
+        "<a href=\"https://youtrack.jetbrains.com/issue/IJPL-2\">IJPL-2</a> and <code>IJPL-3</code></p></body>",
+        html)
+    }
+    finally {
+      configuration.links = oldLinks
+    }
   }
 
   @Test
