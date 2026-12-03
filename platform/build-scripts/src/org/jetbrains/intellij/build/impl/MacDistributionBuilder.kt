@@ -106,27 +106,9 @@ class MacDistributionBuilder(
     }
     copyDeclaredOsSpecificFiles(targetPath, arch, context.distributionState().platformLayout, context)
 
-    val ideaPropertiesContent = if (context.isLanguageServer) {
-      ideaProperties!!
-    }
-    else {
-      val platformProperties = mutableListOf(
-        "\n#---------------------------------------------------------------------",
-        "# macOS-specific system properties",
-        "#---------------------------------------------------------------------",
-        "com.apple.mrj.application.live-resize=false",
-        "apple.awt.fileDialogForDirectories=true",
-        "apple.awt.graphics.UseQuartz=true",
-        "apple.awt.fullscreencapturealldisplays=false"
-      )
-      for ([k, v] in customizer.getCustomIdeaProperties(context.applicationInfo)) {
-        platformProperties.add("$k=$v")
-      }
-      (ideaProperties!!.lineSequence() + platformProperties).joinToString(separator = "\n")
-    }
     Files.writeString(
       macBinDir.resolve(PROPERTIES_FILE_NAME),
-      ideaPropertiesContent
+      osIdeaProperties(OsFamily.MACOS, ideaProperties!!, context.isLanguageServer, customizer.getCustomIdeaProperties(context.applicationInfo)),
     )
 
     if (context.isLanguageServer) {

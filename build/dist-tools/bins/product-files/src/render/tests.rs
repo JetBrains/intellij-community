@@ -7,7 +7,7 @@ use testkit::{read_text, testdata};
 
 use super::*;
 use crate::model::{JvmArguments, JvmArgumentsRef, LaunchModel, VmOptions, parse_launch_model};
-use crate::tests::{EAP_BLOCK, EAP_LINE, Fixture, IDEA, SERVER, strings, test_model};
+use crate::tests::{EAP_BLOCK, EAP_LINE, Fixture, IDEA, SERVER, mac_idea_properties, strings, test_model};
 
 const HOST_PLATFORMS: [&str; 6] = [
     "darwin_aarch64",
@@ -218,7 +218,8 @@ fn full_model_renders_the_other_three_files() {
     let windows = SERVER.render(&model, "windows_x64", "", "a=@@settings_dir@@\n").unwrap();
     assert_eq!(windows.build_txt, "IIS-263.1234");
     assert_eq!(windows.vm_options, "-Xmx4g\r\n-Dwindows=\"1\"\r\n-Djava.awt.headless=true\r\n");
-    assert_eq!(windows.idea_properties, "a=IntelliJServer\n\nx=IntelliJServer/x\n");
+    // Windows converts the line separators to CRLF.
+    assert_eq!(windows.idea_properties, "a=IntelliJServer\r\n\r\nx=IntelliJServer/x\r\n");
     // The model states no Linux lines, so the file has the memory lines and the headless line.
     let linux = SERVER.render(&model, "linux_x64", "", "").unwrap();
     assert_eq!(linux.vm_options, "-Xmx4g\n-Djava.awt.headless=true\n");
@@ -452,6 +453,25 @@ fn qodana_custom_command_renders_the_pinned_build_date() {
     );
 }
 
+/// Each system writes `idea.properties` as `osIdeaProperties` does: Linux as it is, Windows with CRLF, and macOS with its
+/// own lines and the custom properties of the customizer. A language server on macOS gets no macOS lines.
+#[test]
+fn idea_properties_follow_the_system() {
+    let mut model = test_model(IDEA.model);
+    model.idea_properties.mac_additions = strings(&["ide.mac.custom=1"]);
+    let text = format!("a=IntelliJIdea\n\nb=1{EAP_BLOCK}");
+    let linux = IDEA.render(&model, "linux_x64", "", "a=@@settings_dir@@\n").unwrap();
+    assert_eq!(linux.idea_properties, text);
+    let windows = IDEA.render(&model, "windows_aarch64", "", "a=@@settings_dir@@\r\n").unwrap();
+    assert_eq!(windows.idea_properties, text.replace('\n', "\r\n"));
+    let mac = IDEA.render(&model, "darwin_x64", "", "a=@@settings_dir@@\n").unwrap();
+    assert_eq!(mac.idea_properties, format!("{}\nide.mac.custom=1", mac_idea_properties(&text)));
+
+    let server = test_model(SERVER.model);
+    let mac = SERVER.render(&server, "darwin_aarch64", "", "a=@@settings_dir@@\n").unwrap();
+    assert_eq!(mac.idea_properties, "a=IntelliJServer\n\nx=IntelliJServer/x\n");
+}
+
 /// The EAP flag of the application info decides the vmoptions line and the fatal error block. The model states neither.
 #[test]
 fn eap_parts_follow_the_application_info() {
@@ -462,11 +482,17 @@ fn eap_parts_follow_the_application_info() {
         .insert(OS_MAC.to_owned(), strings(&["-XX:+A", "-ea", "-Dx=mac"]));
     let eap = IDEA.render(&model, "darwin_aarch64", "", "a=@@settings_dir@@\n").unwrap();
     assert_eq!(eap.vm_options, format!("-Xmx2048m\n-XX:+A\n{EAP_LINE}\n-ea\n-Dx=mac\n"));
-    assert_eq!(eap.idea_properties, format!("a=IntelliJIdea\n\nb=1{EAP_BLOCK}"));
+    assert_eq!(
+        eap.idea_properties,
+        mac_idea_properties(&format!("a=IntelliJIdea\n\nb=1{EAP_BLOCK}"))
+    );
 
     let release = RELEASE.render(&model, "darwin_aarch64", "", "a=@@settings_dir@@\n").unwrap();
     assert_eq!(release.vm_options, "-Xmx2048m\n-XX:+A\n-ea\n-Dx=mac\n");
-    assert_eq!(release.idea_properties, format!("a=IntelliJIdea\n\nb=1{RELEASE_BLOCK}"));
+    assert_eq!(
+        release.idea_properties,
+        mac_idea_properties(&format!("a=IntelliJIdea\n\nb=1{RELEASE_BLOCK}"))
+    );
     let info: Value = serde_json::from_str(&release.product_info).unwrap();
     assert_eq!(
         (&info["versionSuffix"], &info["majorVersionReleaseDate"]),
@@ -476,7 +502,7 @@ fn eap_parts_follow_the_application_info() {
     // A model without the flag gets no block, whatever the application info states.
     model.idea_properties.fatal_error_notification = false;
     let eap = IDEA.render(&model, "darwin_aarch64", "", "a=@@settings_dir@@\n").unwrap();
-    assert_eq!(eap.idea_properties, "a=IntelliJIdea\n\nb=1");
+    assert_eq!(eap.idea_properties, mac_idea_properties("a=IntelliJIdea\n\nb=1"));
 
     // With neither `-ea` nor a `-D` line, the EAP line goes to the end.
     let mut lines = strings(&["-Xmx2048m", "-XX:+A"]);

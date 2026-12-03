@@ -48,6 +48,20 @@ pub(crate) const EAP_BLOCK: &str = "\n#-----------------------------------------
 #-----------------------------------------------------------------------\n\
 idea.fatal.error.notification=enabled\n";
 
+/// The lines that `osIdeaProperties` appends on macOS, joined by a line feed.
+const MAC_BLOCK: &str = "\n#---------------------------------------------------------------------\n\
+# macOS-specific system properties\n\
+#---------------------------------------------------------------------\n\
+com.apple.mrj.application.live-resize=false\n\
+apple.awt.fileDialogForDirectories=true\n\
+apple.awt.graphics.UseQuartz=true\n\
+apple.awt.fullscreencapturealldisplays=false";
+
+/// The `idea.properties` of macOS for the text of the other systems: the lines of `text`, then the macOS lines.
+pub(crate) fn mac_idea_properties(text: &str) -> String {
+    format!("{text}\n{MAC_BLOCK}")
+}
+
 /// The line that an EAP build inserts into the vmoptions.
 pub(crate) const EAP_LINE: &str = "-XX:MaxJavaStackTraceDepth=10000";
 
@@ -165,7 +179,7 @@ fn the_tool_writes_the_four_files() {
     assert_eq!(std::fs::read_to_string(out("build.txt")).unwrap(), "IU-263.SNAPSHOT");
     assert_eq!(
         std::fs::read_to_string(out("out.properties")).unwrap(),
-        format!("a=IntelliJIdea\n\nb=1{EAP_BLOCK}")
+        mac_idea_properties(&format!("a=IntelliJIdea\n\nb=1{EAP_BLOCK}"))
     );
 
     let result = run_tool(&args[..1]);

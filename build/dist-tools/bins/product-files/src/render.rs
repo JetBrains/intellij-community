@@ -112,11 +112,16 @@ pub(crate) fn render_launch_files(
     let product_info = render_product_info(product, target, &opened_packages(opened_packages_file, target.os)?)?;
     Ok(LaunchFiles {
         build_txt: format!("{}-{}", model.product_code, product.build_number),
-        idea_properties: render_idea_properties(
+        idea_properties: render_os_idea_properties(
             &model.idea_properties,
-            idea_properties_base,
-            &model.data_directory_base_name,
-            is_eap,
+            target,
+            model.language_server,
+            render_idea_properties(
+                &model.idea_properties,
+                idea_properties_base,
+                &model.data_directory_base_name,
+                is_eap,
+            ),
         ),
         vm_options,
         frontend_vm_options,
@@ -210,6 +215,51 @@ const FATAL_ERROR_NOTIFICATION_RELEASE: &str = "\n#-----------------------------
 # about fatal errors that happen to an IDE or plugins installed.\n\
 #-----------------------------------------------------------------------\n\
 idea.fatal.error.notification=disabled\n";
+
+/// The lines that `osIdeaProperties` of `BuildTasksImpl.kt` appends on macOS.
+const MAC_IDEA_PROPERTIES: [&str; 7] = [
+    "\n#---------------------------------------------------------------------",
+    "# macOS-specific system properties",
+    "#---------------------------------------------------------------------",
+    "com.apple.mrj.application.live-resize=false",
+    "apple.awt.fileDialogForDirectories=true",
+    "apple.awt.graphics.UseQuartz=true",
+    "apple.awt.fullscreencapturealldisplays=false",
+];
+
+/// `osIdeaProperties` of `BuildTasksImpl.kt`: the text that the distribution of `target` writes.
+///
+/// macOS appends its lines and the custom properties of the customizer, except for a language server. The lines are the
+/// lines of Kotlin `lineSequence`, joined by a line feed, so a text that ends with a line feed gets an empty line first.
+/// Windows converts every line separator to CRLF. Linux keeps the lines and joins them by a line feed.
+fn render_os_idea_properties(properties: &IdeaProperties, target: Platform, language_server: bool, text: String) -> String {
+    let lines = kotlin_line_sequence(&text);
+    match target.os {
+        OS_MAC if !language_server => lines
+            .into_iter()
+            .chain(MAC_IDEA_PROPERTIES.iter().copied())
+            .chain(properties.mac_additions.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        OS_MAC => text,
+        OS_WINDOWS => lines.join("\r\n"),
+        _ => lines.join("\n"),
+    }
+}
+
+/// Kotlin `CharSequence.lineSequence`: the lines between `\r\n`, `\n` and `\r`, with an empty last line after a final
+/// separator.
+fn kotlin_line_sequence(text: &str) -> Vec<&str> {
+    let mut lines = Vec::new();
+    let mut rest = text;
+    while let Some(index) = rest.find(['\r', '\n']) {
+        lines.push(&rest[..index]);
+        let separator = if rest[index..].starts_with("\r\n") { 2 } else { 1 };
+        rest = &rest[index + separator..];
+    }
+    lines.push(rest);
+    lines
+}
 
 fn render_idea_properties(properties: &IdeaProperties, base: &str, data_directory_base_name: &str, is_eap: bool) -> String {
     let mut text = base.to_owned();

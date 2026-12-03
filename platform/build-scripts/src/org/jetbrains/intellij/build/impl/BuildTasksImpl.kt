@@ -5,6 +5,7 @@ package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.NioFiles
+import com.intellij.openapi.util.text.StringUtilRt
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
 import com.intellij.platform.buildScripts.concurrency.Joiner
 import com.intellij.platform.buildScripts.concurrency.taskScope
@@ -255,6 +256,37 @@ internal fun ideaPropertiesFatalErrorNotification(isEap: Boolean): String {
     "idea.fatal.error.notification=disabled\n"
   }
 }
+
+/**
+ * The `bin/idea.properties` text that the distribution of [os] writes from [ideaProperties], see [createIdeaPropertyFile].
+ *
+ * macOS appends the system properties of the platform and [macCustomProperties], except for a language server. Windows
+ * converts the line separators to CRLF. Linux writes the text as it is.
+ */
+internal fun osIdeaProperties(os: OsFamily, ideaProperties: CharSequence, isLanguageServer: Boolean, macCustomProperties: Map<String, String>): String {
+  return when (os) {
+    OsFamily.MACOS -> if (isLanguageServer) {
+      ideaProperties.toString()
+    }
+    else {
+      val platformProperties = MAC_IDEA_PROPERTIES + macCustomProperties.map { (key, value) -> "$key=$value" }
+      (ideaProperties.lineSequence() + platformProperties).joinToString(separator = "\n")
+    }
+    OsFamily.WINDOWS -> StringUtilRt.convertLineSeparators(ideaProperties.toString(), "\r\n")
+    else -> ideaProperties.lineSequence().joinToString("\n")
+  }
+}
+
+/** The lines that a macOS distribution appends to `idea.properties`. */
+private val MAC_IDEA_PROPERTIES: List<String> = listOf(
+  "\n#---------------------------------------------------------------------",
+  "# macOS-specific system properties",
+  "#---------------------------------------------------------------------",
+  "com.apple.mrj.application.live-resize=false",
+  "apple.awt.fileDialogForDirectories=true",
+  "apple.awt.graphics.UseQuartz=true",
+  "apple.awt.fullscreencapturealldisplays=false",
+)
 
 private fun layoutShared(context: BuildContext) {
   spanBuilder("copy files shared among all distributions").use {

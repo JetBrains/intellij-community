@@ -4,7 +4,6 @@ package org.jetbrains.intellij.build.impl
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.util.io.NioFiles
-import com.intellij.openapi.util.text.StringUtilRt
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.Span
@@ -102,7 +101,7 @@ internal class WindowsDistributionBuilder(
     generateBuildTxt(targetPath, context)
     copyDistFiles(targetPath, OsFamily.WINDOWS, arch, WindowsLibcImpl.DEFAULT, context)
 
-    Files.writeString(distBinDir.resolve(PROPERTIES_FILE_NAME), StringUtilRt.convertLineSeparators(ideaProperties!!, "\r\n"))
+    Files.writeString(distBinDir.resolve(PROPERTIES_FILE_NAME), osIdeaProperties(OsFamily.WINDOWS, ideaProperties!!, context.isLanguageServer, emptyMap()))
 
     if (context.isLanguageServer) {
       // no icon

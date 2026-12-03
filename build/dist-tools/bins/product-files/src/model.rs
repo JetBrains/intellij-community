@@ -252,6 +252,9 @@ pub(crate) struct IdeaProperties {
     /// Appends the fatal error block, whose text follows the EAP flag of the application info.
     #[serde(default)]
     pub fatal_error_notification: bool,
+    /// The custom properties of the macOS customizer as `<key>=<value>`, which macOS appends after its own lines.
+    #[serde(default)]
+    pub mac_additions: Vec<String>,
 }
 
 pub(crate) fn parse_launch_model(text: &[u8]) -> anyhow::Result<LaunchModel> {

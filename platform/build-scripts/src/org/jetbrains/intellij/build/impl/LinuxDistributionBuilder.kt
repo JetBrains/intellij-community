@@ -93,7 +93,7 @@ class LinuxDistributionBuilder(
 
       //todo converting line separators to unix-style make sense only when building Linux distributions under Windows on a local machine;
       // for real installers we need to checkout all text files with 'lf' separators anyway
-      Files.writeString(distBinDir.resolve(PROPERTIES_FILE_NAME), ideaProperties!!.lineSequence().joinToString("\n"))
+      Files.writeString(distBinDir.resolve(PROPERTIES_FILE_NAME), osIdeaProperties(OsFamily.LINUX, ideaProperties!!, context.isLanguageServer, emptyMap()))
 
       if (iconPngPath != null) {
         Files.copy(iconPngPath, distBinDir.resolve("${context.productProperties.baseFileName}.png"), StandardCopyOption.REPLACE_EXISTING)

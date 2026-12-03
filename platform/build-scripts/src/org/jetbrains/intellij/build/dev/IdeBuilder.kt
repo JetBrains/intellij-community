@@ -37,6 +37,7 @@ import org.jetbrains.intellij.build.classPath.writePluginClassPathCount
 import org.jetbrains.intellij.build.classPath.writePluginClassPathPrefix
 import org.jetbrains.intellij.build.forEachConcurrent
 import org.jetbrains.intellij.build.getDevModeOrTestBuildDateInSeconds
+import org.jetbrains.intellij.build.isLanguageServer
 import org.jetbrains.intellij.build.impl.BuildContextImpl
 import org.jetbrains.intellij.build.impl.ModuleOutputPatcher
 import org.jetbrains.intellij.build.impl.PLUGIN_CLASSPATH
@@ -46,6 +47,7 @@ import org.jetbrains.intellij.build.impl.collectCoScrambleEntries
 import org.jetbrains.intellij.build.impl.copyDistFiles
 import org.jetbrains.intellij.build.impl.createDevBuildCompilationContext
 import org.jetbrains.intellij.build.impl.createIdeaPropertyFile
+import org.jetbrains.intellij.build.impl.osIdeaProperties
 import org.jetbrains.intellij.build.impl.createPlatformLayout
 import org.jetbrains.intellij.build.impl.OsSpecificDistributionBuilder
 import org.jetbrains.intellij.build.impl.getOsDistributionBuilder
@@ -589,7 +591,11 @@ internal fun writePlatformResourceFiles(context: BuildContext, os: OsFamily, arc
   }
 
   val ideaPropertyFile = binDir.resolve(PathManager.PROPERTIES_FILE_NAME)
-  Files.writeString(ideaPropertyFile, createIdeaPropertyFile(context))
+  // The text of the distribution of `os`. The customizer comes from the product, as the launch model takes it, because
+  // a dev build context has an empty macOS customizer.
+  val macCustomProperties = context.productProperties.createMacCustomizer(context.paths.projectHome)
+    ?.getCustomIdeaProperties(context.applicationInfo).orEmpty()
+  Files.writeString(ideaPropertyFile, osIdeaProperties(os, createIdeaPropertyFile(context), context.isLanguageServer, macCustomProperties))
   result.add(ideaPropertyFile)
   return result
 }

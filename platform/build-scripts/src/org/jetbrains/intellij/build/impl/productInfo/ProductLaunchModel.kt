@@ -278,6 +278,8 @@ data class ProductLaunchIdeaProperties(
   @JvmField val additions: List<String> = emptyList(),
   /** When set, the tool appends `ideaPropertiesFatalErrorNotification(isEAP)` with the EAP flag of the application info. */
   @JvmField val fatalErrorNotification: Boolean = false,
+  /** `MacDistributionCustomizer.getCustomIdeaProperties` as `<key>=<value>`, which macOS appends after its own lines, see `osIdeaProperties`. */
+  @JvmField val macAdditions: List<String> = emptyList(),
 )
 
 /** One product as a build context sees it, which [computeProductLaunchModel] reads instead of the context. */
@@ -455,6 +457,7 @@ fun computeProductLaunchModel(
       languageServerBase = product.isLanguageServer,
       additions = properties.additionalIDEPropertiesFilePaths.map { Files.readString(it) },
       fatalErrorNotification = !product.isLanguageServer,
+      macAdditions = macCustomizer?.getCustomIdeaProperties(applicationInfo).orEmpty().map { (key, value) -> "$key=$value" },
     ),
     // `MacDistributionBuilder.layoutMacCli` writes no `Info.plist` for a language server.
     macBundle = macCustomizer?.takeUnless { product.isLanguageServer }?.let(::productMacBundle),
