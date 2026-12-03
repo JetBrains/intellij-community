@@ -18,6 +18,7 @@ import com.intellij.openapi.editor.ex.FoldingModelEx;
 import com.intellij.openapi.editor.ex.MarkupModelEx;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
+import com.intellij.openapi.editor.ex.util.LexerEditorHighlighter;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.editor.impl.EditorImpl;
@@ -95,6 +96,11 @@ public final class IterationState {
   private final EditorColorsScheme myColorsScheme;
   private final @FontStyle int myDefaultFontType;
   private final @Nullable HighlighterIterator myHighlighterIterator;
+  /**
+   * The {@link #myHighlighterIterator} of a forward iteration over a lexer highlighter, which moves over a syntax run at once.
+   * It is null for a backward iteration and for another highlighter.
+   */
+  private final @Nullable LexerEditorHighlighter.HighlighterIteratorImpl myLexerIterator;
   private final HighlighterSweep myEditorHighlighters;
   private final HighlighterSweep myDocumentHighlighters;
   private final FoldingModelEx myFoldingModel;
@@ -267,6 +273,9 @@ public final class IterationState {
     myHuggingHighlighting = appearance.huggingHighlighting();
     myReverseIteration = iterateBackwards;
     myHighlighterIterator = useOnlyFullLineHighlighters ? null : highlighter.createIterator(start);
+    myLexerIterator = !iterateBackwards && myHighlighterIterator instanceof LexerEditorHighlighter.HighlighterIteratorImpl lexerIterator
+                      ? lexerIterator
+                      : null;
     myCaretData = ObjectUtils.notNull(caretData, CaretData.getNullCaret());
     myFoldingModel = !useFoldRegions ? null : getFoldingModel(editor);
     myFoldTextAttributes = useFoldRegions ? myFoldingModel.getPlaceholderAttributes() : null;
@@ -700,6 +709,12 @@ public final class IterationState {
     int runEnd = end;
     TextAttributes otherAttributes = tokenAttributes; // tokenAttributes or the last other attributes that add nothing, so never null
     while (isAhead(myEnd, runEnd)) {
+      if (myLexerIterator != null) {
+        runEnd = myLexerIterator.advanceOverAttributes(tokenAttributes, otherAttributes, myEnd);
+        if (!isAhead(myEnd, runEnd)) {
+          break;
+        }
+      }
       step(iterator);
       if (iterator.atEnd()) {
         break;

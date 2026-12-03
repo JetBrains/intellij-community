@@ -7,6 +7,7 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfoType;
 import com.intellij.codeInsight.daemon.impl.indentGuide.IndentGuidePass;
 import com.intellij.codeInsight.daemon.impl.indentGuide.IndentGuideRenderer;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.lexer.Lexer;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ReadAction;
@@ -21,6 +22,7 @@ import com.intellij.openapi.editor.ex.DocumentEx;
 import com.intellij.openapi.editor.ex.EditorEx;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
+import com.intellij.openapi.editor.ex.util.LexerEditorHighlighter;
 import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.editor.impl.FoldingKeys;
 import com.intellij.openapi.editor.markup.DefaultLineMarkerRenderer;
@@ -31,9 +33,14 @@ import com.intellij.openapi.editor.markup.HighlighterTargetArea;
 import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.editor.markup.SeparatorPlacement;
 import com.intellij.openapi.editor.markup.TextAttributes;
+import com.intellij.openapi.fileTypes.PlainTextSyntaxHighlighterFactory;
+import com.intellij.openapi.fileTypes.SyntaxHighlighter;
+import com.intellij.openapi.fileTypes.SyntaxHighlighterBase;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.wm.impl.IdeBackgroundUtil;
+import com.intellij.psi.CustomHighlighterTokenType;
+import com.intellij.psi.tree.IElementType;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
 import com.intellij.testFramework.TestDataPath;
@@ -207,6 +214,36 @@ public class EditorPaintingTest extends EditorPaintingTestCase {
         EditorColors.FOLDED_TEXT_ATTRIBUTES,
         new TextAttributes(null, null, Color.blue, EffectType.BOXED, Font.PLAIN)
       );
+      checkResult();
+    });
+  }
+
+  /**
+   * Shows the border of each parenthesis that a lexer highlighter gives, between the tokens without a border.
+   * The painter moves over the tokens without a border at once, also over a line break.
+   */
+  @Test
+  public void testBorderOfLexerTokensAmongTokensWithoutBorder() {
+    myFixture.runTest(() -> {
+      myFixture.initText("ab cd (ef) gh\nij (kl)");
+      EditorEx editor = (EditorEx)myFixture.getEditor();
+      EditorColorsScheme scheme = editor.getColorsScheme();
+      TextAttributesKey braceKey = TextAttributesKey.createTextAttributesKey("EDITOR_PAINTING_TEST_BOXED_BRACE");
+      scheme.setAttributes(braceKey, new TextAttributes(null, null, Color.red, EffectType.BOXED, Font.PLAIN));
+      SyntaxHighlighter syntaxHighlighter = new SyntaxHighlighterBase() {
+        @Override
+        public @NotNull Lexer getHighlightingLexer() {
+          return PlainTextSyntaxHighlighterFactory.createPlainTextLexer();
+        }
+
+        @Override
+        public TextAttributesKey @NotNull [] getTokenHighlights(IElementType tokenType) {
+          return tokenType == CustomHighlighterTokenType.L_PARENTH || tokenType == CustomHighlighterTokenType.R_PARENTH
+                 ? new TextAttributesKey[]{braceKey}
+                 : TextAttributesKey.EMPTY_ARRAY;
+        }
+      };
+      editor.setHighlighter(new LexerEditorHighlighter(syntaxHighlighter, scheme));
       checkResult();
     });
   }

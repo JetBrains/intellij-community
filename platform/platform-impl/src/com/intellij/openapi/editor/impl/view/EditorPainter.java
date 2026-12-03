@@ -28,6 +28,7 @@ import com.intellij.openapi.editor.ex.MarkupIterator;
 import com.intellij.openapi.editor.ex.MarkupModelEx;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
+import com.intellij.openapi.editor.ex.util.LexerEditorHighlighter;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
 import com.intellij.openapi.editor.impl.ClipDetector;
@@ -1748,11 +1749,22 @@ public final class EditorPainter implements TextDrawingCallback {
 
     private void paintBorderEffect(EditorHighlighter highlighter) {
       HighlighterIterator it = highlighter.createIterator(myStartOffset);
+      var lexerIterator = it instanceof LexerEditorHighlighter.HighlighterIteratorImpl impl ? impl : null;
+      // The last two attributes without a border. A lexer iterator moves at once over the next tokens with these attributes.
+      TextAttributes withoutBorder = null;
+      TextAttributes otherWithoutBorder = null;
       while (!it.atEnd() && it.getStart() < myEndOffset) {
         TextAttributes attributes = it.getTextAttributes();
         EffectDescriptor borderDescriptor = getBorderDescriptor(attributes);
         if (borderDescriptor != null) {
           paintBorderEffect(it.getStart(), it.getEnd(), borderDescriptor);
+        }
+        else if (lexerIterator != null && attributes != null) {
+          if (attributes != withoutBorder) {
+            otherWithoutBorder = withoutBorder;
+            withoutBorder = attributes;
+          }
+          lexerIterator.advanceOverAttributes(withoutBorder, otherWithoutBorder != null ? otherWithoutBorder : withoutBorder, myEndOffset);
         }
         it.advance();
       }

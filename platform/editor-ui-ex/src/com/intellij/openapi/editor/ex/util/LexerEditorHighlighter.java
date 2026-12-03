@@ -751,15 +751,52 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
 
     @Override
     public TextAttributes getTextAttributes() {
-      int index = mySegments.unpackTokenIndexFromData(mySegments.getSegmentData(mySegmentIndex));
+      return getTextAttributes(mySegmentIndex);
+    }
+
+    /**
+     * Moves the iterator forward over the next tokens whose text attributes are {@code attributes} or {@code otherAttributes}.
+     * The move stops at the first token that ends at or after {@code limit}, and before a token with other attributes.
+     * Returns the end of the current token after the move. The iterator must not be at the end.
+     */
+    @ApiStatus.Internal
+    public int advanceOverAttributes(@NotNull TextAttributes attributes, @NotNull TextAttributes otherAttributes, int limit) {
+      SegmentArrayWithData segments = mySegments;
+      int lastIndex = segments.getSegmentCount() - 1;
+      int index = mySegmentIndex;
+      int end = segments.getSegmentEnd(index);
+      // The indices of two token types whose attributes are one of the given attributes. A token of such a type needs no lookup.
+      int knownType = -1;
+      int otherKnownType = -1;
+      while (end < limit && index < lastIndex) {
+        int type = segments.unpackTokenIndexFromData(segments.getSegmentData(index + 1));
+        if (type < 0 || type != knownType && type != otherKnownType) {
+          TextAttributes next = getTextAttributes(index + 1);
+          if (next != attributes && next != otherAttributes) {
+            break;
+          }
+          if (type >= 0) {
+            otherKnownType = knownType;
+            knownType = type;
+          }
+        }
+        index++;
+        end = segments.getSegmentEnd(index);
+      }
+      mySegmentIndex = index;
+      return end;
+    }
+
+    private TextAttributes getTextAttributes(int segmentIndex) {
+      int index = mySegments.unpackTokenIndexFromData(mySegments.getSegmentData(segmentIndex));
       if (index < 0) {
-        return getAttributes(getTokenType());
+        return getAttributes(getTokenType(segmentIndex));
       }
       TextAttributes attributes = myAttributesTable.getByIndex(index);
       if (attributes != null) {
         return attributes;
       }
-      attributes = getAttributes(getTokenType());
+      attributes = getAttributes(getTokenType(segmentIndex));
       myAttributesTable = myAttributesState.attributes();
       return attributes;
     }
@@ -781,8 +818,12 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
 
     @Override
     public IElementType getTokenType() {
+      return getTokenType(mySegmentIndex);
+    }
+
+    private IElementType getTokenType(int segmentIndex) {
       try {
-        return mySegments.unpackTokenFromData(mySegments.getSegmentData(mySegmentIndex));
+        return mySegments.unpackTokenFromData(mySegments.getSegmentData(segmentIndex));
       } catch (IllegalStateException e) {
         throw new InvalidStateException(LexerEditorHighlighter.this, "wrong state", e);
       }
