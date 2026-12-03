@@ -25,12 +25,15 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-public abstract class GraphTestCase {
-  protected static GraphAlgorithms getAlgorithmsInstance() {
+public final class GraphAlgorithmsTestUtil {
+  private GraphAlgorithmsTestUtil() {
+  }
+
+  public static GraphAlgorithms getAlgorithmsInstance() {
     return new GraphAlgorithmsImpl();
   }
 
-  protected static Graph<String> initGraph(final Map<String, String> graph) {
+  public static Graph<String> initGraph(final Map<String, String> graph) {
     final Map<String, List<String>> out = new HashMap<>();
     final Map<String, List<String>> in = new HashMap<>();
     for (String s : graph.keySet()) {

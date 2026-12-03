@@ -3,7 +3,7 @@ package com.intellij.util.graph;
 
 import com.intellij.util.Chunk;
 import com.intellij.util.containers.ContainerUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -13,12 +13,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static org.junit.Assert.assertEquals;
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.getAlgorithmsInstance;
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.initGraph;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Eugene Zhuravlev
  */
-public class ChunkGraphTest extends GraphTestCase {
+public class ChunkGraphTest {
   @Test
   public void testGraph1() {
     final Map<String, String> arcs = new HashMap<>();

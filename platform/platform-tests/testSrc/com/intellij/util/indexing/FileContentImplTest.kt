@@ -7,15 +7,28 @@ import com.intellij.openapi.util.NotNullComputable
 import com.intellij.openapi.vfs.CharsetToolkit
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ArrayUtil
 import com.intellij.util.io.write
-import junit.framework.TestCase
-import org.junit.Assert.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
 
-class FileContentImplTest : HeavyPlatformTestCase() {
+@TestApplication
+class FileContentImplTest {
+  private val projectFixture = projectFixture()
+
+  @TempDir
+  lateinit var tempDir: Path
 
   private val CHARSETS_WITH_BOM = listOf(
     StandardCharsets.UTF_8,
@@ -25,6 +38,7 @@ class FileContentImplTest : HeavyPlatformTestCase() {
     CharsetToolkit.UTF_32BE_CHARSET
   )
 
+  @Test
   fun `test text file`() {
     val text = "aaa"
     val content = createFileContent(text.toByteArray())
@@ -32,13 +46,15 @@ class FileContentImplTest : HeavyPlatformTestCase() {
     assertEquals(text, content.contentAsText.toString())
   }
 
+  @Test
   fun `test binary file`() {
     val bytes = byteArrayOf(3, 5, 7, 11)
     val content = createFileContent(bytes, binary = true)
     assertArrayEquals(bytes, content.content)
-    assertThrows(UnsupportedOperationException::class.java, { content.contentAsText })
+    assertThrows<UnsupportedOperationException> { content.contentAsText }
   }
 
+  @Test
   fun `test conversion of line separators for text file`() {
     val text = "a\r\nb"
     val content = createFileContent(text.toByteArray())
@@ -46,6 +62,7 @@ class FileContentImplTest : HeavyPlatformTestCase() {
     assertArrayEquals("a\nb".toByteArray(), content.content)
   }
 
+  @Test
   fun `test no conversion of line separators for text file with slash n`() {
     val text = "a\nb"
     val content = createFileContent(text.toByteArray())
@@ -53,21 +70,24 @@ class FileContentImplTest : HeavyPlatformTestCase() {
     assertArrayEquals("a\nb".toByteArray(), content.content)
   }
 
+  @Test
   fun `test no conversion of line separators for binary file`() {
     val bytes = "a\r\nb".toByteArray()
     val content = createFileContent(bytes, binary = true)
     assertArrayEquals(bytes, content.content)
   }
 
+  @Test
   fun `test file content created by text`() {
     val text = "a\r\nb"
     val textBytes = text.toByteArray()
     val virtualFile = createInputFile(textBytes)
-    val content = FileContentImpl.createByText(virtualFile, text, project)
+    val content = FileContentImpl.createByText(virtualFile, text, projectFixture.get())
     assertEquals(text, content.contentAsText)
     assertArrayEquals(textBytes, content.content)
   }
 
+  @Test
   fun `test content computation is called only once`() {
     val text = "abc"
     val textBytes = text.toByteArray()
@@ -84,6 +104,7 @@ class FileContentImplTest : HeavyPlatformTestCase() {
     assertEquals(text, content.contentAsText.toString())
   }
 
+  @Test
   fun `test bom is truncated from getContent()`() {
     val text = "哇你居然翻译了这篇中文文本"
     for (charset in CHARSETS_WITH_BOM) {
@@ -96,6 +117,7 @@ class FileContentImplTest : HeavyPlatformTestCase() {
     }
   }
 
+  @Test
   fun `test contentAsText() returns correct content for files with BOM`() {
     val text = "<xml/>"
     for (charset in CHARSETS_WITH_BOM) {
@@ -107,8 +129,8 @@ class FileContentImplTest : HeavyPlatformTestCase() {
         val fileContent = createFileContent(bytes, ext)
         val contentAsText = fileContent.contentAsText
         val detectedFileType = FileTypeManagerEx.getInstance().getFileTypeByFile(fileContent.file)
-        TestCase.assertFalse(detectedFileType.isBinary)
-        TestCase.assertEquals("Wrong text: charset=$charset, file=$ext", text, contentAsText.toString())
+        assertFalse(detectedFileType.isBinary)
+        assertEquals(text, contentAsText.toString(), "Wrong text: charset=$charset, file=$ext")
       }
     }
 
@@ -120,7 +142,7 @@ class FileContentImplTest : HeavyPlatformTestCase() {
 
   private fun createFileContent(bytes: ByteArray, fileExtension: String): FileContent {
     val virtualFile = createInputFile(bytes, fileExtension)
-    return FileContentImpl.createByFile(virtualFile, myProject)
+    return FileContentImpl.createByFile(virtualFile, projectFixture.get())
   }
 
   private fun createInputFile(content: ByteArray, binary: Boolean = false): VirtualFile {
@@ -132,7 +154,7 @@ class FileContentImplTest : HeavyPlatformTestCase() {
   private fun suggestExtension(binary: Boolean) = if (binary) "jpg" else "txt"
 
   private fun createInputFile(content: ByteArray, fileExtension: String): VirtualFile {
-    val home = createTempDir("hashing-test").toPath()
+    val home = Files.createTempDirectory(tempDir, "hashing-test")
 
     val path = home.resolve("test-file.$fileExtension")
 

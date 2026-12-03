@@ -17,80 +17,97 @@ package org.jetbrains.io.mandatory;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
-public class MandatoryTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class MandatoryTest {
+  @Test
   public void testSuccess1() {
     String json = "{ \"mandatory\" : \"text\" }";
     doTest(json, Class1.class, true);
   }
 
+  @Test
   public void testSuccess2() {
     String json = "{ \"simple\" : \"text2\", \"mandatory\" : \"text\" }";
     doTest(json, Class1.class, true);
   }
 
+  @Test
   public void testSuccess3() {
     String json = "{ \"unknown\" : \"text2\", \"mandatory\" : \"text\" }";
     doTest(json, Class1.class, true);
   }
 
+  @Test
   public void testSuccess4() {
     String json = "null";
     doTest(json, Class1.class, true);
   }
 
+  @Test
   public void testFailure1() {
     String json = "{ \"simple\" : \"text2\" }";
     doTest(json, Class1.class, false);
   }
 
+  @Test
   public void testFailure2() {
     String json = "{ \"unknown\" : \"text2\" }";
     doTest(json, Class1.class, false);
   }
 
+  @Test
   public void testFailure3() {
     String json = "{ \"mandatory\" : null }";
     doTest(json, Class1.class, false);
   }
 
+  @Test
   public void testSuccessEnclosed1() {
     String json = "{ \"mandatory\" : { \"mandatory\" : \"text\" } }";
     doTest(json, Class2.class, true);
   }
 
+  @Test
   public void testSuccessEnclosed2() {
     String json = "{ \"mandatory\" : { \"mandatory\" : \"text\" }, \"simple\" : { \"mandatory\" : \"text\" } }";
     doTest(json, Class2.class, true);
   }
 
+  @Test
   public void testSuccessEnclosed3() {
     String json = "{ \"mandatory\" : { \"mandatory\" : \"text\" }, \"simple\" : null }";
     doTest(json, Class2.class, true);
   }
 
+  @Test
   public void testFailureEnclosed1() {
     String json = "{ \"simple\" : { \"mandatory\" : \"text\" } }";
     doTest(json, Class2.class, false);
   }
 
+  @Test
   public void testFailureEnclosed2() {
     String json = "{ \"mandatory\" : null }";
     doTest(json, Class2.class, false);
   }
 
+  @Test
   public void testFailureEnclosed3() {
     String json = "{ \"mandatory\" : { \"simple\" : \"text\" } }";
     doTest(json, Class2.class, false);
   }
 
+  @Test
   public void testFailureEnclosed4() {
     String json = "{ \"mandatory\" : { \"mandatory\" : null, \"simple\" : \"text\" } }";
     doTest(json, Class2.class, false);
   }
 
+  @Test
   public void testFailureEnclosed5() {
     String json = "{ \"mandatory\" : { \"mandatory\" : \"text\" }, \"simple\" : { \"simple\" : \"text\" } }";
     doTest(json, Class2.class, false);

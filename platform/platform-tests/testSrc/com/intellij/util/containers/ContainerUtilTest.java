@@ -15,8 +15,8 @@ import com.intellij.util.ReflectionUtil;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import org.assertj.core.api.Assertions;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
-import org.junit.function.ThrowingRunnable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,14 +40,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @SuppressWarnings("SSBasedInspection")
 public class ContainerUtilTest {
@@ -228,7 +228,7 @@ public class ContainerUtilTest {
       long myElapsed = measure(my);
 
       LOG.debug("LockFree my: " + myElapsed + "; stock: " + stockElapsed);
-      assertTrue("lockFree: " + myElapsed + "; stock: " + stockElapsed, (myElapsed - stockElapsed + 0.0) / myElapsed < 0.1);
+      assertTrue((myElapsed - stockElapsed + 0.0) / myElapsed < 0.1, "lockFree: " + myElapsed + "; stock: " + stockElapsed);
     }
   }
 
@@ -633,13 +633,13 @@ public class ContainerUtilTest {
     assertThrowsUOE(map, ()->map.merge(null, null, (_, _)->null));
   }
 
-  private static void assertThrowsUOE(Collection<?> collection, ThrowingRunnable runnable) {
+  private static void assertThrowsUOE(Collection<?> collection, Executable runnable) {
     int sizeBefore = collection.size();
     assertThrows(UnsupportedOperationException.class, runnable);
     assertEquals(sizeBefore, collection.size());
   }
 
-  private static void assertThrowsUOE(@NotNull Map<?, ?> collection, ThrowingRunnable runnable) {
+  private static void assertThrowsUOE(@NotNull Map<?, ?> collection, Executable runnable) {
     int sizeBefore = collection.size();
     assertThrows(UnsupportedOperationException.class, runnable);
     assertEquals(sizeBefore, collection.size());

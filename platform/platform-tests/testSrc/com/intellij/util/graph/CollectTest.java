@@ -3,7 +3,7 @@ package com.intellij.util.graph;
 
 import com.intellij.util.ArrayUtilRt;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -12,9 +12,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.getAlgorithmsInstance;
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.initGraph;
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class CollectTest extends GraphTestCase {
+public class CollectTest {
 
   @Test
   public void testSimple() {

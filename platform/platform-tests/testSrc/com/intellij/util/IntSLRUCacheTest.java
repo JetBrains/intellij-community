@@ -15,14 +15,15 @@
  */
 package com.intellij.util;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class IntSLRUCacheTest extends TestCase {
+public class IntSLRUCacheTest {
 
   private static IntSLRUCache<String> createCache(int prot, int prob) {
     return new IntSLRUCache<>(prot, prob);
   }
 
+  @Test
   public void testCachedAfterAdd() {
     IntSLRUCache<String> cache = createCache(1, 1);
     cache.cacheEntry(0, "0");
@@ -30,6 +31,7 @@ public class IntSLRUCacheTest extends TestCase {
     assert cache.getCachedEntry(1) == null;
   }
 
+  @Test
   public void testEvictInfrequent() {
     IntSLRUCache<String> cache = createCache(2, 2);
 
@@ -41,6 +43,7 @@ public class IntSLRUCacheTest extends TestCase {
     assert cache.getCachedEntry(2) != null;
   }
 
+  @Test
   public void testFrequentlyAccessedShouldSurvive() {
     IntSLRUCache<String> cache = createCache(2, 2);
     cache.cacheEntry(0, "0");
@@ -55,6 +58,7 @@ public class IntSLRUCacheTest extends TestCase {
     assert cache.getCachedEntry(2) != null;
   }
 
+  @Test
   public void testDropFrequentlyAccessedInThePast() {
     IntSLRUCache<String> cache = createCache(1, 1);
     cache.cacheEntry(0, "0");
@@ -74,6 +78,7 @@ public class IntSLRUCacheTest extends TestCase {
     assert cache.getCachedEntry(1) != null;
   }
 
+  @Test
   public void testChangingWorkingSet() {
     IntSLRUCache<String> cache = createCache(1, 1);
     cache.cacheEntry(0, "0");

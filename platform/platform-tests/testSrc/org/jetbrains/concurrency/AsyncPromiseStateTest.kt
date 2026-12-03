@@ -4,7 +4,7 @@ package org.jetbrains.concurrency
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.assertions.Assertions.assertThatThrownBy
 import com.intellij.util.TimeoutUtil.sleep
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.awt.EventQueue.invokeLater
 import java.awt.EventQueue.isDispatchThread
 import java.util.concurrent.CountDownLatch

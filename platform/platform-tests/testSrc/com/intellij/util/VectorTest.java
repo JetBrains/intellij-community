@@ -1,18 +1,23 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.util;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class VectorTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+
+public class VectorTest {
+  @Test
   public void testCreate() {
     Vector vector = Vector.create(0, 1, 2, 3, 4);
     int size = vector.getSize();
     assertEquals(5, size);
     for (int i = 0; i < size; i++) {
-      assertEquals((double)i, vector.get(i));
+      assertEquals(i, vector.get(i));
     }
   }
 
+  @Test
   public void testCreateEmpty() {
     try {
       fail("Created " + Vector.create());
@@ -21,6 +26,7 @@ public class VectorTest extends TestCase {
     }
   }
 
+  @Test
   public void testCreateNull() {
     try {
       fail("Created " + Vector.create((double[])null));
@@ -29,6 +35,7 @@ public class VectorTest extends TestCase {
     }
   }
 
+  @Test
   public void testPlus() {
     // see http://ru.onlinemschool.com/math/library/vector/add_subtract/
     assertEquals(Vector.create(5, 10), Vector.create(1, 2).plus(Vector.create(4, 8)));
@@ -36,6 +43,7 @@ public class VectorTest extends TestCase {
     assertEquals(Vector.create(5, 10, 6, -11), Vector.create(1, 2, 5, 9).plus(Vector.create(4, 8, 1, -20)));
   }
 
+  @Test
   public void testPlusWrong() {
     try {
       fail("Created " + Vector.create(1, 2).plus(Vector.create(1, 2, 3)));
@@ -44,6 +52,7 @@ public class VectorTest extends TestCase {
     }
   }
 
+  @Test
   public void testMinus() {
     // see http://ru.onlinemschool.com/math/library/vector/add_subtract/
     assertEquals(Vector.create(-3, -6), Vector.create(1, 2).minus(Vector.create(4, 8)));
@@ -51,6 +60,7 @@ public class VectorTest extends TestCase {
     assertEquals(Vector.create(-3, -6, 4, 0, 3), Vector.create(1, 2, 5, -1, 5).minus(Vector.create(4, 8, 1, -1, 2)));
   }
 
+  @Test
   public void testMinusWrong() {
     try {
       fail("Created " + Vector.create(1, 2).minus(Vector.create(1, 2, 3)));
@@ -59,12 +69,14 @@ public class VectorTest extends TestCase {
     }
   }
 
+  @Test
   public void testMultiplyByValue() {
     // see http://ru.onlinemschool.com/math/library/vector/multiply3/
     assertEquals(Vector.create(3, 6), Vector.create(1, 2).multiply(3));
     assertEquals(Vector.create(-2, -4, 10), Vector.create(1, 2, -5).multiply(-2));
   }
 
+  @Test
   public void testMultiplyByMatrix() {
     Vector vector = Vector.create(1, 2, 3);
     assertEquals(vector, vector.multiply(Matrix.createIdentity(3)));
@@ -76,6 +88,7 @@ public class VectorTest extends TestCase {
     assertEquals(Matrix.createRow(result), Matrix.createRow(vector).multiply(matrix));
   }
 
+  @Test
   public void testMultiplyByVector() {
     assertEquals(Vector.create(4, 8).multiply(Vector.create(1, 2)), Vector.create(1, 2).multiply(Vector.create(4, 8)));
     // see http://ru.onlinemschool.com/math/library/vector/multiply/
@@ -84,6 +97,7 @@ public class VectorTest extends TestCase {
     assertEquals(11.0, Vector.create(1, 2, -5, 2).multiply(Vector.create(4, 8, 1, -2)));
   }
 
+  @Test
   public void testMultiplyByVectorWrong() {
     try {
       fail("Created " + Vector.create(1, 2).minus(Vector.create(1, 2, 3)));
@@ -93,6 +107,7 @@ public class VectorTest extends TestCase {
   }
 
 
+  @Test
   public void testLength() {
     // see http://ru.onlinemschool.com/math/library/vector/length/
     assertEquals(5.0, Vector.create(3, -4).length());

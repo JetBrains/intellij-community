@@ -2,17 +2,20 @@
 package com.intellij.util;
 
 import com.intellij.util.containers.hash.LongLinkedHashMap;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class LongLinkedHashMapTest {
 
   @Test
   public void testPutAndGet() {
     LongLinkedHashMap<String> map = new LongLinkedHashMap<>(10, 1, true);
-    Assert.assertNull(map.get(123));
-    Assert.assertNull(map.put(123, "123"));
-    Assert.assertEquals("123", map.get(123));
+    assertNull(map.get(123));
+    assertNull(map.put(123, "123"));
+    assertEquals("123", map.get(123));
   }
 
   @Test
@@ -23,10 +26,10 @@ public class LongLinkedHashMapTest {
     map.put(2, "2");
     map.put(3, "3");
     map.put(4, "4");
-    Assert.assertEquals(4, map.size());
+    assertEquals(4, map.size());
     map.clear();
-    Assert.assertEquals(0, map.size());
-    Assert.assertTrue(map.isEmpty());
+    assertEquals(0, map.size());
+    assertTrue(map.isEmpty());
   }
 
   @Test
@@ -42,11 +45,11 @@ public class LongLinkedHashMapTest {
     map.put(2, "2");
     map.put(3, "3");
     map.put(4, "4");
-    Assert.assertEquals(3, map.size());
-    Assert.assertNull(map.get(1));
-    Assert.assertEquals("2", map.get(2));
-    Assert.assertEquals("3", map.get(3));
-    Assert.assertEquals("4", map.get(4));
+    assertEquals(3, map.size());
+    assertNull(map.get(1));
+    assertEquals("2", map.get(2));
+    assertEquals("3", map.get(3));
+    assertEquals("4", map.get(4));
 
   }
 }

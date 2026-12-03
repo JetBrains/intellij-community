@@ -1,9 +1,13 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.util;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class MatrixTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+
+public class MatrixTest {
+  @Test
   public void testCreate() {
     Matrix matrix = Matrix.create(3, /*row:*/ 11, 21, /*row:*/ 12, 22, /*row:*/ 13, 23);
     int width = matrix.getColumns();
@@ -12,7 +16,7 @@ public class MatrixTest extends TestCase {
     assertEquals(3, height);
     for (int w = 0; w < width; w++) {
       for (int h = 0; h < height; h++) {
-        assertEquals((double)(10 * (w + 1) + (h + 1)), matrix.get(w, h));
+        assertEquals(10 * (w + 1) + (h + 1), matrix.get(w, h));
       }
     }
     assertEquals(Vector.create(11, 21), matrix.getRow(0));
@@ -22,6 +26,7 @@ public class MatrixTest extends TestCase {
     assertEquals(Vector.create(21, 22, 23), matrix.getColumn(1));
   }
 
+  @Test
   public void testCreateEmpty() {
     try {
       fail("Created " + Matrix.create(0));
@@ -30,6 +35,7 @@ public class MatrixTest extends TestCase {
     }
   }
 
+  @Test
   public void testCreateNull() {
     try {
       fail("Created " + Matrix.create(0, (double[])null));
@@ -38,6 +44,7 @@ public class MatrixTest extends TestCase {
     }
   }
 
+  @Test
   public void testCreateZeroWidth() {
     try {
       fail("Created " + Matrix.create(2, 0));
@@ -46,6 +53,7 @@ public class MatrixTest extends TestCase {
     }
   }
 
+  @Test
   public void testCreateZeroHeight() {
     try {
       fail("Created " + Matrix.create(0, 0));
@@ -54,6 +62,7 @@ public class MatrixTest extends TestCase {
     }
   }
 
+  @Test
   public void testCreateIdentity() {
     Matrix matrix = Matrix.createIdentity(3);
     int width = matrix.getColumns();
@@ -62,7 +71,7 @@ public class MatrixTest extends TestCase {
     assertEquals(3, height);
     for (int w = 0; w < width; w++) {
       for (int h = 0; h < height; h++) {
-        assertEquals((double)(w == h ? 1 : 0), matrix.get(w, h));
+        assertEquals(w == h ? 1 : 0, matrix.get(w, h));
       }
     }
     Vector vector0 = Vector.create(1, 0, 0);
@@ -76,6 +85,7 @@ public class MatrixTest extends TestCase {
     assertEquals(vector2, matrix.getColumn(2));
   }
 
+  @Test
   public void testCreateIdentityWrong() {
     try {
       fail("Created " + Matrix.createIdentity(-1));
@@ -84,6 +94,7 @@ public class MatrixTest extends TestCase {
     }
   }
 
+  @Test
   public void testCreateColumn() {
     Vector vector = Vector.create(1, 2, 3);
     Matrix matrix = Matrix.createColumn(vector);
@@ -95,6 +106,7 @@ public class MatrixTest extends TestCase {
     assertEquals(Vector.create(3), matrix.getRow(2));
   }
 
+  @Test
   public void testCreateRow() {
     Vector vector = Vector.create(1, 2, 3);
     Matrix matrix = Matrix.createRow(vector);
@@ -106,6 +118,7 @@ public class MatrixTest extends TestCase {
     assertEquals(Vector.create(3), matrix.getColumn(2));
   }
 
+  @Test
   public void testPlus() {
     // see http://ru.onlinemschool.com/math/library/matrix/add_subtract/
     assertEquals(Matrix.create(2, // rows
@@ -117,6 +130,7 @@ public class MatrixTest extends TestCase {
                                                                              -3, 4)));
   }
 
+  @Test
   public void testPlusWrong() {
     try {
       fail("Created " + Matrix.create(1, 0).plus(Matrix.create(2, 1, 1, 1, 1)));
@@ -125,6 +139,7 @@ public class MatrixTest extends TestCase {
     }
   }
 
+  @Test
   public void testMinus() {
     // see http://ru.onlinemschool.com/math/library/matrix/add_subtract/
     assertEquals(Matrix.create(2, // rows
@@ -136,6 +151,7 @@ public class MatrixTest extends TestCase {
                                                                                 -3, 4)));
   }
 
+  @Test
   public void testMinusWrong() {
     try {
       fail("Created " + Matrix.create(1, 0).minus(Matrix.create(2, 1, 1, 1, 1)));
@@ -144,6 +160,7 @@ public class MatrixTest extends TestCase {
     }
   }
 
+  @Test
   public void testMultiplyByValue() {
     // see http://ru.onlinemschool.com/math/library/matrix/multiply1/
     assertEquals(Matrix.create(2, // rows
@@ -160,6 +177,7 @@ public class MatrixTest extends TestCase {
                                                       5, -1).multiply(-2));
   }
 
+  @Test
   public void testMultiplyByMatrix() {
     // see http://ru.onlinemschool.com/math/library/matrix/multiply/
     assertEquals(Matrix.create(2, // rows
@@ -180,6 +198,7 @@ public class MatrixTest extends TestCase {
                                                                                         -3, 0, 7)));
   }
 
+  @Test
   public void testMultiplyByVector() {
     Vector vector = Vector.create(1, 2, 3);
     assertEquals(vector, Matrix.createIdentity(3).multiply(vector));
@@ -191,6 +210,7 @@ public class MatrixTest extends TestCase {
     assertEquals(Matrix.createColumn(result), matrix.multiply(Matrix.createColumn(vector)));
   }
 
+  @Test
   public void testDeterminant() {
     // see http://ru.onlinemschool.com/math/library/matrix/determinant/
     assertEquals(33.0, Matrix.create(2, 5, 7, -4, 1).determinant());
@@ -199,12 +219,14 @@ public class MatrixTest extends TestCase {
     assertEquals(0.0, Matrix.create(4, 2, 4, 1, 1, 0, 2, 0, 0, 2, 1, 1, 3, 4, 0, 2, 3).determinant());
   }
 
+  @Test
   public void testDeterminantZero() {
     assertEquals(0.0, Matrix.create(3, 0, 0, 0, 1, 2, 3, 4, 5, 6).determinant()); // 1 zero row
     assertEquals(0.0, Matrix.create(3, 1, 1, 1, 1, 1, 1, 1, 2, 3).determinant()); // 2 equal rows
     assertEquals(0.0, Matrix.create(3, 1, 1, 1, 2, 2, 2, 1, 2, 3).determinant()); // 2 proportional rows
   }
 
+  @Test
   public void testDeterminantIdentity() {
     assertEquals(1.0, Matrix.createIdentity(1).determinant());
     assertEquals(1.0, Matrix.createIdentity(2).determinant());
@@ -213,16 +235,19 @@ public class MatrixTest extends TestCase {
     assertEquals(1.0, Matrix.createIdentity(5).determinant());
   }
 
+  @Test
   public void testDeterminantInverse() {
     Matrix matrix = Matrix.create(2, 5, 7, -4, 1);
     assertEquals(matrix.determinant(), 1 / matrix.inverse().determinant());
   }
 
+  @Test
   public void testDeterminantTranspose() {
     Matrix matrix = Matrix.create(2, 5, 7, -4, 1);
     assertEquals(matrix.determinant(), matrix.transpose().determinant());
   }
 
+  @Test
   public void testTranspose() {
     Matrix matrix = Matrix.create(3, /*row:*/ 11, 12, /*row:*/ 21, 22, /*row:*/ 31, 32);
     Matrix result = matrix.transpose();
@@ -239,12 +264,14 @@ public class MatrixTest extends TestCase {
     assertEquals(Matrix.create(3, 2, 1, -3, 0, 4, -1), Matrix.create(2, 2, -3, 4, 1, 0, -1).transpose());
   }
 
+  @Test
   public void testTransposeIdentity() {
     Matrix matrix = Matrix.create(3, /*row:*/ 11, 12, 13, /*row:*/ 21, 22, 23, /*row:*/ 31, 32, 33);
     assertEquals(matrix, Matrix.createIdentity(3).multiply(matrix));
     assertEquals(matrix, matrix.multiply(Matrix.createIdentity(3)));
   }
 
+  @Test
   public void testInverse() {
     Matrix matrix = Matrix.create(2, 5, 7, -4, 1);
     assertEquals(matrix, matrix.inverse().inverse());

@@ -14,8 +14,8 @@ import com.intellij.util.Processor;
 import com.intellij.util.SmartList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -35,13 +35,20 @@ import static com.intellij.util.containers.JBIterable.Split.AROUND;
 import static com.intellij.util.containers.JBIterable.Split.BEFORE;
 import static com.intellij.util.containers.JBIterable.Split.GROUP;
 import static com.intellij.util.containers.JBIterable.Split.OFF;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * @author gregsh
  *
  * @noinspection ArraysAsListWithZeroOrOneArgument
  */
-public class TreeTraverserTest extends TestCase {
+public class TreeTraverserTest {
 
 
   /**
@@ -144,6 +151,7 @@ public class TreeTraverserTest extends TestCase {
 
   // JBIterator ----------------------------------------------
 
+  @Test
   public void testIteratorContracts() {
     Processor<Runnable> tryCatch = (r) -> {
       try {
@@ -175,6 +183,7 @@ public class TreeTraverserTest extends TestCase {
     assertFalse(it.hasNext());
   }
 
+  @Test
   public void testIteratorContractsCurrent() {
     JBIterator<Integer> it = JBIterator.from(JBIterable.of(1).iterator());
     assertTrue(it.advance());
@@ -183,6 +192,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Integer.valueOf(1), it.current());
   }
 
+  @Test
   public void testCursorIterableContract() {
     List<Integer> list = new ArrayList<>();
     JBIterable<Integer> orig = JBIterable.generate(1, INCREMENT).take(5);
@@ -198,6 +208,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(orig.toList(), list);
   }
 
+  @Test
   public void testCursorIteratorContract() {
     JBIterable<Integer> orig = JBIterable.generate(1, INCREMENT).take(5);
     JBIterator<JBIterator<Integer>> it = JBIterator.from(JBIterator.cursor(
@@ -212,6 +223,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(orig.toList(), list);
   }
 
+  @Test
   public void testCursorTransform() {
     JBIterable<Integer> orig = JBIterable.generate(1, INCREMENT).take(5);
 
@@ -224,6 +236,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(expected.subList(0, 4), JBIterator.cursor(JBIterator.from(orig.iterator())).filter(o -> o.hasNext()).transform(o -> o.current()).toList());
   }
 
+  @Test
   public void testIteratorContractsSkipAndStop() {
     final AtomicInteger count = new AtomicInteger(0);
     JBIterator<Integer> it = new JBIterator<>() {
@@ -240,6 +253,7 @@ public class TreeTraverserTest extends TestCase {
 
   // JBIterable ----------------------------------------------
 
+  @Test
   public void testIterableOfNulls() {
     Object nil = null;
     assertEquals("[]", JBIterable.of(nil).toList().toString());
@@ -250,6 +264,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals("[42]", JBIterable.generate(42, x -> null).toList().toString());
   }
 
+  @Test
   public void testSingleElement() {
     JBIterable<String> it = JBIterable.of("42");
     assertEquals(1, it.size());
@@ -263,6 +278,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals("[42, 42, 48, 48, 49]", it.append("42").append(JBIterable.of("48").append("48")).append("49").toList().toString());
   }
 
+  @Test
   public void testSingleElementWithList() {
     Object element = Arrays.asList(1, 2);
     JBIterable<Object> iterable = JBIterable.of(element);
@@ -280,6 +296,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals("[[1, 2]]", iterable.addAllTo(new ArrayListSet<>()).toString());
   }
 
+  @Test
   public void testSingleElementWithEmptyList() {
     Object element = Collections.emptyList();
     JBIterable<Object> iterable = JBIterable.of(element);
@@ -297,6 +314,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals("[[]]", iterable.addAllTo(new ArrayListSet<>()).toString());
   }
 
+  @Test
   public void testFirstLastSingle() {
     assertNull(JBIterable.empty().first());
     assertNull(JBIterable.empty().last());
@@ -313,6 +331,7 @@ public class TreeTraverserTest extends TestCase {
     assertNull(JBIterable.of("a", "aa", "aaa").single());
   }
 
+  @Test
   public void testOfAppendNulls() {
     Integer o = null;
     JBIterable<Integer> it = JBIterable.of(o).append(o).append(JBIterable.empty());
@@ -320,6 +339,7 @@ public class TreeTraverserTest extends TestCase {
     assertSame(it, JBIterable.empty());
   }
 
+  @Test
   public void testAppend() {
     JBIterable<Integer> it = JBIterable.of(1, 2, 3).append(JBIterable.of(4, 5, 6)).append(JBIterable.empty()).append(7);
     assertEquals(7, it.size());
@@ -327,24 +347,28 @@ public class TreeTraverserTest extends TestCase {
     assertTrue(it.contains(5));
   }
 
+  @Test
   public void testGenerateRepeat() {
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).take(3).repeat(3);
     assertEquals(9, it.size());
     assertEquals(Arrays.asList(1, 2, 3, 1, 2, 3, 1, 2, 3), it.toList());
   }
 
+  @Test
   public void testSkipTakeSize() {
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).skip(10).take(10);
     assertEquals(10, it.size());
     assertEquals(Integer.valueOf(11), it.first());
   }
 
+  @Test
   public void testFlattenSkipTake() {
     assertEquals(1, JBIterable.of(1).flatMap(o -> JBIterable.of(o)).take(1).take(1).take(1).size());
     assertEquals((Integer)1, JBIterable.of(1).flatMap(o -> JBIterable.of(o, o + 1)).take(2).take(1).get(0));
     assertEquals((Integer)2, JBIterable.of(1).flatMap(o -> JBIterable.of(o, o + 1)).skip(1).take(1).get(0));
   }
 
+  @Test
   public void testRangeWithSkipAndTake() {
     Condition<Integer> cond = i -> Math.abs(i - 10) <= 5;
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).skipWhile(not(cond)).takeWhile(cond);
@@ -353,16 +377,19 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Integer.valueOf(15), it.last());
   }
 
+  @Test
   public void testSkipWhile() {
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).skipWhile(LESS_THAN_MOD(10)).take(10);
     assertEquals(Arrays.asList(5, 6, 7, 8, 9, 10, 11, 12, 13, 14), it.toList());
   }
 
+  @Test
   public void testTakeWhile() {
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).takeWhile(LESS_THAN_MOD(10)).take(10);
     assertEquals(Arrays.asList(1, 2, 3, 4), it.toList());
   }
 
+  @Test
   public void testGetAt() {
     JBIterable<Integer> it = JBIterable.of(1, 2, 3, 4);
     assertEquals((Integer)4, it.get(3));
@@ -374,6 +401,7 @@ public class TreeTraverserTest extends TestCase {
     assertNull(it2.get(5));
   }
 
+  @Test
   public void testFilterTransformTakeWhile() {
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).filter(IS_ODD).transform(SQUARE).takeWhile(LESS_THAN(100));
     assertEquals(Arrays.asList(1, 9, 25, 49, 81), it.toList());
@@ -381,6 +409,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Integer.valueOf(81), it.last());
   }
 
+  @Test
   public void testFilterTransformSkipWhile() {
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).filter(IS_ODD).transform(SQUARE).skipWhile(LESS_THAN(100)).take(3);
     assertEquals(Arrays.asList(121, 169, 225), it.toList());
@@ -388,6 +417,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Integer.valueOf(225), it.last());
   }
 
+  @Test
   public void testOnce() {
     JBIterable<Integer> it = JBIterable.once(JBIterable.generate(1, INCREMENT).take(3).iterator());
     assertEquals(Arrays.asList(1, 2, 3), it.toList());
@@ -399,11 +429,13 @@ public class TreeTraverserTest extends TestCase {
     }
   }
 
+  @Test
   public void testFlatten() {
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).take(3).flatten(i -> i % 2 == 0 ? null : JBIterable.of(i - 1, i));
     assertEquals(Arrays.asList(0, 1, 2, 3), it.toList());
   }
 
+  @Test
   public void testStatefulFilter() {
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).take(5).filter(new JBIterable.SCond<>() {
       int prev;
@@ -419,6 +451,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList(1, 2, 3, 4, 5), it.toList());
   }
 
+  @Test
   public void testStatefulFilterWithSet() {
     Integer base = 5;
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).take(10).filter(new JBIterable.SCond<>() {
@@ -436,12 +469,14 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList(1, 2, 3, 4, 5), it.toList());
   }
 
+  @Test
   public void testStatefulGenerator() {
     JBIterable<Integer> it = JBIterable.generate(1, FIBONACCI2).take(8);
     assertEquals(Arrays.asList(1, 1, 2, 3, 5, 8, 13, 21), it.toList());
     assertEquals(Arrays.asList(1, 1, 2, 3, 5, 8, 13, 21), it.toList());
   }
 
+  @Test
   public void testFindIndexReduceMap() {
     JBIterable<Integer> it = JBIterable.of(1, 2, 3, 4, 5);
     assertEquals(15, (int)it.reduce(0, (Integer v, Integer o) -> v + o));
@@ -452,6 +487,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList(0, 1, 0, 2, 0, 3, 0, 4, 0, 5), it.flatMap(o -> Arrays.asList(0, o)).toList());
   }
 
+  @Test
   public void testJoin() {
     assertNull(JBIterable.<String>of().join(", ").reduce((a, b) -> a + b));
     assertEquals("", JBIterable.of().join(", ").reduce("", (a, b) -> a + b));
@@ -459,6 +495,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals("a, b, c", JBIterable.of("a", "b", "c").join(", ").reduce((a, b) -> a + b));
   }
 
+  @Test
   public void testSplits1() {
     JBIterable<Integer> it = JBIterable.of(1, 2, 3, 4, 5);
     assertEquals(Arrays.asList(Arrays.asList(1, 2), Arrays.asList(3, 4)), it.split(2, true).toList());
@@ -500,6 +537,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals("[[1, 2, 3], [4, 5]]", statePart.map(o -> o.toList()).toList().toString());
   }
 
+  @Test
   public void testSplits2() {
     JBIterable<Integer> it = JBIterable.empty();
 
@@ -547,6 +585,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals("[[3, 3, 1, 2], [3, 3]]", cursor.fun(it).split(4).map(o -> o.map(p -> p.current()).toList()).toList().toString());
   }
 
+  @Test
   public void testIterateUnique() {
     JBIterable<Integer> it = JBIterable.generate(1, INCREMENT).take(30);
     assertEquals(it.toList(), it.unique().toList());
@@ -555,6 +594,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList(1, 2, 3, 4, 5), uniqueMod5.toList()); // same results again
   }
 
+  @Test
   public void testSort() {
     JBIterable<Integer> it1 = JBIterable.generate(1, INCREMENT).take(30);
     JBIterable<Integer> it2 = JBIterable.generate(30, o -> o - 1).take(30).sort(Integer::compareTo);
@@ -589,6 +629,7 @@ public class TreeTraverserTest extends TestCase {
   }
 
 
+  @Test
   public void testTraverserOfNulls() {
     JBIterable<TreeTraversal> traversals = allTraversals();
 
@@ -618,19 +659,23 @@ public class TreeTraverserTest extends TestCase {
                  StringUtil.join(traversals.map(o -> o + " " + t2.traverse(o).toList()), "\n"));
   }
 
+  @Test
   public void testSimplePreOrderDfs() {
     assertEquals(Arrays.asList(1, 2, 5, 6, 7, 3, 8, 9, 10, 4, 11, 12, 13), numTraverser().toList());
   }
 
+  @Test
   public void testSimpleBiOrderDfs() {
     assertEquals(Arrays.asList(1, 2, 5, 5, 6, 6, 7, 7, 2, 3, 8, 8, 9, 9, 10, 10, 3, 4, 11, 11, 12, 12, 13, 13, 4, 1),
                  numTraverser().withTraversal(TreeTraversal.BI_ORDER_DFS).toList());
   }
 
+  @Test
   public void testSimpleBiOrderDfs2Roots() {
     assertEquals(Arrays.asList(2, 5, 5, 6, 6, 7, 7, 2, 3, 8, 8, 9, 9, 10, 10, 3, 4, 11, 11, 12, 12, 13, 13, 4), TreeTraversal.BI_ORDER_DFS.traversal(numbers().get(1), Functions.fromMap(numbers())).toList());
   }
 
+  @Test
   public void testHarderBiOrderDfs() {
     StringBuilder sb = new StringBuilder();
     TreeTraversal.TracingIt<Integer> it = numTraverser().withTraversal(TreeTraversal.BI_ORDER_DFS).traverse().typedIterator();
@@ -644,11 +689,13 @@ public class TreeTraverserTest extends TestCase {
     assertEquals("1↓, 2↓, 5↓, 5↑, 6↓, 6↑, 7↓, 7↑, 2↑, 3↓, 8↓, 8↑, 9↓, 9↑, 10↓, 10↑, 3↑, 4↓, 11↓, 11↑, 12↓, 12↑, 13↓, 13↑, 4↑, 1↑", sb.toString());
   }
 
+  @Test
   public void testSimpleInterlacedDfs() {
     assertEquals(Arrays.asList(1, 2, 5, 3, 6, 4, 8, 7, 9, 11, 10, 12, 13),
                  numTraverser().withTraversal(TreeTraversal.INTERLEAVED_DFS).toList());
   }
 
+  @Test
   public void testCyclicInterlacedDfs() {
     Function<Integer, JBIterable<Integer>> traversal = TreeTraversal.INTERLEAVED_DFS.traversal(Functions.fromMap(
       Map.of(
@@ -658,6 +705,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList(1, 1, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 3), traversal.fun(1).takeWhile(UP_TO(3)).toList());
   }
 
+  @Test
   public void testIndefiniteCyclicInterlacedDfs() {
     Function<Integer, JBIterable<Integer>> traversal = TreeTraversal.INTERLEAVED_DFS.traversal(
       integer -> {
@@ -678,6 +726,7 @@ public class TreeTraverserTest extends TestCase {
     //assertEquals(Arrays.asList(1, 4, 19, 236), counts.take(4).toList());
   }
 
+  @Test
   public void testTreeBacktraceSimple() {
     JBIterable<Integer> dfs = num2Traverser().withTraversal(TreeTraversal.PRE_ORDER_DFS).traverse();
     JBIterable<Integer> bfs = num2Traverser().withTraversal(TreeTraversal.TRACING_BFS).traverse();
@@ -709,6 +758,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Integer.valueOf(12), it3.parent());
   }
 
+  @Test
   public void testTreeBacktraceSingle() {
     Integer root = 123;
     JBTreeTraverser<Integer> traverser = new JBTreeTraverser<Integer>(Functions.constant(null)).withRoot(root);
@@ -734,6 +784,7 @@ public class TreeTraverserTest extends TestCase {
     assertNull(it3.parent());
   }
 
+  @Test
   public void testTreeBacktraceTransformed() {
     JBIterable<String> dfs = num2Traverser().withTraversal(TreeTraversal.PRE_ORDER_DFS).traverse().map(Functions.TO_STRING());
     JBIterable<String> bfs = num2Traverser().withTraversal(TreeTraversal.TRACING_BFS).traverse().map(Functions.TO_STRING());
@@ -751,21 +802,25 @@ public class TreeTraverserTest extends TestCase {
     assertEquals("12", it2.parent());
   }
 
+  @Test
   public void testSimplePostOrderDfs() {
     assertEquals(Arrays.asList(5, 6, 7, 2, 8, 9, 10, 3, 11, 12, 13, 4, 1),
                  numTraverser().withTraversal(TreeTraversal.POST_ORDER_DFS).toList());
   }
 
+  @Test
   public void testSimpleBfs() {
     assertEquals(JBIterable.generate(1, INCREMENT).take(37).toList(),
                  num2Traverser().withTraversal(TreeTraversal.PLAIN_BFS).toList());
   }
 
+  @Test
   public void testSimpleBfsLaziness() {
     List<Integer> result = simpleTraverseExpand(TreeTraversal.PLAIN_BFS);
     assertEquals(JBIterable.of(1, 2, 2, 4, 4, 4, 4, 8, 8, 8, 8, 8, 8, 8, 8).toList(), result);
   }
 
+  @Test
   public void testSimplePreDfsLaziness() {
     List<Integer> result = simpleTraverseExpand(TreeTraversal.PRE_ORDER_DFS);
     assertEquals(JBIterable.of(1, 2, 4, 8, 8, 4, 8, 8, 2, 4, 8, 8, 4, 8, 8).toList(), result);
@@ -786,6 +841,7 @@ public class TreeTraverserTest extends TestCase {
     return result;
   }
 
+  @Test
   public void testTracingBfsLaziness() {
     List<Integer> result = new ArrayList<>();
     TreeTraversal.TracingIt<List<Integer>> it = TreeTraversal.TRACING_BFS.traversal((Function<List<Integer>, Iterable<List<Integer>>>)integers ->
@@ -802,6 +858,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(JBIterable.of(1, 2, 2, 4, 4, 4, 4, 8, 8, 8, 8, 8, 8, 8, 8).toList(), result);
   }
 
+  @Test
   public void testTraverseUnique() {
     assertEquals(Arrays.asList(1, 2, 5, 6, 7, 3, 8, 9, 10, 4, 11, 12, 13), numTraverser().unique().toList());
     JBTreeTraverser<Integer> t0 = numTraverser().unique(o -> o % 5);
@@ -825,6 +882,7 @@ public class TreeTraverserTest extends TestCase {
                  num2Traverser().withTraversal(TreeTraversal.PLAIN_BFS.unique().unique()).toList());
   }
 
+  @Test
   public void testTraverseCached() {
     HashMap<Integer, Collection<Integer>> map1 = new HashMap<>(numbers());
     JBTreeTraverser<Integer> traverser = JBTreeTraverser.from(Functions.compose(ASSERT_NUMBER, a -> map1.remove(a))).withRoot(1);
@@ -834,6 +892,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList(1), traverser.toList());
   }
 
+  @Test
   public void testTraverseMap() {
     Condition<String> notEmpty = o -> !o.isEmpty();
     Condition<String> isThirteen = o -> "13".equals(o);
@@ -864,6 +923,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList("1", "5", "7", "3", "9", "11"), mapped4B.toList());
   }
 
+  @Test
   public void testTraverseMapStateful() {
     JBTreeTraverser<Integer> t = numTraverser();
     class F extends JBIterable.SFun<Integer, String> {
@@ -903,6 +963,7 @@ public class TreeTraverserTest extends TestCase {
     };
   }
 
+  @Test
   public void testGuidedDfs() {
     verifyGuidedTraversal(TreeTraversal.PRE_ORDER_DFS);
     verifyGuidedTraversal(TreeTraversal.POST_ORDER_DFS);
@@ -925,15 +986,17 @@ public class TreeTraverserTest extends TestCase {
         .map(i -> TextRange.from(i, r.getLength() / 4)));
   }
 
+  @Test
   public void testSimpleFilter() {
     assertEquals(Arrays.asList(1, 5, 7, 3, 9, 11, 13), numTraverser().filter(IS_ODD).toList());
   }
 
+  @Test
   public void testTraverserOpsOrder() {
     int[] count = {0};
-    Condition<Integer> c1 = _ -> { assertEquals("incorrect order (1)", 1, count[0]++ % 3 + 1); return true; };
-    Condition<Integer> c2 = _ -> { assertEquals("incorrect order (2)", 2, count[0]++ % 3 + 1); return true; };
-    Condition<Integer> c3 = _ -> { assertEquals("incorrect order (3)", 3, count[0]++ % 3 + 1); return true; };
+    Condition<Integer> c1 = _ -> { assertEquals(1, count[0]++ % 3 + 1, "incorrect order (1)"); return true; };
+    Condition<Integer> c2 = _ -> { assertEquals(2, count[0]++ % 3 + 1, "incorrect order (2)"); return true; };
+    Condition<Integer> c3 = _ -> { assertEquals(3, count[0]++ % 3 + 1, "incorrect order (3)"); return true; };
     List<Integer> all = numTraverser().toList();
 
     // expand
@@ -968,11 +1031,13 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(all, numTraverser().intercept(f1).intercept(f2).intercept(f3).toList());
   }
 
+  @Test
   public void testSimpleExpand() {
     assertEquals(Arrays.asList(1, 2, 3, 8, 9, 10, 4), numTraverser().expand(IS_ODD).toList());
     assertEquals(Arrays.asList(1, 2, 3, 8, 9, 26, 27, 28, 10, 4), num2Traverser().expand(IS_ODD).toList());
   }
 
+  @Test
   public void testExpandFilter() {
     assertEquals(Arrays.asList(1, 3, 9), numTraverser().expand(IS_ODD).filter(IS_ODD).toList());
     assertEquals(Arrays.asList(1, 3, 9), numTraverser().expandAndFilter(IS_ODD).toList());
@@ -980,10 +1045,12 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList(2, 8, 26, 28, 10, 4), num2Traverser().expandAndSkip(IS_ODD).toList());
   }
 
+  @Test
   public void testSkipExpandedDfs() {
     assertEquals(Arrays.asList(2, 8, 9, 10, 4), numTraverser().expand(IS_ODD).traverse(TreeTraversal.LEAVES_DFS).toList());
   }
 
+  @Test
   public void testOnRange() {
     assertEquals(13, numTraverser().onRange(o -> true).traverse().size());
     JBTreeTraverser<TextRange> ranges = rangeTraverser();
@@ -994,56 +1061,68 @@ public class TreeTraverserTest extends TestCase {
                    .preOrderDfsTraversal().map(Object::toString).toList());
   }
 
+  @Test
   public void testRangeChildrenLeavesDfs() {
     assertEquals(Arrays.asList(5, 6, 3, 11, 12, 13),
                  numTraverser().regard(not(inRange(7, 10))).traverse(TreeTraversal.LEAVES_DFS).toList());
   }
 
+  @Test
   public void testRangeChildrenLeavesBfs() {
     assertEquals(Arrays.asList(5, 6, 3, 11, 12, 13),
                  numTraverser().regard(not(inRange(7, 10))).traverse(TreeTraversal.LEAVES_DFS).toList());
   }
 
+  @Test
   public void testHideOneNodeDfs() {
     assertEquals(Arrays.asList(1, 2, 5, 6, 7, 4, 11, 12, 13),
                  numTraverser().expandAndFilter(x -> x != 3).traverse(TreeTraversal.PRE_ORDER_DFS).toList());
   }
 
+  @Test
   public void testHideOneNodeCompletelyBfs() {
     assertEquals(Arrays.asList(1, 2, 4, 5, 6, 7, 11, 12, 13),
                  numTraverser().expandAndFilter(x -> x != 3).traverse(TreeTraversal.PLAIN_BFS).toList());
   }
 
+  @Test
   public void testSkipExpandedCompletelyBfs() {
     assertEquals(Arrays.asList(2, 4, 8, 9, 10), numTraverser().expand(IS_ODD).traverse(TreeTraversal.LEAVES_BFS).toList());
   }
 
+  @Test
   public void testExpandSkipFilterReset() {
     assertEquals(Arrays.asList(1, 5, 7, 3, 9, 11, 13),
                  numTraverser().expand(IS_ODD).withTraversal(TreeTraversal.LEAVES_DFS).reset().filter(IS_ODD).toList());
   }
 
+  @Test
   public void testForceExcludeReset() {
     assertEquals(Arrays.asList(1, 2, 6, 4, 12), numTraverser().forceIgnore(IS_ODD).reset().toList());
   }
 
+  @Test
   public void testForceSkipReset() {
     assertEquals(Arrays.asList(1, 2, 6, 8, 10, 4, 12), numTraverser().forceDisregard(IS_ODD).reset().toList());
   }
 
+  @Test
   public void testForceSkipLeavesDfs() {
     assertEquals(Arrays.asList(6, 8, 10, 12), numTraverser().forceDisregard(IS_ODD).traverse(TreeTraversal.LEAVES_DFS).toList());
   }
 
+  @Test
   public void testFilterChildren() {
     assertEquals(Arrays.asList(1, 5, 7, 3, 9, 11, 13), numTraverser().regard(IS_ODD).toList());
   }
 
+  @Test
   public void testEndlessGraph() {
     JBTreeTraverser<Integer> t = new JBTreeTraverser<>(k -> JBIterable.generate(k, INCREMENT).map(SQUARE).take(3));
     assertEquals(Arrays.asList(1, 1, 4, 9, 1, 4, 9, 16, 25, 36, 81), t.withRoot(1).bfsTraversal().take(11).toList());
   }
 
+  @Test
   public void testEndlessGraphParents() {
     JBTreeTraverser<Integer> t = new JBTreeTraverser<>(k -> JBIterable.generate(1, k, FIBONACCI).skip(2).take(3));
     TreeTraversal.TracingIt<Integer> it = t.withRoot(1).preOrderDfsTraversal().skip(20).typedIterator();
@@ -1053,6 +1132,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList(21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1), cursor.backtrace().toList());
   }
 
+  @Test
   public void testEdgeFilter() {
     JBTreeTraverser<Integer> t = numTraverser();
     JBIterable<Integer> it = t.regard(new FilteredTraverserBase.EdgeFilter<>() {
@@ -1065,6 +1145,7 @@ public class TreeTraverserTest extends TestCase {
     assertEquals(Arrays.asList(1, 2, 5, 8, 10, 4, 11), it.toList());
   }
 
+  @Test
   public void testStatefulChildFilter() {
     JBTreeTraverser<Integer> t = numTraverser();
     class F extends JBIterable.SCond<Integer> {

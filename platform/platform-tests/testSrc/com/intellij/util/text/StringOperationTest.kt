@@ -6,8 +6,9 @@ import com.intellij.util.text.StringOperation.applyOperations
 import com.intellij.util.text.StringOperation.insert
 import com.intellij.util.text.StringOperation.remove
 import com.intellij.util.text.StringOperation.replace
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class StringOperationTest {
   @Test
@@ -46,19 +47,25 @@ class StringOperationTest {
     assertEquals("abcd", applyOperations("abc", listOf(replace(3, 3, "d"))))
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `replace outside of string`() {
-    applyOperations("abc", listOf(replace(2, 4, "d")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(2, 4, "d")))
+    }
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `insert outside of string`() {
-    applyOperations("abc", listOf(replace(4, 4, "d")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(4, 4, "d")))
+    }
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `remove outside of string`() {
-    applyOperations("abc", listOf(replace(2, 4, "")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(2, 4, "")))
+    }
   }
 
   @Test
@@ -77,44 +84,60 @@ class StringOperationTest {
     assertEquals("adebc", applyOperations("abc", listOf(replace(1, 1, "d"), replace(1, 1, "e"))))
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `remove same range twice`() {
-    applyOperations("abc", listOf(replace(1, 2, ""), replace(1, 2, "")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(1, 2, ""), replace(1, 2, "")))
+    }
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `replace same range twice`() {
-    applyOperations("abc", listOf(replace(1, 2, "d"), replace(1, 2, "e")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(1, 2, "d"), replace(1, 2, "e")))
+    }
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `remove intersected ranges`() {
-    applyOperations("abc", listOf(replace(0, 2, ""), replace(1, 3, "")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(0, 2, ""), replace(1, 3, "")))
+    }
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `replace intersected ranges`() {
-    applyOperations("abc", listOf(replace(0, 2, "d"), replace(1, 3, "e")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(0, 2, "d"), replace(1, 3, "e")))
+    }
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `remove ranges with same start offset`() {
-    applyOperations("abc", listOf(replace(1, 2, ""), replace(1, 3, "")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(1, 2, ""), replace(1, 3, "")))
+    }
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `replace ranges with same start offset`() {
-    applyOperations("abc", listOf(replace(1, 2, "d"), replace(1, 3, "e")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(1, 2, "d"), replace(1, 3, "e")))
+    }
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `remove ranges with same end offset`() {
-    applyOperations("abc", listOf(replace(0, 2, ""), replace(1, 2, "")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(0, 2, ""), replace(1, 2, "")))
+    }
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun `replace ranges with same end offset`() {
-    applyOperations("abc", listOf(replace(0, 2, "d"), replace(1, 2, "e")))
+    assertThrows<IndexOutOfBoundsException> {
+      applyOperations("abc", listOf(replace(0, 2, "d"), replace(1, 2, "e")))
+    }
   }
 
   @Test

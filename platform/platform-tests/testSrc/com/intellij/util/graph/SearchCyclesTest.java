@@ -17,19 +17,21 @@
 package com.intellij.util.graph;
 
 import com.intellij.openapi.util.text.StringUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.getAlgorithmsInstance;
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.initGraph;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * @author anna
  */
-public class SearchCyclesTest extends GraphTestCase {
+public class SearchCyclesTest {
   @Test
   public void test1() {
     final Map<String, String> graph = new HashMap<>();

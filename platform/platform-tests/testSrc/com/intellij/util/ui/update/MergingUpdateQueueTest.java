@@ -2,16 +2,21 @@
 package com.intellij.util.ui.update;
 
 import com.intellij.concurrency.JobScheduler;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.EmptyRunnable;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.util.Alarm;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.WaitFor;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,8 +31,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class MergingUpdateQueueTest extends LightPlatformTestCase {
+@TestApplication
+public class MergingUpdateQueueTest {
+  @Test
   public void testOnShowNotify() {
     final MyUpdate first = new MyUpdate("first");
     final MyUpdate second = new MyUpdate("second");
@@ -48,6 +58,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertAfterProcessing(second, true, true);
   }
 
+  @Test
   public void testPriority() {
     final boolean[] attempts = new boolean[3];
 
@@ -94,6 +105,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertAfterProcessing(third, true, true);
   }
 
+  @Test
   public void testDoNoExecuteExpired() {
 
     final boolean[] expired = new boolean[1];
@@ -124,6 +136,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
   }
 
 
+  @Test
   public void testOnShowNotifyMerging() {
     final MyUpdate twin1 = new MyUpdate("twin");
     final MyUpdate twin2 = new MyUpdate("twin");
@@ -143,6 +156,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertAfterProcessing(twin2, true, true);
   }
 
+  @Test
   public void testExecuteWhenActive() {
     final MyQueue queue = new MyQueue();
 
@@ -160,6 +174,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertAfterProcessing(second, true, true);
   }
 
+  @Test
   public void testMergeWhenActive() {
     final MyQueue queue = new MyQueue();
 
@@ -177,10 +192,12 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertAfterProcessing(twin2, true, true);
   }
 
+  @Test
   public void testEatByQueue() {
     executeEatingTest(false);
   }
 
+  @Test
   public void testEatUpdatesInQueue() {
     executeEatingTest(true);
   }
@@ -211,6 +228,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertAfterProcessing(food, false, false);
   }
 
+  @Test
   public void testConcurrentFlushing() {
     final MyQueue queue = new MyQueue();
     queue.showNotify();
@@ -226,6 +244,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     waitForExecution(queue);
   }
 
+  @Test
   public void testBlockingFlush() throws Exception {
     MyQueue queue = new MyQueue();
     queue.showNotify();
@@ -241,7 +260,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
       }
     });
     while (executed.get() == null) {
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
       Thread.sleep(50);
     }
     Object result = executed.get();
@@ -251,6 +270,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertTrue(Boolean.TRUE.equals(executed.get()));
   }
 
+  @Test
   public void testConcurrentQueueing() {
     final MyQueue queue = new MyQueue();
     queue.showNotify();
@@ -340,6 +360,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     }.assertCompleted();
   }
 
+  @Test
   public void testReallyMergeEqualIdentityEqualPriority() {
     MyQueue queue = new MyQueue();
     AtomicInteger count = new AtomicInteger();
@@ -359,6 +380,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertEquals(100, count.get());
   }
 
+  @Test
   public void testMultiThreadedQueueing() throws ExecutionException, InterruptedException {
     final MyQueue queue = new MyQueue(20);
     queue.showNotify();
@@ -390,6 +412,7 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertEquals(1000, count.get());
   }
 
+  @Test
   public void testSamePriorityQueriesAreExecutedInAdditionOrder() {
     final MyQueue queue = new MyQueue();
 
@@ -411,9 +434,10 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertEquals(expected.toString(), actual.toString());
   }
 
-  public void testAddRequestsInPooledThreadDoNotExecuteConcurrently() throws InterruptedException {
+  @Test
+  public void testAddRequestsInPooledThreadDoNotExecuteConcurrently(@TestDisposable Disposable disposable) throws InterruptedException {
     int delay = 10;
-    MergingUpdateQueue queue = new MergingUpdateQueue("x", delay, true, null, getTestRootDisposable(), null, Alarm.ThreadToUse.POOLED_THREAD);
+    MergingUpdateQueue queue = new MergingUpdateQueue("x", delay, true, null, disposable, null, Alarm.ThreadToUse.POOLED_THREAD);
     CountDownLatch startedExecuting1 = new CountDownLatch(1);
     CountDownLatch canContinue = new CountDownLatch(1);
     queue.queue(new Update("1") {
@@ -440,8 +464,10 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     canContinue.countDown();
     assertTrue(startedExecuting2.await(10, TimeUnit.SECONDS));
   }
-  public void testQueueInsideQueueMustNotInterfereWithWaitForAllExecuted() throws Exception {
-    MergingUpdateQueue queue = new MergingUpdateQueue(getTestName(false), 100, true, null, getTestRootDisposable(), null, Alarm.ThreadToUse.POOLED_THREAD);
+
+  @Test
+  public void testQueueInsideQueueMustNotInterfereWithWaitForAllExecuted(TestInfo testInfo, @TestDisposable Disposable disposable) throws Exception {
+    MergingUpdateQueue queue = new MergingUpdateQueue(PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false), 100, true, null, disposable, null, Alarm.ThreadToUse.POOLED_THREAD);
     CountDownLatch latch = new CountDownLatch(1);
     AtomicBoolean secondExecuted = new AtomicBoolean();
     queue.queue(Update.create("first", () -> {
@@ -457,8 +483,9 @@ public class MergingUpdateQueueTest extends LightPlatformTestCase {
     assertTrue(secondExecuted.get());
   }
 
-  public void testMustRejectOnDispose() {
-    MergingUpdateQueue queue = new MergingUpdateQueue(getTestName(false), 1_000_000, true, null, getTestRootDisposable(), null, Alarm.ThreadToUse.POOLED_THREAD);
+  @Test
+  public void testMustRejectOnDispose(TestInfo testInfo, @TestDisposable Disposable disposable) {
+    MergingUpdateQueue queue = new MergingUpdateQueue(PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false), 1_000_000, true, null, disposable, null, Alarm.ThreadToUse.POOLED_THREAD);
     Update update = new Update(this) {
       @Override
       public void run() {

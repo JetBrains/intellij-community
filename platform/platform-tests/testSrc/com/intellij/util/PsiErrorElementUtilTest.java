@@ -16,27 +16,41 @@
 package com.intellij.util;
 
 import com.intellij.openapi.fileTypes.StdFileTypes;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
-import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class PsiErrorElementUtilTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return PlatformTestUtil.getPlatformTestDataPath();
+@TestApplication
+public class PsiErrorElementUtilTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(PlatformTestUtil.getPlatformTestDataPath());
   }
 
+  @Test
   public void testNoErrors() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile file = myFixture.configureByText(StdFileTypes.XML, "<hello></hello>");
-    Assert.assertFalse(PsiErrorElementUtil.hasErrors(getProject(), file.getVirtualFile()));
+    assertFalse(PsiErrorElementUtil.hasErrors(myFixture.getProject(), file.getVirtualFile()));
   }
 
+  @Test
   public void testErrors() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     PsiFile file = myFixture.configureByText(StdFileTypes.XML, "<hello></hello");
-    Assert.assertTrue(PsiErrorElementUtil.hasErrors(getProject(), file.getVirtualFile()));
+    assertTrue(PsiErrorElementUtil.hasErrors(myFixture.getProject(), file.getVirtualFile()));
   }
 }

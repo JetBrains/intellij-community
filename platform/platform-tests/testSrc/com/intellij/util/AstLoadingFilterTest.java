@@ -1,23 +1,37 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util;
 
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.DefaultLogger;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.ThrowableComputable;
-import com.intellij.openapi.util.registry.Registry;
 import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.testFramework.TestLoggerFactory;
 import com.intellij.testFramework.TestLoggerKt;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.RegistryKey;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
-public class AstLoadingFilterTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    Registry.get("ast.loading.filter").setValue(true, getTestRootDisposable());
-  }
+@TestApplication
+@RegistryKey(key = "ast.loading.filter", value = "true")
+public class AstLoadingFilterTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
 
   private PsiFileImpl addFile() {
-    return (PsiFileImpl)myFixture.addFileToProject(
+    return (PsiFileImpl)codeInsightFixture.get().addFileToProject(
       "classes.java",
       """
         class A {
@@ -29,7 +43,7 @@ public class AstLoadingFilterTest extends BasePlatformTestCase {
   }
 
   private PsiFileImpl addAnotherFile() {
-    return (PsiFileImpl)myFixture.addFileToProject(
+    return (PsiFileImpl)codeInsightFixture.get().addFileToProject(
       "classes2.java",
       """
         class C {
@@ -40,45 +54,52 @@ public class AstLoadingFilterTest extends BasePlatformTestCase {
     );
   }
 
-  public void testDisallowedLoading() throws Exception {
-    DefaultLogger.disableStderrDumping(getTestRootDisposable());
+  @Test
+  public void testDisallowedLoading(@TestDisposable Disposable disposable) throws Exception {
+    DefaultLogger.disableStderrDumping(disposable);
     TestLoggerKt.rethrowLoggedErrorsIn(() -> {
       PsiFileImpl file = addFile();
       assertFalse(file.isContentsLoaded());
-      assertThrows(
-        AstLoadingException.class,
-        () -> AstLoadingFilter.disallowTreeLoading(
+      assertAstLoadingException(
+        () -> ReadAction.computeBlocking(() -> AstLoadingFilter.disallowTreeLoading(
           () -> file.getNode()
-        )
+        ))
       );
     });
   }
 
-  public void testForceAllowLoading() throws Exception {
-    DefaultLogger.disableStderrDumping(getTestRootDisposable());
+  @Test
+  public void testForceAllowLoading(@TestDisposable Disposable disposable) throws Exception {
+    DefaultLogger.disableStderrDumping(disposable);
     TestLoggerKt.rethrowLoggedErrorsIn(() -> {
       PsiFileImpl file = addFile();
       assertFalse(file.isContentsLoaded());
       PsiFileImpl anotherFile = addAnotherFile();
       assertFalse(anotherFile.isContentsLoaded());
-      assertNoException(
-        AstLoadingException.class,
-        () -> AstLoadingFilter.disallowTreeLoading(
+      assertDoesNotThrow(
+        () -> ReadAction.computeBlocking(() -> AstLoadingFilter.disallowTreeLoading(
           () -> AstLoadingFilter.forceAllowTreeLoading(
             file,                                                                 // allow for file
             (ThrowableComputable<?, RuntimeException>)() -> file.getNode()        // access its node -> no exception
           )
-        )
+        ))
       );
-      assertThrows(
-        AstLoadingException.class,
-        () -> AstLoadingFilter.disallowTreeLoading(
+      assertAstLoadingException(
+        () -> ReadAction.computeBlocking(() -> AstLoadingFilter.disallowTreeLoading(
           () -> AstLoadingFilter.forceAllowTreeLoading(
             file,                                                                 // allow for file
             (ThrowableComputable<?, RuntimeException>)() -> anotherFile.getNode() // access another file node -> exception
           )
-        )
+        ))
       );
     });
+  }
+
+  private static void assertAstLoadingException(Executable executable) {
+    Throwable thrown = assertThrows(Throwable.class, executable);
+    while (thrown instanceof TestLoggerFactory.TestLoggerAssertionError && thrown.getCause() != null) {
+      thrown = thrown.getCause();
+    }
+    assertInstanceOf(AstLoadingException.class, thrown);
   }
 }

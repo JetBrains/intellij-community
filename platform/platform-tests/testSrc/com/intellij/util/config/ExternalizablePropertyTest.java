@@ -5,20 +5,24 @@ import com.intellij.openapi.util.InvalidDataException;
 import com.intellij.openapi.util.JDOMExternalizable;
 import com.intellij.openapi.util.WriteExternalException;
 import com.intellij.util.NewInstanceFactory;
-import junit.framework.TestCase;
 import org.jdom.Element;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
-public class ExternalizablePropertyTest extends TestCase {
+public class ExternalizablePropertyTest {
   private final ExternalizablePropertyContainer myContainer = new ExternalizablePropertyContainer();
   private static final ListProperty<MockJDOMExternalizable> PROPERTY = new ListProperty<>("list");
   private static final Externalizer<MockJDOMExternalizable> EXTERNALIZER =
     new Externalizer.FactoryBased<>(NewInstanceFactory.fromClass(MockJDOMExternalizable.class));
 
+  @Test
   public void testListProperty() {
     assertFalse(PROPERTY.getIterator(myContainer).hasNext());
     List defaultValue = PROPERTY.get(myContainer);
@@ -31,6 +35,7 @@ public class ExternalizablePropertyTest extends TestCase {
     assertSame(item, PROPERTY.getIterator(myContainer).next());
   }
 
+  @Test
   public void testReadList() throws InvalidDataException {
     Element containerElement = new Element("xxx");
     Element listElement = new Element("list");
@@ -44,6 +49,7 @@ public class ExternalizablePropertyTest extends TestCase {
     assertEquals(1, list.size());
   }
 
+  @Test
   public void testDoesntWriteUnknownProperty() throws WriteExternalException {
     StringProperty property = new StringProperty("unknown", "");
     property.set(myContainer, "abc");
@@ -54,6 +60,7 @@ public class ExternalizablePropertyTest extends TestCase {
     assertThat(element.getChildren()).isEmpty();
   }
 
+  @Test
   public void testWriteList() throws WriteExternalException {
     myContainer.registerProperty(PROPERTY, "item", EXTERNALIZER);
     PROPERTY.getModifiableList(myContainer).add(new MockJDOMExternalizable());

@@ -4,8 +4,8 @@ package com.intellij.util.net.ssl;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.util.Ref;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
@@ -14,8 +14,10 @@ import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClientBuilder;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
-import org.junit.Ignore;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 
 import javax.net.ssl.X509TrustManager;
 import java.security.cert.X509Certificate;
@@ -23,13 +25,19 @@ import java.util.Arrays;
 import java.util.List;
 
 import static com.intellij.util.net.ssl.ConfirmingTrustManager.MutableTrustManager;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * @author Mikhail Golubev
  */
 // community/platform/testFramework/testResources/tests/testGroups.properties [DISABLED_TESTS]
-@Ignore("Disabled in testGroups.properties")
-public class CertificateTest extends LightPlatformTestCase {
+@Disabled("Disabled in testGroups.properties")
+@TestApplication
+public class CertificateTest {
   @NonNls private static final String AUTHORITY_CN = "certificates-tests.labs.intellij.net";
 
   @NonNls private static final String TRUSTED_CERT_CN = "trusted.certificates-tests.labs.intellij.net";
@@ -52,6 +60,7 @@ public class CertificateTest extends LightPlatformTestCase {
   private X509Certificate myAuthorityCertificate;
 
 
+  @Test
   public void testSetUp() {
     assertTrue(myTrustManager.containsCertificate(AUTHORITY_CN));
   }
@@ -60,6 +69,7 @@ public class CertificateTest extends LightPlatformTestCase {
    * Test that expired certificate doesn't pass JSSE timestamp check and hence untrusted and added explicitly, although
    * issued by our test CA.
    */
+  @Test
   public void testExpiredCertificate() throws Exception {
     doTest(EXPIRED_CERT_CN, true);
   }
@@ -67,6 +77,7 @@ public class CertificateTest extends LightPlatformTestCase {
   /**
    * Test that self-signed certificate, that wasn't issued by out test CA, is untrusted and thus added explicitly.
    */
+  @Test
   public void testSelfSignedCertificate() throws Exception {
     doTest(SELF_SIGNED_CERT_CN, true);
   }
@@ -76,6 +87,7 @@ public class CertificateTest extends LightPlatformTestCase {
    * it merely tests that even certificate with illegal CN field (i.e. it doesn't match requested URL).
    * is trusted, because issued by our test CA.
    */
+  @Test
   public void testWrongHostnameCertificate() throws Exception {
     // wrong hostname doesn't lead to any warning by now, thus it's treated the same as trusted certificate
     doTest(WRONG_HOSTNAME_CERT_URL, WRONG_HOSTNAME_CERT_CN, false);
@@ -84,17 +96,19 @@ public class CertificateTest extends LightPlatformTestCase {
   /**
    * Test that certificate with correct hostname, validity terms and issued by our test CA is trusted.
    */
+  @Test
   public void testTrustedCertificate() throws Exception {
     doTest(TRUSTED_CERT_CN, false);
   }
 
+  @Test
   public void testAdditionalSystemTrustManager() throws Exception {
-    Assert.assertTrue(myTrustManager.removeCertificate(myAuthorityCertificate));
+    assertTrue(myTrustManager.removeCertificate(myAuthorityCertificate));
 
-    Assert.assertFalse(myTrustManager.containsCertificate(TRUSTED_CERT_CN));
+    assertFalse(myTrustManager.containsCertificate(TRUSTED_CERT_CN));
     assertEquals(0, myTrustManager.getCertificates().size());
     List<X509Certificate> acceptedIssuersBefore = Arrays.asList(myCertificateManager.getTrustManager().getAcceptedIssuers());
-    Assert.assertFalse(acceptedIssuersBefore.contains(myAuthorityCertificate));
+    assertFalse(acceptedIssuersBefore.contains(myAuthorityCertificate));
 
     X509TrustManager customTrustManager = ConfirmingTrustManager.createTrustManagerFromCertificates(
       List.of(myAuthorityCertificate)
@@ -103,13 +117,13 @@ public class CertificateTest extends LightPlatformTestCase {
     myCertificateManager.getTrustManager().addSystemTrustManager(customTrustManager);
     try {
       List<X509Certificate> acceptedIssuersAfter = Arrays.asList(myCertificateManager.getTrustManager().getAcceptedIssuers());
-      Assert.assertTrue(acceptedIssuersAfter.contains(myAuthorityCertificate));
+      assertTrue(acceptedIssuersAfter.contains(myAuthorityCertificate));
 
       doTestHttpCall("https://" + TRUSTED_CERT_CN);
 
       // No certificates were added to mutable store
       assertEquals(0, myTrustManager.getCertificates().size());
-      Assert.assertFalse(myTrustManager.containsCertificate(TRUSTED_CERT_CN));
+      assertFalse(myTrustManager.containsCertificate(TRUSTED_CERT_CN));
     }
     finally {
       myCertificateManager.getTrustManager().removeSystemTrustManager(customTrustManager);
@@ -139,6 +153,7 @@ public class CertificateTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testDeadlockDetection() throws Exception {
     final Ref<Throwable> throwableRef = new Ref<>();
 
@@ -153,7 +168,7 @@ public class CertificateTest extends LightPlatformTestCase {
             throw new AssertionError("Deadlock was not detected in time");
           });
           // should be rejected after 5 seconds
-          assertFalse("Certificate should be rejected", accepted);
+          assertFalse(accepted, "Certificate should be rejected");
         }
         catch (Throwable e) {
           throwableRef.set(e);
@@ -180,9 +195,8 @@ public class CertificateTest extends LightPlatformTestCase {
     t[0].join();
   }
 
-  @Override
+  @BeforeEach
   public void setUp() throws Exception {
-    super.setUp();
     myCertificateManager = CertificateManager.getInstance();
     // add CA certificate
     myTrustManager = myCertificateManager.getCustomTrustManager();
@@ -196,21 +210,15 @@ public class CertificateTest extends LightPlatformTestCase {
     myTrustManager.addCertificate(myAuthorityCertificate);
   }
 
-  @Override
+  @AfterEach
   public void tearDown() throws Exception {
     try {
       assertTrue(myTrustManager.removeAllCertificates());
-      assertEmpty(myTrustManager.getCertificates());
+      assertThat(myTrustManager.getCertificates()).isEmpty();
     }
     finally {
-      try {
+      if (myClient != null) {
         myClient.close();
-      }
-      catch (Throwable e) {
-        addSuppressedException(e);
-      }
-      finally {
-        super.tearDown();
       }
     }
   }

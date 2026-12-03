@@ -3,11 +3,9 @@ package com.intellij.util.containers;
 
 import com.intellij.concurrency.ConcurrentCollectionFactory;
 import com.intellij.openapi.util.Factory;
-import org.junit.Assert;
-import org.junit.Assume;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -16,7 +14,13 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
-@RunWith(Parameterized.class)
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+@ParameterizedClass(name = "{0}")
+@MethodSource("parameters")
 public class MapInvariantsTestSuite {
   private final Factory<? extends Map<Object, Object>> factory;
 
@@ -24,7 +28,6 @@ public class MapInvariantsTestSuite {
     factory = fac;
   }
 
-  @Parameterized.Parameters(name = "{0}")
   public static Iterable<Object[]> parameters() {
     return Arrays.asList(
       name("Our HashMap", HashMap::new),
@@ -41,35 +44,35 @@ public class MapInvariantsTestSuite {
   public void checkNullKeys() {
     Map<Object, Object> map = factory.create();
     String val = "val";
-    Assume.assumeTrue("Does not support null keys", isSupported(() -> map.put(null, val)));
-    Assert.assertEquals(1, map.size());
-    Assert.assertTrue("Null key not found", map.containsKey(null));
-    Assert.assertEquals(1, map.size());
-    Assert.assertEquals("Val differs", val, map.get(null));
-    Assert.assertEquals(1, map.size());
-    Assert.assertEquals("Removed val differs", val, map.remove(null));
-    Assert.assertEquals(0, map.size());
+    assumeTrue(isSupported(() -> map.put(null, val)), "Does not support null keys");
+    assertEquals(1, map.size());
+    assertTrue(map.containsKey(null), "Null key not found");
+    assertEquals(1, map.size());
+    assertEquals(val, map.get(null), "Val differs");
+    assertEquals(1, map.size());
+    assertEquals(val, map.remove(null), "Removed val differs");
+    assertEquals(0, map.size());
     map.put(null, val);
-    Assert.assertTrue("Removed val differs", map.remove(null, val));
-    Assert.assertEquals(0, map.size());
+    assertTrue(map.remove(null, val), "Removed val differs");
+    assertEquals(0, map.size());
   }
 
   @Test
   public void checkNullVals() {
     Map<Object, Object> map = factory.create();
     String key = "key";
-    Assume.assumeTrue("Does not support null values", isSupported(() -> map.put(key, null)));
-    Assert.assertEquals(1, map.size());
-    Assert.assertTrue("Null val not found", map.containsValue(null));
-    Assert.assertTrue("Null val not found by key", map.containsKey(key));
-    Assert.assertEquals(1, map.size());
-    Assert.assertNull("Val differs", map.get(key));
-    Assert.assertEquals(1, map.size());
-    Assert.assertNull("Removed val differs", map.remove(key));
-    Assert.assertEquals(0, map.size());
+    assumeTrue(isSupported(() -> map.put(key, null)), "Does not support null values");
+    assertEquals(1, map.size());
+    assertTrue(map.containsValue(null), "Null val not found");
+    assertTrue(map.containsKey(key), "Null val not found by key");
+    assertEquals(1, map.size());
+    assertNull(map.get(key), "Val differs");
+    assertEquals(1, map.size());
+    assertNull(map.remove(key), "Removed val differs");
+    assertEquals(0, map.size());
     map.put(key, null);
-    Assert.assertTrue("Removed val differs", map.remove(key, null));
-    Assert.assertEquals(0, map.size());
+    assertTrue(map.remove(key, null), "Removed val differs");
+    assertEquals(0, map.size());
   }
 
   @Test
@@ -89,21 +92,21 @@ public class MapInvariantsTestSuite {
 
   private void checkEntrySetImpl(String key, String val) {
     Map<Object, Object> map = factory.create();
-    Assume.assumeTrue("Adding (" + key + ", " + val + ") not supported", isSupported(() -> map.put(key, val)));
+    assumeTrue(isSupported(() -> map.put(key, val)), "Adding (" + key + ", " + val + ") not supported");
     Set<Map.Entry<Object, Object>> entries = map.entrySet();
-    Assert.assertEquals(1, entries.size());
-    Assume.assumeTrue("Entry set is readonly", isSupported(() -> entries.clear()));
-    Assert.assertEquals(0, entries.size());
-    Assert.assertEquals(0, map.size());
+    assertEquals(1, entries.size());
+    assumeTrue(isSupported(() -> entries.clear()), "Entry set is readonly");
+    assertEquals(0, entries.size());
+    assertEquals(0, map.size());
     map.put(key, val);
-    Assert.assertEquals(1, entries.size());
+    assertEquals(1, entries.size());
     Iterator<Map.Entry<Object, Object>> it = entries.iterator();
     Map.Entry<Object, Object> o = it.next();
-    Assert.assertEquals(key, o.getKey());
-    Assert.assertEquals(val, o.getValue());
+    assertEquals(key, o.getKey());
+    assertEquals(val, o.getValue());
     it.remove();
-    Assert.assertEquals(0, entries.size());
-    Assert.assertEquals(0, map.size());
+    assertEquals(0, entries.size());
+    assertEquals(0, map.size());
   }
 
   @Test
@@ -119,24 +122,24 @@ public class MapInvariantsTestSuite {
   private void checkKeySetImpl(String key) {
     String val = "val";
     Map<Object, Object> map = factory.create();
-    Assume.assumeTrue("Adding (" + key + ", " + val + ") not supported", isSupported(() -> map.put(key, val)));
+    assumeTrue(isSupported(() -> map.put(key, val)), "Adding (" + key + ", " + val + ") not supported");
     Set<Object> keys = map.keySet();
-    Assert.assertTrue("Key not found", keys.contains(key));
-    Assert.assertEquals(1, keys.size());
-    Assume.assumeTrue("Key set is readonly", isSupported(() -> keys.clear()));
-    Assert.assertEquals(0, keys.size());
-    Assert.assertEquals(0, map.size());
+    assertTrue(keys.contains(key), "Key not found");
+    assertEquals(1, keys.size());
+    assumeTrue(isSupported(() -> keys.clear()), "Key set is readonly");
+    assertEquals(0, keys.size());
+    assertEquals(0, map.size());
     map.put(key, val);
-    Assert.assertEquals(1, keys.size());
+    assertEquals(1, keys.size());
     Iterator<?> it = keys.iterator();
-    Assert.assertEquals(key, it.next());
+    assertEquals(key, it.next());
     it.remove();
-    Assert.assertEquals(0, keys.size());
-    Assert.assertEquals(0, map.size());
+    assertEquals(0, keys.size());
+    assertEquals(0, map.size());
     map.put(key, val);
     keys.remove(key);
-    Assert.assertEquals(0, keys.size());
-    Assert.assertEquals(0, map.size());
+    assertEquals(0, keys.size());
+    assertEquals(0, map.size());
   }
 
   @Test
@@ -152,24 +155,24 @@ public class MapInvariantsTestSuite {
   private void checkValuesImpl(String val) {
     String key = "key";
     Map<Object, Object> map = factory.create();
-    Assume.assumeTrue("Adding (" + key + ", " + val + ") not supported", isSupported(() -> map.put(key, val)));
+    assumeTrue(isSupported(() -> map.put(key, val)), "Adding (" + key + ", " + val + ") not supported");
     Collection<Object> values = map.values();
-    Assert.assertTrue("Value not found", values.contains(val));
-    Assert.assertEquals(1, values.size());
-    Assume.assumeTrue("Values is readonly", isSupported(() -> values.clear()));
-    Assert.assertEquals(0, values.size());
-    Assert.assertEquals(0, map.size());
+    assertTrue(values.contains(val), "Value not found");
+    assertEquals(1, values.size());
+    assumeTrue(isSupported(() -> values.clear()), "Values is readonly");
+    assertEquals(0, values.size());
+    assertEquals(0, map.size());
     map.put(key, val);
-    Assert.assertEquals(1, values.size());
+    assertEquals(1, values.size());
     Iterator<?> it = values.iterator();
-    Assert.assertEquals(val, it.next());
+    assertEquals(val, it.next());
     it.remove();
-    Assert.assertEquals(0, values.size());
-    Assert.assertEquals(0, map.size());
+    assertEquals(0, values.size());
+    assertEquals(0, map.size());
     map.put(key, val);
     values.remove(val);
-    Assert.assertEquals(0, values.size());
-    Assert.assertEquals(0, map.size());
+    assertEquals(0, values.size());
+    assertEquals(0, map.size());
   }
 
   private static boolean isSupported(Runnable op) {

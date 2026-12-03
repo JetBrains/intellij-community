@@ -5,15 +5,11 @@ import com.intellij.concurrency.ConcurrentCollectionFactory;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.LeakHunter;
-import com.intellij.testFramework.TestLoggerFactory;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.util.ref.GCUtil;
 import com.intellij.util.ref.GCWatcher;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TestRule;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.lang.ref.Reference;
 import java.lang.ref.SoftReference;
@@ -25,9 +21,20 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.IntStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * tests various
@@ -37,10 +44,7 @@ import java.util.stream.IntStream;
  * {@link ConcurrentCollectionFactory}.create*
  * collections for being really weak/soft/concurrent
  */
-public class ContainerUtilCollectionsTest extends Assert {
-  @Rule
-  public TestRule watcher = TestLoggerFactory.createTestWatcher();
-
+public class ContainerUtilCollectionsTest {
   private static final long TIMEOUT = 5 * 60 * 1000;  // 5 minutes
 
   private static final HashingStrategy<String> IGNORE_CASE_WITH_CRAZY_HASH_STRATEGY = new HashingStrategy<>() {
@@ -55,13 +59,15 @@ public class ContainerUtilCollectionsTest extends Assert {
     }
   };
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWeakMapTossedEvenWithIdentityStrategy() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentWeakIdentityMap();
     checkKeyTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentSoftMapTossedEvenWithIdentityStrategy() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentSoftMap(10, 0.5f, 8, HashingStrategy.identity());
     checkKeyTossedEventually(map);
@@ -85,59 +91,69 @@ public class ContainerUtilCollectionsTest extends Assert {
     checkClearsEventuallyAfterGCPressure(map, () -> map.put(this, new Object()));
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWeakKeyWeakValueTossedEvenWithIdentityStrategy() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentWeakKeyWeakValueIdentityMap();
     checkKeyTossedEventually(map);
     checkValueTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentSoftKeySoftValueTossedEvenWithIdentityStrategy() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentSoftKeySoftValueIdentityMap(10, 0.5f, 8);
     checkKeyTossedEventually(map);
     checkValueTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWeakKeySoftValueTossedEvenWithIdentityStrategy() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentWeakKeySoftValueIdentityMap(10, 0.5f, 8);
     checkKeyTossedEventually(map);
     checkValueTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testWeakMapTossedEvenWithIdentityStrategy() {
     Map<Object, Object> map = CollectionFactory.createWeakIdentityMap(10, 0.5f);
     checkKeyTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testSoftMapTossedEvenWithIdentityStrategy() {
     Map<Object, Object> map = CollectionFactory.createSoftMap(HashingStrategy.identity());
     checkKeyTossedEventually(map);
   }
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testSoftMapSizeIsConstant() {
     Map<Object, Boolean> map = CollectionFactory.createSoftMap();
     checkSizeMethodIsConstantEvenThoughItMightReturnSlightlyBiggerValue(Collections.newSetFromMap(map));
   }
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testSoftMapIdentitySizeIsConstant() {
     Map<Object, Boolean> map = CollectionFactory.createSoftMap(HashingStrategy.identity());
     checkSizeMethodIsConstantEvenThoughItMightReturnSlightlyBiggerValue(Collections.newSetFromMap(map));
   }
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testWeakMapSizeIsConstant() {
     Map<Object, Boolean> map = CollectionFactory.createWeakMap();
     checkSizeMethodIsConstantEvenThoughItMightReturnSlightlyBiggerValue(Collections.newSetFromMap(map));
   }
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testWeakMapIdentitySizeIsConstant() {
     Map<Object, Boolean> map = CollectionFactory.createWeakMap(100, 0.5f, HashingStrategy.identity());
     checkSizeMethodIsConstantEvenThoughItMightReturnSlightlyBiggerValue(Collections.newSetFromMap(map));
   }
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testSoftMapTossedEvenWithCustomStrategy() {
     Map<Object, Object> map = CollectionFactory.createSoftMap(new HashingStrategy<>() {
       @Override
@@ -154,7 +170,8 @@ public class ContainerUtilCollectionsTest extends Assert {
     checkKeyTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testRemoveFromSoftEntrySet() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentSoftMap();
     map.put(this, this);
@@ -166,7 +183,8 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertTrue(map.isEmpty());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testRemoveFromWeakEntrySet() {
     ConcurrentMap<Object, Object> map = ContainerUtil.createConcurrentWeakMap();
     map.put(this, this);
@@ -178,38 +196,45 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertTrue(map.isEmpty());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWeakMapTossed() {
     ConcurrentMap<Object, Object> map = ContainerUtil.createConcurrentWeakMap();
     checkKeyTossedEventually(map);
   }
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWeakMapWithStrategyTossed() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentWeakMap(HashingStrategy.identity());
     checkKeyTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWeakMapDoesntRetainOldValueKeyAfterPutWithTheSameKeyButDifferentValue() {
     checkMapDoesntLeakOldValueAfterPutWithTheSameKeyButDifferentValue(ContainerUtil.createConcurrentWeakMap());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentSoftMapDoesntRetainOldValueKeyAfterPutWithTheSameKeyButDifferentValue() {
     checkMapDoesntLeakOldValueAfterPutWithTheSameKeyButDifferentValue(CollectionFactory.createConcurrentSoftMap());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWKWVMapDoesntRetainOldValueKeyAfterPutWithTheSameKeyButDifferentValue() {
     checkMapDoesntLeakOldValueAfterPutWithTheSameKeyButDifferentValue(CollectionFactory.createConcurrentWeakKeyWeakValueMap());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWKSVMapDoesntRetainOldValueKeyAfterPutWithTheSameKeyButDifferentValue() {
     checkMapDoesntLeakOldValueAfterPutWithTheSameKeyButDifferentValue(CollectionFactory.createConcurrentWeakKeySoftValueMap());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentSKSVMapDoesntRetainOldValueKeyAfterPutWithTheSameKeyButDifferentValue() {
     checkMapDoesntLeakOldValueAfterPutWithTheSameKeyButDifferentValue(CollectionFactory.createConcurrentSoftKeySoftValueMap(1, 1, 1));
   }
@@ -224,12 +249,14 @@ public class ContainerUtilCollectionsTest extends Assert {
     LeakHunter.checkLeak(map, MyValue_.class);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentSoftMapTossed() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentSoftMap();
     checkKeyTossedEventually(map);
   }
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentSoftMapWithStrategyAndListenerTossed() {
     AtomicReference<Map<Object, Object>> map = new AtomicReference<>();
     map.set(CollectionFactory.createConcurrentSoftMap(HashingStrategy.identity(), (thisMap,_, _) ->
@@ -238,19 +265,22 @@ public class ContainerUtilCollectionsTest extends Assert {
     checkKeyTossedEventually(map.get());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWeakValueMapTossed() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentWeakValueMap();
     checkValueTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentSoftValueMapTossed() {
     ConcurrentMap<Object, Object> map = ContainerUtil.createConcurrentSoftValueMap();
     checkValueTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testValueTossedEvenInCaseOfSuccessfulPutIfAbsentInConcurrentSoftValueMap() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentSoftValueMap();
     Object value = new Object();
@@ -347,7 +377,8 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertNull(map.get(RANDOM_INT));
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testSoftMapCustomStrategy() {
     Map<String, String> map = CollectionFactory.createSoftMap(IGNORE_CASE_WITH_CRAZY_HASH_STRATEGY);
 
@@ -369,7 +400,8 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertTrue(map.isEmpty());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testWeakMapCustomStrategy() {
     Map<String, String> map = CollectionFactory.createWeakMap(10, 0.5f, IGNORE_CASE_WITH_CRAZY_HASH_STRATEGY);
 
@@ -384,14 +416,16 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertTrue(map.isEmpty());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testWeakNativeHashCodeDoesNotGetCalledWhenCustomStrategyIsSpecified() {
     Map<Object, Object> map = CollectionFactory.createWeakIdentityMap(10, 0.5f);
 
     checkHashCodeDoesntCalledFor(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testSoftNativeHashCodeDoesNotGetCalledWhenCustomStrategyIsSpecified() {
     Map<Object, Object> map = CollectionFactory.createSoftMap(HashingStrategy.identity());
 
@@ -413,7 +447,8 @@ public class ContainerUtilCollectionsTest extends Assert {
   }
 
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentSoftCustomStrategy() {
     ConcurrentMap<String, String> map = CollectionFactory.createConcurrentSoftMap(10, 0.7f, 16, IGNORE_CASE_WITH_CRAZY_HASH_STRATEGY);
 
@@ -493,19 +528,20 @@ public class ContainerUtilCollectionsTest extends Assert {
   }
 
   private static void assertNullKeysMustThrow(Map<String, ? super String> map) {
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, () -> map.put(null, "ab"));
+    assertThrows(IllegalArgumentException.class, () -> map.put(null, "ab"));
     assertEquals(0, map.size());
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, () -> map.get(null));
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, () -> map.remove(null));
+    assertThrows(IllegalArgumentException.class, () -> map.get(null));
+    assertThrows(IllegalArgumentException.class, () -> map.remove(null));
     assertTrue(map.isEmpty());
   }
 
   private static void assertNullValuesMustThrow(Map<? super String, String> map) {
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, () -> map.put("ab", null));
+    assertThrows(IllegalArgumentException.class, () -> map.put("ab", null));
     assertEquals(0, map.size());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWeakSoftCustomStrategy() {
     Map<String, String> map = CollectionFactory.createConcurrentWeakKeySoftValueMap(1, 1, 1, IGNORE_CASE_WITH_CRAZY_HASH_STRATEGY);
 
@@ -517,7 +553,8 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertTrue(map.isEmpty());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentLongObjectHashMap() {
     ConcurrentLongObjectMap<Object> map = ConcurrentCollectionFactory.createConcurrentLongObjectMap();
     for (long i = Long.MAX_VALUE - 1000; i != Long.MIN_VALUE + 1000; i++) {
@@ -539,7 +576,8 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertTrue(map.isEmpty());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentIntObjectHashMap() {
     IntObjectMap<Object> map = ConcurrentCollectionFactory.createConcurrentIntObjectMap();
     for (int i = 0; i < 1000; i++) {
@@ -560,7 +598,8 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertEquals(0, map.size());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testConcurrentWeakKeyWeakValueMapTossed() {
     ConcurrentMap<Object, Object> map = CollectionFactory.createConcurrentWeakKeyWeakValueMap();
 
@@ -568,14 +607,16 @@ public class ContainerUtilCollectionsTest extends Assert {
     checkValueTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testSoftKeySoftValueMapTossed() {
     Map<Object, Object> map = CollectionFactory.createSoftKeySoftValueMap();
     checkKeyTossedEventually(map);
     checkValueTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testWeakKeySoftValueMapTossed() {
     Map<Object, Object> map = ContainerUtil.createWeakKeySoftValueMap();
     checkKeyTossedEventually(map);
@@ -603,7 +644,7 @@ public class ContainerUtilCollectionsTest extends Assert {
     gcw1.ensureCollected();
 
     gcw1.waitForReferenceQueue(); // map.size() will only be updated after gc-ed objects are processed by the ReferenceQueue
-    assertTrue(map.toString(), map.isEmpty());
+    assertTrue(map.isEmpty(), map.toString());
   }
 
   @Test
@@ -714,28 +755,32 @@ public class ContainerUtilCollectionsTest extends Assert {
   }
 
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void weakSetTossed() {
     Set<Object> set = ContainerUtil.createWeakSet();
     checkStandardSetOperations(set);
     checkSizeMethodIsConstantEvenThoughItMightReturnSlightlyBiggerValue(set);
     checkClearsEventuallyAfterGCPressure(set);
   }
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void concurrentWeakSetCreatedUsingSetFromMapTrickDoesWork() {
     Set<Object> set = Collections.newSetFromMap(CollectionFactory.createConcurrentWeakMap());
     checkStandardSetOperations(set);
     checkSizeMethodIsConstantEvenThoughItMightReturnSlightlyBiggerValue(set);
     checkClearsEventuallyAfterGCPressure(set);
   }
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void concurrentSet() {
     Set<Object> set = ConcurrentCollectionFactory.createConcurrentSet();
     checkStandardSetOperations(set);
     checkSizeMethodIsConstantEvenThoughItMightReturnSlightlyBiggerValue(set);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testWeakSet() {
     Set<Object> set = ContainerUtil.createWeakSet();
     checkStandardSetOperations(set);
@@ -790,10 +835,11 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertEquals(1, set.size());
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testWeakKeyMapsKeySetIsIterable() {
     //noinspection ResultOfMethodCallIgnored
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, () -> CollectionFactory.createWeakMap(11, 1, HashingStrategy.canonical()));
+    assertThrows(IllegalArgumentException.class, () -> CollectionFactory.createWeakMap(11, 1, HashingStrategy.canonical()));
     checkKeySetIterable(CollectionFactory.createWeakMap(11, 0.5f, HashingStrategy.canonical()));
     checkKeySetIterable(ContainerUtil.createWeakKeySoftValueMap());
     checkKeySetIterable(ContainerUtil.createWeakKeyWeakValueMap());
@@ -822,13 +868,15 @@ public class ContainerUtilCollectionsTest extends Assert {
     while (found);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testWeakKeyIntValueMapTossed() {
     ObjectIntMap<Object> map = ContainerUtil.createWeakKeyIntValueMap();
     checkKeyTossedEventually(map);
   }
 
-  @Test(timeout = TIMEOUT)
+  @Test
+  @Timeout(value = TIMEOUT, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void testIntKeyWeakValueMapTossed() {
     IntObjectMap<Object> map = ContainerUtil.createIntKeyWeakValueMap();
     checkValueTossedEventually(map);
@@ -906,7 +954,7 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertTrue(iterator.hasNext());
     assertEquals(otherKey, iterator.next().getKey());
     iterator.remove();
-    UsefulTestCase.assertEmpty(ContainerUtil.collect(map.entrySet().iterator()));
+    assertThat(ContainerUtil.collect(map.entrySet().iterator())).isEmpty();
     assertTrue(map.isEmpty());
   }
 
@@ -942,7 +990,7 @@ public class ContainerUtilCollectionsTest extends Assert {
     assertTrue(iterator.hasNext());
     assertEquals(otherKey, iterator.next().getKey());
     iterator.remove();
-    UsefulTestCase.assertEmpty(ContainerUtil.collect(map.entries().iterator()));
+    assertThat(ContainerUtil.collect(map.entries().iterator())).isEmpty();
     assertTrue(map.isEmpty());
   }
 

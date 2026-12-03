@@ -16,19 +16,19 @@
 package com.intellij.util.containers;
 
 import com.intellij.util.ref.GCUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class WeakListTest {
   private static final String HARD_REFERENCED = "xxx";
@@ -50,7 +50,7 @@ public class WeakListTest {
     }
     synchronized (myWeakList) {
       boolean processed = myWeakList.processQueue();
-      assertTrue(myWeakList.toStrongList().toString(), processed); // some refs must be in the queue
+      assertTrue(processed, myWeakList.toStrongList().toString()); // some refs must be in the queue
     }
     //HARD_REFERENCED is held there
     assertEquals(1, myWeakList.listSize());

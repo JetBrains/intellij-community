@@ -3,7 +3,7 @@ package com.intellij.util
 
 import com.intellij.openapi.util.SystemInfo
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 internal class UrlsTest {
   @Test

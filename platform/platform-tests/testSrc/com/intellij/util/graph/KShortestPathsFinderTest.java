@@ -4,8 +4,7 @@ package com.intellij.util.graph;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.testFramework.UsefulTestCase;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,7 +13,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public class KShortestPathsFinderTest extends GraphTestCase {
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.getAlgorithmsInstance;
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.initGraph;
+import static org.assertj.core.api.Assertions.assertThat;
+
+public class KShortestPathsFinderTest {
   @Test
   public void testEmpty() {
     Map<String, String> graph = new HashMap<>();
@@ -182,10 +185,10 @@ public class KShortestPathsFinderTest extends GraphTestCase {
       sizes.add(path.size());
     }
     if (sizes.size() != paths.size()) {
-      UsefulTestCase.assertSameElements(pathStrings, expectedPaths);
+      assertThat(pathStrings).containsExactlyInAnyOrder(expectedPaths);
     }
     else {
-      UsefulTestCase.assertOrderedEquals(pathStrings, expectedPaths);
+      assertThat(pathStrings).containsExactly(expectedPaths);
     }
   }
 }

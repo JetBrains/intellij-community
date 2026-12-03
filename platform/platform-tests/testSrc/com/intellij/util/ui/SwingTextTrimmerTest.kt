@@ -2,11 +2,14 @@
 package com.intellij.util.ui
 
 import com.intellij.openapi.util.text.StringUtil
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.awt.Container
 import java.awt.Font
 
-internal class SwingTextTrimmerTest : TestCase() {
+internal class SwingTextTrimmerTest {
   private val metrics = Container().getFontMetrics(Font(Font.DIALOG, Font.PLAIN, 10))
   private val debug = false
 
@@ -37,29 +40,47 @@ internal class SwingTextTrimmerTest : TestCase() {
   }
 
 
+  @Test
   fun testEllipsisAtLeft(): Unit = SwingTextTrimmer.ELLIPSIS_AT_LEFT.test()
+  @Test
   fun testEllipsisAtRight(): Unit = SwingTextTrimmer.ELLIPSIS_AT_RIGHT.test()
+  @Test
   fun testEllipsisInCenter(): Unit = SwingTextTrimmer.ELLIPSIS_IN_CENTER.test()
 
+  @Test
   fun testThreeDotsAtLeft(): Unit = SwingTextTrimmer.THREE_DOTS_AT_LEFT.test()
+  @Test
   fun testThreeDotsAtRight(): Unit = SwingTextTrimmer.THREE_DOTS_AT_RIGHT.test()
+  @Test
   fun testThreeDotsInCenter(): Unit = SwingTextTrimmer.THREE_DOTS_IN_CENTER.test()
 
 
+  @Test
   fun testEllipsisAtLeftEmpty(): Unit = SwingTextTrimmer.ELLIPSIS_AT_LEFT.test("")
+  @Test
   fun testEllipsisAtRightEmpty(): Unit = SwingTextTrimmer.ELLIPSIS_AT_RIGHT.test("")
+  @Test
   fun testEllipsisInCenterEmpty(): Unit = SwingTextTrimmer.ELLIPSIS_IN_CENTER.test("")
 
+  @Test
   fun testThreeDotsAtLeftEmpty(): Unit = SwingTextTrimmer.THREE_DOTS_AT_LEFT.test("")
+  @Test
   fun testThreeDotsAtRightEmpty(): Unit = SwingTextTrimmer.THREE_DOTS_AT_RIGHT.test("")
+  @Test
   fun testThreeDotsInCenterEmpty(): Unit = SwingTextTrimmer.THREE_DOTS_IN_CENTER.test("")
 
 
+  @Test
   fun testEllipsisAtLeftNull(): Unit = SwingTextTrimmer.ELLIPSIS_AT_LEFT.testNull()
+  @Test
   fun testEllipsisAtRightNull(): Unit = SwingTextTrimmer.ELLIPSIS_AT_RIGHT.testNull()
+  @Test
   fun testEllipsisInCenterNull(): Unit = SwingTextTrimmer.ELLIPSIS_IN_CENTER.testNull()
 
+  @Test
   fun testThreeDotsAtLeftNull(): Unit = SwingTextTrimmer.THREE_DOTS_AT_LEFT.testNull()
+  @Test
   fun testThreeDotsAtRightNull(): Unit = SwingTextTrimmer.THREE_DOTS_AT_RIGHT.testNull()
+  @Test
   fun testThreeDotsInCenterNull(): Unit = SwingTextTrimmer.THREE_DOTS_IN_CENTER.testNull()
 }

@@ -6,8 +6,8 @@ import com.intellij.ui.tree.TreeTestUtil;
 import com.intellij.ui.treeStructure.Tree;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.containers.TreeTraversal;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JTree;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -22,8 +22,12 @@ import java.util.Comparator;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
-public class TreeUtilTest extends TestCase {
+public class TreeUtilTest {
+  @Test
   public void testFindNodeWithObject() {
     DefaultMutableTreeNode root = new DefaultMutableTreeNode();
     DefaultTreeModel model = new DefaultTreeModel(root);
@@ -34,6 +38,7 @@ public class TreeUtilTest extends TestCase {
     assertNull(TreeUtil.findNodeWithObject("3", model, root));
   }
 
+  @Test
   public void testRemoveSelected() {
     waitForTestOnEDT(TreeUtilTest::implRemoveSelected);
   }
@@ -66,6 +71,7 @@ public class TreeUtilTest extends TestCase {
     assertEquals(1, model.getChildCount(root));
   }
 
+  @Test
   public void testMultiLevelRemove() {
     waitForTestOnEDT(TreeUtilTest::implMultiLevelRemove);
   }
@@ -91,6 +97,7 @@ public class TreeUtilTest extends TestCase {
     assertEquals(root, tree.getSelectionPath().getLastPathComponent());
   }
 
+  @Test
   public void testRemoveLast() {
     waitForTestOnEDT(TreeUtilTest::implRemoveLast);
   }
@@ -110,6 +117,7 @@ public class TreeUtilTest extends TestCase {
     assertSame(middle, tree.getSelectionPath().getLastPathComponent());
   }
 
+  @Test
   public void testSorting() {
     DefaultMutableTreeNode root = new DefaultMutableTreeNode("root");
     DefaultMutableTreeNode node2 = new DefaultMutableTreeNode("2");
@@ -135,6 +143,7 @@ public class TreeUtilTest extends TestCase {
     assertEquals(node1, root.getChildAt(1));
   }
 
+  @Test
   public void testTraverseDepth() {
     DefaultMutableTreeNode root = new DefaultMutableTreeNode("0");
     DefaultMutableTreeNode node = new DefaultMutableTreeNode("00");

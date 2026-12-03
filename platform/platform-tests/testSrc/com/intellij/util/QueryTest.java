@@ -4,15 +4,20 @@ package com.intellij.util;
 import com.intellij.concurrency.JobLauncher;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
-public class QueryTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class QueryTest {
+  @Test
   public void testForEachIsThreadSafeByDefault() {
     List<String> src = IntStream.range(0, 100).mapToObj(String::valueOf).toList();
     AtomicBoolean processing = new AtomicBoolean();
@@ -25,6 +30,7 @@ public class QueryTest extends LightPlatformTestCase {
     }), new EmptyProgressIndicator());
   }
 
+  @Test
   public void testForEachIsParallelWhenAllowed() {
     int cores = Runtime.getRuntime().availableProcessors();
     assertTrue(cores > 1);
@@ -36,7 +42,7 @@ public class QueryTest extends LightPlatformTestCase {
       return true;
     }), new EmptyProgressIndicator());
     long elapsed = System.currentTimeMillis() - start;
-    assertTrue("elapsed " + elapsed + " on " + cores + " cores", elapsed < eachSleep * 2);
+    assertTrue(elapsed < eachSleep * 2, "elapsed " + elapsed + " on " + cores + " cores");
   }
 
   private static AbstractQuery<String> parallelQuery(List<String> strings) {

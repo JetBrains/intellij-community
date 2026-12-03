@@ -16,7 +16,7 @@
 package com.intellij.util;
 
 import com.intellij.util.ui.UIUtil;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -25,13 +25,15 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-public class IJSwingUtilitiesTest extends TestCase {
+public class IJSwingUtilitiesTest {
   private final JPanel myPanel = new JPanel();
 
+  @Test
   public void testNoChildren() {
     assertThat(getChildren()).isEmpty();
   }
 
+  @Test
   public void testOneLevel() {
     MockComponent label1 = new MockComponent("1");
     myPanel.add(label1);
@@ -40,6 +42,7 @@ public class IJSwingUtilitiesTest extends TestCase {
     assertThat(getChildren()).containsExactly(label1, label2);
   }
 
+  @Test
   public void testubTree() {
     MockComponent label1 = new MockComponent("1");
     MockComponent label2 = new MockComponent("2");

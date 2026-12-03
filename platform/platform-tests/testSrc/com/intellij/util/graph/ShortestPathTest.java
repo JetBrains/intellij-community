@@ -17,20 +17,22 @@
 package com.intellij.util.graph;
 
 import com.intellij.openapi.util.text.StringUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.getAlgorithmsInstance;
+import static com.intellij.util.graph.GraphAlgorithmsTestUtil.initGraph;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * @author anna
  */
-public class ShortestPathTest extends GraphTestCase {
+public class ShortestPathTest {
   @Test
   public void testEmptyPath() {
     final Map<String, String> graph = new HashMap<>();

@@ -6,17 +6,17 @@ import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.diagnostic.DefaultLogger
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.assertConcurrent
 import com.intellij.testFramework.assertConcurrentPromises
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rethrowLoggedErrorsIn
 import com.intellij.util.ExceptionUtil
 import com.intellij.util.TimeoutUtil
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -25,13 +25,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
+@TestApplication
 class AsyncPromiseTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
   @Test
   fun done() {
     doHandlerTest(false)
@@ -196,7 +191,10 @@ class AsyncPromiseTest {
       val promise = AsyncPromise<String>()
       val error = Error("boo")
       assertThatThrownBy {
-        promise.setError(error)
+        @Suppress("DEPRECATION")
+        rethrowLoggedErrorsIn {
+          promise.setError(error)
+        }
       }
         .isInstanceOf(AssertionError::class.java)
         .hasCause(error)
@@ -232,7 +230,10 @@ class AsyncPromiseTest {
         .onSuccess {
           throw java.lang.AssertionError("boo")
         }
-      promise.setResult("foo")
+      @Suppress("DEPRECATION")
+      rethrowLoggedErrorsIn {
+        promise.setResult("foo")
+      }
       assertThat(promise.state).isEqualTo(Promise.State.SUCCEEDED)
       assertThat(promise2.state).isEqualTo(Promise.State.REJECTED)
     }
@@ -251,7 +252,10 @@ class AsyncPromiseTest {
         .onSuccess {
           throw java.lang.AssertionError("boo")
         }
-      promise.setResult("foo")
+      @Suppress("DEPRECATION")
+      rethrowLoggedErrorsIn {
+        promise.setResult("foo")
+      }
       assertThat(promise.state).isEqualTo(Promise.State.SUCCEEDED)
       assertThat(promise2.state).isEqualTo(Promise.State.REJECTED)
     }

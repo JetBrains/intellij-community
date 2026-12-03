@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.indexing.dependenciesCache;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.extensions.impl.ExtensionPointImpl;
 import com.intellij.openapi.project.Project;
@@ -17,14 +18,13 @@ import com.intellij.openapi.util.EmptyRunnable;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.ApplicationRule;
-import com.intellij.testFramework.DisposableRule;
-import com.intellij.testFramework.EdtRule;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.IndexingTestUtil;
-import com.intellij.testFramework.RunsInEdt;
 import com.intellij.testFramework.TestModeFlags;
-import com.intellij.testFramework.rules.ProjectModelRule;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.rules.ProjectModelExtension;
+import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ThreeState;
 import com.intellij.util.indexing.IndexableSetContributor;
@@ -37,12 +37,10 @@ import kotlin.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.jps.model.java.JavaSourceRootType;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.ExternalResource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -51,46 +49,39 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-import static com.intellij.testFramework.UsefulTestCase.assertContainsElements;
-import static com.intellij.testFramework.UsefulTestCase.assertEmpty;
-import static com.intellij.testFramework.UsefulTestCase.assertInstanceOf;
 import static com.intellij.util.ThreeState.UNSURE;
 import static com.intellij.util.ThreeState.YES;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-@RunsInEdt
+@TestApplication
 public abstract class DependenciesIndexedStatusServiceBaseTest {
-  @ClassRule public static final ApplicationRule appRule = new ApplicationRule();
+  @RegisterExtension public final ProjectModelExtension projectModelRule = new ProjectModelExtension();
+  @RegisterExtension public final TempDirectoryExtension tempDirectory = new TempDirectoryExtension();
 
-  @Rule public final ProjectModelRule projectModelRule = new ProjectModelRule();
-  @Rule public final EdtRule edtRule = new EdtRule();
-  @Rule public final DisposableRule disposableRule = new DisposableRule();
-  @Rule public final TempDirectory tempDirectory = new TempDirectory();
-
-  @Rule
-  public final ExternalResource dependenciesIndexedStatusServiceEnabler = new ExternalResource() {
-    @Override
-    protected void before() {
-      TestModeFlags.set(DependenciesIndexedStatusService.ENFORCEMENT_USAGE_TEST_MODE_FLAG, true, disposableRule.getDisposable());
-    }
-  };
+  @BeforeEach
+  public void enableDependenciesIndexedStatusService(@TestDisposable Disposable disposable) {
+    TestModeFlags.set(DependenciesIndexedStatusService.ENFORCEMENT_USAGE_TEST_MODE_FLAG, true, disposable);
+  }
 
   protected void setUp(
     List<AdditionalLibraryRootsProvider> providers,
     List<IndexableSetContributor> contributors,
-    List<DirectoryIndexExcludePolicy> policies
+    List<DirectoryIndexExcludePolicy> policies,
+    Disposable disposable
   ) {
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    EdtTestUtil.runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(() -> {
       ((ExtensionPointImpl<@NotNull AdditionalLibraryRootsProvider>)AdditionalLibraryRootsProvider.EP_NAME.getPoint()).
-        maskAll(providers, disposableRule.getDisposable(), true);
+        maskAll(providers, disposable, true);
 
       ((ExtensionPointImpl<@NotNull IndexableSetContributor>)IndexableSetContributor.EP_NAME.getPoint()).
-        maskAll(contributors, disposableRule.getDisposable(), true);
+        maskAll(contributors, disposable, true);
 
       ((ExtensionPointImpl<@NotNull DirectoryIndexExcludePolicy>)DirectoryIndexExcludePolicy.EP_NAME.getPoint(getProject())).
-        maskAll(policies, disposableRule.getDisposable(), true);
+        maskAll(policies, disposable, true);
 
       fireRootsChangedTotalRescan(RootsChangeRescanningInfo.TOTAL_RESCAN);
-    });
+    }));
   }
 
   public static class AdditionalLibraryProviderTest extends DependenciesIndexedStatusServiceBaseTest {
@@ -98,8 +89,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
     private final List<VirtualFile> libraryRootsId1 = new ArrayList<>();
     private final List<VirtualFile> libraryRootsId2 = new ArrayList<>();
 
-    @Before
-    public void setUp() {
+    @BeforeEach
+    public void setUp(@TestDisposable Disposable disposable) {
       var provider = new AdditionalLibraryRootsProvider() {
         @Override
         public @NotNull Collection<SyntheticLibrary> getAdditionalProjectLibraries(@NotNull Project project) {
@@ -110,7 +101,7 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
           return result;
         }
       };
-      setUp(List.of(provider), List.of(), List.of());
+      setUp(List.of(provider), List.of(), List.of(), disposable);
     }
 
     private static void addLibrary(@NotNull List<SyntheticLibrary> list, @NotNull List<VirtualFile> contentRoots, @Nullable String id) {
@@ -123,7 +114,7 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
       }
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
       libraryRootsNoId.clear();
       libraryRootsId1.clear();
@@ -272,10 +263,10 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
       var iterators = statusPair.getFirst();
       var actualRoots = new ArrayList<VirtualFile>();
       for (var iterator : iterators) {
-        var origin = assertInstanceOf(iterator.getOrigin(), SyntheticLibraryOrigin.class);
+        var origin = assertInstanceOf(SyntheticLibraryOrigin.class, iterator.getOrigin());
         actualRoots.addAll(origin.getRootsToIndex());
       }
-      assertContainsElements(actualRoots, roots);
+      assertThat(actualRoots).contains(roots);
 
       finishIndexing(finishIndexingWithStatus, statusPair.getSecond(), statusService);
     }
@@ -285,8 +276,8 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
     private final List<VirtualFile> indexableProjectRoots = new ArrayList<>();
     private final List<VirtualFile> indexableRoots = new ArrayList<>();
 
-    @Before
-    public void setUp() {
+    @BeforeEach
+    public void setUp(@TestDisposable Disposable disposable) {
       var contributor = new IndexableSetContributor() {
         @Override
         public @NotNull Set<VirtualFile> getAdditionalProjectRootsToIndex(@NotNull Project project) {
@@ -298,10 +289,10 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
           return Set.copyOf(indexableRoots);
         }
       };
-      setUp(List.of(), List.of(contributor), List.of());
+      setUp(List.of(), List.of(contributor), List.of(), disposable);
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
       indexableProjectRoots.clear();
       indexableRoots.clear();
@@ -430,10 +421,10 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
       var iterators = statusPair.getFirst();
       var actualRoots = new ArrayList<VirtualFile>();
       for (var iterator : iterators) {
-        var origin = assertInstanceOf(iterator.getOrigin(), IndexableSetContributorOrigin.class);
+        var origin = assertInstanceOf(IndexableSetContributorOrigin.class, iterator.getOrigin());
         actualRoots.addAll(origin.getRootsToIndex());
       }
-      assertContainsElements(actualRoots, roots);
+      assertThat(actualRoots).contains(roots);
 
       finishIndexing(finishIndexingWithStatus, statusPair.getSecond(), statusService);
     }
@@ -442,18 +433,18 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
   public static class DirectoryIndexExcludePolicyTest extends DependenciesIndexedStatusServiceBaseTest {
     private final List<String> excludedUrls = new ArrayList<>();
 
-    @Before
-    public void setUp() {
+    @BeforeEach
+    public void setUp(@TestDisposable Disposable disposable) {
       var policy = new DirectoryIndexExcludePolicy() {
         @Override
         public String @NotNull [] getExcludeUrlsForProject() {
           return ArrayUtil.toStringArray(excludedUrls);
         }
       };
-      setUp(List.of(), List.of(), List.of(policy));
+      setUp(List.of(), List.of(), List.of(policy), disposable);
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
       excludedUrls.clear();
     }
@@ -462,14 +453,14 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
     public void checkExcludingProjectPart() {
       var firstDirSpec = new Ref<DirectorySpec>();
       var secondDirSpec = new Ref<DirectorySpec>();
-      ProjectStructureDslKt.createJavaModule(projectModelRule, "module", moduleContentBuilder -> {
+      EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.createJavaModule(projectModelRule, "module", moduleContentBuilder -> {
         moduleContentBuilder.source("sourceRoot", JavaSourceRootType.SOURCE, contentBuilder -> {
           firstDirSpec.set(contentBuilder.dir("first", _ -> Unit.INSTANCE));
           secondDirSpec.set(contentBuilder.dir("second", _ -> Unit.INSTANCE));
           return Unit.INSTANCE;
         });
         return Unit.INSTANCE;
-      });
+      }));
       var firstDir = ProjectStructureDslKt.resolveVirtualFile(firstDirSpec.get());
       var secondDir = ProjectStructureDslKt.resolveVirtualFile(secondDirSpec.get());
 
@@ -496,14 +487,14 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
     public void checkReorderingExcludingProjectPart() {
       var firstDirSpec = new Ref<DirectorySpec>();
       var secondDirSpec = new Ref<DirectorySpec>();
-      ProjectStructureDslKt.createJavaModule(projectModelRule, "module", moduleContentBuilder -> {
+      EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.createJavaModule(projectModelRule, "module", moduleContentBuilder -> {
         moduleContentBuilder.source("sourceRoot", JavaSourceRootType.SOURCE, contentBuilder -> {
           firstDirSpec.set(contentBuilder.dir("first", _ -> Unit.INSTANCE));
           secondDirSpec.set(contentBuilder.dir("second", _ -> Unit.INSTANCE));
           return Unit.INSTANCE;
         });
         return Unit.INSTANCE;
-      });
+      }));
       var firstDir = ProjectStructureDslKt.resolveVirtualFile(firstDirSpec.get());
       var secondDir = ProjectStructureDslKt.resolveVirtualFile(secondDirSpec.get());
 
@@ -528,14 +519,14 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
       var sourcesDirSpec = new Ref<DirectorySpec>();
 
       var sdkRoot = tempDirectory.newVirtualDirectory("sdkRoot");
-      ProjectStructureDslKt.buildDirectoryContent(sdkRoot, contentBuilder -> {
+      EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.buildDirectoryContent(sdkRoot, contentBuilder -> {
         contentBuilder.dir("sdk", sdkBuilder -> {
           classesDirSpec.set(sdkBuilder.dir("classes", _ -> Unit.INSTANCE));
           sourcesDirSpec.set(sdkBuilder.dir("sources", _ -> Unit.INSTANCE));
           return Unit.INSTANCE;
         });
         return Unit.INSTANCE;
-      });
+      }));
 
       var classesDir = ProjectStructureDslKt.resolveVirtualFile(classesDirSpec.get());
       var sourcesDir = ProjectStructureDslKt.resolveVirtualFile(sourcesDirSpec.get());
@@ -562,14 +553,14 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
       var sourcesDirSpec = new Ref<DirectorySpec>();
 
       var sdkRoot = tempDirectory.newVirtualDirectory("sdkRoot");
-      ProjectStructureDslKt.buildDirectoryContent(sdkRoot, contentBuilder -> {
+      EdtTestUtil.runInEdtAndWait(() -> ProjectStructureDslKt.buildDirectoryContent(sdkRoot, contentBuilder -> {
         contentBuilder.dir("library", sdkBuilder -> {
           classesDirSpec.set(sdkBuilder.dir("classes", _ -> Unit.INSTANCE));
           sourcesDirSpec.set(sdkBuilder.dir("sources", _ -> Unit.INSTANCE));
           return Unit.INSTANCE;
         });
         return Unit.INSTANCE;
-      });
+      }));
 
       var classesDir = ProjectStructureDslKt.resolveVirtualFile(classesDirSpec.get());
       var sourcesDir = ProjectStructureDslKt.resolveVirtualFile(sourcesDirSpec.get());
@@ -595,7 +586,7 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
       var iterators = statusPair.getFirst();
       List<VirtualFile> actualRoots = new ArrayList<>();
       for (var iterator : iterators) {
-        var origin = assertInstanceOf(iterator.getOrigin(), ModuleRootOrigin.class);
+        var origin = assertInstanceOf(ModuleRootOrigin.class, iterator.getOrigin());
         var originRoots = origin.getRoots();
         if (originRoots != null) {
           actualRoots.addAll(originRoots);
@@ -605,7 +596,7 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
           actualRoots.addAll(nonRecursiveRoots);
         }
       }
-      assertContainsElements(actualRoots, roots);
+      assertThat(actualRoots).contains(roots);
 
       finishIndexing(finishIndexingWithStatus, statusPair.getSecond(), statusService);
     }
@@ -618,14 +609,14 @@ public abstract class DependenciesIndexedStatusServiceBaseTest {
   protected StatusMark assertNothingToRescan() {
     var statusService = DependenciesIndexedStatusService.getInstance(getProject());
     var statusPair = statusService.getDeltaWithLastIndexedStatus();
-    assertEmpty(statusPair.getFirst());
+    assertThat(statusPair.getFirst()).isEmpty();
     return statusPair.getSecond();
   }
 
   protected void fireRootsChangedTotalRescan(RootsChangeRescanningInfo info) {
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    EdtTestUtil.runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(() -> {
       ProjectRootManagerEx.getInstanceEx(getProject()).makeRootsChange(EmptyRunnable.getInstance(), info);
-    });
+    }));
     IndexingTestUtil.waitUntilIndexesAreReady(getProject());
   }
 

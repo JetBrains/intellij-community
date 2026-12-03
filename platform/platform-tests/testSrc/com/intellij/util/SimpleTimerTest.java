@@ -17,14 +17,18 @@ package com.intellij.util;
 
 import com.intellij.openapi.util.SimpleTimer;
 import com.intellij.openapi.util.SimpleTimerTask;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-public class SimpleTimerTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class SimpleTimerTest {
+  @Test
   public void testRequestsForTheSameTimeAreExecutedSequentially() throws InterruptedException {
     SimpleTimer timer = SimpleTimer.newInstance("test timer");
     int N = 10000;
@@ -51,7 +55,7 @@ public class SimpleTimerTest extends TestCase {
       tasks.add(task);
     }
     boolean completed = executed.await(5000, TimeUnit.MILLISECONDS);
-    assertEquals(tasks.toString(), expected.toString(), LOG.toString());
+    assertEquals(expected.toString(), LOG.toString(), tasks.toString());
     assertTrue(completed);
   }
 }
