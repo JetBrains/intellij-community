@@ -124,9 +124,12 @@ internal class WindowsDistributionBuilder(
       Span.current().setAttribute(AttributeKey.stringArrayKey("files"), binFiles.map(Path::toString))
 
       val additionalFiles = customizer.getBinariesToSign(context).map { targetPath.resolve(it) }
+      val unsignedFiles = collectUnsignedWindowsBinaries(targetPath, excludedDir = distBinDir)
+      Span.current().setAttribute(AttributeKey.stringArrayKey("unsignedFiles"), unsignedFiles.map(Path::toString))
 
-      if (binFiles.isNotEmpty() || additionalFiles.isNotEmpty()) {
-        context.signFiles(binFiles + additionalFiles, BuildOptions.WIN_SIGN_OPTIONS)
+      val files = (binFiles + additionalFiles + unsignedFiles).distinct()
+      if (files.isNotEmpty()) {
+        context.signFiles(files, BuildOptions.WIN_SIGN_OPTIONS)
       }
     }
   }

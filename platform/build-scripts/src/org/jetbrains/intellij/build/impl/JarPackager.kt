@@ -149,6 +149,7 @@ class JarPackager private constructor(
       searchableOptionSet: SearchableOptionSetDescriptor? = null,
       descriptorCache: ScopedCachedDescriptorContainer? = null,
       nativeFilesInPluginDir: Boolean = false,
+      pluginNativeFilesTarget: PluginNativeFilesTarget? = null,
       context: BuildContext,
     ): Collection<DistributionFileEntry> {
       val packager = JarPackager(
@@ -191,7 +192,8 @@ class JarPackager private constructor(
           packNativePresignedFiles(
             nativeFiles = buildAssetResult.sourceToNativeFiles,
             libDirPrefix = libDirPrefix,
-            pluginLibDir = outputDir.takeIf { nativeFilesInPluginDir && layout is PluginLayout },
+            pluginLibDir = outputDir.takeIf { (nativeFilesInPluginDir || pluginNativeFilesTarget != null) && layout is PluginLayout },
+            pluginTarget = pluginNativeFilesTarget,
             dryRun = !writesFiles,
             context = context,
           )

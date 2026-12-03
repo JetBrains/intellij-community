@@ -828,6 +828,7 @@ internal fun layoutDistribution(
   searchableOptionSet: SearchableOptionSetDescriptor?,
   cachedDescriptorWriterProvider: ScopedCachedDescriptorContainer?,
   nativeFilesInPluginDir: Boolean = false,
+  pluginNativeFilesTarget: PluginNativeFilesTarget? = null,
   context: BuildContext,
 ): Pair<List<DistributionFileEntry>, Path> {
   if (copyFiles) {
@@ -876,6 +877,7 @@ internal fun layoutDistribution(
           mode = packMode,
           descriptorCache = cachedDescriptorWriterProvider,
           nativeFilesInPluginDir = nativeFilesInPluginDir,
+          pluginNativeFilesTarget = pluginNativeFilesTarget,
           context = context,
         )
       }

@@ -26,6 +26,7 @@ import org.jetbrains.intellij.build.impl.DistributionBuilderState
 import org.jetbrains.intellij.build.impl.ModuleItem
 import org.jetbrains.intellij.build.impl.ModuleOutputPatcher
 import org.jetbrains.intellij.build.impl.PluginLayout
+import org.jetbrains.intellij.build.impl.PluginNativeFilesTarget
 import org.jetbrains.intellij.build.impl.layoutDistribution
 import org.jetbrains.intellij.build.impl.patchPluginXml
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
@@ -206,6 +207,7 @@ private fun buildPlugin(
       searchableOptionSet = searchableOptionSet,
       cachedDescriptorWriterProvider = descriptorCacheContainer.forPlugin(pluginDir),
       nativeFilesInPluginDir = nativeFilesInPluginDir,
+      pluginNativeFilesTarget = PluginNativeFilesTarget.of(pluginLayout, os, arch),
       context = context,
     )
 

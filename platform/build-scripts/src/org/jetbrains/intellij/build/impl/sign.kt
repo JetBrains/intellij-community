@@ -5,6 +5,8 @@ import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.platform.buildScripts.concurrency.taskScope
 import com.jetbrains.signatureverifier.ILogger
 import com.jetbrains.signatureverifier.InvalidDataException
+import com.jetbrains.signatureverifier.PeFile
+import com.jetbrains.signatureverifier.SignatureData
 import com.jetbrains.signatureverifier.crypt.SignatureVerificationParams
 import com.jetbrains.signatureverifier.crypt.SignedMessage
 import com.jetbrains.signatureverifier.crypt.SignedMessageVerifier
@@ -252,7 +254,6 @@ private fun detectFileType(byteChannel: SeekableByteChannel): Pair<FileType, Enu
  * Assumes [isMacBinary].
  */
 internal fun isSigned(byteChannel: SeekableByteChannel, binaryId: String): Boolean {
-  val verificationParams = SignatureVerificationParams(signRootCertStore = null, timestampRootCertStore = null, buildChain = false, withRevocationCheck = false)
   val binaries = MachoArch(byteChannel).Extract()
   return binaries.all { binary ->
     val signatureData = try {
@@ -261,31 +262,76 @@ internal fun isSigned(byteChannel: SeekableByteChannel, binaryId: String): Boole
     catch (_: InvalidDataException) {
       return@all false
     }
-
-    if (signatureData.IsEmpty) {
-      return@all false
-    }
-
-    val signedMessage = try {
-      SignedMessage.CreateInstance(signatureData)
-    }
-    catch (_: Exception) {
-      // assuming Signature=adhoc
-      return@all false
-    }
-
-    val result = try {
-      val signedMessageVerifier = SignedMessageVerifier(SignatureVerificationLog(binaryId))
-      // the signature verifier is a coroutine API, so the check enters coroutines here and nowhere else
-      runBlocking {
-        signedMessageVerifier.VerifySignatureAsync(signedMessage, verificationParams)
-      }
-    }
-    catch (e: Exception) {
-      throw Exception("Failed to verify $binaryId", e)
-    }
-    result.Status == VerifySignatureStatus.Valid
+    isValidSignature(signatureData, binaryId)
   }
+}
+
+/**
+ * Collects the `.exe` and `.dll` files under [root], outside [excludedDir], that are Windows PE files without a valid signature.
+ * For example, the native files of a library that the distribution gets unsigned, such as `jna`. A signed file stays as it is.
+ */
+internal fun collectUnsignedWindowsBinaries(root: Path, excludedDir: Path): List<Path> {
+  val result = mutableListOf<Path>()
+  Files.walkFileTree(root, object : SimpleFileVisitor<Path>() {
+    override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
+      return if (dir == excludedDir) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
+    }
+
+    override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+      if (attrs.isRegularFile && file.extension in WINDOWS_BINARY_EXTENSIONS && isWindowsBinary(file) && !isWindowsSigned(file)) {
+        result.add(file)
+      }
+      return FileVisitResult.CONTINUE
+    }
+  })
+  result.sort()
+  return result
+}
+
+private val WINDOWS_BINARY_EXTENSIONS = java.util.Set.of("exe", "dll")
+
+/** Returns whether [path] is a Windows PE executable or library. */
+internal fun isWindowsBinary(path: Path): Boolean = detectFileType(Files.newByteChannel(path)).first == FileType.Pe
+
+/** Returns whether the Windows PE file [path] has a valid Authenticode signature. Assumes [isWindowsBinary]. */
+internal fun isWindowsSigned(path: Path): Boolean {
+  return Files.newByteChannel(path).use { byteChannel ->
+    val signatureData = try {
+      PeFile(byteChannel).GetSignatureData()
+    }
+    catch (_: IllegalStateException) {
+      // `PeFile` rejects a PE file of an unknown format
+      return false
+    }
+    isValidSignature(signatureData, binaryId = path.toString())
+  }
+}
+
+private fun isValidSignature(signatureData: SignatureData, binaryId: String): Boolean {
+  if (signatureData.IsEmpty) {
+    return false
+  }
+
+  val signedMessage = try {
+    SignedMessage.CreateInstance(signatureData)
+  }
+  catch (_: Exception) {
+    // assuming Signature=adhoc
+    return false
+  }
+
+  val verificationParams = SignatureVerificationParams(signRootCertStore = null, timestampRootCertStore = null, buildChain = false, withRevocationCheck = false)
+  val result = try {
+    val signedMessageVerifier = SignedMessageVerifier(SignatureVerificationLog(binaryId))
+    // the signature verifier is a coroutine API, so the check enters coroutines here and nowhere else
+    runBlocking {
+      signedMessageVerifier.VerifySignatureAsync(signedMessage, verificationParams)
+    }
+  }
+  catch (e: Exception) {
+    throw Exception("Failed to verify $binaryId", e)
+  }
+  return result.Status == VerifySignatureStatus.Valid
 }
 
 private class SignatureVerificationLog(val binaryId: String) : ILogger {
