@@ -52,6 +52,7 @@ import org.jetbrains.kotlin.idea.debugger.core.isInKotlinSources
 import org.jetbrains.kotlin.idea.debugger.core.isInKotlinSourcesAsync
 import org.jetbrains.kotlin.idea.debugger.core.render.GetterDescriptor
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.KotlinFieldData
+import org.jetbrains.kotlin.idea.debugger.core.stackFrame.capturedValueName
 import org.jetbrains.kotlin.idea.debugger.core.stackFrame.needsKotlinSourceName
 import org.jetbrains.kotlin.load.java.JvmAbi
 import java.util.concurrent.CompletableFuture
@@ -204,9 +205,12 @@ open class KotlinClassRenderer : ClassRenderer() {
         field: Field,
         evaluationContext: EvaluationContext,
     ): FieldDescriptor {
+        val capturedName = if (field.isSynthetic && !field.isStatic) capturedValueName(field.name()) else null
         // Through the factory, so the Variables view keeps the change history.
-        if (nodeDescriptorFactory is NodeDescriptorFactoryImpl && needsKotlinSourceName(field.name(), parentDescriptor.project)) {
-            return nodeDescriptorFactory.getDescriptor(parentDescriptor, KotlinFieldData(objRef, field))
+        if (nodeDescriptorFactory is NodeDescriptorFactoryImpl &&
+            (capturedName != null || needsKotlinSourceName(field.name(), parentDescriptor.project))
+        ) {
+            return nodeDescriptorFactory.getDescriptor(parentDescriptor, KotlinFieldData(objRef, field, capturedName))
         }
         return super.createFieldDescriptor(parentDescriptor, nodeDescriptorFactory, objRef, field, evaluationContext)
     }

@@ -48,6 +48,16 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
         runTest("../testData/evaluationExpression/capturedArrayElementInLambda.kt");
     }
 
+    @TestMetadata("capturedInAnonymousObject.kt")
+    public void testCapturedInAnonymousObject() throws Exception {
+        runTest("../testData/evaluationExpression/capturedInAnonymousObject.kt");
+    }
+
+    @TestMetadata("capturedInLocalClass.kt")
+    public void testCapturedInLocalClass() throws Exception {
+        runTest("../testData/evaluationExpression/capturedInLocalClass.kt");
+    }
+
     @TestMetadata("capturedJavaKeywordNameInLambda.kt")
     public void testCapturedJavaKeywordNameInLambda() throws Exception {
         runTest("../testData/evaluationExpression/capturedJavaKeywordNameInLambda.kt");

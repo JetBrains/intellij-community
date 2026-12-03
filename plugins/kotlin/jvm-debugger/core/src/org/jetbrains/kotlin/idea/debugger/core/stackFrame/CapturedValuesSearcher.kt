@@ -130,6 +130,13 @@ private fun createPendingValue(container: PendingValue.Container, field: Field):
     // Ordinary values (everything but 'this')
     assert(name.startsWith(AsmUtil.CAPTURED_PREFIX))
 
-    val capturedValueName = name.drop(1).removeSuffix(INLINE_TRANSFORMATION_SUFFIX).takeIf { it.isNotEmpty() } ?: return null
+    val capturedValueName = capturedValueName(name) ?: return null
     return PendingValue.Ordinary(capturedValueName, field, container)
+}
+
+/** The source name of a local captured in the field [fieldName] (`$default` gives `default`), or `null`. */
+internal fun capturedValueName(fieldName: String): String? {
+    if (!fieldName.startsWith(AsmUtil.CAPTURED_PREFIX)) return null
+    if (fieldName.startsWith(AsmUtil.CAPTURED_LABELED_THIS_FIELD) || fieldName.startsWith(AsmUtil.LABELED_THIS_PARAMETER)) return null
+    return fieldName.drop(1).removeSuffix(INLINE_TRANSFORMATION_SUFFIX).takeIf { it.isNotEmpty() }
 }

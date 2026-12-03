@@ -10,6 +10,7 @@ import com.intellij.debugger.impl.descriptors.data.DisplayKey
 import com.intellij.debugger.impl.descriptors.data.SimpleDisplayKey
 import com.intellij.debugger.ui.impl.watch.DebuggerTreeNodeExpression
 import com.intellij.debugger.ui.impl.watch.FieldDescriptorImpl
+import com.intellij.debugger.ui.impl.watch.ThisDescriptorImpl
 import com.intellij.debugger.ui.impl.watch.ValueDescriptorImpl
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.project.Project
@@ -26,21 +27,36 @@ import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 
-internal data class KotlinFieldData(val objRef: ObjectReference, val field: Field) : DescriptorData<FieldDescriptorImpl>() {
-    override fun createDescriptorImpl(project: Project): FieldDescriptorImpl = KotlinFieldDescriptorImpl(project, objRef, field)
+internal data class KotlinFieldData(
+    val objRef: ObjectReference,
+    val field: Field,
+    val capturedName: String?,
+) : DescriptorData<FieldDescriptorImpl>() {
+    override fun createDescriptorImpl(project: Project): FieldDescriptorImpl = KotlinFieldDescriptorImpl(project, objRef, field, capturedName)
 
     override fun getDisplayKey(): DisplayKey<FieldDescriptorImpl> = SimpleDisplayKey(field)
 }
 
-/** A field named `default`, `when` or `my value`. In a Kotlin frame its prefill keeps the source name. */
+/**
+ * A field named `default`, `when` or `my value`, or the field `$x` of a local [capturedName] `x` that an anonymous
+ * object or a local class captured. In a Kotlin frame its prefill keeps the source name.
+ */
 internal class KotlinFieldDescriptorImpl(
     project: Project,
     objRef: ObjectReference,
     field: Field,
+    private val capturedName: String?,
 ) : FieldDescriptorImpl(project, objRef, field) {
 
     override fun getTreeEvaluation(value: JavaValue, context: DebuggerContextImpl): CompletableFuture<PsiElement> {
         val parent = value.parent
+        if (capturedName != null && isKotlinContext(context)) {
+            // `VariableFinder` finds the field by the source name, but only in a frame of the class itself.
+            if (parent?.descriptor !is ThisDescriptorImpl) return CompletableFuture.completedFuture(null)
+            return CompletableFuture.completedFuture(
+                ReadAction.nonBlocking<PsiElement> { kotlinTreeRoot(capturedName.quoteIfNeeded(), project, null) }.executeSynchronously()
+            )
+        }
         if (parent == null || !isKotlinContext(context)) {
             // Java has no expression for `default`, and an exception here becomes an IDE error.
             if (!PsiNameHelper.getInstance(project).isIdentifier(name)) return CompletableFuture.completedFuture(null)

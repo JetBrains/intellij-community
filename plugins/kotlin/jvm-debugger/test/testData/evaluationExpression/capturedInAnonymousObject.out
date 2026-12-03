@@ -1,0 +1,12 @@
+LineBreakpoint created at capturedInAnonymousObject.kt:9
+Run Java
+Connected to the target VM
+capturedInAnonymousObject.kt:9
+Compile bytecode for default
+Compile bytecode for default[1]
+Compile bytecode for `when`
+Compile bytecode for `my value`
+Compile bytecode for plain
+Disconnected from the target VM
+
+Process finished with exit code 0
