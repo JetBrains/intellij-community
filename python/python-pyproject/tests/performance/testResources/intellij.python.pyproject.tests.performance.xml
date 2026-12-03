@@ -21,15 +21,16 @@
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.testFramework"/>
     <module name="intellij.platform.testFramework.junit5"/>
+    <module name="intellij.platform.testFramework.junit5.codeInsight"/>
     <module name="intellij.platform.testFramework.junit5.projectStructure"/>
     <module name="intellij.platform.util.ex"/>
     <module name="intellij.platform.workspace.jps"/>
     <module name="intellij.platform.workspace.storage"/>
+    <module name="intellij.python.lsp.core"/>
     <module name="intellij.python.pytools.common"/>
     <module name="intellij.python.requirements.common"/>
     <module name="intellij.python.sdk.common"/>
     <module name="intellij.python.testFramework.common"/>
-    <module name="intellij.python.test.env.junit5"/>
     <module name="intellij.toml.core"/>
     <module name="intellij.tools.ide.metrics.benchmark"/>
   </dependencies>
