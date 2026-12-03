@@ -66,7 +66,7 @@ final class UpdaterTestCase implements BeforeAllCallback, AfterEachCallback {
       ourDataDir = dir.toAbsolutePath();
     }
 
-    Runner.checkCaseSensitivity(ourDataDir.toString());
+    Runner.checkCaseSensitivity(ourDataDir);
 
     @SuppressWarnings("OptionalGetWithoutIsPresent") var testInstance = context.getTestInstance().get();
     var testClass = testInstance.getClass();

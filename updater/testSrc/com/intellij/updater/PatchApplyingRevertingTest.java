@@ -9,7 +9,6 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
@@ -82,7 +81,7 @@ abstract class PatchApplyingRevertingTest {
   @Test void creatingAndApplyingOnADifferentRoot() throws Exception {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true).setRoot("bin/"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().resolve("bin").toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir().resolve("bin"), testUI);
 
     assertAppliedAndReverted(dirs, preparationResult);
   }
@@ -90,7 +89,7 @@ abstract class PatchApplyingRevertingTest {
   @Test void creatingAndFailingOnADifferentRoot() throws Exception {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true).setRoot("bin/"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().resolve("bin").toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir().resolve("bin"), testUI);
     preparationResult.patch().getActions().add(new MyFailOnApplyPatchAction(preparationResult.patch()));
 
     assertNotApplied(dirs, preparationResult);
@@ -99,7 +98,7 @@ abstract class PatchApplyingRevertingTest {
   @Test void reverting() throws Exception {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
     preparationResult.patch().getActions().add(new MyFailOnApplyPatchAction(preparationResult.patch()));
 
     assertNotApplied(dirs, preparationResult);
@@ -124,7 +123,7 @@ abstract class PatchApplyingRevertingTest {
       raf.seek(0);
       raf.write(b);
 
-      var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+      var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
       assertNotApplied(dirs, preparationResult);
     }
   }
@@ -132,7 +131,7 @@ abstract class PatchApplyingRevertingTest {
   @Test void revertedWhenDeleteFailed() throws Exception {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     var original = findAction(preparationResult.patch(), "bin/idea.bat");
     assertThat(original).isInstanceOf(DeleteAction.class);
@@ -140,7 +139,7 @@ abstract class PatchApplyingRevertingTest {
     var actions = preparationResult.patch().getActions();
     actions.set(actions.indexOf(original), new DeleteAction(preparationResult.patch(), original.getPath(), original.getChecksum()) {
       @Override
-      protected void doApply(ZipFile patchFile, File backupDir, File toFile) throws IOException {
+      protected void doApply(ZipFile patchFile, Path backupDir, Path toFile) throws IOException {
         throw new IOException("dummy exception");
       }
     });
@@ -152,7 +151,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     Files.writeString(dirs.newDir().resolve("bin/idea.bat"), "new text");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     var original = findAction(preparationResult.patch(), "bin/idea.bat");
     assertThat(original).isInstanceOf(UpdateAction.class);
@@ -160,7 +159,7 @@ abstract class PatchApplyingRevertingTest {
     var actions = preparationResult.patch().getActions();
     actions.set(actions.indexOf(original), new UpdateAction(preparationResult.patch(), original.getPath(), original.getChecksum()) {
       @Override
-      protected void doApply(ZipFile patchFile, File backupDir, File toFile) throws IOException {
+      protected void doApply(ZipFile patchFile, Path backupDir, Path toFile) throws IOException {
         throw new IOException("dummy exception");
       }
     });
@@ -178,7 +177,7 @@ abstract class PatchApplyingRevertingTest {
     assertThat(originalFileKey).isNotNull();
 
     var patchFile = createPatch(createPatchSpec(oldDir, newDir));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), oldDir.toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, oldDir, testUI);
     var applicationResult = PatchFileCreator.apply(preparationResult, Map.of(), null, testUI);
     assertThat(applicationResult.error()).isNull();
     assertThat(applicationResult.applied()).isTrue();
@@ -189,11 +188,11 @@ abstract class PatchApplyingRevertingTest {
   @Test void cancelledAtBackingUp() throws Exception {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
     var actions = preparationResult.patch().getActions();
     actions.add(new MyFailOnApplyPatchAction(preparationResult.patch()) {
       @Override
-      protected void doBackup(File toFile, File backupFile) {
+      protected void doBackup(Path toFile, Path backupFile) {
         testUI.cancelled = true;
       }
     });
@@ -204,11 +203,11 @@ abstract class PatchApplyingRevertingTest {
   @Test void cancelledAtApplying() throws Exception {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
     var actions = preparationResult.patch().getActions();
     actions.add(new MyFailOnApplyPatchAction(preparationResult.patch()) {
       @Override
-      protected void doApply(ZipFile patchFile, File backupDir, File toFile) {
+      protected void doApply(ZipFile patchFile, Path backupDir, Path toFile) {
         testUI.cancelled = true;
       }
     });
@@ -226,7 +225,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true));
     Files.delete(dirs.oldDir().resolve("lib/annotations.jar"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).containsExactly(
       new ValidationResult(
@@ -240,7 +239,7 @@ abstract class PatchApplyingRevertingTest {
     Files.writeString(dirs.newDir().resolve("bin/idea.bat"), "new content");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setOptionalFiles(List.of("bin/idea.bat")));
     Files.delete(dirs.oldDir().resolve("bin/idea.bat"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertAppliedAndReverted(dirs, preparationResult, (original, target) -> target.remove("bin/idea.bat"));
@@ -255,7 +254,7 @@ abstract class PatchApplyingRevertingTest {
     Files.writeString(dirs.newDir().resolve("opt/another.txt"), "content");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setOptionalFiles(List.of("opt/file.txt")));
     Utils.delete(dirs.oldDir().resolve("opt"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertAppliedAndReverted(dirs, preparationResult, (original, target) -> {
@@ -272,7 +271,7 @@ abstract class PatchApplyingRevertingTest {
     var files = List.of("bin/idea.bat");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setOptionalFiles(files).setCriticalFiles(files));
     Files.delete(dirs.oldDir().resolve("bin/idea.bat"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertAppliedAndReverted(dirs, preparationResult);
@@ -285,7 +284,7 @@ abstract class PatchApplyingRevertingTest {
     var files = List.of("bin/idea.bat");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setOptionalFiles(files).setCriticalFiles(files));
     Files.writeString(dirs.oldDir().resolve("bin/idea.bat"), "unexpected content");
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertAppliedAndReverted(dirs, preparationResult);
@@ -298,7 +297,7 @@ abstract class PatchApplyingRevertingTest {
     var files = List.of("bin/idea.bat");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setOptionalFiles(files).setCriticalFiles(files));
     Files.writeString(dirs.oldDir().resolve("bin/idea.bat"), "old content");
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertAppliedAndReverted(dirs, preparationResult, (original, target) -> original.remove("bin/idea.bat"));
@@ -308,7 +307,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
     Files.delete(dirs.oldDir().resolve("bin/idea.bat"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
     preparationResult.patch().getActions().add(new MyFailOnApplyPatchAction(preparationResult.patch()));
 
     assertNotApplied(dirs, preparationResult);
@@ -341,7 +340,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true));
     Files.delete(dirs.oldDir().resolve("lib/annotations.jar"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).containsExactly(
       new ValidationResult(
@@ -354,7 +353,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
     Files.delete(dirs.oldDir().resolve("lib/annotations.jar"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).containsExactly(
       new ValidationResult(
@@ -368,7 +367,7 @@ abstract class PatchApplyingRevertingTest {
     var spec = createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true).setRoot("lib/").setCriticalFiles(List.of("lib/annotations.jar"));
     var patchFile = createPatch(spec);
     modifyFile(dirs.oldDir().resolve("lib/annotations.jar"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().resolve("lib/").toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir().resolve("lib/"), testUI);
 
     assertAppliedAndReverted(dirs, preparationResult);
   }
@@ -405,7 +404,7 @@ abstract class PatchApplyingRevertingTest {
   @Test void consideringOptions() throws Exception {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
     var options = preparationResult.patch().getActions().stream().collect(Collectors.toMap(PatchAction::getPath, a -> ValidationResult.Option.IGNORE));
 
     assertNotApplied(dirs, preparationResult, options);
@@ -415,7 +414,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
     Files.copy(dirs.oldDir().resolve("lib/bootstrap.jar"), dirs.oldDir().resolve("lib/boot.jar"), StandardCopyOption.REPLACE_EXISTING);
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertAppliedAndReverted(dirs, preparationResult, (original, target) -> target.put("lib/boot.jar", BOOTSTRAP_JAR));
@@ -425,7 +424,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true));
     Files.copy(dirs.oldDir().resolve("lib/bootstrap.jar"), dirs.oldDir().resolve("lib/boot.jar"), StandardCopyOption.REPLACE_EXISTING);
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).containsExactly(
       new ValidationResult(
@@ -438,7 +437,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrictFiles(List.of("lib/annotations.jar")));
     Files.copy(dirs.oldDir().resolve("lib/bootstrap.jar"), dirs.oldDir().resolve("lib/annotations.jar"), StandardCopyOption.REPLACE_EXISTING);
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).containsExactly(
       new ValidationResult(
@@ -451,7 +450,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
     Files.copy(dirs.oldDir().resolve("Readme.txt"), dirs.oldDir().resolve("new_file.txt"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertAppliedAndReverted(dirs, preparationResult, (original, target) -> target.put("new_file.txt", README_TXT));
@@ -462,7 +461,7 @@ abstract class PatchApplyingRevertingTest {
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true).setDeleteFiles(List.of("lib/java_pid.*\\.hprof")));
     Files.writeString(dirs.oldDir().resolve("new_file.txt"), "hello");
     Files.writeString(dirs.oldDir().resolve("lib/java_pid1234.hprof"), "bye!");
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).containsExactly(
       new ValidationResult(
@@ -476,7 +475,7 @@ abstract class PatchApplyingRevertingTest {
     var dirs = prepareDirectories(tempDir, dataDir, true);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true).setDeleteFiles(List.of("lib/java_pid.*\\.hprof")));
     Files.writeString(dirs.oldDir().resolve("lib/java_pid1234.hprof"), "bye!");
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertAppliedAndReverted(dirs, preparationResult);
@@ -488,7 +487,7 @@ abstract class PatchApplyingRevertingTest {
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true));
     Utils.writeString(dirs.oldDir().resolve("unexpected_new_dir/unexpected.txt"), "bye!");
     Files.createDirectory(dirs.oldDir().resolve("newDir"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).containsExactly(
       new ValidationResult(
@@ -513,7 +512,7 @@ abstract class PatchApplyingRevertingTest {
     Utils.writeString(dirs.newDir().resolve("move/to/this/directory/move.me"), "new_content");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true));
     var hash = Digester.digestStream(new ByteArrayInputStream("new_content".getBytes(StandardCharsets.UTF_8)));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(findAction(preparationResult.patch(), "move/to/this/directory/move.me"))
       .isEqualTo(new UpdateAction(preparationResult.patch(), "move/to/this/directory/move.me", "a/deleted/file/that/is/a/copy/move.me", hash, true));
@@ -526,7 +525,7 @@ abstract class PatchApplyingRevertingTest {
     Utils.writeString(dirs.oldDir().resolve("a/deleted/file/that/is/a/copy/move.me"), "new_content");
     Utils.writeString(dirs.newDir().resolve("move/to/this/directory/move.me"), "new_content");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true).setCriticalFiles(List.of("a/deleted/file/that/is/a/copy/move.me")));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(findAction(preparationResult.patch(), "move/to/this/directory/move.me")).isInstanceOf(CreateAction.class);
     assertAppliedAndReverted(dirs, preparationResult);
@@ -538,7 +537,7 @@ abstract class PatchApplyingRevertingTest {
     Utils.writeString(dirs.newDir().resolve("move/to/move.me"), "different");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true));
     // creating a patch would have crashed if the directory had been chosen
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertThat(findAction(preparationResult.patch(), "move/to/move.me")).isInstanceOf(CreateAction.class);
@@ -553,7 +552,7 @@ abstract class PatchApplyingRevertingTest {
     Utils.writeString(dirs.newDir().resolve("move/to/this/directory/move.me"), "different");
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setStrict(true));
     var hash = Digester.digestStream(new ByteArrayInputStream("they".getBytes(StandardCharsets.UTF_8)));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(findAction(preparationResult.patch(), "move/to/this/directory/move.me"))
       .isEqualTo(new UpdateAction(preparationResult.patch(), "move/to/this/directory/move.me", "move/from/this/directory/move.me", hash, false));
@@ -612,7 +611,7 @@ abstract class PatchApplyingRevertingTest {
     Files.writeString(file, "bye");
     setReadOnly(file);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).isEmpty();
     assertAppliedAndReverted(dirs, preparationResult);
@@ -695,7 +694,7 @@ abstract class PatchApplyingRevertingTest {
     Utils.copy(dirs.oldDir().resolve("plugins/other/lib/plugin.jar"), dirs.newDir().resolve("plugins/other/lib/plugin.jar"), false);
     var patchFile = createPatch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setCriticalFiles(List.of("plugins/some/lib/plugin.jar")));
     Utils.delete(dirs.oldDir().resolve("plugins/some"));
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
 
     assertThat(preparationResult.validationResults()).containsExactly(
       new ValidationResult(
@@ -718,7 +717,7 @@ abstract class PatchApplyingRevertingTest {
 
   private Path createPatch(PatchSpec spec) throws IOException {
     var patchFile = tempDir.resolve("patch.zip");
-    PatchFileCreator.create(spec, patchFile.toFile(), null);
+    PatchFileCreator.create(spec, patchFile, null);
     assertThat(patchFile).isRegularFile();
     return patchFile;
   }
@@ -737,7 +736,7 @@ abstract class PatchApplyingRevertingTest {
     Map<String, ValidationResult.Option> options
   ) throws Exception {
     var patch = preparationResult.patch();
-    var backupDir = doBackup ? tempDir.resolve("backup").toFile() : null;
+    var backupDir = doBackup ? tempDir.resolve("backup") : null;
     var original = digest(patch, dirs.oldDir());
 
     var applicationResult = PatchFileCreator.apply(preparationResult, options, backupDir, testUI);
@@ -755,7 +754,7 @@ abstract class PatchApplyingRevertingTest {
   }
 
   private void assertAppliedAndReverted(Directories dirs, Path patchFile) throws IOException, OperationCancelledException {
-    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile.toFile(), dirs.oldDir().toFile(), testUI);
+    var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dirs.oldDir(), testUI);
     assertAppliedAndReverted(dirs, preparationResult);
   }
 
@@ -772,7 +771,7 @@ abstract class PatchApplyingRevertingTest {
     var original = digest(patch, dirs.oldDir());
     var target = digest(patch, dirs.newDir());
     adjuster.accept(original, target);
-    var backupDir = doBackup ? tempDir.resolve("backup").toFile() : null;
+    var backupDir = doBackup ? tempDir.resolve("backup") : null;
 
     var options = new HashMap<String, ValidationResult.Option>();
     for (var each : preparationResult.validationResults()) {
@@ -808,17 +807,17 @@ abstract class PatchApplyingRevertingTest {
     }
 
     @Override
-    protected void doBuildPatchFile(File olderFile, File newerFile, ZipOutputStream patchOutput) {
+    protected void doBuildPatchFile(Path olderFile, Path newerFile, ZipOutputStream patchOutput) {
       throw new UnsupportedOperationException();
     }
 
     @Override
-    protected ValidationResult validate(File toDir) {
+    protected ValidationResult validate(Path toDir) {
       throw new UnsupportedOperationException();
     }
 
     @Override
-    protected void doApply(ZipFile patchFile, File backupDir, File toFile) throws IOException {
+    protected void doApply(ZipFile patchFile, Path backupDir, Path toFile) throws IOException {
       throw new IOException("dummy exception");
     }
   }

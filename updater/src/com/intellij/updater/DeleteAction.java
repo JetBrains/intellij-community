@@ -2,10 +2,10 @@
 package com.intellij.updater;
 
 import java.io.DataInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
@@ -22,17 +22,17 @@ public class DeleteAction extends PatchAction {
   }
 
   @Override
-  public void doBuildPatchFile(File olderDir, File newerFile, ZipOutputStream patchOutput) {
+  public void doBuildPatchFile(Path olderDir, Path newerFile, ZipOutputStream patchOutput) {
     // do nothing
   }
 
   @Override
-  public ValidationResult validate(File toDir) throws IOException {
+  public ValidationResult validate(Path toDir) throws IOException {
     var toFile = getFile(toDir);
     var result = doValidateAccess(toFile, ValidationResult.Action.DELETE, false);
     if (result != null) return result;
 
-    if (myPatch.validateDeletion(getPath()) && toFile.exists() && isModified(toFile)) {
+    if (myPatch.validateDeletion(getPath()) && Files.exists(toFile) && isModified(toFile)) {
       var options = (
         myPatch.isStrict()
         ? List.of(ValidationResult.Option.DELETE)
@@ -54,39 +54,39 @@ public class DeleteAction extends PatchAction {
   }
 
   @Override
-  protected boolean doShouldApply(File toDir) {
-    return getFile(toDir).exists();
+  protected boolean doShouldApply(Path toDir) {
+    return Files.exists(getFile(toDir));
   }
 
   @Override
-  protected void doBackup(File toFile, File backupFile) throws IOException {
+  protected void doBackup(Path toFile, Path backupFile) throws IOException {
     Utils.copy(toFile, backupFile, false);
   }
 
   @Override
-  protected void doApply(ZipFile patchFile, File backupDir, File toFile) throws IOException {
-    LOG.info("Delete action. File: " + toFile.getAbsolutePath());
+  protected void doApply(ZipFile patchFile, Path backupDir, Path toFile) throws IOException {
+    LOG.info("Delete action. File: " + toFile.toAbsolutePath());
 
     // a directory can be deleted only when it does not contain any user's content
     var canDelete = true;
-    if (Files.isDirectory(toFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-      try (var children = Files.list(toFile.toPath())) {
+    if (Files.isDirectory(toFile, LinkOption.NOFOLLOW_LINKS)) {
+      try (var children = Files.list(toFile)) {
         canDelete = children.findAny().isEmpty();
       }
     }
 
     if (canDelete) {
-      LOG.info("Delete: " + toFile.getAbsolutePath());
+      LOG.info("Delete: " + toFile.toAbsolutePath());
       Utils.delete(toFile);
     }
     else {
-      LOG.info("Preserved: " + toFile.getAbsolutePath());
+      LOG.info("Preserved: " + toFile.toAbsolutePath());
     }
   }
 
   @Override
-  protected void doRevert(File toFile, File backupFile) throws IOException {
-    if (!Files.exists(toFile.toPath()) || Files.isDirectory(toFile.toPath(), LinkOption.NOFOLLOW_LINKS) || isModified(toFile)) {
+  protected void doRevert(Path toFile, Path backupFile) throws IOException {
+    if (!Files.exists(toFile) || Files.isDirectory(toFile, LinkOption.NOFOLLOW_LINKS) || isModified(toFile)) {
       Utils.copy(backupFile, toFile, true);
     }
   }

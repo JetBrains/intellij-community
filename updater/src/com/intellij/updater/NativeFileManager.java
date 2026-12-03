@@ -29,7 +29,7 @@ import com.sun.jna.ptr.LongByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Level;
@@ -71,7 +71,7 @@ public final class NativeFileManager {
   }
 
   @VisibleForTesting
-  public static List<Process> getProcessesUsing(File file, int initialBufferSize) {
+  public static List<Process> getProcessesUsing(Path file, int initialBufferSize) {
     // If the DLL was not present (XP or other OS), do not try to find it again.
     if (!ourFailed) {
       try {
@@ -130,7 +130,7 @@ public final class NativeFileManager {
     return List.of();
   }
 
-  public static List<Process> getProcessesUsing(File file) {
+  public static List<Process> getProcessesUsing(Path file) {
     return getProcessesUsing(file, MAX_PROCESSES);
   }
 

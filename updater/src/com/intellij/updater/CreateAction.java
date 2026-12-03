@@ -2,13 +2,13 @@
 package com.intellij.updater;
 
 import java.io.DataInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -26,25 +26,25 @@ public class CreateAction extends PatchAction {
   }
 
   @Override
-  protected void doBuildPatchFile(File olderFile, File newerFile, ZipOutputStream patchOutput) throws IOException {
+  protected void doBuildPatchFile(Path olderFile, Path newerFile, ZipOutputStream patchOutput) throws IOException {
     patchOutput.putNextEntry(new ZipEntry(getPath()));
 
-    if (!Files.isDirectory(newerFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+    if (!Files.isDirectory(newerFile, LinkOption.NOFOLLOW_LINKS)) {
       var type = getFileType(newerFile);
       writeFileType(patchOutput, type);
       if (type == FileType.SYMLINK) {
         writeLinkInfo(newerFile, patchOutput);
       }
       else {
-        Utils.copyFileToStream(newerFile, patchOutput);
+        Files.copy(newerFile, patchOutput);
       }
     }
 
     patchOutput.closeEntry();
   }
 
-  private static void writeLinkInfo(File file, OutputStream out) throws IOException {
-    var target = Utils.readLink(file);
+  private static void writeLinkInfo(Path file, OutputStream out) throws IOException {
+    var target = Files.readSymbolicLink(file).toString();
     if (target.isEmpty()) throw new IOException("Invalid link: " + file);
     var bytes = target.getBytes(StandardCharsets.UTF_8);
     out.write(bytes.length);
@@ -52,12 +52,12 @@ public class CreateAction extends PatchAction {
   }
 
   @Override
-  public ValidationResult validate(File toDir) throws IOException {
+  public ValidationResult validate(Path toDir) throws IOException {
     var toFile = getFile(toDir);
     var result = doValidateAccess(toFile, ValidationResult.Action.CREATE, true);
     if (result != null) return result;
 
-    if (!isOptional() && toFile.exists()) {
+    if (!isOptional() && Files.exists(toFile)) {
       var options = (
         myPatch.isStrict()
         ? List.of(ValidationResult.Option.REPLACE)
@@ -71,20 +71,18 @@ public class CreateAction extends PatchAction {
   }
 
   @Override
-  protected boolean isModified(File toFile) {
+  protected boolean isModified(Path toFile) {
     return false;
   }
 
   @Override
-  protected void doApply(ZipFile patchFile, File backupDir, File toFile) throws IOException {
-    LOG.info("Create action. File: " + toFile.getAbsolutePath());
+  protected void doApply(ZipFile patchFile, Path backupDir, Path toFile) throws IOException {
+    LOG.info("Create action. File: " + toFile.toAbsolutePath());
     prepareToWriteFile(toFile);
 
     var entry = Utils.getZipEntry(patchFile, getPath());
     if (entry.isDirectory()) {
-      if (!toFile.mkdir()) {
-        throw new IOException("Unable to create directory " + getPath());
-      }
+      Files.createDirectory(toFile);
     }
     else {
       try (var in = Utils.findEntryInputStreamForEntry(patchFile, entry)) {
@@ -106,16 +104,16 @@ public class CreateAction extends PatchAction {
     }
   }
 
-  private static void prepareToWriteFile(File file) throws IOException {
-    if (file.exists()) {
+  private static void prepareToWriteFile(Path file) throws IOException {
+    if (Files.exists(file)) {
       Utils.delete(file);
       return;
     }
 
-    while (file != null && !file.exists()) {
-      file = file.getParentFile();
+    while (file != null && !Files.exists(file)) {
+      file = file.getParent();
     }
-    if (file != null && !file.isDirectory()) {
+    if (file != null && !Files.isDirectory(file)) {
       Utils.delete(file);
     }
   }
@@ -128,7 +126,7 @@ public class CreateAction extends PatchAction {
   }
 
   @Override
-  protected void doRevert(File toFile, File backupFile) throws IOException {
+  protected void doRevert(Path toFile, Path backupFile) throws IOException {
     Utils.delete(toFile);
   }
 }

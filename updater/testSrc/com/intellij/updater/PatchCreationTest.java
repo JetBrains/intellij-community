@@ -4,7 +4,6 @@ package com.intellij.updater;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.File;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,7 +78,7 @@ class PatchCreationTest {
     Files.writeString(dirs.oldDir().resolve("lib/annotations.jar"), "changed");
     Files.delete(dirs.oldDir().resolve("lib/bootstrap.jar"));
 
-    assertThat(sortResults(patch.validate(dirs.oldDir().toFile(), testUI))).containsExactly(
+    assertThat(sortResults(patch.validate(dirs.oldDir(), testUI))).containsExactly(
       new ValidationResult(
         ValidationResult.Kind.CONFLICT, "bin/idea.bat", ValidationResult.Action.DELETE, "Modified", ValidationResult.Option.DELETE, ValidationResult.Option.KEEP
       ),
@@ -106,7 +105,7 @@ class PatchCreationTest {
     var patch = new Patch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
     simulateCaseOnlyRename(patch);
 
-    assertThat(patch.validate(dirs.oldDir().toFile(), testUI)).isEmpty();
+    assertThat(patch.validate(dirs.oldDir(), testUI)).isEmpty();
   }
 
   @Test void validatingCaseOnlyRenameWithConflict() throws Exception {
@@ -115,7 +114,7 @@ class PatchCreationTest {
     simulateCaseOnlyRename(patch);
     Files.writeString(dirs.oldDir().resolve("bin/IDEA.bat"), Files.readString(dirs.oldDir().resolve("bin/idea.bat")));
 
-    var results = patch.validate(dirs.oldDir().toFile(), testUI);
+    var results = patch.validate(dirs.oldDir(), testUI);
     if (Runner.isCaseSensitiveFs()) {
       assertThat(results).containsExactly(
         new ValidationResult(
@@ -140,7 +139,7 @@ class PatchCreationTest {
 
     var patch1 = new Patch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
     Files.copy(dirs.oldDir().resolve("lib/boot.jar"), dirs.oldDir().resolve("lib/annotations.jar"), StandardCopyOption.REPLACE_EXISTING);
-    assertThat(patch1.validate(dirs.oldDir().toFile(), testUI)).containsExactly(
+    assertThat(patch1.validate(dirs.oldDir(), testUI)).containsExactly(
       new ValidationResult(
         ValidationResult.Kind.ERROR, "lib/annotations.jar", ValidationResult.Action.UPDATE, "Modified", ValidationResult.Option.IGNORE
       )
@@ -148,7 +147,7 @@ class PatchCreationTest {
 
     var patch2 = new Patch(createPatchSpec(dirs.oldDir(), dirs.newDir()).setOptionalFiles(List.of("lib/annotations.jar")));
     Files.delete(dirs.oldDir().resolve("lib/annotations.jar"));
-    assertThat(patch2.validate(dirs.oldDir().toFile(), testUI)).isEmpty();
+    assertThat(patch2.validate(dirs.oldDir(), testUI)).isEmpty();
   }
 
   @Test void validatingNonAccessibleFiles() throws Exception {
@@ -159,7 +158,7 @@ class PatchCreationTest {
     try (var channel = FileChannel.open(file, StandardOpenOption.APPEND); var ignored = channel.lock()) {
       var message = Utils.IS_WINDOWS ? "Locked by: [" + ProcessHandle.current().pid() + "] OpenJDK Platform binary" : "Access denied";
       var option = Utils.IS_WINDOWS ? ValidationResult.Option.KILL_PROCESS : ValidationResult.Option.IGNORE;
-      assertThat(patch.validate(dirs.oldDir().toFile(), testUI)).containsExactly(
+      assertThat(patch.validate(dirs.oldDir(), testUI)).containsExactly(
         new ValidationResult(ValidationResult.Kind.ERROR, "Readme.txt", ValidationResult.Action.UPDATE, message, option)
       );
     }
@@ -299,7 +298,7 @@ class PatchCreationTest {
       new CreateAction(patch, "dir/")
     );
 
-    assertThat(patch.validate(dirs.oldDir().toFile(), testUI)).isEmpty();
+    assertThat(patch.validate(dirs.oldDir(), testUI)).isEmpty();
   }
 
   @Test void validatingMultipleSymlinkConversion() throws Exception {
@@ -316,7 +315,7 @@ class PatchCreationTest {
     randomFile(dirs.newDir().resolve("A.framework/Resources/r/res.bin"));
     var patch = new Patch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
 
-    assertThat(patch.validate(dirs.oldDir().toFile(), testUI)).isEmpty();
+    assertThat(patch.validate(dirs.oldDir(), testUI)).isEmpty();
   }
 
   @SuppressWarnings("DuplicateExpressions")
@@ -377,7 +376,7 @@ class PatchCreationTest {
     var patch = new Patch(createPatchSpec(dirs.oldDir(), dirs.newDir()));
 
     assertThat(sortActions(patch.getActions())).containsExactly(
-      new DeleteAction(patch, "Readme.lnk", File.separatorChar == '\\' ? LINK_TO_DOT_README_TXT_DOS : LINK_TO_DOT_README_TXT_UNIX),
+      new DeleteAction(patch, "Readme.lnk", Utils.IS_WINDOWS ? LINK_TO_DOT_README_TXT_DOS : LINK_TO_DOT_README_TXT_UNIX),
       new CreateAction(patch, "Readme.link")
     );
   }

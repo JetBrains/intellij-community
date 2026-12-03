@@ -1,8 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.updater;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,7 +21,7 @@ public final class PatchFileCreator {
   private static final String PATCH_INFO_FILE_NAME = ".patch-info";
 
   @SuppressWarnings("UseOfSystemOutOrSystemErr")
-  public static Patch create(PatchSpec spec, File patchFile, Path cacheDir) throws IOException {
+  public static Patch create(PatchSpec spec, Path patchFile, Path cacheDir) throws IOException {
     LOG.info("Creating the patch file '" + patchFile + "'...");
     System.out.println("Creating the patch file '" + patchFile + "'...");
 
@@ -33,8 +31,8 @@ public final class PatchFileCreator {
     System.out.println("Packing entries...");
 
     var actions = patchInfo.getActions();
-    var olderDir = new File(spec.getOldFolder());
-    var newerDir = new File(spec.getNewFolder());
+    var olderDir = Path.of(spec.getOldFolder());
+    var newerDir = Path.of(spec.getNewFolder());
     var executor = Executors.newFixedThreadPool(Math.max(Runtime.getRuntime().availableProcessors() - 1, 1));
     var tasks = new ConcurrentHashMap<PatchAction, Future<Path>>();
 
@@ -54,7 +52,7 @@ public final class PatchFileCreator {
               }
             }
           }
-          var temp = Utils.getTempFile("diff_" + _i).toPath();
+          var temp = Utils.getTempFile("diff_" + _i);
           try (var out = new ZipOutputStream(Files.newOutputStream(temp))) {
             out.setLevel(0);
             action.buildPatchFile(olderDir, newerDir, out);
@@ -69,7 +67,7 @@ public final class PatchFileCreator {
       }
     }
 
-    try (var out = new ZipOutputStream(new FileOutputStream(patchFile))) {
+    try (var out = new ZipOutputStream(Files.newOutputStream(patchFile))) {
       out.setLevel(9);
 
       LOG.info("Packing " + PATCH_INFO_FILE_NAME);
@@ -112,7 +110,7 @@ public final class PatchFileCreator {
     return patchInfo;
   }
 
-  private static String getCachedFileName(UpdateAction action, File newerDir) {
+  private static String getCachedFileName(UpdateAction action, Path newerDir) {
     if (action.isMove()) return null;
     if (!Digester.isFile(action.getChecksum())) return null;
     // Single file diff is a zip file with single entry corresponding to target file name, so entry name should be part of caching key
@@ -122,7 +120,7 @@ public final class PatchFileCreator {
         "diff-v1-" +
         action.getPath().replaceAll("[^A-Za-z0-9_\\-]","_") + '-' +
         Long.toHexString(action.getChecksum()) + '-' +
-        Long.toHexString(Digester.digestRegularFile(action.getFile(newerDir)))
+        Long.toHexString(Digester.digest(action.getFile(newerDir)))
       );
     }
     catch (IOException ignored) {
@@ -130,13 +128,15 @@ public final class PatchFileCreator {
     }
   }
 
-  public static PreparationResult prepareAndValidate(File patchFile,
-                                                     File toDir,
-                                                     UpdaterUI ui) throws IOException, OperationCancelledException {
+  public static PreparationResult prepareAndValidate(
+    Path patchFile,
+    Path toDir,
+    UpdaterUI ui
+  ) throws IOException, OperationCancelledException {
     Patch patch;
 
     try (
-      var zipFile = new ZipFile(patchFile);
+      var zipFile = new ZipFile(patchFile.toString());
       var in = Utils.getEntryInputStream(zipFile, PATCH_INFO_FILE_NAME)
     ) {
       patch = new Patch(in);
@@ -154,10 +154,10 @@ public final class PatchFileCreator {
   public static ApplicationResult apply(
     PreparationResult preparationResult,
     Map<String, ValidationResult.Option> options,
-    File backupDir,
+    Path backupDir,
     UpdaterUI ui
   ) throws IOException {
-    try (var zipFile = new ZipFile(preparationResult.patchFile())) {
+    try (var zipFile = new ZipFile(preparationResult.patchFile().toString())) {
       return preparationResult.patch().apply(zipFile, preparationResult.toDir(), backupDir, options, ui);
     }
   }
@@ -165,13 +165,13 @@ public final class PatchFileCreator {
   public static void revert(
     PreparationResult preparationResult,
     List<PatchAction> actionsToRevert,
-    File backupDir,
+    Path backupDir,
     UpdaterUI ui
   ) throws IOException {
     preparationResult.patch().revert(actionsToRevert, backupDir, preparationResult.toDir(), ui);
   }
 
-  public record PreparationResult(Patch patch, File patchFile, File toDir, List<ValidationResult> validationResults) { }
+  public record PreparationResult(Patch patch, Path patchFile, Path toDir, List<ValidationResult> validationResults) { }
 
   public record ApplicationResult(boolean applied, List<PatchAction> appliedActions, Throwable error) {
     public ApplicationResult(boolean applied, List<PatchAction> appliedActions) {

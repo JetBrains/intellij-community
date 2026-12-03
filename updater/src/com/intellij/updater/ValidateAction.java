@@ -16,8 +16,8 @@
 package com.intellij.updater;
 
 import java.io.DataInputStream;
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.zip.ZipOutputStream;
 
 public class ValidateAction extends PatchAction {
@@ -30,10 +30,10 @@ public class ValidateAction extends PatchAction {
   }
 
   @Override
-  protected void doBuildPatchFile(File olderFile, File newerFile, ZipOutputStream patchOutput) { }
+  protected void doBuildPatchFile(Path olderFile, Path newerFile, ZipOutputStream patchOutput) { }
 
   @Override
-  public ValidationResult validate(File toDir) throws IOException {
+  public ValidationResult validate(Path toDir) throws IOException {
     return doValidateNotChanged(getFile(toDir), ValidationResult.Action.VALIDATE);
   }
 }

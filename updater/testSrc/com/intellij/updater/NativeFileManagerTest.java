@@ -23,7 +23,7 @@ class NativeFileManagerTest {
     var testFile = Files.writeString(tempDir.resolve("process-locked-test.tmp"), "");
     var process = startProcessHoldingFile(testFile);
     try {
-      var holders = NativeFileManager.getProcessesUsing(testFile.toFile()).stream().mapToLong(NativeFileManager.Process::pid).toArray();
+      var holders = NativeFileManager.getProcessesUsing(testFile).stream().mapToLong(NativeFileManager.Process::pid).toArray();
       assertThat(holders).containsExactly(process.pid());
     }
     finally {
@@ -31,7 +31,7 @@ class NativeFileManagerTest {
       process.waitFor();
     }
 
-    assertThat(NativeFileManager.getProcessesUsing(testFile.toFile())).isEmpty();
+    assertThat(NativeFileManager.getProcessesUsing(testFile)).isEmpty();
   }
 
   @Test void moreProcessesThanBufferSize() throws IOException, InterruptedException {
@@ -47,7 +47,7 @@ class NativeFileManagerTest {
     }
     try {
       var expectedPids = Arrays.stream(processes).mapToLong(Process::pid).toArray();
-      var holders = NativeFileManager.getProcessesUsing(testFile.toFile(), bufferSize).stream().mapToLong(NativeFileManager.Process::pid).toArray();
+      var holders = NativeFileManager.getProcessesUsing(testFile, bufferSize).stream().mapToLong(NativeFileManager.Process::pid).toArray();
       assertThat(holders).hasSize(processCount).contains(expectedPids);
     }
     finally {
@@ -57,7 +57,7 @@ class NativeFileManagerTest {
       }
     }
 
-    assertThat(NativeFileManager.getProcessesUsing(testFile.toFile())).isEmpty();
+    assertThat(NativeFileManager.getProcessesUsing(testFile)).isEmpty();
   }
 
   private static Process startProcessHoldingFile(Path file) throws IOException {

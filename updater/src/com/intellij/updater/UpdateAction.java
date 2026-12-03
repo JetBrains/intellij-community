@@ -10,13 +10,11 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Objects;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -90,8 +88,8 @@ public class UpdateAction extends PatchAction {
     out.writeBoolean(myIsMove);
   }
 
-  private File getSource(File toDir) {
-    return new File(toDir, mySource);
+  private Path getSource(Path toDir) {
+    return toDir.resolve(mySource);
   }
 
   protected boolean isMove() {
@@ -99,22 +97,22 @@ public class UpdateAction extends PatchAction {
   }
 
   @Override
-  protected boolean doShouldApply(File toDir) {
+  protected boolean doShouldApply(Path toDir) {
     // if the file is optional in may not exist
     // If file is critical, we can restore it.
     if (isOptional() && !isCritical()) {
-      return getSource(toDir).exists();
+      return Files.exists(getSource(toDir));
     }
     return true;
   }
 
   @Override
-  public void buildPatchFile(File olderDir, File newerDir, ZipOutputStream patchOutput) throws IOException {
+  public void buildPatchFile(Path olderDir, Path newerDir, ZipOutputStream patchOutput) throws IOException {
     doBuildPatchFile(getSource(olderDir), getFile(newerDir), patchOutput);
   }
 
   @Override
-  protected void doBuildPatchFile(File olderFile, File newerFile, ZipOutputStream patchOutput) throws IOException {
+  protected void doBuildPatchFile(Path olderFile, Path newerFile, ZipOutputStream patchOutput) throws IOException {
     if (!isMove()) {
       patchOutput.putNextEntry(new ZipEntry(getPath()));
 
@@ -122,8 +120,8 @@ public class UpdateAction extends PatchAction {
       if (type == FileType.SYMLINK) throw new IOException("Unexpected symlink: " + newerFile);
       writeFileType(patchOutput, type);
       try (
-        var olderFileIn = new BufferedInputStream(Utils.newFileInputStream(olderFile));
-        var newerFileIn = new BufferedInputStream(new FileInputStream(newerFile))
+        var olderFileIn = new BufferedInputStream(Files.newInputStream(olderFile));
+        var newerFileIn = new BufferedInputStream(Files.newInputStream(newerFile))
       ) {
         writeDiff(olderFileIn, newerFileIn, patchOutput);
       }
@@ -133,7 +131,7 @@ public class UpdateAction extends PatchAction {
   }
 
   @Override
-  public ValidationResult validate(File toDir) throws IOException {
+  public ValidationResult validate(Path toDir) throws IOException {
     var fromFile = getSource(toDir);
     var result = doValidateAccess(fromFile, ValidationResult.Action.UPDATE, true);
     if (result != null) return result;
@@ -150,18 +148,18 @@ public class UpdateAction extends PatchAction {
   }
 
   @Override
-  public void backup(File toDir, File backupDir) throws IOException {
+  public void backup(Path toDir, Path backupDir) throws IOException {
     if (myInPlace) {
       var fileToBackup = getFile(toDir);
-      if (fileToBackup.exists()) {
+      if (Files.exists(fileToBackup)) {
         Utils.copy(fileToBackup, getFile(backupDir), false);
       }
     }
     else {
       var moveBackup = getSource(backupDir);
-      if (!moveBackup.exists()) {
+      if (!Files.exists(moveBackup)) {
         var fileToBackup = getSource(toDir);
-        if (fileToBackup.exists()) {
+        if (Files.exists(fileToBackup)) {
           Utils.copy(fileToBackup, moveBackup, false);
         }
       }
@@ -169,8 +167,8 @@ public class UpdateAction extends PatchAction {
   }
 
   @Override
-  protected void doApply(ZipFile patchFile, File backupDir, File toFile) throws IOException {
-    LOG.info("Update action. File: " + toFile.getAbsolutePath());
+  protected void doApply(ZipFile patchFile, Path backupDir, Path toFile) throws IOException {
+    LOG.info("Update action. File: " + toFile.toAbsolutePath());
 
     var source = mandatoryBackup() ? getSource(Objects.requireNonNull(backupDir)) : toFile;
     if (!isMove()) {
@@ -180,17 +178,17 @@ public class UpdateAction extends PatchAction {
         }
 
         var type = readFileType(in);
-        var tempFile = Utils.getTempFile(toFile.getName());
+        var tempFile = Utils.getTempFile(toFile.getFileName().toString());
         if (isCritical()) {
           // If the file is critical, we always store the full file in the patch. So, we can just restore it from the patch.
-          try (var out = new BufferedOutputStream(new FileOutputStream(tempFile))) {
+          try (var out = new BufferedOutputStream(Files.newOutputStream(tempFile))) {
             applyDiff(in, null, out);
           }
         }
         else {
           try (
-            var out = new BufferedOutputStream(new FileOutputStream(tempFile));
-            var oldFileIn = source.exists() ? Utils.newFileInputStream(source) : null
+            var out = new BufferedOutputStream(Files.newOutputStream(tempFile));
+            var oldFileIn = Files.exists(source) ? Files.newInputStream(source) : null
           ) {
             applyDiff(in, oldFileIn, out);
           }
@@ -209,10 +207,10 @@ public class UpdateAction extends PatchAction {
   }
 
   @Override
-  protected void doRevert(File toFile, File backupFile) throws IOException {
+  protected void doRevert(Path toFile, Path backupFile) throws IOException {
     if (myInPlace) {
-      if (!Files.exists(toFile.toPath()) || isModified(toFile)) {
-        if (backupFile.exists()) {
+      if (!Files.exists(toFile) || isModified(toFile)) {
+        if (Files.exists(backupFile)) {
           Utils.copy(backupFile, toFile, true);
         }
         else {

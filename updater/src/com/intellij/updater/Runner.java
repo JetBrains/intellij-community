@@ -140,7 +140,7 @@ public final class Runner {
       var newFolder = args[4];
       var patchFile = args[5];
 
-      checkCaseSensitivity(newFolder);
+      checkCaseSensitivity(Path.of(newFolder));
 
       LOG.info("case-sensitive: " + ourCaseSensitiveFs);
 
@@ -201,7 +201,7 @@ public final class Runner {
         LOG.log(Level.SEVERE, destPath, e);
       }
 
-      checkCaseSensitivity(destDirectory.toString());
+      checkCaseSensitivity(destDirectory);
 
       LOG.info("destination: " + destPath + " (" + destDirectory + "), case-sensitive: " + ourCaseSensitiveFs);
 
@@ -242,11 +242,12 @@ public final class Runner {
     return List.of(args).contains("--" + name);
   }
 
-  public static void checkCaseSensitivity(String path) {
-    var orig = new File(path).exists();
+  public static void checkCaseSensitivity(Path path) {
+    var orig = Files.exists(path);
+    var pathStr = path.toString();
     ourCaseSensitiveFs = (
-      orig != new File(path.toUpperCase(Locale.ENGLISH)).exists() ||
-      orig != new File(path.toLowerCase(Locale.ENGLISH)).exists()
+      orig != Files.exists(Path.of(pathStr.toUpperCase(Locale.ENGLISH))) ||
+      orig != Files.exists(Path.of(pathStr.toLowerCase(Locale.ENGLISH)))
     );
   }
 
@@ -347,7 +348,7 @@ public final class Runner {
   private static boolean install(String patch, Path dest, UpdaterUI ui, boolean doBackup) {
     try {
       PatchFileCreator.PreparationResult preparationResult;
-      File backupDir = null;
+      Path backupDir = null;
       PatchFileCreator.ApplicationResult applicationResult;
 
       try {
@@ -359,21 +360,19 @@ public final class Runner {
         try (
           var zipFile = new ZipFile(patch);
           var in = Utils.getEntryInputStream(zipFile, PATCH_FILE_NAME);
-          var out = new BufferedOutputStream(Files.newOutputStream(patchFile.toPath()))
+          var out = new BufferedOutputStream(Files.newOutputStream(patchFile))
         ) {
           in.transferTo(out);
         }
 
         ui.checkCancelled();
 
-        var destDir = dest.toFile();
-        preparationResult = PatchFileCreator.prepareAndValidate(patchFile, destDir, ui);
+        preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dest, ui);
 
         var resolutions = askForResolutions(preparationResult.validationResults(), ui);
 
         if (doBackup) {
-          backupDir = Utils.getTempFile("backup");
-          if (!backupDir.mkdir()) throw new IOException("Cannot create a backup directory: " + backupDir);
+          backupDir = Files.createDirectory(Utils.getTempFile("backup"));
         }
 
         applicationResult = PatchFileCreator.apply(preparationResult, resolutions, backupDir, ui);
@@ -446,16 +445,16 @@ public final class Runner {
 
   private static boolean install(String[] patches, Path dest, UpdaterUI ui, boolean backup) {
     try {
-      var patchFiles = new ArrayList<File>(patches.length);
-      var destDir = dest.toFile();
-      File backupDir = null;
+      var patchFiles = new ArrayList<Path>(patches.length);
+      Path backupDir = null;
 
       String jarName = null;
       try {
         LOG.info("Extracting patch files...");
         ui.startProcess(UpdaterUI.message("extracting.patch.files"));
         for (int i = 0; i < patches.length; i++) {
-          jarName = new File(patches[i]).getName();
+          var fileName = Path.of(patches[i]).getFileName();
+          jarName = fileName != null ? fileName.toString() : "";
           LOG.info("Unpacking " + jarName);
           ui.setProgress(100 * i / patches.length);
           var patchFile = Utils.getTempFile("patch" + i);
@@ -463,7 +462,7 @@ public final class Runner {
           try (
             var zipFile = new ZipFile(patches[i]);
             var in = Utils.getEntryInputStream(zipFile, PATCH_FILE_NAME);
-            var out = new BufferedOutputStream(Files.newOutputStream(patchFile.toPath()))
+            var out = new BufferedOutputStream(Files.newOutputStream(patchFile))
           ) {
             in.transferTo(out);
           }
@@ -472,13 +471,12 @@ public final class Runner {
         jarName = null;
 
         if (backup) {
-          backupDir = Utils.getTempFile("backup");
-          if (!backupDir.mkdir()) throw new IOException("Cannot create a backup directory: " + backupDir);
+          backupDir = Files.createDirectory(Utils.getTempFile("backup"));
 
           LOG.info("Backing up files...");
           ui.startProcess(UpdaterUI.message("backing.up.files"));
           ui.setProgressIndeterminate();
-          Utils.copyDirectory(destDir.toPath(), backupDir.toPath());
+          Utils.copyDirectory(dest, backupDir);
         }
       }
       catch (OperationCancelledException e) {
@@ -506,7 +504,7 @@ public final class Runner {
       try {
         String newVersion = null;
         for (var patchFile : patchFiles) {
-          var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, destDir, ui);
+          var preparationResult = PatchFileCreator.prepareAndValidate(patchFile, dest, ui);
 
           var resolutions = askForResolutions(preparationResult.validationResults(), ui);
 
@@ -552,15 +550,15 @@ public final class Runner {
         ui.setProgressIndeterminate();
 
         try {
-          Utils.delete(destDir);
+          Utils.delete(dest);
           try {
-            LOG.info("move: " + backupDir + " -> " + destDir);
-            Files.move(backupDir.toPath(), destDir.toPath());
+            LOG.info("move: " + backupDir + " -> " + dest);
+            Files.move(backupDir, dest);
           }
           catch (IOException e) {
             LOG.log(Level.SEVERE, "move failed", e);
-            Utils.delete(destDir);
-            Utils.copyDirectory(backupDir.toPath(), destDir.toPath());
+            Utils.delete(dest);
+            Utils.copyDirectory(backupDir, dest);
           }
         }
         catch (Throwable t) {
@@ -652,7 +650,7 @@ public final class Runner {
     var jarFileUrl = path.substring(start, end);
 
     try {
-      return new File(new URI(jarFileUrl)).getAbsolutePath();
+      return Path.of(new URI(jarFileUrl)).toAbsolutePath().toString();
     }
     catch (URISyntaxException e) {
       throw new IllegalArgumentException(e);

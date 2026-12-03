@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -66,8 +67,8 @@ public class Patch {
     LOG.info("Calculating difference...");
     System.out.println("Calculating difference...");
 
-    var olderDir = new File(spec.getOldFolder());
-    var newerDir = new File(spec.getNewFolder());
+    var olderDir = Path.of(spec.getOldFolder());
+    var newerDir = Path.of(spec.getNewFolder());
 
     var ignored = Set.copyOf(spec.getIgnoredFiles());
     var critical = Set.copyOf(spec.getCriticalFiles());
@@ -184,21 +185,21 @@ public class Patch {
     return actions;
   }
 
-  private File toBaseDir(File toDir) throws IOException {
-    // This removes myRoot from the end of toDir. myRoot is expressed with '/' so converting to URI to normalize separators.
-    var path = toDir.toURI().getPath();
+  private Path toBaseDir(Path toDir) throws IOException {
+    // This removes myRoot from the end of toDir. myRoot is expressed with '/', so the separators are normalized first.
+    var path = toDir.toAbsolutePath().toString().replace(File.separatorChar, '/') + '/';
     if (!path.endsWith(myRoot)) {
       throw new IOException("The patch must be applied to the root folder " + myRoot);
     }
-    return new File(path.substring(0, path.length() - myRoot.length()));
+    return Path.of(path.substring(0, path.length() - myRoot.length()));
   }
 
-  public List<ValidationResult> validate(File rootDir, UpdaterUI ui) throws IOException, OperationCancelledException {
+  public List<ValidationResult> validate(Path rootDir, UpdaterUI ui) throws IOException, OperationCancelledException {
     var toDir = toBaseDir(rootDir);
 
     if (myIsStrict) {
       // in the strict mode, add delete actions for unknown files
-      var files = Utils.collectRelativePaths(toDir.toPath());
+      var files = Utils.collectRelativePaths(toDir);
       for (var action : myActions) {
         files.remove(action.getPath());
       }
@@ -259,8 +260,8 @@ public class Patch {
 
   public PatchFileCreator.ApplicationResult apply(
     ZipFile patchFile,
-    File rootDir,
-    File backupDir,
+    Path rootDir,
+    Path backupDir,
     Map<String, ValidationResult.Option> options,
     UpdaterUI ui
   ) throws IOException {
@@ -287,8 +288,7 @@ public class Patch {
       else {
         var specialActions = actionsToApply.stream().filter(PatchAction::mandatoryBackup).toList();
         if (!specialActions.isEmpty()) {
-          backupDir = Utils.getTempFile("partial_backup");
-          if (!backupDir.mkdir()) throw new IOException("Cannot create a backup directory: " + backupDir);
+          backupDir = Files.createDirectory(Utils.getTempFile("partial_backup"));
           var _backupDir = backupDir;
           forEach(specialActions, UpdaterUI.message("preparing.update"), ui, action -> action.backup(toDir, _backupDir));
         }
@@ -304,10 +304,10 @@ public class Patch {
     try {
       var _backupDir = backupDir;
       forEach(actionsToApply, UpdaterUI.message("applying.patch"), ui, action -> {
-        if (action instanceof CreateAction && !new File(toDir, action.getPath()).getParentFile().exists()) {
+        if (action instanceof CreateAction && !Files.exists(action.getFile(toDir).getParent())) {
           LOG.info("Create action: " + action.getPath() + " skipped. The parent directory is absent.");
         }
-        else if (action instanceof UpdateAction && !new File(toDir, action.getPath()).getParentFile().exists() && !action.isCritical()) {
+        else if (action instanceof UpdateAction && !Files.exists(action.getFile(toDir).getParent()) && !action.isCritical()) {
           LOG.info("Update action: " + action.getPath() + " skipped. The parent directory is absent.");
         }
         else {
@@ -328,7 +328,7 @@ public class Patch {
     return new PatchFileCreator.ApplicationResult(true, appliedActions);
   }
 
-  public void revert(List<PatchAction> actions, File backupDir, File rootDir, UpdaterUI ui) throws IOException {
+  public void revert(List<PatchAction> actions, Path backupDir, Path rootDir, UpdaterUI ui) throws IOException {
     LOG.info("Reverting... [" + actions.size() + " actions]");
     ui.startProcess(UpdaterUI.message("reverting"));
 
@@ -362,16 +362,8 @@ public class Patch {
     ui.checkCancelled();
   }
 
-  public long digestFile(File toFile) throws IOException {
-    return Digester.digestRegularFile(toFile);
-  }
-
   public long digestFile(Path file) throws IOException {
     return Digester.digest(file);
-  }
-
-  public Map<String, Long> digestFiles(File dir, Set<String> ignoredFiles) throws IOException {
-    return digestFiles(dir.toPath(), ignoredFiles);
   }
 
   public Map<String, Long> digestFiles(Path dir, Set<String> ignoredFiles) throws IOException {

@@ -4,11 +4,11 @@ package com.intellij.updater;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.zip.ZipEntry;
@@ -37,11 +37,11 @@ public class ZipOutputWrapper implements AutoCloseable {
     zipBytes(entryPath, tempOut);
   }
 
-  public void zipFile(String entryPath, File file) throws IOException {
-    if (file.isDirectory()) {
+  public void zipFile(String entryPath, Path file) throws IOException {
+    if (Files.isDirectory(file)) {
       throw new IllegalArgumentException("Doesn't make sense");
     }
-    try (var from = new BufferedInputStream(new FileInputStream(file))) {
+    try (var from = new BufferedInputStream(Files.newInputStream(file))) {
       zipEntry(new ZipEntry(entryPath), from);
     }
   }

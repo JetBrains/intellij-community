@@ -2,7 +2,6 @@
 package com.intellij.updater;
 
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -26,10 +25,6 @@ public final class Digester {
 
   public static boolean isSymlink(long digest) {
     return (digest & SYM_LINK) == SYM_LINK;
-  }
-
-  public static long digestRegularFile(File file) throws IOException {
-    return digest(file.toPath());
   }
 
   public static long digest(Path file) throws IOException {

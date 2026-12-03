@@ -3,7 +3,6 @@ package com.intellij.updater;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -65,8 +64,8 @@ public abstract class PatchAction {
     return myPath;
   }
 
-  protected File getFile(File baseDir) {
-    return new File(baseDir, myPath);
+  protected Path getFile(Path baseDir) {
+    return baseDir.resolve(myPath);
   }
 
   public long getChecksum() {
@@ -104,8 +103,8 @@ public abstract class PatchAction {
     if (strict) myFlags |= STRICT; else myFlags &= ~STRICT;
   }
 
-  protected static FileType getFileType(File file) {
-    if (Utils.isLink(file)) return FileType.SYMLINK;
+  protected static FileType getFileType(Path file) {
+    if (Files.isSymbolicLink(file)) return FileType.SYMLINK;
     if (Utils.isExecutable(file)) return FileType.EXECUTABLE_FILE;
     return FileType.REGULAR_FILE;
   }
@@ -121,13 +120,13 @@ public abstract class PatchAction {
     return types[value];
   }
 
-  public void buildPatchFile(File olderDir, File newerDir, ZipOutputStream patchOutput) throws IOException {
+  public void buildPatchFile(Path olderDir, Path newerDir, ZipOutputStream patchOutput) throws IOException {
     doBuildPatchFile(getFile(olderDir), getFile(newerDir), patchOutput);
   }
 
-  protected abstract void doBuildPatchFile(File olderFile, File newerFile, ZipOutputStream patchOutput) throws IOException;
+  protected abstract void doBuildPatchFile(Path olderFile, Path newerFile, ZipOutputStream patchOutput) throws IOException;
 
-  public boolean shouldApply(File toDir, Map<String, ValidationResult.Option> options) {
+  public boolean shouldApply(Path toDir, Map<String, ValidationResult.Option> options) {
     var file = getFile(toDir);
     var option = options.get(myPath);
     if (option == ValidationResult.Option.KEEP || option == ValidationResult.Option.IGNORE) return false;
@@ -137,18 +136,18 @@ public abstract class PatchAction {
     return doShouldApply(toDir);
   }
 
-  protected boolean doShouldApply(File toDir) {
+  protected boolean doShouldApply(Path toDir) {
     return true;
   }
 
-  protected abstract ValidationResult validate(File toDir) throws IOException;
+  protected abstract ValidationResult validate(Path toDir) throws IOException;
 
-  protected ValidationResult doValidateAccess(File toFile, ValidationResult.Action action, boolean checkWriteable) {
-    if (!toFile.exists() || toFile.isDirectory()) return null;
+  protected ValidationResult doValidateAccess(Path toFile, ValidationResult.Action action, boolean checkWriteable) {
+    if (!Files.exists(toFile) || Files.isDirectory(toFile)) return null;
     var result = validateProcessLock(toFile, action);
     if (result != null) return result;
     if (checkWriteable) {
-      var problem = isWritable(toFile.toPath());
+      var problem = isWritable(toFile);
       if (problem != null) {
         var options = List.of(myPatch.isStrict() ? ValidationResult.Option.NONE : ValidationResult.Option.IGNORE);
         return new ValidationResult(ValidationResult.Kind.ERROR, getReportPath(), action, UpdaterUI.message("access.denied"), problem, options);
@@ -176,16 +175,16 @@ public abstract class PatchAction {
     return null;
   }
 
-  private ValidationResult validateProcessLock(File toFile, ValidationResult.Action action) {
+  private ValidationResult validateProcessLock(Path toFile, ValidationResult.Action action) {
     var processes = NativeFileManager.getProcessesUsing(toFile);
     if (processes.isEmpty()) return null;
     var message = UpdaterUI.message("file.locked", processes.stream().map(p -> "[" + p.pid() + "] " + p.name()).collect(Collectors.joining(", ")));
     return new ValidationResult(ValidationResult.Kind.ERROR, getReportPath(), action, message, ValidationResult.Option.KILL_PROCESS);
   }
 
-  protected ValidationResult doValidateNotChanged(File toFile, ValidationResult.Action action) throws IOException {
+  protected ValidationResult doValidateNotChanged(Path toFile, ValidationResult.Action action) throws IOException {
     if (!isOptional()) {
-      if (!toFile.exists()) {
+      if (!Files.exists(toFile)) {
         var options = calculateOptions();
         var kind = isCritical() ? ValidationResult.Kind.CONFLICT : ValidationResult.Kind.ERROR;
         return new ValidationResult(kind, getReportPath(), action, UpdaterUI.message("file.absent"), "", options);
@@ -210,7 +209,7 @@ public abstract class PatchAction {
     }
   }
 
-  protected boolean isModified(File toFile) throws IOException {
+  protected boolean isModified(Path toFile) throws IOException {
     return myChecksum == Digester.INVALID || myChecksum != myPatch.digestFile(toFile);
   }
 
@@ -218,21 +217,21 @@ public abstract class PatchAction {
     return false;
   }
 
-  public void backup(File toDir, File backupDir) throws IOException {
+  public void backup(Path toDir, Path backupDir) throws IOException {
     doBackup(getFile(toDir), getFile(backupDir));
   }
 
-  public void apply(ZipFile patchFile, File backupDir, File toDir) throws IOException {
+  public void apply(ZipFile patchFile, Path backupDir, Path toDir) throws IOException {
     doApply(patchFile, backupDir, getFile(toDir));
   }
 
-  public void revert(File toDir, File backupDir) throws IOException {
+  public void revert(Path toDir, Path backupDir) throws IOException {
     doRevert(getFile(toDir), getFile(backupDir));
   }
 
-  protected void doBackup(File toFile, File backupFile) throws IOException { }
-  protected void doApply(ZipFile patchFile, File backupDir, File toFile) throws IOException { }
-  protected void doRevert(File toFile, File backupFile) throws IOException { }
+  protected void doBackup(Path toFile, Path backupFile) throws IOException { }
+  protected void doApply(ZipFile patchFile, Path backupDir, Path toFile) throws IOException { }
+  protected void doRevert(Path toFile, Path backupFile) throws IOException { }
 
   @Override
   public String toString() {

@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.updater;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
@@ -46,7 +46,7 @@ public final class DiffCalculator {
           var move = true;
 
           if (source == null) {
-            var sameName = byName.get(new File(create.getKey()).getName());
+            var sameName = byName.get(Path.of(create.getKey()).getFileName().toString());
             source = findBestCandidateForMove(sameName, create.getKey(), optional);
             move = false;
           }
@@ -125,7 +125,7 @@ public final class DiffCalculator {
     for (var entry : map.entrySet()) {
       var path = entry.getKey();
       if (Digester.isFile(entry.getValue())) {
-        var name = new File(path).getName();
+        var name = Path.of(path).getFileName().toString();
         result.computeIfAbsent(name, k -> new LinkedList<>()).add(path);
       }
     }

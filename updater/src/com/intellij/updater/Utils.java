@@ -4,10 +4,7 @@ package com.intellij.updater;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -22,6 +19,9 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.DosFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.logging.Level;
@@ -46,9 +46,9 @@ public final class Utils {
 
   private static final boolean WIN_UNPRIVILEGED = IS_WINDOWS && Boolean.getBoolean("idea.unprivileged.process");
 
-  private static File myTempDir;
+  private static Path myTempDir;
 
-  public static synchronized File getTempFile(String name) throws IOException {
+  public static synchronized Path getTempFile(String name) throws IOException {
     if (myTempDir == null) {
       var path = System.getProperty("java.io.tmpdir");
       if (path == null) throw new IllegalArgumentException("System property `java.io.tmpdir` is not defined");
@@ -63,28 +63,24 @@ public final class Utils {
         }
       }
 
-      myTempDir = Files.createTempDirectory(dir, "idea.updater.files.").toFile();
+      myTempDir = Files.createTempDirectory(dir, "idea.updater.files.");
       LOG.info("created a working directory: " + myTempDir);
     }
 
-    File myTempFile;
+    Path myTempFile;
     var index = 0;
     do {
-      myTempFile = new File(myTempDir, name + ".tmp." + index++);
+      myTempFile = myTempDir.resolve(name + ".tmp." + index++);
     }
-    while (myTempFile.exists());
+    while (Files.exists(myTempFile, LinkOption.NOFOLLOW_LINKS));
     return myTempFile;
   }
 
   public static synchronized void cleanup() throws IOException {
     if (myTempDir == null) return;
     delete(myTempDir);
-    LOG.info("deleted a working directory: " + myTempDir.getPath());
+    LOG.info("deleted a working directory: " + myTempDir);
     myTempDir = null;
-  }
-
-  public static void delete(File file) throws IOException {
-    delete(file.toPath());
   }
 
   public static void delete(Path file) throws IOException {
@@ -139,37 +135,25 @@ public final class Utils {
     throw new IOException("Cannot delete: " + path, lastError);
   }
 
-  public static boolean isExecutable(File file) {
-    return file.canExecute();
+  public static boolean isExecutable(Path file) {
+    return IS_WINDOWS ? Files.exists(file) : Files.isExecutable(file);
   }
 
   public static void setExecutable(Path file) throws IOException {
-    setExecutable(file.toFile());
-  }
-
-  public static void setExecutable(File file) throws IOException {
     LOG.info("Setting executable permissions for: " + file);
-    if (!file.setExecutable(true, false)) {
-      throw new IOException("Cannot set executable permissions for: " + file);
+    var view = Files.getFileAttributeView(file, PosixFileAttributeView.class);
+    if (view != null) {
+      var permissions = EnumSet.of(
+        PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.GROUP_EXECUTE, PosixFilePermission.OTHERS_EXECUTE
+      );
+      permissions.addAll(view.readAttributes().permissions());
+      view.setPermissions(permissions);
     }
   }
 
-  public static boolean isLink(File file) {
-    return Files.isSymbolicLink(file.toPath());
-  }
-
-  public static String readLink(File link) throws IOException {
-    return Files.readSymbolicLink(link.toPath()).toString();
-  }
-
-  public static void createLink(String target, File link) throws IOException {
-    var path = link.toPath();
-    Files.deleteIfExists(path);
-    Files.createSymbolicLink(path, Path.of(target));
-  }
-
-  public static void copy(File from, File to, boolean overwrite) throws IOException {
-    copy(from.toPath(), to.toPath(), overwrite);
+  public static void createLink(String target, Path link) throws IOException {
+    Files.deleteIfExists(link);
+    Files.createSymbolicLink(link, Path.of(target));
   }
 
   public static void copy(Path src, Path dst, boolean overwrite) throws IOException {
@@ -229,18 +213,9 @@ public final class Utils {
     Files.writeString(file, data);
   }
 
-  public static void copyFileToStream(File from, OutputStream out) throws IOException {
-    try (var in = new BufferedInputStream(new FileInputStream(from))) {
-      in.transferTo(out);
-    }
-  }
-
-  public static void copyStreamToFile(InputStream from, File to) throws IOException {
-    var directory = to.getParentFile();
-    if (!(directory.isDirectory() || directory.mkdirs())) {
-      throw new IOException("Cannot create: " + directory);
-    }
-    try (var out = new BufferedOutputStream(new FileOutputStream(to))) {
+  public static void copyStreamToFile(InputStream from, Path to) throws IOException {
+    Files.createDirectories(to.getParent());
+    try (var out = new BufferedOutputStream(Files.newOutputStream(to))) {
       from.transferTo(out);
     }
   }
@@ -308,10 +283,6 @@ public final class Utils {
     });
 
     return result;
-  }
-
-  public static InputStream newFileInputStream(File file) throws IOException {
-    return new FileInputStream(file);
   }
 
   public static class OpenByteArrayOutputStream extends ByteArrayOutputStream {
