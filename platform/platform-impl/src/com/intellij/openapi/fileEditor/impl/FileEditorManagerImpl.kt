@@ -994,22 +994,23 @@ open class FileEditorManagerImpl(
   }
 
   /**
-   * Runs pre-close checks on virtual file
+   * Runs the pre-close checks for one editor tab of [file].
+   * The count is 1 because a window has at most one tab of a file.
    * @return true if all the checks were successfully passed and the file can be closed
    */
   private fun canCloseFile(file: VirtualFile): Boolean {
-    return canCloseAllFiles(listOf(file))
+    return filterClosableFiles(mapOf(file to 1)).size == 1
   }
 
-  private fun canCloseAllFiles(files: Collection<VirtualFile>): Boolean {
-    return files.isEmpty() || filterClosableFiles(files).size == files.size
-  }
-
-  private fun filterClosableFiles(files: Collection<VirtualFile>): List<VirtualFile> {
-    val filesToClose = files.toMutableList()
+  /**
+   * Runs the pre-close checks on the keys of [closingTabCounts], in the order of the map.
+   * A value is the count of the editor tabs of the file that the request closes.
+   */
+  private fun filterClosableFiles(closingTabCounts: Map<VirtualFile, Int>): List<VirtualFile> {
+    val filesToClose = closingTabCounts.keys.toMutableList()
 
     for (check in VirtualFilePreCloseCheck.EP_NAME.extensionsIfPointIsRegistered) {
-      filesToClose.retainAll(check.filterFilesToClose(filesToClose).toHashSet())
+      filesToClose.retainAll(check.filterFilesToClose(filesToClose, closingTabCounts).toHashSet())
 
       if (filesToClose.isEmpty()) {
         break
@@ -1035,8 +1036,8 @@ open class FileEditorManagerImpl(
     if (filesToClose.isEmpty()) {
       return true
     }
-    val filesToCheck = filesToClose.mapTo(LinkedHashSet()) { it.first.file }
-    val closableFiles = filterClosableFiles(filesToCheck)
+    val closingTabCounts = filesToClose.groupingBy { it.first.file }.eachCount()
+    val closableFiles = filterClosableFiles(closingTabCounts)
     if (closableFiles.isEmpty()) {
       return false
     }
@@ -1059,7 +1060,7 @@ open class FileEditorManagerImpl(
 
     // Some requested files may have been rejected by a pre-close check.
     // Return true only if all requested files were approved for closing.
-    return closableFiles.size == filesToCheck.size
+    return closableFiles.size == closingTabCounts.size
   }
 
   @RequiresEdt

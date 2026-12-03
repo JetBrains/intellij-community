@@ -1180,6 +1180,37 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
   }
 
   @Test
+  fun testPreCloseCheckGetsCountOfClosingTabs(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val file = openSourceFile("1.txt")
+    val primaryWindow = currentWindow()
+    val secondaryWindow = createVerticalSplitter(primaryWindow)
+    var checkedFiles: List<VirtualFile> = emptyList()
+    var checkedCounts: Map<VirtualFile, Int> = emptyMap()
+    registerPreCloseCheck(object : VirtualFilePreCloseCheck {
+      override fun canCloseFile(file: VirtualFile): Boolean = true
+
+      override fun filterFilesToClose(files: Collection<VirtualFile>, closingTabCounts: Map<VirtualFile, Int>): Collection<VirtualFile> {
+        checkedFiles = files.toList()
+        checkedCounts = closingTabCounts.toMap()
+        return emptyList()
+      }
+    })
+
+    val bothTabs = listOf(primaryWindow, secondaryWindow).map { Pair.create(assertThatNotNull(it.getComposite(file)), it) }
+    assertThat(manager.closeFilesWithChecks(bothTabs)).isFalse()
+
+    assertThat(checkedFiles).containsExactly(file)
+    assertThat(checkedCounts).isEqualTo(mapOf(file to 2))
+
+    assertThat(manager.closeFileWithChecks(file, secondaryWindow)).isFalse()
+
+    assertThat(checkedFiles).containsExactly(file)
+    assertThat(checkedCounts).isEqualTo(mapOf(file to 1))
+    assertThat(primaryWindow.fileList).containsExactly(file)
+    assertThat(secondaryWindow.fileList).containsExactly(file)
+  }
+
+  @Test
   fun testUncheckedCloseBypassesPreCloseCheck(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     val file = openSourceFile("1.txt")
     val window = currentWindow()
