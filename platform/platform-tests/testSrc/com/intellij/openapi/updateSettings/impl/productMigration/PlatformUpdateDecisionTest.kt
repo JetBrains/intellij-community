@@ -27,18 +27,32 @@ class PlatformUpdateDecisionTest {
   private val connectionError = PlatformUpdates.ConnectionError(IOException("offline"))
 
   @Test
-  fun `migration build goes only to the migration offer`() {
-    val decision = decide(migrationBuild, userInitiated = false)
+  fun `manual check offers a migration build in the dialog`() {
+    val decision = decide(migrationBuild, userInitiated = true)
     assertNull(decision.announced)
     assertSame(migrationBuild, decision.migration)
+    assertNull(decision.migrationAnnounced)
     assertFalse(decision.migrationReady)
   }
 
   @Test
-  fun `usual build is announced`() {
-    val decision = decide(usualBuild, userInitiated = false)
-    assertSame(usualBuild, decision.announced)
+  fun `background check announces a migration build and opens no dialog`() {
+    val decision = decide(migrationBuild, userInitiated = false)
+    assertNull(decision.announced)
     assertNull(decision.migration)
+    assertSame(migrationBuild, decision.migrationAnnounced)
+    assertFalse(decision.migrationReady)
+  }
+
+  /** The kill switch gives the same input: `parseDistribution` drops the `<distribution>` element. */
+  @Test
+  fun `usual build is announced`() {
+    for (userInitiated in listOf(true, false)) {
+      val decision = decide(usualBuild, userInitiated)
+      assertSame(usualBuild, decision.announced)
+      assertNull(decision.migration)
+      assertNull(decision.migrationAnnounced)
+    }
   }
 
   @Test
@@ -62,6 +76,7 @@ class PlatformUpdateDecisionTest {
         val decision = decide(migrationBuild, userInitiated, status = status)
         assertNull(decision.announced)
         assertNull(decision.migration)
+        assertNull(decision.migrationAnnounced)
       }
     }
   }
@@ -97,6 +112,7 @@ class PlatformUpdateDecisionTest {
       val decision = decide(migrationBuild, userInitiated, installRunning = true)
       assertNull(decision.announced)
       assertNull(decision.migration)
+      assertNull(decision.migrationAnnounced)
       assertFalse(decision.migrationReady)
     }
   }
@@ -123,14 +139,14 @@ class PlatformUpdateDecisionTest {
   @Test
   fun `offer comes back after the install ends with no state`() {
     assertNull(decide(migrationBuild, installRunning = true).migration)
-    for (userInitiated in listOf(true, false)) {
-      assertSame(migrationBuild, decide(migrationBuild, userInitiated, status = null, installRunning = false).migration)
-    }
+    assertSame(migrationBuild, decide(migrationBuild, userInitiated = true, status = null, installRunning = false).migration)
+    assertSame(migrationBuild, decide(migrationBuild, userInitiated = false, status = null, installRunning = false).migrationAnnounced)
   }
 
   private fun assertNothing(decision: PlatformUpdateDecision) {
     assertNull(decision.announced)
     assertNull(decision.migration)
+    assertNull(decision.migrationAnnounced)
     assertFalse(decision.migrationReady)
   }
 
