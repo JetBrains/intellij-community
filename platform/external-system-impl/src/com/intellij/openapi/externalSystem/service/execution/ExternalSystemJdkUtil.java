@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.externalSystem.service.execution;
 
 import com.intellij.openapi.application.ApplicationManager;
@@ -24,6 +24,8 @@ import com.intellij.openapi.roots.ui.configuration.projectRoot.SdkDownloadTracke
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence;
 import com.intellij.util.concurrency.annotations.RequiresWriteLock;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.lang.JavaVersion;
@@ -299,18 +301,17 @@ public final class ExternalSystemJdkUtil {
   }
 
   @ApiStatus.Internal
+  @RequiresBackgroundThread
+  @RequiresReadLockAbsence
   public static @NotNull Sdk lookupJdkByPath(@NotNull Project project, @NotNull String sdkHome) {
     var jdk = findJdkInSdkTableByPath(project, sdkHome);
     if (jdk != null) {
       return jdk;
     }
-    return WriteAction.computeAndWait(() -> {
-      var effectiveJdk = findJdkInSdkTableByPath(project, sdkHome);
-      if (effectiveJdk != null) {
-        return effectiveJdk;
-      }
-      return createJdk(project, sdkHome);
-    });
+    var jdkProvider = ExternalSystemJdkProvider.getInstance();
+    var jdkType = jdkProvider.getJavaSdkType();
+    var createdJdk = jdkProvider.createJdk(jdkType.suggestSdkName(null, sdkHome), sdkHome);
+    return WriteAction.computeAndWait(() -> registerJdk(project, sdkHome, createdJdk));
   }
 
   @ApiStatus.Internal
@@ -322,14 +323,20 @@ public final class ExternalSystemJdkUtil {
   }
 
   @RequiresWriteLock
-  private static @NotNull Sdk createJdk(@NotNull Project project, @NotNull String sdkHome) {
+  private static @NotNull Sdk registerJdk(@NotNull Project project, @NotNull String sdkHome, @NotNull Sdk jdk) {
     var sdkTable = ProjectJdkTable.getInstance(project);
-    var jdkProvider = ExternalSystemJdkProvider.getInstance();
-    var jdkType = jdkProvider.getJavaSdkType();
-    var jdkName = jdkType.suggestSdkName(null, sdkHome);
-    var allJdks = sdkTable.getSdksOfType(getJavaSdkType());
-    var uniqueJdkName = SdkConfigurationUtil.createUniqueSdkName(jdkName, allJdks);
-    var jdk = jdkProvider.createJdk(uniqueJdkName, sdkHome);
+    var effectiveJdk = findJdkInSdkTableByPath(project, sdkHome);
+    if (effectiveJdk != null) {
+      return effectiveJdk;
+    }
+
+    var jdkType = ExternalSystemJdkProvider.getInstance().getJavaSdkType();
+    var uniqueJdkName = SdkConfigurationUtil.createUniqueSdkName(jdk.getName(), sdkTable.getSdksOfType(jdkType));
+    if (!uniqueJdkName.equals(jdk.getName())) {
+      var modificator = jdk.getSdkModificator();
+      modificator.setName(uniqueJdkName);
+      modificator.applyChangesWithoutWriteAction();
+    }
     sdkTable.addJdk(jdk);
     return jdk;
   }
