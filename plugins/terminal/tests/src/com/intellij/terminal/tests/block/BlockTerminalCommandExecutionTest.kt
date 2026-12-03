@@ -38,6 +38,7 @@ import org.jetbrains.plugins.terminal.block.output.withCommand
 import org.jetbrains.plugins.terminal.block.output.withOutput
 import org.jetbrains.plugins.terminal.block.prompt.ShellEditorBufferReportShellCommandListener
 import org.jetbrains.plugins.terminal.block.session.BlockTerminalSession
+import org.jetbrains.plugins.terminal.block.session.KeyBinding
 import org.jetbrains.plugins.terminal.util.ShellType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assumptions
@@ -51,6 +52,7 @@ import org.opentest4j.AssertionFailedError
 import java.nio.file.Path
 import java.util.Objects
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.TimeoutException
@@ -97,7 +99,9 @@ internal class BlockTerminalCommandExecutionTest(private val shellPath: Path) {
   fun `multiline commands with bracketed mode`(): Unit = runTestOnEdt {
     IoTestUtil.assumeUnix()
 
-    val (session, view) = startSessionAndCreateView()
+    val shellEvents = CopyOnWriteArrayList<String?>()
+    val (session, view) = startSessionAndCreateView { shellEvents.add(it.getOrNull(0)) }
+    awaitLineEditorReadsInput(session, shellEvents)
     assumeTrue(session.model.isBracketedPasteMode)
     val expected = listOf(
       CommandResult("echo 1\necho 2", "1\n2")
@@ -115,7 +119,9 @@ internal class BlockTerminalCommandExecutionTest(private val shellPath: Path) {
   fun `multiline commands without bracketed mode`(): Unit = runTestOnEdt {
     IoTestUtil.assumeUnix()
 
-    val (session, view) = startSessionAndCreateView()
+    val shellEvents = CopyOnWriteArrayList<String?>()
+    val (session, view) = startSessionAndCreateView { shellEvents.add(it.getOrNull(0)) }
+    awaitLineEditorReadsInput(session, shellEvents)
     Assumptions.assumeFalse(session.model.isBracketedPasteMode)
     session.commandExecutionManager.sendCommandToExecute("echo 1\necho 2")
     val expected = listOf(
@@ -288,13 +294,39 @@ internal class BlockTerminalCommandExecutionTest(private val shellPath: Path) {
     }
   }
 
-  private fun startSessionAndCreateView(): Pair<BlockTerminalSession, BlockTerminalView> {
-    val session = startBlockTerminalSession()
+  private fun startSessionAndCreateView(
+    terminalCustomCommandListener: TerminalCustomCommandListener = TerminalCustomCommandListener { },
+  ): Pair<BlockTerminalSession, BlockTerminalView> {
+    val session = startBlockTerminalSession(terminalCustomCommandListener = terminalCustomCommandListener)
     val view = BlockTerminalView(projectFixture.get(), session, JBTerminalSystemSettingsProvider(), TerminalTitle())
     Disposer.register(disposable, view)
     view.outputView.controller.finishCommandBlock(0) // emulate `initialized` event as it's consumed in `startBlockTerminalSession()`
     awaitFirstBlockFinalizedOrRemoved(view.outputView.controller.outputModel)
     return Pair(session, view)
+  }
+
+  /**
+   * Waits until the line editor of the shell reads input. [shellEvents] holds the names of the shell events since the session start.
+   * The line editor turns the bracketed paste mode on before it reads input.
+   * So after this wait, [org.jetbrains.plugins.terminal.block.session.TerminalModel.isBracketedPasteMode] holds the mode of the prompt.
+   *
+   * Readline prints the prompt after it starts, and the Bash prompt holds the `prompt_shown` event.
+   * Zsh has no such event, so the test asks the Zsh line editor for its buffer.
+   * The Bash buffer report cannot replace `prompt_shown`: the tty discards the request if it comes before readline starts.
+   * Other shells do not wait.
+   */
+  private fun awaitLineEditorReadsInput(session: BlockTerminalSession, shellEvents: List<String?>, duration: Duration = 10.seconds) {
+    val expectedEvent = when (session.shellIntegration.shellType) {
+      ShellType.BASH -> "prompt_shown"
+      ShellType.ZSH -> {
+        // The key binding of the shell integration, see ShellEditorBufferReportShellCommandListener.
+        session.commandExecutionManager.sendKeyBinding(KeyBinding("\u001bo".toByteArray(Charsets.UTF_8)))
+        "shell_editor_buffer_reported"
+      }
+      else -> return
+    }
+    val error = { "Timed out waiting for the `$expectedEvent` event; the shell sent: $shellEvents" }
+    PlatformTestUtil.waitWithEventsDispatching(error, { expectedEvent in shellEvents }, duration.inWholeSeconds.toInt())
   }
 
   private fun awaitFirstBlockFinalizedOrRemoved(outputModel: TerminalOutputModel, duration: Duration = 5.seconds) {
