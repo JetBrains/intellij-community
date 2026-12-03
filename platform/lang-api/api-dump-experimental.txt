@@ -183,6 +183,7 @@
 - getProvidersInfo():java.util.List
 - getProvidersInfo(com.intellij.openapi.project.Project):java.util.List
 - getProvidersInfoForLanguage(com.intellij.lang.Language):java.util.List
+- *:getProvidersInfoForLanguage(com.intellij.lang.Language,com.intellij.openapi.project.Project):java.util.List
 *f:com.intellij.codeInsight.hints.InlayHintsProviderFactory$Companion
 - f:getEP():com.intellij.openapi.extensions.ExtensionPointName
 *f:com.intellij.codeInsight.hints.InlayHintsSettings

@@ -8,10 +8,15 @@ import com.intellij.codeInsight.hints.settings.ParameterNameHintsSettings
 import com.intellij.lang.Language
 import com.intellij.lang.LanguageExtensionPoint
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName
+import com.intellij.openapi.extensions.TechnologyFilter
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import org.jetbrains.annotations.ApiStatus
 
 internal object HintUtils {
+  private val TECHNOLOGY_AWARE_FACTORY_EP = TechnologyAwareExtensionPointName(InlayHintsProviderFactory.EP)
+
   fun getLanguagesWithNewInlayHints(): Set<Language> {
     val languages = HashSet<Language>()
     InlayHintsProviderFactory.EP.extensionList.flatMapTo(languages) { it.getProvidersInfo().map { info -> info.language } }
@@ -19,10 +24,18 @@ internal object HintUtils {
   }
 
   fun getHintProvidersForLanguage(language: Language): List<ProviderWithSettings<*>> {
+    return withSettings(language, InlayHintsProviderFactory.EP.extensionList.asSequence().flatMap { it.getProvidersInfoForLanguage(language) })
+  }
+
+  /** The providers of [getHintProvidersForLanguage] that apply to [project], see [TechnologyFilter]. */
+  fun getHintProvidersForLanguage(language: Language, project: Project): List<ProviderWithSettings<*>> {
+    val factories = TECHNOLOGY_AWARE_FACTORY_EP.extensionList(project).asSequence()
+    return withSettings(language, factories.flatMap { it.getProvidersInfoForLanguage(language, project) })
+  }
+
+  private fun withSettings(language: Language, providers: Sequence<InlayHintsProvider<out Any>>): List<ProviderWithSettings<*>> {
     val config = InlayHintsSettings.instance()
-    return InlayHintsProviderFactory.EP.extensionList
-      .asSequence()
-      .flatMap { it.getProvidersInfoForLanguage(language) }
+    return providers
       .filter { it.isLanguageSupported(language) }
       .map { it.withSettings(it.getSettingsLanguage(language), config) }
       .toList()

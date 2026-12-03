@@ -116,7 +116,7 @@ private fun getProviders(element: PsiElement, editor: Editor): List<ProviderWith
 
   val project = element.project
 
-  return HintUtils.getHintProvidersForLanguage(language).filter {
+  return HintUtils.getHintProvidersForLanguage(language, project).filter {
     DumbService.getInstance(project).isUsableInCurrentContext(it.provider) &&
     // to avoid cases when old and new code vision UI are shown
     !(it.provider.group == InlayGroup.CODE_VISION_GROUP && Registry.`is`("editor.codeVision.new")) &&

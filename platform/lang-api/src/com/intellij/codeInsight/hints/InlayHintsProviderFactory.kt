@@ -3,8 +3,10 @@ package com.intellij.codeInsight.hints
 
 import com.intellij.lang.Language
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.project.PossiblyDumbAware
 import com.intellij.openapi.project.Project
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * Factory for [InlayHintsProvider], can be used to support multiple languages with a single type of inlay hints.
@@ -23,6 +25,15 @@ interface InlayHintsProviderFactory : PossiblyDumbAware {
   fun getProvidersInfoForLanguage(language: Language): List<InlayHintsProvider<out Any>> {
     val providersInfo = getProvidersInfo()
     return providersInfo.filter { it.language == language }.map { it.provider }
+  }
+
+  /**
+   * The providers of [getProvidersInfoForLanguage] that apply to [project], see [TechnologyFilter].
+   * A factory that collects the providers of other modules overrides it. By default, every provider applies.
+   */
+  @ApiStatus.Experimental
+  fun getProvidersInfoForLanguage(language: Language, project: Project): List<InlayHintsProvider<out Any>> {
+    return getProvidersInfoForLanguage(language)
   }
 
   fun getLanguages() : Iterable<Language> {

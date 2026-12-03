@@ -3,9 +3,11 @@ package com.intellij.codeInsight.hints
 
 import com.intellij.openapi.extensions.CustomLoadingExtensionPointBean
 import com.intellij.openapi.extensions.RequiredElement
+import com.intellij.openapi.extensions.TechnologyAware
 import com.intellij.util.KeyedLazyInstance
 import com.intellij.util.xmlb.annotations.Attribute
 
+@TechnologyAware
 class InlayHintsProviderExtensionBean : CustomLoadingExtensionPointBean<InlayHintsProvider<*>>(), KeyedLazyInstance<InlayHintsProvider<*>> {
   @Attribute("implementationClass")
   @RequiredElement
