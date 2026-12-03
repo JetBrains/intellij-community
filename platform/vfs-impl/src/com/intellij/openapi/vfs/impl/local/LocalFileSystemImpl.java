@@ -162,21 +162,7 @@ public class LocalFileSystemImpl
       return;
     }
     try {
-      // A non-blocking read action:
-      // - lets a pending write action preempt the (potentially deep) recursive dirty-marking
-      //   (VirtualDirectoryImpl.markDirtyRecursivelyInternal) without blocking the EDT;
-      // - also it waits for the write action to finish before retrying;
-      //FIXME RC: this should not be needed anymore, after IJPL-248652 fix -> remove
-      ReadAction.nonBlocking(() -> {
-          //MAYBE RC: NBRA is restarted as a whole, without keeping track of its progress -- so if dirtyPaths is
-          //          large, we could spent quite a lot of time on repeating same work -- up to starvation in worst
-          //          case scenarios. Could be useful to track dirtyPaths that were already processed -- i.e. remove
-          //          the processed paths immediately after they do their job.
-          markDirtyPaths(dirtyPaths);
-          return null;
-        })
-        .expireWith(this)
-        .executeSynchronously();
+      markDirtyPaths(dirtyPaths);
     }
     catch (@SuppressWarnings("IncorrectCancellationExceptionHandling") ProcessCanceledException ignore) {
       // The file system is being disposed; the still-dirty paths will be re-detected by the watcher on next start
