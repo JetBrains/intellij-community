@@ -1,12 +1,18 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.k2.testAssistant
 
+import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.writeChild
-import org.jetbrains.idea.devkit.testAssistant.TestDataReferenceTestCase
+import org.jetbrains.idea.devkit.testAssistant.testDataReferenceFixture
+import org.junit.jupiter.api.Test
 
-class KtTestDataReferenceTest : TestDataReferenceTestCase() {
-    
+@TestApplication
+class KtTestDataReferenceTest {
+  private val testData by testDataReferenceFixture(PathManager.getHomePath())
+  private val myFixture get() = testData.fixture
 
+  @Test
   fun testRootAndSubdir() {
     myFixture.configureByText("ATest.kt", """
       import com.intellij.testFramework.fixtures.LightCodeInsightFixtureTestCase
@@ -19,12 +25,13 @@ class KtTestDataReferenceTest : TestDataReferenceTestCase() {
       }
     """.trimIndent())
 
-    assertResolvedTo(myContentRoot, "CONTENT_ROOT")
-    assertResolvedTo(myContentRootSubdir, "contentRootSubdir")
+    testData.assertResolvedTo(testData.contentRoot, "CONTENT_ROOT")
+    testData.assertResolvedTo(testData.contentRootSubdir, "contentRootSubdir")
   }
 
+  @Test
   fun testDataFileResolve() {
-    val javaFile = myContentRootSubdir.writeChild("TestClass.java", "some java code here")
+    val javaFile = testData.contentRootSubdir.writeChild("TestClass.java", "some java code here")
 
     myFixture.configureByText("ATest.kt", """
       import com.intellij.testFramework.fixtures.LightCodeInsightFixtureTestCase
@@ -39,7 +46,7 @@ class KtTestDataReferenceTest : TestDataReferenceTestCase() {
       }
     """.trimIndent())
 
-    assertResolvedTo(javaFile, "TestClass.java")
+    testData.assertResolvedTo(javaFile, "TestClass.java")
 
   }
 

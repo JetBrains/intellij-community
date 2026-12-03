@@ -5,6 +5,10 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase
 import org.intellij.lang.annotations.Language
 
+/**
+ * Use [toolWindowStripeTitleInspectionFixture] in a JUnit 6 test.
+ */
+@Deprecated("Use toolWindowStripeTitleInspectionFixture in a JUnit 6 test")
 abstract class ToolWindowStripeTitleInspectionTestBase : JavaCodeInsightFixtureTestCase() {
 
   override fun setUp() {

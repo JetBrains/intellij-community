@@ -1,13 +1,21 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
-class PotentialDeadlockInServiceInitializationInspectionTest : PotentialDeadlockInServiceInitializationInspectionTestBase() {
+import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
+@TestApplication
+class PotentialDeadlockInServiceInitializationInspectionTest {
+  private val myFixture by potentialDeadlockInServiceInitializationInspectionFixture(PathManager.getHomePath())
+
+  @Test
   fun `test read and write actions are reported in a light service`() {
     myFixture.configureByText("TestService.java", getServiceWithReadAndWriteActionsCalledDuringInit(true))
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun `test read and write actions are reported in an XML-registered service`() {
     myFixture.addFileToProject(
       "META-INF/plugin.xml",
@@ -97,6 +105,7 @@ class PotentialDeadlockInServiceInitializationInspectionTest : PotentialDeadlock
       """.trimIndent()
   }
 
+  @Test
   fun `test read and write actions are not reported in a non-service class`() {
     myFixture.configureByText(
       "TestService.java",
@@ -176,6 +185,7 @@ class PotentialDeadlockInServiceInitializationInspectionTest : PotentialDeadlock
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun `test read and write actions are reported in an PersistentStateComponent lifecycle methods`() {
     addNotNullAnnotation()
     addNullableAnnotation()
@@ -243,6 +253,7 @@ class PotentialDeadlockInServiceInitializationInspectionTest : PotentialDeadlock
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun `test read and write actions are not reported in an object literals and lambdas`() {
     addNotNullAnnotation()
     myFixture.configureByText(

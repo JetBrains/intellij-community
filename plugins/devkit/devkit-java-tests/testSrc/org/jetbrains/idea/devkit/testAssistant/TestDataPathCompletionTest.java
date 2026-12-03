@@ -15,35 +15,58 @@
  */
 package org.jetbrains.idea.devkit.testAssistant;
 
+import com.intellij.openapi.application.PathManager;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.idea.devkit.DevkitJavaTestsUtil;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.BeforeEach;
+
+import static org.jetbrains.idea.devkit.testAssistant.TestDataPathFixtureKt.testDataPathFixture;
+
 
 @TestDataPath("$CONTENT_ROOT/testData/completeTestDataPath")
-public class TestDataPathCompletionTest extends TestDataPathTestCase {
+@TestApplication
+public class TestDataPathCompletionTest {
+  private final TestFixture<TestDataPathFixture> testData =
+    testDataPathFixture(PathManager.getHomePath() + DevkitJavaTestsUtil.TESTDATA_PATH + "completeTestDataPath");
+
+  private String testName;
+
+  @BeforeEach
+  void setUpTestName(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+  }
+
+  @Test
   public void testProjectRoot() {
     doTest();
   }
 
+  @Test
   public void testReferencesAfterProjectRoot() {
     doTest();
   }
 
+  @Test
   public void testContentRoot() {
     doTest();
   }
 
+  @Test
   public void testReferencesAfterContentRoot() {
     doTest();
   }
 
   private void doTest() {
-    myFixture.configureByFile(getTestName(false) + ".java");
+    JavaCodeInsightTestFixture myFixture = testData.get().getFixture();
+    myFixture.configureByFile(testName + ".java");
     myFixture.completeBasic();
-    myFixture.checkResultByFile(getTestName(false) + "_after.java");
+    myFixture.checkResultByFile(testName + "_after.java");
   }
 
-  @Override
-  protected String getBasePath() {
-    return DevkitJavaTestsUtil.TESTDATA_PATH + "completeTestDataPath";
-  }
 }

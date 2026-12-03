@@ -1,13 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.k2.inspections
 
+import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.annotations.Language
-import org.jetbrains.idea.devkit.inspections.UastHintedVisitorAdapterHintsInspectionTestBase
+import org.jetbrains.idea.devkit.inspections.uastHintedVisitorAdapterHintsInspectionFixture
+import org.junit.jupiter.api.Test
 
-class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHintsInspectionTestBase() {
+@TestApplication
+class KtUastHintedVisitorAdapterHintsInspectionTest {
+  private val myFixture by uastHintedVisitorAdapterHintsInspectionFixture(PathManager.getHomePath())
 
     
 
+  @Test
   fun `test missing hint`() {
     doTest(
       """
@@ -35,6 +41,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test missing hint when hints provided via field`() {
     doTest(
       """
@@ -62,6 +69,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test missing hint when hints provided via variable`() {
     doTest(
       """
@@ -89,6 +97,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test missing hint when visitor is a non-anonymous class`() {
     doTest(
       """
@@ -118,6 +127,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test missing hint when visitor class is provided via field`() {
     doTest(
       """
@@ -145,6 +155,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test redundant hint`() {
     doTest(
       """
@@ -167,6 +178,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test redundant hint when hints provided via field`() {
     doTest(
       """
@@ -189,6 +201,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test redundant hint when hints provided via variable`() {
     doTest(
       """
@@ -211,6 +224,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test redundant hint when visitor is a non-anonymous class`() {
     doTest(
       """
@@ -234,6 +248,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test redundant hint when visitor class is provided via variable`() {
     doTest(
       """
@@ -257,6 +272,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test should not report correct hints`() {
     doTest(
       """
@@ -284,6 +300,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test should not report missing hints when parent of visited classes provided`() {
     doTest(
       """
@@ -311,6 +328,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test should not report when UElement visited and any element hinted`() {
     doTest(
       """
@@ -333,6 +351,7 @@ class KtUastHintedVisitorAdapterHintsInspectionTest : UastHintedVisitorAdapterHi
       """.trimIndent())
   }
 
+  @Test
   fun `test should not report when ULiteralExpression or UPolyadicExpression visited and UInjectionHost element hinted`() {
     doTest(
       """

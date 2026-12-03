@@ -16,6 +16,10 @@ import com.intellij.util.PathUtil
 import com.intellij.util.ThreeState
 import com.intellij.util.xmlb.annotations.OptionTag
 
+/**
+ * Use [persistentStatePropertyNotSerializedInspectionFixture] in a JUnit 6 test.
+ */
+@Deprecated("Use persistentStatePropertyNotSerializedInspectionFixture in a JUnit 6 test")
 abstract class PersistentStatePropertyNotSerializedInspectionTestBase : JavaCodeInsightFixtureTestCase() {
 
   override fun tuneFixture(moduleBuilder: JavaModuleFixtureBuilder<*>) {

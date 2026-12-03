@@ -3,17 +3,29 @@
 // found in the LICENSE file.
 package org.jetbrains.idea.devkit.testAssistant;
 
+import com.intellij.openapi.application.PathManager;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.idea.devkit.DevkitJavaTestsUtil;
+import org.junit.jupiter.api.Test;
+
+import static org.jetbrains.idea.devkit.testAssistant.TestDataPathFixtureKt.testDataPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @TestDataPath("$CONTENT_ROOT/testData/testDataUtil")
-public class TestDataUtilTest extends TestDataPathTestCase {
-  @Override
-  protected String getBasePath() {
-    return DevkitJavaTestsUtil.TESTDATA_PATH + "testDataUtil";
-  }
+@TestApplication
+public class TestDataUtilTest {
+  private final TestFixture<TestDataPathFixture> testData =
+    testDataPathFixture(PathManager.getHomePath() + DevkitJavaTestsUtil.TESTDATA_PATH + "testDataUtil");
 
+
+  @Test
   public void testGetTestDataGroup() {
+    JavaCodeInsightTestFixture myFixture = testData.get().getFixture();
     String something = myFixture.copyFileToProject("something.txt").getPath();
     String somethingAfter = myFixture.copyFileToProject("something_after.txt").getPath();
     String somethingBefore = myFixture.copyFileToProject("something_before.txt").getPath();
@@ -47,7 +59,9 @@ public class TestDataUtilTest extends TestDataPathTestCase {
   }
 
   // https://youtrack.jetbrains.com/issue/IDEA-179740
+  @Test
   public void testGetTestDataGroupDotAfter() {
+    JavaCodeInsightTestFixture myFixture = testData.get().getFixture();
     String dotAfter = myFixture.copyFileToProject("dotAfter.txt").getPath();
     String dotAfterAfter = myFixture.copyFileToProject("dotAfter.after.txt").getPath();
     String dotAfterSomething = myFixture.copyFileToProject("dotAfter.something.txt").getPath();
@@ -62,6 +76,7 @@ public class TestDataUtilTest extends TestDataPathTestCase {
     assertNotNull(TestDataUtil.getTestDataGroup(dotAfterAfter, dotAfter));
   }
 
+  @Test
   public void testGetGroupDisplayName() {
     assertEquals(TestDataUtil.BEFORE_AFTER_DISPLAY_NAME_PART + "Something",
                  TestDataUtil.getGroupDisplayName("beforeSomething", "afterSomething"));

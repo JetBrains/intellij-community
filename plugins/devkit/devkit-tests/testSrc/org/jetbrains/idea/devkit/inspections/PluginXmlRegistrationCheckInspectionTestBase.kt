@@ -34,7 +34,10 @@ import java.io.File
  *
  * A subclass supplies the test data. The descriptors are always XML, and [sourceFileExtension] selects the language of
  * the registered classes.
+ *
+ * Use [pluginXmlRegistrationCheckFixture] in a JUnit 6 test.
  */
+@Deprecated("Use pluginXmlRegistrationCheckFixture in a JUnit 6 test")
 abstract class PluginXmlRegistrationCheckInspectionTestBase : JavaCodeInsightFixtureTestCase() {
 
   /** The extension of the test data source files, without the dot. */
@@ -172,7 +175,7 @@ abstract class PluginXmlRegistrationCheckInspectionTestBase : JavaCodeInsightFix
   }
 }
 
-private val DEPENDENCY_MODULE_CLASSES = listOf(
+internal val DEPENDENCY_MODULE_CLASSES = listOf(
   "DependencyModuleClass",
   "MyLanguageExtension",
   "MyLanguageExtensionPoint",
@@ -184,7 +187,7 @@ private val DEPENDENCY_MODULE_CLASSES = listOf(
   "MyServiceImplementation",
 )
 
-private val MAIN_MODULE_CLASSES = listOf(
+internal val MAIN_MODULE_CLASSES = listOf(
   "MainModuleClass",
   "MainModuleBeanClass",
   "MyServiceImplementation2",

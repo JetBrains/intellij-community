@@ -1,12 +1,23 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.k2.inspections
 
-import org.jetbrains.idea.devkit.inspections.ToolWindowStripeTitleInspectionTestBase
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.jetbrains.idea.devkit.inspections.toolWindowStripeTitleInspectionFixture
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-internal class KtToolWindowStripeTitleInspectionTest : ToolWindowStripeTitleInspectionTestBase() {
+@TestApplication
+internal class KtToolWindowStripeTitleInspectionTest {
+  private val stripeTitle by toolWindowStripeTitleInspectionFixture(PathManager.getHomePath())
+  private val myFixture get() = stripeTitle.fixture
 
+  @Test
   fun `test does not report when the factory assigns the stripe title property`() {
-    addFactory(
+    stripeTitle.addFactory(
       "KotlinToolWindowFactory.kt",
       //language=kotlin
       """
@@ -19,7 +30,7 @@ internal class KtToolWindowStripeTitleInspectionTest : ToolWindowStripeTitleInsp
       }
       """.trimIndent()
     )
-    val pluginXml = addFile(
+    val pluginXml = stripeTitle.addFile(
       "META-INF/plugin.xml", """
       <idea-plugin>
         <id>com.example.plugin</id>
@@ -30,9 +41,11 @@ internal class KtToolWindowStripeTitleInspectionTest : ToolWindowStripeTitleInsp
       </idea-plugin>
       """.trimIndent()
     )
-    addFile("messages/RightBundle.properties", "unrelated.key=Value\n")
-    val wrongBundle = addFile("messages/WrongBundle.properties", "toolwindow.stripe.My_Tool_Window=My Tool Window\n")
+    stripeTitle.addFile("messages/RightBundle.properties", "unrelated.key=Value\n")
+    val wrongBundle = stripeTitle.addFile("messages/WrongBundle.properties", "toolwindow.stripe.My_Tool_Window=My Tool Window\n")
 
-    myFixture.testHighlightingAllFiles(true, false, false, pluginXml, wrongBundle)
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.testHighlightingAllFiles(true, false, false, pluginXml, wrongBundle)
+    }
   }
 }

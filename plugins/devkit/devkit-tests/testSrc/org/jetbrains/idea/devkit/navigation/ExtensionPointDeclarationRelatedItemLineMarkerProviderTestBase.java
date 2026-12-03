@@ -13,6 +13,10 @@ import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
 import com.intellij.ui.components.JBList;
 import com.intellij.util.PathUtil;
 
+/**
+ * @deprecated Use {@link ExtensionPointDeclarationFixtureKt#extensionPointDeclarationFixture} in a JUnit 6 test.
+ */
+@Deprecated
 public abstract class ExtensionPointDeclarationRelatedItemLineMarkerProviderTestBase extends JavaCodeInsightFixtureTestCase {
 
   protected abstract String getExtension();

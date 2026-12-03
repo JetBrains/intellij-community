@@ -16,6 +16,10 @@ import com.intellij.util.Alarm
 import com.intellij.util.PathUtil
 import org.jetbrains.idea.devkit.inspections.quickfix.DevKitInspectionFixTestBase
 
+/**
+ * Use [potentialDeadlockInServiceInitializationInspectionFixture] in a JUnit 6 test.
+ */
+@Deprecated("Use potentialDeadlockInServiceInitializationInspectionFixture in a JUnit 6 test")
 abstract class PotentialDeadlockInServiceInitializationInspectionTestBase : DevKitInspectionFixTestBase() {
 
   override fun tuneFixture(moduleBuilder: JavaModuleFixtureBuilder<*>) {

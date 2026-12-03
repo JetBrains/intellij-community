@@ -10,6 +10,10 @@ import com.intellij.ui.components.JBList;
 import com.intellij.util.PathUtil;
 import org.jetbrains.annotations.NotNull;
 
+/**
+ * @deprecated Use {@link DescriptionTypeRelatedItemLineMarkerFixtureKt#descriptionTypeRelatedItemLineMarkerFixture} in a JUnit 6 test.
+ */
+@Deprecated
 public abstract class DescriptionTypeRelatedItemLineMarkerProviderTestBase extends JavaCodeInsightFixtureTestCase {
   @Override
   protected void tuneFixture(JavaModuleFixtureBuilder moduleBuilder) {

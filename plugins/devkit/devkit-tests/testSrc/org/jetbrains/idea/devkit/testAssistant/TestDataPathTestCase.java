@@ -9,6 +9,10 @@ import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
 
 import java.io.IOException;
 
+/**
+ * @deprecated Use {@link TestDataPathFixtureKt#testDataPathFixture} in a JUnit 6 test.
+ */
+@Deprecated
 abstract public class TestDataPathTestCase extends JavaCodeInsightFixtureTestCase {
   protected VirtualFile myContentRoot;
   protected VirtualFile myContentRootSubdir;

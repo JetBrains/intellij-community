@@ -1,22 +1,34 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.k2.inspections
 
-import org.jetbrains.idea.devkit.inspections.PersistentStatePropertyNotSerializedInspectionTestBase
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.idea.devkit.inspections.persistentStatePropertyNotSerializedInspectionFixture
 import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments
 import org.jetbrains.kotlin.config.JvmTarget
 import org.jetbrains.kotlin.idea.test.setupKotlinFacet
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStatePropertyNotSerializedInspectionTestBase() {
+@TestApplication
+class KtPersistentStatePropertyNotSerializedInspectionTest {
+  private val myFixture by persistentStatePropertyNotSerializedInspectionFixture(PathManager.getHomePath())
 
-  override fun setUp() {
-    super.setUp()
-    module.setupKotlinFacet {
+  @BeforeEach
+  fun setUp() {
+    myFixture.module.setupKotlinFacet {
       (settings.compilerArguments as? K2JVMCompilerArguments)?.jvmTarget = "25"
       settings.targetPlatform = JvmPlatforms.jvmPlatformByTargetVersion(JvmTarget.JVM_25)
     }
   }
 
+  @Test
   fun `test read-only property of a constructor is reported`() {
     doTest("MySettings.kt", """
       import com.intellij.openapi.components.SerializablePersistentStateComponent
@@ -35,6 +47,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test read-only property of a class body is reported`() {
     doTest("MySettings.kt", """
       import com.intellij.openapi.components.PersistentStateComponent
@@ -62,6 +75,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test store annotation keeps a read-only property`() {
     doTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -77,6 +91,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test state of the DevKit file template is not reported`() {
     doTest("MySettings.kt", """
       import com.intellij.openapi.components.SerializablePersistentStateComponent
@@ -101,6 +116,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test transient property is not reported`() {
     doTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -113,6 +129,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test read-only collection property`() {
     doTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -126,6 +143,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test read-only stored property is reported`() {
     doTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -142,6 +160,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test property of a private or protected visibility is not reported`() {
     doTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -155,6 +174,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test property that the store never binds is not reported`() {
     doTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -169,6 +189,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test property of a type with a required constructor parameter is not reported`() {
     doTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -181,6 +202,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test property of a type with a no-arg constructor is reported`() {
     doTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -193,6 +215,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test property of a type whose constructor parameters all have defaults is reported`() {
     // Kotlin generates a real no-arg constructor for a class whose constructor parameters all have a default
     // value, so the store can create such a class. The check must read this constructor from the light class,
@@ -208,6 +231,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test property of a class that is not a state is not reported`() {
     doTest("MyService.kt", """
       internal class MyService {
@@ -218,6 +242,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test stored property of an is-prefixed name is not reported`() {
     doTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -230,6 +255,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test state class of kotlinx serialization is not reported`() {
     addStub("kotlinx/serialization/Serializable.kt", """
       package kotlinx.serialization
@@ -253,6 +279,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test dependency of the component is not reported`() {
     addStub("kotlinx/coroutines/CoroutineScope.kt", """
       package kotlinx.coroutines
@@ -285,6 +312,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test no store annotation fix for a stored property delegate`() {
     // `@Property` does not apply to a delegated Kotlin property. It gives a `WRONG_ANNOTATION_TARGET` error,
     // and it does not bind the property, so the report must offer no annotation fix here.
@@ -296,9 +324,10 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       }
       """.trimIndent().trim())
     myFixture.checkHighlighting()
-    assertEmpty(myFixture.filterAvailableIntentions("Annotate as @Property"))
+    assertThat(myFixture.filterAvailableIntentions("Annotate as @Property")).isEmpty()
   }
 
+  @Test
   fun `test fix adds a store annotation to a read-only property of a class body`() {
     doFixTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -317,6 +346,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test fix adds a store annotation to a read-only property of a constructor`() {
     doFixTest("MySettings.kt", """
       import com.intellij.openapi.components.SerializablePersistentStateComponent
@@ -344,6 +374,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test fix adds XCollection to a read-only collection property`() {
     doFixTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -362,6 +393,7 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
       """)
   }
 
+  @Test
   fun `test fix adds XMap to a read-only map property`() {
     doFixTest("MyState.kt", """
       import com.intellij.openapi.components.BaseState
@@ -392,7 +424,9 @@ class KtPersistentStatePropertyNotSerializedInspectionTest : PersistentStateProp
   private fun doFixTest(fileName: String, before: String, fixName: String, after: String) {
     myFixture.configureByText(fileName, before.trimIndent().trim())
     myFixture.checkHighlighting()
-    myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(fixName))
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(fixName))
+    }
     myFixture.checkResult(after.trimIndent().trim(), true)
     // The inspection repeats the rules of the store, so no warning shows that the annotation reached the backing field.
     myFixture.checkHighlighting()

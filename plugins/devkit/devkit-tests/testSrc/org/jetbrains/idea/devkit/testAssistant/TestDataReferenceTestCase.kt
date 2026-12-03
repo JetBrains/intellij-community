@@ -7,6 +7,11 @@ import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiUtilCore
 import junit.framework.TestCase
 
+/**
+ * Use [testDataReferenceFixture] in a JUnit 6 test.
+ */
+@Suppress("DEPRECATION")
+@Deprecated("Use testDataReferenceFixture in a JUnit 6 test")
 abstract class TestDataReferenceTestCase : TestDataPathTestCase() {
   override fun setUp() {
     super.setUp()

@@ -9,6 +9,10 @@ import com.intellij.testFramework.fixtures.kotlin.KotlinTester
 import com.intellij.util.PathUtil
 import org.jetbrains.uast.UElement
 
+/**
+ * Use [uastHintedVisitorAdapterHintsInspectionFixture] in a JUnit 6 test.
+ */
+@Deprecated("Use uastHintedVisitorAdapterHintsInspectionFixture in a JUnit 6 test")
 abstract class UastHintedVisitorAdapterHintsInspectionTestBase : JavaCodeInsightFixtureTestCase() {
 
   override fun setUp() {

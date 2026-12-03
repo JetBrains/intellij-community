@@ -11,6 +11,10 @@ import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
 import com.intellij.util.PathUtil;
 import org.jetbrains.annotations.NotNull;
 
+/**
+ * @deprecated Use {@link UnsafeReturnStatementVisitorInspectionFixtureKt#unsafeReturnStatementVisitorInspectionFixture} in a JUnit 6 test.
+ */
+@Deprecated
 public abstract class UnsafeReturnStatementVisitorInspectionTestBase extends JavaCodeInsightFixtureTestCase {
 
   @Override

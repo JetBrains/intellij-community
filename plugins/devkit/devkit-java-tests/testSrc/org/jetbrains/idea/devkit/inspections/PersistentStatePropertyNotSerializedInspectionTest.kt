@@ -1,8 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.inspections
 
-class PersistentStatePropertyNotSerializedInspectionTest : PersistentStatePropertyNotSerializedInspectionTestBase() {
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
+@TestApplication
+class PersistentStatePropertyNotSerializedInspectionTest {
+  private val myFixture by persistentStatePropertyNotSerializedInspectionFixture(PathManager.getHomePath())
+
+  @Test
   fun `test final field of a state class is reported`() {
     doTest("MySettings.java", """
       import com.intellij.openapi.components.PersistentStateComponent;
@@ -32,6 +43,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test field that is not public is reported`() {
     doTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -45,6 +57,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test property that has no setter is reported`() {
     doTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -68,6 +81,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test store annotation keeps a final field`() {
     doTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -82,6 +96,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test transient field is not reported`() {
     doTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -94,6 +109,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test final collection field is not reported`() {
     doTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -113,6 +129,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test field of a type with a required constructor parameter is not reported`() {
     doTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -131,6 +148,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test field of a type with a no-arg constructor is reported`() {
     doTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -146,6 +164,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test field of a type with an overloaded no-arg constructor is reported`() {
     doTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -168,6 +187,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test field of a class that is not a state is not reported`() {
     doTest("MyService.java", """
       import java.util.ArrayList;
@@ -181,6 +201,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test fix adds a store annotation to a final field`() {
     doFixTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -199,6 +220,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test fix adds a store annotation to a field that is not public`() {
     doFixTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -217,6 +239,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test fix adds XCollection to a collection field`() {
     doFixTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -240,6 +263,7 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
       """)
   }
 
+  @Test
   fun `test fix adds XMap to a map field`() {
     doFixTest("MyState.java", """
       import com.intellij.openapi.components.BaseState;
@@ -271,7 +295,9 @@ class PersistentStatePropertyNotSerializedInspectionTest : PersistentStateProper
   private fun doFixTest(fileName: String, before: String, fixName: String, after: String) {
     myFixture.configureByText(fileName, before.trimIndent().trim())
     myFixture.checkHighlighting()
-    myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(fixName))
+    timeoutRunBlocking(timeout = 1.minutes, context = Dispatchers.EDT) {
+      myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention(fixName))
+    }
     myFixture.checkResult(after.trimIndent().trim(), true)
     // The inspection repeats the rules of the store, so no warning shows that the annotation reached the field.
     myFixture.checkHighlighting()

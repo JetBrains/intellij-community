@@ -1,16 +1,22 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.k2.inspections
 
-import org.jetbrains.idea.devkit.inspections.PotentialDeadlockInServiceInitializationInspectionTestBase
+import com.intellij.openapi.application.PathManager
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.idea.devkit.inspections.potentialDeadlockInServiceInitializationInspectionFixture
+import org.junit.jupiter.api.Test
 
-class KtPotentialDeadlockInServiceInitializationInspectionTest : PotentialDeadlockInServiceInitializationInspectionTestBase() {
-    
+@TestApplication
+class KtPotentialDeadlockInServiceInitializationInspectionTest {
+  private val myFixture by potentialDeadlockInServiceInitializationInspectionFixture(PathManager.getHomePath())
 
+  @Test
   fun `test read and write actions are reported in a light service`() {
     myFixture.configureByText("TestService.kt", getServiceWithReadAndWriteActionsCalledDuringInit(true))
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun `test read and write actions are reported in an XML-registered service`() {
     myFixture.addFileToProject(
       "META-INF/plugin.xml",
@@ -95,6 +101,7 @@ class KtPotentialDeadlockInServiceInitializationInspectionTest : PotentialDeadlo
       """.trimIndent()
   }
 
+  @Test
   fun `test read and write actions are not reported in a non-service class`() {
     myFixture.configureByText(
       "TestService.kt",
@@ -169,6 +176,7 @@ class KtPotentialDeadlockInServiceInitializationInspectionTest : PotentialDeadlo
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun `test read and write actions are reported in an PersistentStateComponent lifecycle methods`() {
     myFixture.configureByText(
       "TestSettings.kt",
@@ -227,6 +235,7 @@ class KtPotentialDeadlockInServiceInitializationInspectionTest : PotentialDeadlo
     myFixture.checkHighlighting()
   }
 
+  @Test
   fun `test read and write actions are not reported in an object literals and lambdas`() {
     myFixture.configureByText(
       "TestService.kt",

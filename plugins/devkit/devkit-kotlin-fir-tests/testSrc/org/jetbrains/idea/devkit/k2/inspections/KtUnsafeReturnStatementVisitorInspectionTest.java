@@ -1,39 +1,34 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.devkit.k2.inspections;
 
+import com.intellij.openapi.application.PathManager;
 import com.intellij.testFramework.TestDataPath;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.idea.devkit.inspections.internal.UnsafeReturnStatementVisitorInspectionTestBase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.jetbrains.idea.devkit.inspections.internal.UnsafeReturnStatementVisitorInspectionFixture;
 import org.jetbrains.idea.devkit.kotlin.DevkitKtTestsUtil;
+import org.junit.jupiter.api.Test;
 
+import static org.jetbrains.idea.devkit.inspections.internal.UnsafeReturnStatementVisitorInspectionFixtureKt.unsafeReturnStatementVisitorInspectionFixture;
 
 @TestDataPath("$CONTENT_ROOT/testData/inspections/unsafeReturnStatementVisitor")
-public class KtUnsafeReturnStatementVisitorInspectionTest extends UnsafeReturnStatementVisitorInspectionTestBase {
+@TestApplication
+public class KtUnsafeReturnStatementVisitorInspectionTest {
+  private final TestFixture<UnsafeReturnStatementVisitorInspectionFixture> unsafeReturn =
+    unsafeReturnStatementVisitorInspectionFixture(PathManager.getHomePath() + DevkitKtTestsUtil.TESTDATA_PATH + "inspections/unsafeReturnStatementVisitor", "kt");
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-  }
-
-  @Override
-  protected String getBasePath() {
-    return DevkitKtTestsUtil.TESTDATA_PATH + "inspections/unsafeReturnStatementVisitor";
-  }
-
-  @Override
-  protected @NotNull String getFileExtension() {
-    return "kt";
-  }
-
+  @Test
   public void testUnsafeVisitReturnStatementUsedInJavaRecursiveElementVisitor() {
-    doTest();
+    unsafeReturn.get().doTest();
   }
 
+  @Test
   public void testUnsafeVisitReturnStatementUsedInJavaRecursiveElementWalkingVisitor() {
-    doTest();
+    unsafeReturn.get().doTest();
   }
 
+  @Test
   public void testNoUnsafeVisitReturnStatements() {
-    doTest();
+    unsafeReturn.get().doTest();
   }
 }
