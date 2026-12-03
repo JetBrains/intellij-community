@@ -1159,8 +1159,18 @@ open class FileEditorManagerImpl(
         }
       }
       else if (mode == OpenMode.RIGHT_SPLIT) {
-        openInRightSplit(file, options)?.let {
-          return it
+        openInRightSplit(file, options)?.let { composite ->
+          // a new split window opens its composite with no wait
+          if (composite is EditorComposite && options.waitForCompositeOpen) {
+            blockingWaitForCompositeFileOpen(composite)
+            if (composite.providerSequence.none()) {
+              windows.firstOrNull { it.getComposite(composite.file) === composite }?.let {
+                closeFile(window = it, composite = composite, runChecks = false)
+              }
+              return FileEditorComposite.EMPTY
+            }
+          }
+          return composite
         }
       }
     }
@@ -3120,6 +3130,10 @@ private fun reopenVirtualFileInEditor(
 @ApiStatus.Internal
 fun blockingWaitForCompositeFileOpen(composite: EditorComposite) {
   ThreadingAssertions.assertEventDispatchThread()
+  if (composite.availableJob.isCompleted) {
+    composite.initDeferred.complete(Unit)
+    return
+  }
 
   val job = composite.coroutineScope.launch {
     composite.waitForAvailable()
