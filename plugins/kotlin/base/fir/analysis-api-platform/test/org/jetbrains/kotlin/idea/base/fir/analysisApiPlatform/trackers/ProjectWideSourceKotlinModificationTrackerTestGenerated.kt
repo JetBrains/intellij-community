@@ -144,9 +144,27 @@ class ProjectWideSourceKotlinModificationTrackerTestGenerated : AbstractProjectW
     }
 
     @Test
+    @TestMetadata("inJavaFieldInitializer.java")
+    fun testInJavaFieldInitializer() {
+        runTest("testData/outOfBlockProjectWide/inJavaFieldInitializer.java")
+    }
+
+    @Test
     @TestMetadata("inJavaFile.java")
     fun testInJavaFile() {
         runTest("testData/outOfBlockProjectWide/inJavaFile.java")
+    }
+
+    @Test
+    @TestMetadata("inJavaMethodBody.java")
+    fun testInJavaMethodBody() {
+        runTest("testData/outOfBlockProjectWide/inJavaMethodBody.java")
+    }
+
+    @Test
+    @TestMetadata("inJavaMethodSignature.java")
+    fun testInJavaMethodSignature() {
+        runTest("testData/outOfBlockProjectWide/inJavaMethodSignature.java")
     }
 
     @Test

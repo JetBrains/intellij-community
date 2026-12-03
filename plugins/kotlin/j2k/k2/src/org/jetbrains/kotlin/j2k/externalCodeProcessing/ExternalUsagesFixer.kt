@@ -11,7 +11,9 @@ import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
-import org.jetbrains.kotlin.idea.base.codeInsight.ShortenReferencesFacility
+import org.jetbrains.kotlin.idea.base.analysis.api.utils.allowAnalysisFromWriteActionInEdt
+import org.jetbrains.kotlin.idea.base.analysis.api.utils.collectPossibleReferenceShorteningsForIde
+import org.jetbrains.kotlin.idea.base.analysis.api.utils.invokeShortening
 import org.jetbrains.kotlin.idea.base.psi.addAnnotation
 import org.jetbrains.kotlin.idea.base.psi.isConstructorDeclaredProperty
 import org.jetbrains.kotlin.j2k.AccessorKind.GETTER
@@ -19,6 +21,7 @@ import org.jetbrains.kotlin.j2k.AccessorKind.SETTER
 import org.jetbrains.kotlin.lexer.KtTokens.CONST_KEYWORD
 import org.jetbrains.kotlin.lexer.KtTokens.OPEN_KEYWORD
 import org.jetbrains.kotlin.lexer.KtTokens.OVERRIDE_KEYWORD
+import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtProperty
@@ -29,12 +32,14 @@ class ExternalUsagesFixer(private val usages: List<JKMemberInfoWithUsages>) {
     private val conversions: MutableList<JKExternalConversion> = mutableListOf()
     private val jvmFieldAnnotatedDeclarations: MutableSet<KtNamedDeclaration> = mutableSetOf()
     private val jvmStaticAnnotatedDeclarations: MutableSet<KtNamedDeclaration> = mutableSetOf()
+    private val addedAnnotations: MutableList<KtAnnotationEntry> = mutableListOf()
 
     /** Returns the files the usages live in, not the edits that landed: [JKExternalConversion.apply] skips what it cannot rewrite. */
     fun fix(): Set<VirtualFile> {
         for (usage in usages) {
             usage.fix()
         }
+        shortenAddedAnnotations()
         conversions.sort()
         // Read the containing files before applying: a conversion replaces the element it was built from.
         val changedFiles = conversions.mapNotNullTo(LinkedHashSet()) { it.usage.containingFile?.virtualFile }
@@ -140,8 +145,16 @@ class ExternalUsagesFixer(private val usages: List<JKMemberInfoWithUsages>) {
     }
 
     private fun KtNamedDeclaration.addAnnotation(fqName: String) {
-        val annotation = addAnnotation(KtPsiFactory(project).createAnnotationEntry("@$fqName"))
-        ShortenReferencesFacility.getInstance().shorten(annotation)
+        addedAnnotations += addAnnotation(KtPsiFactory(project).createAnnotationEntry("@$fqName"))
+    }
+
+    private fun shortenAddedAnnotations() {
+        for ((file, annotations) in addedAnnotations.groupBy { it.containingKtFile }) {
+            val commands = allowAnalysisFromWriteActionInEdt(file) { ktFile ->
+                annotations.map { collectPossibleReferenceShorteningsForIde(ktFile, it.textRange) }
+            }
+            commands.forEach { it.invokeShortening(results = null) }
+        }
     }
 
     data class JKMemberInfoWithUsages(

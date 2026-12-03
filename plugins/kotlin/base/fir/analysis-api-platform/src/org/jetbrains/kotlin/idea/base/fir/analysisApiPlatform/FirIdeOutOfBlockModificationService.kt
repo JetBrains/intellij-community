@@ -10,10 +10,14 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.psi.PsiClassInitializer
+import com.intellij.psi.PsiCodeBlock
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiLanguageInjectionHost
+import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiTreeChangeEvent
 import com.intellij.psi.impl.PsiModificationTrackerImpl
 import com.intellij.psi.impl.PsiTreeChangeEventImpl
@@ -189,7 +193,7 @@ class FirIdeOutOfBlockModificationService(private val project: Project) : Dispos
             return true
         }
 
-        return false
+        return rootElement.isInJavaMethodBody()
     }
 
     private fun processElementModification(
@@ -253,6 +257,13 @@ class FirIdeOutOfBlockModificationService(private val project: Project) : Dispos
 
     private fun DocumentWindow.containsInjectionAt(textRange: TextRange): Boolean =
         this.hostRanges.any { textRange.intersects(it) }
+
+    private fun PsiElement.isInJavaMethodBody(): Boolean {
+        if (containingFile !is PsiJavaFile) return false
+        val body = PsiTreeUtil.getTopmostParentOfType(this, PsiCodeBlock::class.java) ?: this as? PsiCodeBlock ?: return false
+        val owner = body.parent
+        return owner is PsiMethod || owner is PsiClassInitializer
+    }
 
     private fun publishGlobalModificationEvent() {
         // We should only invalidate source module content here because global PSI tree changes have no effect on binary modules.
