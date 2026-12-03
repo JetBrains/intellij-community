@@ -87,6 +87,9 @@ _RESIDUAL_JAR_trove = struct(
     libraries = [
         "@lib//:platform-util-trove-trove",
     ],
+    modules_without_output = [
+        "intellij.platform.util.trove",
+    ],
 )
 
 _RESIDUAL_JAR_util_8 = struct(
