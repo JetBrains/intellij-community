@@ -382,18 +382,15 @@ abstract class AbstractLayoutCodeProcessor internal constructor(
    * @see runSuspend
    */
   open fun run() {
+    val task = defaultProcessingTask()
     if (target is SinglePsiFileTarget) {
-      runProcessSingleFile(
+      task.startProcessSingleFile(
         blocking = !CoreProgressManager.shouldKeepTasksAsynchronous(),
         schedulePostRunnableToEdt = true
       )
       return
     }
-    buildProcessingTask(
-      fileFilter = ::shouldBulkProcessFile,
-      ensureFilesAreWritable = true,
-      alternativeResolveAllowed = true
-    ).start(
+    task.start(
       blocking = true,
       handleException = { if (it !is ProcessCanceledException) throw it },
       shouldRunPostRunnable = ::isProcessingSuccess,
@@ -409,18 +406,15 @@ abstract class AbstractLayoutCodeProcessor internal constructor(
    * @see runSuspend
    */
   fun runBackground() {
+    val task = defaultProcessingTask()
     if (target is SinglePsiFileTarget) {
-      runProcessSingleFile(
+      task.startProcessSingleFile(
         blocking = false,
         schedulePostRunnableToEdt = false
       )
       return
     }
-    buildProcessingTask(
-      fileFilter = ::shouldBulkProcessFile,
-      ensureFilesAreWritable = true,
-      alternativeResolveAllowed = true
-    ).start(
+    task.start(
       blocking = false,
       handleException = { throw it },
       shouldRunPostRunnable = { true },
@@ -494,27 +488,23 @@ abstract class AbstractLayoutCodeProcessor internal constructor(
         buildProcessingTask(
           fileFilter = Predicates.alwaysTrue(),
           ensureFilesAreWritable = true,
-          alternativeResolveAllowed = true
+          alternativeResolveAllowed = false
         )
       is BulkTarget ->
         buildProcessingTask(
           fileFilter = ::shouldBulkProcessFile,
-          ensureFilesAreWritable = true,
+          ensureFilesAreWritable = !application.isUnitTestMode,
           alternativeResolveAllowed = true
         )
     }
   }
 
-  private fun runProcessSingleFile(blocking: Boolean, schedulePostRunnableToEdt: Boolean) {
-    require(target is SinglePsiFileTarget)
+  private fun ProcessingTask.startProcessSingleFile(blocking: Boolean, schedulePostRunnableToEdt: Boolean) {
+    require(this.target is SinglePsiFileTarget)
 
     PsiUtilCore.ensureValid(target.psiFile)
 
-    buildProcessingTask(
-      fileFilter = Predicates.alwaysTrue(),
-      ensureFilesAreWritable = true,
-      alternativeResolveAllowed = false
-    ).start(
+    this.start(
       blocking = blocking,
       handleException = { if (it is IndexNotReadyException) LOG.warn(it) else throw it },
       shouldRunPostRunnable = { it == ProcessingTask.Result.OK || it == ProcessingTask.Result.STOPPED },
