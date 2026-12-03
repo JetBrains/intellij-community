@@ -583,6 +583,7 @@ libraries/kodein-di-jvm intellij.libraries.kodein.di.jvm
 libraries/kotlin/gradle-plugin-idea intellij.libraries.kotlin.gradle.plugin.idea
 libraries/kotlin/gradle-plugin-idea-proto intellij.libraries.kotlin.gradle.plugin.idea.proto
 libraries/kotlin/gradle.plugin.idea.browser.debug intellij.libraries.kotlin.gradle.plugin.idea.browser.debug
+libraries/kotlin/import-models intellij.libraries.kotlin.import.models
 libraries/kotlin/logging intellij.libraries.kotlin.logging
 libraries/kotlin/metadata intellij.libraries.kotlin.metadata
 libraries/kotlin/reflect intellij.libraries.kotlin.reflect

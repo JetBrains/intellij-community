@@ -475,6 +475,26 @@
             }
         },
         {
+            "destination": "lib/modules/intellij.libraries.kotlin.import.models.jar",
+            "recipe": {
+                "sources": [
+                    {
+                        "input": "intellij.libraries.kotlin.import.models",
+                        "kind": "module",
+                        "filter": "module-v1"
+                    },
+                    {
+                        "input": "@lib//:libraries-kotlin-import-models-kotlin-import-models",
+                        "kind": "library",
+                        "filter": "library-v1"
+                    }
+                ],
+                "writer": {
+                    "mergeEntities": true
+                }
+            }
+        },
+        {
             "destination": "lib/modules/intellij.libraries.kotlin.gradle.plugin.idea.browser.debug.jar",
             "recipe": {
                 "sources": [

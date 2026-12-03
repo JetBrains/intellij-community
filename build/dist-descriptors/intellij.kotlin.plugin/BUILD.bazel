@@ -177,6 +177,7 @@ dist_plugin_descriptor(
         "@community//libraries/kotlin/gradle-plugin-idea-proto:resources/intellij.libraries.kotlin.gradle.plugin.idea.proto.xml",
         "@community//libraries/kotlin/gradle-plugin-idea:resources/intellij.libraries.kotlin.gradle.plugin.idea.xml",
         "@community//libraries/kotlin/gradle.plugin.idea.browser.debug:resources/intellij.libraries.kotlin.gradle.plugin.idea.browser.debug.xml",
+        "@community//libraries/kotlin/import-models:resources/intellij.libraries.kotlin.import.models.xml",
         "@community//libraries/kotlin/tooling-core:resources/intellij.libraries.kotlin.tooling.core.xml",
         "@community//libraries/kotlinc/allopen-compiler-plugin:resources/intellij.libraries.kotlinc.allopen.compiler.plugin.xml",
         "@community//libraries/kotlinc/assignment-compiler-plugin:resources/intellij.libraries.kotlinc.assignment.compiler.plugin.xml",

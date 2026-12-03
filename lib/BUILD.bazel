@@ -11131,6 +11131,21 @@ jvm_import(
 )
 
 copy_file(
+    name = "org.jetbrains.kotlin/kotlin-import-models-2.5.20-dev-7072.jar_copy",
+    src = "@org_jetbrains_kotlin-kotlin-import-models-2_5_20-dev-7072_http//file",
+    out = "org.jetbrains.kotlin/kotlin-import-models-2.5.20-dev-7072.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+jvm_import(
+    name = "libraries-kotlin-import-models-kotlin-import-models",
+    jar = "@org_jetbrains_kotlin-kotlin-import-models-2_5_20-dev-7072_http//file",
+    source_jar = "@org_jetbrains_kotlin-kotlin-import-models-2_5_20-dev-7072-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
     name = "io.github.oshai/kotlin-logging-jvm-8.0.4.jar_copy",
     src = "@io_github_oshai-kotlin-logging-jvm-8_0_4_http//file",
     out = "io.github.oshai/kotlin-logging-jvm-8.0.4.jar",

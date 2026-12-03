@@ -8996,6 +8996,20 @@ http_file(
 )
 
 http_file(
+    name = "org_jetbrains_kotlin-kotlin-import-models-2_5_20-dev-7072_http",
+    downloaded_file_path = "kotlin-import-models-2.5.20-dev-7072.jar",
+    sha256 = "689892f6dc50bdaca719d57ea608a5e1d1053f23f2bfbb48cf24220c37d0eee0",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-import-models/2.5.20-dev-7072/kotlin-import-models-2.5.20-dev-7072.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-kotlin-import-models-2_5_20-dev-7072-sources_http",
+    downloaded_file_path = "kotlin-import-models-2.5.20-dev-7072-sources.jar",
+    sha256 = "277510bf0f5add1786c0924c8fcd5e3ab8ceb3bc61f5c1cb7119d0efa6928da2",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/kotlin-import-models/2.5.20-dev-7072/kotlin-import-models-2.5.20-dev-7072-sources.jar",
+)
+
+http_file(
     name = "io_github_oshai-kotlin-logging-jvm-8_0_4_http",
     downloaded_file_path = "kotlin-logging-jvm-8.0.4.jar",
     sha256 = "0bbac3f9dac5067b40d02fe461a053782bc8d3ef5162a923581b369adef7e02d",
