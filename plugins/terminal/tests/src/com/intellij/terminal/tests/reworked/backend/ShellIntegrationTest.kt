@@ -410,6 +410,27 @@ internal class ShellIntegrationTest(private val shellPath: Path) {
     Unit
   }
 
+  /** The line breaks inside the substitutions are shell syntax, like in the bash theme of devcontainers. */
+  @Test
+  fun `bash prompt with a multi-line command substitution`() = timeoutRunBlocking(30.seconds) {
+    Assume.assumeTrue(shellPath.name == "bash")
+
+    val rcFile = Files.createTempFile("terminal", ".rcfile")
+    rcFile.writeText("""
+      PS1='`\
+        if true; then echo -n "(bt) "; fi`$(if true; then
+        echo -n "(ds) "; fi)\$ '
+    """.trimIndent())
+    val initialCommand = TerminalSessionTestUtil.createShellCommand(shellPath.toString())
+    val options = ShellStartupOptions.Builder().shellCommand(initialCommand + listOf("--rcfile", rcFile.toString())).build()
+    val events = startSessionAndCollectOutputEvents(options) {}
+
+    assertThat(calculateResultingOutput(events))
+      .overridingErrorMessage { "Expected the prompt '(bt) (ds) $'.\n${dumpTerminalState(events)}" }
+      .contains("(bt) (ds) $")
+    Unit
+  }
+
   private suspend fun startSessionAndCollectOutputEvents(
     options: ShellStartupOptions = ShellStartupOptions.Builder().build(),
     isLowLevelSession: Boolean = false,
