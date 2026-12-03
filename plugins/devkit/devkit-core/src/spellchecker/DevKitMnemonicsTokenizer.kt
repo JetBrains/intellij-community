@@ -5,6 +5,7 @@ import com.intellij.lang.properties.psi.impl.PropertyValueImpl
 import com.intellij.lang.properties.spellchecker.MnemonicsTokenizer
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.IntelliJProjectUtil.isIntelliJPlatformProject
 import com.intellij.spellchecker.inspections.PlainTextSplitter
 import com.intellij.spellchecker.tokenizer.EscapeSequenceTokenizer
@@ -44,7 +45,7 @@ internal class DevKitMnemonicsTokenizer : EscapeSequenceTokenizer<PropertyValueI
   private fun isRelevantModule(module: Module?): Boolean {
     if (module == null) return false
     return isIntelliJPlatformProject(module.project)
-           || isPluginModule(module)
+           || !DumbService.isDumb(module.project) && isPluginModule(module)
            || PluginModuleType.isOfType(module)
   }
 
