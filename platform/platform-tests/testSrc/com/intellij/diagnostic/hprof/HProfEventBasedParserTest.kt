@@ -23,11 +23,10 @@ import com.intellij.diagnostic.hprof.parser.HProfEventBasedParser
 import com.intellij.openapi.progress.util.AbstractProgressIndicatorBase
 import com.intellij.testFramework.PlatformTestUtil
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.channels.FileChannel
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -39,18 +38,13 @@ class HProfEventBasedParserTest {
   private var file: Path = Path.of(PlatformTestUtil.getPlatformTestDataPath(), "diagnostic/sample.hprof")
   private val channel: FileChannel = FileChannel.open(file, StandardOpenOption.READ)
   private val parser = HProfEventBasedParser(channel)
-  private val tmpFolder: TemporaryFolder = TemporaryFolder()
+  @TempDir
+  lateinit var tmpFolder: Path
 
-  @Before
-  fun setUp() {
-    tmpFolder.create()
-  }
-
-  @After
+  @AfterEach
   fun tearDown() {
     channel.close()
     parser.close()
-    tmpFolder.delete()
   }
 
   @Test
@@ -114,7 +108,7 @@ class HProfEventBasedParserTest {
   fun testReport() {
     val analysis = HProfAnalysis(channel, object : HProfAnalysis.TempFilenameSupplier {
       override fun getTempFilePath(type: String): Path {
-        return tmpFolder.newFile().toPath()
+        return Files.createTempFile(tmpFolder, null, null)
       }
     }, ::analyzeGraph)
     analysis.setIncludeMetaInfo(false)
@@ -125,8 +119,8 @@ class HProfEventBasedParserTest {
     val baselinePath = getBaselinePath("sample-report.txt")
     val baselineReport = getBaselineContents(baselinePath)
 
-    assertEquals("Report doesn't match the baseline from file:\n$baselinePath",
-                        baselineReport, generatedReport)
+    assertEquals(baselineReport, generatedReport,
+                 "Report doesn't match the baseline from file:\n$baselinePath")
   }
 
   /**

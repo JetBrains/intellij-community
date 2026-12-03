@@ -3,10 +3,9 @@ package com.intellij.openapi.util.io;
 
 import org.assertj.core.api.Assertions;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Ignore;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,20 +20,20 @@ import java.util.Date;
 import java.util.List;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class FileSetLimiterTest {
 
   public static final int MAX_FILES_TO_KEEP = 14;
 
-  @Rule
-  public final TemporaryFolder temporaryDirectory = new TemporaryFolder();
+  @TempDir
+  Path temporaryDirectory;
 
   @Test
   public void createdFileNameHasDesiredFormat() throws IOException, ParseException {
-    final Path dir = temporaryDirectory.newFolder().toPath();
+    final Path dir = Files.createTempDirectory(temporaryDirectory, "");
 
     final String dateTimeFormat = "yyyy-MM-dd-HH-mm-ss";
     final String dateAsString = "2022-11-04-21-08-13";
@@ -48,15 +47,15 @@ public class FileSetLimiterTest {
       .withMaxFilesToKeep(MAX_FILES_TO_KEEP)
       .createNewFile(clock);
 
-    assertEquals("Created file should have name [my-file." + dateAsString + ".log]",
-                 path.getFileName().toString(),
-                 "my-file." + dateAsString + ".log"
+    assertEquals(path.getFileName().toString(),
+                 "my-file." + dateAsString + ".log",
+                 "Created file should have name [my-file." + dateAsString + ".log]"
     );
   }
 
   @Test
   public void limiterKeepsLimitTheTotalNumberOfExistingFiles() throws IOException {
-    final Path dir = temporaryDirectory.newFolder().toPath();
+    final Path dir = Files.createTempDirectory(temporaryDirectory, "");
     final long nowMs = System.currentTimeMillis();
 
     for (int filesCreated = 1; filesCreated <= 2 * MAX_FILES_TO_KEEP; filesCreated++) {
@@ -70,9 +69,9 @@ public class FileSetLimiterTest {
       try (var files = Files.list(dir)) {
         final long filesCount = files.count();
         assertEquals(
-          "No more than maxFilesToKeep(" + MAX_FILES_TO_KEEP + ") files are exist in any given moment",
           Math.min(filesCreated, MAX_FILES_TO_KEEP),
-          filesCount
+          filesCount,
+          "No more than maxFilesToKeep(" + MAX_FILES_TO_KEEP + ") files are exist in any given moment"
         );
       }
     }
@@ -80,7 +79,7 @@ public class FileSetLimiterTest {
 
   @Test
   public void limiterRemovesOldestFilesAndKeepNewestOnes() throws IOException {
-    final Path dir = temporaryDirectory.newFolder().toPath();
+    final Path dir = Files.createTempDirectory(temporaryDirectory, "");
     final long nowMs = System.currentTimeMillis();
 
     final List<Path> createdFiles = new ArrayList<>();
@@ -98,14 +97,14 @@ public class FileSetLimiterTest {
         final int indexCountingBackwards = createdFiles.size() - i;
         if (indexCountingBackwards <= MAX_FILES_TO_KEEP) {
           assertTrue(
-            "File " + createdFile + " is fresh enough (" + indexCountingBackwards + "-th), should still exist",
-            Files.exists(createdFile)
+            Files.exists(createdFile),
+            "File " + createdFile + " is fresh enough (" + indexCountingBackwards + "-th), should still exist"
           );
         }
         else {
           assertFalse(
-            "File " + createdFile + " is old enough (" + indexCountingBackwards + "-th) should NOT exist",
-            Files.exists(createdFile)
+            Files.exists(createdFile),
+            "File " + createdFile + " is old enough (" + indexCountingBackwards + "-th) should NOT exist"
           );
         }
       }
@@ -115,7 +114,7 @@ public class FileSetLimiterTest {
 
   @Test
   public void mostRecentFileIsIndeedMostRecent() throws IOException {
-    final Path dir = temporaryDirectory.newFolder().toPath();
+    final Path dir = Files.createTempDirectory(temporaryDirectory, "");
     final long nowMs = System.currentTimeMillis();
 
     final FileSetLimiter fileSetLimiter = FileSetLimiter.inDirectory(dir)
@@ -127,17 +126,17 @@ public class FileSetLimiterTest {
       final Path fileJustCreated = fileSetLimiter.createNewFile(clock);
 
       assertEquals(
-        ".mostRecentFile() must be the file just created",
         fileJustCreated,
-        fileSetLimiter.mostRecentFile().get()
+        fileSetLimiter.mostRecentFile().get(),
+        ".mostRecentFile() must be the file just created"
       );
     }
   }
 
   @Test
-  @Ignore("Fails currently")
+  @Disabled("Fails currently")
   public void mostRecentFileIsIndeedMostRecentEvenWithinMillisecond() throws IOException {
-    final Path dir = temporaryDirectory.newFolder().toPath();
+    final Path dir = Files.createTempDirectory(temporaryDirectory, "");
     final long nowMs = System.currentTimeMillis();
 
     final FileSetLimiter fileSetLimiter = FileSetLimiter.inDirectory(dir)
@@ -151,9 +150,9 @@ public class FileSetLimiterTest {
         final Path fileJustCreated = fileSetLimiter.createNewFile(clock);
 
         assertEquals(
-          ".mostRecentFile() must be the file just created",
           fileJustCreated,
-          fileSetLimiter.mostRecentFile().get()
+          fileSetLimiter.mostRecentFile().get(),
+          ".mostRecentFile() must be the file just created"
         );
       }
     }
@@ -161,7 +160,7 @@ public class FileSetLimiterTest {
 
   @Test
   public void uniqueFileNamesCreatedIfCalledMoreThanOnceInASecond() throws IOException, ParseException {
-    final Path dir = temporaryDirectory.newFolder().toPath();
+    final Path dir = Files.createTempDirectory(temporaryDirectory, "");
 
     final String dateTimeFormat = "yyyy-MM-dd-HH-mm-ss";
     final String dateAsString = "2022-11-04-21-08-13";

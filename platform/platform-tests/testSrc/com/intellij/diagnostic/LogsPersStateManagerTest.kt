@@ -8,13 +8,12 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.awaitLogQueueProcessed
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.TestLoggerFactory
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Rule
-import org.junit.Test
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.BufferedReader
 import java.nio.file.Files
 import java.util.concurrent.ThreadLocalRandom
@@ -23,10 +22,8 @@ import java.util.logging.Logger
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
+@TestApplication
 class LogsPersStateManagerTest {
-  @get:Rule
-  val applicationRule: ApplicationRule = ApplicationRule()
-
   @BeforeEach
   fun resetLogCategories(@TestDisposable disposable: Disposable) {
     val instance = LogLevelConfigurationManager.getInstance()

@@ -1,14 +1,18 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.util;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Kir
  */
-public class TimeoutCachedValueTest extends TestCase {
+public class TimeoutCachedValueTest {
+  @Test
   public void testNoCache() throws Exception {
     final int[] counter = new int[1];
 
@@ -19,6 +23,7 @@ public class TimeoutCachedValueTest extends TestCase {
     assertEquals(1, cachedValue.get().intValue());
   }
 
+  @Test
   public void testTimeout() throws Exception {
     final int[] counter = new int[1];
 
@@ -32,6 +37,7 @@ public class TimeoutCachedValueTest extends TestCase {
     assertEquals(1, cachedValue.get().intValue());
   }
 
+  @Test
   public void testExceptionDuringComputingValue() {
     final int[] counter = new int[1];
 

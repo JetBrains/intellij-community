@@ -12,11 +12,11 @@ import com.intellij.openapi.diagnostic.UnhandledException;
 import com.intellij.openapi.diagnostic.UnhandledExceptionKind;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.util.Pair;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,20 +26,21 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class IdeaLoggerTest extends BareTestFixtureTestCase {
-  @Before
+@TestApplication
+public class IdeaLoggerTest {
+  @BeforeEach
   public void clearErrorsOccurred() {
     IdeaLogger.ourErrorsOccurred = null;
   }
 
-  @After
+  @AfterEach
   public void dropCaches() {
     IdeaLogger.dropFrequentExceptionsCaches();
     IdeaLogger.ourErrorsOccurred = null;
@@ -65,11 +66,11 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
       log(logger, level, null, t);
       AsyncLogKt.awaitLogQueueProcessed();
 
-      assertEquals("Too many " + level + " posted: " + diags, 1, diags.size());
-      assertEquals("Too many " + level + " posted: " + diags, 1, diags.get(level).size());
+      assertEquals(1, diags.size(), "Too many " + level + " posted: " + diags);
+      assertEquals(1, diags.get(level).size(), "Too many " + level + " posted: " + diags);
 
       Pair<String, Throwable> first = diags.get(level).get(0);
-      assertSame("Second error doesn't contain throwable: " + first, t, first.second);
+      assertSame(t, first.second, "Second error doesn't contain throwable: " + first);
     }
   }
 
@@ -86,7 +87,7 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
     }
     AsyncLogKt.awaitLogQueueProcessed();
 
-    assertEquals("Both unhandled exceptions must be logged: " + diags, 2, diags.get(Level.SEVERE).size());
+    assertEquals(2, diags.get(Level.SEVERE).size(), "Both unhandled exceptions must be logged: " + diags);
   }
 
   @Test
@@ -99,7 +100,7 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
     logger.error(null, new UnhandledException(cause, true));
     AsyncLogKt.awaitLogQueueProcessed();
 
-    assertEquals("A repeated exception must be muted: " + diags, 1, diags.get(Level.SEVERE).size());
+    assertEquals(1, diags.get(Level.SEVERE).size(), "A repeated exception must be muted: " + diags);
   }
 
   @Test
@@ -113,7 +114,7 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
 
     Throwable written = diags.get(Level.SEVERE).getFirst().second;
     String text = IdeaLogRecordFormatter.formatThrowable(written);
-    assertFalse("The log text must not name the wrapper: " + text, text.contains(UnhandledException.class.getName()));
+    assertFalse(text.contains(UnhandledException.class.getName()), "The log text must not name the wrapper: " + text);
     assertEquals(IdeaLogRecordFormatter.formatThrowable(cause), text);
   }
 
@@ -125,7 +126,7 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
 
     logger.error(null, new UnhandledException(cause, true));
 
-    assertSame("`ourErrorsOccurred` must name the real cause", cause, IdeaLogger.ourErrorsOccurred.getCause());
+    assertSame(cause, IdeaLogger.ourErrorsOccurred.getCause(), "`ourErrorsOccurred` must name the real cause");
   }
 
   /// IJPL-238686 In production, nothing reads `ourErrorsOccurred`, so the logger must not keep the error there.
@@ -143,7 +144,7 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
     }
     AsyncLogKt.awaitLogQueueProcessed();
 
-    assertNull("The logger must keep no error in production", IdeaLogger.ourErrorsOccurred);
+    assertNull(IdeaLogger.ourErrorsOccurred, "The logger must keep no error in production");
   }
 
   /// A wrapper can hold a control-flow exception, and the caller must get that exception back.
@@ -154,7 +155,7 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
 
     Throwable thrown = assertThrows(ProcessCanceledException.class, () -> logger.error(null, new UnhandledException(cause, true)));
 
-    assertSame("The caller must get the real cause, not the wrapper", cause, thrown);
+    assertSame(cause, thrown, "The caller must get the real cause, not the wrapper");
   }
 
   /// `error` builds a new throwable for the attachments, and the kind must survive that. See IJPL-254578.
@@ -167,10 +168,10 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
     AsyncLogKt.awaitLogQueueProcessed();
 
     LogRecord record = withThrowable(records);
-    assertEquals("The kind must survive the attachments", UnhandledExceptionKind.INTERACTIVE,
-                 ((IdeaLogRecord)record).getUnhandledExceptionKind());
-    assertTrue("The attachments must survive too, but was: " + record.getThrown(),
-               record.getThrown() instanceof ExceptionWithAttachments);
+    assertEquals(UnhandledExceptionKind.INTERACTIVE,
+                 ((IdeaLogRecord)record).getUnhandledExceptionKind(), "The kind must survive the attachments");
+    assertTrue(record.getThrown() instanceof ExceptionWithAttachments,
+               "The attachments must survive too, but was: " + record.getThrown());
   }
 
   /// `error` with attachments counted the throwable, and then it delegated to the overload that counts again.
@@ -184,7 +185,7 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
     logger.error("msg", t, Attachment.EMPTY_ARRAY);
     AsyncLogKt.awaitLogQueueProcessed();
 
-    assertEquals("One call must write one record: " + diags, 1, diags.getOrDefault(Level.SEVERE, List.of()).size());
+    assertEquals(1, diags.getOrDefault(Level.SEVERE, List.of()).size(), "One call must write one record: " + diags);
   }
 
   /// The guard for every handler on the root logger. A handler reads the record, so the record must hold
@@ -199,10 +200,10 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
     AsyncLogKt.awaitLogQueueProcessed();
 
     LogRecord record = withThrowable(records);
-    assertSame("A handler must get the real cause", cause, record.getThrown());
-    assertTrue("The kind needs an `IdeaLogRecord`, but was: " + record.getClass(), record instanceof IdeaLogRecord);
+    assertSame(cause, record.getThrown(), "A handler must get the real cause");
+    assertTrue(record instanceof IdeaLogRecord, "The kind needs an `IdeaLogRecord`, but was: " + record.getClass());
     assertEquals(UnhandledExceptionKind.INTERACTIVE, ((IdeaLogRecord)record).getUnhandledExceptionKind());
-    assertEquals("`Logger.log(LogRecord)` sets no name, so `JulLogger` must", "", record.getLoggerName());
+    assertEquals("", record.getLoggerName(), "`Logger.log(LogRecord)` sets no name, so `JulLogger` must");
   }
 
   @Test
@@ -217,9 +218,9 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
     LogRecord record = withThrowable(records);
     assertSame(t, record.getThrown());
     if (record instanceof IdeaLogRecord ideaLogRecord) {
-      assertEquals("An exception that was handled is handled",
-                   UnhandledExceptionKind.HANDLED,
-                   ideaLogRecord.getUnhandledExceptionKind());
+      assertEquals(UnhandledExceptionKind.HANDLED,
+                   ideaLogRecord.getUnhandledExceptionKind(),
+                   "An exception that was handled is handled");
     }
   }
 
@@ -228,7 +229,7 @@ public class IdeaLoggerTest extends BareTestFixtureTestCase {
     for (LogRecord record : records) {
       if (record.getThrown() != null) withThrowable.add(record);
     }
-    assertEquals("Exactly one record must hold a throwable: " + withThrowable, 1, withThrowable.size());
+    assertEquals(1, withThrowable.size(), "Exactly one record must hold a throwable: " + withThrowable);
     return withThrowable.getFirst();
   }
 

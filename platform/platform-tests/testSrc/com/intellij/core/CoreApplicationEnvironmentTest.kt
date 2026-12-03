@@ -4,8 +4,8 @@ package com.intellij.core
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.use
 import com.intellij.util.concurrency.AppExecutorUtil
-import org.junit.Assert.assertFalse
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
 import java.util.concurrent.Callable
 import java.util.concurrent.TimeUnit
 
@@ -22,7 +22,7 @@ class CoreApplicationEnvironmentTest {
     Disposer.newDisposable().use {
       CoreApplicationEnvironment(it)
       val thread = AppExecutorUtil.getAppExecutorService().submit(Callable { Thread.currentThread() }).get(10, TimeUnit.SECONDS)
-      assertFalse("A pooled thread is daemon: ${thread.name}", thread.isDaemon)
+      assertFalse(thread.isDaemon, "A pooled thread is daemon: ${thread.name}")
     }
   }
 }

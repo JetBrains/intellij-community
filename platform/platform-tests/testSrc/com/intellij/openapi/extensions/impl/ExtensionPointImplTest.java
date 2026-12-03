@@ -28,13 +28,15 @@ import com.intellij.util.messages.MessageBus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.After;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TestRule;
-import org.junit.runners.model.Statement;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.InvocationInterceptor;
+import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -50,7 +52,7 @@ import static org.assertj.core.api.Assertions.fail;
 public class ExtensionPointImplTest {
   private Disposable disposable = Disposer.newDisposable();
 
-  @After
+  @AfterEach
   public void tearDown() {
     if (disposable != null) {
       Disposer.dispose(disposable);
@@ -60,10 +62,23 @@ public class ExtensionPointImplTest {
   static {
     Logger.setFactory(TestLoggerFactory.class);
   }
-  @Rule
-  public TestRule checkNoControlFlowExceptionsAreLoggedRule = (base, description) -> new Statement() {
+  @RegisterExtension
+  static final InvocationInterceptor checkNoControlFlowExceptionsAreLogged = new InvocationInterceptor() {
     @Override
-    public void evaluate() throws Throwable {
+    public void interceptTestMethod(@NotNull Invocation<Void> invocation,
+                                    @NotNull ReflectiveInvocationContext<Method> invocationContext,
+                                    @NotNull ExtensionContext extensionContext) throws Throwable {
+      checkNoControlFlowExceptionsAreLogged(invocation);
+    }
+
+    @Override
+    public void interceptAfterEachMethod(@NotNull Invocation<Void> invocation,
+                                         @NotNull ReflectiveInvocationContext<Method> invocationContext,
+                                         @NotNull ExtensionContext extensionContext) throws Throwable {
+      checkNoControlFlowExceptionsAreLogged(invocation);
+    }
+
+    private void checkNoControlFlowExceptionsAreLogged(@NotNull Invocation<Void> invocation) throws Throwable {
       LoggedErrorProcessor.executeWith(new LoggedErrorProcessor() {
         @Override
         public boolean processWarn(@NotNull String category, @NotNull String message, @Nullable Throwable t) {
@@ -71,7 +86,7 @@ public class ExtensionPointImplTest {
 
           return !message.contains("Cancellation while notifying");
         }
-      }, ()-> base.evaluate());
+      }, () -> invocation.proceed());
     }
   };
 

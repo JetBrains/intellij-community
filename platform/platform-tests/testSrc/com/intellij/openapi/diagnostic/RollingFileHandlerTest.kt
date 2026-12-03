@@ -3,20 +3,27 @@ package com.intellij.openapi.diagnostic
 
 import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.openapi.util.io.NioFiles
-import com.intellij.testFramework.rules.TempDirectory
 import com.intellij.util.text.allOccurrencesOf
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
+import java.nio.file.Path
 import java.util.logging.Formatter
 import java.util.logging.Level
 import java.util.logging.LogRecord
 
 class RollingFileHandlerTest {
-  @Rule @JvmField val tempDir = TempDirectory()
+  @TempDir
+  lateinit var tempDir: Path
+
+  @BeforeEach
+  fun setUp() {
+    tempDir = tempDir.toRealPath()
+  }
 
   private val msgOnlyFormatter = object : Formatter() {
     override fun format(record: LogRecord): String = record.message
@@ -24,7 +31,7 @@ class RollingFileHandlerTest {
 
   @Test fun testRollingHandler() {
     val logName = "RollingFileHandlerTest.log"
-    val logFile = tempDir.newFile(logName).toPath()
+    val logFile = Files.createFile(tempDir.resolve(logName))
     val handler = RollingFileHandler(logFile, 100, 10, false)
     handler.formatter = msgOnlyFormatter
 
@@ -49,7 +56,7 @@ class RollingFileHandlerTest {
 
   @Test fun noWriteAmplificationOnFailedRotate() {
     IoTestUtil.assumeUnix()
-    val logDir = tempDir.newDirectoryPath()
+    val logDir = Files.createTempDirectory(tempDir, "")
     try {
       val logName = "RollingFileHandlerTest.log"
       val logFile = logDir.resolve(logName)
@@ -73,7 +80,7 @@ class RollingFileHandlerTest {
 
   @Test fun rollsExistingLogOnOpen() {
     val logName = "RollingFileHandlerTest.log"
-    val logFile = tempDir.newFile(logName).toPath()
+    val logFile = Files.createFile(tempDir.resolve(logName))
     val logPath1 = logFile.resolveSibling(logName.replace(".log", ".1.log"))
     val logPath2 = logFile.resolveSibling(logName.replace(".log", ".2.log"))
     Files.writeString(logFile, "current")

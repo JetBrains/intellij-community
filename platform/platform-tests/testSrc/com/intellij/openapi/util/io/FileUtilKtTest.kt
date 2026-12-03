@@ -2,7 +2,7 @@
 package com.intellij.openapi.util.io
 
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class FileUtilKtTest {
   @Test

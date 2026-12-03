@@ -18,28 +18,18 @@ package com.intellij.diagnostic.hprof
 import com.intellij.diagnostic.hprof.analysis.AnalysisConfig
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
-import org.junit.After
-import org.junit.Assert
-import org.junit.Before
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.lang.ref.PhantomReference
 import java.lang.ref.WeakReference
+import java.nio.file.Path
 
 class HeapAnalysisTest {
 
-  private val tmpFolder: TemporaryFolder = TemporaryFolder()
+  @TempDir
+  lateinit var tmpFolder: Path
   private var remapInMemory: Boolean = true
-
-  @Before
-  fun setUp() {
-    tmpFolder.create()
-  }
-
-  @After
-  fun tearDown() {
-    tmpFolder.delete()
-  }
 
   private fun runHProfScenario(scenario: HProfBuilder.() -> Unit,
                                baselineFileName: String,
@@ -295,7 +285,7 @@ class HeapAnalysisTest {
     }
     // Check if the hprof can be parsed without throwing an exception
     val report = HProfScenarioRunner(tmpFolder, remapInMemory).createReport(scenario, null)
-    Assert.assertTrue(report.isNotEmpty())
+    assertTrue(report.isNotEmpty())
   }
 
   private fun configWithDisposerTreeOnly() = AnalysisConfig(

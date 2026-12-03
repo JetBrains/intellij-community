@@ -11,23 +11,23 @@ import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.util.xmlb.annotations.Tag;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
-import static org.assertj.core.api.AssertionsForClassTypes.fail;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ExtensionsImplTest {
   static final String EXTENSION_POINT_NAME_1 = "ext.point.one";
 
   private final Disposable disposable = Disposer.newDisposable();
 
-  @After
+  @AfterEach
   public void tearDown() {
     Disposer.dispose(disposable);
   }
@@ -37,7 +37,7 @@ public class ExtensionsImplTest {
     ExtensionsAreaImpl extensionsArea = new ExtensionsAreaImpl(new ExtensionPointImplTest.MyComponentManager());
     int numEP = extensionsArea.getNameToPointMap().size();
     registerInterfaceExtension(extensionsArea);
-    assertEquals("Additional EP available", numEP + 1, extensionsArea.getNameToPointMap().size());
+    assertEquals(numEP + 1, extensionsArea.getNameToPointMap().size(), "Additional EP available");
     assertThat(extensionsArea.getExtensionPoint(EXTENSION_POINT_NAME_1)).withFailMessage("EP by name available").isNotNull();
   }
 
@@ -45,12 +45,13 @@ public class ExtensionsImplTest {
     extensionsArea.registerExtensionPoint(EXTENSION_POINT_NAME_1, Integer.class.getName(), ExtensionPoint.Kind.INTERFACE, false);
   }
 
-  @Test(expected = Throwable.class)
+  @Test
   public void testInvalidActions() {
     ExtensionsAreaImpl extensionsArea = new ExtensionsAreaImpl(new ExtensionPointImplTest.MyComponentManager());
     registerInterfaceExtension(extensionsArea);
-    extensionsArea.registerExtensionPoint(EXTENSION_POINT_NAME_1, Boolean.class.getName(), ExtensionPoint.Kind.INTERFACE, false);
-    fail("Should not allow duplicate registration");
+    assertThrows(Throwable.class, () -> {
+      extensionsArea.registerExtensionPoint(EXTENSION_POINT_NAME_1, Boolean.class.getName(), ExtensionPoint.Kind.INTERFACE, false);
+    });
   }
 
   @Test

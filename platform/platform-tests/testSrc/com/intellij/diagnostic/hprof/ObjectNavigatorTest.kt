@@ -21,32 +21,23 @@ import com.intellij.diagnostic.hprof.navigator.ObjectNavigator
 import com.intellij.diagnostic.hprof.parser.HProfEventBasedParser
 import com.intellij.diagnostic.hprof.util.IDMapper
 import com.intellij.diagnostic.hprof.visitors.RemapIDsVisitor
-import org.junit.After
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 
 class ObjectNavigatorTest {
 
-  private val tmpFolder: TemporaryFolder = TemporaryFolder()
-
-  @Before
-  fun setUp() {
-    tmpFolder.create()
-  }
-
-  @After
-  fun tearDown() {
-    tmpFolder.delete()
-  }
+  @TempDir
+  lateinit var tmpFolder: Path
 
   private fun openTempEmptyFileChannel(): FileChannel {
-    return FileChannel.open(tmpFolder.newFile().toPath(),
+    return FileChannel.open(Files.createTempFile(tmpFolder, null, null),
                             StandardOpenOption.READ,
                             StandardOpenOption.WRITE,
                             StandardOpenOption.CREATE,
@@ -56,7 +47,7 @@ class ObjectNavigatorTest {
 
   @Test
   fun testNameClash() {
-    val hprofFile = tmpFolder.newFile()
+    val hprofFile = Files.createTempFile(tmpFolder, null, null).toFile()
     class MyTestClass1 {
       val field: String = ""
     }

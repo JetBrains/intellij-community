@@ -2,6 +2,7 @@
 package com.intellij.configurationStore
 
 import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.Disposable
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationsManager
 import com.intellij.openapi.application.ex.PathManagerEx
@@ -17,30 +18,26 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.jps.entities.ModuleEntity
 import com.intellij.project.stateStore
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.testFramework.TemporaryDirectoryExtension
 import com.intellij.testFramework.TrustedProjectsTestUtil
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.createOrLoadProject
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.loadProjectAndCheckResults
 import com.intellij.util.io.assertMatches
 import com.intellij.util.io.directoryContentOf
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.nio.file.Paths
 
 
+@TestApplication
 class LoadInvalidProjectTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-
     private val testDataRoot: Path
       get() = Paths.get(PathManagerEx.getCommunityHomePath()).resolve("platform/platform-tests/testData/configurationStore/invalid")
 
@@ -64,21 +61,20 @@ class LoadInvalidProjectTest {
   }
 
   @JvmField
-  @Rule
-  val tempDirectory = TemporaryDirectory()
+  @RegisterExtension
+  val tempDirectory = TemporaryDirectoryExtension()
 
-  @JvmField
-  @Rule
-  val disposable = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
   private val errors = ArrayList<ConfigurationErrorDescription>()
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(disposable.disposable, errors::add)
+    ProjectLoadingErrorsHeadlessNotifier.setErrorHandler(disposable, errors::add)
   }
 
   @Test
-  fun `load empty iml`() = runBlocking {
+  fun `load empty iml`(): Unit = runBlocking {
     loadProjectAndCheckResults("empty-iml-file") { project ->
       assertContainsSingleModuleFoo(project)
       assertThat(errors.single().description).contains("foo.iml")
@@ -86,7 +82,7 @@ class LoadInvalidProjectTest {
   }
 
   @Test
-  fun `malformed xml in iml`() = runBlocking {
+  fun `malformed xml in iml`(): Unit = runBlocking {
     loadProjectAndCheckResults("malformed-xml-in-iml") { project ->
       assertContainsSingleModuleFoo(project)
       assertThat(errors.single().description).contains("foo.iml")
@@ -94,7 +90,7 @@ class LoadInvalidProjectTest {
   }
 
   @Test
-  fun `unknown classpath provider in iml`() = runBlocking {
+  fun `unknown classpath provider in iml`(): Unit = runBlocking {
     loadProjectAndCheckResults("unknown-classpath-provider-in-iml") { project ->
       assertContainsSingleModuleFoo(project)
       assertThat(errors.single().description).contains("foo.iml")
@@ -102,7 +98,7 @@ class LoadInvalidProjectTest {
   }
 
   @Test
-  fun `no iml file`() = runBlocking {
+  fun `no iml file`(): Unit = runBlocking {
     loadProjectAndCheckResults("no-iml-file") { project ->
       //this repeats behavior in the old model: if iml files doesn't exist we create a module with empty configuration and report no errors
       assertThat(ModuleManager.getInstance(project).modules.single().name).isEqualTo("foo")
@@ -111,7 +107,7 @@ class LoadInvalidProjectTest {
   }
 
   @Test
-  fun `missing library tag in module library dependency`() = runBlocking {
+  fun `missing library tag in module library dependency`(): Unit = runBlocking {
     loadProjectAndCheckResults("missing-module-library-tag-in-iml") { project ->
       assertContainsSingleModuleFoo(project)
       assertThat(errors.single().description).contains("foo.iml")
@@ -124,7 +120,7 @@ class LoadInvalidProjectTest {
   }
 
   @Test
-  fun `empty library xml`() = runBlocking {
+  fun `empty library xml`(): Unit = runBlocking {
     loadProjectAndCheckResults("empty-library-xml") { project ->
       //this repeats behavior in the old model: if library configuration file cannot be parsed it's silently ignored
       assertThat(LibraryTablesRegistrar.getInstance().getLibraryTable(project).libraries).isEmpty()
@@ -133,7 +129,7 @@ class LoadInvalidProjectTest {
   }
 
   @Test
-  fun `duplicating libraries`() = runBlocking {
+  fun `duplicating libraries`(): Unit = runBlocking {
     loadProjectAndCheckResults("duplicating-libraries") { project ->
       assertThat(LibraryTablesRegistrar.getInstance().getLibraryTable(project).libraries.single().name).isEqualTo("foo")
       assertThat(errors).isEmpty()

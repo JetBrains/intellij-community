@@ -16,8 +16,8 @@
 package com.intellij.diagnostic.hprof
 
 import com.intellij.openapi.util.Disposer
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import kotlin.reflect.KClass
 import kotlin.reflect.jvm.isAccessible
 

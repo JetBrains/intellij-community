@@ -7,7 +7,7 @@ import com.intellij.openapi.extensions.ExtensionPointDescriptor
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.TestLoggerFactory
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * A plugin must not be able to prevent the IDE from starting by declaring an extension point that is already declared - IJPL-251786.

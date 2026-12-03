@@ -4,13 +4,12 @@ package com.intellij.diagnostic;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.openapi.util.io.NioFiles;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.ArrayUtil;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
@@ -20,22 +19,25 @@ import java.util.List;
 
 import static com.intellij.openapi.util.Pair.pair;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-public class VMOptionsTest extends BareTestFixtureTestCase {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+@TestApplication
+public class VMOptionsTest {
+  @TempDir Path tempDir;
 
   private Path myFile;
 
-  @Before
+  @BeforeEach
   public void setUp() throws IOException {
-    myFile = tempDir.newFile("vmoptions.txt").toPath();
+    tempDir = tempDir.toRealPath();
+    myFile = Files.createFile(tempDir.resolve("vmoptions.txt"));
     Files.write(myFile, List.of("-Xmx512m", "-XX:MaxMetaspaceSize=128m"), VMOptions.getFileCharset());
     System.setProperty("jb.vmOptionsFile", myFile.toString());
   }
 
-  @After
+  @AfterEach
   public void tearDown() {
     System.clearProperty("jb.vmOptionsFile");
   }
@@ -71,9 +73,9 @@ public class VMOptionsTest extends BareTestFixtureTestCase {
     assertEquals(0, VMOptions.readOption(VMOptions.MemoryKind.METASPACE, false));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void parsingInvalidMemoryOption() {
-    VMOptions.parseMemoryOption("1b");
+    assertThrows(IllegalArgumentException.class, () -> VMOptions.parseMemoryOption("1b"));
   }
 
   @Test
@@ -86,7 +88,7 @@ public class VMOptionsTest extends BareTestFixtureTestCase {
 
   @Test
   public void writingAtNonExistentDirectory() throws IOException {
-    Path anotherFile = tempDir.getRootPath().resolve("non-existent/file");
+    Path anotherFile = tempDir.resolve("non-existent/file");
     System.setProperty("jb.vmOptionsFile", anotherFile.toString());
 
     VMOptions.setOption(VMOptions.MemoryKind.HEAP, 1024);
@@ -115,10 +117,10 @@ public class VMOptionsTest extends BareTestFixtureTestCase {
     assertThat(myFile).hasContent("-someOption\n-Xmx1024m\n-XX:MaxMetaspaceSize=256m\n-XX:ReservedCodeCacheSize=256m");
   }
 
-  @Test(expected = AccessDeniedException.class)
+  @Test
   public void writingReadOnlyFile() throws IOException {
     NioFiles.setReadOnly(myFile, true);
-    VMOptions.setOption(VMOptions.MemoryKind.HEAP, 1024);
+    assertThrows(AccessDeniedException.class, () -> VMOptions.setOption(VMOptions.MemoryKind.HEAP, 1024));
   }
 
   @Test
@@ -143,7 +145,7 @@ public class VMOptionsTest extends BareTestFixtureTestCase {
   @Test
   public void charsetCompatibility() throws IOException {
     String name = SystemInfo.isWindows ? IoTestUtil.getUnicodeName(VMOptions.getFileCharset().name()) : IoTestUtil.getUnicodeName();
-    assumeTrue("Cannot work on " + VMOptions.getFileCharset(), name != null);
+    assumeTrue(name != null, "Cannot work on " + VMOptions.getFileCharset());
 
     VMOptions.setProperty("my.test.property", name);
     assertThat(VMOptions.readOption("-Dmy.test.property=", false)).isEqualTo(name);

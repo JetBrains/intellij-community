@@ -22,9 +22,9 @@ import com.intellij.util.SystemProperties;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.SystemIndependent;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -37,7 +37,7 @@ public class PathMacroManagerTest {
 
   private final Disposable rootDisposable = Disposer.newDisposable();
 
-  @Before
+  @BeforeEach
   public void setUp() {
     MockApplication app = MockApplication.setUp(rootDisposable);
     app.registerService(PathMacros.class, new PathMacrosImpl(false));
@@ -47,7 +47,7 @@ public class PathMacroManagerTest {
     area.registerExtensionPoint(epName, "com.intellij.openapi.application.PathMacroFilter", ExtensionPoint.Kind.INTERFACE, rootDisposable);
   }
 
-  @After
+  @AfterEach
   public void tearDown() {
     Disposer.dispose(rootDisposable);
   }

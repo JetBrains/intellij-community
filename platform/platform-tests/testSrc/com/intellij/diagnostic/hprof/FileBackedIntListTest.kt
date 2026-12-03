@@ -17,34 +17,36 @@ package com.intellij.diagnostic.hprof
 
 import com.intellij.diagnostic.hprof.util.FileBackedIntList
 import com.intellij.diagnostic.hprof.util.IntList
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
 import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 
 class FileBackedIntListTest {
 
   private lateinit var list: IntList
   private lateinit var channel: FileChannel
-  private val tmpFolder: TemporaryFolder = TemporaryFolder()
+  @TempDir
+  lateinit var tmpFolder: Path
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    tmpFolder.create()
-    channel = FileChannel.open(tmpFolder.newFile().toPath(), StandardOpenOption.READ, StandardOpenOption.WRITE)
+    channel = FileChannel.open(Files.createTempFile(tmpFolder, null, null), StandardOpenOption.READ, StandardOpenOption.WRITE)
     list = FileBackedIntList.createEmpty(channel, 10)
     list[0] = 90
     list[5] = 95
     list[9] = 99
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     channel.close()
-    tmpFolder.delete()
   }
 
   @Test
@@ -61,9 +63,11 @@ class FileBackedIntListTest {
     assertEquals(list[2], 0)
   }
 
-  @Test(expected = IndexOutOfBoundsException::class)
+  @Test
   fun getOutOfBounds() {
-    list[10]
+    assertThrows<IndexOutOfBoundsException> {
+      list[10]
+    }
   }
 
   @Test

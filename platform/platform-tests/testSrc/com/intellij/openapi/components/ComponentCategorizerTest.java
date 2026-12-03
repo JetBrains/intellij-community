@@ -3,9 +3,14 @@ package com.intellij.openapi.components;
 
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.colors.impl.AppEditorFontOptions;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
-public class ComponentCategorizerTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class ComponentCategorizerTest {
+  @Test
   public void testGetCategoryFromAnnotation() {
     PersistentStateComponent component = ApplicationManager.getApplication().getService(AppEditorFontOptions.class);
     SettingsCategory category = ComponentCategorizer.getCategory(component);

@@ -16,27 +16,29 @@
 package com.intellij.diagnostic.hprof
 
 import com.intellij.diagnostic.hprof.util.FileBackedHashMap
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 
 class FileBackedHashMapTest {
 
   private lateinit var map: FileBackedHashMap
   private lateinit var channel: FileChannel
-  private val tmpFolder: TemporaryFolder = TemporaryFolder()
+  @TempDir
+  lateinit var tmpFolder: Path
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    tmpFolder.create()
-    channel = FileChannel.open(tmpFolder.newFile().toPath(), StandardOpenOption.READ, StandardOpenOption.WRITE)
+    channel = FileChannel.open(Files.createTempFile(tmpFolder, null, null), StandardOpenOption.READ, StandardOpenOption.WRITE)
     map = FileBackedHashMap.createEmpty(channel, 10, 4, 4)
     map.put(10).putInt(110)
     map.put(11).putInt(111)
@@ -46,10 +48,9 @@ class FileBackedHashMapTest {
     map.put(1234).putInt(11234)
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     channel.close()
-    tmpFolder.delete()
   }
 
   @Test

@@ -2,6 +2,7 @@
 package com.intellij.diagnostic
 
 import com.intellij.ide.plugins.TestIdeaPluginDescriptor
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.ErrorReportSink
 import com.intellij.openapi.diagnostic.ErrorReportSinkBean
 import com.intellij.openapi.diagnostic.UnhandledErrorReport
@@ -11,27 +12,20 @@ import com.intellij.openapi.diagnostic.UnhandledReportSinkService
 import com.intellij.openapi.diagnostic.UnhandledReportSinkService.PluginExceptionReportData
 import com.intellij.openapi.diagnostic.UnhandledReportSinkService.PluginFreezeReportData
 import com.intellij.openapi.extensions.PluginId
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.milliseconds
 
+@TestApplication
 class UnhandledReportSinkServiceTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @get:Rule
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   private val testPluginId = PluginId.getId("com.test.errorsink.testplugin")
 
@@ -51,12 +45,12 @@ class UnhandledReportSinkServiceTest {
       override fun getPluginId() = testPluginId
       override fun getPluginClassLoader(): ClassLoader? = null
     }
-    ErrorReportSinkBean.EP_NAME.point.registerExtension(bean, disposableRule.disposable)
+    ErrorReportSinkBean.EP_NAME.point.registerExtension(bean, disposable)
     return bean.instance as TestSink
   }
 
   @Test
-  fun exceptionIsReportedToSink() = timeoutRunBlocking {
+  fun exceptionIsReportedToSink(): Unit = timeoutRunBlocking {
     val testSink = registerTestErrorSink()
 
     val service = UnhandledReportSinkService.getInstance()!!
@@ -68,7 +62,7 @@ class UnhandledReportSinkServiceTest {
   }
 
   @Test
-  fun freezeIsReportedToSink() = timeoutRunBlocking {
+  fun freezeIsReportedToSink(): Unit = timeoutRunBlocking {
     val testSink = registerTestErrorSink()
 
     val service = UnhandledReportSinkService.getInstance()!!

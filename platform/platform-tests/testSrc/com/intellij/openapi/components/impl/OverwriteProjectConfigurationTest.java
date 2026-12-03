@@ -7,26 +7,27 @@ import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.module.ModuleType;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ex.ProjectManagerEx;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.OpenProjectTaskBuilder;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 
 import static com.intellij.testFramework.assertions.Assertions.assertThat;
 import static com.intellij.workspaceModel.ide.impl.legacyBridge.module.ModuleTypeUtils.WEB_MODULE_ENTITY_TYPE_ID_NAME;
 import static com.intellij.workspaceModel.ide.legacyBridge.impl.java.JavaModuleTypeUtils.JAVA_MODULE_ENTITY_TYPE_ID_NAME;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class OverwriteProjectConfigurationTest extends HeavyPlatformTestCase {
-  private Path myProjectDir;
+@TestApplication
+public class OverwriteProjectConfigurationTest {
+  @TempDir
+  Path myProjectDir;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    myProjectDir = createTempDir(getTestDirectoryName()).toPath();
-  }
-
+  @Test
   public void testOverwriteModulesList() {
     Project project = ProjectManagerEx.getInstanceEx().newProject(myProjectDir, new OpenProjectTaskBuilder().build());
     try {
@@ -47,6 +48,7 @@ public class OverwriteProjectConfigurationTest extends HeavyPlatformTestCase {
     }
   }
 
+  @Test
   public void testOverwriteModuleType() {
     Project project = ProjectManagerEx.getInstanceEx().newProject(myProjectDir, new OpenProjectTaskBuilder().build());
     try {
@@ -62,7 +64,9 @@ public class OverwriteProjectConfigurationTest extends HeavyPlatformTestCase {
     try {
       createModule(project, "module", WEB_MODULE_ENTITY_TYPE_ID_NAME);
       PlatformTestUtil.saveProject(project);
-      Module module = assertOneElement(ModuleManager.getInstance(project).getModules());
+      Module[] modules = ModuleManager.getInstance(project).getModules();
+      assertThat(modules).hasSize(1);
+      Module module = modules[0];
       assertEquals(WEB_MODULE_ENTITY_TYPE_ID_NAME, ModuleType.get(module).getId());
     }
     finally {
@@ -73,9 +77,9 @@ public class OverwriteProjectConfigurationTest extends HeavyPlatformTestCase {
   @NotNull
   private Path createModule(@NotNull Project project, @NotNull String moduleName, @NotNull String moduleTypeId) {
     Path imlFile = myProjectDir.resolve(moduleName + ".iml");
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    EdtTestUtil.runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(() -> {
       ModuleManager.getInstance(project).newModule(imlFile.toAbsolutePath().toString(), moduleTypeId);
-    });
+    }));
     return imlFile;
   }
 }

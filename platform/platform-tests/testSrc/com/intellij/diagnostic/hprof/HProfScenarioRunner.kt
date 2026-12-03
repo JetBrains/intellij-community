@@ -30,8 +30,7 @@ import com.intellij.diagnostic.hprof.util.UShortList
 import com.intellij.diagnostic.hprof.visitors.RemapIDsVisitor
 import com.intellij.openapi.progress.util.AbstractProgressIndicatorBase
 import com.intellij.testFramework.PlatformTestUtil
-import org.junit.Assert
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
 import java.io.File
 import java.nio.channels.FileChannel
 import java.nio.charset.StandardCharsets
@@ -40,7 +39,7 @@ import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 
 open class HProfScenarioRunner(
-  private val tmpFolder: TemporaryFolder,
+  private val tmpFolder: Path,
   private val remapInMemory: Boolean,
 ) {
 
@@ -59,7 +58,7 @@ open class HProfScenarioRunner(
     shouldMapClassNames: Boolean = true,
     config: AnalysisConfig? = null,
   ): String {
-    val hprofFile = tmpFolder.newFile()
+    val hprofFile = Files.createTempFile(tmpFolder, null, null).toFile()
     HProfTestUtils.createHProfOnFile(hprofFile,
                                      scenario) { c -> if (shouldMapClassNames) mapClassName(c) else c.name }
     return createReport(hprofFile, nominatedClassNames, config)
@@ -156,9 +155,9 @@ open class HProfScenarioRunner(
   fun compareReportToBaseline(analysisReport: String, baselineFileName: String) {
     val baselinePath = getBaselinePath(baselineFileName)
     val baseline = getBaselineContents(baselinePath)
-    Assert.assertEquals("Report doesn't match the baseline from file:\n$baselinePath",
-                        baseline,
-                        analysisReport)
+    assertEquals(baseline,
+                 analysisReport,
+                 "Report doesn't match the baseline from file:\n$baselinePath")
 
   }
 
@@ -242,7 +241,7 @@ open class HProfScenarioRunner(
   }
 
   private fun openTempEmptyFileChannel(): FileChannel {
-    return FileChannel.open(tmpFolder.newFile().toPath(),
+    return FileChannel.open(Files.createTempFile(tmpFolder, null, null),
                             StandardOpenOption.READ,
                             StandardOpenOption.WRITE,
                             StandardOpenOption.CREATE,

@@ -4,11 +4,19 @@ package com.intellij.openapi.options.advanced
 import com.intellij.idea.TestFor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class AdvancedSettingsTest : LightPlatformTestCase() {
+@TestApplication
+class AdvancedSettingsTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
 
-
+  @Test
   @TestFor(issues = ["IJPL-172170"])
   fun testUnknownSettingPresent() {
 
@@ -19,6 +27,7 @@ class AdvancedSettingsTest : LightPlatformTestCase() {
     assertTrue(advancedSettings.state.settings.containsKey("bean.id"))
   }
 
+  @Test
   @TestFor(issues = ["IJPL-172170"])
   fun testUnknownLoadedAfterEPEnabled() {
     val advancedSettingsService = AdvancedSettings.getInstance() as AdvancedSettingsImpl
@@ -40,6 +49,7 @@ class AdvancedSettingsTest : LightPlatformTestCase() {
     Disposer.dispose(disposable)
   }
 
+  @Test
   fun testProductReplacesDefault() {
     AdvancedSettingDefaultBean.EP_NAME.point.registerExtension(AdvancedSettingDefaultBean().apply {
       id = "replaced.default.id"

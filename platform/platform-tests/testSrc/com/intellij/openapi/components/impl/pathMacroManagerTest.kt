@@ -3,29 +3,27 @@ package com.intellij.openapi.components.impl
 
 import com.intellij.application.options.NamedPathMacroContributor
 import com.intellij.application.options.PathMacrosImpl
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.PathMacroContributor
 import com.intellij.openapi.components.PathMacroManager
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.SystemProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
 import org.jetbrains.jps.model.serialization.PathMacroUtil
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 private const val CONTRIBUTED_MACRO = "CONTRIBUTED_MACRO"
 
+@TestApplication
 class LightPathMacroManagerTest {
-  @get: Rule
-  val app: ApplicationRule = ApplicationRule()
-
-  @get:Rule
-  val disposableRule: DisposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   @Test
   fun systemOverridesUser() {
@@ -77,7 +75,7 @@ class LightPathMacroManagerTest {
     ExtensionTestUtil.maskExtensions(
       ExtensionPointName<PathMacroContributor>("com.intellij.pathMacroContributor"),
       listOf(contributor),
-      disposableRule.disposable,
+      disposable,
       fireEvents = false,
     )
   }
