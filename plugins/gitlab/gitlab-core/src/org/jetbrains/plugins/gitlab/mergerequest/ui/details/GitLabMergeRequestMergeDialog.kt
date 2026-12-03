@@ -6,10 +6,8 @@ import com.intellij.collaboration.ui.CodeReviewUiUtil
 import com.intellij.openapi.observable.properties.AtomicBooleanProperty
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.HtmlChunk
-import com.intellij.openapi.vcs.ui.CommitMessage
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.DslComponentProperty
 import com.intellij.ui.dsl.builder.LabelPosition
@@ -60,9 +58,9 @@ internal class GitLabMergeRequestMergeDialog(
           GitLabBundle.message("merge.request.merge.dialog.merge.commit.message.placeholder"),
           mergeCommitMessage
         )
-        cell(field)
+        cell(field.component)
           .label(GitLabBundle.message("merge.request.merge.dialog.merge.commit.message.label"), LabelPosition.TOP)
-          .bind({ it.text }, { field, text -> field.setCommitMessage(text) }, ::mergeCommitMessage.toMutableProperty())
+          .bind({ field.message }, { _, text -> field.message = text }, ::mergeCommitMessage.toMutableProperty())
           .resizableColumn()
           .align(Align.FILL)
       }.resizableRow()
@@ -82,9 +80,9 @@ internal class GitLabMergeRequestMergeDialog(
       val placeholder = GitLabBundle.message("merge.request.merge.dialog.squash.commit.message.placeholder")
       val field = createCommitMessageField(project, placeholder, squashCommitMessage)
 
-      cell(field)
+      cell(field.component)
         .label(GitLabBundle.message("merge.request.merge.dialog.squash.commit.message.label"), LabelPosition.TOP)
-        .bind({ it.text }, { field, text -> field.setCommitMessage(text) }, ::squashCommitMessage.toMutableProperty())
+        .bind({ field.message }, { _, text -> field.message = text }, ::squashCommitMessage.toMutableProperty())
         .resizableColumn()
         .align(Align.FILL)
 
@@ -92,11 +90,11 @@ internal class GitLabMergeRequestMergeDialog(
       squashCommitsProp.afterChange { fieldVisible ->
         if (fieldVisible) {
           val currentDialogSize = size
-          setSize(currentDialogSize.width, currentDialogSize.height + field.preferredSize.height)
+          setSize(currentDialogSize.width, currentDialogSize.height + field.component.preferredSize.height)
         }
         else {
           val currentDialogSize = size
-          setSize(currentDialogSize.width, currentDialogSize.height - field.size.height)
+          setSize(currentDialogSize.width, currentDialogSize.height - field.component.size.height)
         }
       }
     }.resizableRow().visibleIf(squashCommitsProp)
@@ -116,23 +114,15 @@ internal class GitLabMergeRequestMergeDialog(
     val squashCommitMessage: String,
   )
 
-  private fun createCommitMessageField(project: Project, placeholder: @Nls String, initialMessage: String): CommitMessage =
-    CommitMessage(
-      project,
-      false,
-      false,
-      true,
-      placeholder
-    ).apply {
-      putClientProperty(DslComponentProperty.VERTICAL_COMPONENT_GAP, VerticalComponentGap.BOTH)
-      setCommitMessage(initialMessage)
-      editorField.addSettingsProvider {
+  private fun createCommitMessageField(project: Project, placeholder: @Nls String, initialMessage: String): GitLabCommitMessageField =
+    GitLabCommitMessageFieldFactory.getInstance().create(project, placeholder, disposable).also { field ->
+      field.component.putClientProperty(DslComponentProperty.VERTICAL_COMPONENT_GAP, VerticalComponentGap.BOTH)
+      field.message = initialMessage
+      field.editorField.addSettingsProvider {
         it.isEmbeddedIntoDialogWrapper = true
         CodeReviewUiUtil.setupStandaloneEditorOutlineBorder(it)
       }
       // to equalize input sizes
-      preferredSize = JBDimension(600, 130)
-    }.also {
-      Disposer.register(disposable, it)
+      field.component.preferredSize = JBDimension(600, 130)
     }
 }
