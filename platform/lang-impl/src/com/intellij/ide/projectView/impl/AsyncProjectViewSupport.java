@@ -6,6 +6,7 @@ import com.intellij.ide.util.treeView.AbstractTreeStructure;
 import com.intellij.ide.util.treeView.NodeDescriptor;
 import com.intellij.ide.util.treeView.TreeState;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.ActionCallback;
@@ -93,6 +94,7 @@ public final class AsyncProjectViewSupport extends ProjectViewPaneSupport {
       }
     }
     PsiElement element = object instanceof PsiElement ? (PsiElement)object : null;
+    Project elementProject = element == null ? null : ReadAction.computeBlocking(() -> element.isValid() ? element.getProject() : null);
     LOG.debug("select object: ", object, " in file: ", file);
     SmartList<TreePath> pathsToSelect = new SmartList<>();
     TreeVisitor visitor = AbstractProjectViewPane.createVisitor(element, file, pathsToSelect);
@@ -111,7 +113,7 @@ public final class AsyncProjectViewSupport extends ProjectViewPaneSupport {
         if (LOG.isDebugEnabled()) {
           LOG.debug("Collected paths to the element: " + pathsToSelect);
         }
-        boolean selected = selectPaths(tree, pathsToSelect, visitor);
+        boolean selected = selectPaths(tree, pathsToSelect, visitor, elementProject);
         if (selected ||
             element == null ||
             file == null ||
@@ -134,7 +136,7 @@ public final class AsyncProjectViewSupport extends ProjectViewPaneSupport {
             if (LOG.isDebugEnabled()) {
               LOG.debug("Collected paths to the file: " + pathsToSelect);
             }
-            boolean selectedFile = selectPaths(tree, pathsToSelect, fileVisitor);
+            boolean selectedFile = selectPaths(tree, pathsToSelect, fileVisitor, elementProject);
             if (selectedFile) {
               LOG.debug("Selected successfully. Done");
             }

@@ -121,8 +121,9 @@ internal class CoroutineProjectViewSupport(
     myNodeUpdater.updateImmediately {
       selectLogger.debug("Updated nodes")
       val job = coroutineScope.launch(CoroutineName("Selecting $value in $file") + Dispatchers.EDT) {
+        val elementProject = element?.let { readAction { if (it.isValid) it.project else null } }
         selectLogger.debug("First attempt: trying to select the element or file")
-        if (trySelect(element, file)) {
+        if (trySelect(element, file, elementProject)) {
           selectLogger.debug("Selected paths at first attempt. Done")
           return@launch
         }
@@ -130,7 +131,7 @@ internal class CoroutineProjectViewSupport(
         // This silly second attempt is necessary because a file, when visited, may tell us it doesn't contain the element we're looking for.
         // Reportedly, it's the case with top-level Kotlin functions and Kotlin files.
         selectLogger.debug("Second attempt: trying to select the file now")
-        if (trySelect(null, file)) {
+        if (trySelect(null, file, elementProject)) {
           selectLogger.debug("Selected successfully at the second attempt. Done")
         }
         else {
@@ -144,7 +145,7 @@ internal class CoroutineProjectViewSupport(
     return callback
   }
 
-  private suspend fun trySelect(element: PsiElement?, file: VirtualFile?): Boolean {
+  private suspend fun trySelect(element: PsiElement?, file: VirtualFile?, elementProject: Project?): Boolean {
     val visitor = createSelectVisitor(element, file)
     if (visitor == null) {
       selectLogger.debug("We don't have neither a valid element nor a file. Done")
@@ -153,10 +154,10 @@ internal class CoroutineProjectViewSupport(
     selectLogger.debug("Collecting nodes to select")
     viewModel.accept(visitor, allowLoading = true)
     selectLogger.debug { "Collected ${visitor.nodesToSelect.size} nodes to select: ${visitor.nodesToSelect}" }
-    return selectNodes(visitor.nodesToSelect)
+    return selectNodes(visitor.nodesToSelect, elementProject)
   }
 
-  private fun selectNodes(requestedSelection: SmartList<TreeNodeViewModel>): Boolean {
+  private fun selectNodes(requestedSelection: SmartList<TreeNodeViewModel>, elementProject: Project?): Boolean {
     val actualSelection = if (requestedSelection.size > 1 && isMultiSelectionEnabled) {
       val adjustedNodes = ProjectViewPaneSelectionHelper.getAdjustedNodes(requestedSelection)
       selectLogger.debug("Adjusted to ${adjustedNodes.size} nodes for multi-selection: $adjustedNodes")
@@ -167,8 +168,10 @@ internal class CoroutineProjectViewSupport(
       adjustedNodes
     }
     else if (requestedSelection.isNotEmpty()) {
-      val onlyPath = listOf(requestedSelection.first())
-      selectLogger.debug("Selecting only the first path: $onlyPath")
+      val onlyPath = listOf(preferredCandidate(requestedSelection, elementProject) { node ->
+        ((node.domainModel as? LegacyCompatibilityTreeNode)?.getUserObject() as? AbstractTreeNode<*>)?.project
+      })
+      selectLogger.debug("Selecting only one path: $onlyPath")
       onlyPath
     }
     else {

@@ -16,6 +16,7 @@ import com.intellij.openapi.util.ActionCallback;
 import com.intellij.openapi.vcs.FileStatusListener;
 import com.intellij.openapi.vcs.FileStatusManager;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.wm.impl.IdeFrameGuests;
 import com.intellij.problems.ProblemListener;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiManager;
@@ -25,6 +26,7 @@ import com.intellij.ui.tree.TreeVisitor;
 import com.intellij.ui.tree.project.ProjectFileNodeUpdater;
 import com.intellij.ui.treeStructure.Tree;
 import com.intellij.util.SmartList;
+import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.messages.MessageBusConnection;
 import com.intellij.util.ui.tree.TreeUtil;
 import org.jetbrains.annotations.ApiStatus;
@@ -36,6 +38,7 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
 
 import static com.intellij.ide.projectView.impl.AbstractProjectViewPane.REAL_SELECTION_IN_PROGRESS;
 
@@ -190,7 +193,15 @@ public abstract class ProjectViewPaneSupport {
     return myMultiSelectionEnabled;
   }
 
-  protected boolean selectPaths(@NotNull JTree tree, @NotNull List<TreePath> paths, @NotNull TreeVisitor visitor) {
+  /**
+   * Selects one of {@code paths}, or all of them with the multi-selection.
+   *
+   * @param elementProject the project of the element to select, see {@link #preferredCandidate}
+   */
+  protected boolean selectPaths(@NotNull JTree tree,
+                                @NotNull List<TreePath> paths,
+                                @NotNull TreeVisitor visitor,
+                                @Nullable Project elementProject) {
     if (paths.isEmpty()) {
       LOG.debug("Nothing to select");
       return false;
@@ -204,9 +215,9 @@ public abstract class ProjectViewPaneSupport {
       }
     }
     if (!myMultiSelectionEnabled) {
-      LOG.debug("Selecting only the first path because multi-selection is disabled");
+      LOG.debug("Selecting only one path because multi-selection is disabled");
     }
-    TreePath path = paths.get(0);
+    TreePath path = preferredCandidate(paths, elementProject, ProjectViewPaneSupport::projectOf);
     tree.expandPath(path); // request to expand found path
     ClientProperty.put(tree, REAL_SELECTION_IN_PROGRESS, true);
     TreeUtil.selectPaths(tree, path); // select and scroll to center
@@ -218,6 +229,33 @@ public abstract class ProjectViewPaneSupport {
       ((Tree)tree).onPathSelected(path);
     }
     return true;
+  }
+
+  private static @Nullable Project projectOf(@NotNull TreePath path) {
+    AbstractTreeNode<?> node = TreeUtil.getLastUserObject(AbstractTreeNode.class, path);
+    return node == null ? null : node.getProject();
+  }
+
+  /**
+   * The candidate to select when a file or an element has several candidates in the tree.
+   * A tree that shows several projects of one frame has a candidate for each project that holds the file.
+   * The order of preference: a candidate of {@code elementProject}, a candidate of the active project of the frame,
+   * the first candidate. A tree of one project gets the first candidate.
+   */
+  static <T> @NotNull T preferredCandidate(@NotNull List<? extends T> candidates,
+                                           @Nullable Project elementProject,
+                                           @NotNull Function<? super T, ? extends @Nullable Project> projectOf) {
+    T first = candidates.get(0);
+    if (candidates.size() == 1) return first;
+    if (elementProject != null) {
+      T ofElement = ContainerUtil.find(candidates, candidate -> projectOf.apply(candidate) == elementProject);
+      if (ofElement != null) return ofElement;
+    }
+    Project treeProject = projectOf.apply(first);
+    if (treeProject == null || treeProject.isDisposed()) return first;
+    Project activeProject = IdeFrameGuests.activeProjectOf(treeProject);
+    T ofActiveProject = ContainerUtil.find(candidates, candidate -> projectOf.apply(candidate) == activeProject);
+    return ofActiveProject != null ? ofActiveProject : first;
   }
 
   protected static boolean selectPaths(@NotNull JTree tree, @NotNull ProjectViewPaneSelectionHelper.SelectionDescriptor selectionDescriptor) {
