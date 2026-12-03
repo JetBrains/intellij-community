@@ -194,7 +194,7 @@ internal fun computeSearchableOptionsInjections(
   return entriesByJar.map { SearchableOptionsInjection(it.key, it.value) }
 }
 
-private fun getPluginId(mainModule: String, buildContext: BuildContext): String {
+internal fun getPluginId(mainModule: String, buildContext: BuildContext): String {
   val module = buildContext.outputProvider.findRequiredModule(mainModule)
   return (buildContext as BuildContextImpl).jarPackagerDependencyHelper.getPluginIdByModule(module)
 }

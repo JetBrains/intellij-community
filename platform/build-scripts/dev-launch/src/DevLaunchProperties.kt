@@ -63,6 +63,18 @@ fun readVmOptions(runDir: Path): List<String> {
 }
 
 /**
+ * The class path of the first launch of the distribution at [runDir]: each `bootClassPathJarNames` entry of its
+ * `product-info.json`, in the `lib` directory of [runDir].
+ */
+@ApiStatus.Internal
+fun readBootClassPath(runDir: Path): List<Path> {
+  val productInfoFile = findProductInfoFile(runDir)
+  val launch = requireNotNull(readProductInfo(productInfoFile).launch.firstOrNull()) { "$productInfoFile states no launch" }
+  val libDir = runDir.resolve("lib")
+  return launch.bootClassPathJarNames.map { libDir.resolve(it) }
+}
+
+/**
  * The main vmoptions file of the distribution at [runDir], as the native launcher finds it.
  *
  * It is `vmOptionsFilePath` of the first launch of [productInfo], so a vmoptions file of an embedded frontend in `bin` does

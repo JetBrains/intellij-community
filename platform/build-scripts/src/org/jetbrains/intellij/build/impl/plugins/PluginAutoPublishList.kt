@@ -41,10 +41,10 @@ class PluginAutoPublishList(private val context: BuildContext) : Predicate<Plugi
     } ?: emptyList()
   }
 
-  private val predicate: Predicate<PluginBuildResult> = Predicate<PluginBuildResult> { plugin ->
-    if (file == null) return@Predicate false
+  /** Returns `true` when the list publishes the plugin of the main module [mainModuleName] for the product of the context. */
+  fun testMainModule(mainModuleName: String): Boolean {
+    if (file == null) return false
     val productCode = context.applicationInfo.productCode
-    val mainModuleName = plugin.mainModule
 
     val includeInAllProducts = config.contains(mainModuleName)
     val includeInProduct = config.contains("+$productCode:$mainModuleName")
@@ -56,10 +56,10 @@ class PluginAutoPublishList(private val context: BuildContext) : Predicate<Plugi
       })
     }
 
-    !excludedFromProduct && (includeInAllProducts || includeInProduct)
+    return !excludedFromProduct && (includeInAllProducts || includeInProduct)
   }
 
-  override fun test(pluginBuildResult: PluginBuildResult): Boolean = predicate.test(pluginBuildResult)
+  override fun test(pluginBuildResult: PluginBuildResult): Boolean = testMainModule(pluginBuildResult.mainModule)
 
   override fun toString(): String = "$expectedFile"
 }

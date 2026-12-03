@@ -1,0 +1,830 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package org.jetbrains.intellij.build.impl
+
+import com.intellij.openapi.util.io.NioFiles
+import com.intellij.platform.bazel.runfiles.BazelRunfiles
+import com.intellij.platform.buildScripts.concurrency.taskScope
+import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials
+import com.intellij.platform.buildScripts.searchableOptionsInjector.SearchableOptionsEntry
+import com.intellij.platform.buildScripts.searchableOptionsInjector.SearchableOptionsInjection
+import com.intellij.platform.buildScripts.searchableOptionsInjector.injectSearchableOptions
+import io.opentelemetry.api.common.AttributeKey
+import io.opentelemetry.api.common.Attributes
+import io.opentelemetry.api.trace.Span
+import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.intellij.build.BuildContext
+import org.jetbrains.intellij.build.BuildOptions
+import org.jetbrains.intellij.build.JvmArchitecture
+import org.jetbrains.intellij.build.LibcImpl
+import org.jetbrains.intellij.build.OsFamily
+import org.jetbrains.intellij.build.SearchableOptionSetDescriptor
+import org.jetbrains.intellij.build.SignNativeFileMode
+import org.jetbrains.intellij.build.StagedHomeScrambleRequest
+import org.jetbrains.intellij.build.StagedPlugin
+import org.jetbrains.intellij.build.StagedPluginScrambleRequest
+import org.jetbrains.intellij.build.buildSearchableOptions
+import org.jetbrains.intellij.build.classPath.PluginBuildResult
+import org.jetbrains.intellij.build.collectStagedHomeJars
+import org.jetbrains.intellij.build.executeStep
+import org.jetbrains.intellij.build.impl.plugins.computeSearchableOptionsInjections
+import org.jetbrains.intellij.build.impl.plugins.getPluginId
+import org.jetbrains.intellij.build.impl.projectStructureMapping.ContentReport
+import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
+import org.jetbrains.intellij.build.impl.projectStructureMapping.LibraryFileEntry
+import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
+import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectedContentReport
+import org.jetbrains.intellij.build.impl.projectStructureMapping.projectContentReport
+import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
+import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
+import org.jetbrains.intellij.build.io.readZipFile
+import org.jetbrains.intellij.build.io.runProcess
+import org.jetbrains.intellij.build.productRunner.createDistributionHomeProductRunner
+import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
+import org.jetbrains.intellij.build.telemetry.block
+import org.jetbrains.intellij.build.telemetry.use
+import java.nio.channels.FileChannel
+import java.nio.file.FileSystemException
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
+import java.util.HexFormat
+import java.util.TreeMap
+import kotlin.io.path.invariantSeparatorsPathString
+
+/** The system property with the `$(rlocationpath)` of the `dist` tool of the build, see [readBazelDistInstallerInputs]. */
+private const val DIST_TOOL_PROPERTY = "intellij.build.bazel.dist.tool"
+
+/** The prefix of the system property with the `$(rlocationpath)` of the export `<name>.dist` of one platform. */
+private const val EXPORT_PROPERTY_PREFIX = "intellij.build.bazel.dist.export."
+
+/** The prefix of the system property with the `$(rlocationpath)` of the local launch metadata `<name>_launch.metadata`. */
+private const val LAUNCH_PROPERTY_PREFIX = "intellij.build.bazel.dist.launch."
+
+/** The system property with the `$(rlocationpath)` of the plugin index of the published plugins. */
+private const val PLUGIN_INDEX_PROPERTY = "intellij.build.bazel.dist.plugin.index"
+
+/** The name of the directory of a macOS app that holds the IDE home. */
+private const val MAC_HOME_DIR_NAME = "Contents"
+
+/**
+ * The steps that the plan of [buildDistributionsFromBazelDist] skips. Each of them reads packed jars or the network, or
+ * runs the product. The installer step runs each of them on the staged homes or leaves it out.
+ */
+private val PLAN_STEPS_TO_SKIP: List<String> = listOf(
+  BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP,
+  BuildOptions.ARCHIVE_PLUGINS,
+  BuildOptions.NON_BUNDLED_PLUGINS_STEP,
+  BuildOptions.SEARCHABLE_OPTIONS_INDEX_STEP,
+  BuildOptions.SCRAMBLING_STEP,
+  BuildOptions.BROKEN_PLUGINS_LIST_STEP,
+  BuildOptions.DOC_AUTHORING_ASSETS_STEP,
+)
+
+/**
+ * The Bazel distribution export of one installer platform.
+ *
+ * [export] is the export directory `<name>.dist`. [layout] is `local-layout.json` of the local launch `<name>_launch` of the
+ * same distribution. It holds the modes and the links of the files of the export.
+ */
+@ApiStatus.Internal
+class BazelDistExport(
+  @JvmField val os: OsFamily,
+  @JvmField val arch: JvmArchitecture,
+  @JvmField val libc: LibcImpl,
+  @JvmField val export: Path,
+  @JvmField val layout: Path,
+)
+
+/**
+ * The inputs of [buildDistributionsFromBazelDist].
+ *
+ * [distTool] is the `dist` tool of the build. It stages a home and writes the plugin repository. [pluginIndex] is the plugin
+ * index of the published plugins, or `null` when the build publishes no plugin. [pluginRoot] holds the packages of the main
+ * repository in the runfiles, and the pools of the index below them.
+ */
+@ApiStatus.Internal
+class BazelDistInstallerInputs(
+  @JvmField val exports: List<BazelDistExport>,
+  @JvmField val distTool: Path,
+  @JvmField val pluginIndex: Path?,
+  @JvmField val pluginRoot: Path?,
+)
+
+/**
+ * A file that the installer step fetches at build time and writes into each staged home. The installer step is the only
+ * producer of such a file, so the Bazel export does not hold its fresh content.
+ */
+@ApiStatus.Internal
+sealed interface StagedHomeData {
+  /** The file [relativePath] of the home with [content]. [relativePath] is relative to the home, with `/` as the separator. */
+  class HomeFile(@JvmField val relativePath: String, @JvmField val content: ByteArray) : StagedHomeData
+
+  /** The entry [entryName] of the jar [jarRelativePath] of the home with [content]. The entry replaces an entry of the same name. */
+  class JarEntry(@JvmField val jarRelativePath: String, @JvmField val entryName: String, @JvmField val content: ByteArray) : StagedHomeData
+}
+
+/**
+ * The platform token of [os] and [arch] in the names of the Bazel distributions and of the system properties, for example
+ * `darwin_aarch64`.
+ */
+internal fun bazelDistPlatform(os: OsFamily, arch: JvmArchitecture): String {
+  val osToken = when (os) {
+    OsFamily.LINUX -> "linux"
+    OsFamily.MACOS -> "darwin"
+    OsFamily.WINDOWS -> "windows"
+    OsFamily.OHOS -> "ohos"
+  }
+  return "${osToken}_${arch.name}"
+}
+
+/**
+ * Reads the [BazelDistInstallerInputs] from the system properties of a `bazel run` target.
+ *
+ * Each property holds a `$(rlocationpath)`. An export is optional per platform, and the launch metadata of an export is
+ * required. The plugin index is optional.
+ */
+@ApiStatus.Internal
+fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
+  val distTool = BazelRunfiles.resolveRunfilePath(requireNotNull(System.getProperty(DIST_TOOL_PROPERTY)) { "The property $DIST_TOOL_PROPERTY is not set" })
+  val exports = SUPPORTED_DISTRIBUTIONS.mapNotNull { (os, arch, libc) ->
+    val platform = bazelDistPlatform(os, arch)
+    val export = System.getProperty(EXPORT_PROPERTY_PREFIX + platform) ?: return@mapNotNull null
+    val launch = requireNotNull(System.getProperty(LAUNCH_PROPERTY_PREFIX + platform)) {
+      "The property $EXPORT_PROPERTY_PREFIX$platform is set, and $LAUNCH_PROPERTY_PREFIX$platform is not"
+    }
+    BazelDistExport(
+      os = os,
+      arch = arch,
+      libc = libc,
+      export = BazelRunfiles.resolveRunfilePath(export),
+      layout = localLayoutFile(BazelRunfiles.resolveRunfilePath(launch)),
+    )
+  }
+  val pluginIndexLocation = System.getProperty(PLUGIN_INDEX_PROPERTY)
+  val pluginIndex = pluginIndexLocation?.let { BazelRunfiles.resolveRunfilePath(it) }
+  return BazelDistInstallerInputs(
+    exports = exports,
+    distTool = distTool,
+    pluginIndex = pluginIndex,
+    pluginRoot = pluginIndex?.let { runfilesRepositoryRoot(file = it, rlocationPath = pluginIndexLocation) },
+  )
+}
+
+/** `local-layout.json` of the launch metadata [metadata]: below `Contents` for macOS, else directly in it. */
+private fun localLayoutFile(metadata: Path): Path {
+  val macLayout = metadata.resolve(MAC_HOME_DIR_NAME).resolve("local-layout.json")
+  return if (Files.isRegularFile(macLayout)) macLayout else metadata.resolve("local-layout.json")
+}
+
+/** The repository directory of the runfile [file], whose `$(rlocationpath)` is [rlocationPath], for example `_main`. */
+private fun runfilesRepositoryRoot(file: Path, rlocationPath: String): Path {
+  var root = file
+  repeat(rlocationPath.trim('/').split('/').size - 1) {
+    root = checkNotNull(root.parent) { "The runfile $file has no repository directory for $rlocationPath" }
+  }
+  return root
+}
+
+/**
+ * One staged home: [dir] is the OS and architecture directory of the build, and [home] is the IDE home in it. [home] is
+ * `Contents` of [dir] on macOS, else [dir].
+ */
+private class StagedHome(@JvmField val export: BazelDistExport, @JvmField val dir: Path, @JvmField val home: Path) {
+  val os: OsFamily
+    get() = export.os
+  val arch: JvmArchitecture
+    get() = export.arch
+
+  override fun toString(): String = "${bazelDistPlatform(os, arch)} ($home)"
+}
+
+/**
+ * Builds the installers of the product from the Bazel distribution exports [inputs]. The exports hold the content, and the
+ * build scripts run only the installer steps.
+ *
+ * The steps run in this order:
+ * 1. the steps of every distribution build, see [prepareDistributionBuild];
+ * 2. the content report without packing, in a copy of [context], see [BuildContext.createCopyForPlanOnlyPackaging];
+ * 3. a staged home for each export in its OS and architecture directory, by `dist stage-home`;
+ * 4. the data that the installer step fetches at build time: `bin/brokenPlugins.db` and [additionalHomeData];
+ * 5. the provided module list and the searchable options, by a run of the staged home of this host, and the index in each home;
+ * 6. scrambling of the home of this host, and a copy of each scrambled jar into the other homes;
+ * 7. the published plugins and their repository, by `dist plugin-repository`;
+ * 8. the signing of the Windows natives outside `bin`;
+ * 9. the installers of each home, the software bill of materials, the sources archive and the Maven artifacts.
+ *
+ * The steps 4-8 change the jars of the homes, so the installers come last. The build of each other product keeps
+ * [buildDistributions].
+ */
+@ApiStatus.Internal
+fun buildDistributionsFromBazelDist(
+  context: BuildContext,
+  inputs: BazelDistInstallerInputs = readBazelDistInstallerInputs(),
+  additionalHomeData: () -> List<StagedHomeData> = { emptyList() },
+): ProjectedContentReport = block("build distributions from Bazel dist") {
+  val problems = planOnlyPackagingProblems(context)
+  check(problems.isEmpty()) {
+    "The installers from the Bazel distribution exports need a plan of the distribution: ${problems.joinToString(separator = "; ")}"
+  }
+  prepareDistributionBuild(context)
+
+  val planContext = context.createCopyForPlanOnlyPackaging(PLAN_STEPS_TO_SKIP)
+  checkPlanOnlyPackagingPreconditions(planContext)
+  val contentReport = spanBuilder("plan the distribution content").use {
+    buildDistribution(planContext)
+  }
+  val projectedContentReport = spanBuilder("project content report").use {
+    projectContentReport(contentReport = contentReport, context = planContext)
+  }
+
+  val homes = stageHomes(inputs, context)
+  val hostHome = homes.firstOrNull { it.os == OsFamily.currentOs && it.arch == JvmArchitecture.currentJvmArch }
+  val homeData = spanBuilder("fetch the data of the installer step").use {
+    listOfNotNull(fetchBrokenPluginsData(context)) + additionalHomeData()
+  }
+  writeStagedHomeData(homes = homes.map { it.home }, data = homeData, tempDir = context.paths.tempDir)
+
+  runStagedHomeProduct(context = context, contentReport = contentReport, planContext = planContext, homes = homes, hostHome = hostHome)
+
+  val platformLayout = context.distributionState().platformLayout
+  scrambleStagedHomes(context = context, contentReport = contentReport, planContext = planContext, homes = homes, hostHome = hostHome)
+  if (hostHome != null) {
+    checkClassFiles(root = hostHome.home, isDistAll = true, context = context)
+  }
+
+  buildPublishedPlugins(context = context, inputs = inputs, hostHome = hostHome, platformLayout = platformLayout)
+
+  taskScope {
+    createMavenArtifactJob(platformLayout, context)
+    if (context.productProperties.buildSourcesArchive) {
+      fork("build sources archive") {
+        context.executeStep(spanBuilder("build sources archive"), BuildOptions.SOURCES_ARCHIVE_STEP) {
+          buildSourcesArchive(contentReport, context)
+        }
+      }
+    }
+
+    val distributions = buildArtifactsFromHomes(context, homes)
+    lookForJunkFiles(context = context, paths = homes.map { it.dir })
+
+    fork("generate software bill of materials") {
+      context.executeStep(spanBuilder("generate software bill of materials"), SoftwareBillOfMaterials.STEP_ID) {
+        linkPlannedLibraryFiles(contentReport = contentReport, planContext = planContext, homes = homes, hostHome = hostHome)
+        SoftwareBillOfMaterialsImpl(context = context, distributions = distributions, distributionFiles = contentReport.bundled().toList()).generate()
+      }
+    }
+    join()
+  }
+  projectedContentReport
+}
+
+/**
+ * Stages the export of each platform that the build targets into its OS and architecture directory, see
+ * [getOsAndArchSpecificDistDirectory]. The directory loses its old content, such as the small files of the plan.
+ */
+private fun stageHomes(inputs: BazelDistInstallerInputs, context: BuildContext): List<StagedHome> {
+  val exports = inputs.exports.filter { context.shouldBuildDistributionForOS(it.os, it.arch) }
+  val missing = supportedAndRequestedDistributions(context)
+    .filter { (os, arch) -> context.shouldBuildDistributionForOS(os, arch) && exports.none { it.os == os && it.arch == arch } }
+  check(missing.isEmpty()) {
+    "The build targets ${missing.joinToString { bazelDistPlatform(it.os, it.arch) }}, and no Bazel distribution export is given for it"
+  }
+
+  return spanBuilder("stage the homes of the Bazel distribution exports").use {
+    taskScope {
+      val tasks = exports.map { export ->
+        fork("stage ${bazelDistPlatform(export.os, export.arch)}") {
+          val dir = getOsAndArchSpecificDistDirectory(osFamily = export.os, arch = export.arch, libc = export.libc, context = context)
+          NioFiles.deleteRecursively(dir)
+          runProcess(
+            args = listOf(
+              inputs.distTool.toString(),
+              "stage-home",
+              "--export=${export.export}",
+              "--layout=${export.layout}",
+              "--out=$dir",
+            ),
+            inheritOut = true,
+          )
+          StagedHome(export = export, dir = dir, home = if (export.os == OsFamily.MACOS) dir.resolve(MAC_HOME_DIR_NAME) else dir)
+        }
+      }
+      join { tasks.map { it.get() } }
+    }
+  }
+}
+
+/** The fresh `bin/brokenPlugins.db` of the build number, or `null` when the build skips the step or has no data. */
+private fun fetchBrokenPluginsData(context: BuildContext): StagedHomeData? {
+  return context.executeStep(spanBuilder("build broken plugin list").setAttribute("buildNumber", context.fullBuildNumber), BuildOptions.BROKEN_PLUGINS_LIST_STEP) {
+    buildBrokenPlugins(currentBuildString = context.fullBuildNumber, isInDevelopmentMode = context.options.isInDevelopmentMode, session = context.httpSession)
+      ?.let { StagedHomeData.HomeFile(relativePath = "bin/brokenPlugins.db", content = it) }
+  }
+}
+
+/**
+ * Writes [data] into each home of [homes]. A [StagedHomeData.HomeFile] replaces the file of the home, and a
+ * [StagedHomeData.JarEntry] replaces the entry of the jar. The jar and the entry must exist.
+ */
+internal fun writeStagedHomeData(homes: List<Path>, data: List<StagedHomeData>, tempDir: Path) {
+  if (data.isEmpty()) {
+    return
+  }
+
+  spanBuilder("write the data of the installer step").setAttribute("homeCount", homes.size.toLong()).use {
+    Files.createDirectories(tempDir)
+    val entryFiles = LinkedHashMap<StagedHomeData.JarEntry, Path>()
+    try {
+      for (item in data) {
+        if (item is StagedHomeData.JarEntry) {
+          entryFiles.put(item, Files.createTempFile(tempDir, "staged-home-entry", null).also { Files.write(it, item.content) })
+        }
+      }
+
+      for (home in homes) {
+        for (item in data) {
+          when (item) {
+            is StagedHomeData.HomeFile -> {
+              val file = home.resolve(item.relativePath)
+              Files.createDirectories(file.parent)
+              Files.write(file, item.content)
+            }
+            is StagedHomeData.JarEntry -> {
+              val jar = home.resolve(item.jarRelativePath)
+              check(Files.isRegularFile(jar)) { "The home $home has no jar ${item.jarRelativePath}" }
+              check(hasZipEntry(jar, item.entryName)) { "The jar $jar has no entry ${item.entryName}" }
+              copyZipReplacing(origin = jar, entries = mapOf(item.entryName to entryFiles.getValue(item)), lastModifiedTimeInSeconds = null)
+            }
+          }
+        }
+      }
+    }
+    finally {
+      for (file in entryFiles.values) {
+        Files.deleteIfExists(file)
+      }
+    }
+  }
+}
+
+private fun hasZipEntry(zip: Path, entryName: String): Boolean {
+  var found = false
+  readZipFile(zip) { name, _ ->
+    if (name == entryName) {
+      found = true
+      ZipEntryProcessorResult.STOP
+    }
+    else {
+      ZipEntryProcessorResult.CONTINUE
+    }
+  }
+  return found
+}
+
+/**
+ * Runs the staged home of this host twice, for the provided module list and for the searchable options, and injects the
+ * searchable options into the jars of each home.
+ */
+private fun runStagedHomeProduct(
+  context: BuildContext,
+  contentReport: ContentReport,
+  planContext: BuildContext,
+  homes: List<StagedHome>,
+  hostHome: StagedHome?,
+) {
+  val needsRun = !context.isStepSkipped(BuildOptions.SEARCHABLE_OPTIONS_INDEX_STEP) || !context.isStepSkipped(BuildOptions.PROVIDED_MODULES_LIST_STEP)
+  if (!needsRun) {
+    return
+  }
+  checkNotNull(hostHome) {
+    "The searchable options and the provided module list run the home of this host " +
+    "(${bazelDistPlatform(OsFamily.currentOs, JvmArchitecture.currentJvmArch)}), and the build stages no such home: $homes"
+  }
+
+  val productRunner = createDistributionHomeProductRunner(home = hostHome.home, context = context)
+  val searchableOptionSet = taskScope {
+    fork("provided module list") {
+      context.executeStep(spanBuilder("build provided module list"), BuildOptions.PROVIDED_MODULES_LIST_STEP) {
+        buildProvidedModuleList(context) { productRunner }
+      }
+    }
+    val searchableOptions = fork("searchable options") {
+      buildSearchableOptions(productRunner = productRunner, context = context)
+    }
+    join { searchableOptions.get() }
+  } ?: return
+
+  spanBuilder("inject searchable options").use {
+    val pluginIds = HashMap<String, String>()
+    for (home in homes) {
+      val jarEntries = computeStagedHomeSearchableOptions(
+        platform = contentReport.platform,
+        bundledPlugins = contentReport.bundledPlugins.filter { it.os == null || (it.os == home.os && it.arch == home.arch) },
+        applicationInfoModule = context.productProperties.applicationInfoModule,
+        pluginIdOf = { mainModule -> pluginIds.computeIfAbsent(mainModule) { getPluginId(it, context) } },
+        searchableOptionSet = searchableOptionSet,
+        homeRelativePath = homeRelativePathFunction(planContext = planContext, home = home),
+      )
+      injectSearchableOptions(jarEntries.map { (jar, entries) -> SearchableOptionsInjection(jar = home.home.resolve(jar), entries = entries) })
+    }
+  }
+}
+
+/**
+ * Returns the function that maps a file of the plan of [planContext] to its path relative to [home]: a file of `distAll`,
+ * or a file of the OS and architecture directory of [home]. It returns `null` for a file of another place.
+ */
+private fun homeRelativePathFunction(planContext: BuildContext, home: StagedHome): (Path) -> String? {
+  val distAll = planContext.paths.distAllDir
+  val osDir = getOsAndArchSpecificDistDirectory(osFamily = home.os, arch = home.arch, libc = home.export.libc, context = planContext)
+  return { file ->
+    when {
+      file.startsWith(distAll) -> distAll.relativize(file).invariantSeparatorsPathString
+      file.startsWith(osDir) -> osDir.relativize(file).invariantSeparatorsPathString
+      else -> null
+    }
+  }
+}
+
+/**
+ * The searchable options files of each jar of one staged home, by the jar path relative to the home, in path order.
+ *
+ * The rules are those of the packer: the options of the plugin `com.intellij` go into the jar of [applicationInfoModule].
+ * A bundled plugin maps its modules as [computeSearchableOptionsInjections] does. [homeRelativePath] maps a jar of the plan
+ * to its path in the home. Each plugin of [bundledPlugins] must be a plugin of the home.
+ */
+internal fun computeStagedHomeSearchableOptions(
+  platform: List<DistributionFileEntry>,
+  bundledPlugins: List<PluginBuildResult>,
+  applicationInfoModule: String,
+  pluginIdOf: (String) -> String,
+  searchableOptionSet: SearchableOptionSetDescriptor,
+  homeRelativePath: (Path) -> String?,
+): Map<String, List<SearchableOptionsEntry>> {
+  val injections = ArrayList<SearchableOptionsInjection>()
+  for (entry in platform) {
+    if (entry is ModuleOutputEntry && entry.owner.moduleName == applicationInfoModule) {
+      val sources = searchableOptionSet.createSourceByPlugin("com.intellij")
+      injections.add(SearchableOptionsInjection(entry.path, sources.map { SearchableOptionsEntry(it.relativePath, it.file) }))
+    }
+  }
+  for (plugin in bundledPlugins) {
+    injections.addAll(
+      computeSearchableOptionsInjections(
+        distributionFileEntries = plugin.distribution.toList(),
+        mainModule = plugin.mainModule,
+        pluginId = pluginIdOf(plugin.mainModule),
+        searchableOptionSet = searchableOptionSet,
+      )
+    )
+  }
+
+  val result = TreeMap<String, LinkedHashMap<String, SearchableOptionsEntry>>()
+  for (injection in injections) {
+    if (injection.entries.isEmpty()) {
+      continue
+    }
+    val jar = checkNotNull(homeRelativePath(injection.jar)) { "The jar ${injection.jar} of the plan is not a file of the home" }
+    val entries = result.computeIfAbsent(jar) { LinkedHashMap() }
+    for (entry in injection.entries) {
+      entries.putIfAbsent(entry.entryName, entry)
+    }
+  }
+  return result.mapValuesTo(LinkedHashMap()) { it.value.values.toList() }
+}
+
+/**
+ * Scrambles the home of this host, and copies each scrambled jar into the other homes. Each scrambled jar must have the same
+ * bytes in each home before the run, so one ZKM run gives the bytes of all homes.
+ */
+private fun scrambleStagedHomes(
+  context: BuildContext,
+  contentReport: ContentReport,
+  planContext: BuildContext,
+  homes: List<StagedHome>,
+  hostHome: StagedHome?,
+) {
+  val scrambleTool = context.proprietaryBuildTools.scrambleTool
+  if (scrambleTool == null || !context.productProperties.scrambleMainJar || context.isStepSkipped(BuildOptions.SCRAMBLING_STEP)) {
+    Span.current().addEvent("skip scrambling of the staged homes")
+    return
+  }
+  checkNotNull(hostHome) { "Scrambling runs on the home of this host, and the build stages no such home: $homes" }
+
+  val jarHashes = hashHomeJars(hostHome.home)
+  val bundledPluginLayouts = getPluginLayoutsByJpsModuleNames(modules = context.getBundledPluginModules(), productLayout = context.productProperties.productLayout)
+    .associateBy { it.mainModule }
+  val stagedPlugins = contentReport.bundledPlugins
+    .filter { it.os == null || (it.os == hostHome.os && it.arch == hostHome.arch) }
+    .mapNotNull { plugin ->
+      val layout = bundledPluginLayouts.get(plugin.mainModule) ?: return@mapNotNull null
+      StagedPlugin(layout = layout, dir = hostHome.home.resolve(PLUGINS_DIRECTORY).resolve(layout.directoryName))
+    }
+  val changedPaths = scrambleTool.scrambleStagedHome(
+    request = StagedHomeScrambleRequest(
+      home = hostHome.home,
+      platformLayout = context.distributionState().platformLayout,
+      bundledPlugins = stagedPlugins,
+      jars = collectStagedHomeJars(distRoot = planContext.paths.distAllDir, platform = contentReport.platform, bundledPlugins = contentReport.bundledPlugins),
+    ),
+    context = context,
+  )
+  Span.current().addEvent("scrambled jars", Attributes.of(AttributeKey.stringArrayKey("paths"), changedPaths))
+  copyScrambledJars(source = hostHome.home, sourceHashesBefore = jarHashes, targets = homes.filter { it !== hostHome }.map { it.home }, changedPaths = changedPaths)
+}
+
+/** The SHA-256 of each jar below `lib` and `plugins` of [home], by the path relative to [home] with `/` as the separator. */
+internal fun hashHomeJars(home: Path): Map<String, String> {
+  val result = TreeMap<String, String>()
+  for (dirName in listOf(LIB_DIRECTORY, PLUGINS_DIRECTORY)) {
+    val dir = home.resolve(dirName)
+    if (!Files.isDirectory(dir)) {
+      continue
+    }
+    Files.walkFileTree(dir, object : SimpleFileVisitor<Path>() {
+      override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+        if (attrs.isRegularFile && file.fileName.toString().endsWith(".jar")) {
+          result.put(home.relativize(file).invariantSeparatorsPathString, sha256(file))
+        }
+        return FileVisitResult.CONTINUE
+      }
+    })
+  }
+  return result
+}
+
+/**
+ * Copies each jar of [changedPaths] from the home [source] into each home of [targets].
+ *
+ * [sourceHashesBefore] holds the SHA-256 of each jar of [source] before the change, see [hashHomeJars]. A jar of a target
+ * must have the same SHA-256, else the copy fails: the changed bytes come from other input bytes.
+ */
+internal fun copyScrambledJars(source: Path, sourceHashesBefore: Map<String, String>, targets: List<Path>, changedPaths: List<String>) {
+  for (path in changedPaths) {
+    val hashBefore = checkNotNull(sourceHashesBefore.get(path)) { "The changed jar $path is not a jar of $source before the change" }
+    for (target in targets) {
+      val targetJar = target.resolve(path)
+      check(Files.isRegularFile(targetJar)) { "The home $target has no jar $path" }
+      check(sha256(targetJar) == hashBefore) {
+        "The jar $path of $target differs from the jar of $source before the change, so the changed bytes of $source do not fit it"
+      }
+    }
+  }
+  for (path in changedPaths) {
+    for (target in targets) {
+      Files.copy(source.resolve(path), target.resolve(path), StandardCopyOption.REPLACE_EXISTING)
+    }
+  }
+}
+
+private fun sha256(file: Path): String {
+  val digest = MessageDigest.getInstance("SHA-256")
+  FileChannel.open(file, StandardOpenOption.READ).use { channel ->
+    val buffer = java.nio.ByteBuffer.allocate(1024 * 1024)
+    while (channel.read(buffer) >= 0) {
+      buffer.flip()
+      digest.update(buffer)
+      buffer.clear()
+    }
+  }
+  return HexFormat.of().formatHex(digest.digest())
+}
+
+/**
+ * Writes the zip of each published plugin and the plugin repository with `dist plugin-repository`, from the pools of the
+ * plugin index of [inputs].
+ *
+ * A plugin with its own scrambling, such as Python, must hold the scrambled jars in its zip. So the tool first writes the
+ * repository into a temporary directory. The build unpacks the zip of each such plugin, scrambles the unpacked plugin, and
+ * the tool writes the repository again with the scrambled files in place of the files of the pool. The same tool writes
+ * both, so the zips and `plugins.xml` keep one producer. The custom repository holds every plugin of the index. The
+ * auto-uploading directory holds the plugins of `build/plugins-autoupload.txt`.
+ */
+private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstallerInputs, hostHome: StagedHome?, platformLayout: PlatformLayout) {
+  val index = inputs.pluginIndex ?: return
+  val root = checkNotNull(inputs.pluginRoot)
+  context.executeStep(spanBuilder("build published plugins from the Bazel pools"), BuildOptions.NON_BUNDLED_PLUGINS_STEP) {
+    if (context.isStepSkipped(BuildOptions.ARCHIVE_PLUGINS)) {
+      Span.current().addEvent("skip the plugin archives, because the step '${BuildOptions.ARCHIVE_PLUGINS}' is skipped")
+      return@executeStep
+    }
+
+    val rows = readPluginIndex(index)
+    val replacements = scramblePublishedPlugins(context = context, inputs = inputs, rows = rows, hostHome = hostHome, platformLayout = platformLayout)
+
+    val repositoryDir = context.nonBundledPlugins
+    NioFiles.deleteRecursively(repositoryDir)
+    runPluginRepository(inputs = inputs, index = index, root = root, out = repositoryDir, replacements = replacements, context = context)
+
+    val autoUploadRows = rows.filter { context.pluginAutoPublishList.testMainModule(it.module) }
+    if (autoUploadRows.isNotEmpty()) {
+      val autoUploadIndex = context.paths.tempDir.resolve("auto-uploading-plugin-index.tsv")
+      Files.createDirectories(autoUploadIndex.parent)
+      Files.writeString(autoUploadIndex, autoUploadRows.joinToString(separator = "") { "${it.module}\t${it.directory}\t${it.label}\n" })
+      runPluginRepository(
+        inputs = inputs,
+        index = autoUploadIndex,
+        root = root,
+        out = context.nonBundledPluginsToBePublished,
+        replacements = replacements.filterKeys { directory -> autoUploadRows.any { it.directory == directory } },
+        context = context,
+      )
+    }
+    for (file in Files.newDirectoryStream(repositoryDir).use { it.toList() }) {
+      if (Files.isRegularFile(file)) {
+        context.notifyArtifactBuilt(file)
+      }
+    }
+  }
+}
+
+/** One line of the plugin index of the pools: `<main module>\t<plugin directory>\t<pool label>`. */
+internal class PluginIndexRow(@JvmField val module: String, @JvmField val directory: String, @JvmField val label: String)
+
+internal fun readPluginIndex(index: Path): List<PluginIndexRow> {
+  return Files.readAllLines(index).filter { it.isNotEmpty() }.map { line ->
+    val fields = line.split('\t')
+    check(fields.size == 3) { "The line '$line' of the plugin index $index has ${fields.size} fields, not 3" }
+    PluginIndexRow(module = fields[0], directory = fields[1], label = fields[2])
+  }
+}
+
+/**
+ * Scrambles each published plugin with [PluginLayout.pathsToScramble] and returns its unpacked directory by the plugin
+ * directory name. The result is empty when the build skips scrambling.
+ */
+private fun scramblePublishedPlugins(
+  context: BuildContext,
+  inputs: BazelDistInstallerInputs,
+  rows: List<PluginIndexRow>,
+  hostHome: StagedHome?,
+  platformLayout: PlatformLayout,
+): Map<String, Path> {
+  val scrambleTool = context.proprietaryBuildTools.scrambleTool
+  if (scrambleTool == null || context.isStepSkipped(BuildOptions.SCRAMBLING_STEP)) {
+    return emptyMap()
+  }
+
+  val productLayout = context.productProperties.productLayout
+  val layouts = getPluginLayoutsByJpsModuleNames(modules = rows.map { it.module }, productLayout = productLayout, toPublish = true).associateBy { it.mainModule }
+  val rowsToScramble = rows.filter { layouts.get(it.module)?.pathsToScramble?.isNotEmpty() == true }
+  if (rowsToScramble.isEmpty()) {
+    return emptyMap()
+  }
+  checkNotNull(hostHome) { "A published plugin is scrambled with the home of this host, and the build stages no such home" }
+
+  val unscrambledDir = context.paths.tempDir.resolve("plugin-repository-unscrambled")
+  val treeDir = context.paths.tempDir.resolve("published-plugin-dirs")
+  NioFiles.deleteRecursively(unscrambledDir)
+  NioFiles.deleteRecursively(treeDir)
+  runPluginRepository(inputs = inputs, index = checkNotNull(inputs.pluginIndex), root = checkNotNull(inputs.pluginRoot), out = unscrambledDir, replacements = emptyMap(), context = context)
+
+  val bundledLayouts = getPluginLayoutsByJpsModuleNames(modules = context.getBundledPluginModules(), productLayout = productLayout).associateBy { it.mainModule }
+  val unpacked = HashMap<String, Path>()
+  fun unpackedPlugin(row: PluginIndexRow): Path = unpacked.computeIfAbsent(row.directory) { directory ->
+    unpackZip(unscrambledDir.resolve("$directory.zip"), treeDir)
+    treeDir.resolve(directory).also { check(Files.isDirectory(it)) { "The zip $directory.zip holds no directory $directory" } }
+  }
+
+  val result = LinkedHashMap<String, Path>()
+  for (row in rowsToScramble) {
+    val layout = layouts.getValue(row.module)
+    val classpathPlugins = layout.scrambleClasspathPlugins.map { entry ->
+      val bundled = bundledLayouts.get(entry.pluginMainModuleName)
+      if (bundled != null) {
+        StagedPlugin(layout = bundled, dir = hostHome.home.resolve(PLUGINS_DIRECTORY).resolve(bundled.directoryName))
+      }
+      else {
+        val classpathRow = checkNotNull(rows.firstOrNull { it.module == entry.pluginMainModuleName }) {
+          "The plugin ${row.module} scrambles with the classpath plugin ${entry.pluginMainModuleName}, which is neither bundled nor published"
+        }
+        StagedPlugin(layout = layouts.getValue(classpathRow.module), dir = unpackedPlugin(classpathRow))
+      }
+    }
+    val pluginDir = unpackedPlugin(row)
+    scrambleTool.scrambleStagedPlugin(
+      request = StagedPluginScrambleRequest(
+        plugin = StagedPlugin(layout = layout, dir = pluginDir),
+        home = hostHome.home,
+        classpathPlugins = classpathPlugins,
+        platformLayout = platformLayout,
+      ),
+      context = context,
+    )
+    result.put(row.directory, pluginDir)
+  }
+  return result
+}
+
+/** Writes each file of [zip] into [targetDir], at the entry name. */
+private fun unpackZip(zip: Path, targetDir: Path) {
+  readZipFile(zip) { name, dataSupplier ->
+    if (!name.endsWith('/')) {
+      val file = targetDir.resolve(name).normalize()
+      check(file.startsWith(targetDir)) { "The entry $name of $zip leaves $targetDir" }
+      Files.createDirectories(file.parent)
+      FileChannel.open(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { channel ->
+        val data = dataSupplier()
+        while (data.hasRemaining()) {
+          channel.write(data)
+        }
+      }
+    }
+    ZipEntryProcessorResult.CONTINUE
+  }
+}
+
+private fun runPluginRepository(
+  inputs: BazelDistInstallerInputs,
+  index: Path,
+  root: Path,
+  out: Path,
+  replacements: Map<String, Path>,
+  context: BuildContext,
+) {
+  runProcess(
+    args = listOf(
+      inputs.distTool.toString(),
+      "plugin-repository",
+      "--index=$index",
+      "--root=$root",
+      "--build-number=${context.buildNumber}",
+      "--out=$out",
+    ) + replacements.map { (directory, dir) -> "--replace=$directory=$dir" },
+    inheritOut = true,
+  )
+}
+
+/**
+ * Builds the artifacts of each home, see [OsSpecificDistributionBuilder.buildArtifactsFromHome]. A Windows home first gets
+ * the signatures of its natives outside `bin`.
+ */
+private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHome>): List<DistributionForOsTaskResult> {
+  return context.executeStep(spanBuilder("build OS-specific distributions from the staged homes"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {
+    val tasks = homes.mapNotNull { home ->
+      val builder = getOsDistributionBuilder(os = home.os, libcImpl = home.export.libc, context = context) ?: return@mapNotNull null
+      val stepId = "${home.os.osId} ${home.arch.name}"
+      if (context.options.buildStepsToSkip.contains(stepId)) {
+        Span.current().addEvent("skip step", Attributes.of(AttributeKey.stringKey("id"), stepId))
+        return@mapNotNull null
+      }
+
+      fork("$stepId build step") {
+        spanBuilder(stepId).use {
+          if (home.os == OsFamily.WINDOWS && context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.DISABLED) {
+            context.executeStep(spanBuilder("sign windows natives outside bin"), BuildOptions.WIN_SIGN_STEP) {
+              signWindowsBinariesOutsideBin(home.home, context)
+            }
+          }
+          builder.buildArtifactsFromHome(home.home, home.arch)
+          DistributionForOsTaskResult(builder = builder, arch = home.arch, libc = home.export.libc, outDir = home.dir)
+        }
+      }
+    }
+    join { tasks.map { it.get() } }
+  } ?: emptyList()
+}
+
+/**
+ * Links each library file of the plan that the software bill of materials reads to the same file of a staged home. The plan
+ * writes no jar, and the bill reads each library file at its path in the plan.
+ *
+ * A file of `distAll` comes from the home of this host, or from the first home when the build stages no such home. A file
+ * of an OS and architecture directory comes from the home of that directory.
+ */
+private fun linkPlannedLibraryFiles(contentReport: ContentReport, planContext: BuildContext, homes: List<StagedHome>, hostHome: StagedHome?) {
+  val distAllHome = hostHome ?: homes.firstOrNull() ?: return
+  val distAll = planContext.paths.distAllDir
+  for (entry in contentReport.bundled()) {
+    if (entry !is LibraryFileEntry || Files.exists(entry.path)) {
+      continue
+    }
+    val source = if (entry.path.startsWith(distAll)) {
+      distAllHome.home.resolve(distAll.relativize(entry.path).invariantSeparatorsPathString)
+    }
+    else {
+      homes.firstNotNullOfOrNull { home ->
+        val osDir = getOsAndArchSpecificDistDirectory(osFamily = home.os, arch = home.arch, libc = home.export.libc, context = planContext)
+        if (entry.path.startsWith(osDir)) home.home.resolve(osDir.relativize(entry.path).invariantSeparatorsPathString) else null
+      }
+    } ?: continue
+    if (!Files.isRegularFile(source)) {
+      continue
+    }
+    Files.createDirectories(entry.path.parent)
+    try {
+      Files.createLink(entry.path, source)
+    }
+    catch (_: FileSystemException) {
+      Files.copy(source, entry.path)
+    }
+    catch (_: UnsupportedOperationException) {
+      Files.copy(source, entry.path)
+    }
+  }
+}

@@ -123,14 +123,81 @@ private fun signAndRepackZipIfMacSignaturesAreMissing(zip: Path, context: BuildC
 
   signMacBinaries(filesToBeSigned.values.toList(), context, checkPermissions = false)
 
-  copyZipReplacing(origin = zip, entries = filesToBeSigned, context)
+  copyZipReplacing(origin = zip, entries = filesToBeSigned, lastModifiedTimeInSeconds = context.options.buildDateInSeconds)
 
   for (file in filesToBeSigned.values) {
     Files.deleteIfExists(file)
   }
 }
 
-private fun copyZipReplacing(origin: Path, entries: Map<String, Path>, context: BuildContext) {
+/**
+ * Signs the Windows binaries of the Windows IDE home [home] that the signing of its `bin` directory leaves out: each `.exe`
+ * and `.dll` file below `lib` and `plugins`, and each such entry of a jar below them.
+ *
+ * The signing replaces an existing signature. A home of a Bazel distribution export needs it, because the export holds
+ * the natives as the libraries ship them, and no presigned file replaces them.
+ */
+internal fun signWindowsBinariesOutsideBin(home: Path, context: BuildContext) {
+  val files = ArrayList<Path>()
+  val jars = ArrayList<Path>()
+  for (dirName in listOf("lib", "plugins")) {
+    val dir = home.resolve(dirName)
+    if (!Files.isDirectory(dir)) {
+      continue
+    }
+    Files.walkFileTree(dir, object : SimpleFileVisitor<Path>() {
+      override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+        val name = file.fileName.toString()
+        when {
+          !attrs.isRegularFile -> {}
+          isWindowsBinaryName(name) -> files.add(file)
+          name.endsWith(".jar") -> jars.add(file)
+        }
+        return FileVisitResult.CONTINUE
+      }
+    })
+  }
+
+  val entriesByJar = LinkedHashMap<Path, Map<String, Path>>()
+  for (jar in jars) {
+    val entries = LinkedHashMap<String, Path>()
+    readZipFile(jar) { name, dataSupplier ->
+      if (isWindowsBinaryName(name)) {
+        val fileName = name.substringAfterLast('/')
+        val entryFile = Files.createTempFile(context.paths.tempDir, fileName.substringBeforeLast('.').takeLast(64), ".${fileName.substringAfterLast('.')}")
+        FileChannel.open(entryFile, WRITE_OPEN_OPTION).use { writeToFileChannelFully(it, dataSupplier()) }
+        entries.put(name, entryFile)
+      }
+      ZipEntryProcessorResult.CONTINUE
+    }
+    if (entries.isNotEmpty()) {
+      entriesByJar.put(jar, entries)
+    }
+  }
+
+  val toSign = files + entriesByJar.values.flatMap { it.values }
+  Span.current().setAttribute(AttributeKey.stringArrayKey("files"), files.map { home.relativize(it).invariantSeparatorsPathString })
+  Span.current().setAttribute(AttributeKey.stringArrayKey("jars"), entriesByJar.keys.map { home.relativize(it).invariantSeparatorsPathString })
+  if (toSign.isEmpty()) {
+    return
+  }
+
+  context.signFiles(toSign, BuildOptions.WIN_SIGN_OPTIONS.putAll(mapOf("contentType" to "application/x-exe", "jsign_replace" to "true")))
+  for ((jar, entries) in entriesByJar) {
+    copyZipReplacing(origin = jar, entries = entries, lastModifiedTimeInSeconds = context.options.buildDateInSeconds)
+    for (file in entries.values) {
+      Files.deleteIfExists(file)
+    }
+  }
+}
+
+private fun isWindowsBinaryName(name: String): Boolean = name.endsWith(".exe") || name.endsWith(".dll")
+
+/**
+ * Rewrites the zip [origin] with the file of [entries] in place of each entry of the same name. The package index of the zip
+ * is written again. [lastModifiedTimeInSeconds], when given, becomes the modification time of the zip.
+ */
+internal fun copyZipReplacing(origin: Path, entries: Map<String, Path>, lastModifiedTimeInSeconds: Long?) {
   spanBuilder("replacing unsigned entries in zip")
     .setAttribute("zip", origin.toString())
     .setAttribute(AttributeKey.stringArrayKey("unsigned"), entries.keys.toList())
@@ -148,7 +215,9 @@ private fun copyZipReplacing(origin: Path, entries: Map<String, Path>, context: 
           ZipEntryProcessorResult.CONTINUE
         }
       }
-      Files.setLastModifiedTime(origin, FileTime.from(context.options.buildDateInSeconds, TimeUnit.SECONDS))
+      if (lastModifiedTimeInSeconds != null) {
+        Files.setLastModifiedTime(origin, FileTime.from(lastModifiedTimeInSeconds, TimeUnit.SECONDS))
+      }
     }
 }
 

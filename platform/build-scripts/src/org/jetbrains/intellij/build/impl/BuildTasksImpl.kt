@@ -420,7 +420,7 @@ private fun buildOsSpecificDistributions(context: BuildContext): List<Distributi
   } ?: emptyList()
 }
 
-private fun copyDependenciesFile(context: BuildContext): Path {
+internal fun copyDependenciesFile(context: BuildContext): Path {
   val outputFile = context.paths.artifactDir.resolve("dependencies.txt")
   Files.createDirectories(outputFile.parent)
   context.dependenciesProperties.copy(outputFile)
@@ -435,7 +435,7 @@ private fun checkProjectLibraries(names: Collection<String>, fieldName: String, 
   }
 }
 
-private fun buildSourcesArchive(contentReport: ContentReport, context: BuildContext) {
+internal fun buildSourcesArchive(contentReport: ContentReport, context: BuildContext) {
   val productProperties = context.productProperties
   val archiveName = "${productProperties.getBaseArtifactName(context.applicationInfo, context.buildNumber)}-sources.zip"
   val openSourceModules = getIncludedModules(contentReport.bundled()).filter { moduleName ->
@@ -462,18 +462,21 @@ internal fun createDistributionState(context: BuildContext): DistributionBuilder
 }
 
 /**
- * Starts the product in headless mode and reads the list of the built-in modules that it reports.
+ * Starts the product in headless mode with [productRunner] and reads the list of the built-in modules that it reports.
  *
- * The run needs a packed development distribution, so the call is expensive. The function blocks the calling
+ * The default runner needs a packed development distribution, so the call is expensive. The function blocks the calling
  * virtual thread until the IDE has exited. See [BuildOptions.PROVIDED_MODULES_LIST_STEP].
  */
-internal fun buildProvidedModuleList(context: BuildContext): BuiltinModulesFileData {
+internal fun buildProvidedModuleList(
+  context: BuildContext,
+  productRunner: () -> IntellijProductRunner = { context.createProductRunner() },
+): BuiltinModulesFileData {
   return spanBuilder("build provided module list").use {
     val providedModuleFile = context.paths.artifactDir.resolve("${context.applicationInfo.productCode}-builtinModules.json")
     Files.deleteIfExists(providedModuleFile)
     // start the product in headless mode using com.intellij.ide.plugins.BundledPluginsLister
     spanBuilder("run BundledPluginsLister").use {
-      context.createProductRunner().runProduct(
+      productRunner().runProduct(
         args = listOf("listBundledPlugins", providedModuleFile.toString()),
         additionalVmProperties = additionalProperties(),
         timeout = DEFAULT_TIMEOUT,
@@ -512,18 +515,7 @@ fun buildDistributions(context: BuildContext): ProjectedContentReport? = block("
   if (context.options.planOnlyPackaging) {
     checkPlanOnlyPackagingPreconditions(context)
   }
-  context.reportDistributionBuildNumber()
-
-  taskScope {
-    fork("check product properties") { checkProductProperties(context) }
-
-    fork("copy dependencies file") { copyDependenciesFile(context) }
-    join()
-  }
-
-  logFreeDiskSpace("before compilation", context)
-  context.compileProductionModules()
-  logFreeDiskSpace("after compilation", context)
+  prepareDistributionBuild(context)
 
   val distributionState = context.distributionState()
 
@@ -610,12 +602,52 @@ fun buildDistributions(context: BuildContext): ProjectedContentReport? = block("
 }
 
 /**
+ * The steps that every distribution build runs first: the build number report, the check of the product properties,
+ * `dependencies.txt` and the compilation of the production modules.
+ */
+internal fun prepareDistributionBuild(context: BuildContext) {
+  context.reportDistributionBuildNumber()
+
+  taskScope {
+    fork("check product properties") { checkProductProperties(context) }
+
+    fork("copy dependencies file") { copyDependenciesFile(context) }
+    join()
+  }
+
+  logFreeDiskSpace("before compilation", context)
+  context.compileProductionModules()
+  logFreeDiskSpace("after compilation", context)
+}
+
+/**
  * Fails when a step of the build reads a file that [BuildOptions.planOnlyPackaging] does not write.
  *
- * An OS-specific distribution and a plugin archive copy the packed jars. The searchable options and scrambling run the
- * packed product or read its jars. Bazel writes the plugins that it builds. Signing reads and writes the native files.
+ * The problems are those of [planOnlyPackagingProblems] and of [packedFileStepProblems].
  */
 internal fun checkPlanOnlyPackagingPreconditions(context: BuildContext) {
+  val problems = planOnlyPackagingProblems(context) + packedFileStepProblems(context)
+  check(problems.isEmpty()) {
+    "The option 'planOnlyPackaging' writes no jar, but the build reads packed files: ${problems.joinToString(separator = "; ")}"
+  }
+}
+
+/**
+ * The options that no plan of the distribution serves. Bazel writes the plugins that it builds, so the plan has no jars of
+ * such a plugin.
+ */
+internal fun planOnlyPackagingProblems(context: BuildContext): List<String> {
+  return if (context.options.buildPluginsByBazel) listOf("the option 'buildPluginsByBazel' is on") else emptyList()
+}
+
+/**
+ * The steps that read the packed jars of the build scripts.
+ *
+ * An OS-specific distribution and a plugin archive copy the packed jars. The searchable options and scrambling run the
+ * packed product or read its jars. Signing reads and writes the native files. The installer build from the Bazel
+ * distribution exports runs these steps on the staged homes, so its plan skips them.
+ */
+internal fun packedFileStepProblems(context: BuildContext): List<String> {
   val problems = ArrayList<String>()
   for (step in listOf(BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP, BuildOptions.ARCHIVE_PLUGINS, BuildOptions.SEARCHABLE_OPTIONS_INDEX_STEP)) {
     if (!context.isStepSkipped(step)) {
@@ -625,16 +657,11 @@ internal fun checkPlanOnlyPackagingPreconditions(context: BuildContext) {
   if (!context.isStepSkipped(BuildOptions.SCRAMBLING_STEP) && context.proprietaryBuildTools.scrambleTool != null) {
     problems.add("the step '${BuildOptions.SCRAMBLING_STEP}' is not skipped, and the build has a scramble tool")
   }
-  if (context.options.buildPluginsByBazel) {
-    problems.add("the option 'buildPluginsByBazel' is on")
-  }
   val signNativeFileMode = context.proprietaryBuildTools.signTool.signNativeFileMode
   if (signNativeFileMode != SignNativeFileMode.DISABLED) {
     problems.add("the sign tool signs native files in the mode $signNativeFileMode")
   }
-  check(problems.isEmpty()) {
-    "The option 'planOnlyPackaging' writes no jar, but the build reads packed files: ${problems.joinToString(separator = "; ")}"
-  }
+  return problems
 }
 
 @Suppress("DEPRECATION")
@@ -989,7 +1016,7 @@ private fun buildCrossPlatformOnlyPlugins(context: BuildContext): Pair<Path?, Li
   return targetDir to descriptorsOfBuiltPlugins
 }
 
-private fun checkClassFiles(root: Path, isDistAll: Boolean, context: BuildContext) {
+internal fun checkClassFiles(root: Path, isDistAll: Boolean, context: BuildContext) {
   // version checking patterns are only for dist all (all non-os and non-arch specific files)
   if (!isDistAll) {
     return
@@ -1245,7 +1272,7 @@ private fun crossPlatformZip(
   }
 }
 
-private fun lookForJunkFiles(context: BuildContext, paths: List<Path>) {
+internal fun lookForJunkFiles(context: BuildContext, paths: List<Path>) {
   val junk = CollectionFactory.createCaseInsensitiveStringSet(setOf("__MACOSX", ".DS_Store"))
   val result = Collections.synchronizedSet(mutableSetOf<Path>())
 
