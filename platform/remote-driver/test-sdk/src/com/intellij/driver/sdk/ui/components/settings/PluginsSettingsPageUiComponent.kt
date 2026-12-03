@@ -11,6 +11,7 @@ import com.intellij.driver.sdk.ui.Finder
 import com.intellij.driver.sdk.ui.accessibleName
 import com.intellij.driver.sdk.ui.components.ComponentData
 import com.intellij.driver.sdk.ui.components.UIComponentsList
+import com.intellij.driver.sdk.ui.components.UIComponentsList.Companion.waitAny
 import com.intellij.driver.sdk.ui.components.UiComponent
 import com.intellij.driver.sdk.ui.components.UiComponent.Companion.waitFound
 import com.intellij.driver.sdk.ui.components.common.IdeaFrameUI
@@ -32,6 +33,7 @@ import com.intellij.driver.sdk.ui.components.elements.dialog
 import com.intellij.driver.sdk.ui.components.elements.fileChooser
 import com.intellij.driver.sdk.ui.components.elements.list
 import com.intellij.driver.sdk.ui.components.elements.popup
+import com.intellij.driver.sdk.ui.components.elements.scrollBars
 import com.intellij.driver.sdk.ui.components.elements.table
 import com.intellij.driver.sdk.ui.components.elements.textComponent
 import com.intellij.driver.sdk.ui.components.elements.textField
@@ -52,6 +54,8 @@ import javax.swing.JFrame
 import javax.swing.JLabel
 import javax.swing.JList
 import javax.swing.JPanel
+import javax.swing.JScrollBar
+import javax.swing.JScrollPane
 import javax.swing.JToggleButton
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -136,6 +140,7 @@ abstract class LoadablePluginsUiComponent(data: ComponentData) : SettingsDialogU
     and(byType(JLabel::class.java), contains(byAccessibleName("Loading ")))
   }
 
+
   fun waitLoaded(timeout: Duration = 40.seconds) {
     waitFor("Expected NO progress indicators on Plugins page", timeout) {
       progressIcons.list().isEmpty() && sectionLoadingLabels.list().isEmpty()
@@ -157,8 +162,9 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
   val marketplaceTab: UiComponent = x("Marketplace tab") { and(byType(JLabel::class.java), byAccessibleName("Marketplace")) }
   val gearButton: UiComponent = x("Gear button") { byAccessibleName("Manage Repositories, Configure Proxy or Install Plugin from Disk") }
   val searchOptionsButton: UiComponent = x("Search filters") { byAccessibleName("Search Options") }
-  val updateAllButton: UiComponent = x("Update All link") { byAccessibleName("Update all") }
+  val updateAllButton: UiComponent = x("Update All link") { byAccessibleName("Update All") }
   val pluginsList: UIComponentsList<ListPluginComponent> get() = xx("//*[@javaclass='com.intellij.ide.plugins.newui.ListPluginComponent']", ListPluginComponent::class.java)
+  val checkUpdatesProgress: UiComponent = x("Check for updates progress") { byAccessibleName("Checking for updates…") }
 
   /**
    * Waits until the loading indicators disappear when the page is found.
@@ -166,6 +172,12 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
    */
   override fun waitReady(timeout: Duration) {
     waitLoaded()
+  }
+
+  fun waitUpdatesLoaded(timeout: Duration = 60.seconds) {
+    waitFor("Expected NO update checking indicator on Plugins page", timeout) {
+      checkUpdatesProgress.notPresent()
+    }
   }
 
   //todo change to open gear method in rd tests
@@ -436,6 +448,19 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
   }
 
   /**
+   * Scrolls the list of plugin sections to the top.
+   * The list has a vertical scroll bar only when its content does not fit, so the function does nothing otherwise.
+   */
+  fun scrollPluginsListToTop() {
+    step("Scroll the plugins list to the top") {
+      x { componentWithChild(byType(JScrollPane::class.java), byAccessibleName(PluginsSections.INSTALLED.title)) }
+        .scrollBars()
+        .filter { it.getOrientation() == JScrollBar.VERTICAL }
+        .forEach { it.scrollToMinimum() }
+    }
+  }
+
+  /**
    * Waits until the section header has no "Loading <section title>" label. Other sections can still load.
    */
   fun waitSectionLoaded(section: PluginsSections, timeout: Duration = 40.seconds) {
@@ -475,7 +500,11 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
     pluginName: String,
     timeout: Duration? = null,
     action: ListPluginComponent.() -> Unit = {},
-  ): ListPluginComponent = getPluginFromSection(PluginsSections.INSTALLED, pluginName, timeout, action)
+  ): ListPluginComponent {
+    scrollPluginsListToTop()
+    return getPluginFromSection(PluginsSections.INSTALLED, pluginName, timeout, action)
+  }
+
 
   fun getBundledPluginFromSection(
     pluginName: String,
@@ -494,13 +523,6 @@ class PluginsSettingsPageUiComponent(data: ComponentData) : LoadablePluginsUiCom
     timeout: Duration? = null,
     action: ListPluginComponent.() -> Unit = {},
   ): ListPluginComponent = getPluginFromSection(PluginsSections.MARKETPLACE, pluginName, timeout, action)
-
-  //I hope we'll remove this section in the future
-  fun getInstallingPluginFromSection(
-    pluginName: String,
-    timeout: Duration? = null,
-    action: ListPluginComponent.() -> Unit = {},
-  ): ListPluginComponent = getPluginFromSection(PluginsSections.INSTALLING, pluginName, timeout, action)
 
   fun getAllPluginsFromSection(sectionName: PluginsSections): List<ListPluginComponent> =
     xx(
@@ -747,8 +769,8 @@ class PluginDetailsPage(data: ComponentData) : LoadablePluginsUiComponent(data) 
     x("Uninstall dropdown") { byType($$"com.intellij.ui.components.BasicOptionButtonUI$ArrowButton") }
   val restartIdeButton: UiComponent = x("Restart button") { byAccessibleName("Restart IDE") }
 
-  val tabbedPane: JBTabbedPaneUiComponent
-    get() = this@PluginDetailsPage.tabbedPane()
+  //val tabbedPane: JBTabbedPaneUiComponent
+  //  get() = this@PluginDetailsPage.tabbedPane()
   val detailsTabs: PluginDetailsTabs = PluginDetailsTabs(this)
   val overviewTab: UiComponent = detailsTabs.tab("Overview")
   val whatsNewTab: UiComponent = detailsTabs.tab("What's New")
@@ -790,10 +812,20 @@ class PluginDetailsPage(data: ComponentData) : LoadablePluginsUiComponent(data) 
       detailsPage.xx { byType("com.intellij.ui.tabs.impl.JBTabsImpl") }
     private val swingTabs: JBTabbedPaneUiComponent by lazy { detailsPage.tabbedPane() }
 
+    private fun waitForTabs() {
+      detailsPage.waitAny {
+        or(byType("com.intellij.ui.tabs.impl.JBTabsImpl"), byType("javax.swing.JTabbedPane"))
+      }
+    }
+
     val selectedTabName: String?
-      get() = intellijTabs.list().singleOrNull()?.accessibleName ?: swingTabs.selectedTabName
+      get() {
+        waitForTabs()
+        return intellijTabs.list().singleOrNull()?.accessibleName ?: swingTabs.selectedTabName
+      }
 
     fun tab(name: String): UiComponent {
+      waitForTabs()
       return intellijTabs.list().singleOrNull()?.x {
         and(byType("com.intellij.ui.tabs.impl.TabLabel"), byAccessibleName(name))
       } ?: swingTabs.tab(name)
@@ -967,7 +999,7 @@ fun Finder.customRepositoriesDialog(action: CustomPluginsRepositoryListDialog.()
 //this popup is a separate component, not a part of settings window
 fun Finder.gearSettingsPopup(action: GearSettingsPopup.() -> Unit = {}): GearSettingsPopup =
   x(GearSettingsPopup::class.java, readableName = "Plugins gear settings popup") {
-    componentWithChild(byClass("HeavyWeightWindow"), byType(JList::class.java))
+    componentWithChild(byType(javax.swing.JWindow::class.java), byType(com.intellij.ui.components.JBList::class.java))
   }.apply(action)
 
 
