@@ -764,6 +764,48 @@ internal class IjPluginPackagerTest {
   }
 
   @Test
+  fun addsSuffixToLibraryJarWithNameOfPluginDescriptorJar(@TempDir tempDirectory: Path) {
+    val inputDirectory = tempDirectory.resolve("input")
+    createDescriptorJar(inputDirectory)
+    directoryContent {
+      dir("library") {
+        zip("descriptor-1.0.jar") {
+          file("Library.class", "library")
+        }
+      }
+    }.generate(inputDirectory)
+
+    val outputDirectory = tempDirectory.resolve("output")
+    IjPluginPackager.packPlugin(
+      args = listOf(
+        "output",
+        "--descriptor_module",
+        "descriptor:input/descriptor.jar,input/library/descriptor-1.0.jar",
+      ),
+      baseDir = tempDirectory,
+    )
+
+    outputDirectory.assertMatches(directoryContent {
+      dir("lib") {
+        zip("descriptor.jar") {
+          file("__index__")
+          dir("META-INF") {
+            file("plugin.xml", """
+              <idea-plugin>
+                <id>my.plugin</id>
+              </idea-plugin>
+            """.trimIndent())
+          }
+        }
+        zip("descriptor-lib.jar") {
+          file("__index__")
+          file("Library.class", "library")
+        }
+      }
+    })
+  }
+
+  @Test
   fun doesNotGeneratePackedModulesIfOptionIsNotSpecified(@TempDir tempDirectory: Path) {
     val inputDirectory = tempDirectory.resolve("input")
     directoryContent {

@@ -258,7 +258,9 @@ object IjPluginPackager {
     val existingJarNames = HashMap<String, String>()
     existingJarNames[pluginDescriptorJarName] = "plugin descriptor module JAR"
     jars.forEach {  jar ->
-      val targetJarName = removeVersionFromJar(jar.name)
+      val targetJarName = removeVersionFromJar(jar.name).let {
+        if (it == pluginDescriptorJarName) "${it.removeSuffix(".jar")}$LIBRARY_JAR_NAME_SUFFIX.jar" else it
+      }
       val old = existingJarNames.put(targetJarName, jar.pathString)
       val targetJar = libDirectory.resolve(targetJarName)
       if (old != null) {
@@ -534,6 +536,11 @@ internal object IjPluginPackagerExecutor : WorkRequestExecutor {
     return 0
   }
 }
+
+/**
+ * The suffix that the packager adds to the name of a library JAR when the name is the same as the name of the plugin descriptor JAR.
+ */
+private const val LIBRARY_JAR_NAME_SUFFIX = "-lib"
 
 private fun generateNameForPluginDescriptorJar(moduleName: String): String = moduleName.removePrefix("intellij.").replace('.', '-') + ".jar"
 
