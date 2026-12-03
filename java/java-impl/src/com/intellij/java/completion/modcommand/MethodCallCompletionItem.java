@@ -47,14 +47,16 @@ import com.intellij.psi.util.PsiFormatUtilBase;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.ThreeState;
 import com.siyeh.ig.psiutils.JavaDeprecationUtils;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Set;
 
+@ApiStatus.Internal
 @NotNullByDefault
-final class MethodCallCompletionItem extends PsiUpdateCompletionItem<PsiMethod> {
+public final class MethodCallCompletionItem extends PsiUpdateCompletionItem<PsiMethod> {
   private final @Nullable PsiClass myContainingClass;
   private final PsiMethod myMethod;
   private final @Nullable MemberLookupHelper myHelper;
@@ -66,7 +68,7 @@ final class MethodCallCompletionItem extends PsiUpdateCompletionItem<PsiMethod> 
   private final @NlsSafe String myPresentableTypeArgs;
   private final @Nullable String myAdditionalLookup;
 
-  MethodCallCompletionItem(PsiMethod method) {
+  public MethodCallCompletionItem(PsiMethod method) {
     this(method, null, null);
   }
 
@@ -124,7 +126,7 @@ final class MethodCallCompletionItem extends PsiUpdateCompletionItem<PsiMethod> 
                                         myForcedQualifier, myNeedExplicitTypeParameters, myPresentableTypeArgs);
   }
 
-  MethodCallCompletionItem withExpectedType(PsiElement place, PsiType expectedType) {
+  public MethodCallCompletionItem withExpectedType(PsiElement place, PsiType expectedType) {
     PsiSubstitutor qualifierSubstitutor, inferenceSubstitutor;
     boolean needExplicitTypeParameters;
     if (myMethod.isConstructor()) {

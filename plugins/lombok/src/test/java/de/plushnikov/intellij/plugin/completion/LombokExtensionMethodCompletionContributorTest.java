@@ -190,7 +190,6 @@ public class LombokExtensionMethodCompletionContributorTest {
       return new Suggestion(
         lookupElement.getLookupString(),
         presentation.getItemText(),
-        presentation.getTailText(),
         presentation.getTypeText()
       );
     });
@@ -203,10 +202,10 @@ public class LombokExtensionMethodCompletionContributorTest {
       .collect(Collectors.toSet());
   }
 
-  private static Suggestion suggestion(String lookupString, String tailText, String typeText) {
-    return new Suggestion(lookupString, lookupString, tailText, typeText);
+  private static Suggestion suggestion(String lookupString, String parametersText, String typeText) {
+    return new Suggestion(lookupString, lookupString + parametersText, typeText);
   }
 
-  private record Suggestion(String lookupString, String itemText, String tailText, String typeText) {
+  private record Suggestion(String lookupString, String itemText, String typeText) {
   }
 }
