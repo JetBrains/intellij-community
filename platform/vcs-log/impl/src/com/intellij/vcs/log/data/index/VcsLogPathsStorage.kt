@@ -11,7 +11,8 @@ import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
 import java.util.function.ObjIntConsumer
 
-internal interface VcsLogPathsStorage {
+@ApiStatus.Internal
+interface VcsLogPathsStorage {
   @Throws(IOException::class, StorageException::class)
   fun iterateChangesInCommits(root: VirtualFile, path: FilePath, consumer: ObjIntConsumer<List<ChangeKind>>)
 

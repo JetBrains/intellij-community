@@ -21,16 +21,6 @@ import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import javax.swing.Icon
 
-fun testStripeButton(id: String, manager: ToolWindowManagerImpl, shouldBeVisible: Boolean) {
-  val button = manager.getEntry(id)?.stripeButton
-  if (!shouldBeVisible && button == null) {
-    return
-  }
-
-  assertThat(button).isNotNull()
-  assertThat(button!!.getComponent().isVisible).isEqualTo(shouldBeVisible)
-}
-
 private fun init(
   project: Project,
   isNewUi: Boolean,

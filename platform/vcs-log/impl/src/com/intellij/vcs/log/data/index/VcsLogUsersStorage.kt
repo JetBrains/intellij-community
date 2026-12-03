@@ -5,9 +5,11 @@ import com.intellij.util.indexing.StorageException
 import com.intellij.vcs.log.VcsLogCommitStorageIndex
 import com.intellij.vcs.log.VcsUser
 import it.unimi.dsi.fastutil.ints.IntSet
+import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
 
-internal interface VcsLogUsersStorage {
+@ApiStatus.Internal
+interface VcsLogUsersStorage {
   fun getCommitterForCommit(commitId: VcsLogCommitStorageIndex): VcsUser?
 
   fun getAuthorForCommit(commitId: VcsLogCommitStorageIndex): VcsUser?

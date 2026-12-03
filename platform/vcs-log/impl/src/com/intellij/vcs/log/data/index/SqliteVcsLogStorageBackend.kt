@@ -163,11 +163,12 @@ private class ProjectLevelConnectionManager private constructor(@JvmField val st
   override fun dispose() = connection.interruptAndClose()
 }
 
-internal class SqliteVcsLogStorageBackend(project: Project,
-                                          logId: String,
-                                          private val logProviders: Map<VirtualFile, VcsLogProvider>,
-                                          private val errorHandler: VcsLogErrorHandler,
-                                          private val disposable: Disposable) : VcsLogStorageBackend, VcsLogStorage {
+@Internal
+class SqliteVcsLogStorageBackend(project: Project,
+                                 logId: String,
+                                 private val logProviders: Map<VirtualFile, VcsLogProvider>,
+                                 private val errorHandler: VcsLogErrorHandler,
+                                 private val disposable: Disposable) : VcsLogStorageBackend, VcsLogStorage {
   @Volatile
   private var connectionManager = ProjectLevelConnectionManager(project, logId).also {
     Disposer.register(disposable, it)

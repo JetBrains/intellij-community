@@ -83,7 +83,7 @@ public class MarkupModelTest {
       assertIteratorEmpty(markupModel.overlappingErrorStripeIterator(0, 1));
 
       assertIteratorEmpty(markupModel.overlappingGutterIterator(0, 1));
-      highlighter.setGutterIconRenderer(MarkupModelStressTest.DUMMY_GUTTER_ICON_RENDERER);
+      highlighter.setGutterIconRenderer(DummyGutterIconRenderer.INSTANCE);
       assertIteratorContainsOnly(markupModel.overlappingGutterIterator(0, 1), highlighter);
       highlighter.setGutterIconRenderer(null);
       assertIteratorEmpty(markupModel.overlappingGutterIterator(0, 1));
@@ -293,7 +293,7 @@ public class MarkupModelTest {
     highlighter.setEditorFilter(_ -> true); assertEventsFired(expected, events, "(1,2): AC");
     highlighter.setErrorStripeMarkColor(new Color(1)); assertEventsFired(expected, events, "(1,2): AC");
     highlighter.setErrorStripeTooltip(this); assertEventsFired(expected, events, "(1,2): AC");
-    highlighter.setGutterIconRenderer(MarkupModelStressTest.DUMMY_GUTTER_ICON_RENDERER); assertEventsFired(expected, events, "(1,2): AC");
+    highlighter.setGutterIconRenderer(DummyGutterIconRenderer.INSTANCE); assertEventsFired(expected, events, "(1,2): AC");
     highlighter.setLineMarkerRenderer((editor, g, r) -> {}); assertEventsFired(expected, events, "(1,2): AC");
     highlighter.setLineSeparatorColor(new Color(1)); assertEventsFired(expected, events, "(1,2): AC");
     highlighter.setLineSeparatorPlacement(SeparatorPlacement.BOTTOM); assertEventsFired(expected, events, "(1,2): AC");

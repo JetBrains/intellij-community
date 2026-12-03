@@ -7,11 +7,13 @@ import com.intellij.vcs.log.VcsLogTextFilter
 import com.intellij.vcs.log.impl.VcsLogIndexer
 import com.intellij.vcs.log.util.StorageId
 import it.unimi.dsi.fastutil.ints.IntSet
+import org.jetbrains.annotations.ApiStatus
 import java.io.IOException
 import java.util.function.IntConsumer
 import java.util.function.IntFunction
 
-internal interface VcsLogStorageBackend : VcsLogUsersStorage, VcsLogPathsStorage {
+@ApiStatus.Internal
+interface VcsLogStorageBackend : VcsLogUsersStorage, VcsLogPathsStorage {
   val storageId: StorageId
   var isFresh: Boolean
   val isEmpty: Boolean
@@ -67,7 +69,8 @@ internal interface VcsLogStorageBackend : VcsLogUsersStorage, VcsLogPathsStorage
   fun markCorrupted()
 }
 
-internal interface VcsLogWriter {
+@ApiStatus.Internal
+interface VcsLogWriter {
   @Throws(IOException::class)
   fun putCommit(commitId: VcsLogCommitStorageIndex, details: VcsLogIndexer.CompressedDetails)
   fun flush()

@@ -331,7 +331,7 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
 
   fun isToolWindowRegistered(id: String): Boolean = idToEntry.containsKey(id)
 
-  internal fun getEntry(id: String): ToolWindowEntry? = idToEntry.get(id)
+  fun getEntry(id: String): ToolWindowEntry? = idToEntry.get(id)
 
   internal fun assertIsEdt() {
     if (isEdtRequired) {

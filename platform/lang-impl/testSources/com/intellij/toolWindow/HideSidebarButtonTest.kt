@@ -8,10 +8,12 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.wm.ToolWindowEP
 import com.intellij.openapi.wm.ToolWindowId
+import com.intellij.openapi.wm.impl.ToolWindowManagerImpl
 import com.intellij.usageView.impl.UsageViewContentManagerImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
 
 @IJIgnore(issue = "AT-3959")
 class HideSidebarButtonTest : ToolWindowManagerTestCase() {
@@ -49,4 +51,14 @@ class HideSidebarButtonTest : ToolWindowManagerTestCase() {
       }
     }
   }
+}
+
+private fun testStripeButton(id: String, manager: ToolWindowManagerImpl, shouldBeVisible: Boolean) {
+  val button = manager.getEntry(id)?.stripeButton
+  if (!shouldBeVisible && button == null) {
+    return
+  }
+
+  assertThat(button).isNotNull()
+  assertThat(button!!.getComponent().isVisible).isEqualTo(shouldBeVisible)
 }

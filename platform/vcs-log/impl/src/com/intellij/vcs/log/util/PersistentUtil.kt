@@ -11,6 +11,7 @@ import com.intellij.util.indexing.impl.MapIndexStorage
 import com.intellij.util.io.IOUtil
 import com.intellij.vcs.log.VcsLogProvider
 import com.intellij.vcs.log.util.PersistentUtil.getPersistenceLogCacheDir
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 import java.io.IOException
 import java.nio.file.Files
@@ -48,7 +49,8 @@ object PersistentUtil {
   }
 }
 
-internal sealed class StorageId(@NonNls protected val projectName: String, @NonNls protected val logId: String) {
+@ApiStatus.Internal
+sealed class StorageId(@NonNls protected val projectName: String, @NonNls protected val logId: String) {
   val baseDir: Path by lazy { getPersistenceLogCacheDir(projectName, logId) }
   abstract val storagePath: Path
 

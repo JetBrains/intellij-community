@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui.drag
 
+import org.jetbrains.annotations.ApiStatus
 import java.awt.Component
 import java.awt.Dimension
 
@@ -14,7 +15,8 @@ import java.awt.Dimension
  * and the image being dragged, to avoid coupling this logic with
  * implementations based strictly on actual components.
  */
-internal interface DragButton {
+@ApiStatus.Internal
+interface DragButton {
   val size: Dimension
   val preferredSize: Dimension
   fun setBounds(x: Int, y: Int, width: Int, height: Int)

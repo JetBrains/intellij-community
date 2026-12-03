@@ -11,10 +11,12 @@ import com.intellij.openapi.wm.impl.ToolWindowExternalDecorator
 import com.intellij.openapi.wm.impl.ToolWindowImpl
 import com.intellij.ui.drag.DragButton
 import com.intellij.ui.drag.asDragButton
+import org.jetbrains.annotations.ApiStatus
 import javax.swing.Icon
 import javax.swing.JComponent
 
-internal interface StripeButtonManager {
+@ApiStatus.Internal
+interface StripeButtonManager {
   val id: String
   val toolWindow: ToolWindowImpl
   val windowDescriptor: WindowInfo
@@ -32,9 +34,10 @@ internal interface StripeButtonManager {
   fun asDragButton(): DragButton = getComponent().asDragButton()
 }
 
-internal class ToolWindowEntry(stripeButton: StripeButtonManager?,
-                               @JvmField val toolWindow: ToolWindowImpl,
-                               @JvmField val disposable: Disposable) {
+@ApiStatus.Internal
+class ToolWindowEntry(stripeButton: StripeButtonManager?,
+                      @JvmField val toolWindow: ToolWindowImpl,
+                      @JvmField val disposable: Disposable) {
   var stripeButton: StripeButtonManager? = stripeButton
     set(value) {
       if (value == null) {
@@ -52,7 +55,7 @@ internal class ToolWindowEntry(stripeButton: StripeButtonManager?,
   @JvmField
   var windowedDecorator: FrameWrapper? = null
 
-  val externalDecorator: ToolWindowExternalDecorator?
+  internal val externalDecorator: ToolWindowExternalDecorator?
     get() = toolWindow.decorator?.getExternalDecorator(toolWindow.type)
 
   @JvmField
