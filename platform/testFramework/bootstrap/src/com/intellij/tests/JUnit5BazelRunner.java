@@ -292,8 +292,10 @@ public final class JUnit5BazelRunner {
 
     String bazelTestJar = System.getenv(jbEnvTestJar);
     if (bazelTestJar != null) {
+      // the jar may be named with `/`, and a path on Windows has `\`
+      String jarSuffix = bazelTestJar.replace('\\', '/');
       return paths.stream()
-        .filter(p -> p.toString().endsWith(bazelTestJar))
+        .filter(p -> p.toString().replace('\\', '/').endsWith(jarSuffix))
         .collect(Collectors.toSet());
     }
 
