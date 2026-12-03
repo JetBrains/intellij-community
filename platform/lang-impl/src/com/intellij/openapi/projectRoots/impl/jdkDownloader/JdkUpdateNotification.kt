@@ -296,9 +296,9 @@ class JdkUpdateNotification(
   }
 
   private suspend fun fail() {
+    lock.withLock { myIsUpdateRunning = false }
     withContext(Dispatchers.EDT) {
       showUpdateErrorNotification(newItem)
     }
-    lock.withLock { myIsUpdateRunning = false }
   }
 }
