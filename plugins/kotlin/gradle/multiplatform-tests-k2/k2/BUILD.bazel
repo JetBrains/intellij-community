@@ -22,6 +22,8 @@ jvm_library(
         "//platform/execution.serviceView/plugin",
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//json/plugin",
+        "//plugins/groovy-live-templates",
     ],
     deps = [
         # do not sort,
