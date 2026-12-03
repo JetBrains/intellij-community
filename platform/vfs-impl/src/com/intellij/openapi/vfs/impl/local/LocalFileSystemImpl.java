@@ -166,6 +166,7 @@ public class LocalFileSystemImpl
       // - lets a pending write action preempt the (potentially deep) recursive dirty-marking
       //   (VirtualDirectoryImpl.markDirtyRecursivelyInternal) without blocking the EDT;
       // - also it waits for the write action to finish before retrying;
+      //FIXME RC: this should not be needed anymore, after IJPL-248652 fix -> remove
       ReadAction.nonBlocking(() -> {
           //MAYBE RC: NBRA is restarted as a whole, without keeping track of its progress -- so if dirtyPaths is
           //          large, we could spent quite a lot of time on repeating same work -- up to starvation in worst

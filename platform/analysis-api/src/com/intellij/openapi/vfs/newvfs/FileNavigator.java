@@ -115,6 +115,7 @@ public interface FileNavigator<F extends VirtualFile> {
 
     //IJPL-218716: there is no solution about how FileDeletedException could happen (seems like a race, or
     // corruption, i.e. a bug in code, but details are not clear) -- lets just retry the resolution 3 times:
+    //FIXME RC: this should not be needed anymore, after IJPL-248652 fix -> remove
     return retryUpToN(
       () -> followPath(navigator, rootToStartFrom, pathElements),
       /*maxAttempts: */ 3,

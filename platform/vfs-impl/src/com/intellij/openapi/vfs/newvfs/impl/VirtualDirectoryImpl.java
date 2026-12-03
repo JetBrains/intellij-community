@@ -48,6 +48,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -1145,6 +1146,35 @@ public class VirtualDirectoryImpl extends VirtualFileSystemEntry {
     synchronized (directoryData) {
       directoryData.clearAdoptedNames();
       directoryData.children = VfsData.ChildrenIds.INVALIDATED;
+    }
+  }
+
+  /// A support for subtree removals: clears the `children` lists of this directory and of all its cached descendant directories.
+  /// Does not invalidate the descendant `VirtualFile` themselves.
+  /// Removed descendants are appended to `collector`, parents before children.
+  @ApiStatus.Internal
+  public void detachCachedSubtree(@NotNull List<? super VirtualFileSystemEntry> collector) {
+    VfsData vfsData = getVfsData();
+    VfsData.ChildrenIds detached;
+    synchronized (directoryData) {
+      detached = directoryData.children;
+      // INVALIDATED is terminal: a concurrent reader can't fill the list again
+      directoryData.children = VfsData.ChildrenIds.INVALIDATED;
+    }
+    List<VirtualDirectoryImpl> nestedDirectories = new ArrayList<>();
+    for (int i = 0; i < detached.size(); i++) {
+      // Only the files that are already in memory: a file that is not cached has nothing to detach or invalidate
+      VirtualFileSystemEntry child = vfsData.cachedFileById(detached.id(i), this);
+      if (child != null) {
+        collector.add(child);
+        if (child instanceof VirtualDirectoryImpl childDir) {
+          nestedDirectories.add(childDir);
+        }
+      }
+    }
+    // Recurse outside the lock, to avoid nested locks of directoryData
+    for (VirtualDirectoryImpl childDir : nestedDirectories) {
+      childDir.detachCachedSubtree(collector);
     }
   }
 

@@ -1927,10 +1927,7 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
       detachChildrenBeforeDeletion(parent, parentId, deleted, childrenIdsDeleted, childrenNamesDeleted);
       for (VFileDeleteEvent event : deleteEvents) {
         VirtualFile child = event.getFile();
-        int childId = fileId(child);
-
-        vfsPeer.deleteRecordRecursively(childId);
-        invalidateSubtree((VirtualFileSystemEntry)child, "Bulk file deletions", event);
+        deleteSubtree((VirtualFileSystemEntry)child, "Bulk file deletions", event);
       }
     }
   }
@@ -2909,23 +2906,36 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
                                    List.of(file.getNameSequence()));
     }
 
-    vfsPeer.deleteRecordRecursively(fileIdToDelete);
-    invalidateSubtree((VirtualFileSystemEntry)file, "File deleted", event);
+    deleteSubtree((VirtualFileSystemEntry)file, "File deleted", event);
 
     incStructuralModificationCount();
   }
 
   /**
-   * Invalidates the root and all its descendants, recursively: deepest nodes are invalidated first, the root is the last.
-   * Invalidation is done only in in-memory VFS structures ({@link VfsData}) -- persistent VFS structures (FSRecords) are not touched.
+   * Deletes the root and all its descendants, keeping the invariant "a .children list points only to valid (not-yet-removed) children"
+   * on all levels of the subtree.
+   * (With this invariant, even a reader without RA never finds a deleted record via a .children list)
    */
-  private static void invalidateSubtree(@NotNull VirtualFileSystemEntry root, @NotNull Object source, @NotNull Object reason) {
-    if (root.isDirectory()) {
-      for (VirtualFile child : root.getCachedChildren()) {
-        invalidateSubtree((VirtualFileSystemEntry)child, source, reason);
-      }
+  private void deleteSubtree(@NotNull VirtualFileSystemEntry root, @NotNull Object source, @NotNull Object reason) {
+    //To keep the invariant, the deletion is done in 3 steps:
+    // 1) clear the in-memory .children lists of the root and of all cached descendant directories
+    // 2) mark the file records of the subtree as 'deleted'
+    // 3) invalidate the cached files: the deepest first, the root last
+    //Steps 1 and 3 touch only VfsData (in-memory) structures
+
+    List<VirtualFileSystemEntry> cachedSubtree = new ArrayList<>();
+    cachedSubtree.add(root);
+    if (root instanceof VirtualDirectoryImpl rootDir) {
+      rootDir.detachCachedSubtree(cachedSubtree);
     }
-    invalidateSingleNode(root, source, reason);
+
+    //persistence still has the hierarchy that we just detach in-memory
+    vfsPeer.deleteRecordRecursively(fileId(root));
+
+    // The list is parents-first: go backwards to invalidate the deepest nodes first
+    for (int i = cachedSubtree.size() - 1; i >= 0; i--) {
+      invalidateSingleNode(cachedSubtree.get(i), source, reason);
+    }
   }
 
   private static void invalidateSingleNode(@NotNull VirtualFileSystemEntry file, @NotNull Object source, @NotNull Object reason) {
