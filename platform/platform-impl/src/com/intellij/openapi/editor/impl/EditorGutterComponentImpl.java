@@ -969,7 +969,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
                                offset - getLineNumberAreaWidth() - 1 :
                                offset - myLineNumberLayouts.width(g, lineToDisplay);
 
-              g.drawString(lineToDisplay, textOffset, yShifted + myEditor.getAscent());
+              myLineNumberLayouts.draw(g, lineToDisplay, textOffset, yShifted + myEditor.getAscent());
             }
 
             // BETWEEN_LINES hover icons can coexist with an on-line icons
