@@ -38,6 +38,22 @@ def describe():
     return f"Debuggee[PID={process.pid if process is not None else 0}]"
 
 
+def console_command_line(cmdline):
+    """Returns the command line of the debuggee as the console shows it, with the adapter access token hidden.
+
+    JetBrains extension (PY-91726): the console shows the command line of the debuggee, as pydevd does.
+    """
+    shown = list(cmdline)
+    for i in range(len(shown) - 1):
+        if shown[i] == "--adapter-access-token":
+            shown[i + 1] = "***"
+    if sys.platform == "win32":
+        return subprocess.list2cmdline(shown)
+    import shlex
+
+    return " ".join(shlex.quote(arg) for arg in shown)
+
+
 def spawn(process_name, cmdline, env, redirect_output):
     log.info(
         "Spawning debuggee process:\n\n"
@@ -46,6 +62,14 @@ def spawn(process_name, cmdline, env, redirect_output):
         cmdline,
         env,
     )
+
+    # JetBrains extension (PY-91726): the "console" category is the output of the debugger, not of the debuggee.
+    try:
+        launcher.channel.send_event(
+            "output", {"category": "console", "output": console_command_line(cmdline) + "\n"}
+        )
+    except Exception:
+        log.swallow_exception("Failed to send the command line of the debuggee", level="info")
 
     close_fds = set()
     stdout_r = 0
