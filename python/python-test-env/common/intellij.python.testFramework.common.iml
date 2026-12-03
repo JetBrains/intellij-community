@@ -26,7 +26,7 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module" module-name="intellij.libraries.jetbrains.annotations" />
     <orderEntry type="module" module-name="intellij.python.test.env.core" exported="" />
-    <orderEntry type="module" module-name="intellij.python.test.env.conda" exported="" />
+    <orderEntry type="module" module-name="intellij.python.testFramework.conda" exported="" />
     <orderEntry type="library" name="kotlin-stdlib" level="project" />
     <orderEntry type="module" module-name="intellij.python.test.env.plain" exported="" />
     <orderEntry type="module" module-name="intellij.python.test.env.uv" exported="" />

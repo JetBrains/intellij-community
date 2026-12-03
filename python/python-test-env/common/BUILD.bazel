@@ -29,7 +29,7 @@ jvm_library(
     exports = [
         # do not sort,
         "//python/python-test-env/core:core_test_lib",
-        "//python/python-test-env/conda:conda_test_lib",
+        "//python/python-test-env/conda",
         "//python/python-test-env/plain:plain_test_lib",
         "//python/python-test-env/uv:uv_test_lib",
     ],
@@ -37,7 +37,7 @@ jvm_library(
         # do not sort,
         "//libraries/jetbrains/annotations",
         "//python/python-test-env/core:core_test_lib",
-        "//python/python-test-env/conda:conda_test_lib",
+        "//python/python-test-env/conda",
         "@lib//:kotlin-stdlib",
         "//python/python-test-env/plain:plain_test_lib",
         "//python/python-test-env/uv:uv_test_lib",

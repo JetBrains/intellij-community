@@ -24,13 +24,15 @@ import com.jetbrains.python.sdk.flavors.conda.PyCondaFlavorData
 import com.jetbrains.python.sdk.pySdkAdditionalData
 import com.jetbrains.python.sdk.runExecutableWithProgress
 import com.jetbrains.python.sdk.targetEnvConfiguration
+import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 import kotlin.io.path.Path
 import kotlin.io.path.pathString
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-internal object CondaExecutor {
+@ApiStatus.Internal
+object CondaExecutor {
   /**
    * Package specs for a new env. pip is requested explicitly: conda 27.9 stops adding it with Python
    * (`add_pip_as_python_dependency` defaults to false, conda/conda#16404), and the package manager needs it for PyPI packages.
@@ -87,7 +89,7 @@ internal object CondaExecutor {
     ) { PyResult.success(Unit) }
   }
 
-  suspend fun listEnvs(binaryToExec: BinaryToExec, execService: ExecService = ExecService()): PyResult<CondaEnvInfo> {
+  internal suspend fun listEnvs(binaryToExec: BinaryToExec, execService: ExecService = ExecService()): PyResult<CondaEnvInfo> {
     val args = listOf("env", "list", "--json")
     return runConda(
       binaryToExec, args, null,

@@ -2188,7 +2188,7 @@ python/python-syntax-core/frontend intellij.python.syntax.core.frontend
 python/python-syntax/lambdaTests intellij.python.syntax.lambdaTests
 python/python-syntax/lambdaTests/intellij.python.syntax.lambdaTests.plugin intellij.python.syntax.lambdaTests.plugin
 python/python-test-env/common intellij.python.testFramework.common
-python/python-test-env/conda intellij.python.test.env.conda
+python/python-test-env/conda intellij.python.testFramework.conda
 python/python-test-env/core intellij.python.test.env.core
 python/python-test-env/junit4 intellij.python.test.env.junit4
 python/python-test-env/junit5 intellij.python.test.env.junit5
