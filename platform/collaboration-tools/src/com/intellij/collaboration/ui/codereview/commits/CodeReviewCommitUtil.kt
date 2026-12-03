@@ -6,4 +6,5 @@ import com.intellij.vcs.log.VcsCommitMetadata
 /**
  * Gives the [CodeReviewCommit] of this commit for the commit list of a code review.
  */
-fun VcsCommitMetadata.toCodeReviewCommit(): CodeReviewCommit = CodeReviewCommit.create(id, subject, author, commitTime)
+fun VcsCommitMetadata.toCodeReviewCommit(): CodeReviewCommit =
+  CodeReviewCommit.create(id, subject, fullMessage, author, commitTime)

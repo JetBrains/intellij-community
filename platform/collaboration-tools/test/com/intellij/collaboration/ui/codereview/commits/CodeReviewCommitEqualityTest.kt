@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test
 class CodeReviewCommitEqualityTest {
   @Test
   fun `commits with the same hash are equal`() {
-    val first = CodeReviewCommit.create(HashImpl.build(FIRST_HASH), "First subject",
+    val first = CodeReviewCommit.create(HashImpl.build(FIRST_HASH), "First subject", fullMessage = "First subject\n\nFirst body",
                                         VcsUserUtil.createUser("First", "first@example.com"), commitTime = 1L)
-    val second = CodeReviewCommit.create(HashImpl.build(FIRST_HASH), "Second subject",
+    val second = CodeReviewCommit.create(HashImpl.build(FIRST_HASH), "Second subject", fullMessage = "Second subject",
                                          VcsUserUtil.createUser("Second", "second@example.com"), commitTime = 2L)
 
     assertEquals(first, second)
@@ -22,8 +22,8 @@ class CodeReviewCommitEqualityTest {
   @Test
   fun `commits with different hashes are not equal`() {
     val author = VcsUserUtil.createUser("Author", "author@example.com")
-    val first = CodeReviewCommit.create(HashImpl.build(FIRST_HASH), "Subject", author, commitTime = 1L)
-    val second = CodeReviewCommit.create(HashImpl.build(SECOND_HASH), "Subject", author, commitTime = 1L)
+    val first = CodeReviewCommit.create(HashImpl.build(FIRST_HASH), "Subject", fullMessage = "Subject", author, commitTime = 1L)
+    val second = CodeReviewCommit.create(HashImpl.build(SECOND_HASH), "Subject", fullMessage = "Subject", author, commitTime = 1L)
 
     assertNotEquals(first, second)
   }

@@ -10,7 +10,6 @@ import com.intellij.collaboration.ui.VerticalListPanel
 import com.intellij.collaboration.ui.bindValueIn
 import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 import com.intellij.collaboration.ui.codereview.commits.CommitsBrowserComponentBuilder
-import com.intellij.collaboration.ui.codereview.commits.toCodeReviewCommit
 import com.intellij.collaboration.ui.codereview.create.CodeReviewCreateReviewLayoutBuilder
 import com.intellij.collaboration.ui.codereview.create.CodeReviewCreateReviewUIUtil
 import com.intellij.collaboration.ui.codereview.create.CodeReviewTitleDescriptionComponentFactory
@@ -164,7 +163,7 @@ internal object GitLabMergeRequestCreateComponentFactory {
 
   private fun createCommitsPanel(cs: CoroutineScope, createVm: GitLabMergeRequestCreateViewModel): JComponent {
     val commitsModel = SingleValueModel(emptyList<CodeReviewCommit>()).apply {
-      bindValueIn(cs, createVm.commits.filterNotNull().map { result -> result.getOrDefault(emptyList()).map { it.toCodeReviewCommit() } })
+      bindValueIn(cs, createVm.commits.filterNotNull().map { result -> result.getOrDefault(emptyList()) })
     }
     val commitsPanel = CommitsBrowserComponentBuilder(commitsModel)
       .setCustomCommitRenderer(CodeReviewCreateReviewUIUtil.createCommitListCellRenderer())

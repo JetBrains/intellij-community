@@ -1,13 +1,13 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.ui.create.model
 
+import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 import com.intellij.collaboration.util.SingleCoroutineLauncher
 import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.project.Project
 import com.intellij.platform.util.coroutines.childScope
-import com.intellij.vcs.log.VcsCommitMetadata
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +25,7 @@ interface GitLabTitleAndDescriptionGeneratorExtension {
   data class GenerationError(val e: Exception) : GenerationState
   data class GenerationStep(val title: String, val description: String?) : GenerationState
 
-  fun generate(project: Project, commits: List<VcsCommitMetadata>): Flow<GenerationState>
+  fun generate(project: Project, commits: List<CodeReviewCommit>): Flow<GenerationState>
 }
 
 @ApiStatus.Internal
@@ -44,7 +44,7 @@ internal class GitLabMergeRequestCreateTitleGenerationViewModelImpl(
   parentCs: CoroutineScope,
   private val project: Project,
   private val extension: GitLabTitleAndDescriptionGeneratorExtension,
-  private val commits: List<VcsCommitMetadata>,
+  private val commits: List<CodeReviewCommit>,
   private val setTitle: (String) -> Unit,
   private val setDescription: (String) -> Unit,
 ) : GitLabMergeRequestCreateTitleGenerationViewModel {

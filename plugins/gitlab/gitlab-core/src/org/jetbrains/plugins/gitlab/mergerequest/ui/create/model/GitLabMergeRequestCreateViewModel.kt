@@ -11,6 +11,8 @@ import com.intellij.collaboration.async.modelFlow
 import com.intellij.collaboration.async.stateInNow
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.ListenableProgressIndicator
+import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
+import com.intellij.collaboration.ui.codereview.commits.toCodeReviewCommit
 import com.intellij.collaboration.ui.codereview.create.CodeReviewTitleDescriptionViewModel
 import com.intellij.collaboration.ui.icon.IconsProvider
 import com.intellij.collaboration.util.IncrementallyComputedValue
@@ -24,7 +26,6 @@ import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.vcs.log.Hash
-import com.intellij.vcs.log.VcsCommitMetadata
 import git4idea.GitBranch
 import git4idea.GitLocalBranch
 import git4idea.GitPushUtil
@@ -78,7 +79,7 @@ internal interface GitLabMergeRequestCreateViewModel : CodeReviewTitleDescriptio
 
   val existingMergeRequest: StateFlow<String?>
   val creatingProgressText: StateFlow<String?>
-  val commits: StateFlow<Result<List<VcsCommitMetadata>>?>
+  val commits: StateFlow<Result<List<CodeReviewCommit>>?>
 
   val reviewRequirementsErrorState: StateFlow<MergeRequestRequirementsErrorType?>
   val reviewCreatingError: StateFlow<Throwable?>
@@ -191,7 +192,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
       }
       .distinctUntilChangedBy { it }
 
-  override val commits: StateFlow<Result<List<VcsCommitMetadata>>?> = commitRevisionComparisonFlow.transformLatest { revisionComparison ->
+  override val commits: StateFlow<Result<List<CodeReviewCommit>>?> = commitRevisionComparisonFlow.transformLatest { revisionComparison ->
     if (revisionComparison?.baseRevision == null || revisionComparison.headRevision == null) {
       emit(Result.success(emptyList()))
       return@transformLatest
@@ -202,7 +203,7 @@ internal class GitLabMergeRequestCreateViewModelImpl(
       runCatchingUser {
         val revisionRange = "${revisionComparison.baseRevision}..${revisionComparison.headRevision}"
         val metadata = GitLogUtil.collectMetadata(project, gitRepository.root, revisionRange)
-        metadata.commits
+        metadata.commits.map { it.toCodeReviewCommit() }
       }
     }
     emit(result)
@@ -463,7 +464,7 @@ private fun checkDirection(branchState: BranchState): MergeRequestRequirementsEr
   return if (trackInfo.localBranch == headBranch) MergeRequestRequirementsErrorType.WRONG_DIRECTION else null
 }
 
-private fun checkChanges(loadingCommits: Result<List<VcsCommitMetadata>>): MergeRequestRequirementsErrorType? {
+private fun checkChanges(loadingCommits: Result<List<CodeReviewCommit>>): MergeRequestRequirementsErrorType? {
   return loadingCommits.fold(
     onSuccess = { commits ->
       if (commits.isNotEmpty()) return@fold null
