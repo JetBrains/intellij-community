@@ -13,6 +13,7 @@ import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.openapi.wm.WidgetPresentation
 import com.intellij.openapi.wm.WidgetPresentationDataContext
 import com.intellij.openapi.wm.WidgetPresentationFactory
+import com.intellij.openapi.workspace.workspace
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
 import com.intellij.python.pyproject.model.evolution.findEvoPyProject
 import com.intellij.python.pyproject.model.evolution.findMainEvoPyProject
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import java.awt.event.MouseEvent
@@ -49,7 +51,9 @@ private class PyDependenciesFileWidget(private val context: WidgetPresentationDa
   override fun icon(): Flow<Icon?> {
     @OptIn(ExperimentalCoroutinesApi::class)
     return context.currentFileEditor.flatMapLatest { fileEditor ->
-      val project = (fileEditor as? TextEditor)?.editor?.project ?: context.project
+      val project = (fileEditor as? TextEditor)?.editor?.project
+                    ?: context.project.workspace.projects.singleOrNull()
+                    ?: return@flatMapLatest flowOf(null)
       EvoPyProjectModel.getInstance(project).snapshotFlow().mapLatest { computeState(project, fileEditor) }
     }.map { state ->
       currentState = state

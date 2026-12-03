@@ -11,6 +11,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.StatusBarWidget
 import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.openapi.wm.impl.status.EditorBasedStatusBarPopup
+import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.project.projectId
 import com.intellij.python.sdk.common.evolution.EvoPyProjectDto
 import com.intellij.python.sdk.common.evolution.PyEvoWidgetCollector
@@ -157,7 +158,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   /** What an open asks the backend about. A change of it ends the open. */
   private fun Shown.address(): List<Any> = listOf(project, target.key, structure.dataKeyOf(target), structure.askedProjectOf(target))
 
-  private fun targetProject(): Project? = (getEditor()?.project ?: project).takeUnless { it.isDisposed }
+  private fun targetProject(): Project? = (getEditor()?.project ?: project.workspace.projects.singleOrNull())?.takeUnless { it.isDisposed }
 
   override fun getWidgetState(file: VirtualFile?): WidgetState {
     val targetProject = targetProject() ?: return WidgetState.HIDDEN
