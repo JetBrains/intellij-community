@@ -925,7 +925,7 @@ platform/lang-api intellij.platform.lang
 platform/lang-core intellij.platform.lang.core
 platform/lang-impl intellij.platform.lang.impl intellij.platform.lang.tests
 platform/lang-impl/backend intellij.platform.lang.impl.backend
-platform/lang-impl/testEntities intellij.platform.lang.testEntities
+platform/lang-impl/testEntities intellij.platform.lang.testFramework
 platform/libraries/cglib intellij.libraries.cglib
 platform/locking-impl intellij.platform.locking.impl
 platform/lsp intellij.platform.lsp

@@ -1,11 +1,9 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
-### auto-generated section `build intellij.platform.lang.testEntities` start
+### auto-generated section `build intellij.platform.lang.testFramework` start
 jvm_library(
-    name = "testEntities_test_lib",
-    testonly = True,
+    name = "lang-testFramework",
     srcs = glob(
         [
             "testSrc/**/*.kt",
@@ -16,7 +14,7 @@ jvm_library(
         ],
         allow_empty = True,
     ),
-    module_name = "intellij.platform.lang.testEntities",
+    module_name = "intellij.platform.lang.testFramework",
     resource_strip_prefix = "testResources",
     resources = glob(
         ["testResources/**/*"],
@@ -31,18 +29,12 @@ jvm_library(
         "//platform/util/base/multiplatform",
     ],
 )
-### auto-generated section `build intellij.platform.lang.testEntities` end
+### auto-generated section `build intellij.platform.lang.testFramework` end
 
-### auto-generated section `iml intellij.platform.lang.testEntities` start
+### auto-generated section `iml intellij.platform.lang.testFramework` start
 jps_module(
-    name = "intellij.platform.lang.testEntities",
-    target = "testEntities_test_lib",
+    name = "intellij.platform.lang.testFramework",
+    descriptors = ["testResources/intellij.platform.lang.testFramework.xml"],
+    target = "lang-testFramework",
 )
-### auto-generated section `iml intellij.platform.lang.testEntities` end
-
-### auto-generated section `test intellij.platform.lang.testEntities` start
-jps_test(
-    name = "testEntities_test",
-    runtime_deps = [":testEntities_test_lib"],
-)
-### auto-generated section `test intellij.platform.lang.testEntities` end
+### auto-generated section `iml intellij.platform.lang.testFramework` end

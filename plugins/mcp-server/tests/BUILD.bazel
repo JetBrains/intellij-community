@@ -81,7 +81,7 @@ jvm_library(
         "//platform/editor-ui-api:editor-ui",
         "//platform/lang-impl",
         "//platform/buildView",
-        "//platform/lang-impl/testEntities:testEntities_test_lib",
+        "//platform/lang-impl/testEntities:lang-testFramework",
         "//platform/projectModel-api:projectModel",
         "//platform/projectModel-impl",
         "//platform/backend/workspace",

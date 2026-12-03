@@ -118,7 +118,7 @@ jvm_library(
         "//platform/platform-impl/rpc",
         "//platform/refactoring",
         "//platform/indexing-api:indexing",
-        "//platform/lang-impl/testEntities:testEntities_test_lib",
+        "//platform/lang-impl/testEntities:lang-testFramework",
         "//platform/projectModel-impl",
         "//platform/backend/workspace",
         "//platform/workspace/storage",

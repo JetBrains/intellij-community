@@ -138,7 +138,7 @@ jvm_library(
         "//libraries/hamcrest",
         "//libraries/hdr-histogram",
         "//platform/util/text-matching",
-        "//platform/lang-impl/testEntities:testEntities_test_lib",
+        "//platform/lang-impl/testEntities:lang-testFramework",
         "//libraries/junit6-suites",
         "//platform/backend/workspace",
         "//platform/diagnostic/telemetry",

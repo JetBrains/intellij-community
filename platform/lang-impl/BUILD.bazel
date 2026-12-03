@@ -293,7 +293,7 @@ jvm_library(
         "//platform/workspace/jps",
         "//platform/platform-util-io:ide-util-io",
         "//platform/util/jdom",
-        "//platform/lang-impl/testEntities:testEntities_test_lib",
+        "//platform/lang-impl/testEntities:lang-testFramework",
         "//platform/testFramework/junit5",
         "//libraries/hamcrest",
         "//platform/backend/workspace",
