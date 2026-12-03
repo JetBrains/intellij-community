@@ -12,16 +12,31 @@ import com.intellij.codeInsight.hints.declarative.SharedBypassCollector
 import com.intellij.codeInsight.hints.declarative.impl.inlayRenderer.DeclarativeInlayRendererBase
 import com.intellij.codeInsight.hints.declarative.impl.views.InlayPresentationEntry
 import com.intellij.codeInsight.hints.declarative.impl.views.TextInlayPresentationEntry
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.Inlay
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import junit.framework.TestCase
-import org.junit.Test
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class DeclarativeInlayHintsPassTest : DeclarativeInlayHintPassTestBase() {
+@TestApplication
+class DeclarativeInlayHintsPassTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
   @Test
-  fun testAddInlay() {
+  fun testAddInlay(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val passInfo = InlayProviderPassInfo(object : InlayHintsProvider {
       override fun createCollector(file: PsiFile, editor: Editor): InlayHintsCollector {
@@ -38,15 +53,17 @@ class DeclarativeInlayHintsPassTest : DeclarativeInlayHintPassTestBase() {
         }
       }
     }, "test.inlay.provider", emptyMap())
-    val pass = createPass(passInfo)
+    withContext(Dispatchers.EDT) {
+      val pass = myFixture.createDeclarativeInlayHintsPass(passInfo)
 
-    collectAndApplyPass(pass)
+      pass.collectAndApply()
 
-    assertEquals(listOf(TextInlayPresentationEntry("inlay text", clickArea = null)), getInlineInlays().single().getEntries())
+      assertEquals(listOf(TextInlayPresentationEntry("inlay text", clickArea = null)), myFixture.editor.inlineDeclarativeHintInlays.single().getEntries())
+    }
   }
 
   @Test
-  fun testAddAndUpdateAndRemoveAboveLineInlay() {
+  fun testAddAndUpdateAndRemoveAboveLineInlay(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     var inlayText = "first"
     val provider = StoredHintsProvider()
@@ -58,18 +75,20 @@ class DeclarativeInlayHintsPassTest : DeclarativeInlayHintPassTestBase() {
     }
     // add inlay
     provider.hintAdder = hintAdder
-    runPass(passInfo)
-    assertEquals(listOf("first"), getBlockInlays().map { it.toText() })
+    withContext(Dispatchers.EDT) {
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      assertEquals(listOf("first"), myFixture.editor.blockDeclarativeHintInlays.map { it.toText() })
 
-    // update inlay
-    inlayText = "second"
-    provider.hintAdder = hintAdder
-    runPass(passInfo)
-    assertEquals(listOf("second"), getBlockInlays().map { it.toText() })
+      // update inlay
+      inlayText = "second"
+      provider.hintAdder = hintAdder
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      assertEquals(listOf("second"), myFixture.editor.blockDeclarativeHintInlays.map { it.toText() })
 
-    // remove inlay
-    runPass(passInfo)
-    assertSize(0, getBlockInlays())
+      // remove inlay
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      assertEquals(0, myFixture.editor.blockDeclarativeHintInlays.size)
+    }
   }
 
   private fun Inlay<out DeclarativeInlayRendererBase<*>>.getEntries(): List<InlayPresentationEntry> {
@@ -78,7 +97,7 @@ class DeclarativeInlayHintsPassTest : DeclarativeInlayHintPassTestBase() {
   }
 
   @Test
-  fun testInlayGetDeletedIfNotAddedOnNextRound() {
+  fun testInlayGetDeletedIfNotAddedOnNextRound(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val providerInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -88,17 +107,19 @@ class DeclarativeInlayHintsPassTest : DeclarativeInlayHintPassTestBase() {
       }
     }
 
-    collectAndApplyPass(createPass(providerInfo))
+    withContext(Dispatchers.EDT) {
+      myFixture.createDeclarativeInlayHintsPass(providerInfo).collectAndApply()
 
-    assertEquals(listOf(TextInlayPresentationEntry("inlay text", clickArea = null)), getInlineInlays().single().getEntries())
-    assertNull(provider.hintAdder) // make sure no inlay is added on the next pass
+      assertEquals(listOf(TextInlayPresentationEntry("inlay text", clickArea = null)), myFixture.editor.inlineDeclarativeHintInlays.single().getEntries())
+      assertNull(provider.hintAdder) // make sure no inlay is added on the next pass
 
-    collectAndApplyPass(createPass(providerInfo))
-    assertEquals(emptyList<Any>(), getInlineInlays())
+      myFixture.createDeclarativeInlayHintsPass(providerInfo).collectAndApply()
+      assertEquals(emptyList<Any>(), myFixture.editor.inlineDeclarativeHintInlays)
+    }
   }
 
   @Test
-  fun testInlayAtTheSameOffsetIsModifiedOnNextRound() {
+  fun testInlayAtTheSameOffsetIsModifiedOnNextRound(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val providerInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -108,24 +129,26 @@ class DeclarativeInlayHintsPassTest : DeclarativeInlayHintPassTestBase() {
       }
     }
 
-    collectAndApplyPass(createPass(providerInfo))
+    withContext(Dispatchers.EDT) {
+      myFixture.createDeclarativeInlayHintsPass(providerInfo).collectAndApply()
 
-    val inlay = getInlineInlays().single()
-    assertEquals(listOf(TextInlayPresentationEntry("inlay text", clickArea = null)), inlay.getEntries())
-    provider.hintAdder = {
-      addPresentation(InlineInlayPosition(2, true), hasBackground = true) {
-        text("new text")
+      val inlay = myFixture.editor.inlineDeclarativeHintInlays.single()
+      assertEquals(listOf(TextInlayPresentationEntry("inlay text", clickArea = null)), inlay.getEntries())
+      provider.hintAdder = {
+        addPresentation(InlineInlayPosition(2, true), hasBackground = true) {
+          text("new text")
+        }
       }
-    }
 
-    collectAndApplyPass(createPass(providerInfo))
-    val newInlay = getInlineInlays().single()
-    TestCase.assertSame(inlay, newInlay)
-    assertEquals(listOf(TextInlayPresentationEntry("new text", clickArea = null)), newInlay.getEntries())
+      myFixture.createDeclarativeInlayHintsPass(providerInfo).collectAndApply()
+      val newInlay = myFixture.editor.inlineDeclarativeHintInlays.single()
+      assertSame(inlay, newInlay)
+      assertEquals(listOf(TextInlayPresentationEntry("new text", clickArea = null)), newInlay.getEntries())
+    }
   }
 
   @Test
-  fun testMultipleWithDifferentPriorityAddedAtTheSameOffsetAreSorted() {
+  fun testMultipleWithDifferentPriorityAddedAtTheSameOffsetAreSorted(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val providerInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -144,41 +167,45 @@ class DeclarativeInlayHintsPassTest : DeclarativeInlayHintPassTestBase() {
       }
     }
 
-    collectAndApplyPass(createPass(providerInfo))
+    withContext(Dispatchers.EDT) {
+      myFixture.createDeclarativeInlayHintsPass(providerInfo).collectAndApply()
 
-    val entries = getInlineInlays().map { it.getEntries().single() }
-    assertEquals(listOf(
-      TextInlayPresentationEntry("2", clickArea = null),
-      TextInlayPresentationEntry("4", clickArea = null),
-      TextInlayPresentationEntry("1", clickArea = null),
-      TextInlayPresentationEntry("3", clickArea = null),
-    ), entries)
+      val entries = myFixture.editor.inlineDeclarativeHintInlays.map { it.getEntries().single() }
+      assertEquals(listOf(
+        TextInlayPresentationEntry("2", clickArea = null),
+        TextInlayPresentationEntry("4", clickArea = null),
+        TextInlayPresentationEntry("1", clickArea = null),
+        TextInlayPresentationEntry("3", clickArea = null),
+      ), entries)
+    }
   }
 
   // IJPL-160830
   @Test
-  fun testInlayTooltipIsUpdatedWhenInlayIsReused() {
+  fun testInlayTooltipIsUpdatedWhenInlayIsReused(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "content")
     val provider = StoredHintsProvider()
     val providerInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
 
-    fun addAndCheckInlayWithTooltip(tooltip: String?) {
-      provider.hintAdder = {
-        addPresentation(InlineInlayPosition(2, true), hintFormat = HintFormat.default, tooltip = tooltip) {
-          text("text")
+    withContext(Dispatchers.EDT) {
+      fun addAndCheckInlayWithTooltip(tooltip: String?) {
+        provider.hintAdder = {
+          addPresentation(InlineInlayPosition(2, true), hintFormat = HintFormat.default, tooltip = tooltip) {
+            text("text")
+          }
         }
+        myFixture.createDeclarativeInlayHintsPass(providerInfo).collectAndApply()
+        assertEquals(tooltip, myFixture.editor.inlineDeclarativeHintInlays.single().renderer.presentationList.model.tooltip)
       }
-      collectAndApplyPass(createPass(providerInfo))
-      assertEquals(tooltip, getInlineInlays().single().renderer.presentationList.model.tooltip)
-    }
 
-    addAndCheckInlayWithTooltip("1")
-    // the hint is inserted at the same offset, and so the underlying editor inlay should be reused, and it's renderer updated
-    addAndCheckInlayWithTooltip("2")
+      addAndCheckInlayWithTooltip("1")
+      // the hint is inserted at the same offset, and so the underlying editor inlay should be reused, and it's renderer updated
+      addAndCheckInlayWithTooltip("2")
+    }
   }
 
   @Test
-  fun testUpdateEnabled() {
+  fun testUpdateEnabled(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val providerInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -188,14 +215,16 @@ class DeclarativeInlayHintsPassTest : DeclarativeInlayHintPassTestBase() {
       }
     }
 
-    collectAndApplyPass(createPass(providerInfo, isProviderDisabled = false))
-    assertFalse(getInlineInlays().single().renderer.presentationList.model.disabled)
-    provider.hintAdder = {
-      addPresentation(InlineInlayPosition(2, true, priority = 1), hasBackground = true) {
-        text("1")
+    withContext(Dispatchers.EDT) {
+      myFixture.createDeclarativeInlayHintsPass(providerInfo, isProviderDisabled = false).collectAndApply()
+      assertFalse(myFixture.editor.inlineDeclarativeHintInlays.single().renderer.presentationList.model.disabled)
+      provider.hintAdder = {
+        addPresentation(InlineInlayPosition(2, true, priority = 1), hasBackground = true) {
+          text("1")
+        }
       }
+      myFixture.createDeclarativeInlayHintsPass(providerInfo, isProviderDisabled = true).collectAndApply()
+      assertTrue(myFixture.editor.inlineDeclarativeHintInlays.single().renderer.presentationList.model.disabled)
     }
-    collectAndApplyPass(createPass(providerInfo, isProviderDisabled = true))
-    assertTrue(getInlineInlays().single().renderer.presentationList.model.disabled)
   }
 }

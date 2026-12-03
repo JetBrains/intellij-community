@@ -7,12 +7,24 @@ import com.intellij.codeInsight.hints.declarative.InlayProviderPassInfo
 import com.intellij.codeInsight.hints.declarative.InlineInlayPosition
 import com.intellij.codeInsight.hints.declarative.impl.util.DeclarativeHintsDumpUtil
 import com.intellij.codeInsight.hints.declarative.impl.views.TextInlayPresentationEntry
+import com.intellij.openapi.application.EDT
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.requireIs
-import org.junit.Test
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class DumpDeclarativeHintsTest : DeclarativeInlayHintPassTestBase() {
+@TestApplication
+class DumpDeclarativeHintsTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
   @Test
-  fun `generated dump can be extracted`() {
+  fun `generated dump can be extracted`(): Unit = timeoutRunBlocking {
     val source = "my content of file"
     myFixture.configureByText("test.txt", source)
     val provider = StoredHintsProvider()
@@ -28,9 +40,11 @@ class DumpDeclarativeHintsTest : DeclarativeInlayHintPassTestBase() {
         text("3")
       }
     }
-    runPass(passInfo)
-    val dump = DeclarativeHintsDumpUtil.dumpHints(source, myFixture.editor) {
-      it.getEntries().joinToString(separator = "") { it as TextInlayPresentationEntry; it.text }
+    val dump = withContext(Dispatchers.EDT) {
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      DeclarativeHintsDumpUtil.dumpHints(source, myFixture.editor) {
+        it.getEntries().joinToString(separator = "") { it as TextInlayPresentationEntry; it.text }
+      }
     }
     val expectedDump = """
       /*<# block [1] [2] #>*/
@@ -38,7 +52,7 @@ class DumpDeclarativeHintsTest : DeclarativeInlayHintPassTestBase() {
     """.trimIndent()
     assertEquals(expectedDump, dump)
     val extracted = DeclarativeHintsDumpUtil.extractHints(dump)
-    assertSize(3, extracted)
+    assertEquals(3, extracted.size)
     val pos1 = extracted[0].run {
       assertEquals("1", text)
       val pos = position.requireIs<AboveLineIndentedPosition>()

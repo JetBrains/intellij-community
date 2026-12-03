@@ -21,8 +21,10 @@ import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.project.DumbAware
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.fixtures.LightPlatformCodeInsightFixture4TestCase
 
+@Deprecated("Use a JUnit 6 codeInsightFixture with CodeInsightTestFixture.createDeclarativeInlayHintsPass and runDeclarativeInlayHintsPass")
 abstract class DeclarativeInlayHintPassTestBase : LightPlatformCodeInsightFixture4TestCase() {
   fun getInlineInlays(): List<Inlay<out DeclarativeInlayRenderer>> = myFixture.editor.inlineDeclarativeHintInlays
 
@@ -38,6 +40,26 @@ abstract class DeclarativeInlayHintPassTestBase : LightPlatformCodeInsightFixtur
   fun runPass(vararg providerInfo: InlayProviderPassInfo, isProviderDisabled: Boolean = false) {
     collectAndApplyPass(createPass(*providerInfo, isProviderDisabled = isProviderDisabled))
   }
+}
+
+/**
+ * Creates a [DeclarativeInlayHintsPass] for the file and the editor of the fixture.
+ * Call it on the EDT.
+ * Run the pass with [collectAndApply].
+ */
+fun CodeInsightTestFixture.createDeclarativeInlayHintsPass(
+  vararg providerInfos: InlayProviderPassInfo,
+  isProviderDisabled: Boolean = false,
+): DeclarativeInlayHintsPass =
+  createPass(file, editor, *providerInfos, isProviderDisabled = isProviderDisabled)
+
+/**
+ * Creates a [DeclarativeInlayHintsPass] for the file and the editor of the fixture, and applies its result to the editor.
+ * Call it on the EDT.
+ * Read the result with [inlineDeclarativeHintInlays] and [blockDeclarativeHintInlays] of the editor.
+ */
+fun CodeInsightTestFixture.runDeclarativeInlayHintsPass(vararg providerInfos: InlayProviderPassInfo, isProviderDisabled: Boolean = false) {
+  createDeclarativeInlayHintsPass(*providerInfos, isProviderDisabled = isProviderDisabled).collectAndApply()
 }
 
 fun TextEditorHighlightingPass.collectAndApply() {

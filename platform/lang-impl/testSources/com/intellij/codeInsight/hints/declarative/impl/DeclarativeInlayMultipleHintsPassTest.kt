@@ -6,12 +6,25 @@ import com.intellij.codeInsight.hints.declarative.CollapseState
 import com.intellij.codeInsight.hints.declarative.HintFormat
 import com.intellij.codeInsight.hints.declarative.InlayProviderPassInfo
 import com.intellij.codeInsight.hints.declarative.InlayTreeSink
-import org.junit.Test
+import com.intellij.openapi.application.EDT
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class DeclarativeInlayMultipleHintsPassTest : DeclarativeInlayHintPassTestBase() {
+@TestApplication
+class DeclarativeInlayMultipleHintsPassTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   @Test
-  fun `multiple hints on the same line are sorted by priority`() {
+  fun `multiple hints on the same line are sorted by priority`(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val passInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -23,14 +36,16 @@ class DeclarativeInlayMultipleHintsPassTest : DeclarativeInlayHintPassTestBase()
         text("2")
       }
     }
-    runPass(passInfo)
-    val inlays = getBlockInlays()
-    assertSize(1, inlays)
-    assertEquals("2|1", inlays.first().toText())
+    withContext(Dispatchers.EDT) {
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      val inlays = myFixture.editor.blockDeclarativeHintInlays
+      assertEquals(1, inlays.size)
+      assertEquals("2|1", inlays.first().toText())
+    }
   }
 
   @Test
-  fun `multiple hints from different providers are on different lines`() {
+  fun `multiple hints from different providers are on different lines`(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider1 = StoredHintsProvider()
     val passInfo1 = InlayProviderPassInfo(provider1, "test.inlay.provider1", emptyMap())
@@ -47,15 +62,17 @@ class DeclarativeInlayMultipleHintsPassTest : DeclarativeInlayHintPassTestBase()
       }
     }
 
-    runPass(passInfo1, passInfo2)
-    // vertical priorities are equal ⇒ their order is undefined
-    val inlays = getBlockInlays().toSet()
-    val hintTexts = inlays.map { it.toText() }.toSet()
-    assertEquals(setOf("1", "2"), hintTexts)
+    withContext(Dispatchers.EDT) {
+      myFixture.runDeclarativeInlayHintsPass(passInfo1, passInfo2)
+      // vertical priorities are equal ⇒ their order is undefined
+      val inlays = myFixture.editor.blockDeclarativeHintInlays.toSet()
+      val hintTexts = inlays.map { it.toText() }.toSet()
+      assertEquals(setOf("1", "2"), hintTexts)
+    }
   }
 
   @Test
-  fun `multiple hints from same provider with different vertical priorities are on different lines`() {
+  fun `multiple hints from same provider with different vertical priorities are on different lines`(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val passInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -68,14 +85,16 @@ class DeclarativeInlayMultipleHintsPassTest : DeclarativeInlayHintPassTestBase()
       }
     }
 
-    runPass(passInfo)
-    val inlays = getBlockInlays().sortedByDescending { it.properties.priority }
-    val hintTexts = inlays.map { it.toText() }
-    assertEquals(listOf("2", "1"), hintTexts)
+    withContext(Dispatchers.EDT) {
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      val inlays = myFixture.editor.blockDeclarativeHintInlays.sortedByDescending { it.properties.priority }
+      val hintTexts = inlays.map { it.toText() }
+      assertEquals(listOf("2", "1"), hintTexts)
+    }
   }
 
   @Test
-  fun `multiple hints on the same line preserve insertion order`() {
+  fun `multiple hints on the same line preserve insertion order`(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val passInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -91,13 +110,15 @@ class DeclarativeInlayMultipleHintsPassTest : DeclarativeInlayHintPassTestBase()
       }
     }
 
-    runPass(passInfo)
-    val hintTexts = getBlockInlays().sortedByDescending { it.properties.priority }.map { it.toText() }
-    assertEquals("1|2", hintTexts.last())
+    withContext(Dispatchers.EDT) {
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      val hintTexts = myFixture.editor.blockDeclarativeHintInlays.sortedByDescending { it.properties.priority }.map { it.toText() }
+      assertEquals("1|2", hintTexts.last())
+    }
   }
 
   @Test
-  fun `block inlay is reused and multiple hints preserve collapse state on subsequent passes`() {
+  fun `block inlay is reused and multiple hints preserve collapse state on subsequent passes`(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val passInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -119,27 +140,29 @@ class DeclarativeInlayMultipleHintsPassTest : DeclarativeInlayHintPassTestBase()
     }
 
     provider.hintAdder = adder
-    runPass(passInfo)
-    val inlays1 = getBlockInlays()
-    assertEquals(listOf("one|two"), inlays1.map { it.toText() })
-    // expand hints
-    inlays1
-      .zip(inlays1.map { it.renderer.presentationLists })
-      .flatMap { (inlay, lists) -> lists.map { inlay to it } }
-      .forEach { (inlay, list) ->
-        list.getEntries().single().simulateClick(inlay, list)
-      }
-    assertEquals(listOf("1|2"), inlays1.map { it.toText() })
+    withContext(Dispatchers.EDT) {
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      val inlays1 = myFixture.editor.blockDeclarativeHintInlays
+      assertEquals(listOf("one|two"), inlays1.map { it.toText() })
+      // expand hints
+      inlays1
+        .zip(inlays1.map { it.renderer.presentationLists })
+        .flatMap { (inlay, lists) -> lists.map { inlay to it } }
+        .forEach { (inlay, list) ->
+          list.getEntries().single().simulateClick(inlay, list)
+        }
+      assertEquals(listOf("1|2"), inlays1.map { it.toText() })
 
-    provider.hintAdder = adder
-    runPass(passInfo)
-    val inlays2 = getBlockInlays()
-    assertEquals(listOf("1|2"), inlays2.map { it.toText() })
-    assertSame(inlays1.first(), inlays2.first())
+      provider.hintAdder = adder
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      val inlays2 = myFixture.editor.blockDeclarativeHintInlays
+      assertEquals(listOf("1|2"), inlays2.map { it.toText() })
+      assertSame(inlays1.first(), inlays2.first())
+    }
   }
 
   @Test
-  fun `inlay with multiple hints is updated when the number of hints changes`() {
+  fun `inlay with multiple hints is updated when the number of hints changes`(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val passInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -165,29 +188,31 @@ class DeclarativeInlayMultipleHintsPassTest : DeclarativeInlayHintPassTestBase()
     }
 
     provider.hintAdder = adder
-    runPass(passInfo)
-    val inlays1 = getBlockInlays()
-    assertEquals(listOf("two|one"), inlays1.map { it.toText() })
-    // expand hints
-    inlays1
-      .zip(inlays1.map { it.renderer.presentationLists })
-      .flatMap { (inlay, lists) -> lists.map { inlay to it } }
-      .first()
-      .let { (inlay, list) ->
-        list.getEntries().single().simulateClick(inlay, list)
-      }
-    assertEquals(listOf("2|one"), inlays1.map { it.toText() })
+    withContext(Dispatchers.EDT) {
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      val inlays1 = myFixture.editor.blockDeclarativeHintInlays
+      assertEquals(listOf("two|one"), inlays1.map { it.toText() })
+      // expand hints
+      inlays1
+        .zip(inlays1.map { it.renderer.presentationLists })
+        .flatMap { (inlay, lists) -> lists.map { inlay to it } }
+        .first()
+        .let { (inlay, list) ->
+          list.getEntries().single().simulateClick(inlay, list)
+        }
+      assertEquals(listOf("2|one"), inlays1.map { it.toText() })
 
-    text2 = null
-    provider.hintAdder = adder
-    runPass(passInfo)
-    val inlays2 = getBlockInlays()
-    assertEquals(listOf("one"), inlays2.map { it.toText() })
-    assertSame(inlays1.first(), inlays2.first())
+      text2 = null
+      provider.hintAdder = adder
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      val inlays2 = myFixture.editor.blockDeclarativeHintInlays
+      assertEquals(listOf("one"), inlays2.map { it.toText() })
+      assertSame(inlays1.first(), inlays2.first())
+    }
   }
 
   @Test
-  fun `inlay is deleted if all hints are deleted`() {
+  fun `inlay is deleted if all hints are deleted`(): Unit = timeoutRunBlocking {
     myFixture.configureByText("test.txt", "my content of file")
     val provider = StoredHintsProvider()
     val passInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
@@ -200,13 +225,15 @@ class DeclarativeInlayMultipleHintsPassTest : DeclarativeInlayHintPassTestBase()
       }
     }
 
-    runPass(passInfo)
-    val inlays = getBlockInlays().sortedByDescending { it.properties.priority }
-    val hintTexts = inlays.map { it.toText() }
-    assertEquals(listOf("1|2"), hintTexts)
+    withContext(Dispatchers.EDT) {
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      val inlays = myFixture.editor.blockDeclarativeHintInlays.sortedByDescending { it.properties.priority }
+      val hintTexts = inlays.map { it.toText() }
+      assertEquals(listOf("1|2"), hintTexts)
 
-    provider.hintAdder = null
-    runPass(passInfo)
-    assertEmpty(getBlockInlays())
+      provider.hintAdder = null
+      myFixture.runDeclarativeInlayHintsPass(passInfo)
+      assertTrue(myFixture.editor.blockDeclarativeHintInlays.isEmpty())
+    }
   }
 }

@@ -10,12 +10,24 @@ import com.intellij.codeInsight.hints.declarative.PresentationTreeBuilder
 import com.intellij.codeInsight.hints.declarative.impl.util.TinyTree
 import com.intellij.codeInsight.hints.declarative.impl.views.InlayPresentationEntry
 import com.intellij.codeInsight.hints.declarative.impl.views.TextInlayPresentationEntry
-import junit.framework.TestCase
-import org.junit.Test
+import com.intellij.openapi.application.EDT
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Test
 
-class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
+@TestApplication
+class MouseHandlingEntryTestCase {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
   @Test
-  fun testCollapseExpand1() {
+  fun testCollapseExpand1(): Unit = timeoutRunBlocking {
     testClick("collapse", "expand", "collapse") {
       collapsibleList(CollapseState.Expanded, expandedState = {
         toggleButton {
@@ -30,21 +42,21 @@ class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
   }
 
   @Test
-  fun testCollapseExpand2() {
+  fun testCollapseExpand2(): Unit = timeoutRunBlocking {
     testClick("List|<|String|>", "List|<...>", "<") {
       genericList(CollapseState.Expanded) { text("String") }
     }
   }
 
   @Test
-  fun testCollapseExpand3() {
+  fun testCollapseExpand3(): Unit = timeoutRunBlocking {
     testClick("List|<...>", "List|<|String|>", "<...>") {
       genericList(CollapseState.Collapsed) { text("String") }
     }
   }
 
   @Test
-  fun testUpdateAfterCollapse1() {
+  fun testUpdateAfterCollapse1(): Unit = timeoutRunBlocking {
     testCollapseAndUpdate(
       initialStateBuilder = {
         genericList(CollapseState.Expanded) { text("String") }
@@ -60,7 +72,7 @@ class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
   }
 
   @Test
-  fun testUpdateAfterCollapse2() {
+  fun testUpdateAfterCollapse2(): Unit = timeoutRunBlocking {
     testCollapseAndUpdate(
       initialStateBuilder = {
         genericList(CollapseState.Expanded) { text("String") }
@@ -76,7 +88,7 @@ class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
   }
 
   @Test
-  fun testUpdateAfterCollapse3() {
+  fun testUpdateAfterCollapse3(): Unit = timeoutRunBlocking {
     testCollapseAndUpdate(
       initialStateBuilder = {
         genericList(CollapseState.Expanded) { genericList(CollapseState.Expanded) { text("Integer") } }
@@ -92,7 +104,7 @@ class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
   }
 
   @Test
-  fun testUpdateAfterCollapse4() {
+  fun testUpdateAfterCollapse4(): Unit = timeoutRunBlocking {
     testCollapseAndUpdate(
       initialStateBuilder = {
         genericMap(
@@ -126,7 +138,7 @@ class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
   }
 
   @Test
-  fun testUpdateAfterCollapse5() {
+  fun testUpdateAfterCollapse5(): Unit = timeoutRunBlocking {
     testCollapseAndUpdate(
       initialStateBuilder = {
         genericMap(
@@ -167,13 +179,13 @@ class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
     )
   }
 
-  private fun testCollapseAndUpdate(initialStateBuilder: PresentationTreeBuilder.() -> Unit,
-                                    updatedStateBuilder: PresentationTreeBuilder.() -> Unit,
-                                    beforeClickText: String,
-                                    clickPlace: String,
-                                    occurenceIndex: Int = 0,
-                                    afterClickText: String,
-                                    afterUpdateText: String
+  private suspend fun testCollapseAndUpdate(initialStateBuilder: PresentationTreeBuilder.() -> Unit,
+                                            updatedStateBuilder: PresentationTreeBuilder.() -> Unit,
+                                            beforeClickText: String,
+                                            clickPlace: String,
+                                            occurenceIndex: Int = 0,
+                                            afterClickText: String,
+                                            afterUpdateText: String
   ) {
     myFixture.configureByText("test.txt", "my text")
     val provider = StoredHintsProvider()
@@ -186,38 +198,40 @@ class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
     }
 
     val providerPassInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
-    collectAndApplyPass(createPass(providerPassInfo))
-    val inlay = getInlineInlays().single()
-    val presentationList = inlay.renderer.presentationList
-    val metricsBefore = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
-    val beforeClickEntries = inlay.renderer.presentationList.getEntries().toList()
-    assertEquals(beforeClickText, beforeClickEntries.toText())
-    var occurence = 0
-    for (beforeClickEntry in beforeClickEntries) {
-      if ((beforeClickEntry as TextInlayPresentationEntry).text == clickPlace) {
-        if (occurence == occurenceIndex) {
-          beforeClickEntry.simulateClick(inlay, presentationList)
-          break
+    withContext(Dispatchers.EDT) {
+      myFixture.createDeclarativeInlayHintsPass(providerPassInfo).collectAndApply()
+      val inlay = myFixture.editor.inlineDeclarativeHintInlays.single()
+      val presentationList = inlay.renderer.presentationList
+      val metricsBefore = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
+      val beforeClickEntries = inlay.renderer.presentationList.getEntries().toList()
+      assertEquals(beforeClickText, beforeClickEntries.toText())
+      var occurence = 0
+      for (beforeClickEntry in beforeClickEntries) {
+        if ((beforeClickEntry as TextInlayPresentationEntry).text == clickPlace) {
+          if (occurence == occurenceIndex) {
+            beforeClickEntry.simulateClick(inlay, presentationList)
+            break
+          }
+          occurence++
         }
-        occurence++
       }
-    }
-    val afterClickEntries = presentationList.getEntries().toList()
-    assertEquals(afterClickText, afterClickEntries.toText())
-    val metricsAfterClick = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
-    assertNotSame("Inlay presentation was invalidated after collapse click", metricsBefore, metricsAfterClick)
+      val afterClickEntries = presentationList.getEntries().toList()
+      assertEquals(afterClickText, afterClickEntries.toText())
+      val metricsAfterClick = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
+      assertNotSame(metricsBefore, metricsAfterClick, "Inlay presentation was invalidated after collapse click")
 
-    provider.hintAdder = {
-      addPresentation(pos,
-                      hintFormat = HintFormat.default) {
-        updatedStateBuilder()
+      provider.hintAdder = {
+        addPresentation(pos,
+                        hintFormat = HintFormat.default) {
+          updatedStateBuilder()
+        }
       }
+      myFixture.createDeclarativeInlayHintsPass(providerPassInfo).collectAndApply()
+      val updatedStateEntries = presentationList.getEntries().toList()
+      assertEquals(afterUpdateText, updatedStateEntries.toText())
+      val metricsAfterUpdate = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
+      assertNotSame(metricsAfterClick, metricsAfterUpdate, "Inlay presentation was invalidated after content update")
     }
-    collectAndApplyPass(createPass(providerPassInfo))
-    val updatedStateEntries = presentationList.getEntries().toList()
-    assertEquals(afterUpdateText, updatedStateEntries.toText())
-    val metricsAfterUpdate = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
-    assertNotSame("Inlay presentation was invalidated after content update", metricsAfterClick, metricsAfterUpdate)
   }
 
   private fun PresentationTreeBuilder.genericList(state: CollapseState,
@@ -269,7 +283,7 @@ class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
     return root.complete()
   }
 
-  private fun testClick(beforeClick: String, afterClick: String, click: String, b: PresentationTreeBuilder.() -> Unit) {
+  private suspend fun testClick(beforeClick: String, afterClick: String, click: String, b: PresentationTreeBuilder.() -> Unit) {
     myFixture.configureByText("test.txt", "my text")
     val provider = StoredHintsProvider()
     val pos = InlineInlayPosition(0, false)
@@ -280,18 +294,20 @@ class MouseHandlingEntryTestCase : DeclarativeInlayHintPassTestBase() {
       }
     }
     val providerPassInfo = InlayProviderPassInfo(provider, "test.inlay.provider", emptyMap())
-    collectAndApplyPass(createPass(providerPassInfo))
-    val inlay = getInlineInlays().single()
-    val presentationList = inlay.renderer.presentationList
-    val metricsBefore = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
-    val beforeClickEntries = presentationList.getEntries().toList()
-    TestCase.assertEquals(beforeClick, beforeClickEntries.toText())
-    val entry = beforeClickEntries.find { (it as TextInlayPresentationEntry).text == click }!!
-    entry.simulateClick(inlay, presentationList)
-    val afterClickEntries = presentationList.getEntries().toList()
-    TestCase.assertEquals(afterClick, afterClickEntries.toText())
-    val metricsAfter = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
-    assertNotSame("Inlay presentation was invalidated after collapse click", metricsBefore, metricsAfter)
+    withContext(Dispatchers.EDT) {
+      myFixture.createDeclarativeInlayHintsPass(providerPassInfo).collectAndApply()
+      val inlay = myFixture.editor.inlineDeclarativeHintInlays.single()
+      val presentationList = inlay.renderer.presentationList
+      val metricsBefore = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
+      val beforeClickEntries = presentationList.getEntries().toList()
+      assertEquals(beforeClick, beforeClickEntries.toText())
+      val entry = beforeClickEntries.find { (it as TextInlayPresentationEntry).text == click }!!
+      entry.simulateClick(inlay, presentationList)
+      val afterClickEntries = presentationList.getEntries().toList()
+      assertEquals(afterClick, afterClickEntries.toText())
+      val metricsAfter = presentationList.getSubViewMetrics(inlay.renderer.textMetricsStorage)
+      assertNotSame(metricsBefore, metricsAfter, "Inlay presentation was invalidated after collapse click")
+    }
   }
 }
 
