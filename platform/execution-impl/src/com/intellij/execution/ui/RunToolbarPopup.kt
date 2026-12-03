@@ -526,6 +526,11 @@ internal class RunConfigurationsActionGroupPopup(actionGroup: ActionGroup,
     step: PopupStep<*>?,
     parentValue: Any?,
   ) : ListPopupImpl(project, parent, step as ListPopupStep<*>, parentValue) {
+    init {
+      // an expanded row is laid out at its full width, which moves its buttons out of the list
+      (list as JBList<*>).setExpandableItemsEnabled(false)
+    }
+
     override fun createContentPanel(
       resizable: Boolean,
       border: PopupBorder,
