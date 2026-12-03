@@ -2,6 +2,8 @@ package com.intellij.terminal.tests.reworked.frontend.completion
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
+import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.terminal.completion.spec.ShellFileInfo
 import com.intellij.terminal.completion.spec.ShellFileInfo.Type.DIRECTORY
@@ -15,7 +17,9 @@ import com.intellij.testFramework.utils.io.deleteRecursively
 import com.intellij.util.SystemProperties
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.plugins.terminal.block.completion.spec.EEL_DESCRIPTOR_KEY
 import org.jetbrains.plugins.terminal.block.completion.spec.IS_REWORKED_KEY
+import org.jetbrains.plugins.terminal.block.completion.spec.ShellFileSystemSupport
 import org.jetbrains.plugins.terminal.block.completion.spec.getChildFiles
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellDataGeneratorProcessExecutorImpl
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellFileSystemSupportImpl
@@ -110,6 +114,30 @@ internal class TerminalCompletionFilesCalculationTest {
     assertThat(actualFiles).contains(fileInfo(tempFile.name, FILE))
   }
 
+  @Test
+  fun `resolve paths using target POSIX EelDescriptor regardless of host OS`() {
+    val posixDescriptor = testEelDescriptor(EelOsFamily.Posix)
+    assertThat(resolveRequestedDirectory("/tmp/wsl-repo", "", posixDescriptor)).isEqualTo("/tmp/wsl-repo")
+    assertThat(resolveRequestedDirectory("/tmp/wsl-repo", "dir2/sub/", posixDescriptor)).isEqualTo("/tmp/wsl-repo/dir2/sub")
+    assertThat(resolveRequestedDirectory("/tmp/wsl-repo", "../other", posixDescriptor)).isEqualTo("/tmp/other")
+    assertThat(resolveRequestedDirectory("/tmp/wsl-repo", "/var/log", posixDescriptor)).isEqualTo("/var/log")
+    assertThat(resolveRequestedDirectory("", "", posixDescriptor)).isEqualTo("")
+    assertThat(resolveRequestedDirectory("", "someDir/", posixDescriptor)).isEqualTo("someDir")
+    assertThat(resolveRequestedDirectory("relBase", "dir2/sub/", posixDescriptor)).isEqualTo("relBase/dir2/sub")
+  }
+
+  @Test
+  fun `resolve paths using target Windows EelDescriptor regardless of host OS`() {
+    val windowsDescriptor = testEelDescriptor(EelOsFamily.Windows)
+    assertThat(resolveRequestedDirectory("C:\\Users\\test\\repo", "", windowsDescriptor)).isEqualTo("C:\\Users\\test\\repo")
+    assertThat(resolveRequestedDirectory("C:\\Users\\test\\repo", "dir2\\sub\\", windowsDescriptor)).isEqualTo("C:\\Users\\test\\repo\\dir2\\sub")
+    assertThat(resolveRequestedDirectory("C:\\Users\\test\\repo", "..\\other", windowsDescriptor)).isEqualTo("C:\\Users\\test\\other")
+    assertThat(resolveRequestedDirectory("C:\\Users\\test\\repo", "D:\\logs", windowsDescriptor)).isEqualTo("D:\\logs")
+    assertThat(resolveRequestedDirectory("", "", windowsDescriptor)).isEqualTo("")
+    assertThat(resolveRequestedDirectory("", "someDir\\", windowsDescriptor)).isEqualTo("someDir")
+    assertThat(resolveRequestedDirectory("relBase", "dir2\\sub\\", windowsDescriptor)).isEqualTo("relBase\\dir2\\sub")
+  }
+
   private fun getChildFiles(currentDirectory: String, path: String): List<ShellFileInfo> = runBlocking {
     val eelDescriptor = LocalEelDescriptor
     val processExecutor = ShellDataGeneratorProcessExecutorImpl(eelDescriptor, baseEnvVariables = emptyMap())
@@ -123,7 +151,37 @@ internal class TerminalCompletionFilesCalculationTest {
       fileSystemSupport = ShellFileSystemSupportImpl(eelDescriptor)
     )
     context.putUserData(IS_REWORKED_KEY, true)
+    context.putUserData(EEL_DESCRIPTOR_KEY, eelDescriptor)
     context.getChildFiles(path)
+  }
+
+  private fun resolveRequestedDirectory(currentDirectory: String, path: String, descriptor: EelDescriptor): String? = runBlocking {
+    var requestedPath: String? = null
+    val fileSystemSupport = object : ShellFileSystemSupport {
+      override suspend fun listDirectoryFiles(path: String): List<ShellFileInfo> {
+        requestedPath = path
+        return emptyList()
+      }
+    }
+    val processExecutor = ShellDataGeneratorProcessExecutorImpl(LocalEelDescriptor, baseEnvVariables = emptyMap())
+    val context = ShellRuntimeContextImpl(
+      currentDirectory = currentDirectory,
+      envVariables = emptyMap(),
+      commandTokens = listOf(path),
+      definedShellName = null,
+      generatorCommandsRunner = ShellCommandExecutorReworked(processExecutor),
+      generatorProcessExecutor = processExecutor,
+      fileSystemSupport = fileSystemSupport,
+    )
+    context.putUserData(IS_REWORKED_KEY, true)
+    context.putUserData(EEL_DESCRIPTOR_KEY, descriptor)
+    context.getChildFiles(path)
+    requestedPath
+  }
+
+  private fun testEelDescriptor(osFamily: EelOsFamily): EelDescriptor = object : EelDescriptor {
+    override val name: String = "test-$osFamily"
+    override val osFamily: EelOsFamily = osFamily
   }
 
   private fun createTempDirStructure(): Path {

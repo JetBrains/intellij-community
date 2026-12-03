@@ -4,9 +4,12 @@ package org.jetbrains.plugins.terminal.block.completion.spec
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
-import com.intellij.openapi.util.io.OSAgnosticPathUtil
 import com.intellij.platform.eel.EelDescriptor
+import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.path.EelPath
+import com.intellij.platform.eel.path.EelPathException
+import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.terminal.completion.spec.ShellFileInfo
 import com.intellij.terminal.completion.spec.ShellRuntimeContext
 import org.jetbrains.annotations.ApiStatus
@@ -14,8 +17,6 @@ import org.jetbrains.plugins.terminal.block.completion.TerminalCompletionUtil.th
 import org.jetbrains.plugins.terminal.block.completion.TerminalCompletionUtil.toShellFileInfo
 import org.jetbrains.plugins.terminal.block.session.ShellIntegrationFunctions.GET_DIRECTORY_FILES
 import java.io.File
-import java.nio.file.InvalidPathException
-import kotlin.io.path.Path
 
 @ApiStatus.Internal
 val PROJECT_KEY: Key<Project> = Key.create("Project")
@@ -77,24 +78,49 @@ suspend fun ShellRuntimeContext.getChildFiles(
 private suspend fun ShellRuntimeContext.getChildFilesReworked(path: String, onlyDirectories: Boolean): List<ShellFileInfo> {
   check(isReworkedTerminal)
 
-  val adjustedPath = OSAgnosticPathUtil.expandUserHome(path)
-  val absolutePath = try {
-    val nioPath = Path(adjustedPath)
-    if (nioPath.isAbsolute) {
-      nioPath.toString()
-    }
-    else {
-      Path(currentDirectory, path).toString()
-    }
+  val descriptor = getUserData(EEL_DESCRIPTOR_KEY) ?: LocalEelDescriptor
+  val resolvedPath = try {
+    resolveTargetPath(path, descriptor)
   }
-  catch (_: InvalidPathException) {
+  catch (_: EelPathException) {
     return emptyList()
   }
 
-  val files = listDirectoryFiles(absolutePath)
+  val files = listDirectoryFiles(resolvedPath)
   return files.asSequence()
     .filter { !onlyDirectories || it.type == ShellFileInfo.Type.DIRECTORY }
     .toList()
+}
+
+private suspend fun ShellRuntimeContext.resolveTargetPath(path: String, descriptor: EelDescriptor): String {
+  val isHomeRelative = path == "~" || path.startsWith("~/") || when (descriptor.osFamily) {
+    EelOsFamily.Posix -> false
+    EelOsFamily.Windows -> path.startsWith("~\\")
+  }
+  if (isHomeRelative) {
+    val home = descriptor.toEelApi().userInfo.home
+    val resolved = if (path.length <= 2) home else home.resolve(path.substring(2))
+    return resolved.normalize().toString()
+  }
+  EelPath.parseOrNull(path, descriptor)?.let {
+    return it.normalize().toString()
+  }
+  EelPath.parseOrNull(currentDirectory, descriptor)?.let {
+    return it.resolve(path).normalize().toString()
+  }
+  val syntheticRoot = when (descriptor.osFamily) {
+    EelOsFamily.Posix -> "/"
+    EelOsFamily.Windows -> "C:\\"
+  }
+  val separator = when (descriptor.osFamily) {
+    EelOsFamily.Posix -> "/"
+    EelOsFamily.Windows -> "\\"
+  }
+  return EelPath.parse(syntheticRoot, descriptor)
+    .resolve(currentDirectory)
+    .resolve(path)
+    .parts
+    .joinToString(separator)
 }
 
 private suspend fun ShellRuntimeContext.getChildFilesExp(path: String, onlyDirectories: Boolean): List<ShellFileInfo> {
