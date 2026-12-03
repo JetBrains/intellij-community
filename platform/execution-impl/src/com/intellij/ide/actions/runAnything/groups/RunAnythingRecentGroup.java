@@ -3,6 +3,7 @@ package com.intellij.ide.actions.runAnything.groups;
 
 import com.intellij.ide.IdeBundle;
 import com.intellij.ide.actions.runAnything.RunAnythingCache;
+import com.intellij.ide.actions.runAnything.RunAnythingUtil;
 import com.intellij.ide.actions.runAnything.activity.RunAnythingProvider;
 import com.intellij.ide.actions.runAnything.items.RunAnythingItem;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
@@ -14,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 @ApiStatus.Internal
 public class RunAnythingRecentGroup extends RunAnythingGroupBase {
@@ -27,9 +29,10 @@ public class RunAnythingRecentGroup extends RunAnythingGroupBase {
     Project project = CommonDataKeys.PROJECT.getData(dataContext);
     assert project != null;
 
+    List<RunAnythingProvider> providers = RunAnythingUtil.getProviders(project);
     Collection<RunAnythingItem> collector = new ArrayList<>();
     for (String command : ContainerUtil.iterateBackward(RunAnythingCache.getInstance(project).getState().getCommands())) {
-      for (RunAnythingProvider provider : RunAnythingProvider.EP_NAME.getExtensions()) {
+      for (RunAnythingProvider provider : providers) {
         Object matchingValue = provider.findMatchingValue(dataContext, command);
         if (matchingValue != null) {
           //noinspection unchecked

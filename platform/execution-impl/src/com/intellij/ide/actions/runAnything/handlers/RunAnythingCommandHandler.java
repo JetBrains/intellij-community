@@ -4,18 +4,22 @@ package com.intellij.ide.actions.runAnything.handlers;
 import com.intellij.execution.filters.TextConsoleBuilder;
 import com.intellij.execution.process.KillableProcessHandler;
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.extensions.TechnologyAware;
+import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName;
 import com.intellij.openapi.project.Project;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.Arrays;
 
 /**
  * This class customizes 'run anything' command execution settings depending on input command
  */
+@TechnologyAware
 public abstract class RunAnythingCommandHandler {
   public static final ExtensionPointName<RunAnythingCommandHandler> EP_NAME =
     ExtensionPointName.create("com.intellij.runAnything.commandHandler");
+  private static final TechnologyAwareExtensionPointName<RunAnythingCommandHandler> HANDLERS =
+    new TechnologyAwareExtensionPointName<>(EP_NAME);
 
   public abstract boolean isMatched(@NotNull Project project, @NotNull String commandLine);
 
@@ -41,7 +45,10 @@ public abstract class RunAnythingCommandHandler {
    */
   public abstract TextConsoleBuilder getConsoleBuilder(@NotNull Project project);
 
+  /**
+   * Returns the first handler that applies to {@code project} and matches {@code commandLine}.
+   */
   public static @Nullable RunAnythingCommandHandler getMatchedHandler(@NotNull Project project, @NotNull String commandLine) {
-    return Arrays.stream(EP_NAME.getExtensions()).filter(handler -> handler.isMatched(project, commandLine)).findFirst().orElse(null);
+    return ContainerUtil.find(HANDLERS.extensionList(project), handler -> handler.isMatched(project, commandLine));
   }
 }

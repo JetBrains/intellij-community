@@ -735,7 +735,7 @@ public final class RunAnythingPopupUI extends BigPopupUI implements UiDataProvid
 
   @Override
   public @NotNull JBList<Object> createList() {
-    RunAnythingSearchListModel listModel = new RunAnythingMainListModel();
+    RunAnythingSearchListModel listModel = new RunAnythingMainListModel(getProject());
     addListDataListener(listModel);
 
     return new JBList<>(listModel);
@@ -877,7 +877,7 @@ public final class RunAnythingPopupUI extends BigPopupUI implements UiDataProvid
     private final @NotNull Collection<RunAnythingGroup> myTemplateGroups;
 
     private RunAnythingShowFilterAction() {
-      myTemplateGroups = RunAnythingCompletionGroup.createCompletionGroups();
+      myTemplateGroups = RunAnythingCompletionGroup.createCompletionGroups(getProject());
     }
 
     @Override

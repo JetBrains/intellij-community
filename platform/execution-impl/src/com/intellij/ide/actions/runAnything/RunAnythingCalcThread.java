@@ -32,12 +32,12 @@ final class RunAnythingCalcThread implements Computable<RunAnythingSearchListMod
     RunAnythingSearchListModel model;
 
     if (RunAnythingPopupUI.isHelpMode(myPattern)) {
-      model = new RunAnythingSearchListModel.RunAnythingHelpListModel();
+      model = new RunAnythingSearchListModel.RunAnythingHelpListModel(myProject);
       items = buildHelpGroups((RunAnythingSearchListModel.RunAnythingHelpListModel)model);
       model.addAll(0, items);
     }
     else {
-      model = new RunAnythingSearchListModel.RunAnythingMainListModel();
+      model = new RunAnythingSearchListModel.RunAnythingMainListModel(myProject);
       items = buildAllGroups(model);
 
       model.addAll(0, items);

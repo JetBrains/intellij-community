@@ -10,6 +10,7 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.actions.runAnything.RunAnythingAction
 import com.intellij.ide.actions.runAnything.RunAnythingContext
 import com.intellij.ide.actions.runAnything.RunAnythingRunConfigurationProvider
+import com.intellij.ide.actions.runAnything.RunAnythingUtil
 import com.intellij.ide.actions.runAnything.activity.RunAnythingCommandProvider
 import com.intellij.ide.actions.runAnything.activity.RunAnythingProvider
 import com.intellij.ide.actions.runAnything.activity.RunAnythingRecentProjectProvider
@@ -388,7 +389,7 @@ class CommandRunnerExtension(
       return candidateDirectories.any { workingDirectory ->
         val dataContext = createDataContext(project, localSession, workingDirectory)
         ReadAction.nonBlocking<Boolean> {
-          RunAnythingProvider.EP_NAME.extensionList.asSequence()
+          RunAnythingUtil.getProviders(project).asSequence()
             .filter { checkForCLI(it, allowRunConfigurations) }
             .any { provider ->
               val value = provider.findMatchingValue(dataContext, trimmedCmd) ?: return@any false
@@ -423,7 +424,7 @@ class CommandRunnerExtension(
       val dataContext = createDataContext(project, localSession, workingDirectory, executor)
       val trimmedCmd = trimPrompt(command).trim()
       return runReadAction {
-        for (provider in RunAnythingProvider.EP_NAME.extensionList) {
+        for (provider in RunAnythingUtil.getProviders(project)) {
           val value = provider.findMatchingValue(dataContext, trimmedCmd) ?: continue
           val runContext = createDataContext(project, localSession, workingDirectory, supportedExecutor(value, executor))
           return@runReadAction TrustedProjectUtil.executeIfTrusted(project) {

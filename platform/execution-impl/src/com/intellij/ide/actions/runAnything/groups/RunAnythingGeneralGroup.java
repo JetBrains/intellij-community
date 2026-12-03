@@ -2,6 +2,7 @@
 package com.intellij.ide.actions.runAnything.groups;
 
 import com.intellij.ide.IdeBundle;
+import com.intellij.ide.actions.runAnything.RunAnythingUtil;
 import com.intellij.ide.actions.runAnything.activity.RunAnythingProvider;
 import com.intellij.ide.actions.runAnything.items.RunAnythingItem;
 import com.intellij.openapi.actionSystem.DataContext;
@@ -23,7 +24,7 @@ public final class RunAnythingGeneralGroup extends RunAnythingGroupBase {
   public @NotNull Collection<RunAnythingItem> getGroupItems(@NotNull DataContext dataContext, @NotNull String pattern) {
     Collection<RunAnythingItem> collector = new ArrayList<>();
 
-    for (RunAnythingProvider provider : RunAnythingProvider.EP_NAME.getExtensions()) {
+    for (RunAnythingProvider provider : RunAnythingUtil.getProviders(dataContext)) {
       if (getGroupTitle().equals(provider.getCompletionGroupTitle())) {
         Collection values = provider.getValues(dataContext, pattern);
         for (Object value : values) {

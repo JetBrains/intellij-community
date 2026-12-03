@@ -1,9 +1,11 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions.runAnything.groups;
 
+import com.intellij.ide.actions.runAnything.RunAnythingUtil;
 import com.intellij.ide.actions.runAnything.activity.RunAnythingProvider;
 import com.intellij.ide.actions.runAnything.items.RunAnythingItem;
 import com.intellij.openapi.actionSystem.DataContext;
+import com.intellij.openapi.project.Project;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.text.Matcher;
 import org.jetbrains.annotations.ApiStatus;
@@ -46,10 +48,10 @@ public final class RunAnythingCompletionGroup<V, P extends RunAnythingProvider<V
     return getProvider().getMatcher(dataContext, pattern);
   }
 
-  public static Collection<RunAnythingGroup> createCompletionGroups() {
+  public static Collection<RunAnythingGroup> createCompletionGroups(@NotNull Project project) {
     Set<String> titles = new HashSet<>();
     List<RunAnythingGroup> groups = new ArrayList<>();
-    for (RunAnythingProvider provider : RunAnythingProvider.EP_NAME.getExtensions()) {
+    for (RunAnythingProvider provider : RunAnythingUtil.getProviders(project)) {
       RunAnythingGroup group = createCompletionGroup(provider);
       if (group != null && titles.add(group.getTitle())) {
         groups.add(group);

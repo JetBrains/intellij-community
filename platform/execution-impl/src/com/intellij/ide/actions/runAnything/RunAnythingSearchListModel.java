@@ -6,6 +6,8 @@ import com.intellij.ide.actions.runAnything.groups.RunAnythingCompletionGroup;
 import com.intellij.ide.actions.runAnything.groups.RunAnythingGroup;
 import com.intellij.ide.actions.runAnything.groups.RunAnythingHelpGroup;
 import com.intellij.ide.actions.runAnything.groups.RunAnythingRecentGroup;
+import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.ui.CollectionListModel;
 import com.intellij.util.Function;
@@ -77,9 +79,9 @@ public abstract class RunAnythingSearchListModel extends CollectionListModel<Obj
   static final class RunAnythingMainListModel extends RunAnythingSearchListModel {
     private final @NotNull List<RunAnythingGroup> myGroups = new ArrayList<>();
 
-    RunAnythingMainListModel() {
+    RunAnythingMainListModel(@NotNull Project project) {
       myGroups.add(new RunAnythingRecentGroup());
-      myGroups.addAll(RunAnythingCompletionGroup.createCompletionGroups());
+      myGroups.addAll(RunAnythingCompletionGroup.createCompletionGroups(project));
     }
 
     @Override
@@ -89,17 +91,20 @@ public abstract class RunAnythingSearchListModel extends CollectionListModel<Obj
   }
 
   static final class RunAnythingHelpListModel extends RunAnythingSearchListModel {
+    private static final TechnologyAwareExtensionPointName<RunAnythingGroup> HELP_GROUPS =
+      new TechnologyAwareExtensionPointName<>(RunAnythingHelpGroup.EP_NAME);
+
     private final List<RunAnythingGroup> myGroups;
 
-    RunAnythingHelpListModel() {
+    RunAnythingHelpListModel(@NotNull Project project) {
       Function<Map.Entry<@Nls String, List<RunAnythingProvider>>, RunAnythingGroup> mapping =
         entry -> new RunAnythingHelpGroup(entry.getKey(), entry.getValue());
 
-      myGroups = ContainerUtil.concat(ContainerUtil.map(RunAnythingProvider.EP_NAME.getExtensionList().stream()
+      myGroups = ContainerUtil.concat(ContainerUtil.map(RunAnythingUtil.getProviders(project).stream()
                                      .filter(provider -> provider.getHelpGroupTitle() != null)
                                      .collect(Collectors.groupingBy(provider -> provider.getHelpGroupTitle()))
                                      .entrySet(), mapping),
-      RunAnythingHelpGroup.EP_NAME.getExtensionList());
+      HELP_GROUPS.extensionList(project));
     }
 
     @Override

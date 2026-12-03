@@ -5,6 +5,7 @@ import com.intellij.execution.Executor
 import com.intellij.ide.actions.runAnything.RunAnythingAction
 import com.intellij.ide.actions.runAnything.RunAnythingContext
 import com.intellij.ide.actions.runAnything.RunAnythingRunConfigurationProvider
+import com.intellij.ide.actions.runAnything.RunAnythingUtil
 import com.intellij.ide.actions.runAnything.activity.RunAnythingCommandProvider
 import com.intellij.ide.actions.runAnything.activity.RunAnythingProvider
 import com.intellij.ide.actions.runAnything.activity.RunAnythingRecentProjectProvider
@@ -22,7 +23,7 @@ internal class RunAnythingTerminalBridge : TerminalShellCommandHandler, Terminal
 
   override fun matches(project: Project, workingDirectory: String?, localSession: Boolean, command: String): Boolean {
     val dataContext = createDataContext(project, localSession, workingDirectory)
-    return RunAnythingProvider.EP_NAME.extensionList
+    return RunAnythingUtil.getProviders(project)
       .asSequence()
       .filter { checkForCLI(it) }
       .any { provider -> provider.findMatchingValue(dataContext, command) != null }
@@ -30,7 +31,7 @@ internal class RunAnythingTerminalBridge : TerminalShellCommandHandler, Terminal
 
   override fun execute(project: Project, workingDirectory: String?, localSession: Boolean, command: String, executor: Executor): Boolean {
     val dataContext = createDataContext(project, localSession, workingDirectory, executor)
-    return RunAnythingProvider.EP_NAME.extensionList
+    return RunAnythingUtil.getProviders(project)
       .asSequence()
       .filter { checkForCLI(it) }
       .any { provider ->
@@ -70,7 +71,7 @@ internal class RunAnythingTerminalBridge : TerminalShellCommandHandler, Terminal
                         command: String,
                         data: MutableList<EventPair<*>>) {
     val dataContext = createDataContext(project, localSession, workingDirectory)
-    val runAnythingProvider = RunAnythingProvider.EP_NAME.extensionList
+    val runAnythingProvider = RunAnythingUtil.getProviders(project)
       .filter { checkForCLI(it) }
       .ifEmpty { return }
       .first { provider -> provider.findMatchingValue(dataContext, command) != null }

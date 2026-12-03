@@ -2,10 +2,12 @@
 package com.intellij.ide.actions.runAnything.activity;
 
 import com.intellij.ide.actions.runAnything.RunAnythingContext;
+import com.intellij.ide.actions.runAnything.RunAnythingUtil;
 import com.intellij.ide.actions.runAnything.items.RunAnythingItem;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.DataKey;
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.extensions.TechnologyAware;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.util.containers.ContainerUtil;
@@ -49,6 +51,7 @@ import java.util.List;
  * <li>add provider to {@link com.intellij.ide.actions.runAnything.groups.RunAnythingHelpGroup#getProviders()}</li>
  * </ul>
  */
+@TechnologyAware
 public interface RunAnythingProvider<V> {
   ExtensionPointName<RunAnythingProvider> EP_NAME = ExtensionPointName.create("com.intellij.runAnything.executionProvider");
   /**
@@ -163,12 +166,13 @@ public interface RunAnythingProvider<V> {
   List<RunAnythingContext> getExecutionContexts(@NotNull DataContext dataContext);
 
   /**
-   * Finds provider that matches {@code pattern}
+   * Finds the provider that matches {@code pattern} among the providers that apply to the project of {@code dataContext}.
    *
    * @param dataContext use it to fetch project, module, working directory
    * @param pattern     input string
    */
   static @Nullable RunAnythingProvider findMatchedProvider(@NotNull DataContext dataContext, @NotNull String pattern) {
-    return ContainerUtil.find(EP_NAME.getExtensionList(), provider -> provider.findMatchingValue(dataContext, pattern) != null);
+    return ContainerUtil.find(RunAnythingUtil.getProviders(dataContext),
+      provider -> provider.findMatchingValue(dataContext, pattern) != null);
   }
 }

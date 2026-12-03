@@ -8,6 +8,7 @@ import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.KeyboardShortcut;
 import com.intellij.openapi.application.AccessToken;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName;
 import com.intellij.openapi.keymap.KeymapUtil;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Key;
@@ -44,6 +45,8 @@ public final class RunAnythingUtil {
   public static final Logger LOG = Logger.getInstance(RunAnythingUtil.class);
   public static final String SHIFT_SHORTCUT_TEXT = KeymapUtil.getShortcutText(KeyboardShortcut.fromString(("SHIFT")));
   private static final Key<Collection<Pair<String, String>>> RUN_ANYTHING_WRAPPED_COMMANDS = Key.create("RUN_ANYTHING_WRAPPED_COMMANDS");
+  private static final TechnologyAwareExtensionPointName<RunAnythingProvider> PROVIDERS =
+    new TechnologyAwareExtensionPointName<>(RunAnythingProvider.EP_NAME);
 
   static Font getTitleFont() {
     return StartupUiUtil.getLabelFont().deriveFont(UIUtil.getFontSize(UIUtil.FontSize.SMALL));
@@ -96,10 +99,31 @@ public final class RunAnythingUtil {
     return Objects.requireNonNull(CommonDataKeys.PROJECT.getData(dataContext));
   }
 
+  /**
+   * Returns the providers that apply to {@code project}, see {@link TechnologyAwareExtensionPointName}.
+   */
+  @ApiStatus.Internal
+  public static @NotNull List<RunAnythingProvider> getProviders(@NotNull Project project) {
+    return PROVIDERS.extensionList(project);
+  }
+
+  /**
+   * Returns the providers that apply to the project of {@code dataContext}, or all providers when the context has no project.
+   */
+  @ApiStatus.Internal
+  public static @NotNull List<RunAnythingProvider> getProviders(@NotNull DataContext dataContext) {
+    Project project = CommonDataKeys.PROJECT.getData(dataContext);
+    if (project == null) {
+      return RunAnythingProvider.EP_NAME.getExtensionList();
+    }
+    return getProviders(project);
+  }
+
   public static void executeMatched(@NotNull DataContext dataContext, @NotNull String pattern) {
-    List<String> commands = RunAnythingCache.getInstance(fetchProject(dataContext)).getState().getCommands();
+    Project project = fetchProject(dataContext);
+    List<String> commands = RunAnythingCache.getInstance(project).getState().getCommands();
     //noinspection unchecked
-    for (RunAnythingProvider<Object> provider : RunAnythingProvider.EP_NAME.getExtensions()) {
+    for (RunAnythingProvider<Object> provider : getProviders(project)) {
       Object value = provider.findMatchingValue(dataContext, pattern);
       if (value != null) {
         try (AccessToken ignore = SlowOperations.startSection(SlowOperations.ACTION_PERFORM)) {
