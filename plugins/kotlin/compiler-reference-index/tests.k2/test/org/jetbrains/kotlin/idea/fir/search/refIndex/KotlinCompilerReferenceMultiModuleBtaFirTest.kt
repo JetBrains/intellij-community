@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.idea.search.refIndex.KotlinCompilerReferenceIndexSto
 import org.jetbrains.kotlin.idea.search.refIndex.jps.isJpsBtaCriProvider
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.isDirectory
 
 /**
@@ -92,7 +93,7 @@ class KotlinCompilerReferenceMultiModuleBtaFirTest : AbstractKotlinCompilerRefer
                 "The Build Tools API implementation for Kotlin $PINNED_KOTLIN_VERSION is missing",
                 KotlinArtifactsDownloader.getBuildToolsImplDirectory(PINNED_KOTLIN_VERSION).isDirectory()
             )
-        }.get()
+        }.get(5, TimeUnit.MINUTES)
     }
 
     companion object {
