@@ -214,8 +214,8 @@ class CoreIconManager : IconManager, CoreAwareIconManager {
 
   override fun createLayered(vararg icons: Icon): Icon = LayeredIcon.layeredIcon(icons)
 
-  override fun createIconWithOverlay(mainIcon: Icon, overlayIcon: Icon): Icon {
-    return IconWithAutoOverlayLowLevelFactory.createIconWithAutoOverlay(mainIcon, overlayIcon)
+  override fun createIconWithOverlay(mainIcon: Icon, overlayIcon: Icon, options: OverlayIconOptions): Icon {
+    return IconWithAutoOverlayLowLevelFactory.createIconWithAutoOverlay(mainIcon, overlayIcon, options)
   }
 
   override fun getIcon(file: VirtualFile, flags: Int, project: Project?): Icon = IconUtil.getIcon(file, flags, project)

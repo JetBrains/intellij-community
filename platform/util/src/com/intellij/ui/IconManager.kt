@@ -7,6 +7,7 @@ import com.intellij.openapi.util.DummyIcon
 import com.intellij.openapi.util.Iconable
 import com.intellij.openapi.util.ScalableIcon
 import com.intellij.ui.icons.IconReplacer
+import com.intellij.ui.icons.OverlayIconOptions
 import com.intellij.ui.icons.RowIcon
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -91,7 +92,7 @@ interface IconManager {
   fun createLayered(vararg icons: Icon): Icon
 
   @ApiStatus.Experimental
-  fun createIconWithOverlay(mainIcon: Icon, overlayIcon: Icon): Icon = mainIcon
+  fun createIconWithOverlay(mainIcon: Icon, overlayIcon: Icon, options: OverlayIconOptions): Icon = mainIcon
 
   fun colorize(g: Graphics2D, source: Icon, color: Color): Icon = source
 

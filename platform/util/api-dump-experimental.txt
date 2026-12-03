@@ -122,7 +122,18 @@ f:com.intellij.openapi.util.text.HtmlChunkUtilKt
 - build():com.intellij.openapi.util.text.MarkupText
 com.intellij.ui.IconManager
 - *:colorizedIcon(javax.swing.Icon,kotlin.jvm.functions.Function0):javax.swing.Icon
-- *:createIconWithOverlay(javax.swing.Icon,javax.swing.Icon):javax.swing.Icon
+- *:createIconWithOverlay(javax.swing.Icon,javax.swing.Icon,com.intellij.ui.icons.OverlayIconOptions):javax.swing.Icon
+*:com.intellij.ui.icons.OverlayIconOptions
+- *sf:Companion:com.intellij.ui.icons.OverlayIconOptions$Companion
+- *s:bottomLeft():com.intellij.ui.icons.OverlayIconOptions
+- *s:bottomRight():com.intellij.ui.icons.OverlayIconOptions
+- *s:topLeft():com.intellij.ui.icons.OverlayIconOptions
+- *s:topRight():com.intellij.ui.icons.OverlayIconOptions
+*f:com.intellij.ui.icons.OverlayIconOptions$Companion
+- f:bottomLeft():com.intellij.ui.icons.OverlayIconOptions
+- f:bottomRight():com.intellij.ui.icons.OverlayIconOptions
+- f:topLeft():com.intellij.ui.icons.OverlayIconOptions
+- f:topRight():com.intellij.ui.icons.OverlayIconOptions
 f:com.intellij.util.CoroutineScopeKt
 - *sf:cancelOnDispose(kotlinx.coroutines.Job,com.intellij.openapi.Disposable):V
 f:com.intellij.util.ExceptionUtil
