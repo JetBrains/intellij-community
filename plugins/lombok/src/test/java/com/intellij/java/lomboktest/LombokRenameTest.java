@@ -21,6 +21,8 @@ import de.plushnikov.intellij.plugin.LombokTestUtil;
 import org.intellij.lang.annotations.Language;
 import org.junit.jupiter.api.Test;
 
+import java.util.function.Consumer;
+
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -203,6 +205,64 @@ public class LombokRenameTest {
   private static void assertGetterCallRenamed(LightJavaCodeInsightTestFixture myFixture) {
     assertEquals(1, myFixture.findClass("Person").findMethodsByName("getTitle", false).length);
     assertTrue(myFixture.findClass("Caller").getText().contains("person.getTitle()"));
+  }
+
+  @Test
+  public void testLombokRenameFieldWithWitherRenamesGetterCall() {
+    renameFieldWithWither(myFixture -> myFixture.renameElementAtCaret("title"));
+  }
+
+  @Test
+  public void testLombokRenameFieldWithWitherRenamesGetterCallOnModPlan() {
+    renameFieldWithWither(myFixture -> ModPlanRenameTestSupport.renameOnModPlan(myFixture.getProject(), myFixture.getElementAtCaret(),
+                                                                                "title", ModPlanOptionValues.EMPTY));
+  }
+
+  private void renameFieldWithWither(Consumer<LightJavaCodeInsightTestFixture> rename) {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.addClass("""
+      public class Caller {
+        String read(Employee e) {
+          Employee renamed = e.withName("Rob");
+          return renamed.getName();
+        }
+      }""");
+    myFixture.configureByText(JavaFileType.INSTANCE, """
+      import lombok.AllArgsConstructor;
+      import lombok.Getter;
+      import lombok.With;
+
+      @Getter
+      @With
+      @AllArgsConstructor
+      public class Employee {
+        private final String na<caret>me;
+        private final int level;
+      }""");
+
+    EdtTestUtil.runInEdtAndWait(() -> {
+      rename.accept(myFixture);
+
+      assertEquals("""
+                     public class Caller {
+                       String read(Employee e) {
+                         Employee renamed = e.withTitle("Rob");
+                         return renamed.getTitle();
+                       }
+                     }""", myFixture.findClass("Caller").getContainingFile().getText());
+      assertEquals("""
+                     import lombok.AllArgsConstructor;
+                     import lombok.Getter;
+                     import lombok.With;
+
+                     @Getter
+                     @With
+                     @AllArgsConstructor
+                     public class Employee {
+                       private final String title;
+                       private final int level;
+                     }""", myFixture.getFile().getText());
+    });
   }
 
   @Test

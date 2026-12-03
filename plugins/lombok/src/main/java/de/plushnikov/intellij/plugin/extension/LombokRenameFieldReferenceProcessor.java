@@ -161,11 +161,13 @@ public final class LombokRenameFieldReferenceProcessor extends RenameJavaVariabl
         PsiAnnotationSearchUtil.isAnnotatedWith(psiElementAsVariable, LombokClassNames.WITH, LombokClassNames.WITHER);
       if (hasWithAnnotationOnClass || hasWithAnnotationOnElement) {
 
+        final String currentWitherName = LombokUtils.getWitherName(psiElementAsVariable, currentFieldName, accessorsInfo);
         final String witherName = LombokUtils.getWitherName(psiElementAsVariable, newFieldName, accessorsInfo);
 
         Arrays.stream(containingClass.getMethods())
           .filter(LombokLightMethodBuilder.class::isInstance)
           .filter(psiMethod -> psiMethod.getNavigationElement() == element)
+          .filter(psiMethod -> psiMethod.getName().equals(currentWitherName))
           .forEach(psiMethod -> {
             allRenames.put(psiMethod, witherName);
           });
