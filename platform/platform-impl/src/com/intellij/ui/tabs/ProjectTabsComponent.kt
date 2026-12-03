@@ -22,6 +22,7 @@ import com.intellij.openapi.ui.popup.util.PopupUtil
 import com.intellij.openapi.util.ActionCallback
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.openapi.wm.IdeGlassPaneUtil
@@ -598,13 +599,14 @@ abstract class ProjectTabsComponent(
     override fun setTabActions(group: ActionGroup?) {
       super.setTabActions(group)
       val panel = actionPanel ?: return
-      val parent = panel.parent
-      parent.remove(panel)
-      parent.add(object : Wrapper(panel) {
-        override fun getPreferredSize(): Dimension = panel.preferredSize
-      }, BorderLayout.WEST)
-
-      panel.border = JBUI.Borders.emptyLeft(6)
+      if (SystemInfoRt.isMac) {
+        val parent = panel.parent
+        parent.remove(panel)
+        parent.add(object : Wrapper(panel) {
+          override fun getPreferredSize(): Dimension = panel.preferredSize
+        }, BorderLayout.WEST)
+        panel.border = JBUI.Borders.emptyLeft(6)
+      }
       panel.isVisible = !showCloseActionOnHover()
     }
 
@@ -635,7 +637,7 @@ abstract class ProjectTabsComponent(
     }
 
     override val isTabActionsOnTheRight: Boolean
-      get() = false
+      get() = !SystemInfoRt.isMac
 
     override fun shouldPaintFadeout(): Boolean = false
   }
