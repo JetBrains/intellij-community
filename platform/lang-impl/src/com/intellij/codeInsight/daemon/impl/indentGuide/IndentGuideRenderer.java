@@ -213,7 +213,7 @@ public class IndentGuideRenderer implements CustomHighlighterRenderer {
     g.fill(new Rectangle2D.Double(x, minY, width, maxY + 1 - minY));
   }
 
-  private static @Nullable Color getIndentColor(Editor editor, int startOffset, boolean selected, boolean stickyPainting) {
+  private static @Nullable Color getIndentColor(@NotNull Editor editor, int startOffset, boolean selected, boolean stickyPainting) {
     EditorColorsScheme scheme = editor.getColorsScheme();
     if (ExperimentalUI.isNewUI()) {
       Color markerColor = getLineMarkerColor(editor, startOffset);

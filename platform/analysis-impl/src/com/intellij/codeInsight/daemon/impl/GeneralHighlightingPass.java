@@ -311,9 +311,9 @@ public sealed class GeneralHighlightingPass extends ProgressableTextEditorHighli
 
   @ApiStatus.Internal
   public static void setupAnnotationSession(@NotNull AnnotationSession annotationSession,
-                                     @NotNull TextRange priorityRange,
-                                     @NotNull TextRange highlightRange,
-                                     @Nullable HighlightSeverity minimumSeverity) {
+                                            @NotNull TextRange priorityRange,
+                                            @NotNull TextRange highlightRange,
+                                            @Nullable HighlightSeverity minimumSeverity) {
     ((AnnotationSessionImpl)annotationSession).setMinimumSeverity(minimumSeverity);
     ((AnnotationSessionImpl)annotationSession).setVR(priorityRange, highlightRange);
   }

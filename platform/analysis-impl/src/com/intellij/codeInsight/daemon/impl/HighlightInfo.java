@@ -627,7 +627,7 @@ public class HighlightInfo implements Segment {
     OffsetStore store = offsetStore;
     RangeHighlighterEx highlighter = store.highlighter();
     if (highlighter != null) {
-      s += "; text='" + StringUtil.first(getText(), 40, true) + "'; highlighter: " + highlighter.debugOffsets();
+      s += "; text='" + StringUtil.first(getText(), 40, true) + "'; highlighter: " + highlighter.debugOffsets() + (highlighter.isValid() ? "" : "(invalid)");
       if (!highlighter.isValid()) {
         s+= " (invalid)";
       }
@@ -1105,7 +1105,7 @@ public class HighlightInfo implements Segment {
     public String toString() {
       String name = getAction().getFamilyName();
       return "IntentionActionDescriptor: '" + name + "' (" + ReportingClassSubstitutor.getClassToReport(getAction()) + ")"
-        + (myFixRange == null || myFixRange.getStartOffset() == myFixRange.getEndOffset() ? "" : "; fixRange: "+TextRange.create(myFixRange)+": "+myFixRange.getClass()+")");
+        + (myFixRange == null || myFixRange.getStartOffset() == myFixRange.getEndOffset() ? "" : "; fixRange: "+TextRange.create(myFixRange)+": "+myFixRange.getClass()+(myFixRange instanceof RangeMarker m && !m.isValid() ? "(invalid)":""));
     }
 
     public @Nullable Icon getIcon() {

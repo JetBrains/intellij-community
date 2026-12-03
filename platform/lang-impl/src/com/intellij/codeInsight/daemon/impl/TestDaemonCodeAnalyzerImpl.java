@@ -77,6 +77,7 @@ import java.lang.ref.Reference;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.Future;
@@ -209,7 +210,6 @@ public final class TestDaemonCodeAnalyzerImpl {
       }
       // there can be PCE in FJP during queuePassesCreation; "no PCE" guarantees that session is not null
       progress.checkCanceled();
-      //noinspection IncorrectCancellationExceptionHandling
       try {
         long start = System.currentTimeMillis();
         waitInOtherThread(daemonCodeAnalyzer, 600_000, canChangeDocument, () -> {
@@ -499,7 +499,7 @@ public final class TestDaemonCodeAnalyzerImpl {
   public @NotNull Collection<? extends DaemonProgressIndicator> waitForDaemonToStart(@NotNull PsiFile psiFile, long timeoutMs) {
     ThreadingAssertions.assertEventDispatchThread();
     PsiDocumentManager.getInstance(myProject).commitAllDocuments();
-    Document document = PsiDocumentManager.getInstance(myProject).getDocument(psiFile);
+    Document document = Objects.requireNonNull(PsiDocumentManager.getInstance(myProject).getDocument(psiFile));
     PassExecutorService.LOG.trace("waitForDaemonToStart start");
     Disposable disposable = Disposer.newDisposable();
     AtomicBoolean listenersCalled = new AtomicBoolean();
@@ -560,7 +560,7 @@ public final class TestDaemonCodeAnalyzerImpl {
   @RequiresEdt
   public @NotNull List<HighlightInfo> waitHighlighting(@NotNull PsiFile psiFile, @NotNull HighlightSeverity minSeverity) {
     waitForDaemonToFinish(psiFile);
-    Document document = PsiDocumentManager.getInstance(myProject).getDocument(psiFile);
+    Document document = Objects.requireNonNull(PsiDocumentManager.getInstance(myProject).getDocument(psiFile));
     return DaemonCodeAnalyzerImpl.getHighlights(document, minSeverity, myProject);
   }
 
@@ -636,7 +636,7 @@ public final class TestDaemonCodeAnalyzerImpl {
   }
   // set daemon loggers to TRACE log level, execute runnable, and restore the level to not freak out other tests
 
-  public static void restoreOldLevels(@NotNull Map<JulLogger, LogLevel> oldLevels) {
+  private static void restoreOldLevels(@NotNull Map<JulLogger, LogLevel> oldLevels) {
     for (Map.Entry<JulLogger, LogLevel> entry : oldLevels.entrySet()) {
       JulLogger logger = entry.getKey();
       LogLevel oldLevel = entry.getValue();
