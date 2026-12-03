@@ -1,15 +1,21 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions.searcheverywhere
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.progress.ProgressIndicator
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.intellij.testFramework.fixtures.BasePlatformTestCase.assertNotNull
-import com.intellij.testFramework.fixtures.BasePlatformTestCase.assertTrue
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.Alarm
 import com.intellij.util.Processor
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Named
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
+import org.junit.jupiter.params.Parameter
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.Phaser
@@ -20,19 +26,18 @@ import javax.swing.ListCellRenderer
 
 private const val MORE_ITEM = "...MORE"
 
-@RunWith(com.intellij.testFramework.Parameterized::class)
-class MixingMultiThreadSearchTest : BasePlatformTestCase() {
-  @JvmField
-  @Parameterized.Parameter(0)
-  var testName: String? = null
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("testNames")
+class MixingMultiThreadSearchTest {
+  @field:Parameter(0)
+  lateinit var scenario: Scenario
 
-  @JvmField
-  @Parameterized.Parameter(1)
-  var scenario: Scenario? = null
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
 
   @Test
   fun testScenario() {
-    val scenario = requireNotNull(scenario)
     val collector = SearchResultsCollector()
     val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, testRootDisposable)
     val searcher = MixedResultsSearcher(collector,
@@ -53,19 +58,13 @@ class MixingMultiThreadSearchTest : BasePlatformTestCase() {
     }
 
     val expectedValues = scenario.results.keys.map { collector.getContributorValues(it) }
-    assertContainsOrdered(scenario.results.values, expectedValues)
+    assertThat(scenario.results.values).containsSubsequence(expectedValues)
     collector.clear()
   }
 
   companion object {
     @JvmStatic
-    @Parameterized.Parameters
-    fun data(): Collection<Any> = emptyList()
-
-    @Suppress("unused")
-    @JvmStatic
-    @com.intellij.testFramework.Parameterized.Parameters(name = "{0}")
-    fun testNames(klass: Class<*>): List<Array<Any>> = listOf(
+    fun testNames(): List<Named<Scenario>> = listOf(
       arrayOf("test_simple_without_collisions", Scenario(
         contributorsAndLimits = mapOf(
           TestContributor("test1", 0, "item1_1", "item1_2", "item1_3", "item1_4", "item1_5", "item1_6", "item1_7", "item1_8", "item1_9",
@@ -203,7 +202,7 @@ class MixingMultiThreadSearchTest : BasePlatformTestCase() {
           "test5" to emptyList<String>()
         ))
       ),
-    )
+    ).map { Named.of(it[0] as String, it[1] as Scenario) }
   }
 }
 
@@ -237,7 +236,7 @@ class SearchResultsCollector : SearchListener {
   override fun elementsRemoved(removed: List<SearchEverywhereFoundElementInfo>) {
     removed.forEach { info ->
       val list = myMap[info.getContributor().getSearchProviderId()]
-      assertNotNull("Trying to remove object, that wasn't added", list)
+      assertNotNull(list, "Trying to remove object, that wasn't added")
       list!!.remove(info.getElement())
     }
   }
@@ -248,12 +247,12 @@ class SearchResultsCollector : SearchListener {
       .map { it.key }
       .forEach {
         val list = myMap[it.getSearchProviderId()]
-        assertNotNull("If section has MORE item it cannot be empty", list)
+        assertNotNull(list, "If section has MORE item it cannot be empty")
         list!!.add(MORE_ITEM)
       }
 
     val set = myFinished.compareAndSet(false, true)
-    assertTrue("More than one finish event", set)
+    assertTrue(set, "More than one finish event")
 
     myPhaser.arrive()
   }

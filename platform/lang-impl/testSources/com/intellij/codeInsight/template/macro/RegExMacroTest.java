@@ -5,10 +5,10 @@ import com.intellij.codeInsight.daemon.impl.quickfix.EmptyExpression;
 import com.intellij.codeInsight.template.Expression;
 import com.intellij.codeInsight.template.impl.TextExpression;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public class RegExMacroTest {
 
@@ -29,8 +29,8 @@ public class RegExMacroTest {
   @Test
   public void testInvalidParameters() {
     RegExMacro macro = new RegExMacro();
-    assertNull("Non existing regex group referenced", macro.calculateResult(createParams("DummyClassTest", "(.*)Test", "$3"), null, false));
-    assertNull("Incorrect regex", macro.calculateResult(createParams("y", "(.*Test", "$2"), null, false));
+    assertNull(macro.calculateResult(createParams("DummyClassTest", "(.*)Test", "$3"), null, false), "Non existing regex group referenced");
+    assertNull(macro.calculateResult(createParams("y", "(.*Test", "$2"), null, false), "Incorrect regex");
   }
 
   private static Expression @NotNull [] createParams(String value, String pattern, String replacement) {

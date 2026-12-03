@@ -3,12 +3,11 @@ package com.intellij.platform.templates.github;
 
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.TemporaryDirectory;
 import com.intellij.util.io.FileTreePrinterKt;
 import com.intellij.util.io.TestFileSystemBuilder;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -20,18 +19,18 @@ import java.util.Collections;
 import java.util.zip.ZipInputStream;
 
 import static com.intellij.testFramework.assertions.Assertions.assertThat;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * @author Sergey Simonchik
  */
 public class ZipUtilTest {
-  @Rule
-  public final TemporaryDirectory tempDirRule = new TemporaryDirectory();
+  @TempDir
+  Path tempDirRoot;
 
   @Test
   public void testSimpleUnzip() throws Exception {
-    Path tempDir = tempDirRule.newPath();
+    Path tempDir = tempDirRoot.resolve("unzip");
     Path simpleZipFile = getZipParentDir().resolve("simple.zip");
     try (ZipInputStream stream = new ZipInputStream(Files.newInputStream(simpleZipFile))) {
       ZipUtil.unzip(null, tempDir, stream, null, null, true);

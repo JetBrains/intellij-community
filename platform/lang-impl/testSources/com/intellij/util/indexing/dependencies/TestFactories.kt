@@ -4,8 +4,9 @@ package com.intellij.util.indexing.dependencies
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.util.application
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions
 import java.io.File
 
 class TestFactories(private val tmpDir: File,
@@ -35,9 +36,9 @@ class TestFactories(private val tmpDir: File,
 
   fun newProjectIndexingDependenciesService(file: File,
                                             appService: AppIndexingDependenciesService): ProjectIndexingDependenciesService {
-    return ProjectIndexingDependenciesService(file.toPath(), appService).also {
+    return throwLoggedErrors { ProjectIndexingDependenciesService(file.toPath(), appService) }.also {
       Disposer.register(testDisposable, it)
-      Assert.assertTrue(file.exists())
+      Assertions.assertTrue(file.exists())
     }
   }
 
@@ -46,15 +47,31 @@ class TestFactories(private val tmpDir: File,
   }
 
   fun newAppIndexingDependenciesService(file: File): AppIndexingDependenciesService {
-    return AppIndexingDependenciesService(file.toPath()).also {
+    return throwLoggedErrors { AppIndexingDependenciesService(file.toPath()) }.also {
       Disposer.register(testDisposable, it)
-      Assert.assertTrue(file.exists())
+      Assertions.assertTrue(file.exists())
     }
+  }
+
+  /**
+   * Runs [block] and throws an [AssertionError] with the message of each error that [block] logs.
+   * The JUnit 6 test logger only records a logged error, so without this the service goes on after the error.
+   */
+  private fun <T : Any> throwLoggedErrors(block: () -> T): T {
+    lateinit var result: T
+    LoggedErrorProcessor.executeWith<RuntimeException>(object : LoggedErrorProcessor() {
+      override fun processError(category: String, message: String, details: Array<out String>, t: Throwable?): Set<Action> {
+        throw AssertionError(message, t)
+      }
+    }) {
+      result = block()
+    }
+    return result
   }
 
   fun nonExistingFile(s: String = "storage"): File {
     val file = tmpDir.resolve(s)
-    Assert.assertFalse(file.exists())
+    Assertions.assertFalse(file.exists())
     return file
   }
 }

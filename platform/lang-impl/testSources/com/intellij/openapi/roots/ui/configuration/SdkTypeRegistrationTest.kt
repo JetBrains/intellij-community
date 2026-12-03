@@ -2,6 +2,7 @@
 package com.intellij.openapi.roots.ui.configuration
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.extensions.ExtensionPointListener
 import com.intellij.openapi.extensions.ExtensionPointPriorityListener
@@ -16,14 +17,42 @@ import com.intellij.openapi.projectRoots.SdkType
 import com.intellij.openapi.projectRoots.impl.SdkBridge
 import com.intellij.openapi.projectRoots.impl.UnknownSdkType
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.LeakHunter
 import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
-class SdkTypeRegistrationTest : HeavyPlatformTestCase() {
-  fun `test unregister sdk type and register again`() {
+@TestApplication
+class SdkTypeRegistrationTest {
+  private lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
+    testRootDisposable = Disposer.newDisposable()
+  }
+
+  @AfterEach
+  fun tearDown() {
+    if (::testRootDisposable.isInitialized) {
+      timeoutRunBlocking(context = Dispatchers.EDT) {
+        Disposer.dispose(testRootDisposable)
+      }
+    }
+  }
+
+  @Test
+  fun `test unregister sdk type and register again`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdkTable = ProjectJdkTable.getInstance()
     runWithRegisteredType {
       val sdk = sdkTable.createSdk("foo", MockSdkType.getInstance())
@@ -33,26 +62,32 @@ class SdkTypeRegistrationTest : HeavyPlatformTestCase() {
         modificator.commitChanges()
         sdkTable.addJdk(sdk, testRootDisposable)
       }
-      assertEquals("foo", assertOneElement(sdkTable.getSdksOfType(MockSdkType.getInstance())).name)
+      val sdks = sdkTable.getSdksOfType(MockSdkType.getInstance())
+      assertThat(sdks).hasSize(1)
+      assertEquals("foo", sdks.single().name)
     }
 
-    assertOneElement(sdkTable.getSdksOfType(UnknownSdkType.getInstance("Mock")))
+    assertThat(sdkTable.getSdksOfType(UnknownSdkType.getInstance("Mock"))).hasSize(1)
 
     registerSdkType(testRootDisposable)
-    val reloadedSdk = assertOneElement(sdkTable.getSdksOfType(MockSdkType.getInstance()))
+    val reloadedSdks = sdkTable.getSdksOfType(MockSdkType.getInstance())
+    assertThat(reloadedSdks).hasSize(1)
+    val reloadedSdk = reloadedSdks.single()
     assertEquals("foo", reloadedSdk.name)
   }
 
-  fun testAdditionalDataIsLoadedWhenSdkTypeIsRegistered() {
+  @Test
+  fun testAdditionalDataIsLoadedWhenSdkTypeIsRegistered(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = addSdkWithDataOfUnknownType()
     assertFalse(sdk.sdkAdditionalData is MockSdkAdditionalData)
 
     registerSdkType(testRootDisposable)
 
-    assertEquals(ADDITIONAL_DATA, assertInstanceOf(sdk.sdkAdditionalData, MockSdkAdditionalData::class.java).data)
+    assertEquals(ADDITIONAL_DATA, assertInstanceOf(MockSdkAdditionalData::class.java, sdk.sdkAdditionalData).data)
   }
 
-  fun testAdditionalDataIsEmptyWhenRegisteredSdkTypeFailsToLoadIt() {
+  @Test
+  fun testAdditionalDataIsEmptyWhenRegisteredSdkTypeFailsToLoadIt(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = addSdkWithDataOfUnknownType()
 
     LoggedErrorProcessor.executeAndReturnLoggedError {
@@ -62,28 +97,31 @@ class SdkTypeRegistrationTest : HeavyPlatformTestCase() {
     assertNull(sdk.sdkAdditionalData)
   }
 
-  fun testAdditionalDataIsLoadedAgainAfterReadDuringSdkTypeRegistration() {
+  @Test
+  fun testAdditionalDataIsLoadedAgainAfterReadDuringSdkTypeRegistration(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = addSdkWithDataOfUnknownType()
     val sdkType = MockSdkType(dataSuffix = EARLY_DATA_SUFFIX)
     SdkType.EP_NAME.point.addExtensionPointListener(object : ExtensionPointListener<SdkType>, ExtensionPointPriorityListener {
       override fun extensionAdded(extension: SdkType, pluginDescriptor: PluginDescriptor) {
-        assertEquals(ADDITIONAL_DATA + EARLY_DATA_SUFFIX, assertInstanceOf(sdk.sdkAdditionalData, MockSdkAdditionalData::class.java).data)
+        assertEquals(ADDITIONAL_DATA + EARLY_DATA_SUFFIX, assertInstanceOf(MockSdkAdditionalData::class.java, sdk.sdkAdditionalData).data)
         sdkType.dataSuffix = ""
       }
     }, false, testRootDisposable)
 
     registerSdkType(testRootDisposable, sdkType)
 
-    assertEquals(ADDITIONAL_DATA, assertInstanceOf(sdk.sdkAdditionalData, MockSdkAdditionalData::class.java).data)
+    assertEquals(ADDITIONAL_DATA, assertInstanceOf(MockSdkAdditionalData::class.java, sdk.sdkAdditionalData).data)
   }
 
-  fun testAdditionalDataIsUnloadedWhenSdkTypeIsUnregistered() {
+  @Test
+  fun testAdditionalDataIsUnloadedWhenSdkTypeIsUnregistered(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = addSdkAndUnregisterItsType()
 
     assertFalse(sdk.sdkAdditionalData is MockSdkAdditionalData)
   }
 
-  fun testSdkDropsDataOfUnregisteredSdkType() {
+  @Test
+  fun testSdkDropsDataOfUnregisteredSdkType(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = addSdkAndUnregisterItsType()
 
     LeakHunter.checkLeak(sdk, MockSdkAdditionalData::class.java)

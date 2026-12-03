@@ -2,22 +2,26 @@
 package com.intellij.ide.actions.searcheverywhere;
 
 import com.intellij.openapi.progress.ProgressIndicator;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.Processor;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.ListCellRenderer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
-public class SearchModelTest extends BasePlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class SearchModelTest {
 
   private final static SearchEverywhereContributor<Object> STUB_CONTRIBUTOR_1 = createStubContributor(100);
   private final static SearchEverywhereContributor<Object> STUB_CONTRIBUTOR_2 = createStubContributor(200);
   private final static SearchEverywhereContributor<Object> STUB_CONTRIBUTOR_3 = createStubContributor(300);
 
+  @Test
   public void testMixingModel() {
     SearchListModel model = new MixedSearchListModel();
 
@@ -32,7 +36,7 @@ public class SearchModelTest extends BasePlatformTestCase {
 
     List<Object> actualItems = model.getItems();
     List<Object> expectedItems = Arrays.asList("item_340", "item_300", "item_280_2", "item_160", "item_130");
-    Assert.assertEquals("Adding elements to empty model", expectedItems, actualItems);
+    assertEquals(expectedItems, actualItems, "Adding elements to empty model");
 
     // adding before freeze -----------------------------------------------------------------------
     model.addElements(Arrays.asList(
@@ -45,7 +49,7 @@ public class SearchModelTest extends BasePlatformTestCase {
     actualItems = model.getItems();
     expectedItems = Arrays.asList("item_370", "item_340", "item_300", "item_280_1", "item_280_2", "item_280_3",
                                   "item_250", "item_160", "item_130");
-    Assert.assertEquals("Adding to existing items before freeze", expectedItems, actualItems);
+    assertEquals(expectedItems, actualItems, "Adding to existing items before freeze");
 
     // "more" elements -----------------------------------------------------------------------
     model.setHasMore(STUB_CONTRIBUTOR_1, true);
@@ -54,7 +58,7 @@ public class SearchModelTest extends BasePlatformTestCase {
     actualItems = model.getItems();
     expectedItems = Arrays.asList("item_370", "item_340", "item_300", "item_280_1", "item_280_2", "item_280_3",
                                   "item_250", "item_160", "item_130", SearchListModel.MORE_ELEMENT);
-    Assert.assertEquals("Adding 'more' item", expectedItems, actualItems);
+    assertEquals(expectedItems, actualItems, "Adding 'more' item");
 
     // adding after freeze -----------------------------------------------------------------------
     model.clearMoreItems();
@@ -68,7 +72,7 @@ public class SearchModelTest extends BasePlatformTestCase {
     actualItems = model.getItems();
     expectedItems = Arrays.asList("item_370", "item_340", "item_300", "item_280_1", "item_280_2", "item_280_3", "item_250",
                                   "item_160", "item_130", "item_360", "item_220", "item_100");
-    Assert.assertEquals("Adding to existing items after freeze", expectedItems, actualItems);
+    assertEquals(expectedItems, actualItems, "Adding to existing items after freeze");
 
     // expiring results -----------------------------------------------------------------------
     model.expireResults();
@@ -83,7 +87,7 @@ public class SearchModelTest extends BasePlatformTestCase {
 
     actualItems = model.getItems();
     expectedItems = Arrays.asList("item_330", "item_310", "item_270", "item_130", "item_100", "item_210");
-    Assert.assertEquals("Adding after expire", expectedItems, actualItems);
+    assertEquals(expectedItems, actualItems, "Adding after expire");
   }
 
   @NotNull

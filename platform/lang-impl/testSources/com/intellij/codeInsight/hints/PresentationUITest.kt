@@ -7,8 +7,15 @@ import com.intellij.codeInsight.hints.presentation.PresentationFactory
 import com.intellij.codeInsight.hints.presentation.SpacePresentation
 import com.intellij.codeInsight.hints.presentation.VerticalListInlayPresentation
 import com.intellij.openapi.editor.markup.TextAttributes
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.fail
 import java.awt.Color
 import java.awt.Graphics2D
 import java.awt.Point
@@ -17,12 +24,24 @@ import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 
-class PresentationUITest : LightPlatformCodeInsightTestCase() {
-  val factory: PresentationFactory by lazy { PresentationFactory(editor) }
+@TestApplication
+class PresentationUITest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
 
-  override fun setUp() {
-    super.setUp()
-    configureFromFileText("test.java", "class A{}")
+    var REPLACE_WITH_ACTUAL: Boolean = false
+  }
+
+  private val myFixture by codeInsightModuleFixture(projectFixture)
+
+  val factory: PresentationFactory by lazy { PresentationFactory(myFixture.editor) }
+
+  private lateinit var testName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, false)
+    myFixture.configureByText("test.java", "class A{}")
   }
 
   fun getPath() : String {
@@ -30,6 +49,7 @@ class PresentationUITest : LightPlatformCodeInsightTestCase() {
              .replace(File.separatorChar, '/') + "/platform/lang-impl/testData/editor/inlays/ui/"
   }
 
+  @Test
   fun testContainerPresentation() {
     val inner = ContainerInlayPresentation(SpacePresentation(50, 20), null, InlayPresentationFactory.RoundedCorners(10, 10), Color.BLUE)
     val presentation = ContainerInlayPresentation(inner, InlayPresentationFactory.Padding(3, 5, 6, 8), null, Color.RED)
@@ -37,6 +57,7 @@ class PresentationUITest : LightPlatformCodeInsightTestCase() {
     testPresentationAsExpected(presentation)
   }
 
+  @Test
   fun testVerticalContainerPresentation() {
     val vertical = VerticalListInlayPresentation(listOf(
       ContainerInlayPresentation(SpacePresentation(30, 10), null, null, Color.BLUE),
@@ -65,7 +86,7 @@ class PresentationUITest : LightPlatformCodeInsightTestCase() {
     val graphics = actual.graphics
     presentation.paint(graphics as Graphics2D, TextAttributes())
 
-    val expectedFilePath = getPath() + "/" + getTestName(false) + ".png"
+    val expectedFilePath = getPath() + "/" + testName + ".png"
     val file = File(expectedFilePath)
     if (!REPLACE_WITH_ACTUAL) {
       assertTrue(file.exists())
@@ -80,7 +101,7 @@ class PresentationUITest : LightPlatformCodeInsightTestCase() {
     if (REPLACE_WITH_ACTUAL) {
       writeImage(actual, file)
     }
-    assertTrue("Images are different", imagesEqual)
+    assertTrue(imagesEqual, "Images are different")
   }
 
   private fun writeImage(actual: BufferedImage, file: File) {
@@ -97,7 +118,4 @@ class PresentationUITest : LightPlatformCodeInsightTestCase() {
     return true
   }
 
-  companion object {
-    var REPLACE_WITH_ACTUAL: Boolean = false
-  }
 }

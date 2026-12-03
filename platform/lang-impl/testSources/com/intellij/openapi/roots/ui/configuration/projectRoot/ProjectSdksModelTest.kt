@@ -4,6 +4,7 @@ package com.intellij.openapi.roots.ui.configuration.projectRoot
 import com.intellij.idea.TestFor
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.invokeAndWaitIfNeeded
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.application.runWriteAction
@@ -12,45 +13,86 @@ import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.projectRoots.SimpleJavaSdkType
 import com.intellij.openapi.roots.ui.configuration.projectRoot.ProjectSdksModel.downloadSdk
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.ui.UIUtil
-import org.junit.Assert
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import kotlin.io.path.absolute
 import kotlin.io.path.createTempDirectory
 
-class ProjectSdksModelTest : LightPlatformTestCase() {
+@TestApplication
+class ProjectSdksModelTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project get() = projectFixture.get()
+
   private val model = ProjectSdksModel()
   private val sdkType = SimpleJavaSdkType()
 
-  fun testAddedSdkIsClonedModifiable() {
+  private lateinit var testRootDisposable: Disposable
+  private val suppressedExceptions = mutableListOf<Throwable>()
+
+  @BeforeEach
+  fun setUp() {
+    testRootDisposable = Disposer.newDisposable()
+  }
+
+  @AfterEach
+  fun tearDown() {
+    if (::testRootDisposable.isInitialized) {
+      timeoutRunBlocking(context = Dispatchers.EDT) {
+        Disposer.dispose(testRootDisposable)
+      }
+    }
+    val first = suppressedExceptions.firstOrNull() ?: return
+    suppressedExceptions.drop(1).forEach { first.addSuppressed(it) }
+    throw first
+  }
+
+  @Test
+  fun testAddedSdkIsClonedModifiable(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = model.createSdk(sdkType, "testJdskd123", "mock")
     model.addSdk(sdk)
 
     //we fix current behaviour of the code - the added Sdk is cloned
     //to be edited
 
-    Assert.assertNotSame(sdk, model.findSdk(sdk.name))
-    Assert.assertFalse(model.projectSdks.values.contains(sdk))
-    Assert.assertTrue(model.projectSdks.keys.contains(sdk))
+    assertNotSame(sdk, model.findSdk(sdk.name))
+    assertFalse(model.projectSdks.values.contains(sdk))
+    assertTrue(model.projectSdks.keys.contains(sdk))
   }
 
-  fun testEditableSdkIsAddedToJdkTable() {
+  @Test
+  fun testEditableSdkIsAddedToJdkTable(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = model.createSdk(sdkType, "testJdskd123", "mock")
     model.addSdk(sdk)
     model.apply()
 
-    disposeOnTearDown(Disposable { runWriteAction { ProjectJdkTable.getInstance(project).removeJdk(sdk) } })
+    Disposer.register(testRootDisposable, Disposable { runWriteAction { ProjectJdkTable.getInstance(project).removeJdk(sdk) } })
 
     val foundSdk = ProjectJdkTable.getInstance(project).allJdks.find { it.name == sdk.name }
 
     //we assume that the added Sdk is added to the ProjectJdkTable
-    Assert.assertNotNull(foundSdk)
-    Assert.assertSame(foundSdk, sdk)
+    assertNotNull(foundSdk)
+    assertSame(foundSdk, sdk)
 
     val sdkModificator = sdk.sdkModificator
     sdkModificator.name = "newName"
@@ -61,17 +103,18 @@ class ProjectSdksModelTest : LightPlatformTestCase() {
     model.apply()
 
     val foundSdk2 = ProjectJdkTable.getInstance(project).allJdks.find { it.name == sdk.name }
-    Assert.assertNotNull(foundSdk2)
+    assertNotNull(foundSdk2)
 
     //the ProjectJdkTable should keep the same element as it was
-    Assert.assertSame(foundSdk2, sdk)
+    assertSame(foundSdk2, sdk)
   }
 
-  fun testUnchangedSdkIsNotUpdated() {
+  @Test
+  fun testUnchangedSdkIsNotUpdated(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val jdkTable = ProjectJdkTable.getInstance(project)
     val sdk = model.createSdk(sdkType, "unchangedSdk123", "mock")
     runWriteAction { jdkTable.addJdk(sdk) }
-    disposeOnTearDown(Disposable { runWriteAction { jdkTable.removeJdk(sdk) } })
+    Disposer.register(testRootDisposable, Disposable { runWriteAction { jdkTable.removeJdk(sdk) } })
 
     model.reset(project)
     val original = jdkTable.allJdks.single { it.name == sdk.name }
@@ -81,7 +124,7 @@ class ProjectSdksModelTest : LightPlatformTestCase() {
 
     model.apply()
 
-    Assert.assertFalse(rootSetChanged)
+    assertFalse(rootSetChanged)
 
     val sdkModificator = editable.sdkModificator
     sdkModificator.name = "updatedSdk123"
@@ -89,8 +132,8 @@ class ProjectSdksModelTest : LightPlatformTestCase() {
 
     model.apply()
 
-    Assert.assertTrue(rootSetChanged)
-    Assert.assertEquals("updatedSdk123", original.name)
+    assertTrue(rootSetChanged)
+    assertEquals("updatedSdk123", original.name)
   }
 
   private fun doDownloadTest(action: DownloadSdkTest.() -> Unit) {
@@ -104,11 +147,11 @@ class ProjectSdksModelTest : LightPlatformTestCase() {
     val sdkName = "test-name"
 
     fun task(action: () -> Unit) {
-      runCatching(action).exceptionOrNull()?.let { addSuppressedException(it) }
+      runCatching(action).exceptionOrNull()?.let { synchronized(suppressedExceptions) { suppressedExceptions.add(it) } }
     }
 
     init {
-      disposeOnTearDown(Disposable {
+      Disposer.register(testRootDisposable, Disposable {
         runWriteAction {
           val jdkTable = ProjectJdkTable.getInstance(project)
           jdkTable.allJdks.filter { it.name == sdkName }.forEach { jdkTable.removeJdk(it) }
@@ -132,73 +175,82 @@ class ProjectSdksModelTest : LightPlatformTestCase() {
       downloadSdk(project, incompleteSdk)
 
       // wait for background download completion
-      Assert.assertTrue("The download is expected to be running for $incompleteSdk",
-                        SdkDownloadTracker.getInstance().tryRegisterDownloadingListener(
-                          incompleteSdk, testRootDisposable, null) { isDownloadCompleted.countDown() })
+      assertTrue(SdkDownloadTracker.getInstance().tryRegisterDownloadingListener(
+                   incompleteSdk, testRootDisposable, null) { isDownloadCompleted.countDown() },
+                 "The download is expected to be running for $incompleteSdk")
 
       PlatformTestUtil.waitWithEventsDispatching("The SDK download is not completed", { isDownloadCompleted.count == 0L }, 60)
       UIUtil.dispatchAllInvocationEvents()
     }
   }
 
+  @Test
   @TestFor(issues = ["IDEA-229737"])
-  fun testCancelDownloadingTaskBeforeCommit() = doDownloadTest {
-    doDownload { indicator ->
-      task {
-        //the callback is expected to be called here
-        assertThat(model.sdks).withFailMessage("SDK should be added to the model").anyMatch { it.name == sdkName }
-      }
-
-      //cancel it
-      indicator.cancel()
-      indicator.checkCanceled()
-    }
-    assertThat(model.sdks).withFailMessage("SDK should NOT added to the model after cancellation").noneMatch { it.name == sdkName }
-  }
-
-  @TestFor(issues = ["IDEA-229737"])
-  fun testCrashDownloadingTaskBeforeCommit() = doDownloadTest {
-    try {
-      doDownload {
+  fun testCancelDownloadingTaskBeforeCommit(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    doDownloadTest {
+      doDownload { indicator ->
         task {
           //the callback is expected to be called here
           assertThat(model.sdks).withFailMessage("SDK should be added to the model").anyMatch { it.name == sdkName }
         }
 
-        throw IOException("Download task has to fail")
+        //cancel it
+        indicator.cancel()
+        indicator.checkCanceled()
       }
+      assertThat(model.sdks).withFailMessage("SDK should NOT added to the model after cancellation").noneMatch { it.name == sdkName }
     }
-    catch (t: Throwable) {
-      //we do not care if an exception is thrown here
-    }
-    UIUtil.dispatchAllInvocationEvents()
-    assertThat(model.sdks).withFailMessage("SDK should NOT added to the model after cancellation").noneMatch { it.name == sdkName }
   }
 
+  @Test
   @TestFor(issues = ["IDEA-229737"])
-  fun testCancelDownloadingTaskAfterCommitInJdkTable() = doDownloadTest {
-    doDownload { indicator ->
-      //the callback is expected to be called here
-      assertThat(model.sdks).withFailMessage("SDK should be added to the model").anyMatch { it.name == sdkName }
+  fun testCrashDownloadingTaskBeforeCommit(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    doDownloadTest {
+      try {
+        doDownload {
+          task {
+            //the callback is expected to be called here
+            assertThat(model.sdks).withFailMessage("SDK should be added to the model").anyMatch { it.name == sdkName }
+          }
 
-      task {
-        invokeAndWaitIfNeeded {
-          model.apply()
-        }
-
-        runReadAction {
-          assertThat(ProjectJdkTable.getInstance(project).allJdks).withFailMessage(
-            "Downloading SDK should be visible").anyMatch { it.name == sdkName }
+          throw IOException("Download task has to fail")
         }
       }
-
-      //cancel it
-      indicator.cancel()
-      indicator.checkCanceled()
+      catch (t: Throwable) {
+        //we do not care if an exception is thrown here
+      }
+      UIUtil.dispatchAllInvocationEvents()
+      assertThat(model.sdks).withFailMessage("SDK should NOT added to the model after cancellation").noneMatch { it.name == sdkName }
     }
+  }
 
-    assertThat(model.sdks).withFailMessage("SDK should NOT added to the model after cancellation").noneMatch { it.name == sdkName }
-    assertThat(ProjectJdkTable.getInstance(project).allJdks).withFailMessage(
-      "Downloading SDK should NOT be visible").noneMatch { it.name == sdkName }
+  @Test
+  @TestFor(issues = ["IDEA-229737"])
+  fun testCancelDownloadingTaskAfterCommitInJdkTable(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    doDownloadTest {
+      doDownload { indicator ->
+        //the callback is expected to be called here
+        assertThat(model.sdks).withFailMessage("SDK should be added to the model").anyMatch { it.name == sdkName }
+
+        task {
+          invokeAndWaitIfNeeded {
+            model.apply()
+          }
+
+          runReadAction {
+            assertThat(ProjectJdkTable.getInstance(project).allJdks).withFailMessage(
+              "Downloading SDK should be visible").anyMatch { it.name == sdkName }
+          }
+        }
+
+        //cancel it
+        indicator.cancel()
+        indicator.checkCanceled()
+      }
+
+      assertThat(model.sdks).withFailMessage("SDK should NOT added to the model after cancellation").noneMatch { it.name == sdkName }
+      assertThat(ProjectJdkTable.getInstance(project).allJdks).withFailMessage(
+        "Downloading SDK should NOT be visible").noneMatch { it.name == sdkName }
+    }
   }
 }

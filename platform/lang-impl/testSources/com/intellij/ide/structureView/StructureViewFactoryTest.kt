@@ -8,6 +8,7 @@ import com.intellij.ide.util.treeView.smartTree.Grouper
 import com.intellij.ide.util.treeView.smartTree.Sorter
 import com.intellij.mock.Mock
 import com.intellij.navigation.ItemPresentation
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -19,19 +20,31 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.ToolWindowManager
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.toolWindow.ToolWindowHeadlessManagerImpl
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
 
-class StructureViewFactoryTest : HeavyPlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+class StructureViewFactoryTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val project get() = projectFixture.get()
 
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @Test
   fun testRefreshReevaluatesSelectedEditorsStructureViewBuilder() {
     val toolWindowManager = TestToolWindowManager(project)
     project.replaceService(ToolWindowManager::class.java, toolWindowManager, testRootDisposable)
@@ -45,12 +58,12 @@ class StructureViewFactoryTest : HeavyPlatformTestCase() {
     val wrapper = factory.structureViewWrapper as StructureViewWrapperImpl
 
     factory.refreshStructureView()
-    assertTrue("The initial structure view builder was not queried", editor.builderQueried.await(10, TimeUnit.SECONDS))
+    assertTrue(editor.builderQueried.await(10, TimeUnit.SECONDS), "The initial structure view builder was not queried")
     assertNull(wrapper.getStructureView())
 
     editor.isStructureAvailable = true
     factory.refreshStructureView()
-    assertTrue("The dynamically available structure view was not installed", editor.structureView.installed.await(10, TimeUnit.SECONDS))
+    assertTrue(editor.structureView.installed.await(10, TimeUnit.SECONDS), "The dynamically available structure view was not installed")
     assertSame(editor.structureView, wrapper.getStructureView())
   }
 }

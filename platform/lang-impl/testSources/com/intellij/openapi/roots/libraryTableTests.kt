@@ -8,10 +8,12 @@ import com.intellij.openapi.roots.libraries.CustomLibraryTableDescription
 import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.platform.testFramework.projectModel.library.MockCustomLibraryTableDescription
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class ProjectLibraryTableTest : LibraryTableTestCase() {
   override val libraryTable: LibraryTable
     get() = projectModel.projectLibraryTable
@@ -35,6 +37,7 @@ class ProjectLibraryTableTest : LibraryTableTestCase() {
   }
 }
 
+@TestApplication
 class ApplicationLibraryTableTest : LibraryTableTestCase() {
   override val libraryTable: LibraryTable
     get() = LibraryTablesRegistrar.getInstance().libraryTable
@@ -48,14 +51,15 @@ class ApplicationLibraryTableTest : LibraryTableTestCase() {
   }
 }
 
+@TestApplication
 class CustomLibraryTableTest : LibraryTableTestCase() {
   override val libraryTable: LibraryTable
     get() = LibraryTablesRegistrar.getInstance().getCustomLibraryTableByLevel("mock")!!
 
-  @Before
+  @BeforeEach
   fun registerCustomLibraryTable() {
     ExtensionPointName.create<CustomLibraryTableDescription>("com.intellij.customLibraryTable").point.registerExtension(
-      MockCustomLibraryTableDescription(), disposableRule.disposable)
+      MockCustomLibraryTableDescription(), disposable)
   }
 
   override fun createLibrary(name: String, setup: (LibraryEx.ModifiableModelEx) -> Unit): LibraryEx {

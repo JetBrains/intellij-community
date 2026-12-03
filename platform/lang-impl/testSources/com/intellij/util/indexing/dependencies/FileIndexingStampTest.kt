@@ -2,8 +2,8 @@
 package com.intellij.util.indexing.dependencies
 
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 
 class FileIndexingStampTest {
   @Test
@@ -14,9 +14,9 @@ class FileIndexingStampTest {
     assertThat(WriteOnlyFileIndexingStampImpl(42.withIndexingRequestId(1), true).isFileChanged(1.withIndexingRequestId(1))).isEqualTo(IsFileChangedResult.YES)
     assertThat(WriteOnlyFileIndexingStampImpl(1.withIndexingRequestId(42), true).isFileChanged(1.withIndexingRequestId(42))).isEqualTo(IsFileChangedResult.NO)
 
-    Assert.assertEquals(WriteOnlyFileIndexingStampImpl(1), WriteOnlyFileIndexingStampImpl(1))
-    Assert.assertEquals(WriteOnlyFileIndexingStampImpl(42), WriteOnlyFileIndexingStampImpl(42))
-    Assert.assertNotEquals(WriteOnlyFileIndexingStampImpl(41), WriteOnlyFileIndexingStampImpl(42))
+    Assertions.assertEquals(WriteOnlyFileIndexingStampImpl(1), WriteOnlyFileIndexingStampImpl(1))
+    Assertions.assertEquals(WriteOnlyFileIndexingStampImpl(42), WriteOnlyFileIndexingStampImpl(42))
+    Assertions.assertNotEquals(WriteOnlyFileIndexingStampImpl(41), WriteOnlyFileIndexingStampImpl(42))
   }
 
   @Test
@@ -27,9 +27,9 @@ class FileIndexingStampTest {
     assertThat(ReadWriteFileIndexingStampImpl(42.withIndexingRequestId(1), true).isFileChanged(1.withIndexingRequestId(1))).isEqualTo(IsFileChangedResult.YES)
     assertThat(ReadWriteFileIndexingStampImpl(1.withIndexingRequestId(42), true).isFileChanged(1.withIndexingRequestId(42))).isEqualTo(IsFileChangedResult.NO)
 
-    Assert.assertEquals(ReadWriteFileIndexingStampImpl(1), ReadWriteFileIndexingStampImpl(1));
-    Assert.assertEquals(ReadWriteFileIndexingStampImpl(42), ReadWriteFileIndexingStampImpl(42))
-    Assert.assertNotEquals(ReadWriteFileIndexingStampImpl(41), ReadWriteFileIndexingStampImpl(42))
+    Assertions.assertEquals(ReadWriteFileIndexingStampImpl(1), ReadWriteFileIndexingStampImpl(1));
+    Assertions.assertEquals(ReadWriteFileIndexingStampImpl(42), ReadWriteFileIndexingStampImpl(42))
+    Assertions.assertNotEquals(ReadWriteFileIndexingStampImpl(41), ReadWriteFileIndexingStampImpl(42))
   }
 
   @Test
@@ -37,12 +37,12 @@ class FileIndexingStampTest {
     assertThat(ProjectIndexingDependenciesService.NULL_STAMP.isFileChanged(0)).isEqualTo(IsFileChangedResult.UNKNOWN)
     assertThat(ProjectIndexingDependenciesService.NULL_STAMP.isFileChanged(42)).isEqualTo(IsFileChangedResult.UNKNOWN)
 
-    Assert.assertNotEquals(ProjectIndexingDependenciesService.NULL_STAMP, ReadWriteFileIndexingStampImpl(0))
-    Assert.assertNotEquals(ProjectIndexingDependenciesService.NULL_STAMP, WriteOnlyFileIndexingStampImpl(0))
-    Assert.assertNotEquals(ReadWriteFileIndexingStampImpl(0), ProjectIndexingDependenciesService.NULL_STAMP)
-    Assert.assertNotEquals(WriteOnlyFileIndexingStampImpl(0), ProjectIndexingDependenciesService.NULL_STAMP)
-    Assert.assertNotEquals(ProjectIndexingDependenciesService.NULL_STAMP, ReadWriteFileIndexingStampImpl(42))
-    Assert.assertNotEquals(ReadWriteFileIndexingStampImpl(42), ProjectIndexingDependenciesService.NULL_STAMP)
-    Assert.assertNotEquals(WriteOnlyFileIndexingStampImpl(42), ProjectIndexingDependenciesService.NULL_STAMP)
+    Assertions.assertNotEquals(ProjectIndexingDependenciesService.NULL_STAMP, ReadWriteFileIndexingStampImpl(0))
+    Assertions.assertNotEquals(ProjectIndexingDependenciesService.NULL_STAMP, WriteOnlyFileIndexingStampImpl(0))
+    Assertions.assertNotEquals(ReadWriteFileIndexingStampImpl(0), ProjectIndexingDependenciesService.NULL_STAMP)
+    Assertions.assertNotEquals(WriteOnlyFileIndexingStampImpl(0), ProjectIndexingDependenciesService.NULL_STAMP)
+    Assertions.assertNotEquals(ProjectIndexingDependenciesService.NULL_STAMP, ReadWriteFileIndexingStampImpl(42))
+    Assertions.assertNotEquals(ReadWriteFileIndexingStampImpl(42), ProjectIndexingDependenciesService.NULL_STAMP)
+    Assertions.assertNotEquals(WriteOnlyFileIndexingStampImpl(42), ProjectIndexingDependenciesService.NULL_STAMP)
   }
 }

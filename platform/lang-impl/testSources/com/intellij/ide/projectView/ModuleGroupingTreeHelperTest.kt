@@ -4,13 +4,22 @@ package com.intellij.ide.projectView
 import com.intellij.ide.projectView.impl.ModuleGroup
 import com.intellij.ide.projectView.impl.ModuleGroupingImplementation
 import com.intellij.ide.projectView.impl.ModuleGroupingTreeHelper
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Pair
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.tree.TreeTestUtil
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.tree.TreeUtil
-import junit.framework.TestCase
+import kotlinx.coroutines.Dispatchers
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.HashMap
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
@@ -22,20 +31,22 @@ import kotlin.collections.forEach
 import kotlin.collections.map
 import kotlin.collections.none
 
-class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
+@TestApplication
+class ModuleGroupingTreeHelperTest {
   private lateinit var tree: Tree
   private lateinit var root: MockModuleTreeNode
   private lateinit var model: DefaultTreeModel
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     root = MockModuleTreeNode("root")
     model = DefaultTreeModel(root)
     tree = Tree(model)
     TreeTestUtil.assertTreeUI(tree)
   }
 
-  fun `test disabled grouping`() {
+  @Test
+  fun `test disabled grouping`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper(false).createModuleNodes("a.main", "a.util")
     assertTreeEqual("""
             -root
@@ -48,7 +59,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
               a.util""")
   }
 
-  fun `test disabled grouping and compacting nodes`() {
+  @Test
+  fun `test disabled grouping and compacting nodes`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper(enableGrouping = false, compactGroupNodes = false).createModuleNodes("a.main", "a.util")
     assertTreeEqual("""
             -root
@@ -61,7 +73,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
               a.util""")
   }
 
-  fun `test single module`() {
+  @Test
+  fun `test single module`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper().createModuleNodes("a.main")
     assertTreeEqual("""
             -root
@@ -72,7 +85,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              a.main""")
   }
 
-  fun `test single module with disabled compacting`() {
+  @Test
+  fun `test single module with disabled compacting`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper(compactGroupNodes = false).createModuleNodes("a.main")
     assertTreeEqual("""
             -root
@@ -84,7 +98,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              a.main""")
   }
 
-  fun `test two modules`() {
+  @Test
+  fun `test two modules`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper().createModuleNodes("a.main", "a.util")
     assertTreeEqual("""
             -root
@@ -99,7 +114,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              a.util""")
   }
 
-  fun `test two modules with common prefix`() {
+  @Test
+  fun `test two modules with common prefix`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper().createModuleNodes("com.a.main", "com.a.util")
     assertTreeEqual("""
             -root
@@ -115,7 +131,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
 
   }
 
-  fun `test two modules with common prefix and parent module as a group`() {
+  @Test
+  fun `test two modules with common prefix and parent module as a group`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper().createModuleNodes("com.a.main", "com.a.util", "com.a")
     assertTreeEqual("""
             -root
@@ -131,7 +148,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              """)
   }
 
-  fun `test create two nested groups`() {
+  @Test
+  fun `test create two nested groups`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper().createModuleNodes("com.a.foo.bar", "com.a.baz", "com.a.foo.baz")
     assertTreeEqual("""
             -root
@@ -149,7 +167,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              """)
   }
 
-  fun `test two groups`() {
+  @Test
+  fun `test two groups`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper().createModuleNodes("a.main", "b.util", "a.util", "b.main")
     assertTreeEqual("""
             -root
@@ -170,7 +189,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
 """)
   }
 
-  fun `test module as a group`() {
+  @Test
+  fun `test module as a group`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper().createModuleNodes("a.impl", "a", "a.tests")
     assertTreeEqual("""
             -root
@@ -186,7 +206,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              a.tests""")
   }
 
-  fun `test module as a group with inner modules`() {
+  @Test
+  fun `test module as a group with inner modules`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createHelper().createModuleNodes("com.foo", "com.foo.bar", "com.foo.baz.zoo1", "com.foo.baz.zoo2")
     assertTreeEqual("""
             -root
@@ -200,7 +221,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
 
 
 
-  fun `test add prefix to module name`() {
+  @Test
+  fun `test add prefix to module name`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("main", "util")
     assertTreeEqual("""
             -root
@@ -214,7 +236,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
                    util""")
   }
 
-  fun `test move module node to new group`() {
+  @Test
+  fun `test move module node to new group`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("main", "util", "a.foo")
     assertTreeEqual("""
             -root
@@ -231,7 +254,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
                    util""")
   }
 
-  fun `test move module node from parent module`() {
+  @Test
+  fun `test move module node from parent module`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("a", "a.main")
     assertTreeEqual("""
             -root
@@ -245,7 +269,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              main""")
   }
 
-  fun `test move module node to parent module`() {
+  @Test
+  fun `test move module node to parent module`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("a", "main")
     val node = nodes.find { it.second.name == "main" }!!
     node.second.name = "a.main"
@@ -255,7 +280,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
               a.main""")
   }
 
-  fun `test insert component into the middle of a module name`() {
+  @Test
+  fun `test insert component into the middle of a module name`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("a", "a.main")
     val node = nodes.find { it.second.name == "a.main" }!!
     node.second.name = "a.main.util"
@@ -265,7 +291,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
               a.main.util""")
   }
 
-  fun `test move module node to child node`() {
+  @Test
+  fun `test move module node to child node`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("a.main", "a.util")
     val node = nodes.find { it.second.name == "a.util" }!!
     node.second.name = "a.main.util"
@@ -275,7 +302,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
               a.main.util""")
   }
 
-  fun `test remove component from the middle of a module name`() {
+  @Test
+  fun `test remove component from the middle of a module name`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("a.foo", "a.foo.bar.baz")
     val node = nodes.find { it.second.name == "a.foo.bar.baz" }!!
     node.second.name = "a.baz"
@@ -286,7 +314,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
               a.foo""")
   }
 
-  fun `test module node become parent module`() {
+  @Test
+  fun `test module node become parent module`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("b", "a.main")
     val node = nodes.find { it.second.name == "b" }!!
     node.second.name = "a"
@@ -296,7 +325,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
               a.main""")
   }
 
-  fun `test parent module become ordinary module`() {
+  @Test
+  fun `test parent module become ordinary module`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("a", "a.main")
     val node = nodes.find { it.second.name == "a" }!!
     node.second.name = "b"
@@ -306,7 +336,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              b""")
   }
 
-  fun `test parent module become ordinary module with disabled compacting`() {
+  @Test
+  fun `test parent module become ordinary module with disabled compacting`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper(compactGroupNodes = false).createModuleNodes("a", "a.main")
     val node = nodes.find { it.second.name == "a" }!!
     node.second.name = "b"
@@ -317,7 +348,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              b""", compactGroupNodes = false)
   }
 
-  fun `test parent module become ordinary module but group remains`() {
+  @Test
+  fun `test parent module become ordinary module but group remains`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("a", "a.main", "a.util")
     val node = nodes.find { it.second.name == "a" }!!
     node.second.name = "b"
@@ -329,7 +361,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
              b""")
   }
 
-  fun `test do not move node if its group wasn't changed`() {
+  @Test
+  fun `test do not move node if its group wasn't changed`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("a", "a.main")
     nodes.forEach {
       val node = it.first
@@ -338,7 +371,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
     }
   }
 
-  fun `test do not move node if its virtual group wasn't changed`() {
+  @Test
+  fun `test do not move node if its virtual group wasn't changed`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val nodes = createHelper().createModuleNodes("a.util.foo", "a.main.bar")
     nodes.forEach {
       val node = it.first
@@ -347,7 +381,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
     }
   }
 
-  fun `test add new module node`() {
+  @Test
+  fun `test add new module node`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val helper = createHelper()
     helper.createModuleNodes("a", "a.main")
     helper.createModuleNode(MockModule("a.b"), root, model)
@@ -359,7 +394,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
 """)
   }
 
-  fun `test remove module node`() {
+  @Test
+  fun `test remove module node`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val helper = createHelper()
     val nodes = helper.createModuleNodes("a.main", "a.util", "b")
     assertTreeEqual("""
@@ -384,7 +420,8 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
 """)
   }
 
-  fun `test remove module node with disabled compacting`() {
+  @Test
+  fun `test remove module node with disabled compacting`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val helper = createHelper(compactGroupNodes = false)
     val nodes = helper.createModuleNodes("a.main", "a.util", "b")
     assertTreeEqual("""
@@ -457,7 +494,7 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
       val node = o as MockModuleTreeNode
       if (node == root) return@forEach
       if (node is MockModuleNode) {
-        TestCase.assertEquals(node.module, expectedModuleByNode[node])
+        assertEquals(node.module, expectedModuleByNode[node])
         expectedModuleByNode.remove(node)
       }
       if (!nodeToBeMovedFilter(node)) {
@@ -470,28 +507,28 @@ class ModuleGroupingTreeHelperTest: LightPlatformTestCase() {
           val parentGroup = ModuleGroup(parentGroupPath.subList(0, i))
           val childNode = expectedNodeVirtualGroupToChildNode.remove(parentGroup)
           if (childNode != null) {
-            TestCase.assertEquals(childNode, node)
-            TestCase.assertNull("There are both virtual and real nodes for '${parentGroup.qualifiedName}' group",
-                                expectedNodeForGroup[parentGroup])
+            assertEquals(childNode, node)
+            assertNull(expectedNodeForGroup[parentGroup],
+                       "There are both virtual and real nodes for '${parentGroup.qualifiedName}' group")
           }
           else if (isGroupingEnabled()) {
-            TestCase.assertNotNull("There is no virtual or real node for '${parentGroup.qualifiedName}' group",
-                                   expectedNodeForGroup[parentGroup])
+            assertNotNull(expectedNodeForGroup[parentGroup],
+                          "There is no virtual or real node for '${parentGroup.qualifiedName}' group")
             break
           }
         }
       }
       val moduleGroup = node.moduleGroup
-      TestCase.assertSame(node, expectedNodeForGroup[moduleGroup])
+      assertSame(node, expectedNodeForGroup[moduleGroup])
       expectedNodeForGroup.remove(moduleGroup)
-      TestCase.assertEquals(moduleGroup, expectedGroupByNode[node])
+      assertEquals(moduleGroup, expectedGroupByNode[node])
       expectedGroupByNode.remove(node)
     }
-    assertEmpty("Unexpected nodes in helper", expectedNodeForGroup.entries)
-    assertEmpty("Unexpected groups in helper", expectedGroupByNode.entries)
-    assertEmpty("Unexpected modules in helper", expectedModuleByNode.entries)
+    assertThat(expectedNodeForGroup.entries).describedAs("Unexpected nodes in helper").isEmpty()
+    assertThat(expectedGroupByNode.entries).describedAs("Unexpected groups in helper").isEmpty()
+    assertThat(expectedModuleByNode.entries).describedAs("Unexpected modules in helper").isEmpty()
     if (TreeUtil.treeNodeTraverser(root).none { nodeToBeMovedFilter(it as MockModuleTreeNode) }) {
-      assertEmpty("Unexpected virtual groups in helper", expectedNodeVirtualGroupToChildNode.entries)
+      assertThat(expectedNodeVirtualGroupToChildNode.entries).describedAs("Unexpected virtual groups in helper").isEmpty()
     }
   }
 }

@@ -7,9 +7,9 @@ import com.intellij.codeInsight.hints.presentation.PresentationListener
 import com.intellij.codeInsight.hints.presentation.RootInlayPresentation
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.markup.TextAttributes
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.fail
 import java.awt.Dimension
 import java.awt.Graphics2D
 import java.awt.Point
@@ -44,7 +44,6 @@ internal class ClickCheckingPresentation(
     val expectedClickVal = expectedClick
     if (expectedClickVal == null) {
       fail("No clicks expected")
-      return
     }
     assertEquals(expectedClickVal.first, translated.x)
     assertEquals(expectedClickVal.second, translated.y)

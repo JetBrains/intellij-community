@@ -9,12 +9,15 @@ import com.intellij.execution.impl.statistics.BaseTestConfigurationFactory.First
 import com.intellij.execution.impl.statistics.BaseTestConfigurationFactory.MultiFactoryLocalTestConfigurationFactory;
 import com.intellij.execution.impl.statistics.BaseTestConfigurationFactory.MultiFactoryRemoteTestConfigurationFactory;
 import com.intellij.execution.impl.statistics.BaseTestConfigurationFactory.SecondBaseTestConfigurationFactory;
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.internal.statistic.beans.MetricEvent;
 import com.intellij.internal.statistic.eventLog.FeatureUsageData;
 import com.intellij.openapi.project.Project;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -23,13 +26,19 @@ import java.util.Objects;
 import java.util.Set;
 
 import static com.intellij.internal.statistic.FUCollectorTestCase.collectProjectStateCollectorEvents;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
+@TestApplication
+public class RunConfigurationUsageCollectorTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
 
   private void doTest(@NotNull List<? extends RunnerAndConfigurationSettings> configurations,
                       @NotNull Set<TestUsageDescriptor> expected,
                       boolean withTemporary) {
-    final Project project = getProject();
+    final Project project = projectFixture.get();
     final RunManager manager = RunManager.getInstance(project);
     try {
       for (RunnerAndConfigurationSettings configuration : configurations) {
@@ -72,9 +81,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testSingleRunConfiguration() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, false, false, false));
 
     final Set<TestUsageDescriptor> expected = new HashSet<>();
@@ -86,9 +96,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testMultipleRunConfiguration() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, false, false, false));
     configurations.add(createFirst(instance, 2, false, false, false, false));
     configurations.add(createFirst(instance, 3, false, false, false, false));
@@ -102,9 +113,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testSharedRunConfiguration() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, true, false, false, false));
 
     final Set<TestUsageDescriptor> expected = new HashSet<>();
@@ -116,9 +128,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, false);
   }
 
+  @Test
   public void testEditBeforeRunConfiguration() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, true, false, false));
 
     final Set<TestUsageDescriptor> expected = new HashSet<>();
@@ -130,9 +143,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testActivateRunConfiguration() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, false, true, false));
 
     final Set<TestUsageDescriptor> expected = new HashSet<>();
@@ -144,9 +158,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testParallelRunConfiguration() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, false, false, true));
 
     final Set<TestUsageDescriptor> expected = new HashSet<>();
@@ -158,9 +173,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testDifferentRunConfiguration() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, false, false, false));
     configurations.add(createSecond(instance, 2, false, false, false, false));
 
@@ -177,9 +193,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testRunConfigurationsWithDifferentShared() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, true, false, false, false));
     configurations.add(createFirst(instance, 2, false, false, false, false));
     configurations.add(createFirst(instance, 3, true, false, false, false));
@@ -197,9 +214,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, false);
   }
 
+  @Test
   public void testRunConfigurationsWithDifferentEditBeforeRun() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, true, false, false));
     configurations.add(createFirst(instance, 2, false, true, false, false));
     configurations.add(createFirst(instance, 3, false, false, false, false));
@@ -219,9 +237,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testRunConfigurationsWithDifferentActivate() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, false, false, false));
     configurations.add(createFirst(instance, 2, false, false, true, false));
     configurations.add(createFirst(instance, 3, false, false, false, false));
@@ -239,9 +258,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, false);
   }
 
+  @Test
   public void testRunConfigurationsWithDifferentParallel() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, false, false, false));
     configurations.add(createFirst(instance, 2, false, false, false, true));
     configurations.add(createFirst(instance, 3, false, false, false, true));
@@ -259,9 +279,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, false);
   }
 
+  @Test
   public void testMultipleDifferentRunConfiguration() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, false, false, false));
     configurations.add(createFirst(instance, 2, false, false, false, false));
     configurations.add(createSecond(instance, 3, false, false, false, false));
@@ -281,9 +302,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testDifferentRunConfigurationWithDifferentContext() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, true, false, false, false));
     configurations.add(createFirst(instance, 2, false, false, false, false));
     configurations.add(createFirst(instance, 3, true, true, false, false));
@@ -327,9 +349,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, false);
   }
 
+  @Test
   public void testDifferentRunConfigurationWithDifferentContextNotShared() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     configurations.add(createFirst(instance, 1, false, false, false, true));
     configurations.add(createFirst(instance, 2, false, false, false, true));
     configurations.add(createSecond(instance, 3, false, false, false, true));
@@ -358,9 +381,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testRunConfigurationWithLocalFactory() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     final MultiFactoryLocalTestConfigurationFactory factory = MultiFactoryLocalTestConfigurationFactory.INSTANCE;
     configurations.add(createByFactory(instance, factory, 1, false, false, false, true));
 
@@ -373,9 +397,10 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, true);
   }
 
+  @Test
   public void testRunConfigurationWithRemoteFactory() {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
     final MultiFactoryRemoteTestConfigurationFactory factory = MultiFactoryRemoteTestConfigurationFactory.INSTANCE;
     configurations.add(createByFactory(instance, factory, 1, false, false, false, true));
 
@@ -391,7 +416,7 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
   private void testRunConfigurationCount(final int countOne, final int countTwo, final int countTemp,
                                          final int expectedCount, final int expectedTempCount) {
     final List<RunnerAndConfigurationSettings> configurations = new ArrayList<>();
-    final RunManager instance = RunManager.getInstance(getProject());
+    final RunManager instance = RunManager.getInstance(projectFixture.get());
 
     for (int i = 1; i <= countOne; i ++) {
       final RunnerAndConfigurationSettings first = createFirst(instance, i, false, false, false, false);
@@ -430,50 +455,61 @@ public class RunConfigurationUsageCollectorTest extends LightPlatformTestCase {
     doTest(configurations, expected, false);
   }
 
+  @Test
   public void testRunConfigurationCountEmpty() {
     testRunConfigurationCount(0, 0, 0, 0, 0);
   }
 
+  @Test
   public void testRunConfigurationCount() {
     testRunConfigurationCount(256, 0, 0, 256, 0);
   }
 
+  @Test
   public void testRunConfigurationCountTwo() {
     testRunConfigurationCount(200, 56, 0, 256, 0);
   }
 
+  @Test
   public void testRunConfigurationMaxCount() {
     testRunConfigurationCount(550, 0, 0, 500, 0);
   }
 
+  @Test
   public void testRunConfigurationMaxCountTwo() {
     testRunConfigurationCount(500, 50, 0, 500, 0);
   }
 
+  @Test
   public void testRunConfigurationOnlyTemporary() {
     testRunConfigurationCount(0, 0, 10, 5, 5);
   }
 
+  @Test
   public void testRunConfigurationOnlyTemporaryCustomLimit() {
     RunManagerConfig config = new RunManagerConfig(PropertiesComponent.getInstance());
     config.setRecentsLimit(15);
     testRunConfigurationCount(0, 0, 15, 15, 15);
   }
 
+  @Test
   public void testRunConfigurationMixWithTemporary() {
     testRunConfigurationCount(10, 10, 10, 25, 5);
   }
 
+  @Test
   public void testRunConfigurationMixWithTemporaryCustomLimit() {
     RunManagerConfig config = new RunManagerConfig(PropertiesComponent.getInstance());
     config.setRecentsLimit(15);
     testRunConfigurationCount(10, 10, 10, 30, 10);
   }
 
+  @Test
   public void testRunConfigurationMixWithTemporaryMaxCount() {
     testRunConfigurationCount(300, 100, 50, 405, 5);
   }
 
+  @Test
   public void testRunConfigurationMixWithTemporaryMaxCountCustomLimit() {
     RunManagerConfig config = new RunManagerConfig(PropertiesComponent.getInstance());
     config.setRecentsLimit(501);

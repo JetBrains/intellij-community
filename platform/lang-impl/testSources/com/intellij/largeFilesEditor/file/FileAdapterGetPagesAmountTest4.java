@@ -3,13 +3,12 @@ package com.intellij.largeFilesEditor.file;
 
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
-import org.junit.runners.Parameterized.Parameter;
-import org.junit.runners.Parameterized.Parameters;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -17,16 +16,17 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Random;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{index}: pageSize={0},amountOfPages={1}")
+@MethodSource("data")
 public class FileAdapterGetPagesAmountTest4 {
   private static File myTempFile;
   private static VirtualFile myVirtualFile;
 
-  @BeforeClass
+  @BeforeAll
   public static void beforeClass() throws IOException {
     Random random = new Random(0);
     int fileSize = 1000;
@@ -42,13 +42,12 @@ public class FileAdapterGetPagesAmountTest4 {
     assertNotNull(myVirtualFile);
   }
 
-  @AfterClass
+  @AfterAll
   public static void afterClass() {
     FileUtil.delete(myTempFile);
     assertFalse(myTempFile.exists());
   }
 
-  @Parameters(name = " {index}: pageSize={0},amountOfPages={1}")
   public static Iterable<Object[]> data() {
     return Arrays.asList(new Object[][]{
       {1, 1000},
@@ -67,7 +66,7 @@ public class FileAdapterGetPagesAmountTest4 {
     });
   }
 
-  @Parameter
+  @Parameter(0)
   public int pageSize;
   @Parameter(1)
   public int amountOfPages;

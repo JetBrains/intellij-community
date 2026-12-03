@@ -1,10 +1,10 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.largeFilesEditor;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class UtilsTest {
 
@@ -43,7 +43,7 @@ public class UtilsTest {
   @Test
   public void calculateProgressValue_midOf1000() {
     int progress = Utils.calculatePagePositionPercent(500, 1000);
-    assertTrue("progress=" + progress, progress >= 49 && progress <= 51);
+    assertTrue(progress >= 49 && progress <= 51, "progress=" + progress);
   }
 
   @Test

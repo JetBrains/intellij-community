@@ -9,10 +9,11 @@ import com.intellij.openapi.util.Conditions;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
 
 import java.util.List;
 import java.util.Objects;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public final class ExecutionTestUtil {
   private ExecutionTestUtil() {
@@ -22,7 +23,7 @@ public final class ExecutionTestUtil {
   public static RunContentDescriptor getSingleRunContentDescriptor(@NotNull ExecutionManager executionManager) {
     List<RunContentDescriptor> descriptors = executionManager.getRunningDescriptors(Conditions.alwaysTrue());
     String actualDescriptorsMsg = stringifyDescriptors(descriptors);
-    Assert.assertEquals(actualDescriptorsMsg, 1, descriptors.size());
+    assertEquals(1, descriptors.size(), actualDescriptorsMsg);
     RunContentDescriptor descriptor = ContainerUtil.getFirstItem(descriptors);
     return Objects.requireNonNull(descriptor);
   }

@@ -1,7 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.diagnostic;
 
-import com.intellij.testFramework.UsefulTestCase;
+import com.intellij.testFramework.TeamCityLogger;
 import com.intellij.testFramework.common.ThreadLeakTracker;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -16,7 +16,7 @@ public class JVMResponsivenessMonitorTest {
   @Test
   @Timeout(value = 5, unit = SECONDS)
   public void monitorThread_IsTerminatedAfterClose() throws InterruptedException {
-    assumeFalse(UsefulTestCase.IS_UNDER_TEAMCITY,
+    assumeFalse(TeamCityLogger.isUnderTC,
                 "Test fails on TeamCity because JVMResponsivenessMonitor's thread is left running from some other test");
 
     Map<String, Thread> threadByNameBefore = ThreadLeakTracker.getThreads();

@@ -6,12 +6,13 @@ import com.intellij.codeInsight.hints.declarative.InlayActionData
 import com.intellij.codeInsight.hints.declarative.StringInlayActionPayload
 import com.intellij.codeInsight.hints.declarative.impl.views.PresentationEntryBuilder
 import com.intellij.codeInsight.hints.declarative.impl.views.TextInlayPresentationEntry
-import com.intellij.testFramework.UsefulTestCase
-import junit.framework.TestCase
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import com.intellij.codeInsight.hints.declarative.TinyTreeDebugNode as DebugNode
 
-class PresentationTreeBuilderTest : UsefulTestCase() {
+class PresentationTreeBuilderTest {
+  @Test
   fun testText() {
     val treeBuilder = PresentationTreeBuilderImpl.createRoot()
     with(treeBuilder) {
@@ -23,9 +24,10 @@ class PresentationTreeBuilderTest : UsefulTestCase() {
     val helloNode = DebugNode<Any?>(InlayTags.TEXT_TAG, "hello", mutableListOf())
     val worldNode = DebugNode<Any?>(InlayTags.TEXT_TAG, "world!", mutableListOf())
     val root = DebugNode(InlayTags.LIST_TAG, null, mutableListOf(helloNode, worldNode))
-    TestCase.assertEquals(root, debugTree)
+    assertEquals(root, debugTree)
   }
 
+  @Test
   fun testCollapsibleList() {
     val treeBuilder = PresentationTreeBuilderImpl.createRoot()
     with(treeBuilder) {
@@ -46,9 +48,10 @@ class PresentationTreeBuilderTest : UsefulTestCase() {
     val collapsedBranchNode = DebugNode(InlayTags.COLLAPSIBLE_LIST_COLLAPSED_BRANCH_TAG, null, mutableListOf(secondNode))
     val collapsibleList = DebugNode(InlayTags.COLLAPSIBLE_LIST_IMPLICITLY_EXPANDED_TAG, null, mutableListOf(expandedBranchNode, collapsedBranchNode))
     val root = DebugNode(InlayTags.LIST_TAG, null, mutableListOf(collapsibleList))
-    TestCase.assertEquals(root, debugTree)
+    assertEquals(root, debugTree)
   }
 
+  @Test
   fun testList() {
     val treeBuilder = PresentationTreeBuilderImpl.createRoot()
     with(treeBuilder) {
@@ -68,9 +71,10 @@ class PresentationTreeBuilderTest : UsefulTestCase() {
     val foldedListNode = DebugNode(InlayTags.LIST_TAG, null, mutableListOf(foldedTextNode))
     val outerListNode = DebugNode(InlayTags.LIST_TAG, null, mutableListOf(firstNode, foldedListNode, secondNode))
     val root = DebugNode(InlayTags.LIST_TAG, null, mutableListOf(outerListNode))
-    TestCase.assertEquals(root, debugTree)
+    assertEquals(root, debugTree)
   }
 
+  @Test
   fun testClickScopeHandler() {
     val treeBuilder = PresentationTreeBuilderImpl.createRoot()
     val actionData = InlayActionData(StringInlayActionPayload("payload"), "handler.id")
@@ -84,9 +88,10 @@ class PresentationTreeBuilderTest : UsefulTestCase() {
     val textNode = DebugNode<Any?>(InlayTags.TEXT_TAG, "text", mutableListOf())
     val clickHandlerNode = DebugNode(InlayTags.CLICK_HANDLER_SCOPE_TAG, actionData, mutableListOf(textNode))
     val root = DebugNode(InlayTags.LIST_TAG, null, mutableListOf(clickHandlerNode))
-    TestCase.assertEquals(root, debugTree)
+    assertEquals(root, debugTree)
   }
 
+  @Test
   fun testTooLongText() {
     val treeBuilder = PresentationTreeBuilderImpl.createRoot()
     with(treeBuilder) {
@@ -96,11 +101,12 @@ class PresentationTreeBuilderTest : UsefulTestCase() {
     val debugTree = DebugNode.buildDebugTree(tree)
     val firstNode = DebugNode<Any?>(InlayTags.TEXT_TAG, "a".repeat(30) + "…", mutableListOf())
     val root = DebugNode(InlayTags.LIST_TAG, null, mutableListOf(firstNode))
-    TestCase.assertEquals(root, debugTree)
+    assertEquals(root, debugTree)
   }
 
   // TODO add tests when there is too long text
 
+  @Test
   fun testCollapsedWithTooManyChildren() {
     val treeBuilder = PresentationTreeBuilderImpl.createRoot()
     with(treeBuilder) {
@@ -118,6 +124,6 @@ class PresentationTreeBuilderTest : UsefulTestCase() {
     }
     val tree = treeBuilder.complete()
     val entries = PresentationEntryBuilder(tree, PresentationTreeBuilderTest::class.java).buildPresentationEntries()
-    Assert.assertArrayEquals(arrayOf(TextInlayPresentationEntry("...", -1, null)), entries)
+    assertArrayEquals(arrayOf(TextInlayPresentationEntry("...", -1, null)), entries)
   }
 }

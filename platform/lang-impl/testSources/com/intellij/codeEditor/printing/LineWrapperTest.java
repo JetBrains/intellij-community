@@ -2,9 +2,9 @@
 package com.intellij.codeEditor.printing;
 
 import it.unimi.dsi.fastutil.ints.IntList;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 public class LineWrapperTest {
   private final LineWrapper.WidthProvider myWidthProvider = new LineWrapper.WidthProvider() {

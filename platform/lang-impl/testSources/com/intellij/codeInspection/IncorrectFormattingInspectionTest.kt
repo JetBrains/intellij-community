@@ -2,28 +2,46 @@
 package com.intellij.codeInspection
 
 import com.intellij.codeInspection.incorrectFormatting.IncorrectFormattingInspection
-import com.intellij.testFramework.PlatformTestUtil.getCommunityPath
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import java.io.File
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
 
-class IncorrectFormattingInspectionTest : BasePlatformTestCase() {
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/platform/lang-impl/testData/codeInspection/incorrectFormatting")
+class IncorrectFormattingInspectionTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
-  fun testBodyNormal() = doTest()
-  fun testBodyGlobalWarning() = doTest()
+  private lateinit var testName: String
 
-  fun testBodyWrongIndents() = doTest(reportPerFile = false)
-  fun testBodyExtraSpace() = doTest(reportPerFile = false)
-  fun testBodyExtraLine() = doTest(reportPerFile = false)
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+  }
 
-  fun testInvalidFile() = doTest()
+  @Test
+  fun testBodyNormal(): Unit = doTest()
+  @Test
+  fun testBodyGlobalWarning(): Unit = doTest()
+
+  @Test
+  fun testBodyWrongIndents(): Unit = doTest(reportPerFile = false)
+  @Test
+  fun testBodyExtraSpace(): Unit = doTest(reportPerFile = false)
+  @Test
+  fun testBodyExtraLine(): Unit = doTest(reportPerFile = false)
+
+  @Test
+  fun testInvalidFile(): Unit = doTest()
 
   private fun doTest(reportPerFile: Boolean = true, extension: String = "xml") {
     myFixture.enableInspections(IncorrectFormattingInspection(reportPerFile, kotlinOnly = false))
-    myFixture.testHighlighting(true, false, true, "${getTestName(true)}.$extension")
+    myFixture.testHighlighting(true, false, true, "$testName.$extension")
   }
-
-  override fun getTestDataPath() =
-    getCommunityPath().replace(File.separatorChar, '/') + "/platform/lang-impl/testData/codeInspection/incorrectFormatting/"
-
 }

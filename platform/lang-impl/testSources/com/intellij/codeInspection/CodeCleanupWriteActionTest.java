@@ -9,35 +9,57 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public class CodeCleanupWriteActionTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class CodeCleanupWriteActionTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
   /**
    * The analysis behind code cleanup needs a background thread without a read lock. Starting it from inside a write action used to
    * run it inline on the calling thread instead, because headless tasks are run synchronously.
    */
+  @Test
   public void testCleanupStartedInsideWriteAction() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    Project project = myFixture.getProject();
     PsiFile file = myFixture.configureByText("a.txt", "foo");
     myFixture.enableInspections(new ReplaceFooInspection());
     AtomicBoolean finished = new AtomicBoolean();
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> {
-      GlobalInspectionContextBase.cleanupElements(getProject(), () -> finished.set(true), file);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      WriteCommandAction.runWriteCommandAction(project, () -> {
+        GlobalInspectionContextBase.cleanupElements(project, () -> finished.set(true), file);
+      });
+      awaitCleanup(finished);
     });
-    awaitCleanup(finished);
     assertEquals("bar", myFixture.getEditor().getDocument().getText());
   }
 
+  @Test
   public void testCleanupStartedOutsideWriteAction() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    Project project = myFixture.getProject();
     PsiFile file = myFixture.configureByText("a.txt", "foo");
     myFixture.enableInspections(new ReplaceFooInspection());
     AtomicBoolean finished = new AtomicBoolean();
-    GlobalInspectionContextBase.cleanupElements(getProject(), () -> finished.set(true), file);
-    awaitCleanup(finished);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      GlobalInspectionContextBase.cleanupElements(project, () -> finished.set(true), file);
+      awaitCleanup(finished);
+    });
     assertEquals("bar", myFixture.getEditor().getDocument().getText());
   }
 

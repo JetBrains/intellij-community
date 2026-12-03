@@ -1,43 +1,39 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.roots
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.rules.ProjectModelRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.rules.ProjectModelExtension
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.jps.model.module.UnknownSourceRootType
 import org.jetbrains.jps.model.serialization.JpsModelSerializerExtension
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 
+@TestApplication
 class CustomSourceRootTypeTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
   @JvmField
-  val projectModel = ProjectModelRule()
+  @RegisterExtension
+  val projectModel = ProjectModelExtension()
 
-  @Rule
-  @JvmField
-  val tempDirectory = TempDirectory()
+  @TempDir
+  lateinit var tempDirectory: Path
 
-  @Rule
-  @JvmField
-  val disposable = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   lateinit var module: Module
 
-  @Before
+  @BeforeEach
   fun setUp() {
+    tempDirectory = tempDirectory.toRealPath()
     module = projectModel.createModule()
     JpsModelSerializerExtension.getExtensions()
   }
@@ -59,7 +55,7 @@ class CustomSourceRootTypeTest {
     assertThat(sourceFolderWithUnknownType.file).isEqualTo(srcDir)
     assertThat(sourceFolderWithUnknownType.rootType).isInstanceOf(UnknownSourceRootType::class.java)
 
-    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(tempDirectory.newDirectory(), disposable.disposable)
+    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(Files.createTempDirectory(tempDirectory, "").toFile(), disposable)
     val sourceFolder = ModuleRootManager.getInstance(module).contentEntries.single().sourceFolders.single()
     assertThat(sourceFolder.file).isEqualTo(srcDir)
     assertThat(sourceFolder.rootType).isEqualTo(TestCustomSourceRootType.INSTANCE)
@@ -68,7 +64,7 @@ class CustomSourceRootTypeTest {
 
   @Test
   fun `edit custom root properties`() {
-    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(tempDirectory.newDirectory(), disposable.disposable)
+    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(Files.createTempDirectory(tempDirectory, "").toFile(), disposable)
     val srcDir = projectModel.baseProjectDir.newVirtualDirectory("src")
     val committed = run {
       val model = createModifiableModel(module)
@@ -100,7 +96,7 @@ class CustomSourceRootTypeTest {
 
   @Test
   fun `discard changes in custom properties if model is disposed`() {
-    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(tempDirectory.newDirectory(), disposable.disposable)
+    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(Files.createTempDirectory(tempDirectory, "").toFile(), disposable)
     val srcDir = projectModel.baseProjectDir.newVirtualDirectory("src")
     val committed = run {
       val model = createModifiableModel(module)
@@ -128,7 +124,7 @@ class CustomSourceRootTypeTest {
 
   private fun runWithRegisteredExtension(action: () -> Unit) {
     val disposable = Disposer.newDisposable()
-    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(tempDirectory.newDirectory(), disposable)
+    TestCustomRootModelSerializerExtension.registerTestCustomSourceRootType(Files.createTempDirectory(tempDirectory, "").toFile(), disposable)
     try {
       action()
     }

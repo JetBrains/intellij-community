@@ -1,21 +1,28 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.indexing
 
-import com.intellij.testFramework.rules.TempDirectory
 import com.intellij.util.indexing.projectFilter.ConcurrentFileIds
 import com.intellij.util.indexing.projectFilter.readIndexableFilesFilter
 import com.intellij.util.io.DataOutputStream
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.DataInputStream
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.io.path.inputStream
 import kotlin.io.path.outputStream
 
 class PersistentProjectIndexableFilesFilterTest {
-  @get: Rule
-  val tempDir: TempDirectory = TempDirectory()
+  @TempDir
+  lateinit var tempDir: Path
+
+  @BeforeEach
+  fun setUp() {
+    tempDir = tempDir.toRealPath()
+  }
 
   @Test
   fun `test file ids store and read`() {
@@ -29,7 +36,7 @@ class PersistentProjectIndexableFilesFilterTest {
 
   @Test
   fun `test reading filter of version 1`() {
-    val file = tempDir.newDirectoryPath().resolve("test-PersistentProjectIndexableFilesFilter")
+    val file = Files.createTempDirectory(tempDir, "dir").resolve("test-PersistentProjectIndexableFilesFilter")
     DataOutputStream(file.outputStream().buffered()).use {
       it.writeInt(1) // version
       createFileIds(10).writeTo(it)
@@ -39,7 +46,7 @@ class PersistentProjectIndexableFilesFilterTest {
   }
 
   private fun doTest(size: Int) {
-    val file = tempDir.newDirectoryPath().resolve("test-PersistentProjectIndexableFilesFilter")
+    val file = Files.createTempDirectory(tempDir, "dir").resolve("test-PersistentProjectIndexableFilesFilter")
     val ids = createFileIds(size)
     assertEquals(size, ids.cardinality)
     DataOutputStream(file.outputStream().buffered()).use {

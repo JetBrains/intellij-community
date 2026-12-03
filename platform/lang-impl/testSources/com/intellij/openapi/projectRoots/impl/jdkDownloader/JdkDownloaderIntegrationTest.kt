@@ -4,20 +4,24 @@ package com.intellij.openapi.projectRoots.impl.jdkDownloader
 import com.intellij.idea.TestFor
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.platform.eel.provider.localEel
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.system.CpuArch
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class JdkDownloaderIntegrationTest : BasePlatformTestCase() {
+@TestApplication
+class JdkDownloaderIntegrationTest {
   @Test
   fun `test default model can be downloaded and parsed`() {
     lateinit var lastError: Throwable
     repeat(5) {
       val result = runCatching {
         val data = JdkListDownloader.getInstance().downloadForUI(null)
-        Assert.assertTrue(data.isNotEmpty())
-        Assert.assertTrue(data.all { it.sharedIndexAliases.isNotEmpty() })
+        assertTrue(data.isNotEmpty())
+        assertTrue(data.all { it.sharedIndexAliases.isNotEmpty() })
 
         //IDEA-253533
         buildJdkDownloaderModel(data, localEel)
@@ -40,7 +44,7 @@ class JdkDownloaderIntegrationTest : BasePlatformTestCase() {
       val result = runCatching {
         val data = JdkListDownloader.getInstance().downloadModelForJdkInstaller(null)
         val jbr = data.filter { it.matchesVendor("jbr") }
-        Assert.assertTrue(jbr.isNotEmpty() || SystemInfo.isLinux && CpuArch.isArm64())
+        assertTrue(jbr.isNotEmpty() || SystemInfo.isLinux && CpuArch.isArm64())
       }
       if (result.isSuccess) return
       lastError = result.exceptionOrNull()!!
@@ -68,9 +72,9 @@ class JdkDownloaderIntegrationTest : BasePlatformTestCase() {
       //must return cached JdkItem objects
       packs.forEach { p1 ->
         packs.forEach { p2 ->
-          Assert.assertEquals(p1.size, p2.size)
+          assertEquals(p1.size, p2.size)
           for (i in p1.indices) {
-            Assert.assertSame(p1[i], p2[i])
+            assertSame(p1[i], p2[i])
           }
         }
       }
@@ -96,10 +100,10 @@ class JdkDownloaderIntegrationTest : BasePlatformTestCase() {
       packs.forEach { p1 ->
         packs.forEach { p2 ->
           if (p1 !== p2) {
-            Assert.assertEquals(p1.size, p2.size)
+            assertEquals(p1.size, p2.size)
             for (i in p1.indices) {
-              Assert.assertNotSame(p1[i], p2[i])
-              Assert.assertEquals(p1[i], p2[i])
+              assertNotSame(p1[i], p2[i])
+              assertEquals(p1[i], p2[i])
             }
           }
         }

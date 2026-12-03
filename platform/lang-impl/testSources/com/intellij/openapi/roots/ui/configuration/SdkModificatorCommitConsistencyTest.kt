@@ -1,7 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.roots.ui.configuration
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.projectRoots.AdditionalDataConfigurable
 import com.intellij.openapi.projectRoots.ProjectJdkTable
@@ -10,23 +12,45 @@ import com.intellij.openapi.projectRoots.SdkAdditionalData
 import com.intellij.openapi.projectRoots.SdkModel
 import com.intellij.openapi.projectRoots.SdkModificator
 import com.intellij.openapi.projectRoots.SdkType
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.platform.eel.provider.LocalEelMachine
 import com.intellij.platform.workspace.jps.entities.SdkEntity
 import com.intellij.platform.workspace.jps.serialization.impl.ELEMENT_ADDITIONAL
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.assertErrorLogged
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
+import kotlinx.coroutines.Dispatchers
 import org.jdom.Element
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
-class SdkModificatorCommitConsistencyTest : HeavyPlatformTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+class SdkModificatorCommitConsistencyTest {
+  private lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
+    testRootDisposable = Disposer.newDisposable()
     SdkType.EP_NAME.point.registerExtension(ConsistencyTestSdkType(), testRootDisposable)
   }
 
-  fun `test change listeners see the committed bridge`() {
+  @AfterEach
+  fun tearDown() {
+    if (::testRootDisposable.isInitialized) {
+      timeoutRunBlocking(context = Dispatchers.EDT) {
+        Disposer.dispose(testRootDisposable)
+      }
+    }
+  }
+
+  @Test
+  fun `test change listeners see the committed bridge`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = createRegisteredSdk()
     var bridgeNameInListener: String? = null
     var bridgeDataInListener: String? = null
@@ -50,7 +74,8 @@ class SdkModificatorCommitConsistencyTest : HeavyPlatformTestCase() {
     assertEquals("b", (sdk.sdkAdditionalData as ConsistencyTestSdkAdditionalData).data)
   }
 
-  fun `test commit of null additional data clears the bridge`() {
+  @Test
+  fun `test commit of null additional data clears the bridge`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = createRegisteredSdk()
 
     val modificator = sdk.sdkModificator
@@ -61,7 +86,8 @@ class SdkModificatorCommitConsistencyTest : HeavyPlatformTestCase() {
     assertNull(sdk.sdkAdditionalData)
   }
 
-  fun `test applyChangesWithoutWriteAction on a registered SDK reports an error`() {
+  @Test
+  fun `test applyChangesWithoutWriteAction on a registered SDK reports an error`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val sdk = createRegisteredSdk()
 
     val modificator = sdk.sdkModificator

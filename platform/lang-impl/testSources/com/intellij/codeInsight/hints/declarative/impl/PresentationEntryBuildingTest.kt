@@ -9,9 +9,11 @@ import com.intellij.codeInsight.hints.declarative.StringInlayActionPayload
 import com.intellij.codeInsight.hints.declarative.impl.views.InlayPresentationEntry
 import com.intellij.codeInsight.hints.declarative.impl.views.PresentationEntryBuilder
 import com.intellij.codeInsight.hints.declarative.impl.views.TextInlayPresentationEntry
-import com.intellij.testFramework.UsefulTestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class PresentationEntryBuildingTest : UsefulTestCase() {
+class PresentationEntryBuildingTest {
+  @Test
   fun testSimpleText() {
     testBuildEntries(txt("hello"), txt("world!")) {
       text("hello")
@@ -19,6 +21,7 @@ class PresentationEntryBuildingTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testFoldedText() {
     testBuildEntries(txt("1"), txt("2"), txt("3")) {
       text("1")
@@ -29,6 +32,7 @@ class PresentationEntryBuildingTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testCollapsibleListInExpandedState() {
     testBuildEntries(txt("collapsed")) {
       collapsibleList(
@@ -42,6 +46,7 @@ class PresentationEntryBuildingTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testCollapsibleListInCollapsedState() {
     testBuildEntries(txt("expanded")) {
       collapsibleList(
@@ -55,20 +60,24 @@ class PresentationEntryBuildingTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testCollapsibleWithButtonExpanded() {
     testBuildEntries(txt("List"), txt("<"), txt("String"), txt(">"), b = { stringListGenerics(CollapseState.Expanded) })
   }
 
+  @Test
   fun testCollapsibleWithButtonCollapsed() {
     testBuildEntries(txt("List"), txt("<...>"), b = { stringListGenerics(CollapseState.Collapsed) })
   }
 
+  @Test
   fun testTextNoClick() {
     testClickSegments(ClickSegment("text", actionData = null)) {
       text("text")
     }
   }
 
+  @Test
   fun testTextWithHandler() {
     val actionData = InlayActionData(StringInlayActionPayload("payload"), "handler.id")
     testClickSegments(ClickSegment("text", actionData = actionData)) {
@@ -76,6 +85,7 @@ class PresentationEntryBuildingTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testTextWithHandler2() {
     val actionData = InlayActionData(StringInlayActionPayload("payload"), "handler.id")
     testClickSegments(ClickSegment("ab", actionData = actionData)) {
@@ -84,6 +94,7 @@ class PresentationEntryBuildingTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testClickHandlerScope() {
     val actionData = InlayActionData(StringInlayActionPayload("payload"), "handler.id")
     testClickSegments(ClickSegment("ab", actionData = actionData)) {
@@ -95,6 +106,7 @@ class PresentationEntryBuildingTest : UsefulTestCase() {
   }
 
 
+  @Test
   fun testListCollapsesWhenTooDeep() {
     testBuildText("List<List<...>>") {
       genericList(CollapseState.NoPreference) {
@@ -109,6 +121,7 @@ class PresentationEntryBuildingTest : UsefulTestCase() {
     }
   }
 
+  @Test
   fun testTooLongList() {
     val expected = ArrayList<TextInlayPresentationEntry>(PresentationTreeBuilderImpl.MAX_NODE_COUNT - 1) // + root
     repeat(PresentationTreeBuilderImpl.MAX_NODE_COUNT - 2) {

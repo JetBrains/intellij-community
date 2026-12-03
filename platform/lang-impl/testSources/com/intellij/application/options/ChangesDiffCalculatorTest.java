@@ -17,13 +17,18 @@ package com.intellij.application.options;
 
 import com.intellij.openapi.editor.impl.DocumentImpl;
 import com.intellij.openapi.util.TextRange;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 
-public class ChangesDiffCalculatorTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class ChangesDiffCalculatorTest {
+  @Test
   public void testEmpty() {
     doTest("", "");
 
@@ -32,6 +37,7 @@ public class ChangesDiffCalculatorTest extends LightPlatformTestCase {
     doTest("a\nb\nc\n", "a\nb\nc\n");
   }
 
+  @Test
   public void testSimple() {
     doTest("", "X",
            new TextRange(0, 1));
@@ -52,6 +58,7 @@ public class ChangesDiffCalculatorTest extends LightPlatformTestCase {
            new TextRange(3, 4));
   }
 
+  @Test
   public void testWhitespaceSequences() {
     doTest("X     Y", "X  Y",
            new TextRange(3, 3));

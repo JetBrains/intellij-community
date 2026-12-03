@@ -2,25 +2,32 @@
 package com.intellij.ide.macro
 
 import com.intellij.openapi.actionSystem.DataContext
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class MacroExpandingTest: LightPlatformTestCase() {
+@TestApplication
+class MacroExpandingTest {
+  @Test
   fun testIncomplete() {
     assertEquals("\$Regular", expand("\$Regular"))
     assertEquals("\$Regular(", expand("\$Regular("))
   }
 
+  @Test
   fun testRegularMacro() {
     assertEquals("foo", expand("\$Regular\$"))
     assertEquals("prefix_foo", expand("prefix_\$Regular\$"))
     assertEquals("foofoofoo", expand("\$Regular\$\$Regular\$\$Regular\$"))
   }
 
+  @Test
   fun testMacroWithParams() {
     assertEquals("param", expand("\$WithParams(param)\$"))
     assertEquals("", expand("\$WithParams()\$"))
   }
 
+  @Test
   fun testPrompt() {
     assertEquals("\$Prompt", expand("\$Prompt"))
     assertEquals("Prompt null null", expand("\$Prompt\$"))

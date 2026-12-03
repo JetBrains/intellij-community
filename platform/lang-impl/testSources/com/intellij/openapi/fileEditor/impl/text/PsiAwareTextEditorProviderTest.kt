@@ -3,6 +3,7 @@
 package com.intellij.openapi.fileEditor.impl.text
 
 import com.intellij.lang.Language
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.ex.util.EmptyEditorHighlighter
@@ -16,22 +17,35 @@ import com.intellij.openapi.fileTypes.FileTypeEditorHighlighterProviders
 import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.Icon
 import kotlin.coroutines.CoroutineContext
 
-class PsiAwareTextEditorProviderTest : LightPlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+class PsiAwareTextEditorProviderTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
 
-  fun testSyntaxHighlighterPreloadDoesNotOverlapEditorInitialization() = timeoutRunBlocking {
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @Test
+  fun testSyntaxHighlighterPreloadDoesNotOverlapEditorInitialization(): Unit = timeoutRunBlocking {
     val preloaded = AtomicBoolean()
     val highlighter = object : EmptyEditorHighlighter() {
       override fun createIterator(startOffset: Int): HighlighterIterator {
@@ -63,7 +77,7 @@ class PsiAwareTextEditorProviderTest : LightPlatformTestCase() {
         exception
       }
 
-      assertTrue("The syntax highlighter must be preloaded before editor initialization", exception.preloaded)
+      assertTrue(exception.preloaded, "The syntax highlighter must be preloaded before editor initialization")
     }
     finally {
       editorScope.cancel()

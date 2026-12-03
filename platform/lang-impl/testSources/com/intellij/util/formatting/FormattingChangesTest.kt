@@ -4,11 +4,23 @@ package com.intellij.util.formatting
 import com.intellij.application.options.CodeStyle
 import com.intellij.codeInspection.incorrectFormatting.detectFormattingChanges
 import com.intellij.openapi.util.TextRange
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import junit.framework.AssertionFailedError
+import com.intellij.openapi.util.text.StringUtil
+import com.intellij.openapi.application.readAction
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.opentest4j.AssertionFailedError
 
-class FormattingChangesTest : BasePlatformTestCase() {
-  fun testDetectFormattingChangesIn() {
+@TestApplication
+class FormattingChangesTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
+  @Test
+  fun testDetectFormattingChangesIn(): Unit = timeoutRunBlocking {
     val original = """
       |<root>
       |  <child  attr="foo"/>
@@ -24,10 +36,10 @@ class FormattingChangesTest : BasePlatformTestCase() {
       USE_TAB_CHARACTER = true
       TAB_SIZE = 4
     }
-    val changes = detectFormattingChanges(myFixture.file)
+    val changes = readAction { detectFormattingChanges(myFixture.file) }
     if (changes == null) throw AssertionFailedError()
-    assertSameLines(original, changes.preFormatText.toString())
-    assertSameLines(formatted, changes.postFormatText.toString())
+    assertEquals(StringUtil.convertLineSeparators(original.trim()), StringUtil.convertLineSeparators(changes.preFormatText.toString().trim()))
+    assertEquals(StringUtil.convertLineSeparators(formatted.trim()), StringUtil.convertLineSeparators(changes.postFormatText.toString().trim()))
     assertEquals(2, changes.mismatches.size)
     changes.mismatches[0].run {
       // the '\n' before indentation is included, it is a single continuous segment of whitespaces

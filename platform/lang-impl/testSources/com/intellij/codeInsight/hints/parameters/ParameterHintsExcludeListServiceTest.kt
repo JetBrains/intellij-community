@@ -10,18 +10,48 @@ import com.intellij.codeInsight.hints.settings.ParameterNameHintsSettings
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.lang.Language
 import com.intellij.lang.LanguageExtensionPoint
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileTypes.FileTypeManager
 import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.openapi.fileTypes.impl.FileTypeManagerImpl
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import javax.swing.Icon
 
-class ParameterHintsExcludeListServiceTest : LightPlatformTestCase() {
+@TestApplication
+class ParameterHintsExcludeListServiceTest {
+  private lateinit var testRootDisposable: Disposable
 
-  fun `test inlay provider exclude list is included in dependent config provider`() {
+  @BeforeEach
+  fun setUp() {
+    testRootDisposable = Disposer.newDisposable()
+  }
+
+  @AfterEach
+  fun tearDown(): Unit = timeoutRunBlocking {
+    if (::testRootDisposable.isInitialized) {
+      withContext(Dispatchers.EDT) {
+        Disposer.dispose(testRootDisposable)
+      }
+    }
+  }
+
+  @Test
+  fun `test inlay provider exclude list is included in dependent config provider`(): Unit = timeoutRunBlocking {
     val langA = registerTestLanguageA()
     val langB = registerTestLanguageB(null)
     registerInlayProviders(langA, InlayProvider())
@@ -34,7 +64,7 @@ class ParameterHintsExcludeListServiceTest : LightPlatformTestCase() {
     assertTrue(service.isExcluded("a.equals", listOf("other"), langB))
     assertFalse(service.isExcluded("a.contains", listOf("elem"), langA))
 
-    assertSize(DefaultExcludeList_1.size + DefaultExcludeList_2.size, service.getFullExcludeList(langB))
+    assertEquals(DefaultExcludeList_1.size + DefaultExcludeList_2.size, service.getFullExcludeList(langB).size)
 
     // updates to backing settings are reflected
     removePatterns(langA, "*.equals(*)")
@@ -45,7 +75,8 @@ class ParameterHintsExcludeListServiceTest : LightPlatformTestCase() {
     assertTrue(service.isExcluded("a.equals", listOf("other"), langA))
   }
 
-  fun `test exclude list is inherited from a base language`() {
+  @Test
+  fun `test exclude list is inherited from a base language`(): Unit = timeoutRunBlocking {
     val langA = registerTestLanguageA()
     val langB = registerTestLanguageB(langA)
     registerInlayProviders(langA, InlayProvider())
@@ -79,17 +110,19 @@ class ParameterHintsExcludeListServiceTest : LightPlatformTestCase() {
     )
   }
 
-  private fun registerTestLanguageA(): Language = registerTestLanguage(makeLanguageFileTypeA())
-  private fun registerTestLanguageB(base: Language? = null): Language = registerTestLanguage(makeLanguageFileTypeB(base))
+  private suspend fun registerTestLanguageA(): Language = registerTestLanguage(makeLanguageFileTypeA())
+  private suspend fun registerTestLanguageB(base: Language? = null): Language = registerTestLanguage(makeLanguageFileTypeB(base))
 
-  private fun registerTestLanguage(fileType: LanguageFileType): Language {
+  private suspend fun registerTestLanguage(fileType: LanguageFileType): Language {
     val manager = FileTypeManager.getInstance() as FileTypeManagerImpl
-    manager.registerFileType(
-      fileType,
-      emptyList(),
-      testRootDisposable,
-      pluginDescriptor
-    )
+    withContext(Dispatchers.EDT) {
+      manager.registerFileType(
+        fileType,
+        emptyList(),
+        testRootDisposable,
+        pluginDescriptor
+      )
+    }
     return fileType.language
   }
 

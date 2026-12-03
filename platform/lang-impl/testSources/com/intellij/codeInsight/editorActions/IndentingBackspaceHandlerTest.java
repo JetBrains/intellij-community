@@ -15,28 +15,62 @@
  */
 package com.intellij.codeInsight.editorActions;
 
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.actionSystem.IdeActions;
+import com.intellij.openapi.command.CommandProcessor;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EditorTestUtil;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.FileBasedArgumentProvider;
 import com.intellij.testFramework.FileBasedTestCaseHelper;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ArgumentsSource;
 
-@RunWith(com.intellij.testFramework.Parameterized.class)
-@TestDataPath("$CONTENT_ROOT/testData/editor/indentingBackspace/")
-public class IndentingBackspaceHandlerTest extends LightPlatformCodeInsightTestCase implements FileBasedTestCaseHelper {
-  @Override
-  protected @NotNull String getTestDataPath() {
-    return myTestDataPath == null ? PlatformTestUtil.getCommunityPath() + "/platform/lang-impl/testData" : super.getTestDataPath();
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightModuleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/platform/lang-impl/testData/editor/indentingBackspace")
+public class IndentingBackspaceHandlerTest implements FileBasedTestCaseHelper {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightModuleFixture(projectFixture);
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(getTestDataPath() + "/editor/indentingBackspace");
   }
 
-  @Test
-  public void testAction() {
-    configureByFile(myFileSuffix);
-    backspace();
-    checkResultByFile(myFileSuffix.replace(".", "-after."));
+  /**
+   * {@link FileBasedArgumentProvider} finds this method by its name, and calls it on a new instance of the class.
+   */
+  private @NotNull String getTestDataPath() {
+    return PlatformTestUtil.getCommunityPath() + "/platform/lang-impl/testData";
+  }
+
+  @ParameterizedTest(name = "{0}", quoteTextArguments = false)
+  @ArgumentsSource(FileBasedArgumentProvider.class)
+  public void testAction(String fileSuffix) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(fileSuffix);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      Editor editor = myFixture.getEditor();
+      CommandProcessor.getInstance().executeCommand(
+        myFixture.getProject(), () -> EditorTestUtil.executeAction(editor, IdeActions.ACTION_EDITOR_BACKSPACE, true), "", null,
+        editor.getDocument());
+    });
+    myFixture.checkResultByFile(fileSuffix.replace(".", "-after."));
   }
 
   @Nullable

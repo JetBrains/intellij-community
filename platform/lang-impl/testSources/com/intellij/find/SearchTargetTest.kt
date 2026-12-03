@@ -5,12 +5,22 @@ import com.intellij.ide.impl.HeadlessDataManager.fallbackToProductionDataManager
 import com.intellij.lang.fakeLang.FakeFile
 import com.intellij.lang.fakeLang.FakeLanguage
 import com.intellij.lang.fakeLang.registerFakeLanguage
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.Disposable
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-internal class SearchTargetTest : BasePlatformTestCase() {
-  override fun setUp() {
-    super.setUp()
+@TestApplication
+internal class SearchTargetTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
+  @BeforeEach
+  fun setUp(@TestDisposable testRootDisposable: Disposable) {
     // use production data manager!
     fallbackToProductionDataManager(testRootDisposable)
 
@@ -18,8 +28,9 @@ internal class SearchTargetTest : BasePlatformTestCase() {
     registerTestSymbolAndSearchTarget(testRootDisposable, FakeLanguage.id, FakeFile::class.java.name)
   }
 
+  @Test
   fun testSearchTarget() {
-    val fileName = getTestName(false) + ".fake"
+    val fileName = "SearchTarget.fake"
 
     myFixture.configureByText(fileName, """
        search <caret>targets must work, targets are important

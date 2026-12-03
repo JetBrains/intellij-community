@@ -3,6 +3,7 @@ package com.intellij.ide.projectView.actions
 
 import com.intellij.ide.analysisignore.ANALYSIS_IGNORE_FILE_NAME
 import com.intellij.ide.ui.VirtualFileAppearanceListener
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -22,38 +23,31 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.rules.ProjectModelExtension
 import com.intellij.workspaceModel.ide.OptionalExclusionContributor
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 
+@TestApplication
 class MarkExcludeRootActionTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
   @JvmField
-  val projectModel = ProjectModelRule()
+  @RegisterExtension
+  val projectModel = ProjectModelExtension()
 
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var testDisposable: Disposable
 
   private lateinit var module: Module
   private lateinit var contentRoot: VirtualFile
 
-  @Before
+  @BeforeEach
   fun setUp() {
     module = projectModel.createModule()
     contentRoot = projectModel.baseProjectDir.newVirtualDirectory("module/content")
@@ -125,7 +119,7 @@ class MarkExcludeRootActionTest {
   fun `excluding a file fires a virtual-file-appearance event for it`() {
     val file = projectModel.baseProjectDir.newVirtualFile("module/content/generated.bin")
     val changed = mutableListOf<VirtualFile>()
-    ApplicationManager.getApplication().messageBus.connect(disposableRule.disposable)
+    ApplicationManager.getApplication().messageBus.connect(testDisposable)
       .subscribe(VirtualFileAppearanceListener.TOPIC, VirtualFileAppearanceListener { changed.add(it) })
 
     invoke(MarkExcludeRootAction(), file)
@@ -139,7 +133,7 @@ class MarkExcludeRootActionTest {
     invoke(MarkExcludeRootAction(), file)
 
     val changed = mutableListOf<VirtualFile>()
-    ApplicationManager.getApplication().messageBus.connect(disposableRule.disposable)
+    ApplicationManager.getApplication().messageBus.connect(testDisposable)
       .subscribe(VirtualFileAppearanceListener.TOPIC, VirtualFileAppearanceListener { changed.add(it) })
 
     invoke(UnmarkRootAction(), file)
@@ -180,7 +174,7 @@ class MarkExcludeRootActionTest {
     ExtensionTestUtil.maskExtensions(
       ExtensionPointName<OptionalExclusionContributor>("com.intellij.workspaceModel.optionalExclusionContributor"),
       listOf(FakeExclusionContributor(canCancel)),
-      disposableRule.disposable,
+      testDisposable,
     )
   }
 

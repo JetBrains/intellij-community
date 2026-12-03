@@ -9,43 +9,54 @@ import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder;
 import com.intellij.execution.ui.RunContentDescriptor;
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.idea.IJIgnore;
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
 import com.intellij.openapi.project.Project;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class ExecutionManagerRerunSingletonTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ExecutionManagerRerunSingletonTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
 
   private boolean myRestartRequiresConfirmation;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    RunManagerConfig config = RunManagerImpl.getInstanceImpl(getProject()).getConfig();
+  @BeforeEach
+  public void setUp() {
+    RunManagerConfig config = RunManagerImpl.getInstanceImpl(projectFixture.get()).getConfig();
     myRestartRequiresConfirmation = config.isRestartRequiresConfirmation();
     config.setRestartRequiresConfirmation(false);
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      ExecutionTestUtil.terminateAllRunningDescriptors(ExecutionManager.getInstance(getProject()));
-      RunManagerConfig config = RunManagerImpl.getInstanceImpl(getProject()).getConfig();
-      config.setRestartRequiresConfirmation(myRestartRequiresConfirmation);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  public void tearDown() {
+    ExecutionTestUtil.terminateAllRunningDescriptors(ExecutionManager.getInstance(projectFixture.get()));
+    RunManagerConfig config = RunManagerImpl.getInstanceImpl(projectFixture.get()).getConfig();
+    config.setRestartRequiresConfirmation(myRestartRequiresConfirmation);
   }
 
   @IJIgnore(issue = "IDEA-354952")
+  @Test
   public void testRerunSingleton() {
-    Project project = getProject();
+    EdtTestUtil.runInEdtAndWait(() -> doTestRerunSingleton(projectFixture.get()));
+  }
+
+  private static void doTestRerunSingleton(@NotNull Project project) {
     ExecutionManagerImpl executionManager = ExecutionManagerImpl.getInstance(project);
 
     FakeRunConfiguration rc = new FakeRunConfiguration(project, true);

@@ -2,8 +2,9 @@
 package com.intellij.codeInsight.hints.declarative
 
 import com.intellij.codeInsight.hints.declarative.impl.util.TinyTree
-import com.intellij.testFramework.UsefulTestCase
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInput
@@ -12,7 +13,8 @@ import java.io.DataOutput
 import java.io.DataOutputStream
 import com.intellij.codeInsight.hints.declarative.TinyTreeDebugNode as DebugNode
 
-class TinyTreeTest : UsefulTestCase() {
+class TinyTreeTest {
+  @Test
   fun testAddToTreeInReverseOrder() {
     val tinyTree = createTree()
     assertTreeStructure(tinyTree)
@@ -29,9 +31,10 @@ class TinyTreeTest : UsefulTestCase() {
         DebugNode(50, "bottom right", mutableListOf())
       ))
     ))
-    TestCase.assertEquals(expectedNode, debugTree)
+    assertEquals(expectedNode, debugTree)
   }
 
+  @Test
   fun testReverseChildren() {
     val tinyTree = createTree()
     tinyTree.reverseChildren()
@@ -44,18 +47,20 @@ class TinyTreeTest : UsefulTestCase() {
       )),
       DebugNode(20, "left", mutableListOf())
     ))
-    TestCase.assertEquals(expectedNode, debugTree)
+    assertEquals(expectedNode, debugTree)
   }
 
+  @Test
   fun testAddTooManyElements() {
     val tree = TinyTree(1, 1)
-    assertThrows(TinyTree.TooManyElementsException::class.java) {
+    assertThrows<TinyTree.TooManyElementsException> {
       repeat(200) {
         tree.add(0, it.toByte(), it)
       }
     }
   }
 
+  @Test
   fun testTreeSerde() {
     val externalizer = object : TinyTree.Externalizer<String>() {
       override fun writeDataPayload(output: DataOutput, payload: String): Unit = output.writeUTF(payload)

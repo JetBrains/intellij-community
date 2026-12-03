@@ -6,13 +6,31 @@ import com.intellij.codeInsight.hints.InlayHintsProviderExtensionBean
 import com.intellij.codeInsight.hints.InlayHintsSettings
 import com.intellij.codeInsight.hints.SettingsKey
 import com.intellij.lang.Language
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.containers.MultiMap
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class InlaySettingsTest : LightPlatformTestCase() {
+@TestApplication
+class InlaySettingsTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
 
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @Test
   fun testSettingsPersisted() {
     val settings = InlayHintsSettings()
     val language = object: Language("foobar1") {}
@@ -35,6 +53,7 @@ class InlaySettingsTest : LightPlatformTestCase() {
     assertEquals("foo", newSettings.getLastViewedProviderId())
   }
 
+  @Test
   fun testLastProviderKey() {
     val settings = InlayHintsSettings()
     assertEquals(null, settings.getLastViewedProviderId())
@@ -44,6 +63,7 @@ class InlaySettingsTest : LightPlatformTestCase() {
     assertEquals("k2", settings.getLastViewedProviderId())
   }
 
+  @Test
   fun testGlobalSwitch() {
     val settings = InlayHintsSettings()
     val language = Language.ANY
@@ -53,6 +73,7 @@ class InlaySettingsTest : LightPlatformTestCase() {
     assertFalse(settings.hintsShouldBeShown(language))
   }
 
+  @Test
   fun testLanguageSwitch() {
     val settings = InlayHintsSettings()
     val language = Language.ANY
@@ -64,6 +85,7 @@ class InlaySettingsTest : LightPlatformTestCase() {
     assertFalse(settings.hintsShouldBeShown(key, language))
   }
 
+  @Test
   fun testAllProviders() {
     val all = Language.getRegisteredLanguages().flatMap { lang: Language ->
       InlaySettingsProvider.EP.getExtensions().flatMap {
@@ -87,16 +109,18 @@ class InlaySettingsTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun testFindSettingsGetsValueFromCache() {
     val hintsSettings = InlayHintsSettings()
     val key = SettingsKey<Int>("foo")
     val settings = hintsSettings.findSettings(key, Language.ANY, createSettings = { 10 })
-    TestCase.assertEquals(10, settings)
+    assertEquals(10, settings)
 
     val settingsRepeated = hintsSettings.findSettings(key, Language.ANY, createSettings = { 5 }) // uses not the lambda, but cached
-    TestCase.assertEquals(10, settingsRepeated)
+    assertEquals(10, settingsRepeated)
   }
 
+  @Test
   fun testForgetCachedSettings() {
     val settings = InlayHintsSettings()
     val language = object : Language("foobar2") {}
@@ -116,6 +140,7 @@ class InlaySettingsTest : LightPlatformTestCase() {
     assertEquals(saved, restored)
   }
 
+  @Test
   fun testDisabledByDefault() {
     val hintsSettings = InlayHintsSettings()
     val key = SettingsKey<Int>("foo")
@@ -127,10 +152,10 @@ class InlaySettingsTest : LightPlatformTestCase() {
     inlayProviderName.point.registerExtension(bean, testRootDisposable)
 
 
-    TestCase.assertFalse("Disabled by default hints must be disabled", hintsSettings.hintsEnabled(key, Language.ANY))
+    assertFalse(hintsSettings.hintsEnabled(key, Language.ANY), "Disabled by default hints must be disabled")
 
     hintsSettings.changeHintTypeStatus(key, Language.ANY, true)
 
-    TestCase.assertTrue("After enabling even disabled hints must be enabled", hintsSettings.hintsEnabled(key, Language.ANY))
+    assertTrue(hintsSettings.hintsEnabled(key, Language.ANY), "After enabling even disabled hints must be enabled")
   }
 }

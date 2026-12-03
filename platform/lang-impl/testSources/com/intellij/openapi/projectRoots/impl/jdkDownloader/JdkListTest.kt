@@ -11,8 +11,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.ListAssert
 import org.assertj.core.api.ObjectAssert
 import org.intellij.lang.annotations.Language
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import java.nio.file.Files
@@ -40,7 +40,7 @@ class JdkListTest {
 
     val items = JdkListParser.parseJdkList(json, predicate)
     //there must be only M1 builds
-    Assert.assertEquals(31, items.size)
+    assertEquals(31, items.size)
   }
 
   @Test
@@ -52,7 +52,7 @@ class JdkListTest {
     )
 
     val items = JdkListParser.parseJdkList(json, predicate)
-    Assert.assertEquals("$items", 9, items.size)
+    assertEquals(9, items.size, "$items")
   }
 
   @Test
@@ -64,7 +64,7 @@ class JdkListTest {
     )
 
     val items = JdkListParser.parseJdkList(json, predicate)
-    Assert.assertEquals("$items", 36, items.size)
+    assertEquals(36, items.size, "$items")
   }
 
   @Test
@@ -77,7 +77,7 @@ class JdkListTest {
 
     val items = JdkListParser.parseJdkList(json, predicate)
     //there must be only M1 builds
-    Assert.assertEquals("$items", 71, items.size)
+    assertEquals(71, items.size, "$items")
   }
 
   @Test

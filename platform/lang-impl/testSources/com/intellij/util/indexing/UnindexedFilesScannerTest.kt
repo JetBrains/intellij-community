@@ -37,9 +37,9 @@ import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.registerExtension
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ExceptionUtil
@@ -61,17 +61,15 @@ import com.intellij.util.indexing.roots.kind.IndexableSetOrigin
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.AfterClass
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.Paths
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
@@ -82,14 +80,12 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.LockSupport
 import java.util.function.BiPredicate
 
-@RunWith(JUnit4::class)
+@TestApplication
 class UnindexedFilesScannerTest {
   companion object {
-    @ClassRule
-    @JvmField
-    val p: ProjectRule = ProjectRule(true, false, null)
+    private val projectFixture = projectFixture(openAfterCreation = true)
 
-    @AfterClass
+    @AfterAll
     @JvmStatic
     fun resetRegisteredIndexes() {
       runInEdtAndWait {
@@ -100,22 +96,22 @@ class UnindexedFilesScannerTest {
     }
   }
 
-  @Rule
-  @JvmField
-  val tempDir: TemporaryDirectory = TemporaryDirectory()
+  @TempDir
+  lateinit var tempDir: Path
 
   private lateinit var project: Project
   private lateinit var testRootDisposable: CheckedDisposable
 
-  @Before
+  @BeforeEach
   fun setup() {
-    project = p.project
+    project = projectFixture.get()
     IndexingTestUtil.waitUntilIndexesAreReady(project, Duration.ofSeconds(30))
     testRootDisposable = Disposer.newCheckedDisposable("ScanningAndIndexingTest")
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
+    if (!::testRootDisposable.isInitialized) return
     runInEdtAndWait {
       Disposer.dispose(testRootDisposable)
     }
@@ -373,7 +369,7 @@ class UnindexedFilesScannerTest {
 
   @Test
   fun `test scanning increases mod count of DumbService even if dumb mode was not triggered`() {
-    val dir = tempDir.createDir()
+    val dir = Files.createTempDirectory(tempDir, "")
     val oneDirIterator = SingleRootIndexableFilesIterator(dir.toUri().toString())
 
     val dumbService = DumbService.getInstance(project)
@@ -387,8 +383,8 @@ class UnindexedFilesScannerTest {
 
     val dumbModCountAfterScanning = dumbService.modificationTracker.modificationCount
     assertTrue(
-      "Scanning should increase dumbService.modCount: before(=$dumbModCountBeforeScanning), after(=$dumbModCountAfterScanning)",
       dumbModCountAfterScanning >= dumbModCountBeforeScanning + 1,
+      "Scanning should increase dumbService.modCount: before(=$dumbModCountBeforeScanning), after(=$dumbModCountAfterScanning)",
     )
   }
 
@@ -792,7 +788,7 @@ class UnindexedFilesScannerTest {
    * and optionally two files: one in top-level and one in non-top-level directory with default extension of given [filetype]
    */
   private fun setupSimpleRepresentativeFolderForIndexing(filetype: FileType? = null): SingleRootIndexableFilesIterator {
-    val dir = tempDir.createDir()
+    val dir = Files.createTempDirectory(tempDir, "")
     val testData = getTestDataPath().resolve("simpleRepresentativeFolder")
     FileUtil.copyDir(testData.toFile(), dir.toFile())
     Files.createDirectory(dir.resolve("empty"))

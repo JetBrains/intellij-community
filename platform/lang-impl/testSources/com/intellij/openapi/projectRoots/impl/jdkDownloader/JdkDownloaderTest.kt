@@ -2,6 +2,7 @@
 @file:Suppress("UsePropertyAccessSyntax")
 package com.intellij.openapi.projectRoots.impl.jdkDownloader
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointName
@@ -10,16 +11,18 @@ import com.intellij.openapi.progress.util.ProgressIndicatorBase
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.concurrent.thread
 
@@ -55,12 +58,18 @@ internal fun jdkItemForTest(url: String,
   )
 }
 
-class JdkDownloaderTest : BareTestFixtureTestCase() {
+@TestApplication
+class JdkDownloaderTest {
   private val LOG = logger<JdkDownloaderTest>()
 
-  @Rule @JvmField val tempDir = TempDirectory()
+  @TempDir
+  lateinit var tempDir: Path
 
-  @Before fun setUpService() {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @BeforeEach fun setUpService() {
+    tempDir = tempDir.toRealPath()
     service<JdkInstallerStore>().loadState(JdkInstallerState())
   }
 
@@ -91,8 +100,8 @@ class JdkDownloaderTest : BareTestFixtureTestCase() {
   }
 
   @Test fun `test reuse pending JDKs`() {
-    val home1 = tempDir.newDirectory("h2342341").toPath()
-    val home2 = tempDir.newDirectory("234234h2").toPath()
+    val home1 = Files.createDirectories(tempDir.resolve("h2342341"))
+    val home2 = Files.createDirectories(tempDir.resolve("234234h2"))
 
     val p1 = JdkInstaller.getInstance().prepareJdkInstallation(mockTarGZ, home1)
     val p2 = JdkInstaller.getInstance().prepareJdkInstallation(mockTarGZ, home2)
@@ -102,8 +111,8 @@ class JdkDownloaderTest : BareTestFixtureTestCase() {
   }
 
   @Test fun `test no reuse pending different JDKs`() {
-    val home1 = tempDir.newDirectory("h2342341").toPath()
-    val home2 = tempDir.newDirectory("234234h2").toPath()
+    val home1 = Files.createDirectories(tempDir.resolve("h2342341"))
+    val home2 = Files.createDirectories(tempDir.resolve("234234h2"))
 
     val p1 = JdkInstaller.getInstance().prepareJdkInstallation(mockTarGZ, home1)
     val p2 = JdkInstaller.getInstance().prepareJdkInstallation(mockZip, home2)
@@ -113,8 +122,8 @@ class JdkDownloaderTest : BareTestFixtureTestCase() {
   }
 
   @Test fun `test should not install the same JDK twice`() {
-    val home1 = tempDir.newDirectory("h2342341").toPath()
-    val home2 = tempDir.newDirectory("234234h2").toPath()
+    val home1 = Files.createDirectories(tempDir.resolve("h2342341"))
+    val home2 = Files.createDirectories(tempDir.resolve("234234h2"))
 
     val p1 = JdkInstaller.getInstance().prepareJdkInstallation(mockTarGZ, home1)
     JdkInstaller.getInstance().installJdk(p1, ProgressIndicatorBase(), null)
@@ -144,8 +153,8 @@ class JdkDownloaderTest : BareTestFixtureTestCase() {
     }
     ExtensionTestUtil.maskExtensions(ExtensionPointName.create<JdkInstallerListener>("com.intellij.jdkDownloader.jdkInstallerListener"), listOf(listener), testRootDisposable)
 
-    val home1 = tempDir.newDirectory("h2342341").toPath()
-    val home2 = tempDir.newDirectory("234234h2").toPath()
+    val home1 = Files.createDirectories(tempDir.resolve("h2342341"))
+    val home2 = Files.createDirectories(tempDir.resolve("234234h2"))
 
     val p1 = JdkInstaller.getInstance().prepareJdkInstallation(mockTarGZ, home1)
     val p2 = JdkInstaller.getInstance().prepareJdkInstallation(mockTarGZ, home2)
@@ -156,9 +165,9 @@ class JdkDownloaderTest : BareTestFixtureTestCase() {
     t1.join()
     t2.join()
 
-    assertEquals("$eventsLog", 2, eventsLog.size)
-    assertTrue("$eventsLog", eventsLog.first().startsWith("started"))
-    assertTrue("$eventsLog", eventsLog.drop(1).first().startsWith("completed"))
+    assertEquals(2, eventsLog.size, "$eventsLog")
+    assertTrue(eventsLog.first().startsWith("started"), "$eventsLog")
+    assertTrue(eventsLog.drop(1).first().startsWith("completed"), "$eventsLog")
   }
 
   @Test fun `test unpacking tar_gz`() =
@@ -206,11 +215,15 @@ class JdkDownloaderTest : BareTestFixtureTestCase() {
       assertThat(installDir.resolve("ggg.txt")).doesNotExist()
     }
 
-  @Test(expected = Exception::class)
-  fun `test unpacking tar_gz invalid size`() = testUnpacking(mockTarGZ.copy(archiveSize = 234234))
+  @Test
+  fun `test unpacking tar_gz invalid size`() {
+    assertThrows(Exception::class.java) { testUnpacking(mockTarGZ.copy(archiveSize = 234234)) }
+  }
 
-  @Test(expected = Exception::class)
-  fun `test unpacking tar_gz invalid checksum`() = testUnpacking(mockTarGZ.copy(sha256 = "234234"))
+  @Test
+  fun `test unpacking tar_gz invalid checksum`() {
+    assertThrows(Exception::class.java) { testUnpacking(mockTarGZ.copy(sha256 = "234234")) }
+  }
 
   @Test fun `test unpacking zip`() =
     testUnpacking(mockZip) {
@@ -227,11 +240,15 @@ class JdkDownloaderTest : BareTestFixtureTestCase() {
       assertThat(installDir.resolve("folder/file")).isRegularFile()
     }
 
-  @Test(expected = Exception::class)
-  fun `test unpacking zip invalid size`() = testUnpacking(mockZip.copy(archiveSize = 234))
+  @Test
+  fun `test unpacking zip invalid size`() {
+    assertThrows(Exception::class.java) { testUnpacking(mockZip.copy(archiveSize = 234)) }
+  }
 
-  @Test(expected = Exception::class)
-  fun `test unpacking zip invalid checksum`() = testUnpacking(mockZip.copy(sha256 = "234"))
+  @Test
+  fun `test unpacking zip invalid checksum`() {
+    assertThrows(Exception::class.java) { testUnpacking(mockZip.copy(sha256 = "234")) }
+  }
 
   @Test fun `test unpacking zip cut dirs and wrong prefix`() =
     testUnpacking(mockZip.copy(packageRootPrefix = "wrong")) {
@@ -283,7 +300,7 @@ class JdkDownloaderTest : BareTestFixtureTestCase() {
   private fun testUnpacking(item: JdkItem,
                             jdkInstaller: JdkInstallerBase = JdkInstaller.getInstance(),
                             resultDir: JdkInstallRequest.() -> Unit = { error("must not reach here") }) {
-    val dir = tempDir.newDirectoryPath()
+    val dir = Files.createTempDirectory(tempDir, "")
     val task = jdkInstaller.prepareJdkInstallationDirect(item, dir)
     jdkInstaller.installJdk(task, null, null)
 

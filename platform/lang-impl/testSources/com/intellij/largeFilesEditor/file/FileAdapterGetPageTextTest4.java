@@ -4,13 +4,11 @@ package com.intellij.largeFilesEditor.file;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.CharsetToolkit;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.TemporaryDirectory;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
-import org.junit.runners.Parameterized.Parameter;
-import org.junit.runners.Parameterized.Parameters;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -21,19 +19,20 @@ import java.nio.file.Path;
 import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 
-@RunWith(Parameterized.class)
+@ParameterizedClass(name = "{index}: fileText=\"{0}\",charset={1},writeBOM={2},pageSize={3},maxBorderShiftSize={4},expectedPagesTexts={5}", quoteTextArguments = false)
+@MethodSource("data")
 public class FileAdapterGetPageTextTest4 {
-  @Rule
-  public final TemporaryDirectory tempDir = new TemporaryDirectory();
+  @TempDir
+  public Path tempDir;
 
   @Test
   public void testGetPageText() throws IOException {
     Path tempFile = null;
     try {
-      tempFile = tempDir.newPath("test.txt");
+      tempFile = tempDir.resolve("test.txt");
       try (OutputStream stream = Files.newOutputStream(tempFile)) {
         if (writeBOM) {
           stream.write(CharsetToolkit.getPossibleBom(charset));
@@ -52,7 +51,7 @@ public class FileAdapterGetPageTextTest4 {
 
       assertEquals(expectedPages.length, fileAdapter.getPagesAmount());
       for (int i = 0; i < expectedPages.length; i++) {
-        assertEquals("page[" + i + "]", expectedPages[i], fileAdapter.getPageText(i));
+        assertEquals(expectedPages[i], fileAdapter.getPageText(i), "page[" + i + "]");
       }
 
       fileAdapter.closeFile();
@@ -65,7 +64,7 @@ public class FileAdapterGetPageTextTest4 {
     }
   }
 
-  @Parameter
+  @Parameter(0)
   public String fileText;
   @Parameter(1)
   public Charset charset;
@@ -78,7 +77,6 @@ public class FileAdapterGetPageTextTest4 {
   @Parameter(5)
   public String[] expectedPages;
 
-  @Parameters(name = " {index}: fileText=\"{0}\",charset={1},writeBOM={2},pageSize={3},maxBorderShiftSize={4},expectedPagesTexts={5}")
   public static Iterable<Object[]> data() {
     return Arrays.asList(new Object[][]{
       { // case number 0

@@ -2,47 +2,41 @@ package com.intellij.util.indexing.dependencies
 
 import com.intellij.mock.MockVirtualFile
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.TempDirectory
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
 import kotlin.math.min
 
-@RunWith(JUnit4::class)
+@TestApplication
 class ProjectIndexingDependenciesServiceTest {
   private val DEFAULT_VFS_INDEXING_STAMP_VALUE: Long = 0
 
-  @JvmField
-  @Rule
-  val appRule = ApplicationRule()
-
-  @Rule
-  @JvmField
-  val temp = TempDirectory()
+  @TempDir
+  lateinit var temp: Path
 
   private val testDisposable = Disposer.newDisposable()
   private lateinit var tmpDir: File
   private lateinit var factory: TestFactories
 
-  @Before
+  @BeforeEach
   fun setup() {
-    tmpDir = temp.newDirectory("fileIndexingStamp")
+    tmpDir = temp.toRealPath().resolve("fileIndexingStamp").createDirectories().toFile()
     factory = TestFactories(tmpDir, testDisposable, useApplication = false)
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     Disposer.dispose(testDisposable)
   }
@@ -109,12 +103,12 @@ class ProjectIndexingDependenciesServiceTest {
     val inst = factory.newProjectIndexingDependenciesService(file)
 
     val oldStamp = inst.newScanningTokenOnProjectOpen(true)
-    assertTrue(oldStamp.toString(), oldStamp is ReadWriteScanningRequestTokenImpl)
+    assertTrue(oldStamp is ReadWriteScanningRequestTokenImpl, oldStamp.toString())
 
     inst.requestHeavyScanningOnProjectOpen("test requestHeavyScanningOnProjectOpen in project")
 
     val newStamp = inst.newScanningTokenOnProjectOpen(true)
-    assertTrue(oldStamp.toString(), newStamp is WriteOnlyScanningRequestTokenImpl)
+    assertTrue(newStamp is WriteOnlyScanningRequestTokenImpl, oldStamp.toString())
   }
 
   @Test
@@ -170,8 +164,8 @@ class ProjectIndexingDependenciesServiceTest {
     val indexingRequest = factory.newProjectIndexingDependenciesService().getLatestIndexingRequestToken() as IndexingRequestTokenImpl
 
     val fileIndexingStamp = indexingRequest.getFileIndexingStamp(0)
-    assertFalse("Should not be equal to default VFS value (0): $fileIndexingStamp",
-                fileIndexingStamp.isSame(DEFAULT_VFS_INDEXING_STAMP_VALUE))
+    assertFalse(fileIndexingStamp.isSame(DEFAULT_VFS_INDEXING_STAMP_VALUE),
+                "Should not be equal to default VFS value (0): $fileIndexingStamp")
   }
 
   @Test
@@ -180,8 +174,8 @@ class ProjectIndexingDependenciesServiceTest {
     val indexingRequest = factory.newProjectIndexingDependenciesService().getLatestIndexingRequestToken()
 
     val fileIndexingStamp = indexingRequest.getFileIndexingStamp(file)
-    assertFalse("Should not be equal to default VFS value (0): $fileIndexingStamp",
-                fileIndexingStamp.isSame(DEFAULT_VFS_INDEXING_STAMP_VALUE))
+    assertFalse(fileIndexingStamp.isSame(DEFAULT_VFS_INDEXING_STAMP_VALUE),
+                "Should not be equal to default VFS value (0): $fileIndexingStamp")
   }
 
   @Test

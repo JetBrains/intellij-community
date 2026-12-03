@@ -6,13 +6,19 @@ import com.intellij.largeFilesEditor.search.SearchResult;
 import com.intellij.largeFilesEditor.search.searchTask.FileDataProviderForSearch;
 import com.intellij.largeFilesEditor.search.searchTask.SearchTaskOptions;
 import com.intellij.mock.MockVirtualFile;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.assertj.core.util.Arrays;
-import org.junit.Assert;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
+
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * The goals of this test are:
@@ -24,7 +30,10 @@ import java.util.List;
  * - To check, that the order of search results is right.
  * - To check, that there are not duplicated search results.
  */
-public class LfeRegexSearchTest extends LightPlatformTestCase {
+@TestApplication
+public class LfeRegexSearchTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+  private static final Logger LOG = Logger.getInstance(LfeRegexSearchTest.class);
 
   private static final String FILE_NAME = "testFileName.test";
   private static final String[] PAGES = Arrays.array(
@@ -49,9 +58,14 @@ public class LfeRegexSearchTest extends LightPlatformTestCase {
   private FileDataProviderForSearch myFileDataProviderForSearch;
   private RangeSearch myRangeSearch;
 
+  @Test
   public void test() {
+    EdtTestUtil.runInEdtAndWait(this::doTest);
+  }
+
+  private void doTest() {
     myFileDataProviderForSearch = new MyFileDataProviderForSearch();
-    myRangeSearch = new RangeSearch(new MockVirtualFile(FILE_NAME), getProject(), new MyRangeSearchCallback());
+    myRangeSearch = new RangeSearch(new MockVirtualFile(FILE_NAME), projectFixture.get(), new MyRangeSearchCallback());
 
     SearchTaskOptions options = new SearchTaskOptions();
     options.setRegularExpression(true);
@@ -64,7 +78,7 @@ public class LfeRegexSearchTest extends LightPlatformTestCase {
   private void checkResults() {
     List<SearchResult> results = myRangeSearch.getSearchResultsList();
 
-    Assert.assertEquals(EXPECTED_FOUND_STRINGS.length, results.size());
+    assertEquals(EXPECTED_FOUND_STRINGS.length, results.size());
 
     for (int i = 0; i < EXPECTED_FOUND_STRINGS.length; i++) {
       assertEquals(EXPECTED_FOUND_STRINGS[i], results.get(i).foundString);

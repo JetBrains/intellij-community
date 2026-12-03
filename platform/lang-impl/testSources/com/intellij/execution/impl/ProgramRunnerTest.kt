@@ -7,13 +7,29 @@ import com.intellij.execution.configurations.RunProfile
 import com.intellij.execution.configurations.RunnerSettings
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.execution.runners.ProgramRunner
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.xmlb.SmartSerializer
 import com.intellij.util.xmlb.annotations.OptionTag
 import org.jdom.Element
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class ProgramRunnerTest : BasePlatformTestCase() {
+@TestApplication
+class ProgramRunnerTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @Test
   fun testRunnerSettingsSurvivesRunnerUnload() {
     val programRunnerWithSettings = MockProgramRunnerWithSettings()
     val disposable = Disposer.newDisposable()

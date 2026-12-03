@@ -1,9 +1,12 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.suggested
 
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class MaximumWeightIncreasingSubsequenceTest : TestCase() {
+class MaximumWeightIncreasingSubsequenceTest {
+  @Test
   fun testLongestIncreasingSubsequence() {
     fun weight(item: Int) = 1.0
 
@@ -24,6 +27,7 @@ class MaximumWeightIncreasingSubsequenceTest : TestCase() {
     )
   }
 
+  @Test
   fun testHighestSumIncreasingSubsequence() {
     fun weight(item: Int) = item.toDouble()
 

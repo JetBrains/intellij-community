@@ -2,6 +2,7 @@
 package com.intellij.openapi.roots
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.module.EmptyModuleType
 import com.intellij.openapi.module.Module
@@ -9,65 +10,94 @@ import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.systemIndependentPath
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 
-class OrderEnumeratorHandlerRegistrationTest : HeavyPlatformTestCase() {
+@TestApplication
+class OrderEnumeratorHandlerRegistrationTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myProject get() = projectFixture.get()
+
+  @TempDir
+  lateinit var tempDir: Path
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   private lateinit var rootsChangedCounter: RootsChangedCounter
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     rootsChangedCounter = RootsChangedCounter()
     myProject.messageBus.connect(testRootDisposable).subscribe(ModuleRootListener.TOPIC, rootsChangedCounter)
   }
 
-  fun `test unregister order enumeration handler`() {
-    val (moduleA, moduleB, moduleC) = runWriteAction {
-      listOf("a", "b", "c").map {
-        ModuleManager.getInstance(myProject).newModule(File(createTempDirectory(), "$it.iml").systemIndependentPath, EmptyModuleType.EMPTY_MODULE)
+  private fun createTempDirectory(): File = Files.createTempDirectory(tempDir, "").toFile()
+
+  @Test
+  fun `test unregister order enumeration handler`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val (moduleA, moduleB, moduleC) = runWriteAction {
+        listOf("a", "b", "c").map {
+          ModuleManager.getInstance(myProject).newModule(File(createTempDirectory(), "$it.iml").systemIndependentPath, EmptyModuleType.EMPTY_MODULE)
+        }
       }
-    }
-    val dummyRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///")!!
-    ModuleRootModificationUtil.addDependency(moduleA, moduleB)
-    ModuleRootModificationUtil.addDependency(moduleB, moduleC)
-    val srcRoot = runWriteAction { dummyRoot.createChildDirectory(this, "project-model").createChildDirectory(this, "src") }
-    PsiTestUtil.addSourceRoot(moduleC, srcRoot)
-    runWithRegisteredExtension(MockOrderEnumerationHandlerFactory(processDependenciesRecursively = false)) {
+      val dummyRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///")!!
+      ModuleRootModificationUtil.addDependency(moduleA, moduleB)
+      ModuleRootModificationUtil.addDependency(moduleB, moduleC)
+      val srcRoot = runWriteAction { dummyRoot.createChildDirectory(this, "project-model").createChildDirectory(this, "src") }
+      PsiTestUtil.addSourceRoot(moduleC, srcRoot)
+      runWithRegisteredExtension(MockOrderEnumerationHandlerFactory(processDependenciesRecursively = false)) {
+        val enumerator = ModuleRootManager.getInstance(moduleA).orderEntries().recursively().roots(OrderRootType.SOURCES).usingCache()
+        assertThat(enumerator.roots).isEmpty()
+      }
       val enumerator = ModuleRootManager.getInstance(moduleA).orderEntries().recursively().roots(OrderRootType.SOURCES).usingCache()
-      assertEmpty(enumerator.roots)
+      assertThat(enumerator.roots).containsExactly(srcRoot)
     }
-    val enumerator = ModuleRootManager.getInstance(moduleA).orderEntries().recursively().roots(OrderRootType.SOURCES).usingCache()
-    assertEquals(srcRoot, assertOneElement(enumerator.roots))
   }
 
-  fun `test include test roots from dependent modules`() {
-    val (moduleA, moduleB) = runWriteAction {
-      listOf("a", "b").map {
-        ModuleManager.getInstance(myProject).newModule(File(createTempDirectory(), "$it.iml").systemIndependentPath, EmptyModuleType.EMPTY_MODULE)
+  @Test
+  fun `test include test roots from dependent modules`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val (moduleA, moduleB) = runWriteAction {
+        listOf("a", "b").map {
+          ModuleManager.getInstance(myProject).newModule(File(createTempDirectory(), "$it.iml").systemIndependentPath, EmptyModuleType.EMPTY_MODULE)
+        }
       }
-    }
-    val dummyRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///")!!
-    ModuleRootModificationUtil.addDependency(moduleA, moduleB, DependencyScope.TEST, false)
-    val moduleBTestSources = runWriteAction { dummyRoot.createChildDirectory(this, "project-model").createChildDirectory(this, "bTests") }
-    PsiTestUtil.addSourceRoot(moduleB, moduleBTestSources, true)
+      val dummyRoot = VirtualFileManager.getInstance().findFileByUrl("temp:///")!!
+      ModuleRootModificationUtil.addDependency(moduleA, moduleB, DependencyScope.TEST, false)
+      val moduleBTestSources = runWriteAction { dummyRoot.createChildDirectory(this, "project-model").createChildDirectory(this, "bTests") }
+      PsiTestUtil.addSourceRoot(moduleB, moduleBTestSources, true)
 
-    // recursive
-    runWithRegisteredExtension(MockOrderEnumerationHandlerFactory(includeTestsFromDependentModulesToTestClasspath = false)) {
+      // recursive
+      runWithRegisteredExtension(MockOrderEnumerationHandlerFactory(includeTestsFromDependentModulesToTestClasspath = false)) {
+        val enumerator = ModuleRootManager.getInstance(moduleA).orderEntries().recursively().roots(OrderRootType.SOURCES).usingCache()
+        assertThat(enumerator.roots).isEmpty()
+      }
+
+      // non-recursive
+      runWithRegisteredExtension(MockOrderEnumerationHandlerFactory(includeTestsFromDependentModulesToTestClasspath = false)) {
+        val enumerator = ModuleRootManager.getInstance(moduleA).orderEntries().roots(OrderRootType.SOURCES).usingCache()
+        assertThat(enumerator.roots).isEmpty()
+      }
+
       val enumerator = ModuleRootManager.getInstance(moduleA).orderEntries().recursively().roots(OrderRootType.SOURCES).usingCache()
-      assertEmpty(enumerator.roots)
+      assertThat(enumerator.roots).containsExactly(moduleBTestSources)
     }
-
-    // non-recursive
-    runWithRegisteredExtension(MockOrderEnumerationHandlerFactory(includeTestsFromDependentModulesToTestClasspath = false)) {
-      val enumerator = ModuleRootManager.getInstance(moduleA).orderEntries().roots(OrderRootType.SOURCES).usingCache()
-      assertEmpty(enumerator.roots)
-    }
-
-    val enumerator = ModuleRootManager.getInstance(moduleA).orderEntries().recursively().roots(OrderRootType.SOURCES).usingCache()
-    assertEquals(moduleBTestSources, assertOneElement(enumerator.roots))
   }
 
   private fun runWithRegisteredExtension(factory: OrderEnumerationHandler.Factory, action: () -> Unit) {

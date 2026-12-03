@@ -4,29 +4,52 @@ package com.intellij.find;
 import com.intellij.find.impl.livePreview.LivePreview;
 import com.intellij.find.impl.livePreview.LivePreviewController;
 import com.intellij.find.impl.livePreview.SearchResults;
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.TestModeFlags;
+import com.intellij.testFramework.junit5.StressTestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ui.UIUtil;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.concurrent.TimeUnit;
 
+import static com.intellij.find.FindInEditorTestFixtureKt.findInEditorFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 @PerformanceUnitTest
-public class FindInEditorPerformanceTest extends AbstractFindInEditorTest {
-  public void testEditingWithSearchResultsShown() {
-    init(StringUtil.repeat("cheese\n", 9999)); // just below the limit for occurrences highlighting
-    initFind();
-    setTextToFind("s");
-    assertEquals(9999 + 1 /* cursor highlighting */, getEditor().getMarkupModel().getAllHighlighters().length);
-    getEditor().getCaretModel().moveToOffset(0);
-    Benchmark.newBenchmark("typing in editor when a lot of search results are highlighted", () -> {
-      for (int i = 0; i < 100; i++) {
-        myFixture.type(' ');
-      }
-    }).start();
+@StressTestApplication
+public class FindInEditorPerformanceTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
+  private final TestFixture<FindInEditorTestFixture> findFixture = findInEditorFixture(projectFixture);
+
+  @Test
+  public void testEditingWithSearchResultsShown(TestInfo testInfo) {
+    FindInEditorTestFixture fixture = findFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      fixture.init(StringUtil.repeat("cheese\n", 9999)); // just below the limit for occurrences highlighting
+      fixture.initFind();
+      fixture.setTextToFind("s");
+      assertEquals(9999 + 1 /* cursor highlighting */, fixture.getEditor().getMarkupModel().getAllHighlighters().length);
+      fixture.getEditor().getCaretModel().moveToOffset(0);
+      Benchmark.newBenchmark("typing in editor when a lot of search results are highlighted", () -> {
+        for (int i = 0; i < 100; i++) {
+          fixture.getCodeInsight().type(' ');
+        }
+      }).start(testInfo.getTestMethod().orElseThrow(), "typing in editor when a lot of search results are highlighted");
+    });
   }
 
   /**
@@ -51,24 +74,28 @@ public class FindInEditorPerformanceTest extends AbstractFindInEditorTest {
    *
    * @see #testEditingWithSearchResultsShown for the same typing measured against an unchunked search
    */
-  public void testEditingWhileTheSearchRunsInBackground() {
-    TestModeFlags.set(LivePreviewController.ourTestingBackgroundUpdate, true, getTestRootDisposable());
-    init(StringUtil.repeat("cheese\n", 9999)); // just below the limit for occurrences highlighting
-    initFind();
-    setTextToFind("s");
-    waitForTheSearchToSettle();
-    assertEquals(9999 + 1 /* cursor highlighting */, getEditor().getMarkupModel().getAllHighlighters().length);
-    getEditor().getCaretModel().moveToOffset(0);
-    Benchmark.newBenchmark("typing in editor while a lot of search results are highlighted in background", () -> {
-      for (int i = 0; i < 100; i++) {
-        myFixture.type(' ');
-        // What the EDT does between two keystrokes in production, and the only thing that lets the live preview apply
-        // what the search it is about to lose has published. Typing does not wait for the search itself: a keystroke
-        // cancels it, and how long typing takes despite that is the measurement.
-        UIUtil.dispatchAllInvocationEvents();
-      }
-      waitForTheSearchToSettle(); // so that every attempt starts from the state the first one did
-    }).start();
+  @Test
+  public void testEditingWhileTheSearchRunsInBackground(TestInfo testInfo) {
+    FindInEditorTestFixture fixture = findFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      TestModeFlags.set(LivePreviewController.ourTestingBackgroundUpdate, true, fixture.getCodeInsight().getTestRootDisposable());
+      fixture.init(StringUtil.repeat("cheese\n", 9999)); // just below the limit for occurrences highlighting
+      fixture.initFind();
+      fixture.setTextToFind("s");
+      waitForTheSearchToSettle();
+      assertEquals(9999 + 1 /* cursor highlighting */, fixture.getEditor().getMarkupModel().getAllHighlighters().length);
+      fixture.getEditor().getCaretModel().moveToOffset(0);
+      Benchmark.newBenchmark("typing in editor while a lot of search results are highlighted in background", () -> {
+        for (int i = 0; i < 100; i++) {
+          fixture.getCodeInsight().type(' ');
+          // What the EDT does between two keystrokes in production, and the only thing that lets the live preview apply
+          // what the search it is about to lose has published. Typing does not wait for the search itself: a keystroke
+          // cancels it, and how long typing takes despite that is the measurement.
+          UIUtil.dispatchAllInvocationEvents();
+        }
+        waitForTheSearchToSettle(); // so that every attempt starts from the state the first one did
+      }).start(testInfo.getTestMethod().orElseThrow(), "typing in editor while a lot of search results are highlighted in background");
+    });
   }
 
   /**
@@ -76,45 +103,49 @@ public class FindInEditorPerformanceTest extends AbstractFindInEditorTest {
    * through the event queue, one chunk at a time, and a chunk that loses its read action to the typing is retried.
    */
   private void waitForTheSearchToSettle() {
-    SearchResults searchResults = getEditorSearchComponent().getSearchResults();
+    SearchResults searchResults = findFixture.get().getEditorSearchComponent().getSearchResults();
     long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(1);
     while (searchResults.isUpdating()) {
-      assertTrue("the search did not settle", System.nanoTime() < deadline);
+      assertTrue(System.nanoTime() < deadline, "the search did not settle");
       UIUtil.dispatchAllInvocationEvents();
       Thread.yield(); // the search itself is on a pooled thread, and spinning the EDT flat out only starves it
     }
   }
 
-  public void testReplacePerformance() {
-    String aas = StringUtil.repeat("a", 100);
-    String text = StringUtil.repeat(aas + "\n" + StringUtil.repeat("aaaaasdbbbbbbbbbbbbbbbbb\n", 100), 1000);
-    String bbs = StringUtil.repeat("b", 100);
-    String repl = StringUtil.replace(text, aas, bbs);
-    init(text);
-    Editor editor = getEditor();
-    FindModel findModel = new FindModel();
-    LivePreview.ourTestOutput = null;
+  @Test
+  public void testReplacePerformance(TestInfo testInfo) {
+    FindInEditorTestFixture fixture = findFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      String aas = StringUtil.repeat("a", 100);
+      String text = StringUtil.repeat(aas + "\n" + StringUtil.repeat("aaaaasdbbbbbbbbbbbbbbbbb\n", 100), 1000);
+      String bbs = StringUtil.repeat("b", 100);
+      String repl = StringUtil.replace(text, aas, bbs);
+      fixture.init(text);
+      Editor editor = fixture.getEditor();
+      FindModel findModel = new FindModel();
+      LivePreview.ourTestOutput = null;
 
-    try {
-      initFind();
-      findModel.setReplaceState(true);
-      findModel.setPromptOnReplace(false);
+      try {
+        fixture.initFind();
+        findModel.setReplaceState(true);
+        findModel.setPromptOnReplace(false);
 
-      Benchmark.newBenchmark("replace", ()->{
-        for (int i=0; i<25; i++) {
-          findModel.   setStringToFind(aas);
-          findModel.setStringToReplace(bbs);
-          FindUtil.replace(getProject(), editor, 0, findModel);
-          assertEquals(repl, editor.getDocument().getText());
-          findModel.   setStringToFind(bbs);
-          findModel.setStringToReplace(aas);
-          FindUtil.replace(getProject(), editor, 0, findModel);
-          assertEquals(text, editor.getDocument().getText());
-        }
-      }).start();
-    }
-    finally {
-      EditorFactory.getInstance().releaseEditor(editor);
-    }
+        Benchmark.newBenchmark("replace", ()->{
+          for (int i=0; i<25; i++) {
+            findModel.   setStringToFind(aas);
+            findModel.setStringToReplace(bbs);
+            FindUtil.replace(fixture.getCodeInsight().getProject(), editor, 0, findModel);
+            assertEquals(repl, editor.getDocument().getText());
+            findModel.   setStringToFind(bbs);
+            findModel.setStringToReplace(aas);
+            FindUtil.replace(fixture.getCodeInsight().getProject(), editor, 0, findModel);
+            assertEquals(text, editor.getDocument().getText());
+          }
+        }).start(testInfo.getTestMethod().orElseThrow(), "replace");
+      }
+      finally {
+        EditorFactory.getInstance().releaseEditor(editor);
+      }
+    });
   }
 }

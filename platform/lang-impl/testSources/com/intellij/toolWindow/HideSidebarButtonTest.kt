@@ -9,21 +9,36 @@ import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.wm.ToolWindowEP
 import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.impl.ToolWindowManagerImpl
+import com.intellij.testFramework.SkipInHeadlessEnvironment
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.usageView.impl.UsageViewContentManagerImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@SkipInHeadlessEnvironment
 @IJIgnore(issue = "AT-3959")
-class HideSidebarButtonTest : ToolWindowManagerTestCase() {
+class HideSidebarButtonTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val manager by projectFixture.toolWindowManagerFixture()
+
+  @Test
   fun testHiddenButton() {
     runBlocking {
       withContext(Dispatchers.EDT) {
         val toolWindows = arrayOf(ToolWindowId.TODO_VIEW, ToolWindowId.FIND, ToolWindowId.PROJECT_VIEW)
         val expectedStripes = booleanArrayOf(false, true, true)
         val expectedVisibility = booleanArrayOf(false, false, true)
-        val layout = manager!!.getLayout()
+        val layout = manager.getLayout()
         layout.readExternal(JDOMUtil.load(
           "<layout>" +
           "<window_info id=\"TODO\" active=\"false\" anchor=\"bottom\" auto_hide=\"false\" internal_type=\"DOCKED\" type=\"DOCKED\" visible=\"false\"" +
@@ -38,15 +53,15 @@ class HideSidebarButtonTest : ToolWindowManagerTestCase() {
           "</layout>"), false)
         for (extension in ToolWindowEP.EP_NAME.extensionList) {
           if (listOf(ToolWindowId.TODO_VIEW, ToolWindowId.FIND, ToolWindowId.PROJECT_VIEW).contains(extension.id)) {
-            manager!!.initToolWindow(extension)
+            manager.initToolWindow(extension)
           }
         }
-        UsageViewContentManagerImpl(manager!!.project, manager!!)
+        UsageViewContentManagerImpl(manager.project, manager)
         for (i in toolWindows.indices) {
           val toolWindow = toolWindows[i]
-          assertTrue(manager!!.isToolWindowRegistered(toolWindow))
+          assertTrue(manager.isToolWindowRegistered(toolWindow))
           assertEquals(expectedStripes[i], layout.getInfo(toolWindow)!!.isShowStripeButton)
-          testStripeButton(toolWindow, manager!!, expectedVisibility[i])
+          testStripeButton(toolWindow, manager, expectedVisibility[i])
         }
       }
     }

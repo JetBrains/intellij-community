@@ -7,13 +7,16 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileFilter;
 import com.intellij.openapi.vfs.VirtualFileWithId;
 import com.intellij.openapi.vfs.newvfs.impl.FakeVirtualFile;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.indexing.diagnostic.ScanningType;
 import com.intellij.util.indexing.roots.IndexableFilesIterator;
 import com.intellij.util.indexing.roots.kind.IndexableSetOrigin;
 import kotlinx.coroutines.CompletableDeferredKt;
 import kotlinx.coroutines.GlobalScope;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,32 +25,42 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public class ScanningIndexingTasksMergeTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public class ScanningIndexingTasksMergeTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
   private IndexableFilesIterator iter1;
   private IndexableFilesIterator iter2;
 
   private UnindexedFilesIndexer task1;
   private UnindexedFilesIndexer task2;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-
+  @BeforeEach
+  void setUp() {
     iter1 = new FakeIndexableFilesIterator();
     iter2 = new FakeIndexableFilesIterator();
 
-    task1 = new UnindexedFilesIndexer(getProject(), "test task1");
-    task2 = new UnindexedFilesIndexer(getProject(), "test task2");
+    task1 = new UnindexedFilesIndexer(projectFixture.get(), "test task1");
+    task2 = new UnindexedFilesIndexer(projectFixture.get(), "test task2");
   }
 
+  @Test
   public void testTryMergeScanningTasks() {
     UnindexedFilesScanner t1 = createScanningTask(iter1, "reason 1", ScanningType.PARTIAL);
     UnindexedFilesScanner t2 = createScanningTask(iter2, "reason 2", ScanningType.PARTIAL);
 
-    assertSameElements(t1.tryMergeWith(t2, GlobalScope.INSTANCE).getPredefinedIndexableFileIteratorsBlocking(), Arrays.asList(iter1, iter2));
-    assertSameElements(t2.tryMergeWith(t1, GlobalScope.INSTANCE).getPredefinedIndexableFileIteratorsBlocking(), Arrays.asList(iter1, iter2));
+    assertThat(t1.tryMergeWith(t2, GlobalScope.INSTANCE).getPredefinedIndexableFileIteratorsBlocking())
+      .containsExactlyInAnyOrderElementsOf(Arrays.asList(iter1, iter2));
+    assertThat(t2.tryMergeWith(t1, GlobalScope.INSTANCE).getPredefinedIndexableFileIteratorsBlocking())
+      .containsExactlyInAnyOrderElementsOf(Arrays.asList(iter1, iter2));
   }
 
+  @Test
   public void testMergeScanningTasksWithFullScan() {
     UnindexedFilesScanner t1 = createScanningTask(iter1, "reason 1", ScanningType.PARTIAL);
     UnindexedFilesScanner full = createScanningTask(null, "full", ScanningType.FULL);
@@ -64,6 +77,7 @@ public class ScanningIndexingTasksMergeTest extends LightPlatformTestCase {
   }
 
   // we don't care which exact reason will be after merge. We only care that we don't have hundreds of "On refresh of files" in it
+  @Test
   public void testVFSRefreshIndexingTasksReasonsDoNotAccumulate() {
     String[][][] situations = {
       {{"On refresh of files in awesome.project"}, {"On refresh of files in awesome.project"}, {"On refresh of files in awesome.project (x2)"}},
@@ -86,10 +100,10 @@ public class ScanningIndexingTasksMergeTest extends LightPlatformTestCase {
         UnindexedFilesIndexer subtaskRes = null;
         for (String subtask : situation[i]) {
           if (subtaskRes == null) {
-            subtaskRes = new UnindexedFilesIndexer(getProject(), subtask);
+            subtaskRes = new UnindexedFilesIndexer(projectFixture.get(), subtask);
           }
           else {
-            subtaskRes = subtaskRes.tryMergeWith(new UnindexedFilesIndexer(getProject(), subtask));
+            subtaskRes = subtaskRes.tryMergeWith(new UnindexedFilesIndexer(projectFixture.get(), subtask));
           }
         }
 
@@ -104,6 +118,7 @@ public class ScanningIndexingTasksMergeTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testReasonCountersNotRemoved() {
     UnindexedFilesIndexer merged = task1.tryMergeWith(task2);
     String task1Reason = task1.getIndexingReason();
@@ -119,7 +134,7 @@ public class ScanningIndexingTasksMergeTest extends LightPlatformTestCase {
     List<IndexableFilesIterator> iterators = iter == null ? null : Collections.singletonList(iter);
     var parameters = CompletableDeferredKt.CompletableDeferred(new ScanningIterators(reason, iterators, null, type));
     return new UnindexedFilesScanner(
-      getProject(),
+      projectFixture.get(),
       false,
       false,
       null,

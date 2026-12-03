@@ -4,19 +4,35 @@ package com.intellij.openapi.roots
 import com.intellij.ide.plugins.PluginManager
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.roots.impl.LegacyModuleExtensionRegistry
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.moduleFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
-class ModuleExtensionRegistrationTest : HeavyPlatformTestCase() {
-  fun `test unregister module extension`() {
-    runWithRegisteredExtension {
-      assertNotNull(ModuleRootManager.getInstance(myModule).getModuleExtension(MockModuleExtension::class.java))
+@TestApplication
+class ModuleExtensionRegistrationTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myModule by projectFixture.moduleFixture()
+
+  @Test
+  fun `test unregister module extension`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      runWithRegisteredExtension {
+        assertNotNull(ModuleRootManager.getInstance(myModule).getModuleExtension(MockModuleExtension::class.java))
+      }
+
+      assertNull(ModuleRootManager.getInstance(myModule).getModuleExtension(MockModuleExtension::class.java))
     }
-
-    assertNull(ModuleRootManager.getInstance(myModule).getModuleExtension(MockModuleExtension::class.java))
   }
 
   private fun runWithRegisteredExtension(action: () -> Unit) {

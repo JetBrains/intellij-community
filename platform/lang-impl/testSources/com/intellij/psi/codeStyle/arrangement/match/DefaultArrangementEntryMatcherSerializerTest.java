@@ -10,7 +10,7 @@ import com.intellij.psi.codeStyle.arrangement.std.StdArrangementTokens;
 import com.intellij.util.containers.ContainerUtil;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Objects;
@@ -24,9 +24,9 @@ import static com.intellij.psi.codeStyle.arrangement.std.StdArrangementTokens.Mo
 import static com.intellij.psi.codeStyle.arrangement.std.StdArrangementTokens.Modifier.PUBLIC;
 import static com.intellij.psi.codeStyle.arrangement.std.StdArrangementTokens.Modifier.STATIC;
 import static com.intellij.psi.codeStyle.arrangement.std.StdArrangementTokens.Modifier.SYNCHRONIZED;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class DefaultArrangementEntryMatcherSerializerTest {
 
@@ -113,16 +113,16 @@ public class DefaultArrangementEntryMatcherSerializerTest {
 
   private static void checkElements(@NotNull Element expected, @NotNull Element actual) {
     assertTrue(
-      String.format("Tag name mismatch - expected: '%s', actual: '%s'", expected.getName(), actual.getName()),
-      Objects.equals(expected.getName(), actual.getName())
+      Objects.equals(expected.getName(), actual.getName()),
+      String.format("Tag name mismatch - expected: '%s', actual: '%s'", expected.getName(), actual.getName())
     );
     List children1 = expected.getChildren();
     List children2 = actual.getChildren();
     assertEquals(children1.size(), children2.size());
     if (children1.isEmpty()) {
       assertTrue(
-        String.format("Content mismatch - expected: '%s', actual: '%s'", expected.getText(), actual.getText()),
-        Objects.equals(expected.getText(), actual.getText())
+        Objects.equals(expected.getText(), actual.getText()),
+        String.format("Content mismatch - expected: '%s', actual: '%s'", expected.getText(), actual.getText())
       );
     }
     else {
@@ -134,7 +134,7 @@ public class DefaultArrangementEntryMatcherSerializerTest {
 
   private void doTest(@NotNull ArrangementMatchCondition condition) {
     Element element = mySerializer.serialize(new StdArrangementEntryMatcher(condition));
-    assertNotNull(String.format("Can't serialize match condition '%s'", condition), element);
+    assertNotNull(element, String.format("Can't serialize match condition '%s'", condition));
     StdArrangementEntryMatcher matcher = mySerializer.deserialize(element);
     assertNotNull(matcher);
     assertEquals(condition, matcher.getCondition());

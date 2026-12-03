@@ -15,12 +15,15 @@
  */
 package com.intellij.diagnostic.logging;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.Date;
 
-public class LogConsolePreferencesTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+public class LogConsolePreferencesTest {
+
+  @Test
   public void testWhenFoundOnce() {
     assertClassifiedAs(LogConsolePreferences.DEBUG, "<DEBUG> some debug data");
     assertClassifiedAs(LogConsolePreferences.DEBUG, "some debug data");
@@ -41,11 +44,13 @@ public class LogConsolePreferencesTest extends TestCase {
     assertClassifiedAs(LogConsolePreferences.INFO, "we need more information");
   }
 
+  @Test
   public void testWhenNotFound() {
     assertClassifiedAs(null, "this text does not match the patterns");
     assertClassifiedAs(null, "");
   }
 
+  @Test
   public void testWhenFoundMany() {
     assertClassifiedAs(LogConsolePreferences.INFO, "09:02:02 INFO: No errors for long time");
     assertClassifiedAs(LogConsolePreferences.ERROR, "09:02:02 error: somethimg bad happens but we need more info: ");
@@ -56,6 +61,6 @@ public class LogConsolePreferencesTest extends TestCase {
   }
 
   private static void assertClassifiedAs(String expectedType, String text) {
-    assertEquals("for input: " + text, expectedType, LogConsolePreferences.getType(text));
+    assertEquals(expectedType, LogConsolePreferences.getType(text), "for input: " + text);
   }
 }

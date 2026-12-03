@@ -2,17 +2,14 @@
 package com.intellij.openapi.wm.impl
 
 import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.TestActionEvent
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
+@TestApplication
 class ProjectWindowActionGroupTest {
-  @get:Rule
-  val applicationRule = ApplicationRule()
-
   @Test
   fun nextAndPreviousSkipExcludedProjectWindowTargets() {
     val group = ProjectWindowActionGroup()

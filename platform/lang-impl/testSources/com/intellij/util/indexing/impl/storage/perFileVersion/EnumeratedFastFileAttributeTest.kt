@@ -1,26 +1,27 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.indexing.impl.storage.perFileVersion
 
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.VirtualFileWithId
 import com.intellij.openapi.vfs.newvfs.FileAttribute
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
 import com.intellij.util.indexing.impl.perFileVersion.EnumeratedFastFileAttribute
 import com.intellij.util.io.KeyDescriptor
 import com.intellij.util.io.PersistentEnumerator
 import com.intellij.util.io.delete
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.DataInput
 import java.io.DataOutput
 import java.io.RandomAccessFile
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.exists
@@ -54,23 +55,21 @@ private class EnumeratedTestClassDescriptor : KeyDescriptor<EnumeratedTestClass>
   }
 }
 
-@RunWith(JUnit4::class)
+@TestApplication
 class EnumeratedFastFileAttributeTest {
   companion object {
     private val fileAttrCounter: AtomicInteger = AtomicInteger()
   }
 
-  @JvmField
-  @Rule
-  val appRule = ApplicationRule()
-
-  @Rule
-  @JvmField
-  val temp = TempDirectory()
+  private val tempFixture = vfsDeletedTempPathFixture()
+  private val temp: Path get() = tempFixture.get()
+  private val virtualFileRoot: VirtualFile by lazy {
+    checkNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(temp)) { "Cannot find virtual file by $temp" }
+  }
 
   private val toClose: MutableList<EnumeratedFastFileAttribute<*>> = arrayListOf()
 
-  @After
+  @AfterEach
   fun tearDown() {
     for (storage in toClose) {
       storage.closeAndUnsafelyUnmap()
@@ -90,7 +89,7 @@ class EnumeratedFastFileAttributeTest {
 
   @Test
   fun testDirCreatedAutomatically() {
-    val dir = temp.newDirectory().toPath().resolve("a/b")
+    val dir = Files.createTempDirectory(temp, "dir").resolve("a/b")
     assertFalse(dir.exists())
     createEnumeratedFastFileAttribute(dir).use {
       assertTrue(dir.isDirectory())
@@ -99,8 +98,8 @@ class EnumeratedFastFileAttributeTest {
 
   @Test
   fun testOpenWriteReadClose() {
-    val dir = temp.newDirectory().toPath()
-    val f = temp.newVirtualFile("test", "content".toByteArray()) as VirtualFileWithId
+    val dir = Files.createTempDirectory(temp, "dir")
+    val f = VfsTestUtil.createFile(virtualFileRoot, "test", "content".toByteArray()) as VirtualFileWithId
     val w = EnumeratedTestClass(1)
 
     createEnumeratedFastFileAttribute(dir).use { storage ->
@@ -112,8 +111,8 @@ class EnumeratedFastFileAttributeTest {
 
   @Test
   fun testOpenWriteClose_OpenReadClose() {
-    val dir = temp.newDirectory().toPath()
-    val f = temp.newVirtualFile("test", "content".toByteArray()) as VirtualFileWithId
+    val dir = Files.createTempDirectory(temp, "dir")
+    val f = VfsTestUtil.createFile(virtualFileRoot, "test", "content".toByteArray()) as VirtualFileWithId
     val w = EnumeratedTestClass(1)
 
     createEnumeratedFastFileAttribute(dir).use { storage ->
@@ -128,8 +127,8 @@ class EnumeratedFastFileAttributeTest {
 
   @Test
   fun testOpenWriteClose_Delete_OpenReadClose() {
-    val dir = temp.newDirectory().toPath()
-    val f = temp.newVirtualFile("test", "content".toByteArray()) as VirtualFileWithId
+    val dir = Files.createTempDirectory(temp, "dir")
+    val f = VfsTestUtil.createFile(virtualFileRoot, "test", "content".toByteArray()) as VirtualFileWithId
     val w = EnumeratedTestClass(1)
 
     createEnumeratedFastFileAttribute(dir).use { storage ->
@@ -146,8 +145,8 @@ class EnumeratedFastFileAttributeTest {
 
   @Test
   fun testOpenWriteClose_VfsChange_OpenReadWriteClose_OpenReadClose() {
-    val dir = temp.newDirectory().toPath()
-    val f = temp.newVirtualFile("test", "content".toByteArray()) as VirtualFileWithId
+    val dir = Files.createTempDirectory(temp, "dir")
+    val f = VfsTestUtil.createFile(virtualFileRoot, "test", "content".toByteArray()) as VirtualFileWithId
     val w = EnumeratedTestClass(1)
 
     createEnumeratedFastFileAttribute(dir, vfsVersion = 1).use { storage ->
@@ -168,8 +167,8 @@ class EnumeratedFastFileAttributeTest {
 
   @Test
   fun testOpenWriteClose_VfsChange_OpenReadWriteClose_VfsChangeBack_OpenReadClose() {
-    val dir = temp.newDirectory().toPath()
-    val f = temp.newVirtualFile("test", "content".toByteArray()) as VirtualFileWithId
+    val dir = Files.createTempDirectory(temp, "dir")
+    val f = VfsTestUtil.createFile(virtualFileRoot, "test", "content".toByteArray()) as VirtualFileWithId
     val w = EnumeratedTestClass(1)
 
     createEnumeratedFastFileAttribute(dir, vfsVersion = 1).use { storage ->
@@ -190,8 +189,8 @@ class EnumeratedFastFileAttributeTest {
 
   @Test
   fun testStorageVersionChange() {
-    val dir = temp.newDirectory().toPath()
-    val f = temp.newVirtualFile("test", "content".toByteArray()) as VirtualFileWithId
+    val dir = Files.createTempDirectory(temp, "dir")
+    val f = VfsTestUtil.createFile(virtualFileRoot, "test", "content".toByteArray()) as VirtualFileWithId
     val w = EnumeratedTestClass(1)
 
     createEnumeratedFastFileAttribute(dir, fileAttributeVersion = 0).use { storage ->
@@ -206,8 +205,8 @@ class EnumeratedFastFileAttributeTest {
 
   @Test // IDEA-337085, IDEA-337109
   fun testStorageRecreatedAfterCorruption() {
-    val dir = temp.newDirectory().toPath()
-    val f = temp.newVirtualFile("test", "content".toByteArray()) as VirtualFileWithId
+    val dir = Files.createTempDirectory(temp, "dir")
+    val f = VfsTestUtil.createFile(virtualFileRoot, "test", "content".toByteArray()) as VirtualFileWithId
     val w = EnumeratedTestClass(1)
 
     createEnumeratedFastFileAttribute(dir).use { storage ->

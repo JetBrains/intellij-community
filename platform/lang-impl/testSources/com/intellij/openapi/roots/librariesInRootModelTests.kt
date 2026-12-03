@@ -1,6 +1,7 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.roots
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.roots.impl.libraries.LibraryEx
 import com.intellij.openapi.roots.libraries.CustomLibraryTableDescription
@@ -8,10 +9,11 @@ import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.roots.libraries.LibraryTable
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.platform.testFramework.projectModel.library.MockCustomLibraryTableDescription
-import com.intellij.testFramework.DisposableRule
-import org.junit.Before
-import org.junit.Rule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import org.junit.jupiter.api.BeforeEach
 
+@TestApplication
 class ProjectLevelLibrariesInRootModelTest : LibrariesFromLibraryTableInRootModelTestCase() {
   override val libraryTable: LibraryTable
     get() = projectModel.projectLibraryTable
@@ -19,6 +21,7 @@ class ProjectLevelLibrariesInRootModelTest : LibrariesFromLibraryTableInRootMode
   override fun createLibrary(name: String): Library = projectModel.addProjectLevelLibrary(name)
 }
 
+@TestApplication
 class ApplicationLevelLibrariesInRootModelTest : LibrariesFromLibraryTableInRootModelTestCase() {
   override val libraryTable: LibraryTable
     get() = LibraryTablesRegistrar.getInstance().libraryTable
@@ -30,18 +33,18 @@ class ApplicationLevelLibrariesInRootModelTest : LibrariesFromLibraryTableInRoot
   }
 }
 
+@TestApplication
 class LibrariesFromCustomTableInRootModelTest : LibrariesFromLibraryTableInRootModelTestCase() {
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   override val libraryTable: LibraryTable
     get() = LibraryTablesRegistrar.getInstance().getCustomLibraryTableByLevel("mock")!!
 
-  @Before
+  @BeforeEach
   fun registerCustomLibraryTable() {
     ExtensionPointName.create<CustomLibraryTableDescription>("com.intellij.customLibraryTable").point.registerExtension(
-      MockCustomLibraryTableDescription(), disposableRule.disposable)
+      MockCustomLibraryTableDescription(), disposable)
   }
 
   override fun createLibrary(name: String): Library = projectModel.addLibrary(name, libraryTable)

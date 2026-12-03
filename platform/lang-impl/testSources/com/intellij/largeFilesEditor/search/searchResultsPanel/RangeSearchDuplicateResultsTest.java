@@ -10,16 +10,25 @@ import com.intellij.largeFilesEditor.search.searchTask.FileDataProviderForSearch
 import com.intellij.largeFilesEditor.search.searchTask.SearchTaskOptions;
 import com.intellij.mock.MockVirtualFile;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ui.UIUtil;
-import org.junit.Assert;
+import org.junit.jupiter.api.Test;
 
 import java.util.Iterator;
 import java.util.List;
 
-public class RangeSearchDuplicateResultsTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class RangeSearchDuplicateResultsTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+  private static final Logger LOG = Logger.getInstance(RangeSearchDuplicateResultsTest.class);
 
   private static final String FILE_NAME = "testFileName.test";
   private static final String EVERY_PAGE_TEXT = "aa";
@@ -33,9 +42,14 @@ public class RangeSearchDuplicateResultsTest extends LightPlatformTestCase {
   private volatile boolean myNeedToAbortSearch;
   private volatile boolean isAllDoneAsExpected;
 
+  @Test
   public void test() {
+    EdtTestUtil.runInEdtAndWait(this::doTest);
+  }
+
+  private void doTest() {
     myFileDataProviderForSearch = new MyFileDataProviderForSearch();
-    myRangeSearch = new RangeSearch(new MockVirtualFile(FILE_NAME), getProject(), new MyRangeSearchCallback());
+    myRangeSearch = new RangeSearch(new MockVirtualFile(FILE_NAME), projectFixture.get(), new MyRangeSearchCallback());
 
     myStopRangeSearchAction = new StopRangeSearchAction(myRangeSearch);
     myFindFurtherAction = new FindFurtherAction(true, myRangeSearch);
@@ -52,7 +66,7 @@ public class RangeSearchDuplicateResultsTest extends LightPlatformTestCase {
 
       @Override
       public void onSearchFinished() {
-        Assert.fail("Was called onSearchFinished(), however shouldn't be");
+        fail("Was called onSearchFinished(), however shouldn't be");
       }
     });
 
@@ -66,7 +80,7 @@ public class RangeSearchDuplicateResultsTest extends LightPlatformTestCase {
      * This causes "strange" order of execution of EDT-tasks.
      */
     if (!isAllDoneAsExpected) {
-      Assert.fail("wrong order of tasks execution\n" + ThreadDumper.dumpThreadsToString());
+      fail("wrong order of tasks execution\n" + ThreadDumper.dumpThreadsToString());
     }
   }
 
@@ -76,7 +90,7 @@ public class RangeSearchDuplicateResultsTest extends LightPlatformTestCase {
     myRangeSearch.addEdtRangeSearchEventsListener(new RangeSearch.EdtRangeSearchEventsListener() {
       @Override
       public void onSearchStopped() {
-        Assert.fail("Was called onSearchStopped(), however shouldn't be");
+        fail("Was called onSearchStopped(), however shouldn't be");
       }
 
       @Override
@@ -104,7 +118,7 @@ public class RangeSearchDuplicateResultsTest extends LightPlatformTestCase {
         for (SearchResult result : results) {
           message.append("\n  ").append(result);
         }
-        Assert.fail(message.toString());
+        fail(message.toString());
         return;
       }
     }

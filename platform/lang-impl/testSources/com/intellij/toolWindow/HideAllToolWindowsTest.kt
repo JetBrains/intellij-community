@@ -10,12 +10,27 @@ import com.intellij.openapi.wm.ToolWindowEP
 import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.ToolWindowType
 import com.intellij.testFramework.MapDataContext
+import com.intellij.testFramework.SkipInHeadlessEnvironment
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
+@TestApplication
+@SkipInHeadlessEnvironment
 @IJIgnore(issue = "AT-3959")
-class HideAllToolWindowsTest : ToolWindowManagerTestCase() {
+class HideAllToolWindowsTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project get() = projectFixture.get()
+  private val manager by projectFixture.toolWindowManagerFixture()
+
+  @Test
   fun testDontHideFloatingAndWindowedToolWindows() {
     runBlocking {
       withContext(Dispatchers.EDT) {
@@ -28,30 +43,30 @@ class HideAllToolWindowsTest : ToolWindowManagerTestCase() {
           if (id == "Structure" || id == ToolWindowId.FAVORITES_VIEW || id == ToolWindowId.BOOKMARKS || id == "Ant") {
             continue
           }
-          manager!!.initToolWindow(extension)
+          manager.initToolWindow(extension)
           // if not applicable, then will be not registered
-          if (!manager!!.isToolWindowRegistered(id)) {
+          if (!manager.isToolWindowRegistered(id)) {
             continue
           }
-          manager!!.showToolWindow(id)
+          manager.showToolWindow(id)
           val type = cycle[i % cycle.size]
           types[id] = type
-          manager!!.setToolWindowType(id, type)
+          manager.setToolWindowType(id, type)
         }
         val context = MapDataContext()
         context.put(CommonDataKeys.PROJECT, project)
         val visibleIds: MutableSet<String> = HashSet()
         for (id in types.keys) {
-          if (manager!!.getToolWindow(id)!!.isVisible) {
+          if (manager.getToolWindow(id)!!.isVisible) {
             visibleIds.add(id)
           }
         }
         ActionManager.getInstance().getAction("HideAllWindows").actionPerformed(AnActionEvent.createFromDataContext("", null, context))
         for (id in visibleIds) {
-          val window = manager!!.getToolWindow(id)
-          assertEquals(id + ":" + window!!.type,
-                       types[id] == ToolWindowType.FLOATING || types[id] == ToolWindowType.WINDOWED,
-                       window.isVisible)
+          val window = manager.getToolWindow(id)
+          assertEquals(types[id] == ToolWindowType.FLOATING || types[id] == ToolWindowType.WINDOWED,
+                       window!!.isVisible,
+                       id + ":" + window.type)
         }
       }
     }

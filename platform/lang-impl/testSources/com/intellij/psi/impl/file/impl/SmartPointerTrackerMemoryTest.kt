@@ -18,27 +18,29 @@ import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.testFramework.junit5.fixture.fileOrDirInProjectFixture
+import com.intellij.util.SmartList
+import net.bytebuddy.agent.ByteBuddyAgent
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
-import java.lang.management.ManagementFactory
-import com.sun.management.ThreadMXBean
+import java.lang.instrument.Instrumentation
+import java.lang.ref.Reference
+import java.lang.reflect.Field
+import java.lang.reflect.Modifier
+import java.util.IdentityHashMap
 
 /**
- * An allocation gate for the smart pointer tracker of a file.
+ * A memory gate for the smart pointer tracker of a file.
  *
  * The Project View creates one file pointer per visible file, and each file then owns one
- * [com.intellij.psi.impl.smartPointers.SmartPointerTracker]. The test counts the bytes that the
- * current thread allocates for one pointer. The count is deterministic, so the test asserts it.
+ * [com.intellij.psi.impl.smartPointers.SmartPointerTracker]. The test measures the retained size of
+ * the new pointers: the bytes of the objects that the pointers own. See [retainedSize] for the
+ * objects that the figure holds. The figure does not depend on the earlier tests in the JVM.
  *
- * A warm-up loop on separate files runs first. It keeps the class loading and the first use of the
- * pointer caches out of the figure. The preparation reads the text range of every file, so the
- * figure holds no tree or document loading.
- *
- * The class is a stress test. Otherwise, the unit test mode restores every new pointer one time
- * to check it, and that restoration allocates more than the pointer itself.
+ * The class is a stress test. Otherwise, the unit test mode restores every new pointer one time to
+ * check it. The production code does not do that.
  */
 @StressTestApplication
 internal class SmartPointerTrackerMemoryTest {
@@ -54,7 +56,6 @@ internal class SmartPointerTrackerMemoryTest {
   private val sourceRoot by projectFixture.fileOrDirInProjectFixture("memory/contentRoot/src")
 
   // Strong references. The trackers and the pointers are reachable from here only.
-  private val warmupPsiFiles = ArrayList<PsiFile>()
   private val psiFiles = ArrayList<PsiFile>()
   private val filePointers = ArrayList<SmartPsiElementPointer<PsiFile>>()
   private val rangePointers = ArrayList<SmartPsiFileRange>()
@@ -62,83 +63,54 @@ internal class SmartPointerTrackerMemoryTest {
   /**
    * The Project View shape: one file pointer on a file that has no tracker yet.
    *
-   * The figure holds the pointer, its info, the interned holder, the new tracker and its entry in
-   * the tracker map. It was 2,578 B with the 256-slot holder map, and 1,154 B with the holder list.
+   * The figure holds the pointer, its info, the interned holder, the new tracker and its lists.
    */
   @Test
-  fun `a file pointer on a file without a tracker allocates a small tracker`() {
+  fun `a file pointer on a file without a tracker retains a small tracker`() {
     timeoutRunBlocking(timeout = BENCHMARK_PREPARE_TIMEOUT) { prepareFiles() }
-    val bean = threadMXBean()
     val manager = SmartPointerManagerEx.getInstanceEx(project)
+    for (psiFile in psiFiles) {
+      assertNull(manager.getTracker(psiFile.viewProvider.virtualFile), "A measured file must have no tracker yet")
+    }
 
     runReadActionBlocking {
-      warmupPsiFiles.forEach { filePointers += SmartPointerManager.createPointer(it) }
-    }
-    assertTrue(psiFiles.all { manager.getTracker(it.viewProvider.virtualFile) == null }, "A measured file must have no tracker yet")
-    filePointers.ensureCapacity(filePointers.size + FILE_COUNT)
-
-    val allocated = runReadActionBlocking {
-      val before = bean.currentThreadAllocatedBytes
-      for (psiFile in psiFiles) {
-        filePointers += SmartPointerManager.createPointer(psiFile)
-      }
-      bean.currentThreadAllocatedBytes - before
+      psiFiles.forEach { filePointers += SmartPointerManager.createPointer(it) }
     }
 
-    val bytesPerPointer = allocated / FILE_COUNT
-    println("SmartPointerTrackerMemoryTest: $bytesPerPointer B per file pointer on a file without a tracker")
+    val bytesPerPointer = retainedSize(filePointers) / FILE_COUNT
+    println("SmartPointerTrackerMemoryTest: $bytesPerPointer B retained per file pointer on a file without a tracker")
     for (psiFile in psiFiles) {
       assertNotNull(manager.getTracker(psiFile.viewProvider.virtualFile), "Every measured file must have a tracker")
     }
-    assertEquals(WARMUP_FILE_COUNT + FILE_COUNT, filePointers.size)
     assertTrue(bytesPerPointer < MAX_BYTES_PER_FILE_POINTER,
-               "A file pointer on a file without a tracker allocates $bytesPerPointer B, the bound is $MAX_BYTES_PER_FILE_POINTER B")
+               "A file pointer on a file without a tracker retains $bytesPerPointer B, the bound is $MAX_BYTES_PER_FILE_POINTER B")
   }
 
   /**
    * One range pointer on a file that already has a tracker with one file pointer.
    *
-   * The figure holds the pointer, its info, the holder lookup and the first array of the self-pointer
-   * list. It was 344 B with the 256-slot holder map, and 385 B with the holder list.
+   * The figure holds the pointer, its info, its range and its slot in the self-pointer list.
    */
   @Test
-  fun `a range pointer on a file with a tracker allocates no tracker state`() {
+  fun `a range pointer on a file with a tracker retains no tracker state`() {
     timeoutRunBlocking(timeout = BENCHMARK_PREPARE_TIMEOUT) { prepareFiles() }
-    val bean = threadMXBean()
     val manager = SmartPointerManagerEx.getInstanceEx(project)
 
     runReadActionBlocking {
-      for (psiFile in warmupPsiFiles) {
-        filePointers += SmartPointerManager.createPointer(psiFile)
-        rangePointers += manager.createSmartPsiFileRangePointer(psiFile, RANGE)
-      }
       psiFiles.forEach { filePointers += SmartPointerManager.createPointer(it) }
     }
-    rangePointers.ensureCapacity(rangePointers.size + FILE_COUNT)
-
-    val allocated = runReadActionBlocking {
-      val before = bean.currentThreadAllocatedBytes
-      for (psiFile in psiFiles) {
-        rangePointers += manager.createSmartPsiFileRangePointer(psiFile, RANGE)
-      }
-      bean.currentThreadAllocatedBytes - before
+    val before = retainedSize(filePointers)
+    runReadActionBlocking {
+      psiFiles.forEach { rangePointers += manager.createSmartPsiFileRangePointer(it, RANGE) }
     }
 
-    val bytesPerPointer = allocated / FILE_COUNT
-    println("SmartPointerTrackerMemoryTest: $bytesPerPointer B per range pointer on a file with a tracker")
+    val bytesPerPointer = (retainedSize(filePointers + rangePointers) - before) / FILE_COUNT
+    println("SmartPointerTrackerMemoryTest: $bytesPerPointer B retained per range pointer on a file with a tracker")
     for (psiFile in psiFiles) {
       assertEquals(1, project.smartPointersNumber(psiFile), "Every measured file must track its range pointer")
     }
-    assertEquals(WARMUP_FILE_COUNT + FILE_COUNT, rangePointers.size)
     assertTrue(bytesPerPointer < MAX_BYTES_PER_RANGE_POINTER,
-               "A range pointer on a file with a tracker allocates $bytesPerPointer B, the bound is $MAX_BYTES_PER_RANGE_POINTER B")
-  }
-
-  private fun threadMXBean(): ThreadMXBean {
-    val bean = ManagementFactory.getThreadMXBean() as? ThreadMXBean
-    assumeTrue(bean != null && bean.isThreadAllocatedMemorySupported && bean.isThreadAllocatedMemoryEnabled,
-               "The JVM must count the allocated bytes of a thread")
-    return bean!!
+               "A range pointer on a file with a tracker retains $bytesPerPointer B, the bound is $MAX_BYTES_PER_RANGE_POINTER B")
   }
 
   // --- preparation ---
@@ -146,35 +118,82 @@ internal class SmartPointerTrackerMemoryTest {
   private suspend fun prepareFiles() {
     IndexingTestUtil.waitUntilIndexesAreReady(project)
     val files = edtWriteAction {
-      (0 until WARMUP_FILE_COUNT + FILE_COUNT).map { i ->
+      (0 until FILE_COUNT).map { i ->
         sourceRoot.createChildData(this, "file$i.txt").also { VfsUtil.saveText(it, blankText(FILE_LENGTH)) }
       }
     }
     IndexingTestUtil.waitUntilIndexesAreReady(project)
     readAction {
       val psiManager = PsiManager.getInstance(project)
-      val all = files.map { vFile: VirtualFile -> psiManager.findFile(vFile)!!.also { it.textRange } }
-      warmupPsiFiles += all.take(WARMUP_FILE_COUNT)
-      psiFiles += all.drop(WARMUP_FILE_COUNT)
+      files.mapTo(psiFiles) { vFile: VirtualFile -> psiManager.findFile(vFile)!! }
     }
     assertEquals(FILE_COUNT, psiFiles.size)
   }
 
   private companion object {
-    const val WARMUP_FILE_COUNT: Int = 500
     const val FILE_COUNT: Int = 2_000
     const val FILE_LENGTH: Int = 2
 
     /** A range shorter than the file, so the range pointer gets a self-pointer info, not a file info. */
     val RANGE: TextRange = TextRange(0, 1)
 
-    /**
-     * About 1.5 times the figure with the holder list. Twice that figure is too close to the figure
-     * with the holder map. See the KDoc of the test.
-     */
-    const val MAX_BYTES_PER_FILE_POINTER: Long = 1_700
+    /** About 1.8 times the figure with the holder list, 392 B. The 256-slot holder map gave 1,704 B. */
+    const val MAX_BYTES_PER_FILE_POINTER: Long = 700
 
-    /** About twice the figure with the holder list. See the KDoc of the test. */
-    const val MAX_BYTES_PER_RANGE_POINTER: Long = 770
+    /** About twice the figure with the holder list, 136 B. */
+    const val MAX_BYTES_PER_RANGE_POINTER: Long = 300
+
+    private val instrumentation: Instrumentation by lazy { ByteBuddyAgent.install() }
+    private val instanceFields = HashMap<Class<*>, List<Field>>()
+
+    /**
+     * The sum of the shallow sizes of the objects that [roots] own.
+     *
+     * The walk follows the instance fields and the array elements of an owned object. An owned object
+     * is a smart pointer object, a collection, an array or a text range. The walk does not follow a
+     * [Reference] referent. A PSI element, a virtual file, a project or a string is shared state: the
+     * walk stops there and does not count it.
+     *
+     * The figure does not hold the entry of the tracker in the tracker map, and the cached pointer in
+     * the user data of the file.
+     */
+    fun retainedSize(roots: Collection<Any>): Long {
+      val visited = IdentityHashMap<Any, Unit>()
+      val queue = ArrayDeque<Any>(roots)
+      var total = 0L
+      while (true) {
+        val value = queue.removeFirstOrNull() ?: return total
+        if (visited.put(value, Unit) != null) continue
+        total += instrumentation.getObjectSize(value)
+        if (value is Array<*>) {
+          value.forEach { if (it != null && isOwned(it)) queue += it }
+          continue
+        }
+        for (field in instanceFields(value.javaClass)) {
+          val child = field.get(value) ?: continue
+          if (isOwned(child)) queue += child
+        }
+      }
+    }
+
+    private fun isOwned(value: Any): Boolean {
+      val valueClass = value.javaClass
+      val name = valueClass.name
+      return valueClass.isArray ||
+             value is TextRange ||
+             value is SmartList<*> ||
+             name.startsWith("com.intellij.psi.impl.smartPointers.") ||
+             name.startsWith("com.intellij.util.containers.") ||
+             name.startsWith("java.util.")
+    }
+
+    private fun instanceFields(valueClass: Class<*>): List<Field> = instanceFields.getOrPut(valueClass) {
+      generateSequence(valueClass) { it.superclass }
+        .takeWhile { it != Any::class.java && it != Reference::class.java }
+        .flatMap { it.declaredFields.asSequence() }
+        .filter { !Modifier.isStatic(it.modifiers) && !it.type.isPrimitive }
+        .onEach { it.setAccessible(true) }
+        .toList()
+    }
   }
 }

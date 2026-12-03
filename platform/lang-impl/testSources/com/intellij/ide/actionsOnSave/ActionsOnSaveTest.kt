@@ -3,6 +3,9 @@ package com.intellij.ide.actionsOnSave
 
 import com.intellij.ide.actionsOnSave.impl.ActionsOnSaveFileDocumentManagerListener
 import com.intellij.ide.actionsOnSave.impl.ActionsOnSaveManager
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.WriteCommandAction.runWriteCommandAction
 import com.intellij.openapi.command.writeCommandAction
 import com.intellij.openapi.components.Service
@@ -11,12 +14,25 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.utils.coroutines.waitCoroutinesBlocking
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-class ActionsOnSaveTest : BasePlatformTestCase() {
+@TestApplication
+class ActionsOnSaveTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+  private val project get() = myFixture.project
 
   /**
    * Simulates user typing in the editor while Actions on Save are still in progress.
@@ -83,9 +99,8 @@ class ActionsOnSaveTest : BasePlatformTestCase() {
     }
   }
 
-  override fun setUp() {
-    super.setUp()
-
+  @BeforeEach
+  fun setUp(@TestDisposable testRootDisposable: Disposable) {
     val ep = ExtensionPointName<ActionsOnSaveFileDocumentManagerListener.ActionOnSave>("com.intellij.actionOnSave").point
     ep.registerExtension(EdtActionOnSave1, testRootDisposable)
     ep.registerExtension(EdtActionOnSave2, testRootDisposable)
@@ -108,22 +123,25 @@ class ActionsOnSaveTest : BasePlatformTestCase() {
     BgtActionOnSave2(2)
   """.trimIndent()
 
-  private fun addDocument(fileName: String): Document {
-    val document = myFixture.addFileToProject(fileName, "").fileDocument
+  private suspend fun addDocument(fileName: String): Document {
+    val psiFile = myFixture.addFileToProject(fileName, "")
+    val document = readAction { psiFile.fileDocument }
     runWriteCommandAction(project) {
       document.insertString(0, "initial text")
     }
     return document
   }
 
-  private fun doTestWithTwoFiles(interceptor: ActionOnSaveInterceptor?, doc1ExpectedText: String, doc2ExpectedText: String) {
+  private suspend fun doTestWithTwoFiles(interceptor: ActionOnSaveInterceptor?, doc1ExpectedText: String, doc2ExpectedText: String) {
     val testService = project.service<ActionsOnSaveTestService>()
     testService.interceptor = interceptor
 
     val doc1 = addDocument(file1Name)
     val doc2 = addDocument(file2Name)
 
-    FileDocumentManager.getInstance().saveAllDocuments()
+    withContext(Dispatchers.EDT) {
+      FileDocumentManager.getInstance().saveAllDocuments()
+    }
 
     testService.cs.launch {
       ActionsOnSaveManager.getInstance(project).awaitPendingActions()
@@ -134,21 +152,24 @@ class ActionsOnSaveTest : BasePlatformTestCase() {
   }
 
   private fun checkResult(doc1: Document, doc1ExpectedText: String, doc2: Document, doc2ExpectedText: String) {
-    assertEquals(file1Name, doc1ExpectedText, doc1.text)
-    assertEquals(file2Name, doc2ExpectedText, doc2.text)
+    assertEquals(doc1ExpectedText, doc1.text, file1Name)
+    assertEquals(doc2ExpectedText, doc2.text, file2Name)
 
     val doc1ExpectedSaved = doc1ExpectedText == textAfterAllActions
     val doc2ExpectedSaved = doc2ExpectedText == textAfterAllActions
-    assertEquals("File 1 should be ${if (doc1ExpectedSaved) "saved" else "unsaved"}",
-                 doc1ExpectedSaved, !FileDocumentManager.getInstance().isDocumentUnsaved(doc1))
-    assertEquals("File 2 should be ${if (doc2ExpectedSaved) "saved" else "unsaved"}",
-                 doc2ExpectedSaved, !FileDocumentManager.getInstance().isDocumentUnsaved(doc2))
+    assertEquals(doc1ExpectedSaved, !FileDocumentManager.getInstance().isDocumentUnsaved(doc1),
+                 "File 1 should be ${if (doc1ExpectedSaved) "saved" else "unsaved"}")
+    assertEquals(doc2ExpectedSaved, !FileDocumentManager.getInstance().isDocumentUnsaved(doc2),
+                 "File 2 should be ${if (doc2ExpectedSaved) "saved" else "unsaved"}")
   }
 
-  fun testAllActionsFinished() =
+  @Test
+  fun testAllActionsFinished(): Unit = timeoutRunBlocking {
     doTestWithTwoFiles(null, textAfterAllActions, textAfterAllActions)
+  }
 
-  fun testBothFilesEditedBeforeBgtActionsStart() {
+  @Test
+  fun testBothFilesEditedBeforeBgtActionsStart(): Unit = timeoutRunBlocking {
     val interceptor = object : ActionOnSaveInterceptor() {
       override fun actionStarting(actionIndex: Int, document: Document) {
         val manager = FileDocumentManager.getInstance()
@@ -163,7 +184,8 @@ class ActionsOnSaveTest : BasePlatformTestCase() {
     doTestWithTwoFiles(interceptor, docExpectedText, docExpectedText)
   }
 
-  fun testSecondFileEditedBeforeItsBgtActionsStart() {
+  @Test
+  fun testSecondFileEditedBeforeItsBgtActionsStart(): Unit = timeoutRunBlocking {
     val interceptor = object : ActionOnSaveInterceptor() {
       override fun actionStarting(actionIndex: Int, document: Document) {
         if (isDocument2(document)) {
@@ -175,7 +197,8 @@ class ActionsOnSaveTest : BasePlatformTestCase() {
     doTestWithTwoFiles(interceptor, textAfterAllActions, doc2ExpectedText)
   }
 
-  fun testFirstFileEditedAfterItsActionsFinished() {
+  @Test
+  fun testFirstFileEditedAfterItsActionsFinished(): Unit = timeoutRunBlocking {
     val interceptor = object : ActionOnSaveInterceptor() {
       override fun actionFinished(actionIndex: Int, document: Document) {
         if (isDocument1(document) && actionIndex == 2) {
@@ -187,7 +210,8 @@ class ActionsOnSaveTest : BasePlatformTestCase() {
     doTestWithTwoFiles(interceptor, doc1ExpectedText, textAfterAllActions)
   }
 
-  fun testFirstFileEditedInTheMiddle() {
+  @Test
+  fun testFirstFileEditedInTheMiddle(): Unit = timeoutRunBlocking {
     val interceptor = object : ActionOnSaveInterceptor() {
       override fun actionHalfDone(actionIndex: Int, document: Document) {
         if (isDocument1(document)) {
@@ -200,7 +224,8 @@ class ActionsOnSaveTest : BasePlatformTestCase() {
   }
 
 
-  fun testSecondFileEditedInTheMiddle() {
+  @Test
+  fun testSecondFileEditedInTheMiddle(): Unit = timeoutRunBlocking {
     val interceptor = object : ActionOnSaveInterceptor() {
       override fun actionStarting(actionIndex: Int, document: Document) {
         if (isDocument2(document) && actionIndex == 2) {
@@ -212,7 +237,8 @@ class ActionsOnSaveTest : BasePlatformTestCase() {
     doTestWithTwoFiles(interceptor, textAfterAllActions, doc2ExpectedText)
   }
 
-  fun testBothFilesEditedInTheMiddle() {
+  @Test
+  fun testBothFilesEditedInTheMiddle(): Unit = timeoutRunBlocking {
     val interceptor = object : ActionOnSaveInterceptor() {
       override fun actionStarting(actionIndex: Int, document: Document) {
         if (isDocument1(document) && actionIndex == 2) {

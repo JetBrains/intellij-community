@@ -3,12 +3,23 @@ package com.intellij.codeInsight.hints
 
 import com.intellij.codeInsight.hints.InlayDumpUtil.InlayData
 import com.intellij.codeInsight.hints.InlayDumpUtil.InlayDumpPlacement
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.EditorCustomElementRenderer
 import com.intellij.openapi.editor.Inlay
-import com.intellij.testFramework.fixtures.LightPlatformCodeInsightFixture4TestCase
-import org.junit.Test
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class InlayHintsDumpTest : LightPlatformCodeInsightFixture4TestCase() {
+@TestApplication
+class InlayHintsDumpTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
   @Test
   fun `extract inline entries`() {
     assertEquals(
@@ -96,45 +107,46 @@ class InlayHintsDumpTest : LightPlatformCodeInsightFixture4TestCase() {
 
 
   @Test
-  fun `indent dumped block inlays`() {
+  fun `indent dumped block inlays`(): Unit = timeoutRunBlocking {
     val text = """
         fun foo() {
             println("Hello")
         }
     """.trimIndent()
     myFixture.configureByText("test.txt", text)
+    withContext(Dispatchers.EDT) {
+      class DummyInlayRenderer(val text: String) : EditorCustomElementRenderer {
+        override fun calcWidthInPixels(inlay: Inlay<*>): Int = 42
+      }
 
-    class DummyInlayRenderer(val text: String) : EditorCustomElementRenderer {
-      override fun calcWidthInPixels(inlay: Inlay<*>): Int = 42
+      myFixture.editor.inlayModel.addBlockElement(16, true, true, 0, DummyInlayRenderer("foo"))
+
+      fun dumpInlays(indentBlockInlays: Boolean): String =
+        InlayDumpUtil.dumpInlays(
+          text,
+          editor = myFixture.editor,
+          renderer = { r, _ -> r as DummyInlayRenderer; r.text },
+          indentBlockInlays = indentBlockInlays
+        )
+
+      val inlayDump = dumpInlays(indentBlockInlays = false)
+      val expected = """
+          fun foo() {
+          /*<# block foo #>*/
+              println("Hello")
+          }
+      """.trimIndent()
+      assertEquals(expected, inlayDump)
+
+      val indentedInlayDump = dumpInlays(indentBlockInlays = true)
+      val expectedIndented = """
+          fun foo() {
+              /*<# block foo #>*/
+              println("Hello")
+          }
+      """.trimIndent()
+      assertEquals(expectedIndented, indentedInlayDump)
     }
-
-    myFixture.editor.inlayModel.addBlockElement(16, true, true, 0, DummyInlayRenderer("foo"))
-
-    fun dumpInlays(indentBlockInlays: Boolean): String =
-      InlayDumpUtil.dumpInlays(
-        text,
-        editor = myFixture.editor,
-        renderer = { r, _ -> r as DummyInlayRenderer; r.text },
-        indentBlockInlays = indentBlockInlays
-      )
-
-    val inlayDump = dumpInlays(indentBlockInlays = false)
-    val expected = """
-        fun foo() {
-        /*<# block foo #>*/
-            println("Hello")
-        }
-    """.trimIndent()
-    assertEquals(expected, inlayDump)
-
-    val indentedInlayDump = dumpInlays(indentBlockInlays = true)
-    val expectedIndented = """
-        fun foo() {
-            /*<# block foo #>*/
-            println("Hello")
-        }
-    """.trimIndent()
-    assertEquals(expectedIndented, indentedInlayDump)
   }
 
   private fun extractInlays(text: String): List<InlayData> {

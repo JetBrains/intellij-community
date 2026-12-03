@@ -4,19 +4,28 @@ package com.intellij.codeInspection.options;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.codeInspection.ui.CustomComponentExtensionWithSwingRenderer;
 import com.intellij.codeInspection.ui.UiDslOptPaneRenderer;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
-import com.intellij.testFramework.LightPlatform4TestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 
 import static com.intellij.codeInspection.options.OptPane.pane;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class OptCustomTest extends LightPlatform4TestCase {
+@TestApplication
+public class OptCustomTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
   private static class MyInspection extends LocalInspectionTool {
     @Override
     public @NotNull OptPane getOptionsPane() {
@@ -28,7 +37,7 @@ public class OptCustomTest extends LightPlatform4TestCase {
   }
   
   @Test
-  public void customControls() {
+  public void customControls(@TestDisposable Disposable disposable) {
     CustomComponentExtension.EP_NAME.getPoint().registerExtension(
       new CustomComponentExtensionWithSwingRenderer<String>("x") {
         @Override
@@ -46,7 +55,7 @@ public class OptCustomTest extends LightPlatform4TestCase {
                                           @NotNull Runnable refreshPane) {
           return new JLabel(data);
         }
-      }, getTestRootDisposable());
+      }, disposable);
     CustomComponentExtension.EP_NAME.getPoint().registerExtension(
       new CustomComponentExtensionWithSwingRenderer<Void>("y") {
         @Override
@@ -54,10 +63,11 @@ public class OptCustomTest extends LightPlatform4TestCase {
                                           @NotNull Runnable refreshPane) {
           return new JButton("3");
         }
-      }, getTestRootDisposable());
+      }, disposable);
     MyInspection inspection = new MyInspection();
-    JComponent component = new UiDslOptPaneRenderer().render(inspection.getOptionController(), 
-                                                             inspection.getOptionsPane(), getTestRootDisposable(), getProject());
+    JComponent component = EdtTestUtil.runInEdtAndGet(() -> new UiDslOptPaneRenderer().render(inspection.getOptionController(), 
+                                                                                               inspection.getOptionsPane(), disposable,
+                                                                                               projectFixture.get()));
     JButton button = UIUtil.findComponentOfType(component, JButton.class);
     assertEquals("3", button.getText());
     JLabel label = UIUtil.findComponentOfType(component, JLabel.class);

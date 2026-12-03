@@ -4,11 +4,11 @@ package com.intellij.largeFilesEditor.search.searchTask;
 import com.intellij.find.FindModel;
 import com.intellij.find.FindResult;
 import com.intellij.largeFilesEditor.search.SearchResult;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 
-import static org.junit.Assert.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 public class FrameSearcherTest {
 

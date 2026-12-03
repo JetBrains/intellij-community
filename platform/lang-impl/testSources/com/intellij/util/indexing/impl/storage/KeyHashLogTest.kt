@@ -1,12 +1,11 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.util.indexing.impl.storage
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.roots.ProjectRootModificationTracker
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.registerOrReplaceServiceInstance
 import com.intellij.util.indexing.IdFilter
 import com.intellij.util.indexing.IdFilter.FilterScopeType
@@ -15,11 +14,16 @@ import com.intellij.util.io.EnumeratorStringDescriptor
 import com.intellij.util.io.ResizeableMappedFile
 import com.intellij.util.io.StorageLockContext
 import com.intellij.util.io.keyStorage.AppendableStorageBackedByResizableMappedFile
-import junit.framework.TestCase
-import org.junit.Assume.assumeTrue
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
+import org.junit.jupiter.api.io.TempDir
 import java.lang.ref.SoftReference
 import java.nio.file.Files
 import java.nio.file.Path
@@ -28,24 +32,17 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.function.IntPredicate
 
+@TestApplication
 class KeyHashLogTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule: ApplicationRule = ApplicationRule()
-  }
+  @TempDir
+  lateinit var temporaryDirectory: Path
 
-  @Rule
-  @JvmField
-  val temporaryDirectory: TemporaryDirectory = TemporaryDirectory()
-
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   @Test
   fun testAdd() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
       it.addKeyHashToVirtualFileMapping("qwe", 2)
@@ -58,23 +55,23 @@ class KeyHashLogTest {
 
   @Test
   fun testGetSuitableKeyHashesIncludesMappingsFromAppendBuffer() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use { keyHashLog ->
       val mapping = keyHashLog.getFileMapping()
 
       keyHashLog.addKeyHashToVirtualFileMapping("qwe", 1)
 
-      TestCase.assertTrue("The test mapping must contain changes that were not forced explicitly", mapping.isDirty)
-      TestCase.assertNotNull("The test entry must remain in the append buffer", mapping.getFieldValue<Any?>("appendBuffer"))
+      assertTrue(mapping.isDirty, "The test mapping must contain changes that were not forced explicitly")
+      assertNotNull(mapping.getFieldValue<Any?>("appendBuffer"), "The test entry must remain in the append buffer")
 
       val hashes = keyHashLog.getSuitableKeyHashes(setOf(1).toFilter())
-      TestCase.assertEquals("The scan must include entries that it flushes from the append buffer", setOf("qwe").toHashes(), hashes)
+      assertEquals(setOf("qwe").toHashes(), hashes, "The scan must include entries that it flushes from the append buffer")
     }
   }
 
   @Test
   fun testAddRemove() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
       it.removeKeyHashToVirtualFileMapping("qwe", 1)
@@ -89,7 +86,7 @@ class KeyHashLogTest {
 
   @Test
   fun testAddRemoveAdd() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
       it.removeKeyHashToVirtualFileMapping("qwe", 1)
@@ -102,7 +99,7 @@ class KeyHashLogTest {
 
   @Test
   fun testIdFilterIntersection() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
 
@@ -113,7 +110,7 @@ class KeyHashLogTest {
 
   @Test
   fun testKeyMovedToAnotherFile() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
       it.addKeyHashToVirtualFileMapping("qwe", 2)
@@ -129,21 +126,21 @@ class KeyHashLogTest {
 
   @Test
   fun testCompaction() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
       it.removeKeyHashToVirtualFileMapping("qwe", 1)
       it.addKeyHashToVirtualFileMapping("qwe", 1)
 
-      TestCase.assertFalse(it.isRequiresCompaction)
+      assertFalse(it.isRequiresCompaction)
       val hashes = it.getSuitableKeyHashes(setOf(1).toFilter(), project)
-      TestCase.assertTrue(it.isRequiresCompaction)
+      assertTrue(it.isRequiresCompaction)
 
       assertAcceptsExactly(setOf("qwe"), setOf("qwe"), hashes)
     }
 
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
-      TestCase.assertFalse(it.isRequiresCompaction)
+      assertFalse(it.isRequiresCompaction)
       val hashes = it.getSuitableKeyHashes(setOf(1).toFilter(), project)
       assertAcceptsExactly(setOf("qwe"), setOf("qwe"), hashes)
     }
@@ -151,14 +148,14 @@ class KeyHashLogTest {
 
   @Test
   fun testCompactionSwapsAllFiles() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
       it.removeKeyHashToVirtualFileMapping("qwe", 1)
       it.addKeyHashToVirtualFileMapping("qwe", 1)
 
       it.getSuitableKeyHashes(setOf(1).toFilter(), project)
-      TestCase.assertTrue(it.isRequiresCompaction)
+      assertTrue(it.isRequiresCompaction)
     }
 
     val beforeCompactionMainFileBytes: ByteArray
@@ -166,34 +163,34 @@ class KeyHashLogTest {
 
     Files.newDirectoryStream(dir).use {
       val dirMap = it.groupBy { p -> p.fileName.toString() }
-      UsefulTestCase.assertSize(3, dirMap.entries)
+      assertEquals(3, dirMap.entries.size)
 
       beforeCompactionMainFileBytes = Files.readAllBytes(dirMap["keyHashLog.project"]!!.first())
       beforeCompactionLenFileBytes = Files.readAllBytes(dirMap["keyHashLog.project.len"]!!.first())
-      UsefulTestCase.assertTrue(dirMap.containsKey("keyHashLog.project.require.compaction"))
+      assertTrue(dirMap.containsKey("keyHashLog.project.require.compaction"))
     }
 
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
-      TestCase.assertFalse(it.isRequiresCompaction)
+      assertFalse(it.isRequiresCompaction)
       val hashes = it.getSuitableKeyHashes(setOf(1).toFilter(), project)
       assertAcceptsExactly(setOf("qwe"), setOf("qwe"), hashes)
     }
 
     Files.newDirectoryStream(dir).use {
       val dirMap = it.groupBy { p -> p.fileName.toString() }
-      UsefulTestCase.assertSize(2, dirMap.entries)
+      assertEquals(2, dirMap.entries.size)
 
       val afterCompactionMainFileBytes = Files.readAllBytes(dirMap["keyHashLog.project"]!!.first())
       val afterCompactionLenFileBytes = Files.readAllBytes(dirMap["keyHashLog.project.len"]!!.first())
 
-      UsefulTestCase.assertFalse(beforeCompactionMainFileBytes.contentEquals(afterCompactionMainFileBytes))
-      UsefulTestCase.assertFalse(beforeCompactionLenFileBytes.contentEquals(afterCompactionLenFileBytes))
+      assertFalse(beforeCompactionMainFileBytes.contentEquals(afterCompactionMainFileBytes))
+      assertFalse(beforeCompactionLenFileBytes.contentEquals(afterCompactionLenFileBytes))
     }
   }
 
   @Test
   fun testDoNotCacheResultsForNonProjectFilters() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
       it.addKeyHashToVirtualFileMapping("asd", 2)
@@ -216,7 +213,7 @@ class KeyHashLogTest {
   fun testProjectAndLibrariesCacheReadsAppendedTail() {
     assumeProjectAndLibrariesCacheEnabled()
 
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use { keyHashLog ->
       val filter = setOf(1, 2).toFilter(FilterScopeType.PROJECT_AND_LIBRARIES)
       keyHashLog.addKeyHashToVirtualFileMapping("qwe", 1)
@@ -243,20 +240,20 @@ class KeyHashLogTest {
       )
 
       val updatedCache = keyHashLog.getCachedProjectKeyHashes()
-      TestCase.assertSame("The tail scan must update the existing cache", initialCache, updatedCache)
+      assertSame(initialCache, updatedCache, "The tail scan must update the existing cache")
       val removesUnaccountedFor: Int = updatedCache.getFieldValue("removesUnaccountedFor")
-      TestCase.assertEquals(
-        "The cache must account for one removal that it could not apply exactly",
+      assertEquals(
         1,
         removesUnaccountedFor,
+        "The cache must account for one removal that it could not apply exactly",
       )
 
       val storage = keyHashLog.getFieldValue<KeyHashLogStorage>("myStorage")
       val scannedUpTo = updatedCache.getFieldValue<KeyHashLogStorage.Position>("scannedUpTo")
-      TestCase.assertEquals(
-        "The cache position must advance to the end of the appended tail",
+      assertEquals(
         storage.endPosition(),
         scannedUpTo,
+        "The cache position must advance to the end of the appended tail",
       )
     }
   }
@@ -266,9 +263,9 @@ class KeyHashLogTest {
     assumeProjectAndLibrariesCacheEnabled()
 
     val rootsTracker = TestProjectRootModificationTracker()
-    project.registerOrReplaceServiceInstance(ProjectRootModificationTracker::class.java, rootsTracker, disposableRule.disposable)
+    project.registerOrReplaceServiceInstance(ProjectRootModificationTracker::class.java, rootsTracker, disposable)
 
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use { keyHashLog ->
       keyHashLog.addKeyHashToVirtualFileMapping("qwe", 1)
       keyHashLog.addKeyHashToVirtualFileMapping("asd", 2)
@@ -286,7 +283,7 @@ class KeyHashLogTest {
         rebuiltHashes,
         "The cache must include mappings that became project mappings after the roots changed",
       )
-      TestCase.assertNotSame("A roots change must replace the cache state", initialCache, keyHashLog.getCachedProjectKeyHashes())
+      assertNotSame(initialCache, keyHashLog.getCachedProjectKeyHashes(), "A roots change must replace the cache state")
     }
   }
 
@@ -294,7 +291,7 @@ class KeyHashLogTest {
   fun testProjectAndLibrariesCacheRestoresCheckpointAfterSoftReferenceIsCleared() {
     assumeProjectAndLibrariesCacheEnabled()
 
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use { keyHashLog ->
       val filter = setOf(1, 2, 3).toFilter(FilterScopeType.PROJECT_AND_LIBRARIES)
       keyHashLog.addKeyHashToVirtualFileMapping("qwe", 1)
@@ -326,12 +323,12 @@ class KeyHashLogTest {
       )
 
       val cacheAfterClear = keyHashLog.getCachedProjectKeyHashes()
-      TestCase.assertNotSame("A cleared soft reference must load a new cache object", cacheBeforeClear, cacheAfterClear)
+      assertNotSame(cacheBeforeClear, cacheAfterClear, "A cleared soft reference must load a new cache object")
       val removesUnaccountedFor: Int = cacheAfterClear.getFieldValue("removesUnaccountedFor")
-      TestCase.assertEquals(
-        "The disk checkpoint must restore the removal counter",
+      assertEquals(
         1,
         removesUnaccountedFor,
+        "The disk checkpoint must restore the removal counter",
       )
     }
   }
@@ -340,7 +337,7 @@ class KeyHashLogTest {
   fun testParallelTailScansUseOneCacheState() {
     assumeProjectAndLibrariesCacheEnabled()
 
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use { keyHashLog ->
       val filter = setOf(1).toFilter(FilterScopeType.PROJECT_AND_LIBRARIES)
       keyHashLog.addKeyHashToVirtualFileMapping("initial", 1)
@@ -363,24 +360,24 @@ class KeyHashLogTest {
         start.countDown()
 
         results.forEach { future ->
-          TestCase.assertTrue("Each query must use one cache state", future.get(30, TimeUnit.SECONDS))
+          assertTrue(future.get(30, TimeUnit.SECONDS), "Each query must use one cache state")
         }
       }
       finally {
         executor.shutdownNow()
-        TestCase.assertTrue("The cache test executor must stop", executor.awaitTermination(30, TimeUnit.SECONDS))
+        assertTrue(executor.awaitTermination(30, TimeUnit.SECONDS), "The cache test executor must stop")
       }
 
       keyHashLog.getCachedProjectKeyHashesReference().clear()
       val restoredPredicate = keyHashLog.getSuitableKeyHashes(filter, project)
-      TestCase.assertTrue("The checkpoint must contain all expected hashes", expectedHashes.all(restoredPredicate::test))
-      TestCase.assertFalse("The checkpoint must reject an absent hash", restoredPredicate.test("absent".hashCode()))
+      assertTrue(expectedHashes.all(restoredPredicate::test), "The checkpoint must contain all expected hashes")
+      assertFalse(restoredPredicate.test("absent".hashCode()), "The checkpoint must reject an absent hash")
     }
   }
 
   @Test
   fun testVfsAwareStoragePropagatesStorageLockContextToKeyHashMapping() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     val storageLockContext = StorageLockContext(false)
     val enumeratorStringDescriptor = EnumeratorStringDescriptor.INSTANCE
 
@@ -397,21 +394,21 @@ class KeyHashLogTest {
       when (val keyHashLogStorage = keyHashLog.getFieldValue<KeyHashLogStorage>("myStorage")) {
         is FileChannelKeyHashLogStorage -> {
           val channelsAccessor = keyHashLogStorage.getFieldValue<ChannelsAccessor>("channelsAccessor")
-          TestCase.assertSame(storageLockContext.getChannelsAccessor(false), channelsAccessor)
+          assertSame(storageLockContext.getChannelsAccessor(false), channelsAccessor)
         }
         is FileKeyHashLogStorage -> {
           val mapping = keyHashLogStorage.getFieldValue<AppendableStorageBackedByResizableMappedFile<IntArray>>("mapping")
           val mappedFile = mapping.getFieldValue<ResizeableMappedFile>("storage")
-          TestCase.assertSame(storageLockContext, mappedFile.storageLockContext)
+          assertSame(storageLockContext, mappedFile.storageLockContext)
         }
-        else -> TestCase.fail("Unexpected key hash log storage: ${keyHashLogStorage.javaClass.name}")
+        else -> fail("Unexpected key hash log storage: ${keyHashLogStorage.javaClass.name}")
       }
     }
   }
 
   @Test
   fun testPackedAndPerKeyCollectionsAgree() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
       it.addKeyHashToVirtualFileMapping("qwe", 1)
@@ -428,24 +425,24 @@ class KeyHashLogTest {
 
       val allFiles = setOf(1, 2, 3, 4, 5, 6).toFilter()
       val expectedForAllFiles = setOf("qwe", "BB").toHashes()
-      TestCase.assertEquals("The packed collection must keep the hashes of the files that still have them",
-                            expectedForAllFiles, it.getSuitableKeyHashes(allFiles, true))
-      TestCase.assertEquals("The per-key collection must keep the hashes of the files that still have them",
-                            expectedForAllFiles, it.getSuitableKeyHashes(allFiles, false))
+      assertEquals(expectedForAllFiles,
+                            it.getSuitableKeyHashes(allFiles, true), "The packed collection must keep the hashes of the files that still have them")
+      assertEquals(expectedForAllFiles,
+                            it.getSuitableKeyHashes(allFiles, false), "The per-key collection must keep the hashes of the files that still have them")
 
       //The file 4 is outside the filter, so the shared hash of "Aa" and "BB" must go
       val someFiles = setOf(1, 2, 3).toFilter()
       val expectedForSomeFiles = setOf("qwe").toHashes()
-      TestCase.assertEquals("The packed collection must skip the files outside the filter",
-                            expectedForSomeFiles, it.getSuitableKeyHashes(someFiles, true))
-      TestCase.assertEquals("The per-key collection must skip the files outside the filter",
-                            expectedForSomeFiles, it.getSuitableKeyHashes(someFiles, false))
+      assertEquals(expectedForSomeFiles,
+                            it.getSuitableKeyHashes(someFiles, true), "The packed collection must skip the files outside the filter")
+      assertEquals(expectedForSomeFiles,
+                            it.getSuitableKeyHashes(someFiles, false), "The per-key collection must skip the files outside the filter")
     }
   }
 
   @Test
   fun testBothCollectionsReturnOwnedMutableSet() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     openFileKeyHashLog(dir.resolve("keyHashLog")).use {
       it.addKeyHashToVirtualFileMapping("qwe", 1)
       val filter = setOf(1).toFilter()
@@ -453,12 +450,12 @@ class KeyHashLogTest {
       for (packedCollection in listOf(true, false)) {
         //The cached project state updates the set with `addAll` on a tail replay, so `add` must work
         val keyHashes = it.getSuitableKeyHashes(filter, packedCollection)
-        TestCase.assertTrue("The set must accept a new hash (packedCollection = $packedCollection)",
-                            keyHashes.add("added".hashCode()))
+        assertTrue(keyHashes.add("added".hashCode()),
+                            "The set must accept a new hash (packedCollection = $packedCollection)")
 
         //A key view of an internal map would share the change with the next scan, or reject it
-        TestCase.assertEquals("The next scan must not see the change of a previous result (packedCollection = $packedCollection)",
-                              setOf("qwe").toHashes(), it.getSuitableKeyHashes(filter, packedCollection))
+        assertEquals(setOf("qwe").toHashes(),
+                              it.getSuitableKeyHashes(filter, packedCollection), "The next scan must not see the change of a previous result (packedCollection = $packedCollection)")
       }
     }
   }
@@ -475,8 +472,8 @@ class KeyHashLogTest {
 
   private fun assumeProjectAndLibrariesCacheEnabled() {
     assumeTrue(
-      "The project and libraries cache is disabled",
       KeyHashLog.ENABLE_CACHED_HASH_IDS,
+      "The project and libraries cache is disabled",
     )
   }
 
@@ -511,7 +508,7 @@ class KeyHashLogTest {
     message: String = "The predicate result must match the expected result",
   ) {
     checkedKeys.forEach { key ->
-      TestCase.assertEquals("$message: $key", key in expectedKeys, predicate.test(key.hashCode()))
+      assertEquals(key in expectedKeys, predicate.test(key.hashCode()), "$message: $key")
     }
   }
 

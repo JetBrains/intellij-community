@@ -3,49 +3,43 @@ package com.intellij.util.indexing.dependencies
 
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.application
 import com.intellij.util.indexing.dependencies.IndexingDependenciesFingerprint.Companion.FINGERPRINT_SIZE_IN_BYTES
 import com.intellij.util.indexing.dependencies.IndexingDependenciesFingerprint.Companion.NULL_FINGERPRINT
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
 
-@RunWith(JUnit4::class)
+@TestApplication
 class IndexingDependenciesFingerprintTest {
 
-  @JvmField
-  @Rule
-  val appRule = ApplicationRule()
-
-  @Rule
-  @JvmField
-  val temp = TempDirectory()
+  @TempDir
+  lateinit var temp: Path
 
   private val testDisposable = Disposer.newDisposable()
   private lateinit var factory: TestFactories
 
-  @Before
+  @BeforeEach
   fun setup() {
-    val tmpDir = temp.newDirectory("fileIndexingStamp")
+    val tmpDir = temp.toRealPath().resolve("fileIndexingStamp").createDirectories().toFile()
     factory = TestFactories(tmpDir, testDisposable, useApplication = true)
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     Disposer.dispose(testDisposable)
   }
 
   @Test
   fun `remind to change storage version when fingerprint size changes`() {
-    assertEquals("If you change fingerprint size, you should also change storage version",
-                 32, FINGERPRINT_SIZE_IN_BYTES)
+    assertEquals(32, FINGERPRINT_SIZE_IN_BYTES,
+                 "If you change fingerprint size, you should also change storage version")
   }
 
   @Test

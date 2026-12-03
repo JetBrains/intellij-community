@@ -2,22 +2,26 @@
 package com.intellij.codeInsight.hints
 
 import com.intellij.openapi.editor.Inlay
-import junit.framework.TestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.util.stream.IntStream
 
-class BulkEstimateTest : TestCase() {
+class BulkEstimateTest {
+  @Test
   fun testAddToExisting(): Unit = checkChanges(
     existing = intArrayOf(2, 4, 5, 6),
     collected = intArrayOf(1, 2, 3, 4, 5, 6),
     expectedChanges = 2
   )
 
+  @Test
   fun testRemoveExisting(): Unit = checkChanges(
     existing = intArrayOf(1, 2, 3, 4, 5, 6),
     collected = intArrayOf(2, 4, 5),
     expectedChanges = 3
   )
 
+  @Test
   fun testRemoveAndAdd(): Unit = checkChanges(
     existing = intArrayOf(1, 2, 3, 4, 5, 6),
     collected = intArrayOf(3, 4, 7, 8),

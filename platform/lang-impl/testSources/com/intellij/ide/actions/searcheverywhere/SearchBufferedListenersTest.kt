@@ -3,12 +3,15 @@ package com.intellij.ide.actions.searcheverywhere
 
 import com.intellij.concurrency.resetThreadContext
 import com.intellij.ide.IdeEventQueue
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
 import org.jmock.Expectations
 import org.jmock.Mockery
-import org.jmock.integration.junit4.JUnit4Mockery
 import org.jmock.lib.legacy.ClassImposteriser
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.awt.Toolkit
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -17,7 +20,8 @@ import javax.swing.SwingUtilities
 
 
 @Suppress("PrivatePropertyName")
-class SearchBufferedListenersTest : BasePlatformTestCase() {
+@TestApplication
+class SearchBufferedListenersTest {
 
   private var myMockery: Mockery? = null
 
@@ -51,10 +55,9 @@ class SearchBufferedListenersTest : BasePlatformTestCase() {
   private val c3_e8 = SearchEverywhereFoundElementInfoTest("c3_e8", contributor3)
 
 
-  //@Before
-  override fun setUp() {
-    super.setUp()
-    myMockery = object : JUnit4Mockery() {
+  @BeforeEach
+  fun setUp() {
+    myMockery = object : Mockery() {
       init {
         setImposteriser(ClassImposteriser.INSTANCE)
       }
@@ -62,7 +65,7 @@ class SearchBufferedListenersTest : BasePlatformTestCase() {
   }
 
   @Test
-  fun `test events order for ThrottlingListenerWrapper`() {
+  fun `test events order for ThrottlingListenerWrapper`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val mockListener = myMockery!!.mock(SearchListener::class.java)
     val throttlingWrapper = ThrottlingListenerWrapper(mockListener)
     myMockery!!.checking(object : Expectations() {
@@ -94,7 +97,8 @@ class SearchBufferedListenersTest : BasePlatformTestCase() {
     myMockery!!.assertIsSatisfied()
   }
 
-  fun `test events order for WaitForContributorsListenerWrapper`() {
+  @Test
+  fun `test events order for WaitForContributorsListenerWrapper`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val mockListener = myMockery!!.mock(SearchListener::class.java)
     val wfcWrapper = WaitForContributorsListenerWrapper(mockListener, MixedSearchListModel(),
                                                         WaitForContributorsListenerWrapper.DEFAULT_WAIT_TIMEOUT_MS,
@@ -131,7 +135,8 @@ class SearchBufferedListenersTest : BasePlatformTestCase() {
     myMockery!!.assertIsSatisfied()
   }
 
-  fun `test ThrottlingListenerWrapper flushes buffer on timeout`() {
+  @Test
+  fun `test ThrottlingListenerWrapper flushes buffer on timeout`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val mockListener = myMockery!!.mock(SearchListener::class.java)
     val throttlingWrapper = ThrottlingListenerWrapper(100, mockListener)
 
@@ -181,7 +186,8 @@ class SearchBufferedListenersTest : BasePlatformTestCase() {
     myMockery!!.assertIsSatisfied()
   }
 
-  fun `test previous search items are cleared (ThrottlingListenerWrapper)`() {
+  @Test
+  fun `test previous search items are cleared (ThrottlingListenerWrapper)`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val mockListener = myMockery!!.mock(SearchListener::class.java)
     val throttlingWrapper = ThrottlingListenerWrapper(mockListener)
     doTestClearPreviousResults(mockListener, throttlingWrapper)
@@ -189,7 +195,8 @@ class SearchBufferedListenersTest : BasePlatformTestCase() {
 
   }
 
-  fun `test previous search items are cleared (WaitForContributorsListenerWrapper)`() {
+  @Test
+  fun `test previous search items are cleared (WaitForContributorsListenerWrapper)`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val mockListener = myMockery!!.mock(SearchListener::class.java)
     val wfcWrapper = WaitForContributorsListenerWrapper(mockListener, MixedSearchListModel(),
                                                         WaitForContributorsListenerWrapper.DEFAULT_WAIT_TIMEOUT_MS,
@@ -199,7 +206,8 @@ class SearchBufferedListenersTest : BasePlatformTestCase() {
     myMockery!!.assertIsSatisfied()
   }
 
-  fun `test WaitForContributorsListenerWrapper waits for non-slow contributors`() {
+  @Test
+  fun `test WaitForContributorsListenerWrapper waits for non-slow contributors`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val mockListener = myMockery!!.mock(SearchListener::class.java)
     val wfcWrapper = WaitForContributorsListenerWrapper(mockListener, MixedSearchListModel(), 2000, 100, {"?"})
 
@@ -254,7 +262,8 @@ class SearchBufferedListenersTest : BasePlatformTestCase() {
     myMockery!!.assertIsSatisfied()
   }
 
-  fun `test WaitForContributorsListenerWrapper flushes buffer on timeout`() {
+  @Test
+  fun `test WaitForContributorsListenerWrapper flushes buffer on timeout`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val mockListener = myMockery!!.mock(SearchListener::class.java)
     val wfcWrapper = WaitForContributorsListenerWrapper(mockListener, MixedSearchListModel(), 500, 100, {"?"})
     val executorService = Executors.newSingleThreadScheduledExecutor()
@@ -302,7 +311,8 @@ class SearchBufferedListenersTest : BasePlatformTestCase() {
     myMockery!!.assertIsSatisfied()
   }
 
-  fun `test WaitForContributorsListenerWrapper uses buffer after non-slow contributors finished`() {
+  @Test
+  fun `test WaitForContributorsListenerWrapper uses buffer after non-slow contributors finished`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val mockListener = myMockery!!.mock(SearchListener::class.java)
     val wfcWrapper = WaitForContributorsListenerWrapper(mockListener, MixedSearchListModel(), 500, 500, {"?"})
     val executorService = Executors.newSingleThreadScheduledExecutor()

@@ -3,38 +3,64 @@ package com.intellij.openapi.module
 
 import com.intellij.ide.util.projectWizard.ModuleBuilder
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.module.impl.ModuleTypeManagerImpl
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.systemIndependentPath
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.EmptyIcon
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 import javax.swing.Icon
 
-class ModuleTypeRegistrationTest : HeavyPlatformTestCase() {
-  fun `test unregister module type and register again`() {
-    val moduleTypeManager = ModuleTypeManager.getInstance()
-    val moduleManager = ModuleManager.getInstance(myProject)
-    runWithRegisteredType {
-      val moduleType = moduleTypeManager.findByID(MockModuleType.ID)
-      assertInstanceOf(moduleType, MockModuleType::class.java)
-      val module = runWriteAction {
-        moduleManager.newModule(File(createTempDirectory(), "test.iml").systemIndependentPath, MockModuleType.ID)
+@TestApplication
+class ModuleTypeRegistrationTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val myProject get() = projectFixture.get()
+
+  @TempDir
+  lateinit var tempDir: Path
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @Test
+  fun `test unregister module type and register again`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val moduleTypeManager = ModuleTypeManager.getInstance()
+      val moduleManager = ModuleManager.getInstance(myProject)
+      runWithRegisteredType {
+        val moduleType = moduleTypeManager.findByID(MockModuleType.ID)
+        assertInstanceOf(MockModuleType::class.java, moduleType)
+        val module = runWriteAction {
+          moduleManager.newModule(File(Files.createTempDirectory(tempDir, "").toFile(), "test.iml").systemIndependentPath, MockModuleType.ID)
+        }
+        assertSame(moduleType, ModuleType.get(module))
       }
+
+      val unknownType = moduleTypeManager.findByID(MockModuleType.ID)
+      assertInstanceOf(UnknownModuleType::class.java, unknownType)
+      val module = moduleManager.findModuleByName("test")!!
+      assertInstanceOf(UnknownModuleType::class.java, ModuleType.get(module))
+
+      registerModuleType(testRootDisposable)
+      val moduleType = moduleTypeManager.findByID(MockModuleType.ID)
+      assertInstanceOf(MockModuleType::class.java, moduleType)
       assertSame(moduleType, ModuleType.get(module))
     }
-
-    val unknownType = moduleTypeManager.findByID(MockModuleType.ID)
-    assertInstanceOf(unknownType, UnknownModuleType::class.java)
-    val module = moduleManager.findModuleByName("test")!!
-    assertInstanceOf(ModuleType.get(module), UnknownModuleType::class.java)
-
-    registerModuleType(testRootDisposable)
-    val moduleType = moduleTypeManager.findByID(MockModuleType.ID)
-    assertInstanceOf(moduleType, MockModuleType::class.java)
-    assertSame(moduleType, ModuleType.get(module))
   }
 
   private fun runWithRegisteredType(action: () -> Unit) {
@@ -51,7 +77,7 @@ class ModuleTypeRegistrationTest : HeavyPlatformTestCase() {
   private fun registerModuleType(disposable: Disposable) {
     val moduleTypeDisposable = Disposer.newDisposable()
     Disposer.register(disposable, Disposable {
-      runWriteAction {
+      runWriteActionAndWait {
         Disposer.dispose(moduleTypeDisposable)
       }
     })

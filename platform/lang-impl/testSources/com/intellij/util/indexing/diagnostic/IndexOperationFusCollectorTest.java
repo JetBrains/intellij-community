@@ -1,11 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.indexing.diagnostic;
 
-import com.intellij.testFramework.LightPlatform4TestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.indexing.IndexId;
 import com.intellij.util.indexing.diagnostic.IndexLookupTimingsReporting.IndexOperationAggregatesCollector;
-import org.junit.After;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -20,13 +20,17 @@ import static com.intellij.util.indexing.diagnostic.IndexLookupTimingsReporting.
 import static com.intellij.util.indexing.diagnostic.IndexLookupTimingsReporting.IndexOperationFusCollector.lookupEntriesStarted;
 import static com.intellij.util.indexing.diagnostic.IndexLookupTimingsReporting.IndexOperationFusCollector.lookupStubEntriesStarted;
 import static com.intellij.util.indexing.diagnostic.IndexLookupTimingsReporting.MAX_LOOKUP_DEPTH;
-import static org.junit.Assume.assumeFalse;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Tests for {@linkplain IndexLookupTimingsReporting.IndexOperationFusCollector}
  */
-public class IndexOperationFusCollectorTest extends LightPlatform4TestCase/*JavaCodeInsightFixtureTestCase*/ {
+@TestApplication
+public class IndexOperationFusCollectorTest {
 
   //This class mostly checks methods contracts. It would be nice to check reported events also, but there
   //     is no simple way to do it (so it seems)
@@ -77,17 +81,17 @@ public class IndexOperationFusCollectorTest extends LightPlatform4TestCase/*Java
         final LookupAllKeysTrace trace = lookupAllKeysStarted(INDEX_ID);
         if (!tracesStack.isEmpty()) {
           assertNotSame(
-            "Each lookupStarted() call should return unique Trace instance",
             tracesStack.peek(),
-            trace
+            trace,
+            "Each lookupStarted() call should return unique Trace instance"
           );
         }
         tracesStack.push(trace);
       }
       assertEquals(
-        "All traces up to MAX_DEPTH must be different",
         MAX_LOOKUP_DEPTH,
-        new HashSet<>(tracesStack).size()
+        new HashSet<>(tracesStack).size(),
+        "All traces up to MAX_DEPTH must be different"
       );
     }
     finally {//unwind stack back to not affect other tests:
@@ -114,8 +118,8 @@ public class IndexOperationFusCollectorTest extends LightPlatform4TestCase/*Java
 
   @Test
   public void reportingDontThrowExceptionIfStartedCalledMoreThanMaxDepth_without_THROW_ON_INCORRECT_USAGE() {
-    assumeFalse("Check only if !THROW_ON_INCORRECT_USAGE",
-                IndexLookupTimingsReporting.THROW_ON_INCORRECT_USAGE);
+    assumeFalse(IndexLookupTimingsReporting.THROW_ON_INCORRECT_USAGE,
+                "Check only if !THROW_ON_INCORRECT_USAGE");
     //check for 'allKeys' only because all them have same superclass
     try {
       for (int i = 0; i <= MAX_LOOKUP_DEPTH; i++) {
@@ -131,8 +135,8 @@ public class IndexOperationFusCollectorTest extends LightPlatform4TestCase/*Java
 
   @Test
   public void reportingDontThrowAnythingIfReportingMethodsCalledWithoutStartedFirst_without_THROW_ON_INCORRECT_USAGE() {
-    assumeFalse("Check only if !THROW_ON_INCORRECT_USAGE",
-                IndexLookupTimingsReporting.THROW_ON_INCORRECT_USAGE);
+    assumeFalse(IndexLookupTimingsReporting.THROW_ON_INCORRECT_USAGE,
+                "Check only if !THROW_ON_INCORRECT_USAGE");
     //check for 'allKeys' only because all them have same superclass
     try (var trace = TRACE_OF_ALL_KEYS_LOOKUP.get()) {
       trace.withProject(null);
@@ -146,8 +150,8 @@ public class IndexOperationFusCollectorTest extends LightPlatform4TestCase/*Java
 
   @Test
   public void lookupFinishedThrowExceptionIfCalledWithoutStartedFirst_with_THROW_ON_INCORRECT_USAGE() {
-    assumeTrue("Check only if THROW_ON_INCORRECT_USAGE",
-               IndexLookupTimingsReporting.THROW_ON_INCORRECT_USAGE);
+    assumeTrue(IndexLookupTimingsReporting.THROW_ON_INCORRECT_USAGE,
+               "Check only if THROW_ON_INCORRECT_USAGE");
     //check for 'allKeys' only because all them have same superclass
     var trace = TRACE_OF_ALL_KEYS_LOOKUP.get();
     boolean finishWithoutStartFails;
@@ -160,8 +164,8 @@ public class IndexOperationFusCollectorTest extends LightPlatform4TestCase/*Java
     }
 
     assumeTrue(
-      ".started() must be called throw exception if THROW_ON_INCORRECT_USAGE=true",
-      finishWithoutStartFails
+      finishWithoutStartFails,
+      ".started() must be called throw exception if THROW_ON_INCORRECT_USAGE=true"
     );
   }
 
@@ -181,7 +185,7 @@ public class IndexOperationFusCollectorTest extends LightPlatform4TestCase/*Java
     );
   }
 
-  @After
+  @AfterEach
   public void checkTestCleansAfterItself() {
     final LookupTraceBase<?>[] traces = {
       TRACE_OF_ALL_KEYS_LOOKUP.get(),

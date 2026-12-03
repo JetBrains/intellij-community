@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.jetbrains.jps.model.java.JdkVersionDetector
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 
 class JdkItemTest {

@@ -1,8 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.util.indexing
 
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.io.DataInputOutputUtil
 import com.intellij.util.io.DurableDataEnumerator
 import com.intellij.util.io.Unmappable
@@ -10,39 +9,35 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.io.path.createDirectories
 
-@RunWith(JUnit4::class)
+@TestApplication
 class PersistentTimestampsEnumeratorTest {
-  @JvmField
-  @Rule
-  val appRule = ApplicationRule()
-
-  @Rule
-  @JvmField
-  val temp = TempDirectory()
+  @TempDir
+  lateinit var temp: Path
 
   lateinit var enumerator: DurableDataEnumerator<TimestampsImmutable>
 
-  @Before
+  @BeforeEach
   fun setup() {
-    val dir = temp.newDirectory("persistentTimestampsEnumerator").toPath()
+    val dir = temp.toRealPath().resolve("persistentTimestampsEnumerator").createDirectories()
     enumerator = createTimestampsEnumerator(dir.resolve("enumerator"))
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
+    if (!::enumerator.isInitialized) return
     val enumerator = enumerator
     if (enumerator is Unmappable) {
       //otherwise test fail on Win since TempDirectory can't clean the folder while files are still mmapped
@@ -72,7 +67,7 @@ class PersistentTimestampsEnumeratorTest {
   @Test
   fun testAccessingNotPersisted() {
     val eid = enumerator.tryEnumerate(TimestampsImmutable.EMPTY)
-    assertEquals("Enumerator should be empty", 0, eid)
+    assertEquals(0, eid, "Enumerator should be empty")
     val nonExisting = enumerator.valueOf(42)
     assertNull(nonExisting)
   }
@@ -83,9 +78,9 @@ class PersistentTimestampsEnumeratorTest {
     val id = enumerator.enumerate(emptyTimestamps)
     val emptyTimestampsReadBack = enumerator.valueOf(id)
     assertEquals(
-      "Empty Timestamps must be read back by assigned id",
       emptyTimestamps,
-      emptyTimestampsReadBack
+      emptyTimestampsReadBack,
+      "Empty Timestamps must be read back by assigned id"
     )
   }
 

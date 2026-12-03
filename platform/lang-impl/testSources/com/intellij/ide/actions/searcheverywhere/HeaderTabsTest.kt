@@ -1,8 +1,8 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions.searcheverywhere
 
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 class HeaderTabsTest {
 
@@ -47,7 +47,7 @@ class HeaderTabsTest {
         .let { getSeparateTabContributors(it) }
         .map { it.searchProviderId }
 
-      Assert.assertEquals(expected, actual)
+      assertEquals(expected, actual)
     }
   }
 }

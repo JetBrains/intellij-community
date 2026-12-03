@@ -12,19 +12,37 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.progress.DumbProgressIndicator
 import com.intellij.psi.PsiElement
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.application.EDT
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicBoolean
 
-class InlayPassTest : BasePlatformTestCase() {
+@TestApplication
+class InlayPassTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
   private val noSettings = SettingsKey<NoSettings>("no")
   private lateinit var sharedSink: InlayHintsSinkImpl
-  override fun setUp() {
-    super.setUp()
+
+  @BeforeEach
+  fun setUp() {
     myFixture.configureByText("file.java", "class A{ }")
     sharedSink = InlayHintsSinkImpl(myFixture.editor)
   }
 
-  fun testTurnedOffHintsDisappear() {
+  @Test
+  fun testTurnedOffHintsDisappear(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createPass(listOf(createOneOffCollector {
       it.addBlockElement(0, true, TestRootPresentation(0), null)
       it.addInlineElement(5, TestRootPresentation(1), null)
@@ -34,7 +52,8 @@ class InlayPassTest : BasePlatformTestCase() {
     assertEquals(0, allHintsCount)
   }
 
-  fun testNonProviderMangedInlayStayUntouched() {
+  @Test
+  fun testNonProviderMangedInlayStayUntouched(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val presentation = HorizontalConstrainedPresentation(TestRootPresentation(), null)
     @Suppress("UNCHECKED_CAST")
     inlayModel.addInlineElement(3, InlineInlayRenderer(listOf(presentation as HorizontalConstrainedPresentation<in Any>)))
@@ -44,7 +63,8 @@ class InlayPassTest : BasePlatformTestCase() {
     assertEquals(presentation, renderer.getConstrainedPresentations().first())
   }
 
-  fun testInlaysFromMultipleCollectorsMerged() {
+  @Test
+  fun testInlaysFromMultipleCollectorsMerged(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createPass(listOf(
       createOneOffCollector {
         it.addInlineElement(1, TestRootPresentation(1), null)
@@ -59,7 +79,8 @@ class InlayPassTest : BasePlatformTestCase() {
     assertEquals(2, extractContent(inlays, 1))
   }
 
-  fun testInlaysRespectHorizontalConstraints() {
+  @Test
+  fun testInlaysRespectHorizontalConstraints(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createPass(listOf(createOneOffCollector {
       it.addInlineElement(1, true, TestRootPresentation(1), true)
       it.addInlineElement(2, true, TestRootPresentation(2), false)
@@ -73,7 +94,8 @@ class InlayPassTest : BasePlatformTestCase() {
     assertEquals(1, inlays.size)
   }
 
-  fun testInlaysAtSameOffsetWithMatchingRelatesToPrecedingText() {
+  @Test
+  fun testInlaysAtSameOffsetWithMatchingRelatesToPrecedingText(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createPass(listOf(createOneOffCollector {
       it.addInlineElement(1, true, TestRootPresentation(1), false)
       it.addInlineElement(1, true, TestRootPresentation(2), false)
@@ -83,7 +105,8 @@ class InlayPassTest : BasePlatformTestCase() {
     assertTrue(inlays[0].isRelatedToPrecedingText)
   }
 
-  fun testInlaysAtSameOffsetWithDifferentRelatesToPrecedingTextDefaultToFalse() {
+  @Test
+  fun testInlaysAtSameOffsetWithDifferentRelatesToPrecedingTextDefaultToFalse(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createPass(listOf(createOneOffCollector {
       it.addInlineElement(1, true, TestRootPresentation(1), false)
       it.addInlineElement(1, false, TestRootPresentation(2), false)
@@ -93,7 +116,8 @@ class InlayPassTest : BasePlatformTestCase() {
     assertFalse(inlays[0].isRelatedToPrecedingText)
   }
 
-  fun testPresentationUpdated() {
+  @Test
+  fun testPresentationUpdated(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     createPass(listOf(
       createOneOffCollector {
         it.addInlineElement(1, TestRootPresentation(1), null)
@@ -111,7 +135,8 @@ class InlayPassTest : BasePlatformTestCase() {
     assertEquals(3, extractContent(inlineElements, 0))
   }
 
-  fun testNoPresentationRecreatedWhenNothingChanges() {
+  @Test
+  fun testNoPresentationRecreatedWhenNothingChanges(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val initilalRoot = RecursivelyUpdatingRootPresentation(SpacePresentation(10, 10))
     applyPassWithCollectorOfSingleElement(initilalRoot)
     applyPassWithCollectorOfSingleElement(RecursivelyUpdatingRootPresentation(SpacePresentation(10, 10)))
@@ -119,7 +144,8 @@ class InlayPassTest : BasePlatformTestCase() {
     assertSame(initilalRoot, root)
   }
 
-  fun testPresentationIsTheSameButContentUpdated() {
+  @Test
+  fun testPresentationIsTheSameButContentUpdated(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val initialContent = SpacePresentation(10, 10)
     val initilalRoot = RecursivelyUpdatingRootPresentation(initialContent)
     applyPassWithCollectorOfSingleElement(initilalRoot)
@@ -129,7 +155,8 @@ class InlayPassTest : BasePlatformTestCase() {
     assertNotSame(initialContent, root.content)
   }
 
-  fun testUpdateWithNonRecursiveRootPresentation() {
+  @Test
+  fun testUpdateWithNonRecursiveRootPresentation(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     applyPassWithCollectorOfSingleElement(RecursivelyUpdatingRootPresentation(SpacePresentation(10, 10)))
     val rootAfter = TestRootPresentation(1)
     applyPassWithCollectorOfSingleElement(rootAfter)
@@ -182,7 +209,7 @@ class InlayPassTest : BasePlatformTestCase() {
 
   private fun createPass(collectors: List<CollectorWithSettings<*>>): InlayHintsPass {
     val visibleRange = myFixture.editor.calculateVisibleRange()
-    return ActionUtil.underModalProgress(project, "") {
+    return ActionUtil.underModalProgress(myFixture.project, "") {
       val pass = InlayHintsPass(myFixture.file, collectors, myFixture.editor, visibleRange, sharedSink)
       pass.setContext(myFixture.file.codeInsightContext)
       pass

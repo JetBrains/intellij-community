@@ -2,46 +2,42 @@
 package com.intellij.util.indexing.impl.storage
 
 import com.intellij.openapi.project.ProjectManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.IntPair
 import com.intellij.util.indexing.IdFilter
-import junit.framework.TestCase
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 
+@TestApplication
 class IntLogTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule: ApplicationRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val temporaryDirectory: TemporaryDirectory = TemporaryDirectory()
+  @TempDir
+  lateinit var temporaryDirectory: Path
 
   @Test
   fun testCompaction() {
-    val dir = temporaryDirectory.createDir()
+    val dir = Files.createTempDirectory(temporaryDirectory, "")
     IntLog(dir.resolve("keyHashLog"), true).use {
       it.addData(1, 123)
       it.addData(0, 123)
       it.addData(2, 456)
-      TestCase.assertEquals(data(1 to 123, 0 to 123, 2 to 456), it.collectData())
-      TestCase.assertFalse(it.isRequiresCompaction())
+      assertEquals(data(1 to 123, 0 to 123, 2 to 456), it.collectData())
+      assertFalse(it.isRequiresCompaction())
 
       it.addData(0, 456)
-      TestCase.assertEquals(data(1 to 123, 0 to 123, 2 to 456, 0 to 456), it.collectData())
-      TestCase.assertTrue(it.isRequiresCompaction())
+      assertEquals(data(1 to 123, 0 to 123, 2 to 456, 0 to 456), it.collectData())
+      assertTrue(it.isRequiresCompaction())
 
       it.addData(3, 789)
     }
 
     IntLog(dir.resolve("keyHashLog"), true).use {
-      TestCase.assertFalse(it.isRequiresCompaction())
-      TestCase.assertEquals(data(3 to 789), it.collectData())
+      assertFalse(it.isRequiresCompaction())
+      assertEquals(data(3 to 789), it.collectData())
     }
   }
 

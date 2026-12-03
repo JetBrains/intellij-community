@@ -3,24 +3,44 @@ package com.intellij.codeInsight.navigation.impl
 
 import com.intellij.model.psi.PsiSymbolService
 import com.intellij.navigation.SymbolNavigationService
-import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.PsiDocumentManager
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 
-class SymbolNavigationServiceImplTest : BasePlatformTestCase() {
-  fun `test invalid psi symbol does not produce navigation target`() {
+@TestApplication
+class SymbolNavigationServiceImplTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
+  @Test
+  fun `test invalid psi symbol does not produce navigation target`(): Unit = timeoutRunBlocking {
+    val project = myFixture.project
     val file = myFixture.configureByText(PlainTextFileType.INSTANCE, "before")
-    val element = file.findElementAt(0)!!
-    val symbol = PsiSymbolService.getInstance().asSymbol(element)
-
-    ApplicationManager.getApplication().runWriteAction {
-      myFixture.editor.document.setText("after")
-      PsiDocumentManager.getInstance(project).commitAllDocuments()
+    val (element, symbol) = readAction {
+      val element = file.findElementAt(0)!!
+      element to PsiSymbolService.getInstance().asSymbol(element)
     }
 
-    assertThat(element.isValid).isFalse()
-    assertThat(SymbolNavigationService.getInstance().getNavigationTargets(project, symbol)).isEmpty()
+    withContext(Dispatchers.EDT) {
+      WriteCommandAction.runWriteCommandAction(project) {
+        myFixture.editor.document.setText("after")
+        PsiDocumentManager.getInstance(project).commitAllDocuments()
+      }
+    }
+
+    readAction {
+      assertThat(element.isValid).isFalse()
+      assertThat(SymbolNavigationService.getInstance().getNavigationTargets(project, symbol)).isEmpty()
+    }
   }
 }

@@ -2,6 +2,7 @@
 package com.intellij.openapi.projectRoots.impl.jdkDownloader
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.util.ProgressIndicatorBase
@@ -11,12 +12,17 @@ import com.intellij.openapi.projectRoots.SimpleJavaSdkType
 import com.intellij.openapi.roots.ui.configuration.projectRoot.SdkDownloadTask
 import com.intellij.openapi.roots.ui.configuration.projectRoot.SdkDownloadTracker
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.Consumer
+import kotlinx.coroutines.Dispatchers
 import org.jetbrains.annotations.NotNull
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.Test
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -25,7 +31,11 @@ import kotlin.concurrent.thread
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.invariantSeparatorsPathString
 
-class SdkDownloaderTest : LightPlatformTestCase() {
+@TestApplication
+class SdkDownloaderTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   private val successDownloadTask = object : SdkDownloadTask {
     val home = createTempDirectory("planned-home").invariantSeparatorsPathString
     override fun getPlannedHomeDir() = home
@@ -34,7 +44,8 @@ class SdkDownloaderTest : LightPlatformTestCase() {
     override fun doDownload(indicator: ProgressIndicator) = Unit
   }
 
-  fun testBlockingDownloadWorks() {
+  @Test
+  fun testBlockingDownloadWorks(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val task = object: SdkDownloadTask by successDownloadTask { }
     val sdk = newSdk("test-sdk-1")
 
@@ -46,7 +57,8 @@ class SdkDownloaderTest : LightPlatformTestCase() {
     assertThat(sdk.versionString).endsWith(task.plannedVersion)
   }
 
-  fun testBlockingDownloadWorksIfDownloadFailed() {
+  @Test
+  fun testBlockingDownloadWorksIfDownloadFailed(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val task = object: SdkDownloadTask by successDownloadTask {
       override fun doDownload(indicator: ProgressIndicator) = error("This is mock failure")
     }
@@ -56,52 +68,56 @@ class SdkDownloaderTest : LightPlatformTestCase() {
       runInThreadAndPumpMessages {
         SdkDownloadTracker.getInstance().downloadSdk(task, listOf(sdk), ProgressIndicatorBase())
       }
-      Assert.fail("exception is expected")
+      fail("exception is expected")
     } catch (t: Throwable) {
       assertThat(t.message).contains("This is mock failure")
     }
   }
 
+  @Test
   fun testBlockingWhenDownloadIsRunning() {
     //ignored
     if (System.currentTimeMillis() > 0) return
 
-    val downloadCalls = AtomicInteger(0)
-    val downloadRunning = Semaphore(1)
-    val downloadBlocked = Semaphore(0)
-    Disposer.register(testRootDisposable, Disposable { downloadBlocked.release() })
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      val downloadCalls = AtomicInteger(0)
+      val downloadRunning = Semaphore(1)
+      val downloadBlocked = Semaphore(0)
+      Disposer.register(testRootDisposable, Disposable { downloadBlocked.release() })
 
-    val task = object : SdkDownloadTask by successDownloadTask {
-      override fun doDownload(indicator: ProgressIndicator) {
-        if (downloadCalls.incrementAndGet() > 1) error("Only one download is allowed")
-        downloadRunning.release()
-        downloadBlocked.acquire()
-      }
-    }
-
-    val sdk = newSdk("test-sdk-3")
-    SdkDownloadTracker.getInstance().registerSdkDownload(sdk, task)
-
-    val testThread = threadEx {
-      Assert.assertTrue(downloadRunning.tryAcquire(1000, TimeUnit.MILLISECONDS))
-
-      runInThreadAndPumpMessages {
-        thread {
-          Thread.sleep(200)
-          downloadBlocked.release()
+      val task = object : SdkDownloadTask by successDownloadTask {
+        override fun doDownload(indicator: ProgressIndicator) {
+          if (downloadCalls.incrementAndGet() > 1) error("Only one download is allowed")
+          downloadRunning.release()
+          downloadBlocked.acquire()
         }
-
-        SdkDownloadTracker.getInstance().downloadSdk(task, listOf(sdk), ProgressIndicatorBase())
       }
+
+      val sdk = newSdk("test-sdk-3")
+      SdkDownloadTracker.getInstance().registerSdkDownload(sdk, task)
+
+      val testThread = threadEx {
+        assertTrue(downloadRunning.tryAcquire(1000, TimeUnit.MILLISECONDS))
+
+        runInThreadAndPumpMessages {
+          thread {
+            Thread.sleep(200)
+            downloadBlocked.release()
+          }
+
+          SdkDownloadTracker.getInstance().downloadSdk(task, listOf(sdk), ProgressIndicatorBase())
+        }
+      }
+
+      //background progress is blocking in the test mode
+      SdkDownloadTracker.getInstance().startSdkDownloadIfNeeded(null, sdk)
+
+      testThread.join()
     }
-
-    //background progress is blocking in the test mode
-    SdkDownloadTracker.getInstance().startSdkDownloadIfNeeded(null, sdk)
-
-    testThread.join()
   }
 
-  fun testDownloadWithoutProjectWorks() {
+  @Test
+  fun testDownloadWithoutProjectWorks(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
     val task = object: SdkDownloadTask by successDownloadTask { }
     val sdk = newSdk("test-sdk-4")
 
@@ -109,7 +125,7 @@ class SdkDownloaderTest : LightPlatformTestCase() {
     tracker.registerSdkDownload(sdk, task)
 
     val downloadResult = AtomicReference<Boolean>(null)
-    Assert.assertTrue(tracker.tryRegisterDownloadingListener(sdk, testRootDisposable, null, Consumer { downloadResult.set(it) }))
+    assertTrue(tracker.tryRegisterDownloadingListener(sdk, testRootDisposable, null, Consumer { downloadResult.set(it) }))
 
     tracker.startSdkDownloadIfNeeded(null, sdk)
 

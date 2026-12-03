@@ -2,13 +2,19 @@
 package com.intellij.openapi.projectRoots.impl.jdkDownloader
 
 import com.intellij.idea.TestFor
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ui.configuration.UnknownSdkLocalSdkFix
-import com.intellij.testFramework.LightPlatformTestCase
-import org.junit.Assert
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class JdkRequirementTest : LightPlatformTestCase() {
+@TestApplication
+class JdkRequirementTest {
+  private val LOG = logger<JdkRequirementTest>()
 
   @Test
   @TestFor(issues = ["IDEA-235968"])
@@ -150,37 +156,37 @@ class JdkRequirementTest : LightPlatformTestCase() {
 
   @Test
   fun test_has_vendor() {
-    Assert.assertFalse(JdkRequirements.parseRequirement("11")!!.hasVendor)
-    Assert.assertFalse(JdkRequirements.parseRequirement("1.8")!!.hasVendor)
-    Assert.assertTrue(JdkRequirements.parseRequirement("openjdk-11")!!.hasVendor)
-    Assert.assertTrue(JdkRequirements.parseRequirement("corretto-11.0.4")!!.hasVendor)
-    Assert.assertFalse(JdkRequirements.parseRequirement("11", null, null)!!.hasVendor)
-    Assert.assertTrue(JdkRequirements.parseRequirement("openjdk-11", null, null)!!.hasVendor)
+    assertFalse(JdkRequirements.parseRequirement("11")!!.hasVendor)
+    assertFalse(JdkRequirements.parseRequirement("1.8")!!.hasVendor)
+    assertTrue(JdkRequirements.parseRequirement("openjdk-11")!!.hasVendor)
+    assertTrue(JdkRequirements.parseRequirement("corretto-11.0.4")!!.hasVendor)
+    assertFalse(JdkRequirements.parseRequirement("11", null, null)!!.hasVendor)
+    assertTrue(JdkRequirements.parseRequirement("openjdk-11", null, null)!!.hasVendor)
   }
 
   private fun doFailedTest(text: String) {
-    Assert.assertNull(JdkRequirements.parseRequirement(text))
+    assertNull(JdkRequirements.parseRequirement(text))
   }
 
   private fun doTestNoParse(text: String) {
     val req = JdkRequirements.parseRequirement(text)
-    Assert.assertNull(req)
+    assertNull(req)
   }
 
   private fun doTest(text: String,
                      matches: List<String> = listOf(),
                      fails: List<String> = listOf()) {
     val req = JdkRequirements.parseRequirement(text)
-    Assert.assertNotNull(req)
+    assertNotNull(req)
     req!!
     LOG.debug("parsed requirement: $req")
 
     for (match in matches) {
-      Assert.assertTrue("$req matches $match", req.matches(match))
+      assertTrue(req.matches(match), "$req matches $match")
     }
 
     for (match in fails) {
-      Assert.assertFalse("$req !matches $match", req.matches(match))
+      assertFalse(req.matches(match), "$req !matches $match")
     }
   }
 
@@ -208,16 +214,16 @@ class JdkRequirementTest : LightPlatformTestCase() {
                              matches: List<JdkItem> = listOf(),
                              fails: List<JdkItem> = listOf()) {
     val req = JdkRequirements.parseRequirement(text)
-    Assert.assertNotNull(req)
+    assertNotNull(req)
     req!!
     LOG.debug("parsed requirement: $req")
 
     for (match in matches) {
-      Assert.assertTrue("$req matches $match", req.matches(match))
+      assertTrue(req.matches(match), "$req matches $match")
     }
 
     for (match in fails) {
-      Assert.assertFalse("$req !matches $match", req.matches(match))
+      assertFalse(req.matches(match), "$req !matches $match")
     }
   }
 
