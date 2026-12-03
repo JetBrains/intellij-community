@@ -3,6 +3,7 @@ package com.intellij.ide.plugins
 
 import com.intellij.codeInsight.daemon.impl.InspectionVisitorOptimizer
 import com.intellij.configurationStore.jdomSerializer
+import com.intellij.diagnostic.DialogAppender
 import com.intellij.diagnostic.MessagePool
 import com.intellij.diagnostic.PerformanceWatcher
 import com.intellij.ide.DataManager
@@ -67,6 +68,7 @@ internal object DynamicPluginsCachesCleanup {
     TouchbarSupport.reloadAllActions()
     ApplicationNotificationsModel.expireAll()
     MessagePool.getInstance().clearErrors()
+    DialogAppender.clearEarlyEventsOfRootLogger()
     LaterInvocator.purgeExpiredItems()
     FileAttribute.resetRegisteredIds()
     resetFocusCycleRoot()

@@ -137,6 +137,7 @@ public final class IdeMessagePanel implements MessagePoolAdvisor, IconLikeCustom
       messagePool.addAdvisor(releaseExceptionsFilter);
     }
 
+    DialogAppender.processEarlyEventsOfRootLogger();
     scheduleUpdateIconAndNotify();
   }
 
