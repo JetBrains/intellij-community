@@ -660,7 +660,13 @@ def _rust_tool_targets(
 
     integration_test_names = []
     if integration_tests:
-        tests = native.glob(["tests/*.rs"], allow_empty = True)
+        # A test is `tests/<stem>.rs`, or `tests/<stem>/main.rs` with its modules in `tests/<stem>/`, as Cargo finds them.
+        tests = {test.removeprefix("tests/").removesuffix(".rs"): [test] for test in native.glob(["tests/*.rs"], allow_empty = True)}
+        for root in native.glob(["tests/*/main.rs"], allow_empty = True):
+            stem = root.removeprefix("tests/").removesuffix("/main.rs")
+            if stem in tests:
+                fail("{}: tests/{}.rs and tests/{}/main.rs are the same test.".format(package, stem, stem))
+            tests[stem] = [root] + [src for src in native.glob(["tests/{}/**/*.rs".format(stem)]) if src != root]
 
         # A test of a library links the library, as Cargo does.
         library = [] if is_binary else [":" + crate_target]
@@ -670,18 +676,19 @@ def _rust_tool_targets(
         under_test = {crate_target: crate_target} if is_binary else {binary: binary + "-bin" for binary in sorted(binaries)}
         integration_attrs = {key: value for key, value in crate_attrs.items() if key != "crate_name"}
         separator = test_suffix[0]
-        for test in tests:
-            test_name = name + separator + test.removeprefix("tests/").removesuffix(".rs") + test_suffix
+        for stem, test_srcs in sorted(tests.items()):
+            test_name = name + separator + stem + test_suffix
             integration_test_names.append(test_name)
+            root = {"crate_root": test_srcs[0]} if len(test_srcs) > 1 or test_srcs[0].endswith("/main.rs") else {}
             (test_rule or rust_test)(
                 name = test_name,
-                srcs = [test],
+                srcs = test_srcs,
                 compile_data = compile_data + testdata,
                 data = [":" + target for target in under_test.values()] + compile_data + testdata + integration_test_data,
                 deps = integration_test_deps + library,
                 env = env | integration_test_env | {"CARGO_BIN_EXE_" + binary: "$(rootpath :{})".format(target) for binary, target in under_test.items()},
                 lint_config = lints,
-                **(integration_attrs | test_extra)
+                **(integration_attrs | test_extra | root)
             )
 
     # Clippy over this crate only: each crate it depends on has its own `-clippy`. The clippy aspect of rules_rust skips
