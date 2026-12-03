@@ -242,11 +242,15 @@ internal class SettingsVaultImpl(private val scope: CoroutineScope) : SettingsVa
     scope.launch {
       // Seed from the snapshot cache first, then reload the real providers to reconcile. The order is not critical,
       // because installCached never overwrites a layer that a reload installed. But an early seed is the purpose of the cache.
-      appCache?.let {
-        it.load()
-        it.startSaving(scope)
+      try {
+        appCache?.let {
+          it.load()
+          it.startSaving(scope)
+        }
       }
-      reload(bootScope())
+      finally {
+        reload(bootScope())
+      }
     }
     migrationRunner.watchExtensionPoints()
   }

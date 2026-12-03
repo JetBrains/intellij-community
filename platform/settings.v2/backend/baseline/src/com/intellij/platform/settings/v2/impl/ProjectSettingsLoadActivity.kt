@@ -12,7 +12,8 @@ import com.intellij.platform.settings.v2.SettingsVault
 /**
  * Loads the settings when a project opens. It seeds the model from the snapshot cache of the project for a fast first
  * paint. Then [SettingsVault.reload] asks every layer provider for the project scope and installs what they return.
- * This reconciles the seeded cache with the real sources. On the way, each provider creates its per-project service,
+ * This reconciles the seeded cache with the real sources. The reload runs also when the cache load fails, because a
+ * project context is ready only after the first reload of its project (ADR 00RW6Y). On the way, each provider creates its per-project service,
  * and that service registers its file watcher. So a provider needs no open hook of its own.
  *
  * The reload ends only after indexing, because the file layer waits for the file name index (ADR 0163). The platform
@@ -21,7 +22,11 @@ import com.intellij.platform.settings.v2.SettingsVault
  */
 internal class ProjectSettingsLoadActivity : ProjectActivity {
   override suspend fun execute(project: Project) {
-    ProjectSettingsCacheService.getInstance(project).load()
-    SettingsVault.getInstance().reload(SettingsContext.project(project))
+    try {
+      ProjectSettingsCacheService.getInstance(project).load()
+    }
+    finally {
+      SettingsVault.getInstance().reload(SettingsContext.project(project))
+    }
   }
 }

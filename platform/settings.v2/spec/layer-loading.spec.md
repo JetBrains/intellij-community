@@ -48,7 +48,8 @@ While a scope reloads, its contexts are dirty: a read still works, but a write w
   [@test] ../../build-scripts/tests/testSrc/org/jetbrains/intellij/build/SettingsV2CoreDependenciesTest.kt
 - A caller that uses the vault before `SettingsVaultInitializer` runs must get a working vault. The vault then
   starts at that use.
-- The vault must reload the application scope when it starts, and a project scope when the project opens.
+- The vault must reload the application scope when it starts, and a project scope when the project opens. The
+  reload must run also when the load of the snapshot cache fails.
 - `reload(scope)` must ask every provider for its data of the scope. See
   [ADR 0116](../adr/0116-the-vault-drives-loading-with-no-timeout-and-a-provider-returns-its-layers.md). It asks a
   provider as soon as it holds the mutex of the widest kind of the provider, so a reload that no other reload blocks
