@@ -30,14 +30,18 @@ private const val UI_TESTS_TARGET = "//platform/jewel/ui-tests:ui-tests_test"
 
 /**
  * Performance Test Runner
- * Automated test execution with JFR profiling and comparison
  *
- * Examples:
- * - Run tests with JFR profiling (10 runs, one JFR file per run):
- *   bazel run //platform/jewel/build-scripts/bazel:runPerformanceTests -- --jfr --runs 10
+ * Automated test execution with JFR profiling and comparison.
  *
- * - Run with custom heap size (useful to avoid OutOfMemoryError):
- *   bazel run //platform/jewel/build-scripts/bazel:runPerformanceTests -- --jfr --heap 8g
+ * Run tests with JFR profiling (10 runs, one JFR file per run):
+ * ```
+ * bazel run //platform/jewel/build-scripts/bazel:runPerformanceTests -- --jfr --runs 10
+ * ```
+ *
+ * Run with a custom heap size (useful to avoid OutOfMemoryError):
+ * ```
+ * bazel run //platform/jewel/build-scripts/bazel:runPerformanceTests -- --jfr --heap 8g
+ * ```
  */
 fun main(args: Array<String>) {
     runBlocking { RunPerformanceTestsCommand().main(args) }
@@ -231,10 +235,12 @@ internal class RunPerformanceTestsCommand(private val commandRunner: CommandRunn
         val jfrFiles = outputDir.listFiles { file -> file.extension == "jfr" }
         if (jfrFiles != null && jfrFiles.isNotEmpty()) {
             println("Generated JFR files:".asWarning())
-            jfrFiles.sortedBy { it.name }.forEach { file ->
-                val sizeKb = file.length() / 1024
-                println("  ${file.name} (${sizeKb}KB)")
-            }
+            jfrFiles
+                .sortedBy { it.name }
+                .forEach { file ->
+                    val sizeKb = file.length() / 1024
+                    println("  ${file.name} (${sizeKb}KB)")
+                }
         }
 
         println()

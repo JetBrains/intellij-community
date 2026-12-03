@@ -19,6 +19,11 @@ private const val CODE_WARN = "$CONTROL_CODE[0;33m"
 private const val CODE_BOLD = "$CONTROL_CODE[1m"
 private const val CODE_CLEAR = "$CONTROL_CODE[0m"
 
+private val ansiStyleRegex = """$CONTROL_CODE\[[0-9;:]*m""".toRegex()
+
+/** Removes the ANSI style codes from a string, such as the codes that [asError] adds. */
+fun String.withoutAnsiStyle(): String = ansiStyleRegex.replace(this, "")
+
 /**
  * Gets the argument at [index], or throws if it's missing.
  *
@@ -47,8 +52,8 @@ fun getJewelRoot(): File? = File(getBuildWorkspaceDirectory(), "platform/jewel")
 
 /**
  * Resolves [path] against the Bazel workspace root if it's relative. `bazel run` doesn't guarantee the launched
- * process's working directory matches the directory the user invoked it from, so a bare `File(path)` can silently
- * fail to find a path that's valid from the shell.
+ * process's working directory matches the directory the user invoked it from, so a bare `File(path)` can silently fail
+ * to find a path that's valid from the shell.
  */
 fun resolvePath(path: String): File {
     val file = File(path)

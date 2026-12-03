@@ -13,6 +13,17 @@ import org.junit.Test
 
 class JewelBazelScriptsUtilsTest {
     @Test
+    fun `withoutAnsiStyle removes each style code and keeps the text`() {
+        assertEquals("plain", "plain".withoutAnsiStyle())
+        assertEquals("red and bold", "\u001B[0;31mred\u001B[0m and \u001B[1mbold\u001B[0m".withoutAnsiStyle())
+        assertEquals("a b", "\u001B[31ma\u001B[39m b\u001B[m".withoutAnsiStyle())
+        assertEquals("curly", "\u001B[4:3mcurly\u001B[0m".withoutAnsiStyle())
+        // A hyperlink code is not a style code.
+        val link = "\u001B]8;;https://example.com\u001B\\text\u001B]8;;\u001B\\"
+        assertEquals(link, link.withoutAnsiStyle())
+    }
+
+    @Test
     fun `DefaultCommandRunner aborts a command that exceeds timeoutAmount instead of blocking until it exits`() =
         runTest {
             // JUnit4 equivalent of @DisabledOnOs from JUnit5
