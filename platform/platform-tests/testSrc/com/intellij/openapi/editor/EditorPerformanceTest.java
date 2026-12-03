@@ -7,6 +7,7 @@ import com.intellij.openapi.editor.impl.EditorModelFixture;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -98,6 +99,47 @@ public class EditorPerformanceTest {
         myFixture.runWriteCommand(() -> document.insertString(offset, "\n"));
         myFixture.getEditor().getContentComponent().getPreferredSize();
         myFixture.runWriteCommand(() -> document.deleteString(offset, offset + 1));
+        myFixture.getEditor().getContentComponent().getPreferredSize();
+      }
+    }).warmupIterations(20)
+      .attempts(50)
+      .start();
+  }
+
+  /**
+   * Each step adds an inlay at the end of the longest line of a large file, and then removes it.
+   * The removal makes the longest line narrower, so the editor scans all lines. The scan must use the cached widths of the lines.
+   */
+  @Test
+  public void testInlayAtLongestLineInLargeFile() {
+    Document document = initLargeFile();
+    benchmarkInlayAtLongestLine("Inlay at the longest line of a large file", document);
+  }
+
+  /**
+   * The same as {@link #testInlayAtLongestLineInLargeFile()}, with a collapsed fold region on each tenth line.
+   */
+  @Test
+  public void testInlayAtLongestLineInLargeFileWithFoldRegions() {
+    Document document = initLargeFile();
+    myFixture.runFoldingOperation(() -> {
+      for (int line = 1; line < document.getLineCount() - 1; line += 10) {
+        int start = document.getLineStartOffset(line);
+        FoldRegion region = myFixture.getEditor().getFoldingModel().addFoldRegion(start, start + 4, "..");
+        region.setExpanded(false);
+      }
+    });
+    myFixture.getEditor().getContentComponent().getPreferredSize();
+    benchmarkInlayAtLongestLine("Inlay at the longest line of a large file with fold regions", document);
+  }
+
+  private void benchmarkInlayAtLongestLine(String name, Document document) {
+    int offset = document.getLineEndOffset(0);
+    Benchmark.newBenchmark(name, () -> {
+      for (int i = 0; i < 50; i++) {
+        Inlay<?> inlay = myFixture.addInlay(offset, 10);
+        myFixture.getEditor().getContentComponent().getPreferredSize();
+        Disposer.dispose(inlay);
         myFixture.getEditor().getContentComponent().getPreferredSize();
       }
     }).warmupIterations(20)

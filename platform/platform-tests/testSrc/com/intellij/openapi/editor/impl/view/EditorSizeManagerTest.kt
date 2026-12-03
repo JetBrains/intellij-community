@@ -3,6 +3,7 @@
 
 package com.intellij.openapi.editor.impl.view
 
+import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.EditorModelFixture
 import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.SURROGATE_PAIR
@@ -83,6 +84,16 @@ internal class EditorSizeManagerTest {
   }
 
   @Test
+  fun `a scan of all lines measures a laid out line after the lines with a cached width`(): Unit = fixture.runTest {
+    assertWidthAfterMeasurementOfFirstLineAndLayoutOfLastLine(firstLineLetters = NARROW_LETTERS, lastLineLetters = NARROW_LETTERS + 1)
+  }
+
+  @Test
+  fun `a scan of all lines keeps the widest cached line before a laid out line`(): Unit = fixture.runTest {
+    assertWidthAfterMeasurementOfFirstLineAndLayoutOfLastLine(firstLineLetters = NARROW_LETTERS + 1, lastLineLetters = NARROW_LETTERS)
+  }
+
+  @Test
   fun `the visual line of an offset on a known logical line with soft wraps`(): Unit = fixture.runTest {
     initText("abc def ghi\n${SURROGATE_PAIR}jk lmn opq\nrs\ntuv wxy z")
     configureSoftWraps(4)
@@ -111,6 +122,29 @@ internal class EditorSizeManagerTest {
   }
 
   private fun EditorModelFixture.initNarrowLastLineText() {
+    initNarrowLettersText(NARROW_LAST_LINE_TEXT)
+  }
+
+  /**
+   * Checks the width after the editor measures the first line and lays out the last line.
+   * Both lines have only letters `i`, and the caret is on a line between them, so the editor estimates their widths.
+   * In a right-aligned editor, [EditorImpl.offsetToXY] measures the first line and caches its width.
+   * [EditorImpl.logicalToVisualPosition] lays out the last line, and the layout clears its estimated width.
+   * The changed lines then include all lines. The scan reads the cached widths up to the last line, and measures the last line.
+   */
+  private fun EditorModelFixture.assertWidthAfterMeasurementOfFirstLineAndLayoutOfLastLine(firstLineLetters: Int, lastLineLetters: Int) {
+    initNarrowLettersText("i".repeat(firstLineLetters) + "\n<caret>" + "b\n".repeat(10) + "i".repeat(lastLineLetters))
+    (editor as EditorImpl).setHorizontalTextAlignment(EditorImpl.TEXT_ALIGNMENT_RIGHT)
+    val widestLineLetters = maxOf(firstLineLetters, lastLineLetters)
+    assertEquals(widestLineLetters * TEST_CHAR_WIDTH, preferredWidth())
+
+    editor.offsetToXY(1)
+    editor.logicalToVisualPosition(LogicalPosition(editor.document.lineCount - 1, 1))
+
+    assertEquals(widestLineLetters * TEST_CHAR_WIDTH / 2, preferredWidth())
+  }
+
+  private fun EditorModelFixture.initNarrowLettersText(text: String) {
     val charWidth = IntToDoubleFunction { codePoint ->
       if (codePoint == 'i'.code) {
         TEST_CHAR_WIDTH / 2.0
@@ -120,7 +154,7 @@ internal class EditorSizeManagerTest {
       }
     }
     FontLayoutService.setInstance(MockFontLayoutService(charWidth, TEST_LINE_HEIGHT, TEST_DESCENT))
-    initText(NARROW_LAST_LINE_TEXT)
+    initText(text)
     editor.settings.additionalColumnsCount = 0
     editor.settings.additionalLinesCount = 0
   }

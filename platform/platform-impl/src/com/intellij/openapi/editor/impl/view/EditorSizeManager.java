@@ -478,10 +478,27 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     }
     assertValidState();
     DocumentText document = myDocument.getDocumentText();
-    VisualLinesIterator iterator = new VisualLinesIterator(document, myView, startVisualLine);
     int maxWidth = 0;
     int largestLineNumber = 0;
     int caretVisualLine = myCaretModel.getVisualPosition().line;
+    // The cached widths up to the first line to measure need no iterator. The iterator starts at that line.
+    int firstLineToMeasure = startVisualLine;
+    if (shouldUseLineWidthCache()) {
+      for (; firstLineToMeasure < myLineWidths.size(); firstLineToMeasure++) {
+        int width = getCachedLineWidth(firstLineToMeasure, firstLineToMeasure != caretVisualLine);
+        if (width == UNKNOWN_WIDTH) {
+          break;
+        }
+        if (width > maxWidth) {
+          maxWidth = width;
+          largestLineNumber = firstLineToMeasure;
+        }
+        if (firstLineToMeasure >= endVisualLine) {
+          return new IntPair(maxWidth, largestLineNumber);
+        }
+      }
+    }
+    VisualLinesIterator iterator = new VisualLinesIterator(document, myView, firstLineToMeasure);
     while (!iterator.atEnd()) {
       int visualLine = iterator.getVisualLine();
       int width = getVisualLineWidth(iterator, visualLine != caretVisualLine);
@@ -499,9 +516,9 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
     assert !visualLinesIterator.atEnd();
     int visualLine = visualLinesIterator.getVisualLine();
     boolean useCache = shouldUseLineWidthCache();
-    int cached = useCache ? myLineWidths.getInt(visualLine) : UNKNOWN_WIDTH;
-    if (cached != UNKNOWN_WIDTH && (cached >= 0 || allowQuickCalculation)) {
-      return Math.abs(cached);
+    int cached = useCache ? getCachedLineWidth(visualLine, allowQuickCalculation) : UNKNOWN_WIDTH;
+    if (cached != UNKNOWN_WIDTH) {
+      return cached;
     }
     Ref<Boolean> evaluatedQuick = Ref.create(Boolean.FALSE);
     DocumentText document = myDocument.getDocumentText();
@@ -514,6 +531,18 @@ final class EditorSizeManager implements PrioritizedDocumentListener, Disposable
       myLineWidths.set(visualLine, evaluatedQuick.get() ? -width : width);
     }
     return width;
+  }
+
+  /**
+   * Gives the cached width of the visual line {@code visualLine}, or {@link #UNKNOWN_WIDTH} when the cache has no width to use.
+   * The cache gives an estimated width only when {@code allowQuickCalculation} is true.
+   */
+  private int getCachedLineWidth(int visualLine, boolean allowQuickCalculation) {
+    int cached = myLineWidths.getInt(visualLine);
+    if (cached == UNKNOWN_WIDTH || cached < 0 && !allowQuickCalculation) {
+      return UNKNOWN_WIDTH;
+    }
+    return Math.abs(cached);
   }
 
   private int calculateLineWidth(@NotNull DocumentText document, @NotNull VisualLinesIterator iterator, @Nullable Runnable quickEvaluationListener) {
