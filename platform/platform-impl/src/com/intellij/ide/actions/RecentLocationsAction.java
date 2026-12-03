@@ -10,9 +10,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CustomShortcutSet;
 import com.intellij.openapi.actionSystem.ShortcutSet;
-import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.WriteIntentReadAction;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory;
@@ -44,6 +42,7 @@ import com.intellij.ui.speedSearch.ListWithFilter;
 import com.intellij.ui.speedSearch.NameFilteringListModel;
 import com.intellij.ui.speedSearch.SpeedSearch;
 import com.intellij.ui.speedSearch.SpeedSearchSupply;
+import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
@@ -252,12 +251,13 @@ public final class RecentLocationsAction extends DumbAwareAction implements Ligh
    */
   @VisibleForTesting
   static void closeWithProjects(@NotNull JBPopup popup, @NotNull List<Project> projects) {
-    Application application = ApplicationManager.getApplication();
-    application.getMessageBus().connect(popup).subscribe(ProjectCloseListener.TOPIC, new ProjectCloseListener() {
+    ApplicationManager.getApplication().getMessageBus().connect(popup).subscribe(ProjectCloseListener.TOPIC, new ProjectCloseListener() {
       @Override
       public void projectClosing(@NotNull Project project) {
         if (projects.contains(project)) {
-          application.invokeAndWait(() -> popup.cancel(), ModalityState.any());
+          // a project closes on the EDT
+          ThreadingAssertions.assertEventDispatchThread();
+          popup.cancel();
         }
       }
     });
