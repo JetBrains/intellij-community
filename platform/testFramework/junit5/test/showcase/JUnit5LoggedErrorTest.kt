@@ -4,11 +4,6 @@ package com.intellij.testFramework.junit5.showcase
 import com.intellij.openapi.diagnostic.Logger
 import org.junit.jupiter.api.Test
 
-/**
- * @see com.intellij.openapi.diagnostic.JUnit3LoggedErrorTest
- * @see com.intellij.openapi.diagnostic.JUnit3AndAHalfLoggedErrorTest
- * @see com.intellij.openapi.diagnostic.JUnit4LoggedErrorTest
- */
 class JUnit5LoggedErrorTest {
 
   companion object {
