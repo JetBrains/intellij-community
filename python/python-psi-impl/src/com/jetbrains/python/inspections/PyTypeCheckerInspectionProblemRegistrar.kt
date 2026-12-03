@@ -178,7 +178,7 @@ internal object PyTypeCheckerInspectionProblemRegistrar {
     context: TypeEvalContext,
     hiddenCandidates: Int = 0,
   ) {
-    val header = PyMismatchTooltips.header(calleesResults.map { it.callable })
+    val header = PyMismatchTooltips.header(calleesResults.map { it.callable }, context)
     val argumentSlots = getReferenceResults(calleesResults).map { argumentResult ->
       PyMismatchTooltips.Slot.argument(argumentResult.argument, argumentResult.actualType, context,
                                        !argumentMatchesNoCallee(argumentResult.argument, calleesResults))

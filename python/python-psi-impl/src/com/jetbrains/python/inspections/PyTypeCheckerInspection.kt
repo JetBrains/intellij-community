@@ -1252,6 +1252,20 @@ open class PyTypeCheckerInspection : PyInspection() {
     }
 
     private fun reportCalleeArgumentTypeMismatch(callSite: PyElement, calleeType: PyType?, arguments: List<PyExpression>) {
+      // A value of an unsafe union is callable with the arguments that one of its members accepts, as an overloaded callable.
+      if (calleeType is PyUnsafeUnionType) {
+        // The members of `LiteralString | str` share the overloads of `str`, but `list[int] | list[str]` methods take other types.
+        val mappings = calleeType.compositeComponents
+          .flatMap { componentType -> getCallableItems(componentType) }
+          .map { callable -> mapArguments(callSite, arguments, callable, myTypeEvalContext) }
+          .distinctBy { mapping ->
+            val callableType = mapping.callableType ?: return@distinctBy mapping
+            callableType.callable to callableType.getParameters(myTypeEvalContext)?.map { it.getType(myTypeEvalContext) }
+          }
+        reportArgumentTypeMismatch(callSite, mappings)
+        return
+      }
+
       // Calling a value of a union type is valid only if *every* member is callable and accepts the arguments
       // (a member that is not callable at all is reported by PyCallingNonCallableInspection). This differs from an
       // overloaded callable (a `PyOverloadType`, not a `PyUnionType`), for which matching *any* overload is enough.

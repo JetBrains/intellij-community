@@ -15,4 +15,4 @@ def f():
     pass
 
 
-f().foo(<warning descr="No overload of 'foo' matches the arguments. Argument types: (). Expected one of: (x), (x, y)">)</warning>
+f().foo(<warning descr="No signature of 'foo' matches the arguments. Argument types: (). Expected one of: (x), (x, y)">)</warning>

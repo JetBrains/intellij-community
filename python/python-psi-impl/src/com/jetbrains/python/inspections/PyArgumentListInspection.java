@@ -438,7 +438,7 @@ public final class PyArgumentListInspection extends PyInspection {
       expectedRows.add(row);
     }
 
-    final PyInspectionMessages.ProblemMessage header = PyMismatchTooltips.header(callables);
+    final PyInspectionMessages.ProblemMessage header = PyMismatchTooltips.header(callables, context);
     final @InspectionMessage String description = PyMismatchTooltips.description(header, argumentSlots, expectedRows);
     if (holder.isOnTheFly()) {
       holder.problem(element, description)

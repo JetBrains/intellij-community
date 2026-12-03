@@ -663,6 +663,39 @@ class PyUnionTypeTest : PyCodeInsightTestCase() {
   @Nested
   inner class TypeCheckerInspectionsOnUnions {
     @Test
+    @TestFor(issues = ["PY-94684"])
+    fun `method call on an unsafe union keeps the candidates of each parameterization`() = test("""
+      from typing import overload
+
+      @overload
+      def make(flag: int) -> list[int]: ...
+      @overload
+      def make(flag: str) -> list[str]: ...
+      def make(flag): ...
+
+      def f(flag):
+          items = make(flag)
+      #   └ TYPE UnsafeUnion[list[int], list[str]]
+          items.append(1)
+          items.append("x")
+          items.append(b"x")
+      #                ^^^^ WARNING No signature of 'append' matches the arguments. Argument types: (bytes). Expected one of: (object: int), (object: str)
+      """.trimIndent())
+
+    @Test
+    @TestFor(issues = ["PY-94684"])
+    fun `method call on an unsafe union is checked against the member that accepts the arguments`() = test("""
+      import os
+
+      def f(a, b):
+          path = os.path.relpath(a, b)
+      #   └ TYPE UnsafeUnion[LiteralString, bytes, str]
+          path.split('/')
+          path.split(1)
+      #              └ WARNING No signature of 'split' matches the arguments. Argument types: (Literal[1]). Expected one of: (sep: LiteralString | None, maxsplit: SupportsIndex), (sep: str | None, maxsplit: SupportsIndex), (sep: Buffer | None, maxsplit: SupportsIndex)
+      """.trimIndent())
+
+    @Test
     fun `assigning list to None-int-str bitwise-or union is reported`() = test("""
       bar: None | int | str = [42] # WARNING Expected type 'None | int | str', got 'list[int]' instead
       """.trimIndent())
@@ -1271,7 +1304,7 @@ class PyUnionTypeTest : PyCodeInsightTestCase() {
       #   │                     └ WARNING No overload of 'make_unsafe_union' matches the arguments. Argument types: (). Expected one of: (flag: int), (flag: str)
       #   └ TYPE UnsafeUnion[AddsOperand, AlsoAddsOperand]
           _ = x + y
-      #           └ WARNING No overload of '__add__' matches the arguments. Argument types: (Other). Expected one of: (other: Operand), (other: Operand)
+      #           └ WARNING No signature of '__add__' matches the arguments. Argument types: (Other). Expected one of: (other: Operand), (other: Operand)
       """,
       unsafeUnionOverloads("AddsOperand", "AlsoAddsOperand"),
     )
@@ -1347,7 +1380,7 @@ class PyUnionTypeTest : PyCodeInsightTestCase() {
               expr = x
       #       └ TYPE AddsOperand & AlsoAddsOperand
               _ = x + y
-      #               └ WARNING No overload of '__add__' matches the arguments. Argument types: (Other). Expected one of: (other: Operand), (other: Operand)
+      #               └ WARNING No signature of '__add__' matches the arguments. Argument types: (Other). Expected one of: (other: Operand), (other: Operand)
       """)
 
     @Test

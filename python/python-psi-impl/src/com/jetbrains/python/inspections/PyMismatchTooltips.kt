@@ -7,6 +7,7 @@ import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.text.HtmlChunk
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.PyPsiBundle
+import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtil
 import com.jetbrains.python.documentation.PythonDocumentationProvider
 import com.jetbrains.python.psi.PyCallable
 import com.jetbrains.python.psi.PyExpression
@@ -17,6 +18,7 @@ import com.jetbrains.python.psi.types.PyType
 import com.jetbrains.python.psi.types.PyTypeRendererFeature
 import com.jetbrains.python.psi.types.TypeEvalContext
 import com.jetbrains.python.psi.types.isUnknown
+import com.jetbrains.python.pyi.PyiUtil
 import org.jetbrains.annotations.Nls
 
 /**
@@ -138,14 +140,20 @@ internal object PyMismatchTooltips {
    * information for the reader.
    */
   @JvmStatic
-  fun header(callables: List<PyCallable?>): PyInspectionMessages.ProblemMessage {
+  fun header(callables: List<PyCallable?>, context: TypeEvalContext): PyInspectionMessages.ProblemMessage {
     val names = callables.map { calleeDisplayName(it) }
     val common = names.firstOrNull()
-    return if (!common.isNullOrBlank() && names.all { it == common })
-      PyPsiBundle.problemMessage("INSP.type.checker.no.overload.matches.arguments", common)
-    else
-      PyPsiBundle.problemMessage("INSP.type.checker.no.signature.matches.arguments")
+    return when {
+      common.isNullOrBlank() || names.any { it != common } -> PyPsiBundle.problemMessage("INSP.type.checker.no.signature.matches.arguments")
+      isOverloadSet(callables, context) -> PyPsiBundle.problemMessage("INSP.type.checker.no.overload.matches.arguments", common)
+      else -> PyPsiBundle.problemMessage("INSP.type.checker.no.named.signature.matches.arguments", common)
+    }
   }
+
+  /** Overloads are the `@overload` signatures of one function, not the same-named members of several types or branches. */
+  private fun isOverloadSet(callables: List<PyCallable?>, context: TypeEvalContext): Boolean =
+    callables.all { it is PyFunction && PyiUtil.isOverload(it, context) } &&
+    callables.mapTo(HashSet()) { ScopeUtil.getScopeOwner(it) }.size == 1
 
   private fun calleeDisplayName(callable: PyCallable?): String? {
     val name = callable?.name ?: return null
