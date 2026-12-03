@@ -4,6 +4,7 @@ package com.intellij.platform.ide.nonModalWelcomeScreen.welcomeFiles
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.actions.WelcomeFilesRootType
 import com.intellij.ide.actions.saveWelcomeFileAs
+import com.intellij.ide.actions.saveWelcomeFilesOnClose
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.scratch.ScratchFileService
 import com.intellij.ide.vfs.rpcId
@@ -542,6 +543,27 @@ internal class WelcomeFilesCloseTest {
     assertEquals(target, targetFile.toNioPath())
     waitUntil("The Home file is not deleted", timeout = 5.seconds) { !file.isValid }
     assertFalse(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(targetFile) }, "The caller opens the target")
+  }
+
+  @Test
+  fun `the save on the project close gives the directory of the copies to the caller`(): Unit = timeoutRunBlocking {
+    markAsWelcomeProject(project, disposable)
+    val file = createWelcomeFile()
+    val nextFiles = listOf(createWelcomeFile(), createWelcomeFile())
+    for (welcomeFile in nextFiles + file) {
+      openAndAwaitMarker(welcomeFile)
+    }
+    val fileDirectory = tempDirFixture.get().resolve("one").createDirectories()
+    val filesDirectory = tempDirFixture.get().resolve("several").createDirectories()
+    val savedDirectories = ArrayList<Path>()
+
+    replaceSaveDialog(fileDirectory.resolve("saved.txt")) {}
+    assertTrue(withContext(Dispatchers.EDT) { saveWelcomeFilesOnClose(project, listOf(file)) { savedDirectories.add(it) } })
+    assertEquals(listOf(fileDirectory), savedDirectories)
+
+    replacePathChooser(withContext(Dispatchers.IO) { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(filesDirectory)!! })
+    assertTrue(withContext(Dispatchers.EDT) { saveWelcomeFilesOnClose(project, nextFiles) { savedDirectories.add(it) } })
+    assertEquals(listOf(fileDirectory, filesDirectory), savedDirectories)
   }
 
   @Test

@@ -47,6 +47,7 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.findFile
+import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
@@ -231,11 +232,22 @@ fun askSaveWelcomeFiles(files: List<VirtualFile>, project: Project): Int {
  * Each dialog starts in [startDirectory], or in the user home.
  * Returns false when the user cancels the dialog. Then nothing changes.
  * Returns false also when the write of a file fails. That file stays open, and the other files are closed and deleted.
+ * [onSaved] gets the directory that holds the copies, when one file or more is written.
  */
 @ApiStatus.Internal
-fun saveWelcomeFilesOnClose(project: Project, files: List<VirtualFile>, startDirectory: Path? = null): Boolean {
+fun saveWelcomeFilesOnClose(
+  project: Project,
+  files: List<VirtualFile>,
+  startDirectory: Path? = null,
+  onSaved: (directory: Path) -> Unit = {},
+): Boolean {
   val file = files.singleOrNull()
-  return if (file != null) doSaveFileOnExit(project, file, startDirectory) else doSaveFilesOnExit(project, files, startDirectory)
+  return if (file != null) {
+    doSaveFileOnExit(project, file, startDirectory, onSaved)
+  }
+  else {
+    doSaveFilesOnExit(project, files, startDirectory, onSaved)
+  }
 }
 
 /**
@@ -282,12 +294,13 @@ fun saveWelcomeFileAs(
   return true
 }
 
-private fun doSaveFileOnExit(project: Project, file: VirtualFile, startDirectory: Path?): Boolean {
+private fun doSaveFileOnExit(project: Project, file: VirtualFile, startDirectory: Path?, onSaved: (directory: Path) -> Unit): Boolean {
   val targetFile = showSaveFileDialog(project, file, startDirectory) ?: return false
 
   if (writeWelcomeFiles(project, listOf(file)) { targetFile }.isEmpty()) {
     return false
   }
+  targetFile.parent?.toNioPathOrNull()?.let(onSaved)
 
   deleteWelcomeFilesOnClose(project, listOf(file))
 
@@ -304,7 +317,12 @@ private fun showSaveFileDialog(project: Project, file: VirtualFile, startDirecto
   return fileWrapper?.getVirtualFile(true) // DOTO: slowOps
 }
 
-private fun doSaveFilesOnExit(project: Project, files: List<VirtualFile>, startDirectory: Path?): Boolean {
+private fun doSaveFilesOnExit(
+  project: Project,
+  files: List<VirtualFile>,
+  startDirectory: Path?,
+  onSaved: (directory: Path) -> Unit,
+): Boolean {
   val start = startDirectory?.let { VfsUtil.findFile(it, true) } ?: VfsUtil.getUserHomeDir()
   val targetDir = FileChooserFactory.getInstance()
     .createFileChooser(FileChooserDescriptorFactory.singleDir(), project, null)
@@ -312,6 +330,9 @@ private fun doSaveFilesOnExit(project: Project, files: List<VirtualFile>, startD
     .firstOrNull() ?: return false
 
   val written = writeWelcomeFiles(project, files) { createChildFile(targetDir, it) }
+  if (written.isNotEmpty()) {
+    targetDir.toNioPathOrNull()?.let(onSaved)
+  }
 
   deleteWelcomeFilesOnClose(project, written)
 
