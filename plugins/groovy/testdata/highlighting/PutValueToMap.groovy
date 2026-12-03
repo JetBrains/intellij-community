@@ -1,2 +1,2 @@
-Map testMap = [someKey: null]
-testMap['someKey'] = "Some value"
+def testMap = [someKey: null]
+testMap.someKey = "Some value"
