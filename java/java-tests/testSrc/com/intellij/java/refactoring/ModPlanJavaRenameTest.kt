@@ -21,10 +21,12 @@ import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiLabeledStatement
 import com.intellij.psi.PsiLocalVariable
 import com.intellij.psi.PsiMethod
+import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.PsiPackage
 import com.intellij.psi.PsiParameter
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiFileRange
+import com.intellij.psi.impl.FakePsiElement
 import com.intellij.psi.impl.PsiDocumentManagerEx
 import com.intellij.psi.impl.source.PsiJavaCodeReferenceElementImpl
 import com.intellij.psi.impl.source.PsiJavaCodeReferenceElementImpl.ChangedClassForm
@@ -53,6 +55,8 @@ import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
 import com.intellij.refactoring.rename.RenameProcessor
 import com.intellij.refactoring.rename.RenamePsiDirectoryProcessor
 import com.intellij.refactoring.rename.RenamePsiElementProcessorBase
+import com.intellij.refactoring.rename.naming.AutomaticRenamer
+import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
 import com.intellij.refactoring.rename.naming.AutomaticVariableRenamerFactory
 import com.intellij.refactoring.rename.naming.ConstructorParameterOnFieldRenameRenamerFactory
 import com.intellij.testFramework.ExtensionTestUtil
@@ -63,6 +67,7 @@ import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
+import com.intellij.usageView.UsageInfo
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -708,6 +713,41 @@ class ModPlanJavaRenameTest {
     assertThat(asked.filterIsInstance<ModPlanQuestion.Form>().flatMap { it.options() }).contains(ModPlanRenameOptions.RENAMERS)
     assertThat(asked.filterIsInstance<ModPlanQuestion.Custom>().flatMap { it.options() }).contains(ModPlanRenameOptions.RELATED_RENAMES)
     assertTrue(asked.indexOfFirst { it is ModPlanQuestion.Custom } > asked.indexOfLast { it is ModPlanQuestion.Form })
+  }
+
+  /** A renamer that suggests only an element that the run renames already asks nothing: the answer would change nothing. */
+  @Test
+  fun testRelatedRenameOfAnElementThatTheRunRenamesIsNotAsked() {
+    myFixture.addFileToProject("Item.java", """
+      public class Item {
+        private String label;
+      }
+      """.trimIndent())
+
+    val asked = questionsWithTestRenamer(fieldOf("Item", "label")!!) { field -> listOf(field) }
+
+    assertThat(asked.filterIsInstance<ModPlanQuestion.Custom>()).isEmpty()
+  }
+
+  /** Two elements of one renamer with the same key, such as two light accessors at the offset of their field, are not asked about. */
+  @Test
+  fun testRelatedRenamesWithTheSameKeyAreNotAsked() {
+    myFixture.addFileToProject("Item.java", """
+      public class Item {
+        private String label;
+        String getLabel() { return label; }
+      }
+      """.trimIndent())
+    val getter = methodsOf("Item", "getLabel").single()
+
+    val asked = questionsWithTestRenamer(fieldOf("Item", "label")!!) { field ->
+      listOf(getter, ElementAtOffsetOfField(field, "setLabel"), ElementAtOffsetOfField(field, "withLabel"))
+    }
+
+    val renamerId = ModPlanRenameTestSupport.renamerIdOf(TestFieldRenamerFactory::class.java)
+    val getterKey = runReadActionBlocking { ModPlanRenameOptions.relatedRename(renamerId, getter, "getSome") }!!.substringBefore('\t')
+    val question = asked.filterIsInstance<ModPlanQuestion.Custom>().single()
+    assertEquals(listOf(getterKey), question.fallback()!!.valueRows().map { it.key() })
   }
 
   @Test
@@ -1579,6 +1619,17 @@ class ModPlanJavaRenameTest {
 
   private fun variablesId(): String = ModPlanRenameTestSupport.renamerIdOf(AutomaticVariableRenamerFactory::class.java)
 
+  /**
+   * @return the questions that the rename of [field] to `some` asks, see [askedQuestions], with only the renamer of a
+   * [TestFieldRenamerFactory] of [elementsOf] on
+   */
+  private fun questionsWithTestRenamer(field: PsiField, elementsOf: (PsiField) -> List<PsiNamedElement>): List<ModPlanQuestion> {
+    ExtensionTestUtil.addExtensions(AutomaticRenamerFactory.EP_NAME, listOf(TestFieldRenamerFactory(elementsOf)), myFixture.testRootDisposable)
+    val options = ModPlanRenameTestSupport.withRenamersOf(TestFieldRenamerFactory::class.java)
+    val request = runReadActionBlocking { ModPlanRenameRefactoring.request(project, field, "some", substitute = true, options) }
+    return askedQuestions(request)
+  }
+
   /** Writes the files of [ready] on the EDT, as [ModPlanExecutor.execute] needs. */
   private fun execute(ready: ModPlan.AcceptedPlan): ModPlanExecutionResult = runInEdtAndGet { ModPlanExecutor.execute(ready.execution, true) }
 
@@ -1612,4 +1663,41 @@ class ModPlanJavaRenameTest {
       }
       """
   }
+}
+
+/** Suggests the elements of [elementsOf] a renamed field, with the names that [AutomaticRenamer.suggestAllNames] gives. */
+private class TestFieldRenamerFactory(private val elementsOf: (PsiField) -> List<PsiNamedElement>) : AutomaticRenamerFactory {
+  override fun isApplicable(element: PsiElement): Boolean = element is PsiField
+
+  override fun getOptionName(): String = "Rename test elements"
+
+  override fun isEnabled(): Boolean = true
+
+  override fun setEnabled(enabled: Boolean) {
+  }
+
+  override fun createRenamer(element: PsiElement, newName: String, usages: Collection<UsageInfo>): AutomaticRenamer {
+    val field = element as PsiField
+    return object : AutomaticRenamer() {
+      init {
+        myElements.addAll(elementsOf(field))
+        suggestAllNames(field.name, newName)
+      }
+
+      override fun getDialogTitle(): String = "Rename Test Elements"
+
+      override fun getDialogDescription(): String = "Rename test elements to:"
+
+      override fun entityName(): String = "Test element"
+    }
+  }
+}
+
+/** A light element named [elementName] that gives the file and the text offset of [field], as a light accessor of the field may give. */
+private class ElementAtOffsetOfField(private val field: PsiField, private val elementName: String) : FakePsiElement() {
+  override fun getParent(): PsiElement = field
+
+  override fun getName(): String = elementName
+
+  override fun getTextOffset(): Int = field.textOffset
 }

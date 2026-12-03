@@ -132,8 +132,11 @@ internal fun addRelatedRenames(
   val questionsToAsk = renamers.filter { it.renamer.hasAnythingToRename() }.mapIndexed { index, renamerOfFactory ->
     val renamer = renamerOfFactory.renamer
     val factoryId = renamerOfFactory.factoryId
-    val elementKeys = renamer.elements.filter { renamer.getNewName(it) != null }.mapNotNull { ModPlanRenameOptions.keyOf(factoryId, it) }
-    val suggestedRenames = renamer.elements.mapNotNull { element -> renamer.getNewName(element)?.let { suggestedRename(factoryId, element, it) } }
+    val keys = keysOfElements(factoryId, renamer)
+    val elementKeys = renamer.elements.filter { renamer.getNewName(it) != null }.mapNotNull { keys[it] }
+    val suggestedRenames = renamer.elements.mapNotNull { element ->
+      keys[element]?.let { key -> renamer.getNewName(element)?.let { suggestedRename(key, element, it) } }
+    }
     RelatedRenamesQuestion(factoryId, elementKeys, renamer.dialogDescription, suggestedRenames, renamer.isSelectedByDefault) { currentValues ->
       renamersOf(ModPlanChain.withOptionValues(request, currentValues), elements, searches)
         .filter { it.renamer.hasAnythingToRename() }.getOrNull(index)?.renamer
@@ -141,7 +144,7 @@ internal fun addRelatedRenames(
   }
   return chainBuilder.askAll(questionsToAsk) { afterQuestions ->
     val answeredRequest = afterQuestions.request
-    val chosenRenames = elementsThatRenamersRenameWithChoice(answeredRequest, elements, renamersOf(answeredRequest, elements, searches))
+    val chosenRenames = elementsThatRenamersRenameWithChoice(answeredRequest, renamersOf(answeredRequest, elements, searches))
     searchAndPrepareChosenRenames(afterQuestions, elements, chosenRenames, searches)
   }
 }
@@ -222,7 +225,8 @@ private fun factoriesOf(request: ModPlanRequest): List<AutomaticRenamerFactory> 
  * @return the renamers of every subject of [elementsForRename] that a factory of [request] is applicable to and that has an owner, see
  * [ModPlanRenameProvider.renamers]. The owner gets one factory at a time, so that each renamer keeps the id of its factory. A renamer gets
  * the usages of its subject from [searches]. As in the legacy rename, one with only synthetic elements to rename is not asked about, but
- * it renames them
+ * it renames them. A renamer does not suggest an element that [elementsForRename] renames already, such as an accessor that the preparation
+ * of a field adds: a question about it would change nothing.
  */
 private fun renamersOf(
   request: ModPlanRequest,
@@ -231,6 +235,7 @@ private fun renamersOf(
 ): List<RenamerOfFactory> {
   val factories = factoriesOf(request)
   if (factories.isEmpty()) return emptyList()
+  val renamed = elementsForRename.elements() ?: emptyMap()
   val subjectsOfRenamers = elementsForRename.subjects().filter { subject ->
     val element = subject.element()
     element != null && factories.any { it.isApplicable(element) }
@@ -239,30 +244,31 @@ private fun renamersOf(
   val usagesOfSubjects = subjectsOfRenamers.map { [subject, owner] -> searches.usagesOf(subject, owner, elementsForRename, request) }
   return subjectsOfRenamers.flatMapIndexed { index, [subject, owner] ->
     factories.flatMap { factory ->
-      owner.renamers(subject, elementsForRename, listOf(factory), usagesOfSubjects[index]).map { RenamerOfFactory(factory.optionId!!, it) }
+      owner.renamers(subject, elementsForRename, listOf(factory), usagesOfSubjects[index]).map { renamer ->
+        renamer.elements.filter { it in renamed && renamer.getNewName(it) != null }.forEach(renamer::doNotRename)
+        RenamerOfFactory(factory.optionId!!, renamer)
+      }
     }
   }
 }
 
 /**
  * @return the elements that [renamers] rename with the choice of [request], by their new names: every suggested one, or the chosen ones,
- * see [ModPlanRenameOptions.RELATED_RENAMES]; not the ones that [elementsForRename] renames already, and not a read-only one, such as
- * an element of a library. An element whose new name collides is in the result: [searchAndPrepareChosenRenames] leaves it out after
- * its search.
+ * see [ModPlanRenameOptions.RELATED_RENAMES]; not a read-only one, such as an element of a library. The renamers do not suggest the
+ * elements that the run renames already, see [renamersOf]. An element whose new name collides is in the result:
+ * [searchAndPrepareChosenRenames] leaves it out after its search.
  */
 private fun elementsThatRenamersRenameWithChoice(
   request: ModPlanRequest,
-  elementsForRename: ElementsForRename,
   renamers: List<RenamerOfFactory>,
 ): ElementsForRename {
   if (renamers.isEmpty()) return ElementsForRename.EMPTY
   renamers.forEach { applyChoiceOfRelatedRenamesToRenamer(it, request.optionValues()) }
-  val renamed = elementsForRename.elements() ?: emptyMap()
   var relatedRenames = ElementsForRename.EMPTY
   for (renamer in renamers.map { it.renamer }) {
     for (element in renamer.elements) {
       val newName = renamer.getNewName(element) ?: continue
-      if (element !in renamed && !ModPlanRefactoring.isInReadOnlyContainer(element)) {
+      if (!ModPlanRefactoring.isInReadOnlyContainer(element)) {
         relatedRenames = relatedRenames.plus(ElementsForRename.of(SymbolPointer.of(element), newName))
       }
     }
@@ -272,15 +278,18 @@ private fun elementsThatRenamersRenameWithChoice(
 
 /**
  * Applies the choice of [options] to the renamer of [renamerOfFactory]: every suggested name if [ModPlanRenameOptions.RELATED_RENAMES] has
- * no value, else the names of its lines; an element that it has no new name for, or an empty one, keeps its name.
+ * no value, else the names of its lines; an element that it has no new name for, or an empty one, keeps its name. An element with no key
+ * is not asked about, so it keeps the suggested name, see [keysOfElements].
  */
 private fun applyChoiceOfRelatedRenamesToRenamer(renamerOfFactory: RenamerOfFactory, options: ModPlanOptionValues) {
   if (!options.has(ModPlanRenameOptions.RELATED_RENAMES)) return
   val chosenRenames = ModPlanRenameOptions.relatedRenames(options.get(ModPlanRenameOptions.RELATED_RENAMES))
   val renamer = renamerOfFactory.renamer
+  val keys = keysOfElements(renamerOfFactory.factoryId, renamer)
   for (element in renamer.elements) {
     if (renamer.getNewName(element) == null) continue
-    val newName = ModPlanRenameOptions.keyOf(renamerOfFactory.factoryId, element)?.let { chosenRenames[it] }
+    val key = keys[element] ?: continue
+    val newName = chosenRenames[key]
     if (newName.isNullOrEmpty()) {
       renamer.doNotRename(element)
     }
@@ -298,11 +307,20 @@ private fun applyChoiceOfRelatedRenamesToRenamer(renamerOfFactory: RenamerOfFact
  */
 private class SuggestedRename(val key: String, val oldName: String, val newName: String, val location: @Nls String?)
 
-/** @return the rename of [element] to [newName] for the fallback form of [RelatedRenamesQuestion]; null if the element has no file */
+/** @return the rename of [element], whose key is [key], to [newName] for the fallback form of [RelatedRenamesQuestion] */
 @RequiresReadLock
-private fun suggestedRename(factoryId: String, element: PsiElement, newName: String): SuggestedRename? {
-  val key = ModPlanRenameOptions.keyOf(factoryId, element) ?: return null
-  return SuggestedRename(key, (element as? PsiNamedElement)?.name.orEmpty(), newName, locationOf(element))
+private fun suggestedRename(key: String, element: PsiElement, newName: String): SuggestedRename =
+  SuggestedRename(key, (element as? PsiNamedElement)?.name.orEmpty(), newName, locationOf(element))
+
+/**
+ * @return the keys of the elements of [renamer] by the elements, see [ModPlanRenameOptions.keyOf]. An element whose key another element of
+ * the renamer also has gets none, as one answer would overwrite the other. For example, two light accessors can give the offset of their field.
+ */
+@RequiresReadLock
+private fun keysOfElements(factoryId: String, renamer: AutomaticRenamer): Map<PsiNamedElement, String> {
+  val keys = renamer.elements.mapNotNull { element -> ModPlanRenameOptions.keyOf(factoryId, element)?.let { element to it } }
+  val repeatedKeys = keys.groupingBy { it.second }.eachCount().filterValues { it > 1 }.keys
+  return keys.filter { it.second !in repeatedKeys }.toMap()
 }
 
 /** @return the name of the file of [element] and the 1-based number of its line, or only the file name if the file has no document */
@@ -371,7 +389,8 @@ private class RelatedRenamesQuestion(
     } ?: return currentValues
     val accepted = AutomaticRenamingDialog(project, renamer).showAndGet()
     val lines = runReadActionBlocking {
-      renamer.elements.mapNotNull {
+      val keys = keysOfElements(factoryId, renamer)
+      renamer.elements.filter { it in keys }.mapNotNull {
         ModPlanRenameOptions.relatedRename(factoryId, it, if (accepted) renamer.getNewName(it).orEmpty() else "")
       }
     }

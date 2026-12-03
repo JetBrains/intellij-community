@@ -163,7 +163,8 @@ public final class ModPlanRenameOptions {
   /**
    * @param renamerId the {@link AutomaticRenamerFactory#getOptionId id} of the factory of the renamer that suggests the rename
    * @return the line of {@link #RELATED_RENAMES} that renames {@code element} to {@code newName}: the renamer id, the path of the file and
-   * the 1-based line and column of the element, then the new name, after a tab; null if the element has no file or no document
+   * the 1-based line and column of the element, then the new name, after a tab; null if the element has no file, no document or no text
+   * offset
    */
   @RequiresReadLock
   public static @Nullable String relatedRename(@NotNull String renamerId, @NotNull PsiElement element, @NotNull String newName) {
@@ -185,7 +186,7 @@ public final class ModPlanRenameOptions {
 
   /**
    * @return the key of a line of {@link #RELATED_RENAMES}, see {@link #relatedRename}. It has no tab, because the option trims every line,
-   * and a line with an empty new name ends with the tab
+   * and a line with an empty new name ends with the tab. Null for an element with no text offset, such as a light element of Lombok
    */
   @RequiresReadLock
   static @Nullable String keyOf(@NotNull String renamerId, @NotNull PsiElement element) {
@@ -194,6 +195,7 @@ public final class ModPlanRenameOptions {
     Document document = file == null ? null : PsiDocumentManager.getInstance(file.getProject()).getDocument(file);
     if (virtualFile == null || document == null) return null;
     int offset = element.getTextOffset();
+    if (offset < 0) return null;
     int line = document.getLineNumber(offset);
     int column = offset - document.getLineStartOffset(line);
     return renamerId + " " + virtualFile.getPath() + ":" + (line + 1) + ":" + (column + 1);
