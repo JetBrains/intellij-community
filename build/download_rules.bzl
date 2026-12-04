@@ -195,8 +195,10 @@ def _extracted_download_repo_impl(repository_ctx):
         links = _archive_links(repository_ctx)
         repository_ctx.file(EXECUTABLE_LIST_NAME, json.encode({"executables": executables, "links": links}) + "\n", executable = False)
         exported.append(EXECUTABLE_LIST_NAME)
-        if executables != None:
-            executable_files = """
+
+        # The filegroups exist on every host, so a query that walks every select branch finds them. On a Windows host
+        # the modes and the links are unknown, so both are empty.
+        executable_files = """
 filegroup(
     name = "%s",
     srcs = [path for path in %s if path in files],
@@ -205,7 +207,12 @@ filegroup(
     name = "%s",
     srcs = [path for path in %s if path in files],
 )
-""" % (EXECUTABLE_FILES_NAME, repr([path for path in executables if path not in links]), LINK_FILES_NAME, repr(sorted(links.keys())))
+""" % (
+            EXECUTABLE_FILES_NAME,
+            repr([path for path in (executables or []) if path not in (links or {})]),
+            LINK_FILES_NAME,
+            repr(sorted((links or {}).keys())),
+        )
     repository_ctx.file(
         "BUILD",
         """
@@ -236,8 +243,8 @@ extracted_download_repo = repository_rule(
     With `executable_list`, the repository also exports its executable list, `executables.json`, apart from
     `files`. The list names each file that the archive gives an executable mode bit, and each link of the archive with its
     target, as `{"executables": [<path>, ...], "links": {<path>: <target>, ...}}`. On a Windows host both values are
-    `null`, and the repository is not reproducible. On a macOS or Linux host, the `executable_files` filegroup holds
-    the files of `files` that the list names as executable, without the links, and `link_files` holds the links.
+    `null`, and the repository is not reproducible. The `executable_files` filegroup holds the files of `files` that
+    the list names as executable, without the links, and `link_files` holds the links. On a Windows host both are empty.
     """,
     implementation = _extracted_download_repo_impl,
     environ = [DEFAULT_CANONICAL_ID_ENV],
