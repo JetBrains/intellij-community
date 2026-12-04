@@ -29,6 +29,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ProjectManagerListener
@@ -48,7 +49,6 @@ import com.intellij.openapi.wm.impl.welcomeScreen.WelcomeScreenComponentFactory.
 import com.intellij.platform.ide.CoreUiCoroutineScopeHolder
 import com.intellij.platform.ide.menu.IdeJMenuBar
 import com.intellij.platform.ide.menu.createMacMenuBar
-import com.intellij.platform.ide.menu.createNoProjectFrameMenuActionGroup
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.AppUIUtil
 import com.intellij.ui.BalloonLayout
@@ -575,7 +575,10 @@ private fun createWelcomeMenuBar(frame: JFrame, parentCoroutineScope: CoroutineS
 }
 
 private fun doCreateWelcomeMenuBar(frame: JFrame, parentCoroutineScope: CoroutineScope) {
-  val mainMenuActionGroupProvider: suspend () -> ActionGroup = { createNoProjectFrameMenuActionGroup() }
+  val mainMenuActionGroupProvider: suspend () -> ActionGroup = {
+    val manager = serviceAsync<ActionManager>()
+    DefaultActionGroup(manager.getAction(IdeActions.GROUP_FILE), manager.getAction(IdeActions.GROUP_HELP_MENU))
+  }
 
   if (Menu.isJbScreenMenuEnabled()) {
     createMacMenuBar(coroutineScope = parentCoroutineScope.childScope(),

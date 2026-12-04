@@ -3,22 +3,20 @@ package com.intellij.platform.ide.menu
 
 import com.intellij.diagnostic.runActivity
 import com.intellij.openapi.actionSystem.ActionGroup
-import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.DefaultActionGroup
-import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.util.Disposer
+import com.intellij.ui.mac.screenmenu.Menu
 import com.intellij.ui.mac.screenmenu.MenuBar
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.job
+import org.jetbrains.annotations.ApiStatus
 import javax.swing.JComponent
 import javax.swing.JFrame
 
 /**
  * Creates the native main menu of [frame]. The menu lives until [coroutineScope] completes.
  *
- * A [frameless] menu has a [frame] that never shows.
- * Such a menu installs its items into the system menu while [frame] is not active.
+ * A [frameless] menu has a [frame] that never shows, see [FramelessMacMenuBar].
  */
 internal fun createMacMenuBar(
   coroutineScope: CoroutineScope,
@@ -57,10 +55,27 @@ internal fun createMacMenuBar(
 }
 
 /**
- * The main menu group of macOS for a state with no project frame: the File group and the Help group.
- * The Welcome screen frame and [MacNoFrameMenuBar] show this group.
+ * The native main menu of an application that runs with no project frame on macOS.
+ *
+ * The menu has an owner frame that never shows, because each menu item and each fill of the menu takes a frame.
+ * A menu installs its items into the system menu only while its frame is active. This menu installs them with no active frame.
+ * A frame that becomes active later installs the items of its own menu in their place.
  */
-internal suspend fun createNoProjectFrameMenuActionGroup(): ActionGroup {
-  val manager = serviceAsync<ActionManager>()
-  return DefaultActionGroup(manager.getAction(IdeActions.GROUP_FILE), manager.getAction(IdeActions.GROUP_HELP_MENU))
+@ApiStatus.Internal
+object FramelessMacMenuBar {
+  /**
+   * Creates the menu with the group of [mainMenuActionGroupProvider]. The menu lives until [coroutineScope] completes.
+   *
+   * The caller checks [Menu.isJbScreenMenuEnabled] first, and it disposes [owner] when [coroutineScope] completes.
+   */
+  @RequiresEdt
+  fun create(coroutineScope: CoroutineScope, owner: JFrame, mainMenuActionGroupProvider: suspend () -> ActionGroup?) {
+    createMacMenuBar(
+      coroutineScope = coroutineScope,
+      component = owner.rootPane,
+      frame = owner,
+      frameless = true,
+      mainMenuActionGroupProvider = mainMenuActionGroupProvider,
+    )
+  }
 }
