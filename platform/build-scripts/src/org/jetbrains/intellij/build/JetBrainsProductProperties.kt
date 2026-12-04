@@ -119,8 +119,6 @@ private class InvalidPluginDescriptorError(message: String) : InvalidDescriptorP
 private fun isIntentionallyIgnored(problem: PluginProblem, pluginId: String?): Boolean {
   return when (problem) {
     is ServiceExtensionPointPreloadNotSupported ->
-      // FIXME IDEA-356970
-      pluginId == "com.intellij.plugins.projectFragments" ||
       // FIXME IJPL-169105
       pluginId == "com.jetbrains.remoteDevelopment" ||
       // FIXME IJPL-159498
