@@ -1,0 +1,38 @@
+<idea-plugin>
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="intellij.libraries.jetbrains.annotations"/>
+    <module name="intellij.libraries.kotlinx.serialization.core"/>
+    <module name="intellij.libraries.kotlinx.serialization.json"/>
+    <module name="intellij.platform.analysis"/>
+    <module name="intellij.platform.backend.baseline"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.core.impl"/>
+    <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.platform.ide"/>
+    <module name="intellij.platform.ide.core"/>
+    <module name="intellij.platform.ide.core.impl"/>
+    <module name="intellij.platform.ide.impl"/>
+    <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.projectModel.impl"/>
+    <module name="intellij.platform.serviceContainer"/>
+    <module name="intellij.platform.util.ui"/>
+  </dependencies>
+  <!-- endregion -->
+  <resource-bundle>messages.DevKitUpdateFromSourcesBundle</resource-bundle>
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationService serviceImplementation="com.intellij.devkit.updateFromSources.UpdateFromSourcesSettings"/>
+    <applicationSettings service="com.intellij.devkit.updateFromSources.UpdateFromSourcesSettings"/>
+    <registryKey key="devkit.update.from.sources.bazel" defaultValue="true"
+                 description="Update IDE from Sources installs the distribution that Bazel builds through build/dist.cmd update-ide. Off: the action runs the build scripts"/>
+    <notificationGroup id="Update from Sources" displayType="BALLOON" hideFromSettings="true"/>
+  </extensions>
+  <actions>
+    <action id="UpdateIdeFromSources" class="com.intellij.devkit.updateFromSources.UpdateIdeFromSourcesAction"
+            icon="com.intellij.devkit.updateFromSources.icons.DevkitUpdateFromSourcesIcons.UpdateIdeFromSources">
+      <add-to-group group-id="BuildMenu" anchor="last"/>
+    </action>
+    <action id="UpdateIdeFromSourcesSettings" class="com.intellij.devkit.updateFromSources.UpdateIdeFromSourcesSettingsAction"/>
+  </actions>
+</idea-plugin>

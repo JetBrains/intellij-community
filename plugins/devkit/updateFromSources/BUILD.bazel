@@ -1,0 +1,99 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.devkit.updateFromSources` start
+content_module_jar(module = ":updateFromSources")
+### auto-generated section `dev intellij.devkit.updateFromSources` end
+
+jps_test(
+    name = "updateFromSources-tests_test",
+    tags = ["community-aggregator"],
+    runtime_deps = [":updateFromSources-tests_test_lib"],
+)
+### skip generation section `test intellij.devkit.updateFromSources.tests`
+
+### auto-generated section `build intellij.devkit.updateFromSources` start
+jvm_library(
+    name = "updateFromSources",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.devkit.updateFromSources",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/backend/baseline"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//libraries/kotlinx/serialization/core",
+        "//libraries/kotlinx/serialization/json",
+        "//platform/analysis-api:analysis",
+        "//platform/core-api:core",
+        "//platform/core-impl",
+        "//platform/core-ui",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/platform-api:ide",
+        "//platform/ide-core",
+        "//platform/ide-core-impl",
+        "//platform/platform-impl:ide-impl",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/projectModel-api:projectModel",
+        "//platform/projectModel-impl",
+        "//platform/service-container",
+        "//platform/util",
+        "//platform/util:util-ui",
+    ],
+)
+### auto-generated section `build intellij.devkit.updateFromSources` end
+
+### auto-generated section `iml intellij.devkit.updateFromSources` start
+jps_module(
+    name = "intellij.devkit.updateFromSources",
+    descriptors = ["resources/intellij.devkit.updateFromSources.xml"],
+    target = "updateFromSources",
+)
+### auto-generated section `iml intellij.devkit.updateFromSources` end
+
+### auto-generated section `build intellij.devkit.updateFromSources.tests` start
+jvm_library(
+    name = "updateFromSources-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//plugins/devkit/updateFromSources"],
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/util",
+        "//libraries/assertj-core",
+        "//libraries/junit6",
+    ],
+)
+### auto-generated section `build intellij.devkit.updateFromSources.tests` end
+
+### auto-generated section `iml intellij.devkit.updateFromSources.tests` start
+jps_module(
+    name = "intellij.devkit.updateFromSources.tests",
+    resources = False,
+    target = "updateFromSources-tests_test_lib",
+)
+### auto-generated section `iml intellij.devkit.updateFromSources.tests` end

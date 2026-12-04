@@ -38,7 +38,7 @@ import org.jetbrains.uast.UResolvableKt;
 import org.jetbrains.uast.UReturnExpression;
 import org.jetbrains.uast.UastContextKt;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -46,9 +46,6 @@ import java.util.List;
  */
 public final class PsiUtil {
   private static final @NonNls String IDE_PROJECT_MARKER_CLASS = JBList.class.getName();
-  private static final @NonNls String[] IDEA_PROJECT_MARKER_FILES = {
-    "idea.iml", "community-main.iml", "intellij.idea.community.main.iml", "intellij.idea.ultimate.main.iml"
-  };
 
   private PsiUtil() { }
 
@@ -174,9 +171,6 @@ public final class PsiUtil {
 
   @ApiStatus.Internal
   public static boolean isPathToIntelliJIdeaSources(String path) {
-    for (String file : IDEA_PROJECT_MARKER_FILES) {
-      if (new File(path, file).isFile()) return true;
-    }
-    return false;
+    return IntelliJProjectUtil.isIntelliJPlatformProjectPath(Path.of(path));
   }
 }

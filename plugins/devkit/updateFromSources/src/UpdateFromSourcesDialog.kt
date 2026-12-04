@@ -1,5 +1,5 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package org.jetbrains.idea.devkit.actions.updateFromSources
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.devkit.updateFromSources
 
 import com.intellij.CommonBundle
 import com.intellij.openapi.application.PathManager
@@ -22,7 +22,6 @@ import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.layout.enteredTextSatisfies
 import com.intellij.util.ui.SwingHelper.addHistoryOnExpansion
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.idea.devkit.DevKitBundle
 import java.awt.event.ActionEvent
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -41,8 +40,8 @@ class UpdateFromSourcesDialog(private val project: Project,
   }
 
   init {
-    title = DevKitBundle.message("action.UpdateIdeFromSourcesAction.settings.title")
-    setOKButtonText(DevKitBundle.message("action.UpdateIdeFromSourcesAction.settings.ok.button"))
+    title = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.settings.title")
+    setOKButtonText(DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.settings.ok.button"))
     init()
     panel.reset()
   }
@@ -53,14 +52,14 @@ class UpdateFromSourcesDialog(private val project: Project,
       pathField = optionsPanel.first
       additionalVmOptionsField = optionsPanel.second
       row {
-        checkBox(DevKitBundle.message("action.UpdateIdeFromSourcesAction.settings.restart.automatically"))
+        checkBox(DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.settings.restart.automatically"))
           .bindSelected({ state.restartAutomatically }, { state.restartAutomatically = it })
           .visibleIf(pathField.childComponent.textEditor.enteredTextSatisfies { FileUtil.pathsEqual(it, PathManager.getHomePath()) })
       }
       row {
         checkBox(UIBundle.message("dialog.options.do.not.show"))
           .bindSelected({ !state.showSettings }, { state.showSettings = !it })
-          .comment(DevKitBundle.message("action.UpdateIdeFromSourcesAction.settings.do.not.show.description"))
+          .comment(DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.settings.do.not.show.description"))
       }
     }
     return panel
@@ -70,7 +69,7 @@ class UpdateFromSourcesDialog(private val project: Project,
     val outputPath = Paths.get(pathField.text)
     val existingParent = generateSequence(outputPath, Path::getParent).firstOrNull { it.exists() }
     if (existingParent == null || !existingParent.isWritable()) {
-      return ValidationInfo(DevKitBundle.message("action.UpdateIdeFromSourcesAction.dialog.message.directory.not.writable", outputPath), pathField.childComponent)
+      return ValidationInfo(DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.dialog.message.directory.not.writable", outputPath), pathField.childComponent)
     }
     return null
   }
@@ -103,7 +102,7 @@ class UpdateFromSourcesDialog(private val project: Project,
 fun Panel.optionsPanel(project: Project, state: UpdateFromSourcesSettingsState): Pair<TextFieldWithHistoryWithBrowseButton, TextFieldWithHistory> {
   val pathField = textFieldWithHistoryWithBrowseButton(
     project,
-    FileChooserDescriptorFactory.createSingleFolderDescriptor().withTitle(DevKitBundle.message("action.UpdateIdeFromSourcesAction.settings.installation.choose.ide.directory.title")),
+    FileChooserDescriptorFactory.createSingleFolderDescriptor().withTitle(DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.settings.installation.choose.ide.directory.title")),
     historyProvider = { state.workIdePathsHistory }
   )
   val additionalJvmOptionsField = TextFieldWithHistory().apply {
@@ -111,14 +110,14 @@ fun Panel.optionsPanel(project: Project, state: UpdateFromSourcesSettingsState):
     setMinimumAndPreferredWidth(0)
     addHistoryOnExpansion(this) { state.additionalVmOptionsHistory }
   }
-  row(DevKitBundle.message("action.UpdateIdeFromSourcesAction.settings.row.ide.installation")) {
+  row(DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.settings.row.ide.installation")) {
     cell(pathField)
       .align(AlignX.FILL)
       .bindText({ state.actualIdePath }, { state.workIdePath = it })
   }
   row {
     cell(additionalJvmOptionsField)
-      .label(DevKitBundle.message("action.UpdateIdeFromSourcesAction.settings.row.additional.vm.options.for.build.scripts"))
+      .label(DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.settings.row.additional.vm.options.for.build.scripts"))
       .align(AlignX.FILL)
       .onReset { additionalJvmOptionsField.text = state.additionalVmOptionsForBuildScripts ?: "" }
       .onApply {
@@ -131,7 +130,7 @@ fun Panel.optionsPanel(project: Project, state: UpdateFromSourcesSettingsState):
       }
   }.visible(!isBazelUpdateEnabled())
   row {
-    checkBox(DevKitBundle.message("action.UpdateIdeFromSourcesAction.settings.enabled.plugins.only"))
+    checkBox(DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.settings.enabled.plugins.only"))
       .bindSelected({ !state.buildDisabledPlugins }, { state.buildDisabledPlugins = !it })
   }
   return pathField to additionalJvmOptionsField

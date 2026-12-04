@@ -1,15 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.devkit.ide.actions.updateFromSources
+package com.intellij.devkit.updateFromSources
 
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.IntelliJProjectUtil
-import org.jetbrains.idea.devkit.actions.updateFromSources.UpdateFromSourcesDialog
-import org.jetbrains.idea.devkit.actions.updateFromSources.UpdateFromSourcesSettings
-import org.jetbrains.idea.devkit.actions.updateFromSources.actualIdePath
-import org.jetbrains.idea.devkit.actions.updateFromSources.updateFromSources
 
 internal sealed class UpdateIdeFromSourcesActionBase(private val forceShowSettings: Boolean = false) : DumbAwareAction() {
   override fun getActionUpdateThread() = ActionUpdateThread.BGT
@@ -37,7 +33,8 @@ internal sealed class UpdateIdeFromSourcesActionBase(private val forceShowSettin
 
   override fun update(e: AnActionEvent) {
     val project = e.project
-    e.presentation.isEnabledAndVisible = project != null && IntelliJProjectUtil.isIntelliJPlatformProject(project)
+    e.presentation.isEnabledAndVisible = project != null &&
+                                         (IntelliJProjectUtil.isIntelliJPlatformProject(project) || findIntelliJSourcesRoot(project) != null)
   }
 }
 

@@ -9,10 +9,10 @@ import com.intellij.smartUpdate.StepOption
 import com.intellij.smartUpdate.beforeRestart
 import com.intellij.ui.dsl.builder.panel
 import org.jetbrains.annotations.Nls
+import com.intellij.devkit.updateFromSources.UpdateFromSourcesSettings
+import com.intellij.devkit.updateFromSources.optionsPanel
+import com.intellij.devkit.updateFromSources.updateFromSources
 import org.jetbrains.idea.devkit.DevKitBundle
-import org.jetbrains.idea.devkit.actions.updateFromSources.UpdateFromSourcesSettings
-import org.jetbrains.idea.devkit.actions.updateFromSources.optionsPanel
-import org.jetbrains.idea.devkit.actions.updateFromSources.updateFromSources
 import javax.swing.JComponent
 
 internal class UpdateFromSourcesStep: StepOption {

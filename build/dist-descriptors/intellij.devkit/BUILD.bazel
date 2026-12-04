@@ -44,6 +44,7 @@ dist_plugin_descriptor(
             "intellij.devkit.smartupdate",
             "intellij.devkit.jps",
             "intellij.devkit.ide",
+            "intellij.devkit.updateFromSources",
         ],
     },
     module_descriptors = [
@@ -76,6 +77,7 @@ dist_plugin_descriptor(
         "@community//plugins/devkit/intellij.kotlin.devkit/k2:resources/intellij.kotlin.devkit.k2.xml",
         "@community//plugins/devkit/intellij.kotlin.devkit:resources/intellij.kotlin.devkit.xml",
         "@community//plugins/devkit/jps-plugin:resources/intellij.devkit.jps.xml",
+        "@community//plugins/devkit/updateFromSources:resources/intellij.devkit.updateFromSources.xml",
     ],
     refused_content_modules = [
         "intellij.devkit.qodana",
@@ -114,6 +116,7 @@ dev_plugin(
         "//plugins/devkit/intellij.kotlin.devkit/k2:k2_content_module_jar",
         "//plugins/devkit/intellij.kotlin.devkit:kotlin-devkit_content_module_jar",
         "//plugins/devkit/jps-plugin:jps_content_module_jar",
+        "//plugins/devkit/updateFromSources:updateFromSources_content_module_jar",
     ],
     descriptor = "//build/dist-descriptors/intellij.devkit:intellij.devkit_dev_descriptor",
     jars = {

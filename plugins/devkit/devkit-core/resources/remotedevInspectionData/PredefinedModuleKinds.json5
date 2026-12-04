@@ -18,6 +18,8 @@
   {kind: "moduleId", id: "intellij.platform.monolith", moduleKind: "monolith"},
   // A customization for monolith IntelliJ Light IDE. In-between frontend and monolith
   {kind: "moduleId", id: "intellij.platform.unified.customization", moduleKind: "monolith"},
+  // The feature rebuilds the IDE from sources and restarts it, so it needs the full IDE process
+  {kind: "moduleId", id: "intellij.devkit.updateFromSources", moduleKind: "monolith"},
 
   {kind: "moduleId", id: "intellij.frontend.split.customization", moduleKind: "frontend"},
   {kind: "moduleId", id: "intellij.platform.frontend", moduleKind: "frontend"},

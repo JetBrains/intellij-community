@@ -1,6 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:OptIn(ExperimentalPathApi::class, LowLevelLocalMachineAccess::class)
-package org.jetbrains.idea.devkit.actions.updateFromSources
+package com.intellij.devkit.updateFromSources
 
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.execution.ExecutionException
@@ -29,6 +29,7 @@ import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
+import com.intellij.openapi.project.IntelliJProjectUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.updateSettings.impl.restartOrNotify
 import com.intellij.openapi.util.Key
@@ -45,7 +46,6 @@ import com.intellij.util.system.OS
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.annotations.ApiStatus
-import org.jetbrains.idea.devkit.DevKitBundle
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Collections
@@ -65,7 +65,7 @@ import kotlin.io.path.pathString
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
-private val LOG = Logger.getInstance("org.jetbrains.idea.devkit.actions.updateFromSources.UpdateFromSourcesKt")
+private val LOG = Logger.getInstance("com.intellij.devkit.updateFromSources.UpdateFromSourcesKt")
 
 private const val BAZEL_REGISTRY_KEY = "devkit.update.from.sources.bazel"
 
@@ -75,25 +75,34 @@ private const val BAZEL_REGISTRY_KEY = "devkit.update.from.sources.bazel"
  */
 internal fun isBazelUpdateEnabled(): Boolean = RegistryManager.getInstance().`is`(BAZEL_REGISTRY_KEY)
 
+/**
+ * The IntelliJ checkout of [project], or `null` when the base path of the project holds no IntelliJ marker file.
+ * The check needs no project model, so it also works in a light session.
+ */
+internal fun findIntelliJSourcesRoot(project: Project): Path? {
+  val basePath = project.basePath?.let { Path.of(it) } ?: return null
+  return basePath.takeIf { IntelliJProjectUtil.isIntelliJPlatformProjectPath(it) }
+}
+
 @ApiStatus.Internal
 fun updateFromSources(project: Project, beforeRestart: () -> Unit, restartAutomatically: Boolean) {
   LOG.debug("Update from sources requested")
 
   val state = UpdateFromSourcesSettings.getState()
-  val devIdeaHome = project.basePath?.let { Path.of(it) } ?: return
+  val devIdeaHome = findIntelliJSourcesRoot(project) ?: project.basePath?.let { Path.of(it) } ?: return
   val workIdeHome = Path.of(state.actualIdePath)
   if (!ApplicationManager.getApplication().isRestartCapable && state.actualIdePath.equals(PathManager.getHomePath(), ignoreCase = !SystemInfo.isFileSystemCaseSensitive)) {
-    return showError(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.error.ide.cannot.restart"))
+    return showError(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.error.ide.cannot.restart"))
   }
   val notIdeHomeMessage = checkIdeHome(workIdeHome)
   if (notIdeHomeMessage != null) {
-    return showError(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.error.work.home.not.valid.ide.home", workIdeHome, notIdeHomeMessage))
+    return showError(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.error.work.home.not.valid.ide.home", workIdeHome, notIdeHomeMessage))
   }
   if (PathManager.getConfigDir().startsWith(workIdeHome)) {
-    return showError(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.error.config.or.system.directory.under.home", workIdeHome, PathManager.PROPERTY_CONFIG_PATH))
+    return showError(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.error.config.or.system.directory.under.home", workIdeHome, PathManager.PROPERTY_CONFIG_PATH))
   }
   if (PathManager.getSystemDir().startsWith(workIdeHome)) {
-    return showError(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.error.config.or.system.directory.under.home", workIdeHome, PathManager.PROPERTY_SYSTEM_PATH))
+    return showError(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.error.config.or.system.directory.under.home", workIdeHome, PathManager.PROPERTY_SYSTEM_PATH))
   }
 
   if (isBazelUpdateEnabled()) {
@@ -138,15 +147,15 @@ fun updateFromSources(project: Project, beforeRestart: () -> Unit, restartAutoma
     commandLine = commandLine,
     project = project,
     beforeRun = { indicator ->
-      indicator.text2 = DevKitBundle.message("action.UpdateIdeFromSourcesAction.update.progress.delete", builtDistDir)
+      indicator.text2 = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.update.progress.delete", builtDistDir)
       builtDistDir.deleteRecursively()
     },
     failureLogFile = deployDir.resolve("log/debug.log"),
-    failureLogActionText = DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.action.view.debug.log"),
+    failureLogActionText = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.action.view.debug.log"),
     stopProcessOnCancel = false,
   ) {
     if (!builtDistDir.isDirectory() || builtDistDir.listDirectoryEntries().isEmpty()) {
-      showError(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.error.empty.dir", builtDistDir))
+      showError(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.error.empty.dir", builtDistDir))
       return@runUpdateScript
     }
 
@@ -204,7 +213,7 @@ private fun runBazelUpdate(
       resultFile.deleteIfExists()
     },
     failureLogFile = logFile,
-    failureLogActionText = DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.action.view.log"),
+    failureLogActionText = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.action.view.log"),
     stopProcessOnCancel = true,
   ) {
     val result = try {
@@ -214,7 +223,7 @@ private fun runBazelUpdate(
       rethrowControlFlowException(e)
       LOG.warn("Cannot read $resultFile", e)
       val reason = e.message?.lineSequence()?.firstOrNull() ?: e.javaClass.name
-      showError(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.error.dev.dist.result", resultFile, reason))
+      showError(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.error.dev.dist.result", resultFile, reason))
       return@runUpdateScript
     }
 
@@ -222,8 +231,8 @@ private fun runBazelUpdate(
       LOG.warn("The Bazel distribution has no build of these plugins: ${result.skippedPlugins}")
       Notification(
         "Update from Sources",
-        DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.title"),
-        DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.skipped.plugins", result.skippedPlugins.joinToString(", ")),
+        DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.title"),
+        DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.skipped.plugins", result.skippedPlugins.joinToString(", ")),
         NotificationType.WARNING
       ).notify(project)
     }
@@ -247,9 +256,9 @@ private fun runBazelUpdate(
  */
 private fun applyStagedHome(apply: List<String>, workIdeHome: Path, logFile: Path, project: Project) {
   @Suppress("UsagesOfObsoleteApi")
-  object : Task.Backgroundable(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.task.title"), false) {
+  object : Task.Backgroundable(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.task.title"), false) {
     override fun run(indicator: ProgressIndicator) {
-      indicator.text = DevKitBundle.message("action.UpdateIdeFromSourcesAction.apply.progress.text")
+      indicator.text = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.apply.progress.text")
       val commandLine = GeneralCommandLine(apply).withRedirectErrorStream(true)
       LOG.info("Applying the staged home: ${commandLine.commandLineString}")
       val output = try {
@@ -258,7 +267,7 @@ private fun applyStagedHome(apply: List<String>, workIdeHome: Path, logFile: Pat
       catch (e: ExecutionException) {
         rethrowControlFlowException(e)
         LOG.warn("Cannot apply the staged home", e)
-        showError(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.apply.failed.start", e.message ?: e.javaClass.name))
+        showError(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.apply.failed.start", e.message ?: e.javaClass.name))
         return
       }
       if (output.exitCode != 0) {
@@ -266,16 +275,16 @@ private fun applyStagedHome(apply: List<String>, workIdeHome: Path, logFile: Pat
           project = project,
           output = output.stdout,
           logFile = logFile,
-          logActionText = DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.action.view.log"),
+          logActionText = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.action.view.log"),
         )
-        showError(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.apply.failed.content", output.exitCode), *actions.toTypedArray())
+        showError(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.apply.failed.content", output.exitCode), *actions.toTypedArray())
         return
       }
 
       Notification(
         "Update from Sources",
-        DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.title"),
-        DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.content", workIdeHome),
+        DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.title"),
+        DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.content", workIdeHome),
         NotificationType.INFORMATION
       ).notify(project)
     }
@@ -284,7 +293,7 @@ private fun applyStagedHome(apply: List<String>, workIdeHome: Path, logFile: Pat
 
 private fun failureActions(project: Project, output: @NlsSafe String, logFile: Path, logActionText: @NotificationContent String): List<NotificationAction> {
   val actions = mutableListOf(
-    NotificationAction.createSimple(DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.action.view.output")) {
+    NotificationAction.createSimple(DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.action.view.output")) {
       FileEditorManager.getInstance(project).openFile(LightVirtualFile("output.txt", output), true)
     },
   )
@@ -298,7 +307,7 @@ private fun failureActions(project: Project, output: @NlsSafe String, logFile: P
 }
 
 private fun showError(project: Project, message: @NotificationContent String, vararg actions: NotificationAction) {
-  Notification("Update from Sources", DevKitBundle.message("action.UpdateIdeFromSourcesAction.task.failed.title"), message, NotificationType.ERROR)
+  Notification("Update from Sources", DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.task.failed.title"), message, NotificationType.ERROR)
     .addActions(actions.asList())
     .notify(project)
 }
@@ -308,14 +317,14 @@ private fun checkIdeHome(workIdeHome: Path): String? {
     return null
   }
   if (!workIdeHome.isDirectory()) {
-    return DevKitBundle.message("action.UpdateIdeFromSourcesAction.error.work.home.not.valid.ide.home.not.directory")
+    return DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.error.work.home.not.valid.ide.home.not.directory")
   }
   if (workIdeHome.listDirectoryEntries().isEmpty()) {
     return null
   }
   for (name in listOf("bin", if (OS.CURRENT == OS.macOS) "Resources/build.txt" else "build.txt")) {
     if (workIdeHome.resolve(name).notExists()) {
-      return DevKitBundle.message("action.UpdateIdeFromSourcesAction.error.work.home.not.valid.ide.home.not.exists", name)
+      return DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.error.work.home.not.valid.ide.home.not.exists", name)
     }
   }
   return null
@@ -336,13 +345,13 @@ private fun runUpdateScript(
   onSuccess: () -> Unit,
 ) {
   @Suppress("UsagesOfObsoleteApi")
-  object : Task.Backgroundable(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.task.title"), true) {
+  object : Task.Backgroundable(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.task.title"), true) {
     override fun run(indicator: ProgressIndicator) {
-      indicator.text = DevKitBundle.message("action.UpdateIdeFromSourcesAction.update.progress.text")
+      indicator.text = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.update.progress.text")
 
       beforeRun(indicator)
 
-      indicator.text2 = DevKitBundle.message("action.UpdateIdeFromSourcesAction.update.progress.start.script")
+      indicator.text2 = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.update.progress.start.script")
       commandLine.withRedirectErrorStream(true)
       LOG.info("Running update from sources from '${commandLine.workingDirectory}': ${commandLine.commandLineString}")
       val scriptHandler = OSProcessHandler(commandLine)
@@ -362,7 +371,7 @@ private fun runUpdateScript(
 
           if (event.exitCode != 0) {
             val actions = failureActions(project, output.joinToString(""), failureLogFile, failureLogActionText)
-            showError(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.task.failed.content", event.exitCode), *actions.toTypedArray())
+            showError(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.task.failed.content", event.exitCode), *actions.toTypedArray())
             return
           }
 
@@ -384,23 +393,23 @@ private fun runUpdateScript(
 
 private fun startCopyingFiles(builtDistPath: Path, workIdeHome: Path, project: Project) {
   @Suppress("UsagesOfObsoleteApi")
-  object : Task.Backgroundable(project, DevKitBundle.message("action.UpdateIdeFromSourcesAction.task.title"), true) {
+  object : Task.Backgroundable(project, DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.task.title"), true) {
     override fun run(indicator: ProgressIndicator) {
-      indicator.text = DevKitBundle.message("action.UpdateIdeFromSourcesAction.copy.progress.text")
+      indicator.text = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.copy.progress.text")
 
-      indicator.text2 = DevKitBundle.message("action.UpdateIdeFromSourcesAction.copy.delete.old.files.text")
+      indicator.text2 = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.copy.delete.old.files.text")
       workIdeHome.deleteRecursively()
       indicator.checkCanceled()
 
-      indicator.text2 = DevKitBundle.message("action.UpdateIdeFromSourcesAction.copy.copy.new.files.text")
+      indicator.text2 = DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.copy.copy.new.files.text")
       workIdeHome.createDirectories()
       builtDistPath.copyToRecursively(workIdeHome, followLinks = false, overwrite = false)
       indicator.checkCanceled()
 
       Notification(
         "Update from Sources",
-        DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.title"),
-        DevKitBundle.message("action.UpdateIdeFromSourcesAction.notification.content", workIdeHome),
+        DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.title"),
+        DevKitUpdateFromSourcesBundle.message("action.UpdateIdeFromSourcesAction.notification.content", workIdeHome),
         NotificationType.INFORMATION
       ).notify(project)
     }
@@ -432,8 +441,8 @@ private fun generateUpdateCommand(builtDistDir: Path, workIdeHome: Path): Array<
             ECHO %count% attempts remain
             GOTO DELETE_DIR
           )
-          ECHO Failed to delete "${workIdeHomePath}", IDE wasn't updated. You may delete it manually and copy files from "${builtDistPath}" by hand  
-          GOTO CLEANUP_AND_EXIT 
+          ECHO Failed to delete "${workIdeHomePath}", IDE wasn't updated. You may delete it manually and copy files from "${builtDistPath}" by hand
+          GOTO CLEANUP_AND_EXIT
         )
         XCOPY "${builtDistPath}" "${workIdeHomePath}"\ /Q /E /Y
         :CLEANUP_AND_EXIT

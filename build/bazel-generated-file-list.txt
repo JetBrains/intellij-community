@@ -1376,6 +1376,7 @@ plugins/devkit/intellij.devkit.workspaceModel/tests/testFramework intellij.devki
 plugins/devkit/intellij.kotlin.devkit intellij.kotlin.devkit
 plugins/devkit/intellij.kotlin.devkit/k2 intellij.kotlin.devkit.k2
 plugins/devkit/jps-plugin intellij.devkit.jps intellij.devkit.jps.tests
+plugins/devkit/updateFromSources intellij.devkit.updateFromSources intellij.devkit.updateFromSources.tests
 plugins/eclipse intellij.eclipse intellij.eclipse.tests
 plugins/eclipse/common-eclipse-util intellij.eclipse.common
 plugins/eclipse/jps-plugin intellij.eclipse.jps

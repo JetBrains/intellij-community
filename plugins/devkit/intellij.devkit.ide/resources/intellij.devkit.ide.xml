@@ -175,11 +175,6 @@
     <backgroundPostStartupActivity
       implementation="com.intellij.devkit.ide.missingApi.IntelliJSdkExternalAnnotationsUpdateStartupActivity"/>
 
-    <!-- actions support -->
-    <applicationService serviceImplementation="org.jetbrains.idea.devkit.actions.updateFromSources.UpdateFromSourcesSettings"/>
-    <applicationSettings service="org.jetbrains.idea.devkit.actions.updateFromSources.UpdateFromSourcesSettings"/>
-    <registryKey key="devkit.update.from.sources.bazel" defaultValue="true"
-                 description="Update IDE from Sources installs the distribution that Bazel builds through build/dist.cmd update-ide. Off: the action runs the build scripts"/>
     <registryKey key="devkit.obsolete.new.file.actions.enabled" defaultValue="false"
                  description="Enables old-fashioned File-New actions for plugin modules"/>
   </extensions>
@@ -395,10 +390,5 @@
     <action id="TestData.Navigate" class="org.jetbrains.idea.devkit.testAssistant.NavigateToTestDataAction" use-shortcut-of="GotoRelated">
       <add-to-group anchor="last" group-id="TestTreePopupMenu"/>
     </action>
-    <action id="UpdateIdeFromSources" class="com.intellij.devkit.ide.actions.updateFromSources.UpdateIdeFromSourcesAction"
-            icon="com.intellij.devkit.core.icons.DevkitCoreIcons.UpdateIdeFromSources">
-      <add-to-group group-id="BuildMenu" anchor="last"/>
-    </action>
-    <action id="UpdateIdeFromSourcesSettings" class="com.intellij.devkit.ide.actions.updateFromSources.UpdateIdeFromSourcesSettingsAction"/>
   </actions>
 </idea-plugin>
