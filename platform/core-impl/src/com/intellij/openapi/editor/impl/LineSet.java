@@ -29,9 +29,8 @@ import java.util.Arrays;
  * Thanks to the final-field semantics (JLS 17.5), a fully constructed instance can be handed to another thread
  * through a data race and still be observed consistently.
  * <p/>
- * {@link DocumentTextImpl} depends on this: it caches a {@code LineSet} in a non-volatile field and reads it
- * from arbitrary threads without synchronization. Do not break the invariant — never add a non-final field and
- * never mutate {@code myStarts}/{@code myFlags} in place.
+ * A caller can cache a {@code LineSet} in a non-volatile field and read it from any thread without synchronization.
+ * Do not break the invariant: never add a non-final field, and never mutate {@code myStarts}/{@code myFlags} in place.
  */
 @ApiStatus.Internal
 public final class LineSet {
@@ -220,9 +219,7 @@ public final class LineSet {
   /**
    * {@code isModified}/{@code setModified}/{@code clearModificationFlags} below are no longer consumed by any
    * production code: since the {@code DocumentText}/{@code DocumentModState} split, per-line modification
-   * tracking lives in {@link ModifiedLineSet} instead, and {@link DocumentTextImpl} never calls
-   * {@link #clearModificationFlags} on its own {@code LineSet} anymore -- so the {@code MODIFIED_MASK} bits it
-   * sets as a side effect of {@link #update} now only accumulate, never reset. Widened from package-private to
+   * tracking lives in {@link ModifiedLineSet} instead. Widened from package-private to
    * public {@code @VisibleForTesting} only so {@code ModifiedLineSetTest} can compare {@link ModifiedLineSet}
    * against this class directly. Do not read these as reflecting a document's real modification state.
    */

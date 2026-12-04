@@ -574,6 +574,11 @@ com.intellij.openapi.editor.impl.CaretImpl$SnapshotSelectionMarker
 com.intellij.openapi.editor.impl.event.DocumentEventImpl
 com.intellij.openapi.util.TextRangeScalarUtil
 com.intellij.openapi.editor.impl.LineSet
+com.intellij.openapi.editor.impl.DocumentLines
+com.intellij.openapi.editor.impl.DocumentLines$Companion
+com.intellij.openapi.editor.impl.DocumentLines$Tokens
+com.intellij.openapi.editor.impl.DocumentLines$Tokens$Companion
+com.intellij.openapi.editor.impl.DocumentLines$Iterator
 com.intellij.openapi.editor.ex.LineIterator
 it.unimi.dsi.fastutil.bytes.ByteList
 it.unimi.dsi.fastutil.bytes.ByteCollection

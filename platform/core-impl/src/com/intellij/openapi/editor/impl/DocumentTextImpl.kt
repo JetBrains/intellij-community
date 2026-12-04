@@ -10,14 +10,14 @@ import java.lang.ref.SoftReference
 internal class DocumentTextImpl private constructor(
   private val chars: ImmutableCharSequence,
   private val length: Int,
-  private var lineSet: LineSet?,                    // non-volatile intentionally, see getLineSet()
+  private var lines: DocumentLines?,                // non-volatile intentionally, see getLines()
   private var cachedString: SoftReference<String>?, // non-volatile intentionally, see string()
 ) : DocumentText {
 
   constructor(chars: CharSequence) : this(
     chars = CharArrayUtil.createImmutableCharSequence(chars),
     length = chars.length,
-    lineSet = null,
+    lines = null,
     cachedString = (chars as? String)?.let { SoftReference(it) },
   )
 
@@ -25,10 +25,10 @@ internal class DocumentTextImpl private constructor(
     assert(chars.length == length) {
       "length mismatch: ${chars.length} != $length"
     }
-    val lineSet = this.lineSet
-    if (lineSet != null) {
-      assert(lineSet.length == length) {
-        "LineSet length mismatch: ${lineSet.length} != ${length}"
+    val lines = this.lines
+    if (lines != null) {
+      assert(lines.length == length) {
+        "DocumentLines length mismatch: ${lines.length} != ${length}"
       }
     }
   }
@@ -69,28 +69,27 @@ internal class DocumentTextImpl private constructor(
   }
 
   override fun lineCount(): Int {
-    val lineCount = getLineSet().lineCount
+    val lineCount = getLines().lineCount
     assert(lineCount >= 0)
     return lineCount
   }
 
   override fun lineNumber(offset: Int): Int {
-    return getLineSet().findLineIndex(offset)
+    return getLines().lineNumber(offset)
   }
 
   override fun lineStartOffset(line: Int): Int {
     if (line == 0) {
       return 0 // otherwise, it would crash for the zero-length text
     }
-    return getLineSet().getLineStart(line)
+    return getLines().lineStartOffset(line)
   }
 
   override fun lineEndOffset(line: Int): Int {
     if (line == 0 && length() == 0) {
       return 0
     }
-    val lineSet = getLineSet()
-    val result = lineSet.getLineEnd(line) - lineSet.getSeparatorLength(line)
+    val result = getLines().lineEndOffset(line)
     assert(result >= 0)
     return result
   }
@@ -99,13 +98,13 @@ internal class DocumentTextImpl private constructor(
     if (line == 0 && length() == 0) {
       return 0
     }
-    val separatorLength = getLineSet().getSeparatorLength(line)
+    val separatorLength = getLines().lineSeparatorLength(line)
     assert(separatorLength >= 0)
     return separatorLength
   }
 
   override fun lineIterator(): LineIterator {
-    return getLineSet().createIterator()
+    return getLines().lineIterator()
   }
 
   override fun insert(offset: Int, fragment: CharSequence): DocumentText {
@@ -132,29 +131,29 @@ internal class DocumentTextImpl private constructor(
     } else {
       chars.replace(startOffset, endOffset, fragment)
     }
-    val oldLineSet = lineSet
-    if (oldLineSet == null) {
+    val oldLines = lines
+    if (oldLines == null) {
       return DocumentTextImpl(newChars, newChars.length, null, null)
     }
-    val newLineSet = oldLineSet.update(chars, startOffset, endOffset, fragment)
-    return DocumentTextImpl(newChars, newChars.length, newLineSet, null)
+    val newLines = oldLines.update(chars, startOffset, endOffset, fragment)
+    return DocumentTextImpl(newChars, newChars.length, newLines, null)
   }
 
   /**
-   * Lazy cache read/assigned without synchronization. Safe because [LineSet] is a final-field immutable (JLS 17.5):
+   * Lazy cache read/assigned without synchronization. Safe because [DocumentLines] is a final-field immutable (JLS 17.5):
    * a racy reader sees either `null` (and recomputes) or a fully constructed instance.
    *
-   * Performance-critical: [lineSet] backs the very frequently called [lineStartOffset]/[lineEndOffset],
+   * Performance-critical: [lines] backs the very frequently called [lineStartOffset]/[lineEndOffset],
    * so the field is intentionally non-volatile to avoid per-read volatile overhead on this hot path.
    */
-  private fun getLineSet(): LineSet {
-    var lineSet = this.lineSet
-    if (lineSet != null) {
-      return lineSet
+  private fun getLines(): DocumentLines {
+    var lines = this.lines
+    if (lines != null) {
+      return lines
     }
-    lineSet = LineSet.createLineSet(luckyChars())
-    this.lineSet = lineSet
-    return lineSet
+    lines = DocumentLines.create(luckyChars())
+    this.lines = lines
+    return lines
   }
 
   private fun presentation(obj: Any?): String {
@@ -175,11 +174,11 @@ internal class DocumentTextImpl private constructor(
   override fun toString(): String {
     val id = presentation(this)
     val ch = presentation(chars)
-    val ls = presentation(lineSet)
+    val ls = presentation(lines)
     val cs = presentation(cachedString)
     return "DocumentText" + id + '{' +
            "chars=" + ch +
-           ", lineSet=" + ls +
+           ", lines=" + ls +
            ", string=" + cs +
            '}'
   }
