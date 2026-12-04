@@ -54,10 +54,8 @@ class GradleExecutionOutputTest : GradleExecutionTestCase() {
             .containsOnlyOnce("Task doLast")
         }
         assertBuildViewNode(runView, ":task") {
-          if (isPerTaskOutputSupported()) {
-            Assertions.assertThat(it.consoleText)
-              .containsOnlyOnce("Task doLast")
-          }
+          Assertions.assertThat(it.consoleText)
+            .containsOnlyOnce("Task doLast")
         }
       }
     }
@@ -98,14 +96,12 @@ class GradleExecutionOutputTest : GradleExecutionTestCase() {
             .contains("Task failure")
         }
         assertBuildViewNode(runView, ":failingTask") {
-          if (isPerTaskOutputSupported()) {
-            Assertions.assertThat(it.consoleText)
-              .containsOnlyOnce("Task doLast")
-            //.contains("Task failure")
-          }
+          Assertions.assertThat(it.consoleText)
+            .containsOnlyOnce("Task doLast")
+          //.contains("Task failure")
         }
         assertBuildViewNode(runView, failureTitle) {
-          if (isPerTaskOutputSupported() && !singleConsole) {
+          if (!singleConsole) {
             Assertions.assertThat(it.consoleText)
               .contains("Task failure")
           }
@@ -163,20 +159,16 @@ class GradleExecutionOutputTest : GradleExecutionTestCase() {
             .contains("Task 2 failure")
         }
         assertBuildViewNode(runView, ":failingTask1") {
-          if (isPerTaskOutputSupported()) {
-            Assertions.assertThat(it.consoleText)
-              .containsOnlyOnce("Task 1 doLast")
-              //.contains("Task 1 failure")
-              .doesNotContain("Task 2 failure")
-          }
+          Assertions.assertThat(it.consoleText)
+            .containsOnlyOnce("Task 1 doLast")
+            //.contains("Task 1 failure")
+            .doesNotContain("Task 2 failure")
         }
         assertBuildViewNode(runView, ":failingTask2") {
-          if (isPerTaskOutputSupported()) {
-            Assertions.assertThat(it.consoleText)
-              .containsOnlyOnce("Task 2 doLast")
-              //.contains("Task 2 failure")
-              .doesNotContain("Task 1 failure")
-          }
+          Assertions.assertThat(it.consoleText)
+            .containsOnlyOnce("Task 2 doLast")
+            //.contains("Task 2 failure")
+            .doesNotContain("Task 1 failure")
         }
       }
     }

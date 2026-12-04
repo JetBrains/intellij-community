@@ -80,12 +80,9 @@ class GradleBuildOutputTest : GradleExecutionTestCase() {
           assertNode(":api:classes")
           assertNode(":api:jar")
           assertNode(":impl:compileJava") {
-            assertNode("App.java", skipIf = !isPerTaskOutputSupported()) {
+            assertNode("App.java") {
               assertNode("uses or overrides a deprecated API.")
             }
-          }
-          assertNode("App.java", skipIf = isPerTaskOutputSupported(), isUnordered = true) {
-            assertNode("uses or overrides a deprecated API.")
           }
           assertNode(":impl:processResources")
           assertNode(":impl:classes")
@@ -105,16 +102,12 @@ class GradleBuildOutputTest : GradleExecutionTestCase() {
               assertNode("invalid method declaration; return type required")
               assertNode("';' expected")
             }
-            assertNode("App2.java", skipIf = isOrderBasedBuildCompilationReportSupported() || !isPerTaskOutputSupported()) {
+            assertNode("App2.java", skipIf = isOrderBasedBuildCompilationReportSupported()) {
               assertNode("';' expected")
               assertNode("invalid method declaration; return type required")
               assertNode("';' expected", skipIf = !isBuildCompilationReportSupported())
               assertNode("invalid method declaration; return type required", skipIf = !isBuildCompilationReportSupported())
             }
-          }
-          assertNode("App2.java", skipIf = isPerTaskOutputSupported(), isUnordered = true) {
-            assertNode("';' expected")
-            assertNode("invalid method declaration; return type required")
           }
         }
       }

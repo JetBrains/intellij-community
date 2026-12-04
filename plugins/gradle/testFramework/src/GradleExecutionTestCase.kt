@@ -3,8 +3,6 @@ package com.intellij.gradle.testFramework
 
 abstract class GradleExecutionTestCase : GradleExecutionBaseTestCase() {
 
-  fun isPerTaskOutputSupported(): Boolean = isGradleAtLeast("4.7")
-
   /**
    * Since Gradle 8.14, a problem report contains errors ordered by a [Problem ID](https://github.com/gradle/gradle/pull/32407).
    */
