@@ -1,21 +1,20 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.codeinsight.intentions
 
 import com.intellij.codeInsight.CodeInsightBundle
 import com.intellij.codeInsight.FileModificationService
 import com.intellij.codeInsight.generation.OverrideImplementUtil
 import com.intellij.codeInsight.intention.impl.BaseIntentionAction
+import com.intellij.ide.util.PsiElementRenderingInfo
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.impl.Utils.computeWithProgressIcon
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
-import com.intellij.platform.backend.presentation.TargetPresentation
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
@@ -42,7 +41,7 @@ import org.jetbrains.kotlin.asJava.toLightMethods
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.classic.intentions.SelfTargetingRangeIntention
 import org.jetbrains.kotlin.idea.codeinsight.utils.findExistingEditor
-import org.jetbrains.kotlin.idea.codeinsights.impl.base.intentions.ClassListCellRenderer
+import org.jetbrains.kotlin.idea.codeinsights.impl.base.intentions.ClassRenderingInfo
 import org.jetbrains.kotlin.idea.core.overrideImplement.BodyType
 import org.jetbrains.kotlin.idea.core.overrideImplement.KtClassMember
 import org.jetbrains.kotlin.idea.core.overrideImplement.KtClassMemberInfo
@@ -103,44 +102,32 @@ abstract class ImplementAbstractMemberIntentionBase : SelfTargetingRangeIntentio
         if (editor == null) throw IllegalArgumentException("This intention requires an editor")
         val project = element.project
 
-        val implementableMembers = runWithModalProgressBlocking(
+        val rows = runWithModalProgressBlocking(
             project,
             KotlinBundle.message("intention.implement.abstract.method.searching.for.descendants.progress"),
         ) {
-            runReadAction {
-                findImplementableMembers(element).toList()
+            readAction {
+                findImplementableMembers(element)
+                    .sortedWith(compareBy(ClassRenderingInfo.comparator) { it.getTargetClass() })
+                    .map { it to PsiElementRenderingInfo.targetPresentation(it.getTargetClass(), ClassRenderingInfo) }
+                    .toList()
             }
         }
 
-        if (implementableMembers.isEmpty()) return
+        if (rows.isEmpty()) return
 
-        implementableMembers.singleOrNull()?.let {
-            return it.generateMembers(editor)
-        }
-
-        val classRenderer = ClassListCellRenderer()
-        val classComparator = classRenderer.comparator
-        val sortedImplementableMembers = implementableMembers.sortedWith { o1, o2 ->
-            classComparator.compare(o1.getTargetClass(), o2.getTargetClass())
+        rows.singleOrNull()?.let { (member, _) ->
+            return member.generateMembers(editor)
         }
 
         if (isUnitTestMode()) {
-            return implementTargetMembers(project, sortedImplementableMembers)
+            return implementTargetMembers(project, rows.map { (member, _) -> member })
         }
 
-        buildTargetPopupWithMultiSelect(
-            items = sortedImplementableMembers,
-            presentationProvider = {
-                runReadAction {
-                    val targetClass = it.getTargetClass()
-                    TargetPresentation.builder(classRenderer.getElementText(targetClass)!!)
-                        .icon(targetClass.getIcon(0))
-                        .presentation()
-                }
-            }) { true }
+        buildTargetPopupWithMultiSelect(items = rows, presentationProvider = { (_, presentation) -> presentation }) { true }
             .setTitle(CodeInsightBundle.message("intention.implement.abstract.method.class.chooser.title"))
-            .setItemsChosenCallback {
-                implementTargetMembers(project, it)
+            .setItemsChosenCallback { chosenRows ->
+                implementTargetMembers(project, chosenRows.map { (member, _) -> member })
             }
             .createPopup()
             .showInBestPositionFor(editor)
