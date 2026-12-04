@@ -46,8 +46,8 @@ private class UiThemePaletteScopeImpl : UiThemePaletteScope {
 
 internal class UiThemePaletteScopeManager(themeId: @NonNls String, theme: UIThemeBean) {
 
-  private val isBasedOnExperimentalTheme = UITheme.isBasedOnTheme(themeId, theme, UITheme.EXPERIMENTAL_DARK_ID)
-                                           || UITheme.isBasedOnTheme(themeId, theme, UITheme.EXPERIMENTAL_LIGHT_ID)
+  private val isBasedOnExperimentalTheme = UITheme.isDirectChildOrBasedOnTheme(themeId, theme, UITheme.EXPERIMENTAL_DARK_ID)
+                                           || UITheme.isDirectChildOrBasedOnTheme(themeId, theme, UITheme.EXPERIMENTAL_LIGHT_ID)
 
   private val ui = UiThemePaletteScopeImpl()
   private val checkBoxes = UiThemePaletteScopeImpl()
