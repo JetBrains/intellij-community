@@ -16,7 +16,7 @@
     <module name="intellij.libraries.netty.buffer"/>
     <module name="intellij.libraries.netty.codec.http"/>
     <module name="intellij.platform.analysis"/>
-    <module name="intellij.platform.backend"/>
+    <module name="intellij.platform.backend.baseline"/>
     <module name="intellij.platform.builtInServer"/>
     <module name="intellij.platform.builtInServer.impl"/>
     <module name="intellij.platform.codeStyle"/>

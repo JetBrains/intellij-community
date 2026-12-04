@@ -51,7 +51,7 @@ jvm_library(
         # do not sort,
         "//plugins/git4idea:vcs-git",
         "//platform/code-style-api:codeStyle",
-        "//platform/backend",
+        "//platform/backend/baseline",
     ],
     deps = [
         # do not sort,
