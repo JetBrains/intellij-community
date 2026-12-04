@@ -28,6 +28,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.terminal.frontend.view.hyperlinks.installHyperlinksProcessing
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil
 import com.intellij.testFramework.ExtensionTestUtil
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.common.DEFAULT_TEST_TIMEOUT
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -81,6 +82,8 @@ internal abstract class TerminalHyperlinksProcessingTestBase {
       context = Dispatchers.EDT + ModalityState.any().asContextElement(),
       coroutineName = "BackendTerminalHyperlinkHighlighterTest"
     ) {
+      // CompositeFilter skips the filters that are not DumbAware in dumb mode, and the project can still index after it opens.
+      IndexingTestUtil.suspendUntilIndexesAreReady(project)
       val fixtureScope = childScope("Fixture")
       try {
         val fixture = Fixture(project, fixtureScope, maxOutputLength)
