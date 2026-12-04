@@ -66,7 +66,11 @@ struct Case {
 }
 
 fn main() {
-    let result = if env::var_os(unused::ACCIO_ENV_VAR).is_some() { unused::run() } else { run() };
+    let result = if env::var_os(unused::ACCIO_ENV_VAR).is_some() {
+        unused::run()
+    } else {
+        run()
+    };
     match result {
         Ok(passed) => process::exit(i32::from(!passed)),
         Err(error) => {
