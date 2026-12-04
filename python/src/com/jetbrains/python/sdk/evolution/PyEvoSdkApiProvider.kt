@@ -710,7 +710,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
         withRecreate(provider.decorate(context, withProviderAddNewEnv(loaded, provider, context)), provider, context)
       }.await()
     }
-    // Slow tools get the long cache + reload icon; fast tools fall back to the frontend's short cache.
+    // Slow tools get the long cache + reload icon. A fast tool is not cached, so each load scans it again.
     val slow = timed.duration > slowLoadThreshold
     if (slow) slowTools.add(cacheKey) else slowTools.remove(cacheKey)
     val result = (timed.value as? EvoLoadResultDto.Ok)?.copy(refreshable = slow) ?: timed.value

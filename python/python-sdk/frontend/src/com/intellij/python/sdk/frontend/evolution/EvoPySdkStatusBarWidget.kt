@@ -182,9 +182,9 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
       }
       val popup = answers.popup ?: return@transformLatest
       if (popup.associated?.first == next.target.key) return@transformLatest
-      // Asked last: reading an interpreter asks it for a version, and a project with several system Pythons answers slowly
-      // (PY-91967). Until the answer comes, the popup loads the list when the user opens its row. The members of a
-      // workspace share the other answers, but each member has its own associated interpreters.
+      // Asked last, because the popup can open without it: until the answer comes, the popup loads the list when the user
+      // opens its row. The members of a workspace share the other answers, but each member has its own associated
+      // interpreters.
       val associated = evoRpcOrNull { requestEvoAssociatedInterpreters(projectId, next.target.key) } ?: return@transformLatest
       answers = answers.copy(popup = popup.copy(associated = next.target.key to associated))
       fetched = answers

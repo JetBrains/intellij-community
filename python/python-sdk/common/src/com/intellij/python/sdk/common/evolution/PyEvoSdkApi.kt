@@ -84,7 +84,7 @@ interface PyEvoSdkApi : RemoteApi<Unit> {
    * for [traceId] (the frontend's per-tree-build id, shared by all commands of one built popup tree).
    *
    * A `refreshable` tool's result is cached for 10 min; [forceRefresh] (from its reload icon) bypasses and refills
-   * that cache. Non-refreshable tools are never cached here (the frontend's short-lived popup-tree cache covers them).
+   * that cache. A tool that is not refreshable is not cached: each load scans it again, so a new environment shows at once.
    */
   suspend fun loadNode(projectId: ProjectId, pyProjectKey: String, nodeId: String, traceId: String, forceRefresh: Boolean): EvoLoadResultDto
 
