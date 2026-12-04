@@ -23,7 +23,10 @@ fn a_path_entry_is_absolute_under_the_anchor_and_a_pattern_stays() {
 
 /// The cases as (name, failure) pairs.
 fn cases(json: &str, guide: &str) -> Vec<(String, Option<String>)> {
-    cases_of(json, "noUnusedDeclaration", guide).into_iter().map(|case| (case.name, case.failure)).collect()
+    cases_of(json, "noUnusedDeclaration", guide)
+        .into_iter()
+        .map(|case| (case.name, case.failure))
+        .collect()
 }
 
 fn passed(name: &str) -> (String, Option<String>) {
@@ -46,7 +49,10 @@ fn each_listed_declaration_is_a_failed_case_named_without_its_line() {
         cases(json, "See the guide."),
         [
             passed("noUnusedDeclaration"),
-            failed("plugins/air/a.kt method AcpPathConverter.fromAgentPath", &format!("plugins/air/a.kt:27: {advice}")),
+            failed(
+                "plugins/air/a.kt method AcpPathConverter.fromAgentPath",
+                &format!("plugins/air/a.kt:27: {advice}")
+            ),
             failed(
                 "plugins/air/messages/AirBundle.properties key air.unused",
                 &format!("plugins/air/messages/AirBundle.properties:3: {advice}")
@@ -67,14 +73,20 @@ fn a_name_that_two_declarations_share_gets_the_line_of_the_later_one() {
 
 #[test]
 fn an_empty_complete_answer_passes() {
-    assert_eq!(cases(r#"{"total": 0, "complete": true, "hits": []}"#, ""), [passed("noUnusedDeclaration")]);
+    assert_eq!(
+        cases(r#"{"total": 0, "complete": true, "hits": []}"#, ""),
+        [passed("noUnusedDeclaration")]
+    );
 }
 
 #[test]
 fn an_answer_that_is_not_complete_or_not_available_fails_its_own_case_with_its_note() {
     assert_eq!(
         cases(r#"{"complete": false, "note": "cut by --limit", "hits": []}"#, ""),
-        [failed("noUnusedDeclaration", "the answer of accio unused is not complete: cut by --limit")]
+        [failed(
+            "noUnusedDeclaration",
+            "the answer of accio unused is not complete: cut by --limit"
+        )]
     );
     assert_eq!(
         cases(r#"{"available": false, "note": "no index"}"#, ""),

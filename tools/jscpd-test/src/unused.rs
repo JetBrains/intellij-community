@@ -77,7 +77,10 @@ pub(crate) fn run() -> Result<bool, Box<dyn Error>> {
     let case = env_var(CASE_ENV_VAR)?;
     let cases = match ask(&accio, &root, &scopes) {
         Ok(json) => cases_of(&json, &case, &guide),
-        Err(error) => vec![Case { name: case, failure: Some(error.to_string()) }],
+        Err(error) => vec![Case {
+            name: case,
+            failure: Some(error.to_string()),
+        }],
     };
     Ok(finish(&env_var(CLASS_ENV_VAR)?, &cases)?)
 }
@@ -165,7 +168,10 @@ pub(crate) fn cases_of(json: &str, case: &str, guide: &str) -> Vec<Case> {
         advice.push(' ');
         advice.push_str(guide);
     }
-    let mut cases = vec![Case { name: case.to_owned(), failure: None }];
+    let mut cases = vec![Case {
+        name: case.to_owned(),
+        failure: None,
+    }];
     let mut names = HashSet::new();
     for hit in &answer.hits {
         let mut name = format!("{} {} ", hit.file, hit.kind);
@@ -182,7 +188,10 @@ pub(crate) fn cases_of(json: &str, case: &str, guide: &str) -> Vec<Case> {
 }
 
 fn failed_case(name: &str, failure: String) -> Case {
-    Case { name: name.to_owned(), failure: Some(failure) }
+    Case {
+        name: name.to_owned(),
+        failure: Some(failure),
+    }
 }
 
 #[cfg(test)]
