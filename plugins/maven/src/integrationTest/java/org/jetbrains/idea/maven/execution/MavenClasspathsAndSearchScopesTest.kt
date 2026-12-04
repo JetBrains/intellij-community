@@ -1491,7 +1491,9 @@ $scope</scope>
       (searchScope as LibraryRuntimeClasspathScope).roots
     }
     val entries: MutableList<VirtualFile> = ArrayList(roots)
-    entries.removeAll(listOf(*ProjectRootManager.getInstance(maven.project).orderEntries().sdkOnly().classes().roots))
+    val sdkEntries = ProjectRootManager.getInstance(maven.project).orderEntries().sdkOnly()
+    entries.removeAll(sdkEntries.classes().roots.toSet())
+    entries.removeAll(sdkEntries.sources().roots.toSet())
 
     val actualPaths: MutableList<String> = ArrayList()
     for (each in entries) {

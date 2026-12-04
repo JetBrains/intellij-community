@@ -16,6 +16,7 @@
 package org.jetbrains.idea.maven.dom
 
 import com.intellij.maven.testFramework.fixtures.MavenVersionArguments
+import com.intellij.maven.testFramework.fixtures.assertEqualPaths
 import com.intellij.maven.testFramework.fixtures.createModulePom
 import com.intellij.maven.testFramework.fixtures.createPomXml
 import com.intellij.maven.testFramework.fixtures.createProjectPom
@@ -267,7 +268,7 @@ class MavenPropertyResolverTest(mavenVersion: String, modelVersion: String) {
                     <version>1</version>
                     """.trimIndent())
 
-    assertEquals(javaHome, resolve("\${java.home}", maven.projectPom))
+    assertEqualPaths(resolve("\${java.home}", maven.projectPom), javaHome)
     assertEquals(tempDir, resolve("\${env." + maven.envVar + "}", maven.projectPom))
   }
 

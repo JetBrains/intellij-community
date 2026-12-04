@@ -17,6 +17,7 @@ intellij.gradle.toolingExtension.tests.integration
 intellij.gradle.toolingProxy.tests
 intellij.groovy.compiler.tests
 intellij.html.tools.tests
+intellij.java.aetherDependencyResolver.tests
 intellij.java.compiler.tests
 intellij.javaee.gradle.tests
 intellij.javaee.web.gradle.tests
@@ -168,6 +169,7 @@ intellij.java.tests
 intellij.java.javadoc.tests
 intellij.java.typeMigration.tests
 intellij.java.ui.tests
+intellij.java.ui.tests.maven
 intellij.javaFX.community.tests
 intellij.javaFX.tests
 intellij.javaee.appServers.weblogic.jps.tests
@@ -201,9 +203,12 @@ intellij.lombok.tests
 intellij.markdown.jewel.tests
 intellij.markdown.tests
 intellij.maven.groovy.tests
+intellij.maven.integration.tests
+intellij.maven.integration.tests.docker
 intellij.maven.jps.tests
 intellij.maven.proofreading.tests
 intellij.maven.server.eventListener.tests
+intellij.maven.server.tests
 intellij.maven.testFramework.tests
 intellij.maven.tests
 intellij.mcpserver.terminal.frontend.tests
@@ -504,3 +509,8 @@ intellij.spring.debugger.tests.kotlin
 intellij.spring.kotlin.tests
 intellij.spring.mvc.kotlin.tests
 intellij.devkit.updateFromSources.tests
+intellij.aspectj.tests.maven
+intellij.ide.workspace.tests.maven
+intellij.javaee.appServers.jboss.tests.maven
+intellij.javaee.tests.maven
+intellij.packageChecker.tests.maven

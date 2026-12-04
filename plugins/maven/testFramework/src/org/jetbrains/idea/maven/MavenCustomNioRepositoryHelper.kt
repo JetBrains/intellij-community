@@ -19,6 +19,7 @@ import com.intellij.openapi.application.PluginPathManager
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
+import com.intellij.testFramework.common.BazelTestUtil
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -81,6 +82,9 @@ class MavenCustomNioRepositoryHelper(myTempDir: Path, vararg subFolders: String)
   companion object {
     val originalTestDataPath: Path
       get() {
+        if (BazelTestUtil.isUnderBazelTest) {
+          return BazelTestUtil.getFileFromBazelRuntime("@community//plugins/maven/src/test:data")
+        }
         val sourcesDir = System.getProperty("maven.sources.dir", PluginPathManager.getPluginHomePath("maven"))
         val originalTestDataPath = sourcesDir.toNioPathOrNull()
         return originalTestDataPath!!.resolve("src/test/data")

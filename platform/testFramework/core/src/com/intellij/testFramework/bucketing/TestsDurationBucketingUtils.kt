@@ -86,7 +86,8 @@ internal object TestsDurationBucketingUtils {
   private fun loadSeasonData(season: String, reportFailure: Boolean): Path? {
     val files = if (BazelRunfiles.isRunningFromBazel) {
       val label = BazelLabel.fromString("//:tests/classes-duration")
-      BazelRunfiles.getFileByLabelOrNull(label)?.absolute()?.resolve("seasons/$season.csv")?.let { listOf(it) } ?: emptyList()
+      val file = BazelRunfiles.getFileByLabelOrNull(label)?.absolute()?.resolve("seasons/$season.csv")
+      listOfNotNull(file?.takeIf { Files.isRegularFile(it) })
     }
     else {
       getDataDirectories().map { it.resolve("seasons/$season.csv") }.filter { Files.isRegularFile(it) }.distinct().toList()

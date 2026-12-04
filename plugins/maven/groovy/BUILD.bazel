@@ -17,11 +17,14 @@ jps_test(
         "//plugins/maven/maven3-server-impl:server-m3-impl",
         "//plugins/maven/maven36-server-impl:server-m36-impl",
         "//plugins/maven/maven40-server-impl:server-m40",
+        "//plugins/maven/src/test:data",
     ],
     jvm_flags = [
         "-Dintellij.build.bazel.targets.json.file=$(rlocationpath %s)" % BAZEL_TARGETS_JSON,
     ],
-    tags = ["community-aggregator"],
+    tags = [
+        "maven-integration-tests",
+    ],
     runtime_deps = [":groovy-tests_test_lib"],
 )
 ### skip generation section `test intellij.maven.groovy.tests`

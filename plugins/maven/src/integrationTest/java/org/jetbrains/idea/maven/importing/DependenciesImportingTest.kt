@@ -36,6 +36,7 @@ import com.intellij.maven.testFramework.fixtures.projectsTree
 import com.intellij.maven.testFramework.fixtures.removeFromLocalRepository
 import com.intellij.maven.testFramework.fixtures.repositoryPathCanonical
 import com.intellij.maven.testFramework.fixtures.setIgnoredFilesPathForNextImport
+import com.intellij.maven.testFramework.fixtures.testRootDisposable
 import com.intellij.maven.testFramework.fixtures.updateAllProjects
 import com.intellij.maven.testFramework.fixtures.updateAllProjectsFullSync
 import com.intellij.maven.testFramework.fixtures.updateModulePom
@@ -62,7 +63,7 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.io.createDirectories
 import kotlinx.coroutines.runBlocking
@@ -1198,6 +1199,7 @@ class DependenciesImportingTest(mavenVersion: String, modelVersion: String) {
 
     val envPath = Paths.get(envDir)
     val relativePath = "testDependencyWithEnvironmentENVProperty/foo.jar"
+    VfsRootAccess.allowRootAccess(maven.testRootDisposable, envPath.resolve(relativePath).parent.toString())
     createFileByRelativePath(envPath, relativePath)
 
     maven.createProjectPom("""<groupId>test</groupId>
@@ -2660,7 +2662,7 @@ class DependenciesImportingTest(mavenVersion: String, modelVersion: String) {
                                       }
                                       """.trimIndent())
 
-    val jarPath = PlatformTestUtil.getCommunityPath() + "/plugins/maven/src/test/data/local1/junit/junit/3.8.1/junit-3.8.1.jar"
+    val jarPath = MavenCustomNioRepositoryHelper.originalTestDataPath.resolve("local1/junit/junit/3.8.1/junit-3.8.1.jar").toString()
 
     maven.createModulePom("m2", """
       <groupId>test</groupId>

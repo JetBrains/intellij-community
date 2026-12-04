@@ -4,6 +4,7 @@ package com.intellij.maven.testFramework.fixtures
 import com.intellij.openapi.application.PluginPathManager
 import com.intellij.openapi.util.io.FileUtilRt
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
+import com.intellij.testFramework.common.BazelTestUtil
 import kotlinx.coroutines.delay
 import org.jetbrains.idea.maven.utils.MavenLog
 import java.io.IOException
@@ -125,6 +126,9 @@ class MavenCustomRepositoryHelper(tempDir: Path, vararg subFolders: String) {
   companion object {
     val originalTestDataPath: String
       get() {
+        if (BazelTestUtil.isUnderBazelTest) {
+          return FileUtilRt.toSystemIndependentName(BazelTestUtil.getFileFromBazelRuntime("@community//plugins/maven/src/test:data").toString())
+        }
         val sourcesDir = System.getProperty("maven.sources.dir", PluginPathManager.getPluginHomePath("maven"))
         return FileUtilRt.toSystemIndependentName("$sourcesDir/src/test/data")
       }

@@ -9,7 +9,7 @@ import junit.framework.TestCase
 import junit.framework.TestCase.assertEquals
 
 fun assertEqualPaths(actual: String, expected: String) {
-  assertEquals(FileUtil.toSystemIndependentName(expected), FileUtil.toSystemIndependentName(actual))
+  TestCase.assertTrue("Expected path <$expected> but was <$actual>", FileUtil.pathsEqual(expected, actual))
 }
 
 fun assertUnorderedPathsAreEqual(actual: Collection<String>, expected: Collection<String>) {
