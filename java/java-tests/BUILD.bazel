@@ -87,6 +87,7 @@ jvm_library(
         "//platform/testFramework/impl",
         "//platform/vcs-impl/lang",
         "//xml/relaxng",
+        "//platform/platform-impl/hint-popups:ide-hint-popups",
     ],
     deps = [
         # do not sort,
