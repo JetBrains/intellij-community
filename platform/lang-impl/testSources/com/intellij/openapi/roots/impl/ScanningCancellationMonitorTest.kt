@@ -268,7 +268,12 @@ class ScanningCancellationMonitorTest {
   ): ScanningCancellationMonitor =
     ScanningCancellationMonitor(monitorScope, tracker, { reports.complete(it); afterReport() }, graceMs)
 
+  /** The monitor cancels what it reported only after its reporter returns, so the report alone does not mean the cancel happened. */
   private fun assertCanceledByMonitor(indicator: SensitiveProgressWrapper) {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS)
+    while (!indicator.isCanceled && System.nanoTime() < deadline) {
+      Thread.sleep(10)
+    }
     assertTrue(indicator.isCanceled, "the monitor must cancel the indicator it reported")
   }
 
