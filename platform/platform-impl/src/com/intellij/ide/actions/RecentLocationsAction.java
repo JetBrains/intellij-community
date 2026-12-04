@@ -116,8 +116,8 @@ public final class RecentLocationsAction extends DumbAwareAction implements Ligh
                                @NotNull @NlsContexts.StatusText String emptyText,
                                @Nullable Function<? super Boolean, ? extends List<PlaceInfo>> supplier,
                                @Nullable Consumer<? super List<PlaceInfo>> remover) {
-    // A caller with its own supplier names the places of one project. The default history spans each project of the frame.
-    List<Project> projects = supplier != null ? List.of(project) : IdeFrameGuests.frameProjectsOf(project);
+    // A caller with its own supplier or remover owns the places of one project. The default history spans each project of the frame.
+    List<Project> projects = supplier != null || remover != null ? List.of(project) : IdeFrameGuests.frameProjectsOf(project);
     RecentLocationsDataModel model = new RecentLocationsDataModel(projects,
                                                                   supplier == null ? null : supplier::apply,
                                                                   remover == null ? null : infos -> {
