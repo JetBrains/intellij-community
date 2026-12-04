@@ -1,9 +1,10 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.frameworkSupport
 
+import com.intellij.gradle.testFramework.org.jetbrains.plugins.gradle.frameworkSupport.GradleBuildScriptBuilderTestCase
+import com.intellij.gradle.testFramework.util.getOldestSupportedGradleVersion
 import com.intellij.testFramework.junit5.SystemProperty
 import org.gradle.util.GradleVersion
-import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.getJunit4Version
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.getJunit5Version
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.getJunit6Version
 import org.junit.jupiter.api.Nested
@@ -208,16 +209,14 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |plugins {
           |    id("application")
           |}
-        """.trimMargin()
-      ) {
+        """.trimMargin()) {
         withApplicationPlugin()
       }
     }
 
     @Test
     fun `test main class configuration`() {
-      assertBuildScript(
-        GradleVersion.version("4.10") to ("""
+      assertBuildScript("""
           |plugins {
           |    id 'application'
           |}
@@ -225,7 +224,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |application {
           |    mainClass = 'MyMain'
           |}
-        """.trimMargin() to """
+        """.trimMargin(), """
           |plugins {
           |    id("application")
           |}
@@ -233,16 +232,14 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |application {
           |    mainClass = "MyMain"
           |}
-        """.trimMargin())
-      ) {
+        """.trimMargin()) {
         withApplicationPlugin("MyMain")
       }
     }
 
     @Test
     fun `test all properties configuration`() {
-      assertBuildScript(
-        GradleVersion.version("4.10") to ("""
+      assertBuildScript("""
           |plugins {
           |    id 'application'
           |}
@@ -253,7 +250,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |    executableDir = 'custom_bin_dir'
           |    applicationDefaultJvmArgs = ['-Dgreeting.language=en']
           |}
-        """.trimMargin() to """
+        """.trimMargin(), """
           |plugins {
           |    id("application")
           |}
@@ -264,25 +261,21 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |    executableDir = "custom_bin_dir"
           |    applicationDefaultJvmArgs = listOf("-Dgreeting.language=en")
           |}
-        """.trimMargin())
-      ) {
-        withApplicationPlugin(
-          mainClass = "org.gradle.sample.Main",
-          mainModule = "org.gradle.sample.app",
-          executableDir = "custom_bin_dir",
-          defaultJvmArgs = listOf("-Dgreeting.language=en"))
+        """.trimMargin()) {
+        withApplicationPlugin(mainClass = "org.gradle.sample.Main",
+                              mainModule = "org.gradle.sample.app",
+                              executableDir = "custom_bin_dir",
+                              defaultJvmArgs = listOf("-Dgreeting.language=en"))
       }
     }
   }
 
   @Test
   fun `test junit dependency generation`() {
-    val junit4 = getJunit4Version()
     val junit5 = getJunit5Version()
     val junit6 = getJunit6Version()
 
-    assertBuildScript(
-      GradleVersion.version("8.2") to ("""
+    assertBuildScript(GradleVersion.version("8.2") to ("""
         repositories {
             mavenCentral()
         }
@@ -312,7 +305,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
         }
       """.trimIndent()),
 
-      GradleVersion.version("9.0") to ("""
+                      GradleVersion.version("9.0") to ("""
         repositories {
             mavenCentral()
         }
@@ -342,7 +335,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
         }
       """.trimIndent()),
 
-      GradleVersion.version("5.0") to ("""
+                      getOldestSupportedGradleVersion() to ("""
         repositories {
             mavenCentral()
         }
@@ -368,56 +361,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
         tasks.test {
             useJUnitPlatform()
         }
-      """.trimIndent()),
-
-      GradleVersion.version("4.9") to ("""
-        repositories {
-            mavenCentral()
-        }
-        
-        dependencies {
-            testImplementation 'org.junit.jupiter:junit-jupiter-api:$junit5'
-            testImplementation 'org.junit.jupiter:junit-jupiter-params:$junit5'
-            testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:$junit5'
-        }
-        
-        test {
-            useJUnitPlatform()
-        }
-      """.trimIndent() to """
-        repositories {
-            mavenCentral()
-        }
-        
-        dependencies {
-            testImplementation("org.junit.jupiter:junit-jupiter-api:$junit5")
-            testImplementation("org.junit.jupiter:junit-jupiter-params:$junit5")
-            testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:$junit5")
-        }
-        
-        tasks.named<Test>("test") {
-            useJUnitPlatform()
-        }
-      """.trimIndent()),
-
-      GradleVersion.version("4.6") to ("""
-        repositories {
-            mavenCentral()
-        }
-        
-        dependencies {
-            testImplementation 'junit:junit:$junit4'
-        }
-      """.trimIndent() to """
-        repositories {
-            mavenCentral()
-        }
-        
-        dependencies {
-            testImplementation("junit:junit:$junit4")
-        }
-      """.trimIndent())
-    ) {
+      """.trimIndent())) {
       withJUnit()
     }
   }
@@ -465,38 +409,22 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
 
     @Test
     fun `test task registration without configuration`() {
-      assertBuildScript(
-        GradleVersion.version("4.9") to ("""
+      assertBuildScript("""
           |tasks.register 'myTask'
-        """.trimMargin() to """
+        """.trimMargin(), """
           |tasks.register("myTask")
-        """.trimMargin()),
-
-        GradleVersion.version("4.6") to ("""
-          |tasks.create 'myTask'
-        """.trimMargin() to """
-          |tasks.create("myTask")
-        """.trimMargin())
-      ) {
+        """.trimMargin()) {
         registerTask("myTask")
       }
     }
 
     @Test
     fun `test task registration with empty configuration block`() {
-      assertBuildScript(
-        GradleVersion.version("4.9") to ("""
+      assertBuildScript("""
           |tasks.register 'myTask', MyTask
-        """.trimMargin() to """
+        """.trimMargin(), """
           |tasks.register<MyTask>("myTask")
-        """.trimMargin()),
-
-        GradleVersion.version("4.6") to ("""
-          |tasks.create 'myTask', MyTask
-        """.trimMargin() to """
-          |tasks.create("myTask", MyTask::class.java)
-        """.trimMargin())
-      ) {
+        """.trimMargin()) {
         registerTask("myTask", "MyTask") {
           // no configuration
         }
@@ -505,27 +433,15 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
 
     @Test
     fun `test simple task registration`() {
-      assertBuildScript(
-        GradleVersion.version("4.9") to ("""
+      assertBuildScript("""
           |tasks.register('myTask', MyTask) {
           |    myConfiguration()
           |}
-        """.trimMargin() to """
+        """.trimMargin(), """
           |tasks.register<MyTask>("myTask") {
           |    myConfiguration()
           |}
-        """.trimMargin()),
-
-        GradleVersion.version("4.6") to ("""
-          |tasks.create('myTask', MyTask) {
-          |    myConfiguration()
-          |}
-        """.trimMargin() to """
-          |tasks.create("myTask", MyTask::class.java) {
-          |    myConfiguration()
-          |}
-        """.trimMargin())
-      ) {
+        """.trimMargin()) {
         registerTask("myTask", "MyTask") {
           call("myConfiguration")
         }
@@ -538,26 +454,15 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
 
     @Test
     fun `test predefined task configuration`() {
-      assertBuildScript(
-        GradleVersion.version("4.6") to ("""
+      assertBuildScript("""
         |test {
         |    myConfiguration()
         |}
-      """.trimMargin() to """
-        |tasks.named<Test>("test") {
-        |    myConfiguration()
-        |}
-      """.trimMargin()),
-        GradleVersion.version("5.0") to ("""
-        |test {
-        |    myConfiguration()
-        |}
-      """.trimMargin() to """
+      """.trimMargin(), """
         |tasks.test {
         |    myConfiguration()
         |}
-      """.trimMargin())
-      ) {
+      """.trimMargin()) {
         configureTask("test", "Test") {
           call("myConfiguration")
         }
@@ -596,17 +501,15 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
 
     @Test
     fun `test simple plugin extension`() {
-      assertBuildScript(
-        GradleVersion.version("4.10") to("""
+      assertBuildScript("""
           |extension {
           |    myConfiguration()
           |}
-        """.trimMargin() to """
+        """.trimMargin(), """
           |extension {
           |    myConfiguration()
           |}
-        """.trimMargin())
-      ) {
+        """.trimMargin()) {
         withExtension("extension") {
           call("myConfiguration")
         }
@@ -624,8 +527,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
 
     @Test
     fun `test line breaks between plugin extensions`() {
-      assertBuildScript(
-        GradleVersion.version("4.10") to("""
+      assertBuildScript("""
           |group = 'testing'
           |version = '1.0'
           |
@@ -636,7 +538,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |configuration2 {
           |    myConfiguration()
           |}
-        """.trimMargin() to """
+        """.trimMargin(), """
           |group = "testing"
           |version = "1.0"
           |
@@ -647,8 +549,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |configuration2 {
           |    myConfiguration()
           |}
-        """.trimMargin())
-      ) {
+        """.trimMargin()) {
         addGroup("testing")
         addVersion("1.0")
         withExtension("configuration1") {
@@ -662,17 +563,15 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
 
     @Test
     fun `test deduplication inside plugin extension`() {
-      assertBuildScript(
-        GradleVersion.version("4.10") to("""
+      assertBuildScript("""
           |extension {
           |    myConfiguration()
           |}
-        """.trimMargin() to """
+        """.trimMargin(), """
           |extension {
           |    myConfiguration()
           |}
-        """.trimMargin())
-      ) {
+        """.trimMargin()) {
         repeat(10) {
           withExtension("extension") {
             call("myConfiguration")
@@ -683,8 +582,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
 
     @Test
     fun `test java, kotlin, application and custom plugin extensions`() {
-      assertBuildScript(
-        GradleVersion.version("4.10") to ("""
+      assertBuildScript("""
           |java {
           |    myConfiguration()
           |}
@@ -700,7 +598,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |custom {
           |    myConfiguration()
           |}
-        """.trimMargin() to """
+        """.trimMargin(), """
           |java {
           |    myConfiguration()
           |}
@@ -716,8 +614,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |custom {
           |    myConfiguration()
           |}
-        """.trimMargin())
-      ) {
+        """.trimMargin()) {
         withJava {
           call("myConfiguration")
         }
@@ -739,25 +636,22 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
 
     @Test
     fun `test Kotlin JVM toolchain`() {
-      assertBuildScript(
-        GradleVersion.version("4.10") to ("""
+      assertBuildScript("""
           |kotlin {
           |    jvmToolchain(17)
           |}
-        """.trimMargin() to """
+        """.trimMargin(), """
           |kotlin {
           |    jvmToolchain(17)
           |}
-        """.trimMargin())
-      ) {
+        """.trimMargin()) {
         withKotlinJvmToolchain(17)
       }
     }
 
     @Test
     fun `test Java toolchain`() {
-      assertBuildScript(
-        GradleVersion.version("8.6") to ("""
+      assertBuildScript(GradleVersion.version("8.6") to ("""
           |java {
           |    toolchain {
           |        languageVersion = JavaLanguageVersion.of(17)
@@ -771,7 +665,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |}
         """.trimMargin()),
 
-        GradleVersion.version("6.7") to ("""
+                        GradleVersion.version("6.7") to ("""
           |java {
           |    toolchain {
           |        languageVersion = JavaLanguageVersion.of(17)
@@ -783,8 +677,7 @@ class GradleBuildScriptBuilderTest : GradleBuildScriptBuilderTestCase() {
           |        languageVersion.set(JavaLanguageVersion.of(17))
           |    }
           |}
-        """.trimMargin())
-      ) {
+        """.trimMargin())) {
         withJavaToolchain(17)
       }
     }

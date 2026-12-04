@@ -5,6 +5,8 @@ import com.intellij.execution.process.ProcessOutputType
 import com.intellij.gradle.testFramework.importing.GradleImportingTestCase.Companion.requireJdkHome
 import com.intellij.gradle.testFramework.jvm.JavaVersionRestriction
 import com.intellij.gradle.testFramework.util.createBuildFile
+import com.intellij.gradle.testFramework.util.getOldestSupportedGradleVersion
+import com.intellij.gradle.testFramework.util.getOldestSupportedGradleVersions
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskId
 import com.intellij.openapi.externalSystem.model.task.ExternalSystemTaskNotificationListener
@@ -27,16 +29,15 @@ import org.jetbrains.plugins.gradle.settings.DistributionType
 import org.jetbrains.plugins.gradle.settings.GradleExecutionSettings
 import org.jetbrains.plugins.gradle.util.GradleConstants
 import org.jetbrains.plugins.gradle.util.GradleUtil
-import org.junit.Test
 import java.util.concurrent.atomic.AtomicReference
 
 class GradleTaskManagerTest: UsefulTestCase() {
+
   private lateinit var myTestFixture: IdeaProjectTestFixture
   private lateinit var myProject: Project
   private lateinit var tm: GradleTaskManager
   private lateinit var taskId: ExternalSystemTaskId
   private lateinit var gradleExecSettings: GradleExecutionSettings
-
 
   override fun setUp() {
     super.setUp()
@@ -59,13 +60,15 @@ class GradleTaskManagerTest: UsefulTestCase() {
     )
   }
 
-  @Test
   fun `test task manager uses wrapper task when configured`() {
-    val output = runHelpTask(GradleVersion.version("4.8.1"))
-    assertTrue("Gradle 4.8.1 should be started", output.anyLineContains("Welcome to Gradle 4.8.1"))
+    val oldestGradleVersion = getOldestSupportedGradleVersion()
+    val output = runHelpTask(oldestGradleVersion)
+    assertTrue(
+      "Gradle ${oldestGradleVersion.version} should be started",
+      output.anyLineContains("Welcome to Gradle ${oldestGradleVersion.version}")
+    )
   }
 
-  @Test
   fun `test task manager calls Operation Helper Extension`() {
     val executedSettingsConfiguration = AtomicReference(false)
     val executedOperationConfiguration = AtomicReference(false)
@@ -78,38 +81,37 @@ class GradleTaskManagerTest: UsefulTestCase() {
       }
     }
     ExtensionTestUtil.maskExtensions(GradleExecutionHelperExtension.EP_NAME, listOf(extension), testRootDisposable, false)
-    runHelpTask(GradleVersion.version("4.8.1"))
+    runHelpTask()
     assertTrue("Gradle execution settings configurator should be executed", executedSettingsConfiguration.get())
     assertTrue("Gradle execution operation configurator should be executed", executedOperationConfiguration.get())
   }
 
-  @Test
   fun `test gradle-version-specific init scripts executed`() {
-
-    val oldMessage = "this should be executed for gradle 3.0"
+    val [previousVersion, oldestVersion] = getOldestSupportedGradleVersions(2)
+    val oldMessage = "this should be executed for gradle ${previousVersion.version}"
     val oldVer = PredefinedVersionSpecificInitScript("""println('$oldMessage')""") { v ->
-      v == GradleVersion.version("3.0")
+      v == previousVersion
     }
-    val intervalMessage = "this should be executed for gradle between 4 and 6"
+    val intervalMessage = "this should be executed for gradle after ${previousVersion.version} up to ${oldestVersion.version}"
     val intervalVer = PredefinedVersionSpecificInitScript("println('$intervalMessage')") { v ->
-      v > GradleVersion.version("4.0") && v <= GradleVersion.version("6.0")
+      v > previousVersion && v <= oldestVersion
     }
-    val newerVerMessage = "this should be executed for gradle 4.8 and newer"
-    val newerVer = LazyVersionSpecificInitScript({ "println('$newerVerMessage')" }) { v -> v >= GradleVersion.version("4.8") }
+    val newerVerMessage = "this should be executed for gradle ${oldestVersion.version} and newer"
+    val newerVer = LazyVersionSpecificInitScript({ "println('$newerVerMessage')" }) { v -> v >= oldestVersion }
     val never = LazyVersionSpecificInitScript({ throw IllegalStateException("Should never be invoked") }) { _ -> false }
 
     val initScripts = listOf(oldVer, intervalVer, newerVer, never)
     gradleExecSettings.putUserData(GradleTaskManager.VERSION_SPECIFIC_SCRIPTS_KEY, initScripts)
 
-    val output = runHelpTask(GradleVersion.version("4.9"))
+    val output = runHelpTask(oldestVersion)
 
     assertFalse(output.anyLineContains(oldMessage))
     assertTrue(output.anyLineContains(intervalMessage))
     assertTrue(output.anyLineContains(newerVerMessage))
   }
 
-  @Test
   fun `test task manager uses wrapper task when wrapper already exists`() {
+    val [wrapperVersion, executedVersion] = getOldestSupportedGradleVersions(2)
     runWriteAction {
       val baseDir = PlatformTestUtil.getOrCreateProjectBaseDir(myProject)
       val wrapperProps = baseDir
@@ -120,20 +122,21 @@ class GradleTaskManagerTest: UsefulTestCase() {
       VfsUtil.saveText(wrapperProps, """
         distributionBase=GRADLE_USER_HOME
         distributionPath=wrapper/dists
-        distributionUrl=${GradleUtil.getWrapperDistributionUri(GradleVersion.version("4.8"))}
+        distributionUrl=${GradleUtil.getWrapperDistributionUri(wrapperVersion)}
         zipStoreBase=GRADLE_USER_HOME
         zipStorePath=wrapper/dists
       """.trimIndent())
     }
 
-    val output = runHelpTask(GradleVersion.version("4.9"))
+    val output = runHelpTask(executedVersion)
 
-    assertTrue("Gradle 4.9 should execute 'help' task", output.anyLineContains("Welcome to Gradle 4.9"))
-    assertFalse("Gradle 4.8 should not execute 'help' task", output.anyLineContains("Welcome to Gradle 4.8"))
+    assertTrue("Gradle ${executedVersion.version} should execute 'help' task",
+               output.anyLineContains("Welcome to Gradle ${executedVersion.version}"))
+    assertFalse("Gradle ${wrapperVersion.version} should not execute 'help' task",
+                output.anyLineContains("Welcome to Gradle ${wrapperVersion.version}"))
   }
 
-
-  private fun runHelpTask(gradleVersion: GradleVersion): TaskExecutionOutput {
+  private fun runHelpTask(gradleVersion: GradleVersion = getOldestSupportedGradleVersion()): TaskExecutionOutput {
     createBuildFile(gradleVersion) {
       withPrefix {
         call("wrapper") {
