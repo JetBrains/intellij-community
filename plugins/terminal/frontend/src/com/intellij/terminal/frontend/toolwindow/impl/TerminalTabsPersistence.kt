@@ -120,8 +120,7 @@ internal fun TerminalToolWindowTabBuilder.applyPersistedTab(tab: TerminalSession
     .tabName(tab.name)
     .userDefinedName(tab.isUserDefinedName)
     .requestFocus(false)  // Otherwise it may trigger the tool window showing
-    // Pass null as a trigger time because we don't need to track latency in this case.
-    .startupFusInfo(TerminalStartupFusInfo(TerminalTabOpeningWay.TABS_RESTORE, triggerTime = null))
+    .startupFusInfo(TerminalStartupFusInfo(TerminalTabOpeningWay.TABS_RESTORE))
 }
 
 /**

@@ -2,13 +2,14 @@
 package org.jetbrains.plugins.terminal.fus
 
 import org.jetbrains.annotations.ApiStatus
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
+/**
+ * @param startTimeMillis the start of the startup latencies of the tab, in epoch milliseconds
+ */
 @ApiStatus.Internal
 data class TerminalStartupFusInfo @JvmOverloads constructor(
   val way: TerminalTabOpeningWay,
-  val triggerTime: TimeMark? = TimeSource.Monotonic.markNow(),
+  val startTimeMillis: Long = System.currentTimeMillis(),
 )
 
 @ApiStatus.Internal

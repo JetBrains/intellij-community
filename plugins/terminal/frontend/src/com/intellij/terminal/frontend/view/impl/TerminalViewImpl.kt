@@ -238,10 +238,7 @@ class TerminalViewImpl(
     // Usually, the cursor is painted or output received first in the output editor
     // because it is shown by default on a new session opening.
     // But in the case of session restoration in RemDev, there can be an alternate buffer.
-    startupTracker = if (startupFusInfo?.triggerTime != null) {
-      TerminalStartupTracker(startupFusInfo.triggerTime!!, startupFusInfo.way)
-    }
-    else null
+    startupTracker = startupFusInfo?.let { TerminalStartupTracker(it) }
 
     terminalInput = TerminalInput(
       sessionDeferred,
