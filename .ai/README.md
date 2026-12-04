@@ -30,9 +30,9 @@ AI_GUIDE_EDITION=ULTIMATE  ./bazel.cmd run //.ai:render-guides
 - `AGENTS.md`
 - `community/AGENTS.md` (generated in ultimate workspace)
 - `opencode.json` (from `.mcp.json`)
-- Skill stubs in `.agents/skills/*`, `.claude/skills/*`, `community/.claude/skills/*`
+- Skill stubs: copies of the community skills in `.agents/skills/*`, and copies of the community skills and the ultimate-only skills in `.claude/skills/*`
 - Tool-permission rules (ultimate only): the `permissions` arrays of `.claude/settings.json` and all of `.codex/rules/default.rules`, both from `tool-permissions.json`
-- `linguist-generated` lines for the outputs it writes whole, so a review folds them: a marked block at the end of `.gitattributes` and `community/.gitattributes`, and a `.gitattributes` in each skill stub tree (`.agents/skills`, `.claude/skills`, `community/.claude/skills`) with a line per stub directory. Git matches each path against every pattern above it, so the stub lines stay in their tree, where they cost nothing for the rest of the monorepo. `.claude/settings.json` gets no line: the renderer rewrites only its permission arrays, and its hand-written keys must stay visible in a review.
+- `linguist-generated` lines for the outputs it writes whole, so a review folds them: a marked block at the end of `.gitattributes` and `community/.gitattributes`, and a `.gitattributes` in each skill stub tree (`.agents/skills`, `.claude/skills`) with a line per stub directory. Git matches each path against every pattern above it, so the stub lines stay in their tree, where they cost nothing for the rest of the monorepo. `.claude/settings.json` gets no line: the renderer rewrites only its permission arrays, and its hand-written keys must stay visible in a review.
 
 ## High-level render pipeline
 
@@ -87,6 +87,7 @@ The renderer has two skill sources for all generated skill outputs:
 2. Ultimate-only source skills: manual (non-generated) `.agents/skills/*/SKILL.md`
 
 Codex, OpenCode and Junie read `.agents/skills/` directly, so the renderer writes no skill tree for them.
+`community/.claude/skills` is a symbolic link to `community/.agents/skills`, so Claude Code reads the community sources there.
 Junie reads the root `AGENTS.md` when `.junie/AGENTS.md` does not exist, so the renderer writes no Junie guide.
 
 Generated stubs are recognized by marker:
@@ -106,7 +107,7 @@ Skill descriptions are always loaded into Codex context, so canonical `SKILL.md`
 - All descriptions available in one edition are limited to 6 KiB (`6 * 1024` bytes) combined.
 - Front-load the skill's action and decisive trigger terms; keep detailed guidance in the skill body.
 
-An ultimate-only skill can name the community skills that it replaces in a single-line `replaces:` key, for example `replaces: youtrack-community` in the `youtrack` skill. The ULTIMATE edition then renders the replaced skill only into `community/.claude/skills`, leaves it out of `.agents/skills/INDEX.md`, and does not count its description. A name that is not a community skill fails the render.
+An ultimate-only skill can name the community skills that it replaces in a single-line `replaces:` key, for example `replaces: youtrack-community` in the `youtrack` skill. The ULTIMATE edition then renders no copy of the replaced skill, leaves it out of `.agents/skills/INDEX.md`, and does not count its description. A name that is not a community skill fails the render.
 
 A skill that a developer starts only by name costs no budget. Such a skill sets `disable-model-invocation: true` in its frontmatter for Claude Code, and `policy.allow_implicit_invocation: false` in `agents/openai.yaml` for Codex. The renderer refuses a skill that sets only the first one, because Codex then loads its description. The 160-byte limit and the index row stay.
 
@@ -125,8 +126,7 @@ PASS 1 (community source skills)
 --------------------------------
 community/.agents/skills/<name>/SKILL.md
    |--> .agents/skills/<name>/SKILL.md
-   |--> .claude/skills/<name>/SKILL.md
-   '--> community/.claude/skills/<name>/SKILL.md
+   '--> .claude/skills/<name>/SKILL.md
 
 PASS 2 (ultimate-only manual skills)
 ------------------------------------

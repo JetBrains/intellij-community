@@ -72,12 +72,11 @@ exports_files(
     visibility = ["//visibility:public"],
 )
 
-# The community skill sources and their Claude Code copies, which `//tests/agentGuidelines` of the ultimate root checks.
+# The community skill sources, which `//tests/agentGuidelines` of the ultimate root checks.
 source_tree_files(
     name = "skills_tree_files",
     roots = [
         ".agents/skills",
-        ".claude/skills",
     ],
 )
 
