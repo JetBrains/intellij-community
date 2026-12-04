@@ -713,6 +713,8 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
       "teamcity.build.branch" to System.getProperty(BuildOptions.TEAMCITY_BUILD_BRANCH),
       "teamcity.build.branch.is_default" to System.getProperty(BuildOptions.TEAMCITY_BUILD_BRANCH_IS_DEFAULT),
       "jna.nosys" to "true",
+      // without it, a test JVM that starts AWT on macOS becomes the active application and takes the focus
+      "apple.awt.UIElement" to (if (SystemInfoRt.isMac) "true" else null),
       "javax.xml.parsers.SAXParserFactory" to "com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl",
       "file.encoding" to "UTF-8",
       "io.netty.leakDetectionLevel" to "PARANOID",

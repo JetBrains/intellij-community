@@ -22,6 +22,10 @@ JAVA_TEST_FLAGS = [
 ] + select({
     "@platforms//os:windows": ["-XX:+ErrorFileToStderr"],
     "//conditions:default": ['-XX:ErrorFile="$${TEST_UNDECLARED_OUTPUTS_DIR}/hs_err_pid%p.log"'],
+}) + select({
+    # A test JVM that starts AWT on macOS becomes the active application and takes the focus, unless it is a UI element
+    "@platforms//os:macos": ["-Dapple.awt.UIElement=true"],
+    "//conditions:default": [],
 })
 
 # This list mirrors MULTI_ROUTING_FILE_SYSTEM_VMOPTIONS in IjentBuildScriptsConstants.kt.
