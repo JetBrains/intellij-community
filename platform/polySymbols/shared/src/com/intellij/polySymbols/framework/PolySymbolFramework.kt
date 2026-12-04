@@ -21,7 +21,7 @@ abstract class PolySymbolFramework {
   lateinit var id: String
     internal set
 
-  // required to accommodate com.intellij.javascript.web.WebFramework.UnregisteredWebFramework
+  // required to accommodate com.intellij.javascript.web.common.WebFramework.UnregisteredWebFramework
   protected fun setIdFromAnotherModule(id: String) {
     this.id = id
   }
