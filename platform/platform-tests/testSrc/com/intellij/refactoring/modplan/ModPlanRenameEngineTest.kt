@@ -2,9 +2,9 @@
 package com.intellij.refactoring.modplan
 
 import com.intellij.model.SymbolPointer
-import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.project.Project
 import com.intellij.patterns.ElementPattern
 import com.intellij.patterns.PlatformPatterns
@@ -15,24 +15,24 @@ import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.SmartPsiFileRange
 import com.intellij.psi.createSmartFileRange
 import com.intellij.psi.impl.light.LightElement
+import com.intellij.refactoring.listeners.RefactoringEventData
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProviderBase
-import com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
-import com.intellij.refactoring.listeners.RefactoringEventData
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProviderBase
+import com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
 import com.intellij.refactoring.rename.RenameInputValidator
 import com.intellij.refactoring.rename.RenameInputValidatorEx
 import com.intellij.refactoring.rename.naming.AutomaticRenamer
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
-import com.intellij.usageView.UsageInfo
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.ModPlanRenameTestSupport
 import com.intellij.testFramework.ModPlanTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.usageView.UsageInfo
 import com.intellij.util.ProcessingContext
 
 class ModPlanRenameEngineTest : BasePlatformTestCase() {
@@ -733,10 +733,10 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
   }
 
   /**
-   * A search reads the renamed elements, so an element that a renamer adds makes the final step search the target again. The added
-   * element is searched once, before the final step, for its collisions.
+   * As in the legacy rename, an element that a renamer adds does not make the final step search the target again. The added element is
+   * searched once, before the final step, for its collisions.
    */
-  fun testElementThatARenamerAddsMakesTheFinalStepSearchTheTargetAgain() {
+  fun testElementThatARenamerAddsLeavesTheSearchOfTheTarget() {
     val file = myFixture.configureByText("a.txt", "a")
     val related = myFixture.addFileToProject("b.txt", "b")
     val usage = myFixture.addFileToProject("usage.txt", "u")
@@ -745,7 +745,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
 
     val ready = plan(file, options = ModPlanRenameTestSupport.withEveryRenamer(ModPlanOptionValues.EMPTY)) as ModPlan.AcceptedPlan
 
-    assertEquals(listOf("search a.txt", "search b.txt", "search a.txt"), log.filter { it.startsWith("search") })
+    assertEquals(listOf("search a.txt", "search b.txt"), log.filter { it.startsWith("search") })
     assertEquals(listOf("edits a.txt to renamed.txt with 1", "edits b.txt to related.txt with 0"), log.filter { it.startsWith("edits") })
     assertEquals(listOf(usage.virtualFile), ready.usages.map { it.virtualFile })
   }

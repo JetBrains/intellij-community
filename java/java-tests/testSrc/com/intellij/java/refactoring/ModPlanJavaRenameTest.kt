@@ -57,6 +57,7 @@ import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
 import com.intellij.refactoring.rename.RenameProcessor
 import com.intellij.refactoring.rename.RenamePsiDirectoryProcessor
 import com.intellij.refactoring.rename.RenamePsiElementProcessorBase
+import com.intellij.refactoring.rename.naming.AutomaticOverloadsRenamerFactory
 import com.intellij.refactoring.rename.naming.AutomaticRenamer
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
 import com.intellij.refactoring.rename.naming.AutomaticVariableRenamerFactory
@@ -1032,6 +1033,44 @@ class ModPlanJavaRenameTest {
   }
 
   /**
+   * The user excludes the colliding import and the reference that comes through it. The import stays, so the form of the reference to the
+   * renamed class keeps the package, and the import on demand is unused. The form sees only the usages that the user kept.
+   */
+  @Test
+  fun testExcludedCollidingImportStaysAndTheRenamedClassIsQualified() {
+    myFixture.addFileToProject("pack1/MyList.java", "package pack1;\n\npublic class MyList {}")
+    val usage = myFixture.addFileToProject("pack2/Usage.java", """
+      package pack2;
+
+      import java.util.List;
+      import pack1.*;
+
+      class Usage {
+        List list;
+        MyList a;
+      }
+      """.trimIndent())
+
+    val plan = plan(findClass("pack1.MyList"), "List") as ModPlan.AcceptedPlan
+    val excludedPlaces = placesAt(plan, usage, textOf(usage).indexOf("java.util.List")) +
+                         placesAt(plan, usage, textOf(usage).indexOf("List list"))
+    val ready = inBackground { planWithout(excludedPlaces) } as ModPlan.AcceptedPlan
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
+
+    assertThat(excludedPlaces).hasSize(2)
+    assertEquals("""
+      package pack2;
+
+      import java.util.List;
+
+      class Usage {
+        List list;
+        pack1.List a;
+      }
+      """.trimIndent(), textOf(usage))
+  }
+
+  /**
    * The plan decides the form on the code before the write, with the colliding import ignored. The write decides it again in the copy,
    * where that import is deleted. Both forms are the same in the data of [RenameClassTest.testCollision].
    */
@@ -1136,6 +1175,56 @@ class ModPlanJavaRenameTest {
         }
       }
       """.trimIndent(), textOf(user))
+  }
+
+  /**
+   * The renamer of the overloads adds the other overload after the search of the target. The analysis sees it, so the static import gets
+   * the new name, as in the legacy rename.
+   */
+  @Test
+  fun testStaticImportOfTwoOverloadsThatTheRenamerRenamesIsRenamedAsTheLegacyRenameDoes() {
+    val aText = """
+      package p;
+
+      public class A {
+        public static void m(int i) {}
+        public static void m(String s) {}
+      }
+      """.trimIndent()
+    val userText = """
+      package q;
+
+      import static p.A.m;
+
+      class User {
+        void f() {
+          m(1);
+          m("s");
+        }
+      }
+      """.trimIndent()
+    val a = myFixture.addFileToProject("p/A.java", aText)
+    val user = myFixture.addFileToProject("q/User.java", userText)
+    fun intOverload(): PsiMethod = runReadActionBlocking {
+      methodsOf("p.A", "m").first { it.parameterList.parameters[0].type.canonicalText == "int" }
+    }
+    runInEdtAndWait {
+      val processor = RenameProcessor(project, intOverload(), "n", false, false)
+      processor.addRenamerFactory(AutomaticOverloadsRenamerFactory())
+      processor.run()
+    }
+    val legacy = textOf(user)
+    WriteCommandAction.runWriteCommandAction(project) {
+      val documents = com.intellij.psi.PsiDocumentManager.getInstance(project)
+      documents.getDocument(a)!!.setText(aText)
+      documents.getDocument(user)!!.setText(userText)
+      documents.commitAllDocuments()
+    }
+
+    rename(intOverload(), "n", ModPlanRenameTestSupport.withRenamersOf(AutomaticOverloadsRenamerFactory::class.java))
+
+    assertEquals(legacy, textOf(user))
+    assertFalse(legacy.contains("p.A.m;"), legacy)
   }
 
   /**

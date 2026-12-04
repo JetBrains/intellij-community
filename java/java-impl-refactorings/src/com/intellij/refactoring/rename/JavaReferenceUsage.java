@@ -32,8 +32,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A reference to a renamed Java element that the write leaves in another form than the new name. The search decides the form, as the
- * collision classes decide their edits, see {@link ModPlanJavaRenameProvider#usagesOf}.
+ * A reference to a renamed Java element that the write leaves in another form than the new name. The analysis decides the form, as the
+ * collision classes decide their edits, see {@link ModPlanJavaRenameProvider#analyze}.
  */
 abstract class JavaReferenceUsage extends MoveRenameUsageInfo implements ModPlanWritableUsageInfo {
   JavaReferenceUsage(@NotNull PsiReference reference, @NotNull PsiElement referencedElement) {

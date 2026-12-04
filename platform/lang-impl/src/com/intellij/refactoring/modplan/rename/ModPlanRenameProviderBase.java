@@ -205,9 +205,8 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
     List<SubjectUsage> result = new ArrayList<>();
     for (UsageInfo usage : usagesOf(element, newName, request, renamed)) {
       PsiElement usageElement = usage.getElement();
-      boolean isShown = usageElement != null && !(usage instanceof UnresolvableCollisionUsageInfo) &&
-                        (usage instanceof NonCodeUsageInfo || usage instanceof ModPlanWritableUsageInfo || !renamed.containsKey(usageElement));
-      result.add(new FoundUsage(usage, isShown ? SmartPointersKt.createSmartFileRange(usageElement, usage.getRangeInElement()) : null));
+      boolean hasPlace = usageElement != null && !(usage instanceof UnresolvableCollisionUsageInfo);
+      result.add(new FoundUsage(usage, hasPlace ? SmartPointersKt.createSmartFileRange(usageElement, usage.getRangeInElement()) : null));
     }
     return result;
   }
@@ -345,6 +344,12 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
 
   /** A usage of {@code usagesOf} with its place, see {@link #findUsages}. */
   private record FoundUsage(@NotNull UsageInfo usage, @Nullable SmartPsiFileRange place) implements SubjectUsage {
+    /** A usage whose element the run renames is not shown, unless it is a text occurrence or has an edit of its own. */
+    @Override
+    public boolean isShownWith(@NotNull Map<PsiElement, String> renamed) {
+      return usage instanceof NonCodeUsageInfo || usage instanceof ModPlanWritableUsageInfo || !renamed.containsKey(usage.getElement());
+    }
+
     @Override
     public @Nullable CollisionKind collisionKind() {
       if (usage instanceof UnresolvableCollisionUsageInfo) return CollisionKind.UNRESOLVABLE;

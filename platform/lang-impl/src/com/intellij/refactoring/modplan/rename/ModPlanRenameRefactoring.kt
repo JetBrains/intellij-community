@@ -33,6 +33,7 @@ import com.intellij.refactoring.modplan.ModPlanRefactoring
 import com.intellij.refactoring.modplan.ModPlanRenameableElement
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage.CollisionKind
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.rename.PsiElementRenameHandler
@@ -216,18 +217,24 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     fun keyOf(place: SmartPsiFileRange): Triple<VirtualFile?, Int, Int>? =
       place.range?.let { range -> Triple(place.virtualFile, range.startOffset, range.endOffset) }
 
+    val foundUsages = owners.map { [subject, owner] -> searches.findOrReuseUsages(subject, owner, elementsForRename, request) }
+    val renamed = elementsForRename.elements()
+                  ?: return ELEMENT_GONE_PLAN
+    // The place that the preview shows. The final set of the renamed elements decides whether the preview shows the usage.
+    fun shownPlaceOf(usage: SubjectUsage): SmartPsiFileRange? = usage.place()?.takeIf { usage.isShownWith(renamed) }
+
     // A place that an earlier subject found is its own; the usages of one subject may share a place, such as a collision and a reference.
     val placesOfEarlierSubjects = HashSet<Triple<VirtualFile?, Int, Int>>()
     val skipNonProjectUsages = request.optionValues().get(ModPlanRenameOptions.SKIP_NON_PROJECT_USAGES)
     val projectFileIndex = ProjectFileIndex.getInstance(request.project())
-    val keptUsages = owners.map { [subject, owner] ->
-      val usagesOfSubject = searches.usagesOf(subject, owner, elementsForRename, request).filter { usage ->
-        usage.collisionKind() == CollisionKind.RESOLVABLE || usage.place()?.let { keyOf(it) } !in placesOfEarlierSubjects
+    val keptUsages = foundUsages.map { foundUsagesOfSubject ->
+      val usagesOfSubject = foundUsagesOfSubject.filter { usage ->
+        usage.collisionKind() == CollisionKind.RESOLVABLE || shownPlaceOf(usage)?.let { keyOf(it) } !in placesOfEarlierSubjects
       }
       usagesOfSubject.filterNot { it.collisionKind() == CollisionKind.RESOLVABLE }
-        .mapNotNullTo(placesOfEarlierSubjects) { usage -> usage.place()?.let { keyOf(it) } }
+        .mapNotNullTo(placesOfEarlierSubjects) { usage -> shownPlaceOf(usage)?.let { keyOf(it) } }
       usagesOfSubject.filter { usage ->
-        val place = usage.place()
+        val place = shownPlaceOf(usage)
         val file = place?.virtualFile
         when {
           place == null -> true
@@ -237,8 +244,6 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
         }
       }
     }
-    val renamed = elementsForRename.elements()
-                  ?: return ELEMENT_GONE_PLAN
     val edits = ArrayList<ModPlanEdit>()
     var usageConflicts = ModPlanConflicts.EMPTY
     owners.forEachIndexed { index, [subject, owner] ->
@@ -264,7 +269,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     return try {
       val commandName = RefactoringBundle.message("renaming.0.1.to.2", UsageViewUtil.getType(targetElement),
                                                   DescriptiveNameUtil.getDescriptiveName(targetElement), renamed.getValue(targetElement))
-      val usagePlaces = keptUsages.flatten().mapNotNull { it.place() }.distinctBy { keyOf(it) ?: it }
+      val usagePlaces = keptUsages.flatten().mapNotNull { shownPlaceOf(it) }.distinctBy { keyOf(it) ?: it }
       ModPlan.createPlan(edits, conflicts, commandName, REFACTORING_ID, targetElement, false, usagePlaces,
                          writeEventsForListeners(renamed, usagePlaces))
     }

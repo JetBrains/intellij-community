@@ -39,7 +39,6 @@ import com.intellij.refactoring.ModPlanOptimizeImportsListener;
 import com.intellij.refactoring.modplan.ModPlanAnalysisResult;
 import com.intellij.refactoring.modplan.ModPlanConflicts;
 import com.intellij.refactoring.modplan.ModPlanEdit;
-import com.intellij.refactoring.modplan.ModPlanRequest;
 import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider;
 import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil;
 import com.intellij.refactoring.modplan.rename.ModPlanWritableUsageInfo;
@@ -83,24 +82,24 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
   }
 
   /**
-   * @return the usages of {@code element}, as {@code RenameUtil.findUsages} finds them with the processor, see
-   * {@link ModPlanRenameUtil#ownUsages}
+   * @param usages the usages that the user kept
+   * @param renamed every element that the run renames, also the ones that a renamer added after the search
+   * @return {@code usages} in which a reference that the write leaves in another form than the new name is a {@link JavaReferenceUsage},
+   * see {@link #referenceUsageOf}. The references of an import go last.
    */
-  @Override
-  protected @NotNull List<UsageInfo> usagesOf(@NotNull PsiElement element,
-                                            @NotNull String newName,
-                                            @NotNull ModPlanRequest request,
-                                            @NotNull Map<PsiElement, String> renamed) {
-    List<UsageInfo> ownUsages = super.usagesOf(element, newName, request, renamed);
+  private static @NotNull List<UsageInfo> replaceReferencesWithJavaReferenceUsages(@NotNull PsiElement element,
+                                                                                   @NotNull String newName,
+                                                                                   @NotNull List<UsageInfo> usages,
+                                                                                   @NotNull Map<PsiElement, String> renamed) {
     Set<UsageInfo> references = Collections.newSetFromMap(new IdentityHashMap<>());
-    references.addAll(filterReferences(ownUsages, renamed));
+    references.addAll(filterReferences(usages, renamed));
     List<PsiImportStatementBase> deletedImports = new ArrayList<>();
-    for (UsageInfo usage : ownUsages) {
+    for (UsageInfo usage : usages) {
       if (usage instanceof CollidingClassImportUsageInfo info) deletedImports.add(info.getImportStatement());
     }
     List<UsageInfo> result = new ArrayList<>();
     List<UsageInfo> importReferences = new ArrayList<>();
-    for (UsageInfo usage : ownUsages) {
+    for (UsageInfo usage : usages) {
       if (!references.contains(usage)) {
         result.add(usage);
         continue;
@@ -156,6 +155,10 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
    * reference sees the copy without them. A reference that the edit of a collision with a static import writes gets no other edit. The imports that the optimization of the
    * imports decides go last. Refuses the plan if a collision has no edit of its own.
    *
+   * <p>First each reference that needs more than the new name becomes a {@link JavaReferenceUsage}, see
+   * {@link #replaceReferencesWithJavaReferenceUsages}. This reads every renamed element, so the search does not do it: a renamer can add an
+   * element after the search.
+   *
    * <p>A collision usage that does not implement {@link ModPlanWritableUsageInfo} has no edit. The engine would write it as a plain
    * reference, but the legacy rename calls its {@code resolveCollision} after the write. So the plan is refused. Each collision usage of
    * this module has an edit, so only a collision that a processor of another plugin adds is refused.
@@ -175,11 +178,12 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
                                                    @NotNull String newName,
                                                    @NotNull List<UsageInfo> usages,
                                                    @NotNull Map<PsiElement, String> renamed) {
-    if (ContainerUtil.exists(filterReferences(usages, renamed), usage -> usage instanceof ResolvableCollisionUsageInfo)) {
+    List<UsageInfo> usagesWithJavaReferences = replaceReferencesWithJavaReferenceUsages(element, newName, usages, renamed);
+    if (ContainerUtil.exists(filterReferences(usagesWithJavaReferences, renamed), usage -> usage instanceof ResolvableCollisionUsageInfo)) {
       return new ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED);
     }
     Set<PsiElement> writtenByCollisions = new HashSet<>();
-    for (UsageInfo usage : usages) {
+    for (UsageInfo usage : usagesWithJavaReferences) {
       if (usage instanceof MemberHidesStaticImportUsageInfo info && renamed.containsKey(info.getReferencedElement())) {
         writtenByCollisions.add(usage.getElement());
       }
@@ -193,12 +197,13 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
     // 3. A reference of another language through an import alias, see ModPlanRenameAliasFilter. Groovy gives:
     //      import p.Widget as W
     //      print new W()      // rename Widget to Gadget: W stays
-    List<UsageInfo> keptUsages = ContainerUtil.filter(usages, usage -> usage instanceof ModPlanWritableUsageInfo ||
-                                                                       usage instanceof NonCodeUsageInfo ||
-                                                                       !writtenByCollisions.contains(usage.getElement()) &&
-                                                                       !(usage.getElement() instanceof PsiMethodReferenceExpression reference &&
-                                                                         reference.isConstructor()) &&
-                                                                       !(element instanceof PsiClass aClass && isAliasReference(usage, aClass)));
+    List<UsageInfo> keptUsages =
+      ContainerUtil.filter(usagesWithJavaReferences, usage -> usage instanceof ModPlanWritableUsageInfo ||
+                                                         usage instanceof NonCodeUsageInfo ||
+                                                         !writtenByCollisions.contains(usage.getElement()) &&
+                                                         !(usage.getElement() instanceof PsiMethodReferenceExpression reference &&
+                                                           reference.isConstructor()) &&
+                                                         !(element instanceof PsiClass aClass && isAliasReference(usage, aClass)));
     List<ModPlanEdit> edits = new ArrayList<>();
     for (UsageInfo usage : keptUsages) {
       if (usage instanceof CollidingClassImportUsageInfo info) edits.addAll(info.asModPlanEdits(newName, renamed));

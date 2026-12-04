@@ -52,22 +52,24 @@ internal class ModPlanRenameSearches {
   /**
    * @param elements everything that the run renames now
    * @return what [owner] finds for [subject], see [ModPlanRenameProvider.findUsages]: the usages of the earlier search of [subject] if
-   * PSI did not change since it
+   * PSI did not change since it. The earlier search keeps the [elements] that it saw. As in the legacy rename, an element that a renamer
+   * adds later does not start a new search. [com.intellij.refactoring.rename.RenameProcessor.findUsages] searches the target and makes the
+   * renamers, as [addRelatedRenames] does. Then [com.intellij.refactoring.rename.RenameProcessor.preprocessUsages] searches only the
+   * elements of the renamers.
    */
   @RequiresReadLock
   @Synchronized
-  fun usagesOf(subject: SymbolPointer, owner: ModPlanRenameProvider, elements: ElementsForRename, request: ModPlanRequest): List<SubjectUsage> {
+  fun findOrReuseUsages(
+    subject: SymbolPointer,
+    owner: ModPlanRenameProvider,
+    elements: ElementsForRename,
+    request: ModPlanRequest,
+  ): List<SubjectUsage> {
     val modificationCount = PsiModificationTracker.getInstance(request.project()).modificationCount
     searches[subject]?.takeIf { it.modificationCount == modificationCount }?.let { return it.usages }
     val usages = owner.findUsages(subject, elements, request)
     searches[subject] = Search(usages, modificationCount)
     return usages
-  }
-
-  /** Forgets the search of every subject that is not in [subjects], so a later step searches it again. */
-  @Synchronized
-  fun keepOnly(subjects: Collection<SymbolPointer>) {
-    searches.keys.retainAll { searched -> subjects.any { it === searched } }
   }
 }
 
@@ -191,8 +193,8 @@ internal fun addRelatedRenames(
  * and the final step refuses the run as not supported. Only a chosen element is prepared: in the legacy rename an element that
  * the rename of another one adds renames nothing more.
  *
- * If a chosen element stays with a search, [searches] keeps only the searches of the chosen elements. Then the final step searches the
- * other subjects again: a search reads the renamed elements, as the Java search of a static import of overloads.
+ * As in the legacy rename, the final step does not search the other subjects again. A decision that reads all renamed elements, such as
+ * the Java form of a static import of overloads, is in [ModPlanRenameProvider.analyze].
  */
 private fun searchAndPrepareChosenRenames(
   chainBuilder: ModPlanChainBuilder,
@@ -202,18 +204,13 @@ private fun searchAndPrepareChosenRenames(
 ): ModPlanChain<RenamedSubjects> {
   val request = chainBuilder.request
   val withChosen = renamedSubjects.withElements(renamedSubjects.elements.plus(chosenRenames))
-  val searchedSubjects = ArrayList<SymbolPointer>()
   var keptRenames = chosenRenames
   for (subject in chosenRenames.subjects()) {
     val owner = withChosen.ownerOf(subject) ?: continue
-    if (searches.usagesOf(subject, owner, withChosen.elements, request).any { it.collisionKind() == CollisionKind.UNRESOLVABLE }) {
+    if (searches.findOrReuseUsages(subject, owner, withChosen.elements, request).any { it.collisionKind() == CollisionKind.UNRESOLVABLE }) {
       keptRenames = keptRenames.without(subject)
     }
-    else {
-      searchedSubjects.add(subject)
-    }
   }
-  if (searchedSubjects.isNotEmpty()) searches.keepOnly(searchedSubjects)
   return keptRenames.subjects().fold(chainBuilder.passValue(withChosen.withElements(renamedSubjects.elements.plus(keptRenames)))) { chain, subject ->
     chain.andThen { afterPrevious, current -> prepareSubject(afterPrevious, subject, current) }
   }
@@ -273,7 +270,9 @@ private fun renamersOf(
     element != null && factories.any { it.isApplicable(element) }
   }.mapNotNull { subject -> renamedSubjects.ownerOf(subject)?.let { owner -> subject to owner } }
   // Every subject is searched before the first renamer is made.
-  val usagesOfSubjects = subjectsOfRenamers.map { [subject, owner] -> searches.usagesOf(subject, owner, elementsForRename, request) }
+  val usagesOfSubjects = subjectsOfRenamers.map { [subject, owner] ->
+    searches.findOrReuseUsages(subject, owner, elementsForRename, request)
+  }
   return subjectsOfRenamers.flatMapIndexed { index, [subject, owner] ->
     factories.flatMap { factory ->
       owner.renamers(subject, elementsForRename, listOf(factory), usagesOfSubjects[index]).map { renamer ->

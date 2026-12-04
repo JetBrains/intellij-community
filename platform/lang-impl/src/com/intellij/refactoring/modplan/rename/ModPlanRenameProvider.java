@@ -188,8 +188,18 @@ public interface ModPlanRenameProvider {
    * one place, the engine gives the place only to the first subject, unless the usage is a {@link CollisionKind#RESOLVABLE} collision.
    */
   interface SubjectUsage {
-    /** @return the place that a preview shows and the user may exclude; null if the usage is not shown */
+    /** @return the place that a preview shows and the user may exclude; null if the usage is not shown, see also {@link #isShownWith} */
     @Nullable SmartPsiFileRange place();
+
+    /**
+     * @param renamed every element that the run renames, with its new name
+     * @return whether a preview shows the {@link #place} of the usage in the run that renames {@code renamed}; by default, true. The engine
+     * asks it in the final step, so the answer sees an element that a renamer added after the search.
+     */
+    @RequiresReadLock
+    default boolean isShownWith(@NotNull Map<PsiElement, String> renamed) {
+      return true;
+    }
 
     /** @return the kind of the collision that the usage is; null if it is not a collision */
     default @Nullable CollisionKind collisionKind() {
@@ -222,9 +232,10 @@ public interface ModPlanRenameProvider {
   /**
    * The search of the usages of {@code subject}, a subject that this provider owns. The engine runs it for a subject that a
    * renamer factory is applicable to before the questions of the related renames, see {@link #renamers}. It runs it for another subject
-   * after every question. If a renamer adds an element, the engine searches the subject again with the new
-   * {@code elementsForRename}. No PSI writes, no UI, no modal progress, no question. The engine keeps the usages between read actions. If
-   * PSI changed since a search, the engine searches again, also for an exclusion.
+   * after every question. As in the legacy rename, the engine searches a subject once: if a renamer adds an element later, the search
+   * does not see it. So a decision that reads every renamed element goes to {@link #analyze}, which gets them all. No PSI writes, no UI,
+   * no modal progress, no question. The engine keeps the usages between read actions. If PSI changed since a search, the engine searches
+   * again, also for an exclusion.
    * <p>
    * Rule: a question that comes after a search must not change an option that the search reads. No code checks it.
    *

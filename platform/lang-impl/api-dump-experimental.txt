@@ -1073,6 +1073,7 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - without(com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename
 *:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage
 - collisionKind():com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage$CollisionKind
+- isShownWith(java.util.Map):Z
 - a:place():com.intellij.psi.SmartPsiFileRange
 *e:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage$CollisionKind
 - java.lang.Enum
