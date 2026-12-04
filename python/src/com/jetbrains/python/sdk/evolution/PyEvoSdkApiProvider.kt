@@ -29,6 +29,8 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.toNioPathOrNull
@@ -88,6 +90,7 @@ import com.intellij.python.sdk.common.evolution.EvoNodeIds
 import com.intellij.python.sdk.common.evolution.EvoNodeKind
 import com.intellij.python.sdk.common.evolution.EvoNodeStats
 import com.intellij.python.sdk.common.evolution.EvoPyProjectDto
+import com.intellij.python.sdk.common.evolution.EvoPyStructureDto
 import com.intellij.python.sdk.common.evolution.EvoRecreateRequestDto
 import com.intellij.python.sdk.common.evolution.EvoSelectResultDto
 import com.intellij.python.sdk.common.evolution.PyEvoRegistry
@@ -153,6 +156,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -482,8 +486,8 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
 
   /**
    * Cached env-list result for tools measured as slow (see [slowLoadThreshold]), keyed by `projectId|pyProjectKey|nodeId`
-   * and kept for 10 min. Fast tools are not cached here — the frontend's short-lived popup-tree cache covers them. A
-   * forced reload (the tool's reload icon) refills this entry.
+   * and kept for 10 min. A fast tool is not cached: each open of its submenu scans it again, so a new environment shows
+   * at once. A forced reload (the tool's reload icon) refills this entry.
    */
   private val envListCache: Cache<String, EvoLoadResultDto> =
     Caffeine.newBuilder().maximumSize(100).expireAfter(object : Expiry<String, EvoLoadResultDto> {
@@ -506,8 +510,24 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
   private val slowCacheDuration: kotlin.time.Duration
     get() = PyEvoRegistry.slowToolCacheSeconds.seconds
 
-  override suspend fun pyProjects(projectId: ProjectId): Flow<List<EvoPyProjectDto>> =
-    projectId.findProjectOrNull()?.let { EvoPyProjectModel.getInstance(it) }?.snapshotFlow()?.map { readAction { it.toDtos() } } ?: flowOf(emptyList())
+  override suspend fun pyProjects(projectId: ProjectId): Flow<EvoPyStructureDto> {
+    val project = projectId.findProjectOrNull() ?: return flowOf(EvoPyStructureDto(emptyList()))
+    return EvoPyProjectModel.getInstance(project).snapshotFlow().withIndex().map { (generation, snapshot) ->
+      readAction {
+        EvoPyStructureDto(snapshot.toDtos(), otherModuleRoots = snapshot.otherModuleRoots(project), generation = generation.toLong())
+      }
+    }
+  }
+
+  /**
+   * The content roots of the modules of [project] that hold no `PyProject` of this generation.
+   *
+   * Under a read action, because the modules and their content roots are project-model state.
+   */
+  private fun EvoPyProjectModel.Snapshot.otherModuleRoots(project: Project): List<String> =
+    ModuleManager.getInstance(project).modules
+      .filter { !it.isDisposed && forModule(it) == null }
+      .flatMap { module -> ModuleRootManager.getInstance(module).contentRoots.map { root -> root.path } }
 
   /**
    * The wire view of one generation, in project-model order.

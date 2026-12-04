@@ -13,6 +13,11 @@ import com.intellij.openapi.wm.StatusBarWidgetFactory
 import com.intellij.openapi.wm.impl.status.EditorBasedStatusBarPopup
 import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.project.projectId
+import com.intellij.python.sdk.common.evolution.requestEvoAssociatedInterpreters
+import com.intellij.python.sdk.common.evolution.EvoPyStructureDto
+import com.intellij.python.sdk.common.evolution.EvoNodeDto
+import com.intellij.python.sdk.common.evolution.EvoLeafDto
+import com.intellij.platform.project.ProjectId
 import com.intellij.python.sdk.common.evolution.EvoPyProjectDto
 import com.intellij.python.sdk.common.evolution.PyEvoWidgetCollector
 import com.intellij.python.sdk.common.evolution.PyInterpreterDto
@@ -42,6 +47,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
@@ -89,19 +96,32 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     val structure: Structure,
     val target: EvoPyProjectDto,
     val data: Data?,
+    /** The data of the popup, or `null` until the backend answers for [data]. */
+    val popup: PopupData?,
     val configuring: Boolean,
   )
 
   private data class ConfigurationLock(val configuring: Boolean, val revision: Int)
 
-  /** What an answer of the current interpreter holds for: a data key, until the next end of a configuration. */
-  private data class FetchKey(val dataKey: String, val revision: Int)
+  /**
+   * What the answers of the backend hold for: a data key, until the next end of a configuration or the next generation
+   * of the structure.
+   */
+  private data class FetchKey(val dataKey: String, val revision: Int, val generation: Long)
+
+  /** The answers of the backend for one [key]. [popupOpens] is the value of [opens] that [popup] was asked at. */
+  private data class Fetched(val key: FetchKey, val data: Data, val popup: PopupData?, val popupOpens: Int)
+
+  private data class Found(val shown: Shown, val revision: Int, val opens: Int)
 
   private data class Request(val project: Project, val file: VirtualFile?)
 
   private val request = MutableStateFlow<Request?>(null)
 
   private val shown = MutableStateFlow<Shown?>(null)
+
+  /** The number of popup opens that ended. Each end asks the popup data again, so a tool installed since shows next time. */
+  private val opens = MutableStateFlow(0)
 
   /** The popup open that runs now: it fetches the popup data, then holds the popup until it closes. */
   @Volatile
@@ -121,28 +141,61 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   /**
    * What the widget shows for [project], as the open file changes.
    *
-   * The current interpreter is asked again only for another data key or the end of a configuration (PY-92507). The
-   * members of a workspace share a data key, so a switch between them asks nothing (PY-90174).
+   * The widget asks the backend in the background, so a click finds the popup data ready. It asks first the current
+   * interpreter, then the popup data, then the associated interpreters. It asks again for another data key, after the end
+   * of a configuration (PY-92507), and for each generation of the structure. The members of a workspace share a data
+   * key, so a switch between them asks nothing (PY-90174). While the widget asks again for the same data key, it shows
+   * the previous answer.
    */
   private fun shownFlow(project: Project): Flow<Shown?> {
     if (project.isDisposed) return flowOf(null)
     val projectId = project.projectId()
     val files = request.filterNotNull().filter { it.project === project }.map { it.file }
-    var fetched: Pair<FetchKey, Data>? = null
-    return combine(flow { emitAll(requestEvoPyProjects(projectId)) }, lockFlow(project), files) { dtos, lock, file ->
-      val structure = Structure(dtos)
-      forFile(structure, file)?.let { Shown(project, structure, it, null, lock.configuring) to lock.revision }
-    }.transformLatest { found ->
-      val (next, revision) = found ?: return@transformLatest emit(null)
-      val key = FetchKey(next.structure.dataKeyOf(next.target), revision)
-      val known = fetched?.takeIf { it.first == key }?.second
-      if (known != null) return@transformLatest emit(next.copy(data = known))
-      emit(next)
-      val answer = evoRpcOrNull { requestEvoCurrentInterpreter(projectId, next.structure.askedProjectOf(next.target)) }
-      val data = Data(current = answer?.takeIf { it.problem == null }, unavailable = answer?.takeIf { it.problem != null })
-      fetched = key to data
-      emit(next.copy(data = data))
+    var fetched: Fetched? = null
+    val structures = flow { emitAll(requestEvoPyProjects(projectId)) }.map { Structure(it) }
+    return combine(structures, lockFlow(project), files, opens) { structure, lock, file, opens ->
+      structure.forFile(file)?.let { Found(Shown(project, structure, it, null, null, lock.configuring), lock.revision, opens) }
+    }.distinctUntilChanged().transformLatest { found ->
+      found ?: return@transformLatest emit(null)
+      val next = found.shown
+      val askedProject = next.structure.askedProjectOf(next.target)
+      val key = FetchKey(next.structure.dataKeyOf(next.target), found.revision, next.structure.generation)
+      var answers = fetched?.takeIf { it.key == key }
+      if (answers == null) {
+        emit(next.copy(data = fetched?.takeIf { it.key.dataKey == key.dataKey }?.data))
+        val answer = evoRpcOrNull { requestEvoCurrentInterpreter(projectId, askedProject) }
+        val data = Data(current = answer?.takeIf { it.problem == null }, unavailable = answer?.takeIf { it.problem != null })
+        answers = Fetched(key, data, popup = null, popupOpens = -1)
+        fetched = answers
+      }
+      emit(next.copy(data = answers.data, popup = answers.popup))
+      if (answers.popupOpens != found.opens) {
+        answers = answers.copy(popup = popupData(projectId, askedProject, answers.data.current), popupOpens = found.opens)
+        fetched = answers
+        emit(next.copy(data = answers.data, popup = answers.popup))
+      }
+      val popup = answers.popup ?: return@transformLatest
+      if (popup.associated?.first == next.target.key) return@transformLatest
+      // Asked last: reading an interpreter asks it for a version, and a project with several system Pythons answers slowly
+      // (PY-91967). Until the answer comes, the popup loads the list when the user opens its row. The members of a
+      // workspace share the other answers, but each member has its own associated interpreters.
+      val associated = evoRpcOrNull { requestEvoAssociatedInterpreters(projectId, next.target.key) } ?: return@transformLatest
+      answers = answers.copy(popup = popup.copy(associated = next.target.key to associated))
+      fetched = answers
+      emit(next.copy(data = answers.data, popup = answers.popup))
+    }.onStart {
+      // The state of the previous project goes at once, so its popup open ends before the first answer for this project.
+      emit(null)
     }
+  }
+
+  /** The tools and the rows of the popup for [askedProject]. The shortcuts set a first interpreter, and the package manager rows act on [current]. */
+  private suspend fun popupData(projectId: ProjectId, askedProject: String, current: PyInterpreterDto?): PopupData = coroutineScope {
+    val nodes = async { evoRpcOrNull { requestEvoNodes(projectId, askedProject) } }
+    val rows = evoRpcOrNull {
+      if (current == null) requestEvoShortcuts(projectId, askedProject) else requestEvoPackageManagerActions(projectId, askedProject)
+    }.orEmpty()
+    PopupData(nodes.await(), rows, associated = null)
   }
 
   /** The SDK-configuration lock of the backend for [project]. [ConfigurationLock.revision] counts the ends of a configuration. */
@@ -164,7 +217,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     val targetProject = targetProject() ?: return WidgetState.HIDDEN
     request.value = Request(targetProject, file)
     val shown = shown.value?.takeIf { it.project === targetProject } ?: return WidgetState.HIDDEN
-    val target = forFile(shown.structure, file) ?: return WidgetState.HIDDEN
+    val target = shown.structure.forFile(file) ?: return WidgetState.HIDDEN
     val configuring = shown.configuring
     val data = shown.data?.takeIf { shown.structure.dataKeyOf(target) == shown.structure.dataKeyOf(shown.target) }
 
@@ -210,17 +263,24 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   override fun isEnabledForFile(file: VirtualFile?): Boolean = true
 
   /**
-   * Starts a popup open and shows nothing at once: the popup asks the backend for its data on each open.
+   * Starts a popup open and returns no popup: the open shows its popup itself.
    *
-   * The popup shows when the data comes. A "Loading…" popup shows in its place when the data takes longer than
-   * [POPUP_LOADING_DELAY].
+   * The widget asks the popup data in the background, so the popup usually shows at once. When the data has not come
+   * yet, the popup shows when it comes, and a "Loading…" popup shows in its place after [POPUP_LOADING_DELAY].
    */
   override fun createPopup(context: DataContext): ListPopup? {
     if (session?.isActive == true) return null
     val shown = shown.value?.takeUnless { it.configuring } ?: return null
     if (shown.project !== targetProject()) return null
-    if (forFile(shown.structure, getSelectedFile())?.key != shown.target.key) return null
-    session = scope.launch(Dispatchers.EDT) { openPopup(shown, context) }
+    if (shown.structure.forFile(getSelectedFile())?.key != shown.target.key) return null
+    session = scope.launch(Dispatchers.EDT) {
+      try {
+        openPopup(shown, context)
+      }
+      finally {
+        opens.value++
+      }
+    }
     return null
   }
 
@@ -249,10 +309,9 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
         it.cancel()
       }
     }
-    val factory = loaded ?: return@coroutineScope showUntilClosed(
-      messagePopup(context, PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.failed"), State.DONE, this) { opening.cancel() })
+    val factory = loaded
     val tree = factory.buildTree()
-    PyEvoWidgetCollector.popupOpened(shown.project, hasInterpreter = factory.currentInterpreter != null, toolCount = factory.nodes.size)
+    PyEvoWidgetCollector.popupOpened(shown.project, hasInterpreter = factory.currentInterpreter != null, toolCount = factory.nodes.orEmpty().size)
     while (true) {
       val reopen = CompletableDeferred<Unit>()
       showUntilClosed(factory.createPopup(tree, context, this) { if (expand) reopen.complete(Unit) else opening.cancel() }, reopen)
@@ -261,23 +320,22 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     }
   }
 
-  /** The popup data of [shown], asked of the backend now. `null` when the backend cannot list the tools. */
-  private suspend fun popupFactory(shown: Shown, expandTools: () -> Unit): EvoPySdkSwitchPopupFactory? = coroutineScope {
-    val project = shown.project
-    val structure = shown.structure
-    val target = shown.target
-    val projectId = project.projectId()
-    val askedProject = structure.askedProjectOf(target)
-    val current = this@EvoPySdkStatusBarWidget.shown.mapNotNull { it?.takeIf { it.address() == shown.address() }?.data }.first().current
-    val nodes = async { evoRpcOrNull { requestEvoNodes(projectId, askedProject) } }
-    // the shortcuts set a first interpreter, and the package manager rows act on the current one
-    val rows = evoRpcOrNull {
-      if (current == null) requestEvoShortcuts(projectId, askedProject) else requestEvoPackageManagerActions(projectId, askedProject)
-    }.orEmpty()
-    EvoPySdkSwitchPopupFactory(project, target.key, target.name, structure.workspaceRootName(target), current,
-                               nodes.await() ?: return@coroutineScope null,
-                               shortcuts = if (current == null) rows else emptyList(), scope, expandTools,
-                               packageManagerActions = if (current == null) emptyList() else rows, target.toolsEnabled)
+  /**
+   * The popup of [shown], from the popup data that the widget asked in the background. It waits for the data when the
+   * data has not come yet.
+   *
+   * When the backend could not list the tools, the popup shows without them. The end of the open asks them again.
+   */
+  private suspend fun popupFactory(shown: Shown, expandTools: () -> Unit): EvoPySdkSwitchPopupFactory {
+    val ready = this.shown.mapNotNull { it?.takeIf { it.address() == shown.address() && it.data != null && it.popup != null } }.first()
+    val structure = ready.structure
+    val target = ready.target
+    val current = ready.data!!.current
+    val popup = ready.popup!!
+    return EvoPySdkSwitchPopupFactory(ready.project, target.key, target.name, structure.workspaceRootName(target), current, popup.nodes,
+                                      shortcuts = if (current == null) popup.rows else emptyList(), scope, expandTools,
+                                      packageManagerActions = if (current == null) emptyList() else popup.rows, target.toolsEnabled,
+                                      associated = popup.associated?.takeIf { it.first == target.key }?.second)
   }
 
   /** Shows [popup] until [closed] completes. A cancel of the open closes the popup. */
@@ -307,71 +365,57 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   override fun ID(): String = ID
 
   override fun createInstance(project: Project): StatusBarWidget = EvoPySdkStatusBarWidget(project, scope)
-
-  /**
-   * The `PyProject` the widget speaks for: the one owning [file], falling back to the project's own.
-   *
-   * A file that belongs to a module speaks for that module's `PyProject` and for nothing else — so in a mixed project a
-   * Java file leaves the widget hidden rather than borrowing an unrelated interpreter.
-   *
-   * The fallback covers a file that belongs to no module — one dragged in from outside the project, a scratch — and the
-   * case of no file being focused at all. Without it the widget vanished until a module's file was focused again, and
-   * the interpreter could be neither seen nor switched (PY-90708). It applies whenever the project *is* a Python
-   * project, i.e. whenever a `PyProject` is rooted at the project's base dir: in PyCharm that is always (a plain Python
-   * module is kept at the project root even with no `pyproject.toml` declaring one), and in IDEA exactly when the
-   * project root really is Python — which is what the widget used to approximate with a PyCharm-only check.
-   *
-   * The backend states the same rule in `EvoPyProjectModel.Snapshot.forFile`, which every backend surface reads.
-   * This copy exists because the frontend holds [EvoPyProjectDto] and not `EvoPyProject`. Change the two together: a
-   * surface that answers on its own rule names an interpreter another surface does not (PY-90174).
-   *
-   * The content roots that the backend sent decide which `PyProject` holds a file, see [pyProjectForPath]. The widget
-   * does not ask the module model: a JetBrains Client and JetBrains Light have none (PY-94235).
-   */
-  private fun forFile(structure: Structure, file: VirtualFile?): EvoPyProjectDto? {
-    file ?: return structure.main
-    return structure.ofPath(file.path) ?: structure.main
-  }
 }
 
 /**
- * The `PyProject` of [dtos] whose module holds the file at [path], or `null` when none does.
+ * The `PyProject` that the widget speaks for when the file at [path] is open, or `null` when the widget stays hidden.
  *
- * The frontend's stand-in for `ProjectFileIndex.getModuleForFile` where there is no module model to ask: a file
- * belongs to the module whose content root holds it, and the backend states those roots on
- * [EvoPyProjectDto.contentRoots]. A JetBrains Client is such a frontend — the modules are the backend's — and
- * asking its empty module model sent every file to the fallback, so the widget spoke for the project root whatever
- * was open and a multi-module project showed "No interpreter" in Remote Development (PY-94235).
+ * - A file in the module of a `PyProject` gets that `PyProject`.
+ * - A file in a module without a `PyProject` gets `null`. In a mixed project, a Java file leaves the widget hidden and
+ *   does not borrow an unrelated interpreter.
+ * - A file in no module, and no file at all ([path] is `null`), get the main `PyProject`. A scratch or a file from
+ *   outside the project still shows the interpreter, and it can be switched (PY-90708). In IDEA, the main `PyProject`
+ *   exists only when the project root is Python.
  *
- * The **longest** matching root wins, so a project nested in another is answered with itself and not with the one it
- * sits in — which is what the module model does too, a nested content root belonging to the module that declares it.
+ * The backend states the same rule in `EvoPyProjectModel.Snapshot.forFile`, which every backend surface reads. Change
+ * the two together: a surface that answers on its own rule names an interpreter another surface does not (PY-90174).
+ *
+ * The frontend has no module model in a JetBrains Client and in JetBrains Light (PY-94235). So the content roots that
+ * the backend sent decide which module holds a file: [EvoPyProjectDto.contentRoots] for a `PyProject`, and
+ * [EvoPyStructureDto.otherModuleRoots] for a module without one. The **longest** root that holds the file wins, as in
+ * the module model, where a nested content root belongs to the module that declares it.
  *
  * Matching is on whole path segments, so `/home/me/uvtools` is not held by `/home/me/uv`. Both sides spell a path
- * system-independently (forward slashes, no trailing one), so this is plain string work — no VFS, no path parsing.
+ * system-independently (forward slashes, no trailing one), so this is plain string work: no VFS, no path parsing.
  *
  * [EvoPyProjectDto.key] is a content root of its own module, so a DTO from a backend that does not state the roots
  * yet still matches files under its base dir.
  */
 @ApiStatus.Internal
-fun pyProjectForPath(dtos: List<EvoPyProjectDto>, path: @NonNls String): EvoPyProjectDto? =
-  dtos.asSequence()
-    .flatMap { dto -> (dto.contentRoots.asSequence() + dto.key).map { it to dto } }
-    .filter { (root, _) -> path == root || path.startsWith("$root/") }
-    .maxByOrNull { (root, _) -> root.length }
-    ?.second
+fun pyProjectForFile(structure: EvoPyStructureDto, path: @NonNls String?): EvoPyProjectDto? {
+  val main = structure.projects.firstOrNull { it.isMain }
+  path ?: return main
+  val pyRoots = structure.projects.asSequence().flatMap { dto -> (dto.contentRoots.asSequence() + dto.key).map { it to dto } }
+  val otherRoots = structure.otherModuleRoots.asSequence().map { it to null }
+  val (_, owner) = (pyRoots + otherRoots)
+                     .filter { (root, _) -> path == root || path.startsWith("$root/") }
+                     .maxByOrNull { (root, _) -> root.length }
+                   ?: return main
+  return owner
+}
 
 /**
  * The project's Python structure, as the backend pushes it: every `PyProject` that exists, which one is the project's
  * own, and how they group into tool workspaces.
  */
-private class Structure(private val dtos: List<EvoPyProjectDto>) {
-  private val byKey: Map<String, EvoPyProjectDto> = dtos.associateBy { it.key }
+private class Structure(private val dto: EvoPyStructureDto) {
+  private val byKey: Map<String, EvoPyProjectDto> = dto.projects.associateBy { it.key }
 
-  /** The `PyProject` rooted at the project's own base dir; `null` when the project root is not a Python one. */
-  val main: EvoPyProjectDto? = dtos.firstOrNull { it.isMain }
+  /** The generation of the backend structure, see [EvoPyStructureDto.generation]. */
+  val generation: Long get() = dto.generation
 
-  /** The `PyProject` whose module holds [path], by the content roots the backend sent — see [pyProjectForPath]. */
-  fun ofPath(path: @NonNls String): EvoPyProjectDto? = pyProjectForPath(dtos, path)
+  /** The `PyProject` the widget speaks for when [file] is open, see [pyProjectForFile]. */
+  fun forFile(file: VirtualFile?): EvoPyProjectDto? = pyProjectForFile(dto, file?.path)
 
   /** Display name of the workspace [target] takes part in, or `null` when it is standalone. */
   fun workspaceRootName(target: EvoPyProjectDto): String? = target.workspaceRootKey?.let { byKey[it] }?.name
@@ -393,6 +437,19 @@ private class Structure(private val dtos: List<EvoPyProjectDto>) {
     return target.interpreterRef?.let { "interpreter:$askedProject:$it" } ?: askedProject
   }
 }
+
+/**
+ * The data of the popup for a target.
+ *
+ * [nodes] is `null` when the backend could not list the tools. [rows] are the shortcuts without a current interpreter,
+ * and the package manager rows with one. [associated] holds the associated interpreters with the key of the `PyProject`
+ * that they belong to. It is `null` until the backend answers.
+ */
+private data class PopupData(
+  val nodes: List<EvoNodeDto>?,
+  val rows: List<EvoLeafDto>,
+  val associated: Pair<String, List<PyInterpreterDto>>?,
+)
 
 /**
  * The interpreter of a target, as the status bar shows it.

@@ -59,8 +59,9 @@ class PyEvoWidgetToolListTest {
   /** The tree as the factory builds it, holding every tool — folded, which is how a popup opens. */
   private fun build(
     interpreter: PyInterpreterDto?,
-    nodes: List<EvoNodeDto>,
+    nodes: List<EvoNodeDto>?,
     packageManagerActions: List<EvoLeafDto> = emptyList(),
+    associated: List<PyInterpreterDto>? = null,
   ): EvoTreeStaticNodeElement =
     EvoPySdkSwitchPopupFactory(
       project = projectFixture.get(),
@@ -76,6 +77,7 @@ class PyEvoWidgetToolListTest {
       packageManagerActions = packageManagerActions,
       // The tools are what this is about, so they are on — the gate is covered by PyEvoToolsGateTest.
       toolsEnabled = true,
+      associated = associated,
     ).buildTree()
 
   /** A package-manager row as the backend sends one — an ACTION leaf run back by its own action id. */
@@ -98,6 +100,26 @@ class PyEvoWidgetToolListTest {
       .filterIsInstance<EvoTreeLeafElement>()
       .firstOrNull { it.action is EvoDisclosureRow }
       ?.presentation?.text
+
+  @Test
+  fun `a failed tool list keeps the rest of the popup and says that the tools are missing`() {
+    // A failure of listNodes showed only a "failed" popup, without the current environment and Settings.
+    val shown = rows(build(interpreter = interpreter(activeNodeId = "uv"), nodes = null))
+    assertTrue("The tools could not be listed" in shown, "expected the failure row, got $shown")
+    assertTrue("Associated" in shown, "expected the rows that need no tool, got $shown")
+  }
+
+  @Test
+  fun `an associated list known to be empty shows no row`() {
+    val shown = rows(build(interpreter = interpreter(activeNodeId = "uv"), nodes = tools(1), associated = emptyList()))
+    assertTrue("Associated" !in shown, "expected no associated row, got $shown")
+  }
+
+  @Test
+  fun `an associated list not asked yet keeps the row`() {
+    val shown = rows(build(interpreter = interpreter(activeNodeId = "uv"), nodes = tools(1), associated = null))
+    assertTrue("Associated" in shown, "expected the associated row, got $shown")
+  }
 
   @Test
   fun `no interpreter shows every tool and no toggle`() {

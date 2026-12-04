@@ -38,6 +38,8 @@ import com.intellij.python.sdk.common.evolution.requestEvoAssociatedInterpreters
 import com.intellij.python.sdk.common.evolution.requestEvoCurrentRecreate
 import com.intellij.python.sdk.common.evolution.requestEvoNode
 import com.intellij.python.sdk.frontend.PySdkFrontendBundle
+import com.intellij.python.sdk.frontend.evolution.components.EvoTreeMessageLeafElement
+import com.intellij.python.sdk.frontend.evolution.components.State
 import com.intellij.python.sdk.frontend.evolution.components.EvoBasePythonPanel
 import com.intellij.python.sdk.frontend.evolution.components.EvoErrorException
 import com.intellij.python.sdk.frontend.evolution.components.EvoLoadedNode
@@ -149,7 +151,8 @@ class EvoPySdkSwitchPopupFactory(
   /** Display name of the workspace it takes part in, or `null` when it is standalone — see [popupTitle]. */
   val workspaceRootName: @NlsSafe String?,
   val currentInterpreter: PyInterpreterDto?,
-  val nodes: List<EvoNodeDto>,
+  /** The tools of the popup, or `null` when the backend could not list them. The tool section then says so. */
+  val nodes: List<EvoNodeDto>?,
   /** The "Shortcuts" rows shown when there is no current interpreter — the IDE's autoconfigure suggestion(s). */
   val shortcuts: List<EvoLeafDto>,
   /** Where the chosen rows run. It outlives the popup. */
@@ -170,12 +173,17 @@ class EvoPySdkSwitchPopupFactory(
    * laptop even when the project lives on an SSH host (PY-94224).
    */
   val toolsEnabled: Boolean,
+  /**
+   * The interpreters of the "Associated environments" row, when the widget already asked them. The row is not shown for
+   * an empty list. With `null`, the row asks the backend when the user opens it.
+   */
+  val associated: List<PyInterpreterDto>? = null,
 ) {
   /** The tool's own name for [nodeId], as the popup writes it, falling back to the id when no node claims it. */
-  private fun nodeLabel(nodeId: String): @NlsSafe String = nodes.firstOrNull { it.id == nodeId }?.label ?: nodeId
+  private fun nodeLabel(nodeId: String): @NlsSafe String = nodes?.firstOrNull { it.id == nodeId }?.label ?: nodeId
 
   /** The tool's own icon for [nodeId] — what a row of that node wears when it carries no icon of its own. */
-  private fun nodeIcon(nodeId: String): Icon = nodes.firstOrNull { it.id == nodeId }?.icon?.icon() ?: AllIcons.Language.Python
+  private fun nodeIcon(nodeId: String): Icon = nodes?.firstOrNull { it.id == nodeId }?.icon?.icon() ?: AllIcons.Language.Python
 
   /**
    * The statistics identity of [nodeId] among the nodes this popup was built from.
@@ -186,7 +194,7 @@ class EvoPySdkSwitchPopupFactory(
   private fun nodeStats(nodeId: String): EvoNodeStats = when (nodeId) {
     ASSOCIATED_NODE_ID -> EvoNodeStats(EvoNodeKind.ASSOCIATED)
     SHORTCUTS_NODE_ID -> EvoNodeStats(EvoNodeKind.SHORTCUTS)
-    else -> nodes.firstOrNull { it.id == nodeId }?.let { EvoNodeStats.of(it) } ?: EvoNodeStats(EvoNodeKind.OTHER)
+    else -> nodes?.firstOrNull { it.id == nodeId }?.let { EvoNodeStats.of(it) } ?: EvoNodeStats(EvoNodeKind.OTHER)
   }
 
   /**
@@ -539,8 +547,9 @@ class EvoPySdkSwitchPopupFactory(
   /**
    * A single "Associated environments" node holding the interpreters the classic widget lists, shown inside the tool list.
    *
-   * Asked only when the user opens it: reading one interpreter costs a look at it, and a project with several system
-   * Pythons kept the whole popup waiting for that (PY-91967).
+   * The widget asks the list in the background. Until it has the list, the row asks it when the user opens the row:
+   * reading one interpreter costs a look at it, and a project with several system Pythons kept the whole popup waiting
+   * for that (PY-91967).
    */
   private fun associatedInterpretersNode(traceId: String): EvoTreeLazyNodeElement =
     EvoTreeLazyNodeElement(
@@ -551,7 +560,7 @@ class EvoPySdkSwitchPopupFactory(
       signsUnavailable = false,
       loadsOnOpen = true,
     ) { _ ->
-      val associated = evoRpc { requestEvoAssociatedInterpreters(project.projectId(), pyProjectKey) }
+      val associated = this.associated ?: evoRpc { requestEvoAssociatedInterpreters(project.projectId(), pyProjectKey) }
       if (associated.isEmpty()) throw EvoWarningException(PySdkFrontendBundle.message("evo.sdk.status.bar.popup.node.empty"))
       EvoLoadedNode(
         sections = listOf(EvoTreeSection(elements = associated.map {
@@ -662,7 +671,7 @@ class EvoPySdkSwitchPopupFactory(
     // "Associated environments" lists interpreters already configured and "Custom" opens the full add-interpreter set,
     // so neither switches the interpreter with a tool the project uses. They are never folded away.
     val nonToolNodes = mutableListOf<EvoTreeElement>()
-    for (node in nodes) {
+    for (node in nodes.orEmpty()) {
       val element = EvoTreeLazyNodeElement(node.label, node.icon.icon(), EvoNodeStats.of(node), showOutput = { showToolOutput(node.id, traceId) }) { force ->
         val result = evoRpc { requestEvoNode(projectId, pyProjectKey, node.id, traceId, force) }
         val refreshable = (result as? EvoLoadResultDto.Ok)?.refreshable == true
@@ -690,8 +699,12 @@ class EvoPySdkSwitchPopupFactory(
       // The slot has to be free as well, which guards a backend that named one node twice: the first wins.
       if (node.id == activeNodeId && activeTool == null) activeTool = element
     }
-    // Above "Custom", where it has always sat.
-    nonToolNodes.add(0, associatedInterpretersNode(traceId))
+    // Above "Custom", where it has always sat. An empty list known in advance shows no row, as an empty submenu offers nothing.
+    if (associated == null || associated.isNotEmpty()) nonToolNodes.add(0, associatedInterpretersNode(traceId))
+    // The backend could not list the tools. The rest of the popup still works, so only the tool section says so.
+    if (nodes == null) {
+      nonToolNodes.add(0, EvoTreeMessageLeafElement(PySdkFrontendBundle.message("evo.sdk.status.bar.popup.tools.failed"), State.DONE))
+    }
     // Last, under "Custom": it leaves the popup for a settings dialog rather than offering an environment, which is
     // what every row above it does.
     nonToolNodes += EvoTreeLeafElement(settingsAction())

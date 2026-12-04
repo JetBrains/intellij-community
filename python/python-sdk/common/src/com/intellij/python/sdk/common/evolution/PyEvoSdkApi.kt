@@ -47,8 +47,8 @@ private val LOG: Logger = fileLogger()
 @Rpc
 interface PyEvoSdkApi : RemoteApi<Unit> {
   /**
-   * Every `PyProject` in the project, re-emitted whenever that set changes (a module added or removed, a Python
-   * facet gained or lost, a content root moved).
+   * Every `PyProject` in the project, re-emitted with each generation of the backend structure (a module added or
+   * removed, a Python facet gained or lost, a content root moved, an interpreter changed). See [EvoPyStructureDto].
    *
    * This is the frontend's whole model of the project's Python structure: which keys exist (so it never asks about
    * one that does not), which is the [EvoPyProjectDto.isMain] one (so a file belonging to no module still has an
@@ -56,7 +56,7 @@ interface PyEvoSdkApi : RemoteApi<Unit> {
    * The frontend cannot compute any of it — `PyProject` is a backend notion — and it is a fact about the project
    * rather than about any one target, so it is pushed once instead of asked per target.
    */
-  suspend fun pyProjects(projectId: ProjectId): Flow<List<EvoPyProjectDto>>
+  suspend fun pyProjects(projectId: ProjectId): Flow<EvoPyStructureDto>
 
   /** The Eel interpreter currently configured for the target, as display-ready data (or `null` if none). */
   suspend fun getCurrentInterpreter(projectId: ProjectId, pyProjectKey: String): PyInterpreterDto?
@@ -239,7 +239,7 @@ suspend fun <T> evoRpcOrNull(call: suspend () -> T): T? =
   }
 
 @ApiStatus.Internal
-suspend fun requestEvoPyProjects(projectId: ProjectId): Flow<List<EvoPyProjectDto>> =
+suspend fun requestEvoPyProjects(projectId: ProjectId): Flow<EvoPyStructureDto> =
   PyEvoSdkApi().pyProjects(projectId)
 
 @ApiStatus.Internal
@@ -334,6 +334,30 @@ data class PyInterpreterDto(
   val problem: PythonInterpreterProblem? = null,
 )
 
+
+/**
+ * One generation of the Python structure of a project, as [PyEvoSdkApi.pyProjects] pushes it.
+ */
+@ApiStatus.Internal
+@Serializable
+data class EvoPyStructureDto(
+  /** Every `PyProject` of the generation. */
+  val projects: List<EvoPyProjectDto>,
+  /**
+   * The content roots of the modules that hold no `PyProject`, in system-independent form.
+   *
+   * A frontend with no module model of its own reads them to find a file in a non-Python module. The backend gives such
+   * a file no `PyProject`, see `EvoPyProjectModel.Snapshot.forFile`, and the frontend must give the same answer
+   * (PY-90174).
+   */
+  val otherModuleRoots: List<@NonNls String> = emptyList(),
+  /**
+   * The number of the generation in this flow. It grows with each generation, also when [projects] stay equal.
+   *
+   * A frontend keeps the answers it asked for one generation, and asks again for the next one.
+   */
+  val generation: Long = 0,
+)
 
 /**
  * One `PyProject` as the frontend sees it — see [PyEvoSdkApi.pyProjects].

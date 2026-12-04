@@ -2,17 +2,21 @@
 package com.intellij.python.junit5Tests.unit
 
 import com.intellij.python.sdk.common.evolution.EvoPyProjectDto
-import com.intellij.python.sdk.frontend.evolution.pyProjectForPath
+import com.intellij.python.sdk.common.evolution.EvoPyStructureDto
+import com.intellij.python.sdk.frontend.evolution.pyProjectForFile
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 
 /**
- * Guards `pyProjectForPath`, the rule the interpreter widget resolves "open file -> `PyProject`" by where there is no
+ * Guards `pyProjectForFile`, the rule the interpreter widget resolves "open file -> `PyProject`" by where there is no
  * module model to ask. Until PY-94235 the rule lived inline in the widget and no test could reach it.
  */
 class PyEvoPyProjectForPathTest {
+  private fun pyProjectForPath(dtos: List<EvoPyProjectDto>, path: String?, otherModuleRoots: List<String> = emptyList()): EvoPyProjectDto? =
+    pyProjectForFile(EvoPyStructureDto(dtos, otherModuleRoots), path)
+
   private fun dto(key: String, vararg contentRoots: String, isMain: Boolean = false): EvoPyProjectDto =
     EvoPyProjectDto(key = key, name = key.substringAfterLast('/'), isMain = isMain, contentRoots = contentRoots.toList())
 
@@ -67,8 +71,39 @@ class PyEvoPyProjectForPathTest {
   }
 
   @Test
-  @DisplayName("a file no project holds is nobody's — the caller is the one that falls back to the main project")
+  @DisplayName("a file in no module gets the main project")
   fun outsideEveryRoot() {
-    assertNull(pyProjectForPath(all, "/home/me/elsewhere/scratch.py"))
+    assertEquals(root, pyProjectForPath(all, "/home/me/elsewhere/scratch.py"))
+  }
+
+  @Test
+  @DisplayName("no open file gets the main project")
+  fun noFile() {
+    assertEquals(root, pyProjectForPath(all, null))
+  }
+
+  @Test
+  @DisplayName("a file in no module of a project without a main project gets nothing")
+  fun outsideEveryRootWithoutMain() {
+    assertNull(pyProjectForPath(listOf(uv), "/home/me/elsewhere/scratch.py"))
+  }
+
+  @Test
+  @DisplayName("a file in a module without a PyProject gets nothing, as the backend gives it (PY-90174)")
+  fun fileInJavaModule() {
+    assertNull(pyProjectForPath(all, "/home/me/mono/java/src/Main.java", otherModuleRoots = listOf("/home/me/mono/java")))
+  }
+
+  @Test
+  @DisplayName("a Python project nested in a Java module wins for its own files")
+  fun pythonInsideJava() {
+    val nested = dto("/home/me/java/py", "/home/me/java/py")
+    assertEquals(nested, pyProjectForPath(listOf(root, nested), "/home/me/java/py/app.py", otherModuleRoots = listOf("/home/me/java")))
+  }
+
+  @Test
+  @DisplayName("a Java module nested in a Python project wins for its own files")
+  fun javaInsidePython() {
+    assertNull(pyProjectForPath(all, "/home/me/mono/uv/java/Main.java", otherModuleRoots = listOf("/home/me/mono/uv/java")))
   }
 }
