@@ -50,7 +50,11 @@ internal class GitRepositoryReader(private val project: Project, private val git
     }
     else {
       // read branches via git executable
-      val refs = readBranchesFromGit(remotes)
+      val needCurrentBranch = when (headInfo) {
+        null, HeadInfo.Unknown -> true
+        is HeadInfo.Branch, is HeadInfo.DetachedHead -> false
+      }
+      val refs = readBranchesFromGit(remotes, needCurrentBranch)
       branches = refs.branches
       operationRefs = refs.operationRefs
       val headInfoFromGit = refs.headInfo
@@ -59,7 +63,7 @@ internal class GitRepositoryReader(private val project: Project, private val git
       }
 
       if (headInfo is HeadInfo.Unknown) {
-        // handle detached head in refrable repos
+        // handle detached head when for-each-ref gives no line of HEAD
         val headHash = resolveHeadRevision()
         if (headHash != null) {
           headInfo = HeadInfo.DetachedHead(headHash)
@@ -226,14 +230,17 @@ internal class GitRepositoryReader(private val project: Project, private val git
     }
   }
 
-  private fun readBranchesFromGit(remotes: Collection<GitRemote>): RefsFromGit {
+  private fun readBranchesFromGit(remotes: Collection<GitRemote>, needCurrentBranch: Boolean): RefsFromGit {
     try {
       val handler = GitLineHandler(project, gitFiles.rootDir, GitCommand.FOR_EACH_REF)
       handler.isEnableInteractiveCallbacks = false // the method might be called in GitRepository constructor
-      if (GitVersionSpecialty.FOR_EACH_REF_SUPPORTS_INCLUDE_ROOT_REFS.existsIn(project)) {
+      val includesRootRefs = GitVersionSpecialty.FOR_EACH_REF_SUPPORTS_INCLUDE_ROOT_REFS.existsIn(project)
+      if (includesRootRefs) {
         // A reftable repository keeps CHERRY_PICK_HEAD and REVERT_HEAD in its tables. No files with these names exist.
+        // For a detached HEAD, the line of HEAD has the HEAD mark.
         handler.addParameters("--include-root-refs")
         handler.addParameters(OPERATION_REFS.toList())
+        handler.addParameters(GitUtil.HEAD)
       }
       handler.addParameters("refs/heads/**", "refs/remotes/**")
       handler.addParameters("--no-color")
@@ -255,6 +262,12 @@ internal class GitRepositoryReader(private val project: Project, private val git
                 return
               }
               val isHead = "*" == scanner.line()
+              if (refName == GitUtil.HEAD) {
+                if (isHead) {
+                  headStateRef = HeadInfo.DetachedHead(hash)
+                }
+                return
+              }
               if (isHead) {
                 headStateRef = HeadInfo.Branch(GitLocalBranch(refName))
               }
@@ -278,11 +291,12 @@ internal class GitRepositoryReader(private val project: Project, private val git
         return RefsFromGit(branches, headState, operationRefs)
       }
 
-      // handle fresh repository
-      if (branches.localBranches.isEmpty()) {
+      // No line has the HEAD mark when HEAD is on an unborn branch: in a fresh repository, or on an orphan branch.
+      // Without the line of HEAD, the reader knows this only for a repository without local branches.
+      if (needCurrentBranch && (includesRootRefs || branches.localBranches.isEmpty())) {
         val currentBranch = resolveCurrentBranch()
         if (currentBranch != null) {
-          return RefsFromGit(GitBranches(emptyMap(), branches.remoteBranches), HeadInfo.Branch(currentBranch), operationRefs)
+          return RefsFromGit(branches, HeadInfo.Branch(currentBranch), operationRefs)
         }
       }
 

@@ -130,6 +130,31 @@ abstract class GitRepositoryReaderNewTest(private val usingReftable: Boolean) {
     assertThat(currentBranch!!.name).describedAs("Fresh repository should be on master").isEqualTo("master")
   }
 
+  @Test
+  fun `test orphan branch is the current branch before its first commit`(): Unit = with(context) {
+    makeCommit("file.txt")
+    git("checkout --orphan orphan")
+
+    val state = readState()
+    assertThat(state.state).describedAs("An orphan branch is not a detached HEAD").isEqualTo(State.NORMAL)
+    assertThat(state.currentBranch?.name).describedAs("Current branch is incorrect").isEqualTo("orphan")
+    assertThat(state.currentRevision).describedAs("An orphan branch has no commit").isNull()
+    assertThat(state.localBranches.keys.map { it.name }).describedAs("Only the branch with a commit has a ref").containsExactly("master")
+  }
+
+  @Test
+  fun `test orphan branch gets its ref after its first commit`(): Unit = with(context) {
+    makeCommit("file.txt")
+    git("checkout --orphan orphan")
+    val commit = makeCommit("orphan.txt")
+
+    val state = readState()
+    assertThat(state.state).isEqualTo(State.NORMAL)
+    assertThat(state.currentBranch?.name).isEqualTo("orphan")
+    assertThat(state.currentRevision).isEqualTo(commit)
+    assertThat(state.localBranches.keys.map { it.name }).containsExactlyInAnyOrder("master", "orphan")
+  }
+
   // IDEA-101222
   @Test
   fun `test non-ascii current branch name`(): Unit = with(context) {
