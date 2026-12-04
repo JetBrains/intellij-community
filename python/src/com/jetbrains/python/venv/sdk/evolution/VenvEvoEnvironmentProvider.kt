@@ -3,7 +3,6 @@ package com.jetbrains.python.venv.sdk.evolution
 
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.intellij.python.sdk.backend.evolution.ownedEnvDirOf
-import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.community.services.systemPython.createVenvFromSystemPython
 import com.intellij.python.pytools.backend.PyTool
@@ -29,6 +28,7 @@ import com.intellij.python.venv.createVenv
 import com.intellij.python.venv.common.icons.PythonVenvCommonIcons
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.sdk.ModuleOrProject
+import com.jetbrains.python.sdk.add.v2.FileSystem
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.jetbrains.python.sdk.configuration.VENV_TOOL_ID
 import com.jetbrains.python.sdk.createSdkGuessingTypeByPath
@@ -134,11 +134,16 @@ internal class VenvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
    * for that scan's answer to be unwrapped back to the same path — `createVenvFromSystemPython` reads nothing else off
    * it — and an interpreter the scan did not list could then not build an environment at all, however the user had come
    * by it. `createVenv` validates the interpreter itself, so nothing was checked there either.
+   *
+   * The token is a path on the machine of [EvoToolContext.fileSystem], in the form of that machine or in the form of the
+   * IDE. uv gives the first form: on WSL it is `/home/user/...`. [FileSystem.parsePath] reads both. Do not use
+   * [java.nio.file.Path.of] here: it reads a Linux path as a path of the Windows IDE.
    */
   private suspend fun createVenvIn(context: EvoToolContext, venvDir: Path, baseToken: String): PyResult<PythonInterpreter> {
-    val basePython = baseToken.toNioPathOrNull()
-                     ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.base.python.not.found", baseToken))
-    val venvPython = createVenv(basePython, venvDir).getOr { return it }
+    val basePython = context.fileSystem.parsePath(baseToken).getOr {
+      return PyResult.localizedError(PySdkBundle.message("evolution.error.base.python.not.found", baseToken))
+    }
+    val venvPython = createVenv(basePython.path, venvDir).getOr { return it }
     return createSdkGuessingTypeByPath(
       PathHolder.Eel(venvPython),
       context.fileSystem,

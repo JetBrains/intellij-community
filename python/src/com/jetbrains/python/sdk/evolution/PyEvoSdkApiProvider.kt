@@ -333,7 +333,7 @@ private suspend fun uvPythonOptions(
     .groupBy({ it.first }, { it.second })
     .entries
     .sortedByDescending { it.key }
-    .map { (level, group) -> group.toOption(level.toPythonVersion(), uvPythonDir) })
+    .map { (level, group) -> group.toOption(level.toPythonVersion(), uvPythonDir, fileSystem) })
 }
 
 /** uv's name for the interpreter this widget can build environments on. */
@@ -349,7 +349,7 @@ private const val CPYTHON_IMPLEMENTATION: String = "cpython"
  * The plain click still lands on an interpreter that exists, so the option's own token is the first installed build.
  * Where the machine has none of this version, the option itself becomes one to install.
  */
-private fun List<UvPythonEntry>.toOption(level: @NlsSafe String, uvPythonDir: Path?): EvoAddNewOptionDto {
+private fun List<UvPythonEntry>.toOption(level: @NlsSafe String, uvPythonDir: Path?, fileSystem: FileSystemWithEel): EvoAddNewOptionDto {
   // Newest build first, whether it is here or only offered — the list is read as versions, so an interpreter's patch
   // level is what orders it, not whether it happens to be installed. uv already answers in that order within a version;
   // sorting states it rather than relying on it, and being stable it leaves builds sharing a patch as uv named them.
@@ -362,7 +362,7 @@ private fun List<UvPythonEntry>.toOption(level: @NlsSafe String, uvPythonDir: Pa
   return EvoAddNewOptionDto(
     title = level,
     token = default?.let { it.path ?: it.key } ?: level,
-    bases = newestFirst.map { it.toBaseDto(uvPythonDir) },
+    bases = newestFirst.mapNotNull { it.toBaseDto(uvPythonDir, fileSystem) },
     installable = default?.path == null,
     preRelease = all { it.isPreRelease },
   )
@@ -375,15 +375,23 @@ private fun List<UvPythonEntry>.toOption(level: @NlsSafe String, uvPythonDir: Pa
  * An installed build is titled by its path, because that is what tells two builds of one version apart: uv's identifier
  * does not — three separate 3.14.5 installs here all report `cpython-3.14.5-macos-aarch64-none`. A build that is not on
  * the machine has no path, so it is titled by that identifier and marked with the download icon.
+ *
+ * uv gives the path in the form of its own machine, such as `/home/user/...` on WSL, so [fileSystem] parses it on that
+ * machine. Do not use [Path.of] here: it reads a Linux path as a path of the Windows IDE. A path that does not parse
+ * gives `null`, and the build is not offered.
  */
-private fun UvPythonEntry.toBaseDto(uvPythonDir: Path?): EvoBasePythonDto {
-  val binary = path?.let { Path.of(it) } ?: return EvoBasePythonDto(
+private fun UvPythonEntry.toBaseDto(uvPythonDir: Path?, fileSystem: FileSystemWithEel): EvoBasePythonDto? {
+  val rawPath = path ?: return EvoBasePythonDto(
     title = key,
     version = version,
     icon = AllIcons.Actions.Download.rpcId(),
     token = key,
     installVersion = key,
   )
+  val binary = fileSystem.parsePath(rawPath).getOr {
+    LOG.warn("uv listed $key at '$rawPath', which is not a path on ${fileSystem.eelDescriptor}: ${it.error}")
+    return null
+  }.path
   val full = binary.toDisplayPath()
   val elided = binary.toSectionLabel()
   return EvoBasePythonDto(

@@ -15,7 +15,6 @@ import com.intellij.python.sdk.backend.evolution.interpreterRefOf
 import com.intellij.python.sdk.backend.evolution.PyEvoEnvironmentProvider
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
-import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.python.community.common.tools.ToolId
 import com.intellij.python.hatch.HatchPyTool
 import com.intellij.python.hatch.HatchService
@@ -108,17 +107,22 @@ internal class HatchEvoEnvironmentProvider : PyEvoEnvironmentProvider {
                    ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.env.not.found", envName))
     val basePython = if (ref.folder != null) {
       // The picker put a base interpreter path in the token; an unparseable one is a broken round-trip, not user input.
-      ref.token.toNioPathOrNull()
-      ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.base.python.not.found", ref.token))
+      // The token can be a path in the form of the Eel machine, such as `/home/user/...` on WSL: parse it on that machine.
+      context.fileSystem.parsePath(ref.token).getOr {
+        return PyResult.localizedError(PySdkBundle.message("evolution.error.base.python.not.found", ref.token))
+      }
     }
     else {
       // No base was picked for this row, so the best of the ones the widget itself offers stands in. Asked through the
       // context rather than of the interpreter scan directly: the core decides where that list comes from, and where uv
       // is installed it is uv's — so the fallback is one of the interpreters the user was being shown.
-      context.systemPythonOptions().firstOrNull { !it.installable }?.token?.toNioPathOrNull()
-      ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.base.python.not.found", ""))
+      val token = context.systemPythonOptions().firstOrNull { !it.installable }?.token
+                  ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.base.python.not.found", ""))
+      context.fileSystem.parsePath(token).getOr {
+        return PyResult.localizedError(PySdkBundle.message("evolution.error.base.python.not.found", token))
+      }
     }
-    val venv = hatchService.createVirtualEnvironment(PathHolder.Eel(basePython), envName).getOr { return it }
+    val venv = hatchService.createVirtualEnvironment(basePython, envName).getOr { return it }
     // The listing predates this environment.
     forgetEnvironments()
     return HatchVirtualEnvironment(hatchEnv, venv).createSdk(context.workspace.moduleOrProject, hatchService.getWorkingDirectoryPath(), context.fileSystem, null)
@@ -159,9 +163,11 @@ internal class HatchEvoEnvironmentProvider : PyEvoEnvironmentProvider {
         return PyResult.localizedError(PySdkBundle.message("evolution.error.hatch.env.active", envName))
       HatchEnv.RemoveResult.Removed, HatchEnv.RemoveResult.NotExists, HatchEnv.RemoveResult.NotDefinedInConfig -> Unit
     }
-    val basePython = spec.baseToken.toNioPathOrNull()
-                     ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.base.python.not.found", spec.baseToken))
-    val venv = hatchService.createVirtualEnvironment(PathHolder.Eel(basePython), envName).getOr { return it }
+    // The token can be a path in the form of the Eel machine, such as `/home/user/...` on WSL: parse it on that machine.
+    val basePython = context.fileSystem.parsePath(spec.baseToken).getOr {
+      return PyResult.localizedError(PySdkBundle.message("evolution.error.base.python.not.found", spec.baseToken))
+    }
+    val venv = hatchService.createVirtualEnvironment(basePython, envName).getOr { return it }
     forgetEnvironments()
     if (spec.syncPackages) hatchService.syncDependencies(envName).getOr { return it }
     return HatchVirtualEnvironment(env.hatchEnvironment, venv)

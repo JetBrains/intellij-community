@@ -116,7 +116,8 @@ object UvSystemPythonService {
                       .firstOrNull { it.path != null && (it.key == target || it.versionParts.languageLevel == target) }
                       ?.path
                     ?: return PyResult.localizedError(PyUvBundle.message("uv.system.python.not.installed", target))
-    return PyResult.success(Path.of(installed))
+    // uv gives the path in the form of its own machine, such as `/home/user/...` on WSL: parse it on that machine.
+    return PyResult.success(fileSystem.parsePath(installed).getOr { return it }.path)
   }
 
   /** Drops what was listed, so the next question asks uv again. */
@@ -149,7 +150,8 @@ object UvSystemPythonService {
     // Asked only to tell uv's own installs from the ones it merely found. uv's `key` cannot answer that: it carries the
     // full version (`cpython-3.15.0b4-…`) while the directory it installs into carries the short one
     // (`cpython-3.15-…`), so the two do not match for a pre-release.
-    val uvPythonDir = runtime.uvCli().python().dir().getOrNull()?.trim()?.let { Path.of(it) }
+    // uv gives the path in the form of its own machine, such as `/home/user/...` on WSL: parse it on that machine.
+    val uvPythonDir = runtime.uvCli().python().dir().getOrNull()?.trim()?.let { fileSystem.parsePath(it).getOrNull()?.path }
     return PyResult.success(Snapshot(entries, uvPythonDir, System.currentTimeMillis()).also { snapshots[key] = it })
   }
 
