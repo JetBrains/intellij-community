@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -113,6 +114,7 @@ import org.jetbrains.plugins.terminal.view.impl.TerminalOutputModelsSetImpl
 import org.jetbrains.plugins.terminal.view.impl.TerminalSendTextBuilderImpl
 import org.jetbrains.plugins.terminal.view.impl.TerminalSendTextOptions
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalBlocksModel
+import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalShellIntegration
 import java.awt.Component
 import java.awt.Dimension
@@ -289,6 +291,12 @@ class TerminalViewImpl(
     if (startupTracker != null) {
       outputModel.addListener(coroutineScope.asDisposable(), startupTracker)
       alternateBufferOutputModel.addListener(coroutineScope.asDisposable(), startupTracker)
+    }
+    if (startupTracker != null) {
+      coroutineScope.launch(CoroutineName("Terminal startup prompt tracking")) {
+        shellIntegrationDeferred.await().outputStatus.first { it == TerminalOutputStatus.TypingCommand }
+        startupTracker.promptReady()
+      }
     }
 
     outputEditor.putUserData(TerminalSessionModel.KEY, sessionModel)
