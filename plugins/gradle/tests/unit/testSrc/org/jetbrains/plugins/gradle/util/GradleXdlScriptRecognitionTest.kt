@@ -6,7 +6,6 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.utils.io.createFile
-import com.intellij.util.io.createParentDirectories
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gradle.service.project.GradleAutoImportAware
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
@@ -69,7 +68,7 @@ class GradleXdlScriptRecognitionTest {
   /** Creates a build that uses XDL only. The `README.md` file is the control for every assertion. */
   private fun createXdlBuildRoot(): Path {
     val buildRoot = rootPath.resolve("xdl-build")
-    buildRoot.resolve(GradleConstants.XDL_SETTINGS_FILE_NAME).createParentDirectories().createFile()
+    buildRoot.resolve(GradleConstants.XDL_SETTINGS_FILE_NAME).createFile()
     buildRoot.resolve(GradleConstants.XDL_SCRIPT_NAME).createFile()
     buildRoot.resolve("README.md").createFile()
     return buildRoot
