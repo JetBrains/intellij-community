@@ -5,10 +5,15 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.awt.Color
+import java.awt.EventQueue
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
+import javax.swing.JPanel
 
 /** The background picture of the migration windows: the size check of a PNG and the read of the picture from the content file. */
 internal class MigrationBackgroundTest {
@@ -127,4 +132,32 @@ internal class MigrationBackgroundTest {
     assertThat(checkedMigrationBackground(picture, "test")).isSameAs(picture)
   }
 
+  @Test
+  fun `a background is drawn after it is rendered outside the EDT`() {
+    val red = BufferedImage(40, 20, BufferedImage.TYPE_INT_ARGB)
+    red.createGraphics().apply { color = Color.RED; fillRect(0, 0, 40, 20); dispose() }
+    val out = ByteArrayOutputStream()
+    ImageIO.write(red, "png", out)
+    val background = MigrationBackground(MigrationImageData(out.toByteArray(), out.toByteArray())) { true }
+
+    var repainted: CountDownLatch? = null
+    val component = object : JPanel() {
+      override fun repaint() {
+        repainted?.countDown()
+      }
+    }
+    repainted = CountDownLatch(1)
+    val canvas = BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB)
+    fun paint() = EventQueue.invokeAndWait {
+      val g = canvas.createGraphics()
+      background.paint(component, g, 100, 100)
+      g.dispose()
+    }
+
+    paint()
+    assertThat(canvas.getRGB(95, 5)).isEqualTo(0)
+    assertThat(repainted.await(30, TimeUnit.SECONDS)).isTrue()
+    paint()
+    assertThat(Color(canvas.getRGB(95, 5), true)).isEqualTo(Color.RED)
+  }
 }
