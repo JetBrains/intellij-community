@@ -28216,6 +28216,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             KotlinTestUtils.runTest(this::doTest, this, testDataFilePath);
         }
 
+        @TestMetadata("aliasOnItself.kt")
+        public void testAliasOnItself() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/replaceWithImportAlias/aliasOnItself.kt");
+        }
+
         @TestMetadata("class.kt")
         public void testClass() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/replaceWithImportAlias/class.kt");

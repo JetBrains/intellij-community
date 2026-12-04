@@ -51,7 +51,7 @@ internal class ReplaceWithImportAliasInspection :
     override fun isApplicableByPsi(element: KtNameReferenceExpression): Boolean {
         if (element.getIdentifier() == null || element.isInImportDirective()) return false
         val qualifiedElement = element.getQualifiedElement()
-        return qualifiedElement is KtDotQualifiedExpression || qualifiedElement is KtUserType
+        return qualifiedElement is KtDotQualifiedExpression || qualifiedElement is KtUserType && qualifiedElement.qualifier != null
     }
 
     context(session: KaSession)
