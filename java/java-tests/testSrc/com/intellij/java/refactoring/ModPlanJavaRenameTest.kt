@@ -2,6 +2,7 @@
 package com.intellij.java.refactoring
 
 import com.intellij.JavaTestUtil
+import com.intellij.ide.highlighter.JavaFileType
 import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.ModCommand
 import com.intellij.openapi.application.ApplicationManager
@@ -16,6 +17,7 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiField
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiFileFactory
 import com.intellij.psi.PsiJavaCodeReferenceElement
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiLabeledStatement
@@ -1370,39 +1372,47 @@ class ModPlanJavaRenameTest {
   }
 
   @Test
-  fun testAReadOnlyUsageIsSkippedWithTheOption() {
+  fun testAUsageOutsideTheProjectIsSkippedWithTheOption() {
     myFixture.addFileToProject("Meter.java", """
       public class Meter {
         int hits;
       }
       """.trimIndent())
-    val viewer = myFixture.addFileToProject("Viewer.java", """
-      public class Viewer {
-        int read(Meter meter) {
-          return meter.hits;
+    // A file with no directory is outside the content of the project, as a file of a library is.
+    val viewer = runReadActionBlocking {
+      PsiFileFactory.getInstance(project).createFileFromText("Viewer.java", JavaFileType.INSTANCE, """
+        public class Viewer {
+          int read(Meter meter) {
+            return meter.hits;
+          }
         }
-      }
-      """.trimIndent())
+        """.trimIndent(), 0, true)
+    }
     val viewerFile = viewer.virtualFile
     val viewerText = textOf(viewer)
+    val field = fieldOf("Meter", "hits")!!
 
-    WriteAction.runAndWait<Exception> { viewerFile.isWritable = false }
-    try {
-      val options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SKIP_READ_ONLY_USAGES, true)
-      val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Meter", "hits")!!, "count", options))
+    // The project scope does not hold the file, so the request searches the file itself.
+    fun planWithViewerScope(options: ModPlanOptionValues): ModPlan.AcceptedPlan {
+      val plan = inBackground {
+        val request = ModPlanRenameRefactoring.request(project, field, "count", substitute = true, options, LocalSearchScope(viewer))
+        ModPlanRenameRefactoring.getInstance().plan(request)
+      }
+      return assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan)
+    }
 
-      assertFalse(ready.usages.any { it.virtualFile == viewerFile })
-      assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(ready))
-    }
-    finally {
-      WriteAction.runAndWait<Exception> { viewerFile.isWritable = true }
-    }
+    val planOfEveryUsage = planWithViewerScope(ModPlanOptionValues.EMPTY)
+    assertTrue(planOfEveryUsage.usages.any { it.virtualFile == viewerFile })
+
+    val planOfProjectUsages = planWithViewerScope(ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SKIP_NON_PROJECT_USAGES, true))
+    assertFalse(planOfProjectUsages.usages.any { it.virtualFile == viewerFile })
+    assertInstanceOf(ModPlanExecutionResult.Applied::class.java, execute(planOfProjectUsages))
     assertNotNull(fieldOf("Meter", "count"))
     assertEquals(viewerText, textOf(viewer))
   }
 
   @Test
-  fun testAReadOnlyUsageRefusesTheWriteWithoutTheOption() {
+  fun testAReadOnlyUsageRefusesTheWrite() {
     myFixture.addFileToProject("Meter.java", """
       public class Meter {
         int hits;
@@ -1425,28 +1435,6 @@ class ModPlanJavaRenameTest {
     }
     finally {
       WriteAction.runAndWait<Exception> { viewerFile.isWritable = true }
-    }
-    assertNotNull(fieldOf("Meter", "hits"))
-  }
-
-  @Test
-  fun testAReadOnlyDeclarationRefusesTheWriteWithTheOption() {
-    val meter = myFixture.addFileToProject("Meter.java", """
-      public class Meter {
-        int hits;
-      }
-      """.trimIndent())
-    val meterFile = meter.virtualFile
-
-    WriteAction.runAndWait<Exception> { meterFile.isWritable = false }
-    try {
-      val options = ModPlanOptionValues.EMPTY.with(ModPlanRenameOptions.SKIP_READ_ONLY_USAGES, true)
-      val ready = assertInstanceOf(ModPlan.AcceptedPlan::class.java, plan(fieldOf("Meter", "hits")!!, "count", options))
-
-      assertInstanceOf(ModPlanExecutionResult.ReadOnly::class.java, execute(ready))
-    }
-    finally {
-      WriteAction.runAndWait<Exception> { meterFile.isWritable = true }
     }
     assertNotNull(fieldOf("Meter", "hits"))
   }

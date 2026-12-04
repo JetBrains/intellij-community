@@ -70,12 +70,13 @@ public final class ModPlanRenameOptions {
   public static final @NotNull ModPlanOption<String> RELATED_RENAMES =
     ModPlanOption.text("relatedRenames", "", RefactoringBundle.messagePointer("automatic.renamer.rename.to.column"));
   /**
-   * Whether a usage in a read-only file keeps its old name and the rest is renamed. Off by default: the write of a plan with such a
-   * usage is refused. A read-only file with a renamed declaration refuses the write also with the option on. The plan does not
-   * report the usages that it skips.
+   * Whether a usage in a file outside the content of the project keeps its old name and the rest is renamed, such as a usage in the
+   * sources of a library. Off by default: such a usage is renamed as any other one. The check does not depend on the read-only state
+   * of the file, so a client whose files are all read-only can use it, such as the analysis context of LSP. The plan does not report the
+   * usages that it skips.
    */
-  public static final @NotNull ModPlanOption<Boolean> SKIP_READ_ONLY_USAGES =
-    ModPlanOption.bool("skipReadOnlyUsages", false, RefactoringBundle.messagePointer("modplan.rename.skip.read.only.usages"));
+  public static final @NotNull ModPlanOption<Boolean> SKIP_NON_PROJECT_USAGES =
+    ModPlanOption.bool("skipNonProjectUsages", false, RefactoringBundle.messagePointer("modplan.rename.skip.non.project.usages"));
   /**
    * The place where the rename started, such as the position of an LSP or an MCP request: the URL of the file and the offset, see
    * {@link #formatStartPlace}. The caller sets it, as {@link #NEW_NAME}. The owner of the requested subject may read it in

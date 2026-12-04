@@ -5,10 +5,10 @@ import com.intellij.lang.findUsages.DescriptiveNameUtil
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.pom.PomTargetPsiElement
 import com.intellij.psi.PsiElement
@@ -196,7 +196,8 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
    *
    * [searches] gives the usages, so each subject is searched once in a run. The final step runs again for an exclusion, see
    * [ModPlanRefactoring.EXCLUDED_USAGES]. Then each owner gets the usages that are left, as the legacy rename gives `renameElement` the
-   * usages that are left. With [ModPlanRenameOptions.SKIP_READ_ONLY_USAGES] a usage in a read-only file is left out as an excluded one.
+   * usages that are left. With [ModPlanRenameOptions.SKIP_NON_PROJECT_USAGES] a usage in a file outside the content of the project is left
+   * out as an excluded one.
    */
   private fun createPlanFromUsages(
     request: ModPlanRequest,
@@ -210,7 +211,8 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
 
     // A place that an earlier subject found is its own; the usages of one subject may share a place, such as a collision and a reference.
     val placesOfEarlierSubjects = HashSet<Triple<VirtualFile?, Int, Int>>()
-    val skipReadOnlyUsages = request.optionValues().get(ModPlanRenameOptions.SKIP_READ_ONLY_USAGES)
+    val skipNonProjectUsages = request.optionValues().get(ModPlanRenameOptions.SKIP_NON_PROJECT_USAGES)
+    val projectFileIndex = ProjectFileIndex.getInstance(request.project())
     val keptUsages = owners.map { [subject, owner] ->
       val usagesOfSubject = searches.usagesOf(subject, owner, elementsForRename, request).filter { usage ->
         usage.collisionKind() == CollisionKind.RESOLVABLE || usage.place()?.let { keyOf(it) } !in placesOfEarlierSubjects
@@ -223,9 +225,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
         when {
           place == null -> true
           ModPlanRefactoring.isExcluded(request, place) -> false
-          // The same check as in ModPlanExecutor.run.
-          skipReadOnlyUsages && file != null &&
-          (!file.isWritable || FileDocumentManager.getInstance().getCachedDocument(file)?.isWritable == false) -> false
+          skipNonProjectUsages && file != null && !projectFileIndex.isInContent(file) -> false
           else -> true
         }
       }

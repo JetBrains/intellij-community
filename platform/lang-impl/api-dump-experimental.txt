@@ -1043,7 +1043,7 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - sf:RENAMERS:com.intellij.refactoring.modplan.ModPlanOption
 - sf:SEARCH_IN_COMMENTS:com.intellij.refactoring.modplan.ModPlanOption
 - sf:SEARCH_TEXT_OCCURRENCES:com.intellij.refactoring.modplan.ModPlanOption
-- sf:SKIP_READ_ONLY_USAGES:com.intellij.refactoring.modplan.ModPlanOption
+- sf:SKIP_NON_PROJECT_USAGES:com.intellij.refactoring.modplan.ModPlanOption
 - sf:START_PLACE:com.intellij.refactoring.modplan.ModPlanOption
 - sf:SUBSTITUTE_TARGET:com.intellij.refactoring.modplan.ModPlanOption
 - s:findStartElement(com.intellij.refactoring.modplan.ModPlanRequest):com.intellij.psi.PsiElement
