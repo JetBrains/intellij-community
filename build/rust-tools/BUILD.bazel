@@ -11,11 +11,13 @@ load("//tools/jscpd-test:defs.bzl", "code_gates")
 load(":defs.bzl", "COMMUNITY_WORKSPACE_LINTS", "NOT_ON_WINDOWS", "rust_lints_equal_check", "rust_tool_sources")
 
 # `community/.bazelrc` gives `clippy.toml` to the Bazel clippy aspect as `@rules_rust//rust/settings:clippy.toml`.
+# `rust_fmt_test` of `defs.bzl` reads `rustfmt.toml`.
 # `sync.mjs --render` writes the copy of one workspace, which a Bazel test of that workspace compares with its copy.
 exports_files(
     [
         "clippy.toml",
         "lints.toml",
+        "rustfmt.toml",
         "sync.mjs",
     ],
     visibility = ["//visibility:public"],

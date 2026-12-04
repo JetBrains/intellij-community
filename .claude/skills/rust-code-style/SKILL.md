@@ -66,6 +66,8 @@ A person- or agent-facing CLI uses clap derive: help, environment variables, sug
 
 - The width is 140 columns, as in the root `.editorconfig`. The synced `rustfmt.toml` of each workspace sets it.
 - Run `cargo fmt` in the workspace directory before every commit.
+- The test `<crate>-rustfmt` of each crate runs the rustfmt of the Bazel toolchain with `rustfmt.toml` of rust-tools.
+  It fails on a file that `cargo fmt` would change.
 - Format a whole workspace in its own commit, without other changes.
 
 ## 4. Lints

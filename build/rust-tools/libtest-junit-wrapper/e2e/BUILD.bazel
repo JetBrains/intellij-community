@@ -1,4 +1,5 @@
 load("@rules_rs//rs:rust_test.bzl", "rust_test")
+load("//build/rust-tools:defs.bzl", "rust_fmt_test")
 
 # Two tests of the fixture fail on purpose, so the target carries the `manual` tag and no wildcard runs it.
 rust_test(
@@ -32,4 +33,11 @@ filegroup(
     name = "e2e_sources",
     srcs = glob(["*.rs"]),
     visibility = ["//build/rust-tools:__pkg__"],
+)
+
+# rustfmt over the Rust files of this package.
+rust_fmt_test(
+    name = "e2e-rustfmt",
+    size = "small",
+    srcs = [":e2e_sources"],
 )

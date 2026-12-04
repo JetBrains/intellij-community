@@ -67,7 +67,9 @@ equal to the sources.
    `@<hub>//:workspace_cargo_lints`.
 5. `rust_lints_as_errors(name = "lints", cargo = "@<hub>//:workspace_cargo_lints")` in the workspace package. Every
    `rust_library`, `rust_binary` and `rust_test` gets it as `lint_config`.
-6. One `<crate>-clippy` test per crate, over the crate and its tests.
+6. One `<crate>-clippy` test per crate, over the crate and its tests, and one `<crate>-rustfmt` test per crate. The
+   rustfmt test runs `rustfmt --check` of the Bazel toolchain with `rustfmt.toml` here over every Rust file of the
+   package, the tests included. It runs from both roots.
 7. A Windows clippy target set: `windows_clippy_tests` over the binaries, one test per Windows platform, run from a
    macOS or Linux host. It lints the `cfg(windows)` code that the host never compiles.
 8. A closure test for every Bazel action tool: `<bin>_closure_test` compares the crates that the tool links with its
@@ -93,7 +95,7 @@ equal to the sources.
 | distribution tools | None. |
 | BT | None. BT has no Bazel action tool, so it has no closure test. |
 | Air UI-lane tooling | None. |
-| Air session supervisor | None. No crate is a Bazel action tool, so none has a closure test. `air-ide` is a `cdylib`, which `rust_tool_crate` does not declare, so `air_ide_crate` declares its library, test and clippy test with the functions of the hub. Item 11 scans the community workspaces only, so the copy-paste gate of this workspace is `//plugins/air:air-duplicate-code_test`. |
+| Air session supervisor | Item 6: the `<crate>-rustfmt` tests are off, because the code is not rustfmt-clean yet. No crate is a Bazel action tool, so none has a closure test. `air-ide` is a `cdylib`, which `rust_tool_crate` does not declare, so `air_ide_crate` declares its library, test and clippy test with the functions of the hub. Item 11 scans the community workspaces only, so the copy-paste gate of this workspace is `//plugins/air:air-duplicate-code_test`. |
 | portal server | Items 4 to 8, and item 11, because the gate scans only the community workspaces. The portal Dockerfile builds the server with cargo, and Bazel does not build it. The gates are `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test` in its directory, and `sync.mjs --check`. |
 
 ## The Bazel macro core
@@ -104,8 +106,8 @@ declaration states its arguments.
 - `rust_tool_hub` binds the core to one crate hub. Starlark cannot load a file by a name that is known only at run
   time, so the `defs.bzl` of a workspace loads the functions of its hub and passes them in.
 - `rust_tool_crate` declares one crate: the library or the binary, a `<bin>-bin` per binary of a library crate, its
-  unit test, an integration test per `tests/*.rs`, the `testdata/` filegroup, the closure test, and
-  `<crate>-clippy`. A workspace can give it another test rule, such as a wrapper that writes a JUnit report, which
+  unit test, an integration test per `tests/*.rs`, the `testdata/` filegroup, the closure test, `<crate>-clippy`, and
+  `<crate>-rustfmt`. A workspace can give it another test rule, such as a wrapper that writes a JUnit report, which
   the integration tests use too, the run-time data and environment of the integration tests, and the constraints of a
   crate that some hosts do not build. With the `dep_data` of its hub, a package without `src/lib.rs` is a binary
   crate, named after its one `[[bin]]`.
@@ -123,6 +125,9 @@ declaration states its arguments.
 - `platform_clippy_tests` declares `clippy-<os>-<arch>` per platform, such as the Linux platforms of
   `LINUX_MUSL_PLATFORMS`. `windows_clippy_tests` declares `clippy-windows-x86_64` and `clippy-windows-arm64` with it,
   and optional compile checks.
+- `rust_fmt_test` fails when a Rust file is not rustfmt-clean. It reads files, not targets: the clippy aspect skips
+  an external target, but this test checks a community crate from the ultimate root too. A package that the macro
+  core does not declare, such as `libtest-junit-wrapper/e2e`, declares the test itself.
 - `NOT_ON_WINDOWS` is the `target_compatible_with` of a target that a Windows host does not build.
 
 Each workspace keeps a thin binding with its own signature:
@@ -143,6 +148,7 @@ cd community && ./bazel.cmd test //build/rust-tools/...     # the equal tables o
 ./community/tools/jscpd.cmd -c community/build/rust-tools/.jscpd.json --reporters ai --exit-code 1   # the same scan
 ./bazel.cmd test //build/dist-tools:lints_equal_test     # the same tables from the ultimate root
 cargo fmt --check && cargo clippy --all-targets             # in each workspace directory of manifestPaths
+cd community && ./bazel.cmd test $(./bazel.cmd query 'kind(rust_fmt_test, //...)')   # every rustfmt test
 ```
 
 The Windows check of a workspace is `bazel test` of its `windows_clippy_tests` targets, plus a cross-target cargo
