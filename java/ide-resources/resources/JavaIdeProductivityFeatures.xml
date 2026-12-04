@@ -212,6 +212,24 @@
       successive-show="8"
       utility-score="3"
       />
+    <feature
+      id="refactoring.rename.fix"
+      show-in-guide="false"
+      min-usage-count="3"
+      utility-score="3"
+      />
+    <feature
+      id="refactoring.safeDelete"
+      show-in-guide="false"
+      min-usage-count="3"
+      utility-score="3"
+      />
+    <feature
+      id="refactoring.safeDelete.fix"
+      show-in-guide="false"
+      min-usage-count="3"
+      utility-score="3"
+      />
   </group>
 
   <group id="ant">
