@@ -23,19 +23,12 @@ fn takes_the_class_of_each_module_from_the_arguments() {
         classes,
         Classes::new(
             None,
-            vec![
-                mapping("hop", "com.example.HopTest"),
-                mapping("bundle", "com.example.BundleTest")
-            ]
+            vec![mapping("hop", "com.example.HopTest"), mapping("bundle", "com.example.BundleTest")]
         )
     );
-    assert_eq!(
-        rest,
-        os_args(&["--nocapture", "--wrapper-include-module=hop"])
-    );
+    assert_eq!(rest, os_args(&["--nocapture", "--wrapper-include-module=hop"]));
     assert!(classes.maps_modules());
-    let (plain, _) =
-        Classes::take_from(Some("C".to_owned()), os_args(&["--shuffle"])).expect("the classes");
+    let (plain, _) = Classes::take_from(Some("C".to_owned()), os_args(&["--shuffle"])).expect("the classes");
     assert!(!plain.maps_modules());
     assert!(plain.is_active());
 }
@@ -49,19 +42,13 @@ fn refuses_an_option_without_a_module_or_a_class() {
     ] {
         let error = Classes::take_from(None, os_args(&[arg])).expect_err("a refusal");
 
-        assert!(
-            error.to_string().contains("must name a module and a class"),
-            "{error}"
-        );
+        assert!(error.to_string().contains("must name a module and a class"), "{error}");
     }
 }
 
 #[test]
 fn refuses_a_module_with_two_classes() {
-    let args = os_args(&[
-        "--wrapper-class-for-module=hop=A",
-        "--wrapper-class-for-module=hop=B",
-    ]);
+    let args = os_args(&["--wrapper-class-for-module=hop=A", "--wrapper-class-for-module=hop=B"]);
 
     let error = Classes::take_from(None, args).expect_err("a refusal");
 
@@ -74,23 +61,11 @@ fn refuses_a_module_with_two_classes() {
 /// A test takes the class of its module, a nested module included, and else the class of the target.
 #[test]
 fn gives_each_test_the_class_of_its_module() {
-    let classes = Classes::new(
-        Some("com.example.RestTest".to_owned()),
-        vec![mapping("hop", "com.example.HopTest")],
-    );
+    let classes = Classes::new(Some("com.example.RestTest".to_owned()), vec![mapping("hop", "com.example.HopTest")]);
 
-    assert_eq!(
-        classes.class_of("hop::noHopSumsAContext"),
-        Some("com.example.HopTest")
-    );
-    assert_eq!(
-        classes.class_of("gates::hop::tests::scan"),
-        Some("com.example.HopTest")
-    );
-    assert_eq!(
-        classes.class_of("hop_cache::scan"),
-        Some("com.example.RestTest")
-    );
+    assert_eq!(classes.class_of("hop::noHopSumsAContext"), Some("com.example.HopTest"));
+    assert_eq!(classes.class_of("gates::hop::tests::scan"), Some("com.example.HopTest"));
+    assert_eq!(classes.class_of("hop_cache::scan"), Some("com.example.RestTest"));
     assert_eq!(classes.module_class("hop_cache::scan"), None);
     assert_eq!(classes.class_of("hop"), Some("com.example.RestTest"));
     assert!(classes.names("com.example.HopTest"));
@@ -102,18 +77,14 @@ fn gives_each_test_the_class_of_its_module() {
 fn refuses_two_tests_of_one_case_name_under_one_class() {
     let classes = Classes::new(Some("com.example.ModelTest".to_owned()), vec![]);
 
-    let error = classes
-        .check(&names(&["model::a", "descriptors::a"]))
-        .expect_err("a refusal");
+    let error = classes.check(&names(&["model::a", "descriptors::a"])).expect_err("a refusal");
 
     assert_eq!(
         error.to_string(),
         "The tests model::a and descriptors::a have the one case name a under the class \
          com.example.ModelTest. Rename one of them."
     );
-    classes
-        .check(&names(&["model::a", "model::b"]))
-        .expect("no refusal");
+    classes.check(&names(&["model::a", "model::b"])).expect("no refusal");
 }
 
 /// Two classes of two modules can each hold a case of one name, as two JUnit classes can.
@@ -122,12 +93,7 @@ fn accepts_one_case_name_under_two_classes() {
     let classes = Classes::new(None, vec![mapping("hop", "A"), mapping("bundle", "B")]);
 
     classes
-        .check(&names(&[
-            "hop::scan",
-            "bundle::scan",
-            "other::scan",
-            "more::scan",
-        ]))
+        .check(&names(&["hop::scan", "bundle::scan", "other::scan", "more::scan"]))
         .expect("no refusal");
 }
 
@@ -135,9 +101,7 @@ fn accepts_one_case_name_under_two_classes() {
 fn refuses_a_test_in_two_modules_of_two_classes() {
     let classes = Classes::new(None, vec![mapping("gates", "A"), mapping("hop", "B")]);
 
-    let error = classes
-        .check(&names(&["gates::hop::scan"]))
-        .expect_err("a refusal");
+    let error = classes.check(&names(&["gates::hop::scan"])).expect_err("a refusal");
 
     assert_eq!(
         error.to_string(),
@@ -151,9 +115,7 @@ fn refuses_a_test_in_two_modules_of_two_classes() {
 fn refuses_a_module_without_a_test() {
     let classes = Classes::new(None, vec![mapping("hop", "A"), mapping("hops", "B")]);
 
-    let error = classes
-        .check(&names(&["hop::scan"]))
-        .expect_err("a refusal");
+    let error = classes.check(&names(&["hop::scan"])).expect_err("a refusal");
 
     assert_eq!(
         error.to_string(),

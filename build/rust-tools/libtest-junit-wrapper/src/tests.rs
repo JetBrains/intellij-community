@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use super::{
-    batches, crash_message, failed, filters, is_jvm_flag, libtest_positional, parse_shard,
-    record_crash, select, split_event, test_names, Filter, LibtestFilters, ModuleSplit, Shard,
+    Filter, LibtestFilters, ModuleSplit, Shard, batches, crash_message, failed, filters, is_jvm_flag, libtest_positional, parse_shard,
+    record_crash, select, split_event, test_names,
 };
 use crate::classes::Classes;
 use crate::event::{Event, Outcome, TestResult};
@@ -123,9 +123,18 @@ fn reads_the_class_of_a_module_in_a_filter() {
             &gate_classes()
         ),
         vec![
-            Filter { class: Some("com.example.HopTest".to_owned()), name: Some("a".to_owned()) },
-            Filter { class: Some("com.example.BundleTest".to_owned()), name: None },
-            Filter { class: None, name: Some("com.example.OtherTest#b".to_owned()) },
+            Filter {
+                class: Some("com.example.HopTest".to_owned()),
+                name: Some("a".to_owned())
+            },
+            Filter {
+                class: Some("com.example.BundleTest".to_owned()),
+                name: None
+            },
+            Filter {
+                class: None,
+                name: Some("com.example.OtherTest#b".to_owned())
+            },
         ]
     );
 }
@@ -134,30 +143,21 @@ fn reads_the_class_of_a_module_in_a_filter() {
 fn names_no_test_when_every_test_reported_a_result() {
     let message = crash_message(134, &[]);
 
-    assert_eq!(
-        message,
-        "The test binary exited with 134 and reported no failure of its own."
-    );
+    assert_eq!(message, "The test binary exited with 134 and reported no failure of its own.");
 }
 
 #[test]
 fn names_the_one_test_which_reported_no_result() {
     let message = crash_message(134, &["a::b"]);
 
-    assert!(
-        message.ends_with("The test which still ran is a::b."),
-        "{message}"
-    );
+    assert!(message.ends_with("The test which still ran is a::b."), "{message}");
 }
 
 #[test]
 fn names_every_test_which_reported_no_result() {
     let message = crash_message(134, &["a", "b"]);
 
-    assert!(
-        message.ends_with("The tests which still ran are a, b."),
-        "{message}"
-    );
+    assert!(message.ends_with("The tests which still ran are a, b."), "{message}");
 }
 
 #[test]
@@ -241,7 +241,13 @@ pub(crate) fn names(names: &[&str]) -> Vec<String> {
 }
 
 fn name_filters(texts: &[&str]) -> Vec<Filter> {
-    texts.iter().map(|text| Filter { class: None, name: Some((*text).to_owned()) }).collect()
+    texts
+        .iter()
+        .map(|text| Filter {
+            class: None,
+            name: Some((*text).to_owned()),
+        })
+        .collect()
 }
 
 const SPLIT_TESTS: [&str; 5] = [
@@ -253,11 +259,17 @@ const SPLIT_TESTS: [&str; 5] = [
 ];
 
 fn only(module: &str) -> ModuleSplit {
-    ModuleSplit { include: names(&[module]), exclude: vec![] }
+    ModuleSplit {
+        include: names(&[module]),
+        exclude: vec![],
+    }
 }
 
 fn without(module: &str) -> ModuleSplit {
-    ModuleSplit { include: vec![], exclude: names(&[module]) }
+    ModuleSplit {
+        include: vec![],
+        exclude: names(&[module]),
+    }
 }
 
 /// The options of the split never reach libtest, and the other arguments keep their order.
@@ -292,9 +304,8 @@ fn a_split_keeps_or_drops_the_tests_of_a_module() {
 #[test]
 fn a_filter_selects_within_the_part_of_the_split() {
     let none = LibtestFilters::default();
-    let select_by = |filter: &str, split: &ModuleSplit| {
-        select(names(&SPLIT_TESTS), &name_filters(&[filter]), &none, split, &Classes::default())
-    };
+    let select_by =
+        |filter: &str, split: &ModuleSplit| select(names(&SPLIT_TESTS), &name_filters(&[filter]), &none, split, &Classes::default());
 
     assert_eq!(
         select_by("a::real_git::reads", &only("real_git")),
@@ -318,7 +329,11 @@ fn exact_and_skip_of_the_target_hold_in_a_split() {
 
     assert_eq!(
         exact,
-        LibtestFilters { filters: vec![], exact: true, skip: names(&["a::real_git::reads_more"]) }
+        LibtestFilters {
+            filters: vec![],
+            exact: true,
+            skip: names(&["a::real_git::reads_more"])
+        }
     );
     assert_eq!(rest, os_args(&["--shuffle"]));
     let filter = name_filters(&["a::real_git::reads"]);
@@ -364,7 +379,14 @@ fn takes_the_positional_filters_from_the_arguments() {
 
     let (libtest, rest) = LibtestFilters::take_from(args);
 
-    assert_eq!(libtest, LibtestFilters { filters: names(&["reads"]), exact: false, skip: vec![] });
+    assert_eq!(
+        libtest,
+        LibtestFilters {
+            filters: names(&["reads"]),
+            exact: false,
+            skip: vec![]
+        }
+    );
     assert_eq!(rest, os_args(&["--test-threads", "4", "--shuffle", "--format=json", "-Z", "x"]));
 }
 
@@ -374,7 +396,13 @@ fn takes_the_positional_filters_from_the_arguments() {
 #[test]
 fn a_shard_runs_only_the_tests_of_a_positional_filter_of_the_target() {
     let (libtest, rest) = LibtestFilters::take_from(os_args(&["a::keep"]));
-    let chosen = select(names(&["a::keep", "b::other"]), &[], &libtest, &ModuleSplit::default(), &Classes::default());
+    let chosen = select(
+        names(&["a::keep", "b::other"]),
+        &[],
+        &libtest,
+        &ModuleSplit::default(),
+        &Classes::default(),
+    );
 
     assert_eq!(rest, Vec::<OsString>::new());
     assert_eq!(Shard { index: 0, total: 2 }.slice(chosen.clone()), names(&["a::keep"]));
@@ -389,7 +417,13 @@ fn an_empty_positional_filter_keeps_every_test() {
 
     assert_eq!(rest, Vec::<OsString>::new());
     assert_eq!(
-        select(names(&["a::keep", "b::other"]), &[], &libtest, &ModuleSplit::default(), &Classes::default()),
+        select(
+            names(&["a::keep", "b::other"]),
+            &[],
+            &libtest,
+            &ModuleSplit::default(),
+            &Classes::default()
+        ),
         names(&["a::keep", "b::other"])
     );
 }

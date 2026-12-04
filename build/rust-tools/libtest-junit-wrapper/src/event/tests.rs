@@ -6,10 +6,7 @@ use super::{Event, Outcome, TestResult};
 fn reads_the_start_of_a_run() {
     let line = r#"{ "type": "suite", "event": "started", "test_count": 3 }"#;
 
-    assert_eq!(
-        Event::parse(line),
-        Some(Event::SuiteStarted { test_count: 3 })
-    );
+    assert_eq!(Event::parse(line), Some(Event::SuiteStarted { test_count: 3 }));
 }
 
 #[test]
@@ -47,16 +44,12 @@ fn reads_the_escapes_of_a_captured_output() {
     let Some(Event::TestFinished(result)) = Event::parse(line) else {
         panic!("expected the result of a test");
     };
-    assert_eq!(
-        result.stdout.as_deref(),
-        Some("a \"quote\", a \\, a \n and a \u{7}")
-    );
+    assert_eq!(result.stdout.as_deref(), Some("a \"quote\", a \\, a \n and a \u{7}"));
 }
 
 #[test]
 fn tells_a_time_limit_from_another_failure() {
-    let line =
-        r#"{ "type": "test", "name": "b", "event": "failed", "reason": "time limit exceeded" }"#;
+    let line = r#"{ "type": "test", "name": "b", "event": "failed", "reason": "time limit exceeded" }"#;
 
     let Some(Event::TestFinished(result)) = Event::parse(line) else {
         panic!("expected the result of a test");
@@ -89,9 +82,7 @@ fn reads_a_benchmark_as_a_test_which_passed() {
 fn reads_the_start_of_a_test() {
     assert_eq!(
         Event::parse(r#"{ "type": "test", "event": "started", "name": "b" }"#),
-        Some(Event::TestStarted {
-            name: "b".to_owned()
-        })
+        Some(Event::TestStarted { name: "b".to_owned() })
     );
 }
 
@@ -101,9 +92,7 @@ fn reads_the_start_of_a_test() {
 fn reads_the_warning_of_a_slow_test_as_no_result() {
     assert_eq!(
         Event::parse(r#"{ "type": "test", "event": "timeout", "name": "b" }"#),
-        Some(Event::TestStillRunning {
-            name: "b".to_owned()
-        })
+        Some(Event::TestStillRunning { name: "b".to_owned() })
     );
 }
 
@@ -113,10 +102,7 @@ fn reports_nothing_for_every_other_event() {
         Event::parse(r#"{ "type": "suite", "event": "ok", "passed": 1 }"#),
         Some(Event::Other)
     );
-    assert_eq!(
-        Event::parse(r#"{ "type": "suite", "event": "discovery" }"#),
-        Some(Event::Other)
-    );
+    assert_eq!(Event::parse(r#"{ "type": "suite", "event": "discovery" }"#), Some(Event::Other));
 }
 
 #[test]
@@ -133,10 +119,7 @@ fn holds_no_event_for_a_result_without_a_name() {
 
 #[test]
 fn drops_a_line_whose_field_holds_the_wrong_type() {
-    assert_eq!(
-        Event::parse(r#"{ "type": "test", "name": 12, "event": "ok" }"#),
-        None
-    );
+    assert_eq!(Event::parse(r#"{ "type": "test", "name": 12, "event": "ok" }"#), None);
     assert_eq!(
         Event::parse(r#"{ "type": "test", "name": "b", "event": "ok", "exec_time": "slow" }"#),
         None

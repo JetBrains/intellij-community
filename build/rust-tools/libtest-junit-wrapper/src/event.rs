@@ -97,9 +97,7 @@ impl Event {
             // A benchmark line carries no event, and libtest reports no failure for it.
             ("test", Some("ok")) | ("bench", _) => test_finished(line.name?, Outcome::Passed),
             ("test", Some("ignored")) => test_finished(line.name?, Outcome::Ignored),
-            ("test", Some("failed")) if line.reason.as_deref() == Some(TIME_LIMIT_REASON) => {
-                test_finished(line.name?, Outcome::TimedOut)
-            }
+            ("test", Some("failed")) if line.reason.as_deref() == Some(TIME_LIMIT_REASON) => test_finished(line.name?, Outcome::TimedOut),
             ("test", Some("failed")) => test_finished(line.name?, Outcome::Failed),
             _ => Some(Self::Other),
         }

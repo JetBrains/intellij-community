@@ -32,17 +32,11 @@ impl Classes {
 
     /// The classes of the options of the tool in `args` with the class `default` of the target, and the other
     /// arguments in their order. An option without a module or a class, and a module with two classes, are refused.
-    pub(crate) fn take_from(
-        default: Option<String>,
-        args: Vec<OsString>,
-    ) -> io::Result<(Self, Vec<OsString>)> {
+    pub(crate) fn take_from(default: Option<String>, args: Vec<OsString>) -> io::Result<(Self, Vec<OsString>)> {
         let mut modules: Vec<(String, String)> = Vec::new();
         let mut rest = Vec::new();
         for arg in args {
-            let Some(mapping) = arg
-                .to_str()
-                .and_then(|text| text.strip_prefix(CLASS_FOR_MODULE_OPTION))
-            else {
+            let Some(mapping) = arg.to_str().and_then(|text| text.strip_prefix(CLASS_FOR_MODULE_OPTION)) else {
                 rest.push(arg);
                 continue;
             };
@@ -90,8 +84,7 @@ impl Classes {
 
     /// Whether `class` is a class of the report: the class of the target or the class of a module.
     pub(crate) fn names(&self, class: &str) -> bool {
-        self.default.as_deref() == Some(class)
-            || self.modules.iter().any(|(_, known)| known == class)
+        self.default.as_deref() == Some(class) || self.modules.iter().any(|(_, known)| known == class)
     }
 
     /// Refuses a listing of `names` that gives the report two cases of one name under one class, a test that two
@@ -107,13 +100,8 @@ impl Classes {
         }
         let mut seen: Vec<(&str, &str)> = Vec::new();
         for name in names {
-            let mut classes = self
-                .modules
-                .iter()
-                .filter(|(module, _)| is_in_module(name, module));
-            if let (Some((first, first_class)), Some((second, second_class))) =
-                (classes.next(), classes.next())
-            {
+            let mut classes = self.modules.iter().filter(|(module, _)| is_in_module(name, module));
+            if let (Some((first, first_class)), Some((second, second_class))) = (classes.next(), classes.next()) {
                 if first_class != second_class {
                     return Err(io::Error::other(format!(
                         "The test {name} is in the module {first} of the class {first_class} and in the module \
@@ -125,9 +113,10 @@ impl Classes {
                 continue;
             };
             let case = crate::junit::case_name(name);
-            if let Some((first, _)) = seen.iter().find(|(first, first_class)| {
-                *first_class == class && crate::junit::case_name(first) == case
-            }) {
+            if let Some((first, _)) = seen
+                .iter()
+                .find(|(first, first_class)| *first_class == class && crate::junit::case_name(first) == case)
+            {
                 return Err(io::Error::other(format!(
                     "The tests {first} and {name} have the one case name {case} under the class {class}. \
                      Rename one of them."

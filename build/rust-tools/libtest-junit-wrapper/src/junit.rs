@@ -4,7 +4,7 @@
 
 use crate::classes::Classes;
 use crate::event::{Outcome, TestResult};
-use crate::report::{counts_of, Counts, Report};
+use crate::report::{Counts, Report, counts_of};
 use std::io::{self, Write};
 
 /// The message of a test which failed and wrote nothing this tool can summarize.
@@ -42,12 +42,7 @@ struct Problem {
 /// in the suite of `report`. The time of each suite is then the span of its tests, as the time of a JUnit class is.
 /// The tests of a class run in parallel and can wait for one shared setup, so the sum of their times would count that
 /// wait once for each test. A report without the times of the run takes the sum.
-pub(crate) fn write_report(
-    report: &Report,
-    seconds: f64,
-    classes: &Classes,
-    out: &mut impl Write,
-) -> io::Result<()> {
+pub(crate) fn write_report(report: &Report, seconds: f64, classes: &Classes, out: &mut impl Write) -> io::Result<()> {
     writeln!(out, r#"<?xml version="1.0" encoding="UTF-8"?>"#)?;
     writeln!(out, "<testsuites {}>", totals(&report.counts(), seconds))?;
     for (suite, results) in suites(report, classes) {
@@ -59,12 +54,7 @@ pub(crate) fn write_report(
             seconds
         };
         let counts = counts_of(results.iter().copied());
-        writeln!(
-            out,
-            r#"  <testsuite name="{}" {}>"#,
-            escape(suite),
-            totals(&counts, time)
-        )?;
+        writeln!(out, r#"  <testsuite name="{}" {}>"#, escape(suite), totals(&counts, time))?;
         for result in results {
             write_test_case(result, classes.class_of(&result.name), out)?;
         }
@@ -102,11 +92,7 @@ fn suites<'a>(report: &'a Report, classes: &'a Classes) -> Vec<(&'a str, Vec<&'a
     suites
 }
 
-fn write_test_case(
-    result: &TestResult,
-    class: Option<&str>,
-    out: &mut impl Write,
-) -> io::Result<()> {
+fn write_test_case(result: &TestResult, class: Option<&str>, out: &mut impl Write) -> io::Result<()> {
     let (class_name, name) = match class {
         Some(class) => (class, case_name(&result.name)),
         None => split_name(&result.name),
@@ -184,18 +170,9 @@ fn failure_message(result: &TestResult) -> String {
 /// An output which holds a panic gives the line of the panic and the line after it. Every other output
 /// gives its first line, which is where a test that returned an error puts the error.
 fn summary_of(stdout: &str) -> Option<String> {
-    let lines = || {
-        stdout
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-    };
+    let lines = || stdout.lines().map(str::trim).filter(|line| !line.is_empty());
     let summary = match lines().position(|line| line.contains(PANIC_MARKER)) {
-        Some(panic) => lines()
-            .skip(panic)
-            .take(PANIC_LINES)
-            .collect::<Vec<&str>>()
-            .join(" "),
+        Some(panic) => lines().skip(panic).take(PANIC_LINES).collect::<Vec<&str>>().join(" "),
         None => lines().next()?.to_owned(),
     };
     Some(truncate(summary.trim(), MESSAGE_LIMIT))
