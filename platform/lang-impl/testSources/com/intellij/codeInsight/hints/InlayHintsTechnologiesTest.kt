@@ -14,15 +14,12 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
-import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileTypes.PlainTextLanguage
-import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiPlainText
-import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.IndexingTestUtil.Companion.suspendUntilIndexesAreReady
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
@@ -130,8 +127,8 @@ internal class InlayHintsTechnologiesTest {
     }
   }
 
-  private fun installFilter(disposable: Disposable): FakeFilter {
-    val filter = FakeFilter(project, providerModule)
+  private fun installFilter(disposable: Disposable): OneModuleTechnologyFilter {
+    val filter = OneModuleTechnologyFilter(project, providerModule)
     ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
     return filter
   }
@@ -168,27 +165,6 @@ internal class InlayHintsTechnologiesTest {
 private const val DECLARATIVE_PROVIDER_ID = "technology.declarative"
 
 private val MARKING_PROVIDER_KEY = SettingsKey<NoSettings>("technology.inlays")
-
-/** Decides if [module] applies to [project]. Every other module applies. */
-private class FakeFilter(private val project: Project, private val module: PluginDescriptor) : FakeTechnologyFilterBase() {
-  @Volatile
-  private var applicable = true
-
-  override fun isRestricted(project: Project): Boolean = project === this.project
-
-  override fun isApplicable(module: PluginDescriptor, project: Project): Boolean {
-    return project !== this.project || module !== this.module || applicable
-  }
-
-  /** Changes the answer for [module] and tells the listeners on the EDT, as the filter of a product does. */
-  suspend fun changeApplicable(value: Boolean) {
-    applicable = value
-    incModificationCount()
-    withContext(Dispatchers.EDT) {
-      ApplicationManager.getApplication().messageBus.syncPublisher(TechnologyFilter.TOPIC).applicabilityChanged(project)
-    }
-  }
-}
 
 /** Adds a declarative hint at the start of a file. The extension point creates the instance by reflection. */
 private class MarkingDeclarativeProvider : DeclarativeInlayHintsProvider {
