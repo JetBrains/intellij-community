@@ -1439,7 +1439,6 @@ private fun publishTestDiscovery(messages: BuildMessages, file: String?) {
 }
 
 private val COMMUNITY_AGGREGATOR_JPS_MODULES_ALLOWLIST = setOf(
-  "intellij.devkit.kotlin.tests",
   "intellij.devkit.themes.tests",
   "intellij.gradle.tests",
   "intellij.platform.jewel.markdown.testing",

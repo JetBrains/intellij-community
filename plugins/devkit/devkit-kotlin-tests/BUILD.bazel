@@ -2,6 +2,26 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+filegroup(
+    name = "testDataFiles",
+    srcs = glob(["testData/**"]),
+    visibility = ["//visibility:public"],
+)
+
+jps_test(
+    name = "kotlin-tests_test",
+    data = [
+        ":testDataFiles",
+        "@kotlin_test_deps//:annotations-java5-24.0.0.jar",
+        "@kotlin_test_deps//:kotlin-dist-for-ide.jar",
+    ],
+    sandbox = True,
+    tags = ["community-aggregator"],
+    runtime_deps = [":kotlin-tests_test_lib"],
+)
+
+### skip generation section `test intellij.devkit.kotlin.tests`
+
 ### auto-generated section `build intellij.devkit.kotlin.tests` start
 jvm_library(
     name = "kotlin-tests_test_lib",
@@ -25,6 +45,8 @@ jvm_library(
         "//plugins/devkit",
         "//plugins/devkit/intellij.kotlin.devkit:kotlin-devkit",
         "//plugins/properties/plugin",
+        "//plugins/kotlin:kotlin-plugin-community-main",
+        "//java/java-impl/testFramework",
     ],
     deps = [
         # do not sort,
@@ -61,6 +83,7 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//libraries/junit6",
         "//libraries/assertj-core",
+        "//platform/bazel-runfiles",
     ],
 )
 ### auto-generated section `build intellij.devkit.kotlin.tests` end
@@ -71,10 +94,3 @@ jps_module(
     target = "kotlin-tests_test_lib",
 )
 ### auto-generated section `iml intellij.devkit.kotlin.tests` end
-
-### auto-generated section `test intellij.devkit.kotlin.tests` start
-jps_test(
-    name = "kotlin-tests_test",
-    runtime_deps = [":kotlin-tests_test_lib"],
-)
-### auto-generated section `test intellij.devkit.kotlin.tests` end

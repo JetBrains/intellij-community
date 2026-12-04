@@ -5,8 +5,10 @@ import com.intellij.codeInsight.completion.CompletionContributorEP;
 import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
+import com.intellij.platform.bazel.runfiles.BazelLabel;
 import com.intellij.testFramework.TestDataPath;
 import com.intellij.testFramework.builders.JavaModuleFixtureBuilder;
+import com.intellij.testFramework.common.BazelTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightFixtureTestCase;
 import com.intellij.util.PathUtil;
 import com.intellij.util.xmlb.annotations.XCollection;
@@ -23,6 +25,15 @@ public class KtPluginXmlFunctionalTest extends JavaCodeInsightFixtureTestCase {
   protected void setUp() throws Exception {
     super.setUp();
     myFixture.enableInspections(PluginXmlDomInspection.class);
+  }
+
+  @Override
+  protected String getTestDataPath() {
+    if (BazelTestUtil.isUnderBazelTest()) {
+      var label = BazelLabel.Companion.fromString("@community//plugins/devkit/devkit-kotlin-tests:testData");
+      return BazelTestUtil.getFileFromBazelRuntime(label).resolve("codeInsight/pluginXml").toString();
+    }
+    return super.getTestDataPath();
   }
 
   @Override

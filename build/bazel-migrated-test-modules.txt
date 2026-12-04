@@ -88,6 +88,7 @@ intellij.devkit.i18n.tests
 intellij.devkit.ide.tests
 intellij.devkit.java.tests
 intellij.devkit.jps.tests
+intellij.devkit.kotlin.tests
 intellij.devkit.testFramework
 intellij.devkit.workspaceModel.tests
 intellij.driver.client.tests
