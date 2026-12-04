@@ -360,3 +360,6 @@ fn render_template_file(file: &TemplateFile, facts: &HomeFacts<'_>, text: &str) 
     let text = substitute(text, &file.marker, &pairs, true, &file.template)?;
     Ok(convert_line_separators(&text, &file.line_separator))
 }
+
+#[cfg(test)]
+mod tests;
