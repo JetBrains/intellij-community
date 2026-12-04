@@ -4,6 +4,7 @@ package com.intellij.ide.ui.laf
 import com.intellij.ide.IdeBundle
 import com.intellij.ide.ui.TargetUIType
 import com.intellij.ide.ui.ThemeListProvider
+import com.intellij.ide.ui.UITheme
 import com.intellij.openapi.editor.colors.Groups
 import com.intellij.ui.ExperimentalUI
 
@@ -62,7 +63,7 @@ internal class ThemeListProviderImpl : ThemeListProvider {
     }
 
     if (!islandsUiThemes.isEmpty()) {
-      val islandsDarcula = islandsUiThemes.find { it.id == "Islands Darcula" }
+      val islandsDarcula = islandsUiThemes.find { it.id == UITheme.ISLANDS_DARCULA_ID }
       if (islandsDarcula != null) {
         islandsUiThemes.remove(islandsDarcula)
         islandsUiThemes.add(2, islandsDarcula)

@@ -26,7 +26,7 @@ class UIThemeAncestryTest {
   @Test
   fun `a direct child is based on its parent`() {
     assertBasedOn(UITheme.EXPERIMENTAL_LIGHT_WITH_LIGHT_HEADER_ID, UITheme.EXPERIMENTAL_LIGHT_ID)
-    assertBasedOn("Islands Dark", UITheme.EXPERIMENTAL_DARK_ID)
+    assertBasedOn(UITheme.ISLANDS_DARK_ID, UITheme.EXPERIMENTAL_DARK_ID)
   }
 
   @Test

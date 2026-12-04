@@ -65,6 +65,11 @@
                      groupBundle="messages.DevKitBundle" groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      implementationClass="org.jetbrains.idea.devkit.themes.UnusedThemeJsonNamedColorInspection"
                      bundle="messages.DevKitThemesBundle" key="inspection.unused.theme.json.named.color.display.name"/>
+    <localInspection language="JSON" shortName="DeprecatedIntelliJParentTheme"
+                     enabledByDefault="true" level="ERROR"
+                     groupBundle="messages.DevKitBundle" groupPathKey="inspections.group.path" groupKey="inspections.group.code"
+                     implementationClass="org.jetbrains.idea.devkit.themes.DeprecatedParentThemeInspection"
+                     bundle="messages.DevKitThemesBundle" key="inspection.deprecated.parent.theme.display.name"/>
     <localInspection language="UAST" shortName="UnregisteredNamedColor"
                      groupBundle="messages.DevKitBundle" groupPathKey="inspections.group.path" groupKey="inspections.group.code"
                      enabledByDefault="true" isInternal="true" level="WARNING"

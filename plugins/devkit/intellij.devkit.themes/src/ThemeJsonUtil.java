@@ -9,6 +9,8 @@ import com.intellij.json.psi.JsonProperty;
 import com.intellij.json.psi.JsonStringLiteral;
 import com.intellij.json.psi.JsonValue;
 import com.intellij.openapi.fileTypes.FileTypeManager;
+import com.intellij.openapi.module.ModuleUtilCore;
+import com.intellij.openapi.module.ResourceFileUtil;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Pair;
@@ -46,6 +48,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -66,6 +69,7 @@ public final class ThemeJsonUtil {
   private static final String FRACTION_N = ".FractionN";
 
   public static final String THEME_PROVIDER_TAG_NAME = "themeProvider";
+  private static final @NonNls String CLASSIC_TARGET_UI = "classic";
 
   static boolean isInsideUiProperty(@NotNull JsonProperty property) {
     PsiElement parent = property;
@@ -209,6 +213,34 @@ public final class ThemeJsonUtil {
   }
 
   private static @Nullable JsonFile findThemeFileByProviderId(@NotNull Project project, @NotNull String themeId) {
+    return findInThemeProviderTags(project, (tag, pluginXml) -> {
+      if (!themeId.equals(tag.getAttributeValue("id"))) return null;
+
+      VirtualFile themeFile = findThemeProviderFile(tag, pluginXml);
+      return themeFile != null && PsiManager.getInstance(project).findFile(themeFile) instanceof JsonFile jsonFile ? jsonFile : null;
+    });
+  }
+
+  /**
+   * Returns {@code true} if a {@code themeProvider} registers {@code themeFile} with {@code targetUi="classic"}.
+   */
+  static boolean isClassicUiTheme(@NotNull JsonFile themeFile) {
+    return CachedValuesManager.getCachedValue(themeFile, () -> {
+      VirtualFile virtualFile = themeFile.getOriginalFile().getVirtualFile();
+      boolean isClassic = virtualFile != null && findInThemeProviderTags(themeFile.getProject(), (tag, pluginXml) -> {
+        if (!CLASSIC_TARGET_UI.equalsIgnoreCase(tag.getAttributeValue("targetUi"))) return null;
+
+        return virtualFile.equals(findThemeProviderFile(tag, pluginXml)) ? Boolean.TRUE : null;
+      }) != null;
+      return Result.create(isClassic, PsiModificationTracker.MODIFICATION_COUNT);
+    });
+  }
+
+  /**
+   * Applies {@code function} to each {@code themeProvider} tag and the plugin descriptor file of the tag.
+   * Returns the first result that is not {@code null}.
+   */
+  private static @Nullable <T> T findInThemeProviderTags(@NotNull Project project, @NotNull BiFunction<XmlTag, VirtualFile, T> function) {
     var cacheManager = CacheManager.getInstance(project);
     // there are tons of module and plugin XML files, find small number of file candidates first
     var files = cacheManager.getVirtualFilesWithWord(THEME_PROVIDER_TAG_NAME, UsageSearchContext.IN_FOREIGN_LANGUAGES, allScope(project), true);
@@ -231,25 +263,27 @@ public final class ThemeJsonUtil {
       for (Extensions extensions : ideaPlugin.getExtensions()) {
         for (Extension extension : extensions.collectExtensions()) {
           XmlTag tag = extension.getXmlTag();
-          if (THEME_PROVIDER_TAG_NAME.equals(tag.getName())) {
-            String id = tag.getAttributeValue("id");
-            if (themeId.equals(id)) {
-              String path = tag.getAttributeValue("path");
-              if (path != null) {
-                VirtualFile themeFile = findFileByRelativePath(pluginXml, path);
-                if (themeFile != null) {
-                  PsiFile themePsiFile = PsiManager.getInstance(project).findFile(themeFile);
-                  if (themePsiFile instanceof JsonFile) {
-                    return (JsonFile)themePsiFile;
-                  }
-                }
-              }
-            }
-          }
+          if (!THEME_PROVIDER_TAG_NAME.equals(tag.getName())) continue;
+
+          T result = function.apply(tag, pluginXml);
+          if (result != null) return result;
         }
       }
     }
     return null;
+  }
+
+  private static @Nullable VirtualFile findThemeProviderFile(@NotNull XmlTag themeProviderTag, @NotNull VirtualFile pluginXml) {
+    var path = themeProviderTag.getAttributeValue("path");
+    if (path == null) return null;
+
+    var file = findFileByRelativePath(pluginXml, path);
+    if (file != null) return file;
+
+    var project = themeProviderTag.getProject();
+    var module = ModuleUtilCore.findModuleForFile(pluginXml, project);
+    if (module == null) return null;
+    return ResourceFileUtil.findResourceFileInScope(StringUtil.trimStart(path, "/"), project, module.getModuleScope(false));
   }
 
   private static @Nullable VirtualFile findFileByRelativePath(@NotNull VirtualFile baseFile, @NotNull String path) {

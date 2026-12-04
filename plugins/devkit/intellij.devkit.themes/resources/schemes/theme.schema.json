@@ -369,8 +369,8 @@
       "title": "Parent theme",
       "default": null,
       "examples": [
-        "Dark",
-        "Light"
+        "Islands Dark",
+        "Islands Light"
       ]
     },
     "ui": {

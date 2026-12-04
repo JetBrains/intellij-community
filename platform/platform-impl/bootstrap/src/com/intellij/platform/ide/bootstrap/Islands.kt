@@ -71,7 +71,7 @@ private suspend fun enableTheme(properties: PropertiesComponent) {
   if (currentTheme != UITheme.EXPERIMENTAL_DARK_ID
       && currentTheme != UITheme.EXPERIMENTAL_LIGHT_ID
       && currentTheme != UITheme.EXPERIMENTAL_LIGHT_WITH_LIGHT_HEADER_ID) {
-    if (currentTheme == "Islands Light" || currentTheme == "Islands Dark") {
+    if (currentTheme == UITheme.ISLANDS_LIGHT_ID || currentTheme == UITheme.ISLANDS_DARK_ID) {
       resetLafSettingsToDefault(lafManager, serviceAsync<UiThemeProviderListManager>())
     }
     else {
@@ -95,7 +95,7 @@ private suspend fun enableTheme(properties: PropertiesComponent) {
   val isLight = JBColor.isBright()
 
   val themeManager = serviceAsync<UiThemeProviderListManager>()
-  val newTheme = themeManager.findThemeById(if (isLight) "Islands Light" else "Islands Dark") ?: return
+  val newTheme = themeManager.findThemeById(if (isLight) UITheme.ISLANDS_LIGHT_ID else UITheme.ISLANDS_DARK_ID) ?: return
 
   properties.setValue("ide.islands.show.feedback3", "done")
 
@@ -122,7 +122,7 @@ private suspend fun changeColorSchemeForRiderIslandsDarkTheme(afterImportSetting
   val colorsManager = serviceAsync<EditorColorsManager>()
   val colorScheme = if (afterImportSettings) "Islands Dark" else "Rider Dark"
 
-  if (currentLaf.id != "Islands Dark" || colorsManager.globalScheme.displayName != colorScheme) {
+  if (currentLaf.id != UITheme.ISLANDS_DARK_ID || colorsManager.globalScheme.displayName != colorScheme) {
     return false
   }
 
@@ -134,11 +134,11 @@ private suspend fun changeColorSchemeForRiderIslandsDarkTheme(afterImportSetting
 }
 
 private fun resetLafSettingsToDefault(lafManager: LafManager, themeManager: UiThemeProviderListManager) {
-  val defaultLightLaf = themeManager.findThemeById("Islands Light") ?: return
-  var defaultDarkLaf = themeManager.findThemeById("Islands Dark") ?: return
+  val defaultLightLaf = themeManager.findThemeById(UITheme.ISLANDS_LIGHT_ID) ?: return
+  var defaultDarkLaf = themeManager.findThemeById(UITheme.ISLANDS_DARK_ID) ?: return
 
   if (lafManager.autodetect && JBColor.isBright() && lafManager.preferredDarkThemeId == "Darcula") {
-    val newDarcula = themeManager.findThemeById("Islands Darcula")
+    val newDarcula = themeManager.findThemeById(UITheme.ISLANDS_DARCULA_ID)
     if (newDarcula != null) {
       defaultDarkLaf = newDarcula
     }
@@ -165,7 +165,7 @@ private suspend fun enableIslandsDarcula(properties: PropertiesComponent) {
   val currentTheme = lafManager.currentUIThemeLookAndFeel?.id ?: return
 
   val themeManager = serviceAsync<UiThemeProviderListManager>()
-  val newTheme = themeManager.findThemeById("Islands Darcula") ?: return
+  val newTheme = themeManager.findThemeById(UITheme.ISLANDS_DARCULA_ID) ?: return
 
   if (currentTheme != "Darcula") {
     if (lafManager.autodetect && JBColor.isBright() && lafManager.preferredDarkThemeId == "Darcula") {

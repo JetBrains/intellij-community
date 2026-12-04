@@ -26,10 +26,15 @@ object LegacyThemes {
     get() = RegistryManager.getInstance().`is`(SHOW_LEGACY_THEMES_KEY)
 
   /**
+   * Returns `true` if [themeId] is the ID of a legacy theme.
+   */
+  fun isLegacyThemeId(themeId: String): Boolean = themeId in themeIds
+
+  /**
    * Returns `true` if the theme lists hide [theme].
    */
   fun isHidden(theme: UIThemeLookAndFeelInfo): Boolean =
-    theme.id in themeIds && ExperimentalUI.isNewUI() && !isShowLegacyThemes
+    isLegacyThemeId(theme.id) && ExperimentalUI.isNewUI() && !isShowLegacyThemes
 
   /**
    * Sets the [SHOW_LEGACY_THEMES_KEY] registry key to `true` if [themeIds] contain a legacy theme.
@@ -39,7 +44,7 @@ object LegacyThemes {
       return
     }
 
-    if (themeIds.any { it in this.themeIds }) {
+    if (themeIds.any(::isLegacyThemeId)) {
       RegistryManager.getInstance().get(SHOW_LEGACY_THEMES_KEY).setValue(true)
     }
   }

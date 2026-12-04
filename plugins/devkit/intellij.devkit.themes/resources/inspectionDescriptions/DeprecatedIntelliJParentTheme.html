@@ -1,0 +1,34 @@
+<html>
+<body>
+Reports a deprecated parent theme in IntelliJ theme files (<code>*.theme.json</code>).
+<p>
+  The Islands themes replace the Dark, Light, Light with Light Header, Darcula, and IntelliJ Light themes.
+  A dark theme must inherit from <code>Islands Dark</code>. A light theme must inherit from <code>Islands Light</code>.
+  A dark theme that inherits from <code>Darcula</code> can inherit from <code>Islands Darcula</code>.
+  The quick-fix sets the <code>parentTheme</code> key by the value of the <code>dark</code> key.
+  For a dark theme that inherits from <code>Darcula</code>, the quick-fix sets <code>Islands Darcula</code>.
+</p>
+<p>
+  The inspection does not check a theme that a <code>themeProvider</code> registers with <code>targetUi="classic"</code>.
+</p>
+<p><b>Example:</b></p>
+<pre><code lang="JSON">
+{
+  "name": "My Theme",
+  "dark": true,
+  "parentTheme": "ExperimentalDark"
+}
+</code></pre>
+<p>After the quick-fix is applied:</p>
+<pre><code lang="JSON">
+{
+  "name": "My Theme",
+  "dark": true,
+  "parentTheme": "Islands Dark"
+}
+</code></pre>
+<p>
+  See <a href="https://plugins.jetbrains.com/docs/intellij/supporting-islands-theme.html">Plugin SDK guidelines</a> for supporting Islands themes.
+</p>
+</body>
+</html>

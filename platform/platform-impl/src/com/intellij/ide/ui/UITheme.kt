@@ -178,6 +178,10 @@ class UITheme internal constructor(
     const val EXPERIMENTAL_DARK_ID: String = "ExperimentalDark"
     @ApiStatus.Internal
     const val ISLANDS_LIGHT_ID: String = "Islands Light"
+    @ApiStatus.Internal
+    const val ISLANDS_DARK_ID: String = "Islands Dark"
+    @ApiStatus.Internal
+    const val ISLANDS_DARCULA_ID: String = "Islands Darcula"
 
     @ApiStatus.Internal
     fun loadTempThemeFromJson(stream: InputStream, themeId: @NonNls String): UITheme {

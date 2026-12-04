@@ -2,11 +2,13 @@
 package com.intellij.openapi.application.impl.islands
 
 import com.intellij.ide.ui.LafManager
+import com.intellij.ide.ui.UITheme
 
 internal object IslandsTheme {
   fun isIslandTheme(): Boolean {
     return isIslandTheme(LafManager.getInstance().currentUIThemeLookAndFeel?.id ?: return false)
   }
 
-  fun isIslandTheme(themeId: String): Boolean = themeId == "Islands Dark" || themeId == "Islands Light" || themeId == "Islands Darcula"
+  fun isIslandTheme(themeId: String): Boolean =
+    themeId == UITheme.ISLANDS_DARK_ID || themeId == UITheme.ISLANDS_LIGHT_ID || themeId == UITheme.ISLANDS_DARCULA_ID
 }

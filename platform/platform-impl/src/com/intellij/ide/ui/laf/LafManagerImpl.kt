@@ -20,6 +20,7 @@ import com.intellij.ide.ui.UIDensity
 import com.intellij.ide.ui.UISettings
 import com.intellij.ide.ui.UISettingsListener
 import com.intellij.ide.ui.UISettingsUtils
+import com.intellij.ide.ui.UITheme
 import com.intellij.ide.ui.UIThemeProvider
 import com.intellij.ide.ui.laf.SystemDarkThemeDetector.Companion.createParametrizedDetector
 import com.intellij.ide.ui.laf.darcula.DarculaLaf
@@ -1692,7 +1693,7 @@ private sealed interface DefaultThemeStrategy {
 }
 
 private data object DefaultNewUiThemeStrategy : DefaultThemeStrategy {
-  override fun getPlatformDefaultId(isDark: Boolean) = if (isDark) "Islands Dark" else "Islands Light"
+  override fun getPlatformDefaultId(isDark: Boolean) = if (isDark) UITheme.ISLANDS_DARK_ID else UITheme.ISLANDS_LIGHT_ID
 
   override fun getProductDefaultId(isDark: Boolean, appInfo: ApplicationInfoEx): String? {
     return if (isDark) appInfo.defaultDarkLaf else appInfo.defaultLightLaf
