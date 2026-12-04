@@ -15,7 +15,11 @@ import com.intellij.vcs.test.assertSuccessfulNotification
 import com.intellij.vcs.test.assertWarningNotification
 import com.intellij.vcs.test.updateChangeListManager
 import git4idea.GitUtil
+import git4idea.GitUtil.CHERRY_PICK_HEAD
 import git4idea.cherrypick.GitCherryPickContinueProcess.launchCherryPick
+import git4idea.commands.Git
+import git4idea.commands.GitCommand
+import git4idea.commands.GitLineHandler
 import git4idea.config.GitVcsApplicationSettings
 import git4idea.history.GitLogUtil
 import git4idea.i18n.GitBundle
@@ -173,6 +177,20 @@ internal class GitCherryPickAutoCommitTest(
       changeListManager.assertChangeListExists("on_master")
     }
     assertNoNotification()
+  }
+
+  @Test
+  fun `test cancelled commit dialog ends the cherry-pick`(): Unit = with(context) {
+    val commit = repo.prepareConflict()
+    `mark as resolved on merge`()
+    vcsHelper.onCommit { false }
+
+    cherryPick(commit, expectSuccess = false)
+
+    `assert commit dialog was shown`()
+    repo.update()
+    assertThat(repo.state).isEqualTo(Repository.State.NORMAL)
+    assertThat(refExists(CHERRY_PICK_HEAD)).isFalse()
   }
 
   @Test
@@ -506,6 +524,12 @@ internal class GitCherryPickAutoCommitTest(
     changeListManager.assertNoChanges()
     changeListManager.waitScheduledChangelistDeletions()
     changeListManager.assertOnlyDefaultChangelist()
+  }
+
+  private fun GitSingleRepoContext.refExists(ref: String): Boolean {
+    val handler = GitLineHandler(project, repo.root, GitCommand.REV_PARSE)
+    handler.addParameters("--verify", "--quiet", ref)
+    return Git.getInstance().runCommand(handler).success()
   }
 
   private fun GitSingleRepoContext.cherryPick(vararg hashes: String, expectSuccess: Boolean = true) {

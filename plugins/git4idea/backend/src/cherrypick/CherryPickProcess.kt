@@ -5,7 +5,6 @@ import com.intellij.dvcs.ui.DvcsBundle
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.util.io.FileUtil.delete
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vcs.VcsException
@@ -18,7 +17,9 @@ import git4idea.actions.GitAbortOperationAction
 import git4idea.applyChanges.GitApplyChangesProcess
 import git4idea.cherrypick.GitCherryPickContinueProcess.isEmptyCommit
 import git4idea.commands.Git
+import git4idea.commands.GitCommand
 import git4idea.commands.GitCommandResult
+import git4idea.commands.GitLineHandler
 import git4idea.commands.GitLineHandlerListener
 import git4idea.config.GitVcsApplicationSettings
 import git4idea.config.GitVcsSettings
@@ -69,14 +70,11 @@ internal class GitCherryPickProcess(
    * cherry-pick, i.e. until the CHERRY_PICK_HEAD exists.
    */
   override fun cleanupBeforeCommit(repository: GitRepository) {
-    val cherryPickHeadFile = repository.getRepositoryFiles().cherryPickHead
-    if (cherryPickHeadFile.exists()) {
-      val deleted = delete(cherryPickHeadFile)
-      if (!deleted) {
-        LOG.warn("Couldn't delete $cherryPickHeadFile")
-      }
-    } else {
-      LOG.info("Cancel cherry-pick in " + repository.getPresentableUrl() + ": no CHERRY_PICK_HEAD found")
+    val handler = GitLineHandler(project, repository.root, GitCommand.UPDATE_REF)
+    handler.addParameters("-d", CHERRY_PICK_HEAD)
+    val result = Git.getInstance().runCommand(handler)
+    if (!result.success()) {
+      LOG.warn("Couldn't delete $CHERRY_PICK_HEAD in ${repository.presentableUrl}: ${result.errorOutputAsJoinedString}")
     }
   }
 
