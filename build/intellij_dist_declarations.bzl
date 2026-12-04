@@ -10,12 +10,13 @@ tables name the community products and the community tables in `community`, see 
 """
 
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "dist_platform_jar")
+load("//platform/build-scripts/bazel-rules:dist_archive_tree.bzl", "dist_archive_tree")
 load("//platform/build-scripts/bazel-rules:dist_content.bzl", "dist_platform_payload")
 load("//platform/build-scripts/bazel-rules:dist_product_files.bzl", "MAC_APP_FILES", "build_txt_destination", "dist_product_files", "home_file_output", "home_prefix", "mac_app_icon_roles", "product_info_destination", "vm_options_file_name")
 load("//platform/build-scripts/bazel-rules:dist_runtime_module_repository.bzl", "dist_runtime_layout_parts", "dist_runtime_module_repository")
 load("//platform/build-scripts/bazel-rules:intellij_dist.bzl", "intellij_components_dist", "intellij_packed_jars_component")
 load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "ide_build_marker")
-load(":download_rules.bzl", "EXECUTABLE_LIST_NAME")
+load(":download_rules.bzl", "EXECUTABLE_FILES_NAME", "EXECUTABLE_LIST_NAME", "LINK_FILES_NAME")
 load(":host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
 load(":intellij_dev.bzl", "dist_build_test", "export_vm_options", "intellij_dev_java_launcher_binary", "intellij_dist_config")
 
@@ -866,6 +867,29 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         def selected(executable):
             return per_platform(lambda platform: asset_files(platform_files(platform), executable))
 
+        # The generated plan states each archive tree as `struct(repository, directory, includes, executables)` per host
+        # platform: the files of an unpacked archive that an `archive-tree` asset of the platform layout selects. A
+        # Windows target reads no executable list, as for the runtime.
+        archive_trees = {}
+        for platform in [target_platform] if target_platform else HOST_PLATFORMS:
+            trees = {}
+            for index, tree in enumerate(getattr(plan, "platform_archives", {}).get(platform, [])):
+                tree_name = "%s_archive_tree_%s_%d" % (name, platform, index)
+                repository = "@%s//:" % tree.repository
+                listed = platform_parts(platform).os != "windows"
+                dist_archive_tree(
+                    name = tree_name,
+                    tags = ["manual"],
+                    files = repository + "files",
+                    executable_files = repository + EXECUTABLE_FILES_NAME if listed else None,
+                    link_files = repository + LINK_FILES_NAME if listed else None,
+                    executable_list = repository + EXECUTABLE_LIST_NAME if listed else None,
+                    includes = tree.includes,
+                    executables = tree.executables,
+                )
+                trees[":" + tree_name] = tree.directory
+            archive_trees[platform] = trees
+
         intellij_packed_jars_component(
             name = name + "_assets",
             visibility = visibility,
@@ -879,6 +903,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             unpacked_archives = per_platform(lambda platform: {jbr_runtime_repository_label(platform): _RUNTIME_DIRECTORY}),
             unpacked_archive_executables = per_platform(_runtime_executables),
             unpacked_archive_executable_lists = per_platform(_runtime_executable_lists),
+            archive_trees = per_platform(lambda platform: archive_trees[platform]),
         )
 
     # Declared in the layout's order, which is the composition order the returned lists state.

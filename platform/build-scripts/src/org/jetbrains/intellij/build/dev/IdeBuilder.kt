@@ -246,17 +246,17 @@ internal fun buildProduct(request: BuildRequest, createBuildContext: (buildDir: 
         fork("layout platform resources") {
           // PathManager.getBinPath() is used as a working dir for maven
           val binDir = Files.createDirectories(runDir.resolve("bin"))
-          val oldFiles = Files.newDirectoryStream(binDir).use { it.toCollection(HashSet()) }
-          oldFiles.removeAll(writePlatformResourceFiles(context, request.os, request.arch, runDir).toSet())
+          val oldEntries = Files.newDirectoryStream(binDir).use { it.toCollection(HashSet()) }
+          val written = ArrayList(writePlatformResourceFiles(context, request.os, request.arch, runDir))
 
           val osDistributionBuilder = getOsDistributionBuilder(os = request.os, libcImpl = LibcImpl.current(request.os), context = context)
           if (osDistributionBuilder != null) {
             val platformLayoutAwaited = checkNotNull(platformLayout).await()
-            oldFiles.removeAll(layOutNativeBinFiles(osDistributionBuilder, binDir, runDir, request.arch, platformLayoutAwaited, context))
+            written.addAll(layOutNativeBinFiles(osDistributionBuilder, binDir, runDir, request.arch, platformLayoutAwaited, context))
           }
 
-          for (oldFile in oldFiles) {
-            NioFiles.deleteRecursively(oldFile)
+          for (staleEntry in staleBinEntries(binDir, oldEntries, written)) {
+            NioFiles.deleteRecursively(staleEntry)
           }
         }
       }
@@ -612,6 +612,17 @@ internal fun writePlatformResourceFiles(context: BuildContext, os: OsFamily, arc
  *
  * Returns the copied files, which the caller must keep out of the sweep that deletes whatever else is in `bin`.
  */
+/**
+ * The entries of [binDir] from an earlier build, [oldEntries], that hold no file of this build, [written]. A file in a
+ * subdirectory of [binDir], such as `bin/lldb/win/x64/bin/lldb.exe`, keeps its entry `bin/lldb`.
+ */
+internal fun staleBinEntries(binDir: Path, oldEntries: Set<Path>, written: Collection<Path>): Set<Path> {
+  val kept = written.mapNotNullTo(HashSet()) { file ->
+    if (file.startsWith(binDir) && file != binDir) binDir.resolve(binDir.relativize(file).getName(0)) else null
+  }
+  return oldEntries - kept
+}
+
 private fun layOutNativeBinFiles(
   osDistributionBuilder: OsSpecificDistributionBuilder,
   binDir: Path,

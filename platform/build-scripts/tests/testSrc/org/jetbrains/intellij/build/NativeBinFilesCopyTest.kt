@@ -8,6 +8,7 @@ import org.jetbrains.intellij.build.dev.LayoutAssetMapping
 import org.jetbrains.intellij.build.dev.LayoutAssetSource
 import org.jetbrains.intellij.build.dev.LayoutAssetSpec
 import org.jetbrains.intellij.build.dev.LayoutAssetTransform
+import org.jetbrains.intellij.build.dev.staleBinEntries
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.copyDeclaredOsSpecificFiles
 import org.jetbrains.intellij.build.impl.copyDistFiles
@@ -147,6 +148,19 @@ class NativeBinFilesCopyTest {
     val files = nativeBinFiles(communityHome, OsFamily.WINDOWS, JvmArchitecture.x64)
 
     assertThat(files).containsExactly(winBin.resolve("amd64/launcher.exe"), winBin.resolve("defender-exclusions.ps1"))
+  }
+
+  @Test
+  fun `a repeated dev build keeps a bin directory that holds a file it wrote and deletes the other old entries`(@TempDir tempDir: Path) {
+    val binDir = tempDir.resolve("run/bin")
+    val oldEntries = setOf(binDir.resolve("idea.properties"), binDir.resolve("lldb"), binDir.resolve("removed.dll"), binDir.resolve("gone"))
+    val written = listOf(
+      tempDir.resolve("run/build.txt"),
+      binDir.resolve("idea.properties"),
+      binDir.resolve("lldb/win/x64/bin/lldb.exe"),
+    )
+
+    assertThat(staleBinEntries(binDir, oldEntries, written)).containsExactlyInAnyOrder(binDir.resolve("removed.dll"), binDir.resolve("gone"))
   }
 }
 

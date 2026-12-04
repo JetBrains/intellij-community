@@ -404,6 +404,12 @@ interface DistAssetBinder {
   /** The raw input that [source] reads. The plan refers to it by its ID, its file name and its kind. */
   fun bind(source: LayoutAssetSource, index: DistBazelIndex): DistPluginRawInput
 
+  /**
+   * The `extracted_download_repo` that holds the files of the archive [source] reads. The `platform_assets` component
+   * places the files of such an archive tree in the home, see `PlatformLayout.withOsSpecificFiles`.
+   */
+  fun bindArchiveTree(source: LayoutAssetSource, index: DistBazelIndex): String
+
   /** The statements that the targets of the sources of [requests] add to the `dev` sections. */
   fun sectionStatements(requests: List<DistPluginRequest>, index: DistBazelIndex): DistHalfSectionStatements
 }
@@ -423,6 +429,10 @@ class DistHalfSectionStatements(
 internal class RefusingDistAssetBinder(private val halfName: String) : DistAssetBinder {
   override fun bind(source: LayoutAssetSource, index: DistBazelIndex): DistPluginRawInput {
     throw DistUnplannableLayoutException("The $halfName half cannot bind the layout source $source")
+  }
+
+  override fun bindArchiveTree(source: LayoutAssetSource, index: DistBazelIndex): String {
+    throw DistUnplannableLayoutException("The $halfName half cannot bind the archive tree source $source")
   }
 
   override fun sectionStatements(requests: List<DistPluginRequest>, index: DistBazelIndex): DistHalfSectionStatements {

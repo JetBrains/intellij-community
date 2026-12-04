@@ -873,9 +873,22 @@ internal data class PlatformAssetFile(
   @JvmField val executable: Boolean,
 )
 
+/**
+ * The files of one unpacked archive that the `platform_assets` component places below [directory]: the `files` of the
+ * `extracted_download_repo` [repository] that [includes] select. A file gets the executable bit when its archive gives it
+ * one or when a pattern of [executables] matches its archive path, as for an `archive-tree` asset of a plugin.
+ */
+internal data class PlatformArchiveTree(
+  @JvmField val repository: String,
+  @JvmField val directory: String,
+  @JvmField val includes: List<String>,
+  @JvmField val executables: List<String>,
+)
+
 /** The platform's declared dist files of one product, as the `platform_assets` component collects them, keyed by host platform. */
 internal data class PlatformAssets(
   @JvmField val files: Map<String, List<PlatformAssetFile>>,
+  @JvmField val archiveTrees: Map<String, List<PlatformArchiveTree>> = emptyMap(),
 )
 
 private class CollectedPlan(
@@ -1946,7 +1959,7 @@ private fun collectComponentPlan(
     embeddedFrontend = embeddedFrontend,
     modularLoader = modularLoader,
     payloads = listOf(platformLibPayload),
-    platformAssets = collectPlatformAssets(layout = layout, properties = properties, index = index),
+    platformAssets = collectPlatformAssets(layout = layout, properties = properties, index = index, binder = half.assetBinder),
     launchModel = launchModel,
     macAppIcons = macAppIcons,
     launchModelRelativePath = launchModelRelativePath(half.caseSafeProductName(product.name)),
@@ -2406,8 +2419,14 @@ private fun hostPlatformName(os: OsFamily, arch: JvmArchitecture): String = "${i
  * The natives and the additional files are executable, unless a declaration says otherwise. The Kotlin fragment that
  * placed them before copied them out of the project model tree, a Bazel output, so every copy had the executable bits.
  */
-internal fun collectPlatformAssets(layout: PlatformLayout, properties: ProductProperties, index: DistBazelIndex): PlatformAssets {
+internal fun collectPlatformAssets(
+  layout: PlatformLayout,
+  properties: ProductProperties,
+  index: DistBazelIndex,
+  binder: DistAssetBinder,
+): PlatformAssets {
   val files = TreeMap<String, MutableList<PlatformAssetFile>>()
+  val archiveTrees = TreeMap<String, MutableList<PlatformArchiveTree>>()
   for ((platform, declarations) in layout.distFileDeclarations) {
     val (os, arch) = platform
     val hostPlatform = hostPlatformName(os, arch)
@@ -2418,10 +2437,24 @@ internal fun collectPlatformAssets(layout: PlatformLayout, properties: ProductPr
         require(transform != null && transform.kind == "archive-tree" && transform.stripComponents == 0 && asset.sources.size == 1) {
           "A platform dist file on $hostPlatform must be one archive-tree asset with no strip count: ${asset.destination}"
         }
-        require(asset.mode != 0) { "A platform dist file on $hostPlatform must state its mode: ${asset.destination}" }
-        val source = requireNotNull(spec.sources.get(asset.sources.single()) as? LayoutAssetSource.BazelTarget) {
-          "A platform dist file on $hostPlatform must read a download repository as a Bazel target: ${asset.destination}"
+        require(asset.hostPlatforms.isEmpty()) {
+          "A platform dist file on $hostPlatform belongs to the platform of its declaration and names no host platforms: ${asset.destination}"
         }
+        val source = spec.sources.get(asset.sources.single())
+        if (source !is LayoutAssetSource.BazelTarget) {
+          // A closed source, such as a CIDR row: every file of the archive that the includes select, below the destination.
+          require(transform.mappings.isEmpty() && asset.mode == 0) {
+            "An archive tree on $hostPlatform keeps the paths and the modes of its archive, so it states no mappings and no mode: ${asset.destination}"
+          }
+          archiveTrees.getOrPut(hostPlatform) { ArrayList() }.add(PlatformArchiveTree(
+            repository = binder.bindArchiveTree(source, index),
+            directory = asset.destination,
+            includes = transform.includes,
+            executables = transform.executables,
+          ))
+          continue
+        }
+        require(asset.mode != 0) { "A platform dist file on $hostPlatform must state its mode: ${asset.destination}" }
         val repository = requireNotNull(DOWNLOAD_ARCHIVE_LABEL.matchEntire(source.label)?.groupValues?.get(1)) {
           "A platform dist file on $hostPlatform must read a download repository, @<repository>//:files: ${source.label}"
         }
@@ -2473,7 +2506,7 @@ internal fun collectPlatformAssets(layout: PlatformLayout, properties: ProductPr
       check(duplicates.isEmpty()) { "Two platform dist files on $hostPlatform share a destination: $duplicates" }
     }
   }
-  return PlatformAssets(files = files)
+  return PlatformAssets(files = files, archiveTrees = archiveTrees)
 }
 
 /**
@@ -3571,6 +3604,14 @@ private fun StringBuilder.appendPlatformJarOrders(orders: List<Pair<String, Plat
 /** A Starlark boolean literal. */
 private fun starlarkBoolean(value: Boolean): String = if (value) "True" else "False"
 
+/** A Starlark list literal of plain strings on one line. A string with a quote or a backslash is refused. */
+private fun starlarkStrings(values: List<String>): String {
+  for (value in values) {
+    require(value.none { it == '"' || it == '\\' || it == '\n' }) { "A plan string must not hold a quote, a backslash or a line end: $value" }
+  }
+  return values.joinToString(separator = ", ", prefix = "[", postfix = "]") { "\"$it\"" }
+}
+
 /** One field value of a product plan as [planFieldBodies] renders it at the top level, keyed with its field. */
 private data class PlanFieldBody(@JvmField val field: String, @JvmField val body: String)
 
@@ -3589,6 +3630,21 @@ private fun planFieldBodies(product: ProductComponentPlan): List<PlanFieldBody> 
         for (file in files) {
           append("        struct(source = \"").append(file.source).append("\", path = \"").append(file.path)
             .append("\", executable = ").append(if (file.executable) "True" else "False").append("),\n")
+        }
+        append("    ],\n")
+      }
+      append("}")
+    }))
+  }
+  if (product.platformAssets.archiveTrees.isNotEmpty()) {
+    result.add(PlanFieldBody("platform_archives", buildString {
+      append("{\n")
+      for ((platform, trees) in product.platformAssets.archiveTrees) {
+        append("    \"").append(platform).append("\": [\n")
+        for (tree in trees) {
+          append("        struct(repository = \"").append(tree.repository).append("\", directory = \"").append(tree.directory)
+            .append("\", includes = ").append(starlarkStrings(tree.includes))
+            .append(", executables = ").append(starlarkStrings(tree.executables)).append("),\n")
         }
         append("    ],\n")
       }
@@ -3696,7 +3752,7 @@ private fun sharePlanFieldBodies(products: List<ProductComponentPlan>): Map<Plan
   }
   val bodiesByField = users.keys.groupBy { it.field }
   val shared = LinkedHashMap<PlanFieldBody, String>()
-  for (field in listOf("platform_assets", "launch")) {
+  for (field in listOf("platform_assets", "platform_archives", "launch")) {
     val bodies = bodiesByField.get(field) ?: continue
     for (body in bodies) {
       val owners = users.getValue(body)
@@ -3734,6 +3790,7 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
     append(indent).append("third_party_libraries = True,\n")
   }
   if (bodies.containsKey("platform_assets")) appendField("platform_assets") else append(indent).append("platform_assets = {},\n")
+  appendField("platform_archives")
   appendField("launch")
 }
 

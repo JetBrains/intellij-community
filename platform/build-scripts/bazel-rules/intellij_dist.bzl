@@ -9,6 +9,7 @@ scrambling require both component layouts in one process.
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@community//build:project_model_manifest.bzl", "write_project_model_manifest")
 load("//build:host_platforms.bzl", "platform_parts")
+load(":dist_archive_tree.bzl", "DistArchiveTreeInfo")
 load(":dist_content.bzl", "DistPlatformPayloadInfo")
 load(":dist_plugin_descriptor.bzl", "dist_stamp_class_consumer_transition")
 load(":ij_plugin_component.bzl", "IJ_PLUGIN_COMPONENTS_ATTR", "ij_plugin_component")
@@ -402,12 +403,51 @@ def _place_unpacked_archives(ctx, files, records, destinations, executables):
             fail("%s: unpacked_archive_executable_lists names '%s', which is no directory of unpacked_archives" % (ctx.label, directory))
     return lists.values()
 
+def _place_archive_trees(ctx, files, records, destinations, executables):
+    """Places the files of each `archive_trees` target at `<directory>/<path in the archive>`.
+
+    Two trees can go to one directory, as the `LLDB` and `LLDBFrontend` rows of the CIDR build do, but not to one file.
+    A file takes the executable bit that its tree states. With an executable list, a record also states `executableList`
+    and `archivePath`, so the collector writes a link of the archive as a link. Returns the executable lists, which
+    are inputs of the collector.
+    """
+    lists = {}
+    for target, directory in ctx.attr.archive_trees.items():
+        if not directory or directory.startswith("/") or directory.endswith("/"):
+            fail("%s: %s needs a relative directory without a final '/', not '%s'" % (ctx.label, target.label, directory))
+        tree = target[DistArchiveTreeInfo]
+        tree_executables = {path: True for path in tree.executables}
+        if tree.executable_list:
+            lists[tree.executable_list.path] = tree.executable_list
+        for file in tree.files:
+            if not file.is_source:
+                fail("%s: %s provides the generated file %s; an archive tree provides source files" % (ctx.label, target.label, file.path))
+            archive_path = file.owner.name
+            relative_path = directory + "/" + archive_path
+            if relative_path in destinations:
+                fail("%s: duplicate destination: %s" % (ctx.label, relative_path))
+            destinations[relative_path] = file
+            executable = archive_path in tree_executables
+            if executable:
+                executables.append(relative_path)
+            files.append(file)
+            record = {
+                "source": file.path,
+                "relativePath": relative_path,
+                "executable": executable,
+            }
+            if tree.executable_list:
+                record["executableList"] = tree.executable_list.path
+                record["archivePath"] = archive_path
+            records.append(record)
+    return lists.values()
+
 def _packed_jars_component_impl(ctx):
     if ctx.attr.plugin_classpath_prefix and not ctx.attr.platform_payload:
         fail("%s: plugin_classpath_prefix needs platform_payload" % ctx.label)
     if ctx.attr.platform_payload:
-        if ctx.attr.files or ctx.attr.executable_files or ctx.attr.unpacked_archives or ctx.attr.unpacked_archive_executable_lists or ctx.attr.directory_files:
-            fail("%s: files, executable_files, directory_files and unpacked_archives cannot be combined with platform_payload" % ctx.label)
+        if ctx.attr.files or ctx.attr.executable_files or ctx.attr.unpacked_archives or ctx.attr.unpacked_archive_executable_lists or ctx.attr.directory_files or ctx.attr.archive_trees:
+            fail("%s: files, executable_files, directory_files, unpacked_archives and archive_trees cannot be combined with platform_payload" % ctx.label)
         jars = ctx.attr.platform_payload[DistPlatformPayloadInfo].packed_jars.to_list()
         records = ctx.attr.platform_payload[DistPlatformPayloadInfo].packed_metadata.to_list()
         trees = [record.native_tree for record in records if record.native_tree]
@@ -438,8 +478,8 @@ def _packed_jars_component_impl(ctx):
             main_class = ctx.attr.main_class,
         )
 
-    if not ctx.attr.files and not ctx.attr.executable_files and not ctx.attr.unpacked_archives:
-        fail("%s: either platform_payload or nonempty files, executable_files or unpacked_archives is required" % ctx.label)
+    if not ctx.attr.files and not ctx.attr.executable_files and not ctx.attr.unpacked_archives and not ctx.attr.archive_trees:
+        fail("%s: either platform_payload or nonempty files, executable_files, unpacked_archives or archive_trees is required" % ctx.label)
     if ctx.attr.directory_files and not ctx.attr.files:
         fail("%s: directory_files needs files" % ctx.label)
     if ctx.attr.unpacked_archive_executables and not ctx.attr.unpacked_archives:
@@ -476,6 +516,7 @@ def _packed_jars_component_impl(ctx):
             files.append(output)
             records.append({"source": output.path, "relativePath": relative_path, "executable": False})
     executable_lists = _place_unpacked_archives(ctx, files, records, destinations, executables)
+    executable_lists = list(executable_lists) + list(_place_archive_trees(ctx, files, records, destinations, executables))
     metadata = ctx.actions.declare_file(ctx.label.name + ".files.json")
     ctx.actions.write(metadata, json.encode(records))
     args = ctx.actions.args()
@@ -503,6 +544,9 @@ intellij_packed_jars_component = rule(
     path in the archive. unpacked_archive_executables names the destinations that get the executable bit. The collector
     refuses an archive file with an executable bit that this list does not name, on macOS and Linux. It reads the bit
     from the executable list of the archive in unpacked_archive_executable_lists, never from the file on disk.
+
+    The file mode also takes archive_trees: the files of an unpacked archive that a `dist_archive_tree` target selects,
+    each below one directory at its path in the archive, with the executable bits that the target states.
     """,
     implementation = _packed_jars_component_impl,
     attrs = _COLLECTOR_ATTRS | {
@@ -531,6 +575,11 @@ intellij_packed_jars_component = rule(
             doc = "Maps a directory of `unpacked_archives` to the executable list of its archive, " +
                   "`executables.json` of a `extracted_download_repo` with `executable_list`. " +
                   "A directory without a list gets no check of the executable bits.",
+        ),
+        "archive_trees": attr.label_keyed_string_dict(
+            providers = [DistArchiveTreeInfo],
+            doc = "Maps a `dist_archive_tree` target to a distribution directory. Each file goes to " +
+                  "`<directory>/<path in the archive>`. Two targets can map to one directory.",
         ),
         "plugin_classpath_prefix": attr.label(
             allow_single_file = True,

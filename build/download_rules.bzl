@@ -20,6 +20,12 @@ _MANIFEST_HEADER = "intellij-build-downloads\t1"
 # The executable list of an `extracted_download_repo`. See `_executable_files`.
 EXECUTABLE_LIST_NAME = "executables.json"
 
+# The filegroups of an `extracted_download_repo` with the files of `files` that the executable list names as
+# executable, without the links, and as links. Analysis reads them, because an action cannot tell analysis the mode of
+# a file.
+EXECUTABLE_FILES_NAME = "executable_files"
+LINK_FILES_NAME = "link_files"
+
 def write_downloads_repo(repository_ctx, files):
     """Fetches every declared file and materializes the repository the build sees.
 
@@ -183,11 +189,23 @@ def _extracted_download_repo_impl(repository_ctx):
     )
     exported = []
     executables = None
+    executable_files = ""
     if repository_ctx.attr.executable_list:
         executables = _executable_files(repository_ctx)
         links = _archive_links(repository_ctx)
         repository_ctx.file(EXECUTABLE_LIST_NAME, json.encode({"executables": executables, "links": links}) + "\n", executable = False)
         exported.append(EXECUTABLE_LIST_NAME)
+        if executables != None:
+            executable_files = """
+filegroup(
+    name = "%s",
+    srcs = [path for path in %s if path in files],
+)
+filegroup(
+    name = "%s",
+    srcs = [path for path in %s if path in files],
+)
+""" % (EXECUTABLE_FILES_NAME, repr([path for path in executables if path not in links]), LINK_FILES_NAME, repr(sorted(links.keys())))
     repository_ctx.file(
         "BUILD",
         """
@@ -198,7 +216,7 @@ filegroup(
     name = "files",
     srcs = files,
 )
-""" % (repr(["BUILD", "BUILD.bazel", "REPO.bazel"] + exported + repository_ctx.attr.excludes), repr(exported)),
+""" % (repr(["BUILD", "BUILD.bazel", "REPO.bazel"] + exported + repository_ctx.attr.excludes), repr(exported)) + executable_files,
     )
 
     # A repository with an unknown executable list stays out of the repo contents cache, so a Windows fetch cannot
@@ -218,7 +236,8 @@ extracted_download_repo = repository_rule(
     With `executable_list`, the repository also exports its executable list, `executables.json`, apart from
     `files`. The list names each file that the archive gives an executable mode bit, and each link of the archive with its
     target, as `{"executables": [<path>, ...], "links": {<path>: <target>, ...}}`. On a Windows host both values are
-    `null`, and the repository is not reproducible.
+    `null`, and the repository is not reproducible. On a macOS or Linux host, the `executable_files` filegroup holds
+    the files of `files` that the list names as executable, without the links, and `link_files` holds the links.
     """,
     implementation = _extracted_download_repo_impl,
     environ = [DEFAULT_CANONICAL_ID_ENV],
