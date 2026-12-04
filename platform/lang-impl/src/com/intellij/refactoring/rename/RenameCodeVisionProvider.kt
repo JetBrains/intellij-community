@@ -77,7 +77,7 @@ class RenameCodeVisionProvider : CodeVisionProvider<Unit> {
   private fun getCodeVisionState(editor: Editor, project: Project): CodeVisionState {
     val context = getInstance(project).getEditorContexts(editor).mainContext
     val file = PsiDocumentManager.getInstance(project).getPsiFile(editor.document, context)
-    if (file != null && !RefactoringCodeVisionSupport.isRenameCodeVisionEnabled(file.fileType)) {
+    if (file != null && !RefactoringCodeVisionSupport.isRenameCodeVisionEnabled(file.fileType, project)) {
       return CodeVisionState.READY_EMPTY
     }
 

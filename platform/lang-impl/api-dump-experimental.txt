@@ -898,6 +898,9 @@ f:com.intellij.platform.ide.documentation.ActionsKt
 *f:com.intellij.psi.impl.source.resolve.reference.PsiReferenceUtil
 - s:findReferenceOfClass(com.intellij.psi.PsiReference,java.lang.Class):com.intellij.psi.PsiReference
 - s:unwrapMultiReference(com.intellij.psi.PsiReference):java.util.List
+a:com.intellij.refactoring.RefactoringCodeVisionSupport
+- *s:isChangeSignatureCodeVisionEnabled(com.intellij.openapi.fileTypes.FileType,com.intellij.openapi.project.Project):Z
+- *s:isRenameCodeVisionEnabled(com.intellij.openapi.fileTypes.FileType,com.intellij.openapi.project.Project):Z
 c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - com.intellij.refactoring.BaseRefactoringProcessor
 - *:<init>(com.intellij.psi.PsiElement,java.util.List,com.intellij.refactoring.util.DocCommentPolicy,Z):V

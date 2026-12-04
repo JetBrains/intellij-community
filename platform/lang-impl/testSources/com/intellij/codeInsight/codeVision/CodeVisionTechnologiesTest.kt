@@ -14,8 +14,11 @@ import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
+import com.intellij.openapi.fileTypes.FileType
+import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.registry.Registry
+import com.intellij.refactoring.RefactoringCodeVisionSupport
 import com.intellij.util.ArrayUtilRt
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -79,6 +82,23 @@ internal class CodeVisionTechnologiesTest {
     }
   }
 
+  @Test
+  fun `the refactoring lenses skip a support of a module that does not apply to the project`(@TestDisposable disposable: Disposable) {
+    timeoutRunBlocking(60.seconds) {
+      RefactoringCodeVisionSupport.EP_NAME.point.registerExtension(PlainTextRefactoringCodeVisionSupport(), providerModule, disposable)
+      val filter = OneModuleTechnologyFilter(project, providerModule)
+      ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
+      val fileType = PlainTextFileType.INSTANCE
+
+      assertThat(RefactoringCodeVisionSupport.isRenameCodeVisionEnabled(fileType, project)).isTrue()
+      assertThat(RefactoringCodeVisionSupport.isChangeSignatureCodeVisionEnabled(fileType, project)).isTrue()
+
+      filter.changeApplicable(false)
+      assertThat(RefactoringCodeVisionSupport.isRenameCodeVisionEnabled(fileType, project)).isFalse()
+      assertThat(RefactoringCodeVisionSupport.isChangeSignatureCodeVisionEnabled(fileType, project)).isFalse()
+    }
+  }
+
   /** Changes the tech of the project, then waits for the refresh that the listener queues on the EDT. */
   private suspend fun changeApplicable(filter: OneModuleTechnologyFilter, value: Boolean) {
     filter.changeApplicable(value)
@@ -108,4 +128,11 @@ private class MarkingCodeVisionProvider : TestCodeVisionProvider() {
   override fun computeCodeVision(editor: Editor, uiData: Unit): CodeVisionState {
     return CodeVisionState.Ready(listOf(TextRange(0, 4) to TextCodeVisionEntry("marking", id)))
   }
+}
+
+/** Turns on the refactoring lenses in plain text files. */
+private class PlainTextRefactoringCodeVisionSupport : RefactoringCodeVisionSupport() {
+  override fun supportsRename(fileType: FileType): Boolean = fileType == PlainTextFileType.INSTANCE
+
+  override fun supportsChangeSignature(fileType: FileType): Boolean = fileType == PlainTextFileType.INSTANCE
 }

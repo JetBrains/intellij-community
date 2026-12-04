@@ -80,7 +80,7 @@ class ChangeSignatureCodeVisionProvider : CodeVisionProvider<Unit> {
     val context = getInstance(project).getEditorContexts(editor).mainContext
     val file = PsiDocumentManager.getInstance(project).getPsiFile(editor.document, context)
 
-    if (file != null && !RefactoringCodeVisionSupport.isChangeSignatureCodeVisionEnabled(file.fileType)) {
+    if (file != null && !RefactoringCodeVisionSupport.isChangeSignatureCodeVisionEnabled(file.fileType, project)) {
       return CodeVisionState.READY_EMPTY
     }
 
