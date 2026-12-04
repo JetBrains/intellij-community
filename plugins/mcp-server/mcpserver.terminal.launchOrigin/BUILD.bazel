@@ -1,0 +1,42 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.mcpserver.terminal.launchOrigin` start
+content_module_jar(module = ":mcpserver.terminal.launchOrigin")
+### auto-generated section `dev intellij.mcpserver.terminal.launchOrigin` end
+
+### auto-generated section `build intellij.mcpserver.terminal.launchOrigin` start
+jvm_library(
+    name = "mcpserver.terminal.launchOrigin",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.mcpserver.terminal.launchOrigin",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//plugins/mcp-server:mcpserver",
+        "//platform/core-api:core",
+        "//plugins/terminal",
+    ],
+)
+### auto-generated section `build intellij.mcpserver.terminal.launchOrigin` end
+
+### auto-generated section `iml intellij.mcpserver.terminal.launchOrigin` start
+jps_module(
+    name = "intellij.mcpserver.terminal.launchOrigin",
+    descriptors = ["resources/intellij.mcpserver.terminal.launchOrigin.xml"],
+    target = "mcpserver.terminal.launchOrigin",
+)
+### auto-generated section `iml intellij.mcpserver.terminal.launchOrigin` end

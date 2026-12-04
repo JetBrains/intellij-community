@@ -1906,6 +1906,7 @@ plugins/mcp-server/mcpserver.stdio intellij.mcpserver.stdio
 plugins/mcp-server/mcpserver.terminal intellij.mcpserver.terminal
 plugins/mcp-server/mcpserver.terminal.frontend intellij.mcpserver.terminal.frontend
 plugins/mcp-server/mcpserver.terminal.frontend/tests intellij.mcpserver.terminal.frontend.tests
+plugins/mcp-server/mcpserver.terminal.launchOrigin intellij.mcpserver.terminal.launchOrigin
 plugins/mcp-server/mcpserver.terminal/tests intellij.mcpserver.terminal.tests
 plugins/mcp-server/mcpserver.testFramework intellij.mcpserver.testFramework
 plugins/mcp-server/mcpserver.toolsets intellij.mcpserver.toolsets

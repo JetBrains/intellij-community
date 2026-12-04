@@ -200,13 +200,14 @@ internal data class McpServerTerminalPromotionCandidates(
 
   fun reconfigureClients(): List<McpClient> {
     return setupClients().filter { client ->
-      client.hasPromotionCandidateConfig() && !client.isConfigUpToDate()
+      client.hasPromotionCandidateConfig() && (!client.isConfigUpToDate() || client.missesScopeHeaders())
     }
   }
 
   fun reconfigureClients(expectedPort: Int): List<McpClient> {
     return setupClients().filter { client ->
-      client.hasPromotionCandidateConfig(expectedPort) && !client.isConfigUpToDate(expectedPort)
+      client.hasPromotionCandidateConfig(expectedPort) &&
+      (!client.isConfigUpToDate(expectedPort) || client.missesScopeHeaders(expectedPort))
     }
   }
 
@@ -307,7 +308,7 @@ private fun resolveTerminalPromotion(project: Project, provider: McpServerTermin
     isServerRunning = McpServerService.getInstance().isRunning,
     isClientConfigured = client.isConfigured(),
     hasPromotionCandidateConfig = client.hasPromotionCandidateConfig(),
-    isConfigUpToDate = client.isConfigUpToDate(),
+    isConfigUpToDate = client.isConfigUpToDate() && !client.missesScopeHeaders(),
   ) ?: return null
   return McpServerTerminalPromotion(
     provider = provider,
@@ -374,7 +375,7 @@ private fun showMcpServerTerminalPromotionBanner(
       val configuredClients = ArrayList<McpClient>(clientsToConfigure.size)
 
       for (targetClient in clientsToConfigure.distinct()) {
-        val shouldConfigureClient = !targetClient.isConnectedToThisIde()
+        val shouldConfigureClient = !targetClient.isConnectedToThisIde() || targetClient.missesScopeHeaders()
         if (!shouldConfigureClient) {
           continue
         }

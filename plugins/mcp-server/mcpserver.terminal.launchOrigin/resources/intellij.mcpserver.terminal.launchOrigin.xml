@@ -1,0 +1,12 @@
+<idea-plugin>
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <plugin id="org.jetbrains.plugins.terminal"/>
+    <module name="intellij.mcpserver"/>
+    <module name="intellij.platform.core"/>
+  </dependencies>
+  <!-- endregion -->
+  <extensions defaultExtensionNs="org.jetbrains.plugins.terminal">
+    <shellExecOptionsCustomizer implementation="com.intellij.mcpserver.terminal.launchOrigin.McpTerminalLaunchOriginCustomizer"/>
+  </extensions>
+</idea-plugin>

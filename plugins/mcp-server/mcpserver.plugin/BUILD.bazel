@@ -44,6 +44,7 @@ ij_plugin(
         "//plugins/mcp-server/mcpserver.terminal.frontend",
         "//plugins/mcp-server/mcpserver.frontend",
         "//plugins/mcp-server/mcpserver.configurables",
+        "//plugins/mcp-server/mcpserver.terminal.launchOrigin",
         "//libraries/kotlin/logging:logging_plugin_module",
         "//libraries/mcp-kotlin-sdk:mcp-kotlin-sdk_plugin_module",
         "//libraries/night-config-toml:night-config-toml_plugin_module",

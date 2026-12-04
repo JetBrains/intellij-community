@@ -552,7 +552,7 @@ class McpServerSettingsConfigurable : ComposeSwingSearchableConfigurable() {
   /** Owns the mutable per-client status and derives an immutable [ClientRowState] for the view. */
   private inner class ClientController(val client: McpClient, val project: Project?) {
     private var isConfigured = client.isConfigured() ?: false
-    private var isConfigUpToDate = client.isConfigUpToDate()
+    private var isConfigUpToDate = client.isConfigUpToDate() && !client.missesScopeHeaders()
     private var autoConfigured = false
     private var errorMessage: String? = null
 
@@ -573,7 +573,7 @@ class McpServerSettingsConfigurable : ComposeSwingSearchableConfigurable() {
         autoConfigured = false
       }
       isConfigured = client.isConfigured() ?: false
-      isConfigUpToDate = client.isConfigUpToDate()
+      isConfigUpToDate = client.isConfigUpToDate() && !client.missesScopeHeaders()
     }
 
     /** How the client stands, in the order the states override one another. */

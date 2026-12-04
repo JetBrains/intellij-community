@@ -166,6 +166,21 @@ abstract class McpClient(
     return candidates.isEmpty() || candidates.any { serverConfig -> reachesThisIde(serverConfig, expectedPort) }
   }
 
+  /**
+   * Whether a URL configuration that reaches this IDE lacks a header of [buildScopeHeaders], for example one that an
+   * earlier IDE version wrote. The check compares the header names only, so a value that the user changed stays.
+   * [isConfigUpToDate] ignores the headers, because its callers report a configuration that it rejects as a port mismatch.
+   */
+  fun missesScopeHeaders(expectedPort: Int = expectedPromotionPort()): Boolean {
+    val expectedHeaders = buildScopeHeaders().orEmpty().keys - IJ_MCP_AUTH_TOKEN
+    if (expectedHeaders.isEmpty()) return false
+    return promotionCandidateServers(expectedPort).any { serverConfig ->
+      serverConfig.url != null &&
+      reachesThisIde(serverConfig, expectedPort) &&
+      !serverConfig.headers.orEmpty().keys.containsAll(expectedHeaders)
+    }
+  }
+
   fun hasAnyMcpServerNamed(names: Set<String>): Boolean =
     readMcpServers()?.keys?.any { it in names } == true
 

@@ -174,6 +174,22 @@ internal class McpServerTerminalPromotionNotifierTest {
   }
 
   @Test
+  fun `reconfigure clients include a scope on the current port that misses a scope header`() {
+    McpClient.overrideProductSpecificServerKeyForTests("idea")
+    val token = McpServerService.getInstance().getGlobalAuthToken()
+    val oldEntry = ExistingConfig(url = "http://127.0.0.1:64000/stream", type = "http", headers = mapOf(token))
+    val globalClient = FakeClient(McpClientInfo.McpClientScope.McpClientGlobalScope,
+                                  linkedMapOf("idea" to oldEntry),
+                                  scopeHeaders = mapOf(token, "X-Test-Header" to "value"))
+
+    val reconfigureClients =
+      McpServerTerminalPromotionCandidates(null, globalClient).reconfigureClients(expectedPort = 64000)
+
+    assertThat(globalClient.isConfigUpToDate(expectedPort = 64000)).isTrue()
+    assertThat(reconfigureClients).containsExactly(globalClient)
+  }
+
+  @Test
   fun `active command tracker returns banner disposable when tracked command finishes`() {
     val tracker = McpServerTerminalPromotionActiveCommandTracker<String>()
     val bannerDisposable = Disposer.newCheckedDisposable()
@@ -317,8 +333,11 @@ internal class McpServerTerminalPromotionNotifierTest {
     scope: McpClientInfo.McpClientScope,
     private val servers: Map<String, ExistingConfig>?,
     private val hasConfigArtifacts: Boolean = true,
+    private val scopeHeaders: Map<String, String>? = null,
   ) : McpClient(McpClientInfo(McpClientInfo.Name.CODEX, scope), Path.of("fake")) {
     override fun hasConfigArtifacts(): Boolean = hasConfigArtifacts
+
+    override fun buildScopeHeaders(): Map<String, String>? = scopeHeaders ?: super.buildScopeHeaders()
 
     override fun readMcpServers(): Map<String, ExistingConfig>? = servers
   }
