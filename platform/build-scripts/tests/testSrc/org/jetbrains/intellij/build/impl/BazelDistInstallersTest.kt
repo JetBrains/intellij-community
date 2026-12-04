@@ -30,44 +30,6 @@ class BazelDistInstallersTest {
   }
 
   @Test
-  fun `a scrambled jar replaces the same jar of each other home`(@TempDir tempDir: Path) {
-    val homes = listOf("linux", "mac", "windows").map { writeJar(tempDir.resolve("$it/lib/app.jar"), "a/A.class" to "plain").parent.parent }
-    for (home in homes) {
-      writeJar(home.resolve("lib/other.jar"), "b/B.class" to "other of ${home.fileName}")
-    }
-    val source = homes.first()
-    val hashes = hashHomeJars(source)
-    assertThat(hashes.keys).containsExactly("lib/app.jar", "lib/other.jar")
-    writeJar(source.resolve("lib/app.jar"), "a/a.class" to "scrambled")
-
-    copyScrambledJars(source = source, sourceHashesBefore = hashes, targets = homes.drop(1), changedPaths = listOf("lib/app.jar"))
-
-    for (home in homes) {
-      assertThat(Files.readAllBytes(home.resolve("lib/app.jar"))).isEqualTo(Files.readAllBytes(source.resolve("lib/app.jar")))
-      assertThat(readEntry(home.resolve("lib/other.jar"), "b/B.class")).isEqualTo("other of ${home.fileName}")
-    }
-  }
-
-  @Test
-  fun `a scrambled jar whose input differs in another home fails before any copy`(@TempDir tempDir: Path) {
-    val source = writeJar(tempDir.resolve("linux/lib/app.jar"), "a/A.class" to "plain").parent.parent
-    val same = writeJar(tempDir.resolve("mac/lib/app.jar"), "a/A.class" to "plain").parent.parent
-    val other = writeJar(tempDir.resolve("windows/lib/app.jar"), "a/A.class" to "patched").parent.parent
-    val hashes = hashHomeJars(source)
-    writeJar(source.resolve("lib/app.jar"), "a/a.class" to "scrambled")
-    val sameBefore = Files.readAllBytes(same.resolve("lib/app.jar"))
-
-    assertThatThrownBy {
-      copyScrambledJars(source = source, sourceHashesBefore = hashes, targets = listOf(same, other), changedPaths = listOf("lib/app.jar"))
-    }.hasMessageContaining("The jar lib/app.jar of $other differs")
-    assertThat(Files.readAllBytes(same.resolve("lib/app.jar"))).isEqualTo(sameBefore)
-
-    assertThatThrownBy {
-      copyScrambledJars(source = source, sourceHashesBefore = hashes, targets = listOf(same), changedPaths = listOf("lib/new.jar"))
-    }.hasMessageContaining("The changed jar lib/new.jar is not a jar of $source")
-  }
-
-  @Test
   fun `the data of the installer step reaches each home`(@TempDir tempDir: Path) {
     val homes = listOf("linux", "windows").map { name ->
       val home = tempDir.resolve(name)
