@@ -31,14 +31,16 @@ pub mod details;
 pub mod evidence;
 pub mod exit;
 pub mod fake;
+pub mod junit_tags;
 pub mod lanes;
 pub mod modules;
 pub mod os_runtime;
 pub mod paths;
 pub mod result;
+pub mod rule_calls;
 pub mod runtime;
 pub mod selector;
-pub mod shard_plan;
+pub mod shard_advice;
 pub mod suites;
 
 /// A `&'static Regex` compiled once, on first use.

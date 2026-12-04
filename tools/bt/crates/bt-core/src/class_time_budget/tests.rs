@@ -1,14 +1,10 @@
-use std::collections::BTreeSet;
-
 use pretty_assertions::assert_eq;
 
 use super::*;
 use crate::fake::timing;
 
-fn plan() -> ShardPlan {
-    let mut plan = ShardPlan::default();
-    plan.record(&timing("//air:tests", &[("com.air.SlowTest", 35.4), ("com.air.AtLimitTest", 30.0)]));
-    plan
+fn timings() -> Vec<TargetTiming> {
+    vec![timing("//air:tests", &[("com.air.SlowTest", 35.4), ("com.air.AtLimitTest", 30.0)])]
 }
 
 fn budget() -> ClassTimeBudget {
@@ -18,14 +14,10 @@ fn budget() -> ClassTimeBudget {
     }
 }
 
-fn target_labels() -> BTreeSet<String> {
-    BTreeSet::from(["//air:tests".to_owned()])
-}
-
 #[test]
 fn a_class_over_the_limit_without_a_reason_is_a_violation() {
     let baseline = ClassTimeBudgetBaseline::parse("").expect("an empty baseline is valid");
-    let violations = budget().violations(&plan(), &target_labels(), &baseline);
+    let violations = budget().violations(&timings(), &baseline);
 
     assert_eq!(violations.len(), 1);
     assert_eq!(violations[0].target_label, "//air:tests");
@@ -38,34 +30,15 @@ fn a_class_over_the_limit_without_a_reason_is_a_violation() {
 fn a_class_over_the_limit_with_a_reason_is_allowed() {
     let baseline = ClassTimeBudgetBaseline::parse("com.air.SlowTest\tUses a costly project fixture\n").expect("baseline parses");
 
-    assert_eq!(
-        budget().violations(&plan(), &target_labels(), &baseline),
-        Vec::<ClassTimeBudgetViolation>::new()
-    );
+    assert_eq!(budget().violations(&timings(), &baseline), Vec::<ClassTimeBudgetViolation>::new());
 }
 
 #[test]
 fn a_class_at_the_limit_is_allowed() {
-    let plan = ShardPlan::default();
-    let mut plan = plan;
-    plan.record(&timing("//air:tests", &[("com.air.AtLimitTest", 30.0)]));
+    let timings = [timing("//air:tests", &[("com.air.AtLimitTest", 30.0)])];
     let baseline = ClassTimeBudgetBaseline::default();
 
-    assert_eq!(
-        budget().violations(&plan, &target_labels(), &baseline),
-        Vec::<ClassTimeBudgetViolation>::new()
-    );
-}
-
-#[test]
-fn an_unselected_target_does_not_violate_the_budget() {
-    let baseline = ClassTimeBudgetBaseline::default();
-    let target_labels = BTreeSet::from(["//air:other".to_owned()]);
-
-    assert_eq!(
-        budget().violations(&plan(), &target_labels, &baseline),
-        Vec::<ClassTimeBudgetViolation>::new()
-    );
+    assert_eq!(budget().violations(&timings, &baseline), Vec::<ClassTimeBudgetViolation>::new());
 }
 
 #[test]
@@ -73,14 +46,9 @@ fn a_non_jvm_suite_identifier_can_have_a_baseline_reason() {
     let suite = "@@community+//tools/vm/crates/avl-vm:avl-vm-test in @@community+//tools/vm/crates/avl-vm:avl-vm-test";
     let baseline = ClassTimeBudgetBaseline::parse(&format!("{suite}\tThe Rust runner reports one suite for this target.\n"))
         .expect("the suite identifier parses");
-    let mut plan = ShardPlan::default();
-    plan.record(&timing("@@community+//tools/vm/crates/avl-vm:avl-vm-test", &[(suite, 41.8)]));
-    let target_labels = BTreeSet::from(["@@community+//tools/vm/crates/avl-vm:avl-vm-test".to_owned()]);
+    let timings = [timing("@@community+//tools/vm/crates/avl-vm:avl-vm-test", &[(suite, 41.8)])];
 
-    assert_eq!(
-        budget().violations(&plan, &target_labels, &baseline),
-        Vec::<ClassTimeBudgetViolation>::new()
-    );
+    assert_eq!(budget().violations(&timings, &baseline), Vec::<ClassTimeBudgetViolation>::new());
 }
 
 #[test]

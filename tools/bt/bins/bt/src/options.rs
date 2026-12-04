@@ -16,6 +16,7 @@ Usage:
   bt --lane <name> [options] [-- <raw bazel args>...]
   bt --module <jps module> [options] [-- <raw bazel args>...]
   bt build <pattern>... [options] [-- <raw bazel args>...]   (see bt build --help)
+  bt shards --write <pattern>... [--fresh] [--dry-run]       (see bt shards --help)
 
 A green run in a linked work tree, such as a lease, records the tree that it saw, for
 `brd lease pick`: one line in bd-checks.jsonl of the git directory. A run during which the files
@@ -47,8 +48,11 @@ cached instead of running it again.
 
 A run covering several targets (a directory or a //pkg/... pattern) gets
 --build_tests_only and the integration tag exclusions of the areas, so it cannot accidentally launch a real IDE;
-pass "-- --test_tag_filters=..." to override. It also shards each target less, because bazel already
-parallelises across them; the digest's cost line reports what actually ran.
+pass "-- --test_tag_filters=..." to override. The digest's cost line reports what actually ran.
+
+Each target runs in the shards of the shard_count of its BUILD.bazel, or in one shard without it.
+After a run of all classes, a `shards` line names each target whose class times want more shards,
+and the shard_count to set.
 
 {lanes}
 A flow or a suite selector runs one lane. When the flow's suites span two lanes it refuses and
@@ -59,9 +63,8 @@ Options:
                            filter for an explicit label or --module (not valid with a wildcard pattern);
                            a dotted value whose segments start with a lower-case letter runs that
                            whole package; no wildcard, no regex, no list
-  --shards <n>             shard count per target (default: the shard plan gives each target its
-                           count by its recorded class times; ignored when a filter pins one
-                           class, which always runs unsharded)
+  --shards 1               run each target in one shard, whatever its shard_count; no other count
+                           is taken (a filter that pins one class always runs unsharded)
   --max-failures <n>       failures rendered in full before collapsing to one-liners (default 3)
   --test-env <NAME>        forward a host env var into the test sandbox (repeatable)
   --no-cache               --cache_test_results=no
@@ -129,6 +132,51 @@ Exit codes: 0 green, 2 usage, 4 no target built, 5 build failure, 6 infrastructu
 
 /// The verb of `bt build`, the first argument.
 pub(crate) const BUILD_VERB: &str = "build";
+
+/// The help text of `bt shards`.
+const SHARDS_USAGE: &str = r#"Runs test targets and records the shares of their heavy test classes.
+
+Usage:
+  bt shards --write <pattern>... [--fresh] [--dry-run]
+
+bt runs the test targets that the patterns name, as a bt run without a filter and without the test
+cache (--cache_test_results=no): every shard runs again under one load, so a write costs the whole
+test time of its targets. Then it writes <target name>.class-weights.tsv beside the BUILD.bazel of
+each target that ran in more than one shard: one row per heavy top-level class, its share of the
+class time of the target in percent with two decimals, a tab and the binary class name, sorted by
+the name. A share and not seconds, because seconds scale with the load of the machine. Nested
+classes count in their top-level class.
+
+A class enters at 2.5 % of an even shard: 2.5 / K percent for K shards. The threshold applies to the
+share before rounding, so a row can show less, such as 0.31 for 2.5 / 8. A row keeps its value while
+the new share stays within a factor of 1.5. A row leaves when its class is gone from the run, or
+when its share falls below the entry share divided by 1.5. When the rows would sum to more than
+100 %, every row comes from the run. An unchanged file is not written again.
+
+Each target gets one line, by label: the file, `skip` for a target without class time, or `refuse`
+with the reason, such as a shard that timed out, wrote no report, or did not run, or a file on the
+disk that is no valid table. For a pattern, one line counts the targets of one shard. A failed test
+does not stop the file, but the command exits with the code of the failed run. A run that bazel
+ended without a verdict, such as after an interrupt, writes no file. A new file needs
+class_weights = "<file name>" in the jps_test call of the target, which the line names.
+
+The command takes no --filter, no --shards and no --host: each would give other shares, or put the
+files on another machine.
+
+Patterns:
+  //pkg:target   //pkg:all   //pkg/...   @community//pkg:target
+
+Options:
+  --write                  write the files (required)
+  --fresh                  ignore the files on the disk; each row comes from the run alone
+  --dry-run                run the targets and say what would be written; write nothing
+  --help
+
+Exit codes: the code of the run (0 green, 3 tests failed, 4 no tests, 5 build failure, 6
+infrastructure), and at least 3 when a target was refused; 2 for a usage error."#;
+
+/// The verb of `bt shards`, the first argument.
+pub(crate) const SHARDS_VERB: &str = "shards";
 
 /// The column a lane's description starts at, and the width it wraps at.
 const LANE_COLUMN: usize = 13;
@@ -200,8 +248,8 @@ pub(crate) struct Args {
     /// `--filter ''` is a caller asking for an empty filter, a different invocation from no `--filter`.
     #[arg(long, allow_hyphen_values = true, value_parser = flag_value)]
     pub(crate) filter: Option<String>,
-    /// Defaulted later, from the resolution's breadth and the lane.
-    #[arg(long, allow_hyphen_values = true, value_parser = count_parser(50))]
+    /// Only 1, see [`one_shard`].
+    #[arg(long, allow_hyphen_values = true, value_parser = one_shard)]
     pub(crate) shards: Option<u32>,
     #[arg(long, default_value_t = 3, allow_hyphen_values = true, value_parser = count_parser(100))]
     pub(crate) max_failures: u32,
@@ -246,6 +294,33 @@ pub(crate) struct BuildArgs {
     pub(crate) passthrough: Vec<String>,
 }
 
+/// One parsed invocation of `bt shards`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Parser)]
+#[command(name = "bt shards", disable_version_flag = true, arg_required_else_help = true)]
+pub(crate) struct ShardsArgs {
+    /// The only action: write the file of each target. It is a flag, so a later action does not change the meaning of
+    /// a command line.
+    #[arg(long, required = true)]
+    pub(crate) write: bool,
+    #[arg(long, overrides_with = "dry_run")]
+    pub(crate) dry_run: bool,
+    /// Ignore the file on the disk, so each row comes from the run alone.
+    #[arg(long, overrides_with = "fresh")]
+    pub(crate) fresh: bool,
+    /// Taken only to refuse it with its reason, see [`crate::shards::execute_shards`].
+    #[arg(long, hide = true, allow_hyphen_values = true)]
+    pub(crate) filter: Option<String>,
+    /// Taken only to refuse it with its reason.
+    #[arg(long, hide = true, allow_hyphen_values = true)]
+    pub(crate) shards: Option<String>,
+    /// Taken only to refuse it with its reason.
+    #[arg(long, hide = true, allow_hyphen_values = true)]
+    pub(crate) host: Option<String>,
+    /// The labels and the patterns of the targets, as bazel takes them.
+    #[arg(required = true, value_parser = target_pattern)]
+    pub(crate) patterns: Vec<String>,
+}
+
 /// A target pattern: a label or a pattern from the root of a repository. A relative pattern resolves against the
 /// working directory of bazel, which is the checkout root, so it is refused as the likely typo of a selector.
 fn target_pattern(value: &str) -> Result<String, String> {
@@ -279,11 +354,25 @@ fn count_parser(max: u32) -> impl Fn(&str) -> Result<u32, String> + Clone + Send
     }
 }
 
+/// The value of `--shards`: only 1, which runs each target in one shard. The `shard_count` of the `BUILD.bazel` of a
+/// target gives each other count, so the refusal names it. clap checks the value before a run starts, also before a
+/// `--host` run.
+fn one_shard(value: &str) -> Result<u32, String> {
+    if value == "1" {
+        Ok(1)
+    } else {
+        Err(format!(
+            "--shards takes only 1, which runs each target in one shard; for {value} shards, set shard_count = {value} in the BUILD.bazel of the target"
+        ))
+    }
+}
+
 /// What a command line asks for: a run, or the help text with the status it leaves by.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Invocation {
     Run(Args),
     Build(BuildArgs),
+    Shards(ShardsArgs),
     /// `--help` is green; no arguments at all is a usage failure that still prints the help, because the help is
     /// the answer to it.
     Help {
@@ -304,6 +393,13 @@ where
         return BuildArgs::try_parse_from(argv).map_or_else(
             |error| help_or_refusal(&error, BUILD_USAGE.to_owned()),
             |args| Ok(Invocation::Build(args)),
+        );
+    }
+    if argv.next_if(|first| first.as_os_str() == SHARDS_VERB).is_some() {
+        let argv = std::iter::once(OsString::from("bt shards")).chain(argv);
+        return ShardsArgs::try_parse_from(argv).map_or_else(
+            |error| help_or_refusal(&error, SHARDS_USAGE.to_owned()),
+            |args| Ok(Invocation::Shards(args)),
         );
     }
     let argv = std::iter::once(OsString::from("bt")).chain(argv);

@@ -12,7 +12,7 @@ use bt_core::runtime::CheckoutTree;
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// A green payload as the host writes it with `--json`.
-const PAYLOAD: &str = r#"{"status":"PASS","exitCode":0,"durationMs":5,"cachedTargets":0,"ranTargets":1,"targets":[],"failures":[],"flaky":[],"shardTimeouts":[],"errors":[],"degraded":false}"#;
+const PAYLOAD: &str = r#"{"status":"PASS","exitCode":0,"durationMs":5,"cachedTargets":0,"ranTargets":1,"targets":[],"failures":[],"flaky":[],"shardTimeouts":[],"errors":[],"shardAdvice":[],"degraded":false}"#;
 
 /// The tree of [`COMMIT`].
 const TREE: &str = "fedcba9876543210fedcba9876543210fedcba98";

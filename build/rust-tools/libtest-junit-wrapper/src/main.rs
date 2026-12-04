@@ -22,13 +22,19 @@
 //! tests itself: it lists them, keeps the part of the split, applies the filters of the target and of Bazel as
 //! libtest does, and runs the result by the exact names. A shard chooses its tests the same way, so a
 //! positional filter of the target holds once and runs no test of another shard.
+//!
+//! A target can run the tests of several JUnit classes in one process, with
+//! `--wrapper-class-for-module=<module>=<class>` for each module. The report then holds one suite for each class, as
+//! the report of a JUnit run does. [`classes`] describes the option.
 
+mod classes;
 mod event;
 mod junit;
 mod report;
 
+use crate::classes::Classes;
 use crate::event::{Event, Outcome, TestResult};
-use crate::junit::{case_name, write_report, ROOT_CLASS_NAME};
+use crate::junit::{write_report, ROOT_CLASS_NAME};
 use crate::report::Report;
 use runfiles::Runfiles;
 use std::error::Error;
@@ -67,6 +73,14 @@ const CLASS_ENV_VAR: &str = "LIBTEST_JUNIT_CLASS";
 /// The name of the suite when Bazel names no target, such as in a local run of this tool.
 const DEFAULT_SUITE: &str = "test";
 
+/// The most bytes of test names that one run of the test binary gets on its command line. A selection with more names
+/// runs in several batches, one after the other.
+///
+/// Windows ends a command line at 32 767 characters, and `CreateProcess` fails with "The filename or extension is too
+/// long" (os error 206) above that. The names of a large crate fill more. The rest of the line holds the path of the
+/// test binary and the arguments of the target. Other systems take far more, so they run every test at once.
+const MAX_NAMES_BYTES: usize = if cfg!(windows) { 24_000 } else { usize::MAX };
+
 /// The flags which make libtest write the JSON format and the duration of every test.
 const JSON_FORMAT_ARGS: [&str; 5] = [
     "-Z",
@@ -103,28 +117,34 @@ fn main() {
 fn run() -> Result<i32, Box<dyn Error>> {
     let test = test_binary()?;
     let args = env::args_os().skip(1).filter(|arg| !is_jvm_flag(arg));
-    let (split, mut target_args) = ModuleSplit::take_from(args);
+    let (split, rest) = ModuleSplit::take_from(args);
+    let class = env::var(CLASS_ENV_VAR).ok().filter(|class| !class.is_empty());
+    let (classes, mut target_args) = Classes::take_from(class, rest)?;
     let report_path = env::var_os(REPORT_ENV_VAR).map(PathBuf::from);
     let suite = env::var(TARGET_ENV_VAR).unwrap_or_else(|_| DEFAULT_SUITE.to_owned());
-    let class = env::var(CLASS_ENV_VAR).ok().filter(|class| !class.is_empty());
-    if let Some(class) = &class {
-        check_case_names(&list_tests(&test, &[])?, class)?;
-    }
 
-    let mut selection = filters(&env::var(FILTER_ENV_VAR).unwrap_or_default(), class.as_deref());
+    let filters = filters(&env::var(FILTER_ENV_VAR).unwrap_or_default(), &classes);
     let shard = shard();
     if shard.is_some() {
         if let Some(status) = env::var_os(SHARD_STATUS_ENV_VAR) {
             File::create(status)?;
         }
     }
-    let chosen = if split.is_active() || shard.is_some() {
+    // A filter of Bazel can ask for the tests of the class of a module, which no filter of libtest expresses.
+    let chooses = split.is_active() || shard.is_some() || classes.maps_modules();
+    let listing = if chooses || classes.is_active() {
+        list_tests(&test, &[])?
+    } else {
+        Vec::new()
+    };
+    classes.check(&listing)?;
+    let chosen = if chooses {
         // The tool chooses the tests itself and runs them by their exact names, so the filters of the
         // target, of Bazel and of the split all hold once, and libtest gets no filter that would add an
         // alternative to the names or that `--exact` changes.
         let (libtest_filters, rest) = LibtestFilters::take_from(target_args);
         target_args = rest;
-        let names = select(list_tests(&test, &[])?, &selection, &libtest_filters, &split);
+        let names = select(listing, &filters, &libtest_filters, &split, &classes);
         Some(match &shard {
             Some(shard) => shard.slice(names),
             None => names,
@@ -132,37 +152,42 @@ fn run() -> Result<i32, Box<dyn Error>> {
     } else {
         None
     };
-    if let Some(mine) = chosen {
-        if mine.is_empty() {
+    let selections = match chosen {
+        Some(mine) if mine.is_empty() => {
             // More shards than tests, or a split that keeps no test: this one has nothing to run, which is
             // a pass with an empty report rather than a test binary that reported nothing.
             if let Some(path) = &report_path {
                 let mut file = File::create(path)?;
-                write_report(&Report::new(suite), 0.0, class.as_deref(), &mut file)?;
+                write_report(&Report::new(suite), 0.0, &classes, &mut file)?;
             }
             return Ok(0);
         }
-        selection = std::iter::once("--exact".to_owned()).chain(mine).collect();
-    }
+        Some(mine) => batches(mine, MAX_NAMES_BYTES)
+            .into_iter()
+            .map(|names| std::iter::once("--exact".to_owned()).chain(names).collect())
+            .collect(),
+        None => vec![libtest_positional(&filters)],
+    };
 
     let started = Instant::now();
-    let mut child = Command::new(&test)
-        .args(&target_args)
-        .args(JSON_FORMAT_ARGS)
-        .args(&selection)
-        .env(BOOTSTRAP_ENV_VAR, "1")
-        // This tool owns the report, and it gives the filters to libtest as positional arguments.
-        .env_remove(REPORT_ENV_VAR)
-        .env_remove(FILTER_ENV_VAR)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()?;
-
-    let output = child.stdout.take().expect("the piped output of the test");
     let mut report = Report::new(suite);
-    read_events(output, &mut report)?;
-    let code = exit_code(child.wait()?);
+    let mut code = 0;
+    for (index, selection) in selections.iter().enumerate() {
+        let failed_before = failed(&report);
+        let batch_code = run_batch(&test, &target_args, selection, started, &mut report)?;
+        if code == 0 {
+            code = batch_code;
+        }
+        // A batch which aborts or overflows its stack ends the whole process, and every test which did finish
+        // passed. Without this case the report holds a green list of tests under a target which failed. The case
+        // belongs to its batch, so a failure in another batch hides no crash and a crash hides no failure.
+        let name = if selections.len() > 1 {
+            format!("{CRASH_CASE_NAME}_{}", index + 1)
+        } else {
+            CRASH_CASE_NAME.to_owned()
+        };
+        record_crash(&mut report, name, batch_code, failed_before);
+    }
     let seconds = started.elapsed().as_secs_f64();
 
     if !report.started() {
@@ -179,27 +204,61 @@ fn run() -> Result<i32, Box<dyn Error>> {
         return Ok(code);
     }
 
-    // A test which aborts or overflows its stack ends the whole process, and every test which did finish
-    // passed. Without this case the report holds a green list of tests under a target which failed.
+    print_summary(&mut io::stdout().lock(), &report)?;
+    if let Some(path) = &report_path {
+        let mut file = File::create(path)?;
+        write_report(&report, seconds, &classes, &mut file)?;
+        file.flush()?;
+    }
+    Ok(code)
+}
+
+/// How many tests of `report` failed or timed out.
+fn failed(report: &Report) -> usize {
     let counts = report.counts();
-    if code != 0 && counts.failures + counts.errors == 0 {
-        let message = crash_message(code, &report.running());
+    counts.failures + counts.errors
+}
+
+/// Records the case `name` for a batch that ended with `code` and reported no failure of its own, when the run
+/// started. `failed_before` is `failed(report)` before the batch. The tests that still ran belong to this batch alone.
+fn record_crash(report: &mut Report, name: String, code: i32, failed_before: usize) {
+    let message = crash_message(code, &report.running());
+    report.forget_running();
+    if report.started() && code != 0 && failed(report) == failed_before {
         report.record(Event::TestFinished(TestResult {
-            name: CRASH_CASE_NAME.to_owned(),
+            name,
             outcome: Outcome::Failed,
             seconds: None,
             message: Some(message),
             stdout: None,
         }));
     }
+}
 
-    print_summary(&mut io::stdout().lock(), &report)?;
-    if let Some(path) = &report_path {
-        let mut file = File::create(path)?;
-        write_report(&report, seconds, class.as_deref(), &mut file)?;
-        file.flush()?;
-    }
-    Ok(code)
+/// Runs the test binary once with the arguments of the target and the tests of `selection`, records its events in
+/// `report` with their time since `started`, and returns its exit code.
+fn run_batch(
+    test: &Path,
+    target_args: &[OsString],
+    selection: &[String],
+    started: Instant,
+    report: &mut Report,
+) -> Result<i32, Box<dyn Error>> {
+    let mut child = Command::new(test)
+        .args(target_args)
+        .args(JSON_FORMAT_ARGS)
+        .args(selection)
+        .env(BOOTSTRAP_ENV_VAR, "1")
+        // This tool owns the report, and it gives the filters to libtest as positional arguments.
+        .env_remove(REPORT_ENV_VAR)
+        .env_remove(FILTER_ENV_VAR)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()?;
+    let output = child.stdout.take().expect("the piped output of the test");
+    read_events(output, started, report)?;
+    Ok(exit_code(child.wait()?))
 }
 
 /// The message of the case which reports a test binary that died before it reported the fault.
@@ -303,11 +362,16 @@ impl ModuleSplit {
     /// Whether the test `name` is in the part of the split: in a module of `include`, when it names one,
     /// and in no module of `exclude`.
     fn keeps(&self, name: &str) -> bool {
-        let modules: Vec<&str> =
-            name.rsplit_once("::").map_or(Vec::new(), |(path, _)| path.split("::").collect());
-        let is_in = |module: &String| modules.contains(&module.as_str());
+        let is_in = |module: &String| is_in_module(name, module);
         (self.include.is_empty() || self.include.iter().any(is_in)) && !self.exclude.iter().any(is_in)
     }
+}
+
+/// Whether the test `name` is in `module`: one segment of its module path, which is every segment but the last, is
+/// the module.
+pub(crate) fn is_in_module(name: &str, module: &str) -> bool {
+    name.rsplit_once("::")
+        .is_some_and(|(path, _)| path.split("::").any(|segment| segment == module))
 }
 
 /// The options of libtest whose value is the next argument. An argument after one of them is no filter.
@@ -366,22 +430,48 @@ impl LibtestFilters {
 
 /// The tests of `names` that a split or a shard chooses from, in their order: each one that a filter of
 /// Bazel in `filters` or a positional filter of the target matches, when there is one, that no `--skip`
-/// matches, and that the split keeps.
+/// matches, and that the split keeps. A filter of a class matches the tests that `classes` gives that class.
 fn select(
     names: Vec<String>,
-    filters: &[String],
+    filters: &[Filter],
     libtest: &LibtestFilters,
     split: &ModuleSplit,
+    classes: &Classes,
 ) -> Vec<String> {
-    let mut all = filters.iter().chain(&libtest.filters).peekable();
-    let unfiltered = all.peek().is_none();
-    let all: Vec<&String> = all.collect();
+    let unfiltered = filters.is_empty() && libtest.filters.is_empty();
+    let matches = |name: &str| {
+        filters.iter().any(|filter| {
+            filter.class.as_deref().is_none_or(|class| classes.class_of(name) == Some(class))
+                && filter.name.as_deref().is_none_or(|text| libtest.matches(name, text))
+        }) || libtest.filters.iter().any(|filter| libtest.matches(name, filter))
+    };
     names
         .into_iter()
-        .filter(|name| unfiltered || all.iter().any(|filter| libtest.matches(name, filter)))
+        .filter(|name| unfiltered || matches(name))
         .filter(|name| !libtest.skip.iter().any(|skip| libtest.matches(name, skip)))
         .filter(|name| split.keeps(name))
         .collect()
+}
+
+/// `names` in order, split into batches whose names, each with a separator, take at most `limit` bytes. A name longer
+/// than `limit` gets a batch of its own.
+fn batches(names: Vec<String>, limit: usize) -> Vec<Vec<String>> {
+    let mut batches: Vec<Vec<String>> = Vec::new();
+    let mut size: usize = 0;
+    for name in names {
+        let cost = name.len().saturating_add(1);
+        match batches.last_mut() {
+            Some(batch) if size.saturating_add(cost) <= limit => {
+                batch.push(name);
+                size += cost;
+            }
+            _ => {
+                batches.push(vec![name]);
+                size = cost;
+            }
+        }
+    }
+    batches
 }
 
 /// The names of the tests the filters select, from libtest's own listing.
@@ -417,55 +507,54 @@ fn is_jvm_flag(arg: &OsStr) -> bool {
     arg.to_str().is_some_and(|arg| arg.starts_with(JVM_FLAG_PREFIX))
 }
 
-/// The test names Bazel asks for. libtest takes each one as a positional filter.
+/// One test name that Bazel asks for.
+#[derive(Debug, PartialEq)]
+struct Filter {
+    /// The class of the report whose tests the filter asks for, or `None` for the tests of every class.
+    class: Option<String>,
+    /// The text that libtest matches against the name of a test, or `None` for every test of `class`.
+    name: Option<String>,
+}
+
+/// The test names Bazel asks for.
 ///
-/// With a `class` for the report, a filter can name a case as JUnit does: `<class>#<case>` asks for the case, and the
-/// class alone asks for every test.
+/// With a class for the report, a filter can name a case as JUnit does: `<class>#<case>` asks for the case of the
+/// class, and the class alone asks for every test of the class.
 ///
-/// Without a `class`, a filter can name a test at the root of the crate as the report names it: `crate::<name>` asks
-/// for `<name>`. libtest names no test with the prefix `crate::`, so this changes no other filter.
-fn filters(value: &str, class: Option<&str>) -> Vec<String> {
+/// Without a class of the target, a filter can name a test at the root of the crate as the report names it:
+/// `crate::<name>` asks for `<name>`. libtest names no test with the prefix `crate::`, so this changes no other filter.
+fn filters(value: &str, classes: &Classes) -> Vec<Filter> {
     value
         .split(',')
         .filter(|filter| !filter.is_empty())
-        .filter_map(|filter| match class {
-            Some(class) if filter == class => None,
-            Some(class) => Some(
+        .map(|filter| {
+            if classes.names(filter) {
+                return Filter { class: Some(filter.to_owned()), name: None };
+            }
+            if let Some((class, case)) = filter.split_once('#').filter(|(class, _)| classes.names(class)) {
+                return Filter { class: Some(class.to_owned()), name: Some(case.to_owned()) };
+            }
+            let name = if classes.is_active() {
                 filter
-                    .strip_prefix(class)
-                    .and_then(|case| case.strip_prefix('#'))
-                    .unwrap_or(filter),
-            ),
-            None => Some(
+            } else {
                 filter
                     .strip_prefix(ROOT_CLASS_NAME)
                     .and_then(|name| name.strip_prefix("::"))
-                    .unwrap_or(filter),
-            ),
+                    .unwrap_or(filter)
+            };
+            Filter { class: None, name: Some(name.to_owned()) }
         })
-        .map(str::to_owned)
         .collect()
 }
 
-/// Refuses two tests whose names end in the same case name. Every case of the report then has the one `class`, so the
-/// report would hold two cases of one name.
-fn check_case_names(names: &[String], class: &str) -> io::Result<()> {
-    let mut seen: Vec<&str> = Vec::new();
-    for name in names {
-        let case = case_name(name);
-        if let Some(first) = seen.iter().find(|first| case_name(first) == case) {
-            return Err(io::Error::other(format!(
-                "The tests {first} and {name} have the one case name {case} under the class {class}. \
-                 Rename one of them."
-            )));
-        }
-        seen.push(name);
-    }
-    Ok(())
+/// The positional filters of libtest for the `filters` of Bazel, when the tool does not choose the tests itself. Every
+/// test then has the one class of the target, so a filter of the class alone asks for no test in particular.
+fn libtest_positional(filters: &[Filter]) -> Vec<String> {
+    filters.iter().filter_map(|filter| filter.name.clone()).collect()
 }
 
 /// Reads the output of the test, prints a readable log, and records every event.
-fn read_events(output: impl Read, report: &mut Report) -> io::Result<()> {
+fn read_events(output: impl Read, started: Instant, report: &mut Report) -> io::Result<()> {
     let mut log = io::stdout().lock();
     let mut reader = BufReader::new(output);
     let mut line = Vec::new();
@@ -484,7 +573,7 @@ fn read_events(output: impl Read, report: &mut Report) -> io::Result<()> {
                     writeln!(log, "{noise}")?;
                 }
                 print_event(&mut log, &event)?;
-                report.record(event);
+                report.record_at(event, started.elapsed().as_secs_f64());
             }
             // A line this tool does not understand still belongs in the log of the test.
             None => writeln!(log, "{text}")?,

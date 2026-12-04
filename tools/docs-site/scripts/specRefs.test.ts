@@ -53,11 +53,11 @@ describe('a heading slug', () => {
 })
 
 describe('the sentences of a spec', () => {
-  it('join soft-wrapped lines and split at a sentence start, not at `e.g.` or a version', () => {
+  it('join soft-wrapped lines and split at a sentence end, not at `e.g.` or a version', () => {
     const sentences = proseSentences(spec('The packer reads the jar,\nfor example e.g. the 0.131.0 one. It writes the file.\n'))
     assert.deepEqual(sentences.map(({ line, text }) => ({ line, text })), [
       { line: 9, text: 'The packer reads the jar, for example e.g. the 0.131.0 one.' },
-      { line: 9, text: 'It writes the file.' },
+      { line: 10, text: 'It writes the file.' },
     ])
     assert.equal(sentences[0].wordCount, 11)
   })
@@ -112,21 +112,79 @@ describe('the spec reference check', () => {
     assert.throws(() => checkSpecRefs(config(), root), /^Error: specRefs: 6 finding\(s\)/)
   })
 
+  it('reports each test name of a [@test] link that the file does not declare', () => {
+    const root = repo({
+      'src/ATest.kt': '@Test fun `a sentence name`() {}\n@Test fun bareName() {}\n',
+      'spec/a.spec.md': spec('- The packer packs.\n  [@test] ../src/ATest.kt (`a sentence name`, `gone name`,\n  `bareName`)\n- The glob names no test.\n  [@test] ../src/*Test.kt (`gone too`)\n'),
+    })
+    assert.deepEqual(specRefFindings(config(), root).findings, [
+      `spec/a.spec.md:10: test-name: [@test] '../src/ATest.kt' names 'gone name', which that file declares nowhere; rename the link, or write the test`,
+    ])
+  })
+
+  it('reports a backlink of a Kotlin or Java source that names no file, and reads no source without source roots', () => {
+    const root = repo({
+      'spec/a.spec.md': spec('Short.\n'),
+      'src/Backlinks.kt': 'package a\n\n// @spec spec/a.spec.md\n  // @spec spec/gone.spec.md\nval text = "// @spec spec/inline.spec.md"\n',
+      'src/Old.java': '// @spec spec/old.spec.md\nclass Old {}\n',
+      'src/notes.md': '// @spec spec/gone.spec.md\n',
+      'src/node_modules/x/Dep.kt': '// @spec spec/gone.spec.md\n',
+    })
+    assert.deepEqual(specRefFindings(config(), root).findings, [])
+    assert.deepEqual(specRefFindings({ ...config(), sourceRoots: ['src'] }, root).findings, [
+      `src/Backlinks.kt:4: backlink: '// @spec spec/gone.spec.md' names no existing spec; fix the path, or delete the backlink`,
+      `src/Old.java:1: backlink: '// @spec spec/old.spec.md' names no existing spec; fix the path, or delete the backlink`,
+    ])
+  })
+
+  it('reports a test in a proposed section, and a pointer of another spec that drops the mark', () => {
+    const root = repo({
+      'spec/a.spec.md': spec('## Requirements\n\n### One way in (Proposed)\n\n- A prompt is a row.\n  [@test] ../src/A.kt\n'),
+      'spec/b.spec.md': spec('- See [a](a.spec.md), "One way in".\n'),
+    })
+    assert.deepEqual(specRefFindings(config(), root).findings.map(finding => finding.slice(0, finding.indexOf(';'))), [
+      'spec/a.spec.md:14: proposal: a [@test] link stands in the proposed section "One way in (Proposed)"',
+      `spec/b.spec.md:9: proposal: names the proposed section "One way in" without ' (Proposed)'`,
+    ])
+  })
+
   it('checks the budgets, the sections and the style of a plain-1 site, and only the references of a free site', () => {
     const long = Array.from({ length: 26 }, (_, i) => `w${i}`).join(' ')
     const requirement = Array.from({ length: 21 }, (_, i) => `r${i}`).join(' ')
     const root = repo({
       'spec/a.spec.md': spec(`## Summary\n\n${long}.\n\n## Requirements\n\n- ${requirement}.\n\n## Design\n\nShort.\n`),
       'spec/b.spec.md': spec('Short.\n', 'targets:\n  - ../src/A.kt'),
-      'legacy/c.spec.md': spec(`${long}.\n`, 'targets:\n  - ../src/A.kt'),
+      'other/c.spec.md': spec(`${long}.\n`, 'targets:\n  - ../src/A.kt'),
     })
-    assert.deepEqual(specRefFindings(config(null, ['spec', 'legacy']), root).findings, [])
-    const findings = specRefFindings(config('plain-1', ['spec', 'legacy']), root).findings
+    assert.deepEqual(specRefFindings(config(null, ['spec', 'other']), root).findings, [])
+    const findings = specRefFindings(config('plain-1', ['spec', 'other']), root).findings
     assert.deepEqual(findings.map(finding => finding.replace(/budget; split it: .*$/, 'budget').replace(/ use one of .*$/, '')), [
+      `other/c.spec.md:1: style: a spec of a suffix root declares 'style: plain-1'; see community/.ai/spec/SPEC_GUIDE.md 'Writing Style'`,
       'spec/a.spec.md:11: sentence: 26 words exceed the 25-word budget',
       'spec/a.spec.md:15: requirement: 21 words exceed the 20-word budget',
       `spec/a.spec.md:17: section: 'Design' is not a template section;`,
-      `spec/b.spec.md:1: style: a spec under spec declares 'style: plain-1'; see community/.ai/spec/SPEC_GUIDE.md 'Writing Style'`,
+      `spec/b.spec.md:1: style: a spec of a suffix root declares 'style: plain-1'; see community/.ai/spec/SPEC_GUIDE.md 'Writing Style'`,
+    ])
+  })
+
+  it('checks no requirement budget when the site turns it off, and keeps the sentence budget', () => {
+    const long = Array.from({ length: 26 }, (_, i) => `w${i}`).join(' ')
+    const requirement = Array.from({ length: 21 }, (_, i) => `r${i}`).join(' ')
+    const root = repo({ 'spec/a.spec.md': spec(`## Requirements\n\n- ${requirement}.\n- ${long}.\n`) })
+    const plain = config('plain-1')
+    const findings = specRefFindings({ ...plain, specs: { ...plain.specs, requirementBudget: false } }, root).findings
+    assert.deepEqual(findings.map(finding => finding.replace(/budget; split it: .*$/, 'budget')), [
+      'spec/a.spec.md:12: sentence: 26 words exceed the 25-word budget',
+    ])
+  })
+
+  it('counts a code span as one word, as the prose check does', () => {
+    const words = (count: number): string => Array.from({ length: count }, (_, i) => `w${i}`).join(' ')
+    const root = repo({ 'spec/a.spec.md': spec(`## Summary\n\n${words(24)} \`Do not show again\`.\n`) })
+    assert.deepEqual(specRefFindings(config('plain-1'), root).findings, [])
+    const long = repo({ 'spec/a.spec.md': spec(`## Summary\n\n${words(28)}.\n`) })
+    assert.deepEqual(specRefFindings(config('plain-1'), long).findings.map(finding => finding.replace(/budget; split it: .*$/, 'budget')), [
+      'spec/a.spec.md:11: sentence: 28 words exceed the 25-word budget',
     ])
   })
 

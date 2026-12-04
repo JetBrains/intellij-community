@@ -216,13 +216,14 @@ def rust_test_junit_run(
 
     The test binary builds once for both targets, when `optimized` and `platform` are the ones of the first target. The
     target takes its own `args`, such as `--wrapper-include-module=<module>` of the wrapper, which selects a part of the
-    tests of the binary.
+    tests of the binary, or `--wrapper-class-for-module=<module>=<class>`, which gives the tests of a module their own
+    class and suite.
 
     Args:
         name: Name of the test target.
         test: The `rust_test` to run, the `<name>_libtest` of the first target.
         args: Arguments the wrapper gives to the test binary.
-        junit_class: The class name of every test case of the report.
+        junit_class: The class name of every test case of the report that no `--wrapper-class-for-module` names.
         optimized: Builds the test target and the `rust_test` with `OPTIMIZED_TEST_RUSTC_FLAGS`.
         platform: The target platform of the test target and the `rust_test`.
         size: Size of the test target.

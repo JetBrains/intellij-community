@@ -46,7 +46,9 @@ follow it.
   wrapper, which never reach libtest. With one of them, the wrapper lists the tests, keeps those in the module or those
   outside it, applies `--test_filter`, `--exact` and `--skip` as libtest does, shards the rest, and runs them by their
   exact names. A module is a segment of the module path of a test name. A sharded run chooses its tests the same way,
-  so a positional filter of the target runs each test in one shard only.
+  so a positional filter of the target runs each test in one shard only. The repeatable argument
+  `--wrapper-class-for-module=<module>=<class>` gives the tests of a module their own class. One target then runs the
+  tests of several JUnit classes in one process, and the report holds one suite for each class.
 - `.jscpd.json`: the jscpd configuration of the copy-paste gate over the community workspaces: BT, the Air UI-lane
   tooling, the distribution tools, this directory and `community/tools/jscpd-test`. The thresholds are those of
   the Air gate, 50 tokens and 5 lines, and there is no baseline.
@@ -113,7 +115,9 @@ declaration states its arguments.
   `closure.txt` holds on every host.
 - `rust_tool_identity_inputs` returns the facts and the files of the identity of a binary: each linked crate and each
   proc macro, their sources, the Rust toolchain and the rules_rs sources. It leaves out `_HOST_CRATES`, so one identity
-  holds on every host. `dist_tool` writes the identity of each distribution tool from it.
+  holds on every host. It also returns the crates whose `Cargo.lock` packages pin the binary: the crates of the walk
+  and `_HOST_CRATES`. `dist_tool` writes the identity of each distribution tool from it, with only those packages of
+  `Cargo.lock`.
 - `optimized_binary` gives one shipped binary in `opt`, for the host or for one platform. The test stays on the
   `rust_binary` of the build configuration.
 - `platform_clippy_tests` declares `clippy-<os>-<arch>` per platform, such as the Linux platforms of
@@ -126,7 +130,7 @@ Each workspace keeps a thin binding with its own signature:
 | Binding | Binds | Passes |
 |---|---|---|
 | `dist_rust_crate(name, test_data, closure)` | `rust_tool_crate` | the `@dt` hub, `:lints`, `bins_prefix = "build/dist-tools/bins/"`, `testdata_env = "DT_TESTDATA_DIR"` |
-| `bt_rust_crate(name, compile_data)` | `rust_tool_crate` | the `@bt` hub with its `DEP_DATA`, `:lints`, `bins_prefix = "tools/bt/bins/"`, `checkout-files` and `distpath` as `cross_module_crates`, `test_sharding = True` |
+| `bt_rust_crate(name, compile_data)` | `rust_tool_crate` | the `@bt` hub with its `DEP_DATA`, `:lints`, `bins_prefix = "tools/bt/bins/"`, `checkout-files` and `distpath` as `cross_module_crates` |
 | `dist_rust_binary(name, deps, test_deps)` | `rust_tool_binary` | the community `:lints`, `edition = "2024"`, `testdata_env = "DT_TESTDATA_DIR"`, and on Windows the manifest linker arguments as `rustc_flags` |
 | `avl_crate(portable, closure, compile_data, test_data, test_env, test_size, test_tags, visibility)` | `rust_tool_crate` | the `@avl` hub with its `DEP_DATA`, `:lints`, the BT crates, `checkout-files`, `distpath`, `fscopy` and `dev-launch` as `cross_module_crates`, `rust_test_junit` as the test rule with `-test`, `AVL_PACKAGE` and `AVL_REPO` as `rustc_env`, `NOT_ON_WINDOWS` for a crate that is not portable, and the closure for x86_64 Linux |
 

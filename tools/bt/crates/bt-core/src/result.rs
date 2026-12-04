@@ -106,16 +106,42 @@ pub struct RunResult {
     /// digest says so, and the classifier can turn it into [`RunStatus::Infra`], because a partial reading must
     /// never be reported as a confident green.
     pub degraded: bool,
-    /// The class times of each target whose shards all ran and passed, which the shard plan records.
+    /// The class times of each target whose shards all ran in this run and passed. The class time budget of a lane and
+    /// the shard advice read them.
     pub timings: Vec<TargetTiming>,
     /// The class times of each target with a shard timeout. They are lower bounds, because the classes after the
-    /// timeout did not run. See [`crate::shard_plan::ShardPlan::record_lower_bound`].
+    /// timeout did not run. The shard advice reads them.
     pub lower_bounds: Vec<TargetTiming>,
-    /// The labels of the targets whose shards read different versions of the shard plan. Their shards can have split
-    /// the classes differently, so a class can have run in no shard: [`classify_run`] makes such a run INFRA.
-    pub mixed_shard_plans: Vec<String>,
     /// The shards that Bazel stopped at their timeout. Bazel exits 3 for them, so the run is FAIL.
     pub timeouts: Vec<ShardTimeout>,
+    /// The class seconds of each target that reported a test result, cached and failed shards included, with what
+    /// makes them incomplete. `bt shards --write` reads them.
+    pub class_reports: Vec<ClassReport>,
+}
+
+/// The class seconds of one target over the reports of all its shards, and what makes them incomplete.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClassReport {
+    pub label: String,
+    /// The shard count of the target: the `<n>` of `shard_<k>_of_<n>` in the paths of its reports, or the shards that
+    /// reported when no path names a count.
+    pub shards: u32,
+    /// The shards that reported a test result in this run. An interrupted run reports fewer than [`Self::shards`].
+    pub reported_shards: u32,
+    /// The shards whose result came from the cache.
+    pub cached_shards: u32,
+    /// The test seconds of each class, by the suite name of test.xml, over all shards.
+    pub class_seconds: BTreeMap<String, f64>,
+    /// The shards without a report of the runner: no test.xml, a test.xml that cannot be read, or a report that Bazel
+    /// wrote in place of the runner.
+    pub missing_reports: u32,
+    /// The shards that Bazel stopped at their timeout. Their reports miss the classes after the timeout.
+    pub timed_out_shards: u32,
+    /// The tests that failed in the reports.
+    pub failed_tests: u32,
+    /// The classes that the reports of two shards, or of two runs of one shard, name. A correct split runs a class
+    /// once.
+    pub repeated_classes: Vec<String>,
 }
 
 /// The test seconds of each class of one target, by the suite name of test.xml, over all its shards.
@@ -123,8 +149,9 @@ pub struct RunResult {
 pub struct TargetTiming {
     pub label: String,
     pub class_seconds: BTreeMap<String, f64>,
-    /// The fixed seconds of a shard of the target, see [`TargetResult::fixed_ms`].
-    pub fixed_seconds: Option<f64>,
+    /// The seconds of the test classes of each shard that ran and passed, in the order of the BEP. A nested class
+    /// counts once, inside its outer class.
+    pub shard_seconds: Vec<f64>,
 }
 
 /// The seconds of the classes, less each nested class whose outer class has a record. The suite of a class lasts until
@@ -143,6 +170,13 @@ pub fn outer_classes(class_seconds: &BTreeMap<String, f64>) -> impl Iterator<Ite
                 .any(|(position, _)| class_seconds.contains_key(&class[..position]))
         })
         .map(|(class, seconds)| (class.as_str(), *seconds))
+}
+
+/// The `<n>` of a directory `shard_<k>_of_<n>` in the path of a report, as Bazel names the logs of a sharded test.
+fn shard_count_of_path(path: &str) -> Option<u32> {
+    path.replace('\\', "/")
+        .split('/')
+        .find_map(|part| part.strip_prefix("shard_")?.split_once("_of_")?.1.parse().ok())
 }
 
 /// The median of the values, the mean of the two middle values for an even count. `None` for no value.
@@ -183,7 +217,6 @@ pub struct ClassifyInput<'a> {
     pub targets: &'a [TargetResult],
     pub build_errors: &'a [String],
     pub degraded: bool,
-    pub mixed_shard_plans: &'a [String],
 }
 
 /// The status and exit code of a finished run.
@@ -198,7 +231,7 @@ pub struct ClassifyInput<'a> {
 /// nothing exits 3, and reading that as a test failure is a red run nobody can reproduce.
 pub fn classify_run(input: ClassifyInput<'_>) -> (RunStatus, u8) {
     let sum = totals_of(input.targets);
-    // A code that is no verdict ends the run, as it ends the run of the next invocation: see [`is_verdict`].
+    // A code that is no verdict says nothing about the tests: see [`is_verdict`].
     if !is_verdict(input.bazel_exit) || (input.degraded && input.targets.is_empty()) {
         return (RunStatus::Infra, exit::INFRA);
     }
@@ -216,16 +249,16 @@ pub fn classify_run(input: ClassifyInput<'_>) -> (RunStatus, u8) {
     if sum.failed > 0 || input.bazel_exit == 3 {
         return (RunStatus::Fail, exit::TEST_FAILED);
     }
-    if input.bazel_exit != 0 || !input.mixed_shard_plans.is_empty() {
+    if input.bazel_exit != 0 {
         return (RunStatus::Infra, exit::INFRA);
     }
     (RunStatus::Pass, exit::GREEN)
 }
 
-/// Whether an exit code of bazel is a verdict, after which a run goes on to its next bazel command. The verdicts are 0,
-/// 1 for a failed build, 3 for a failed test or a partial answer of a query, and 4 for no test target. Each other code
-/// ends the run, such as 8 for an interrupt, 33 for no memory, 127 for a wrapper that did not start, and a signal.
-pub const fn is_verdict(code: i32) -> bool {
+/// Whether an exit code of bazel is a verdict on the build or the tests. The verdicts are 0, 1 for a failed build, 3 for a
+/// failed test, and 4 for no test target. Each other code makes the run INFRA, such as 8 for an interrupt, 33 for no
+/// memory, 127 for a wrapper that did not start, and a signal.
+const fn is_verdict(code: i32) -> bool {
     matches!(code, 0 | 1 | 3 | 4)
 }
 
@@ -279,8 +312,18 @@ struct Aggregate {
     class_seconds: BTreeMap<String, f64>,
     /// The wall seconds and the outer class seconds of each shard that ran, passed and ran a test class.
     shard_costs: Vec<(f64, f64)>,
-    /// The shard plan digest of each shard whose test.xml was read, `None` for a report without one.
-    plan_digests: BTreeSet<Option<String>>,
+    /// The outer class seconds of each shard that ran and passed, also of a shard without a test class.
+    shard_seconds: Vec<f64>,
+    /// The shard of the first report of each class, as its run and its shard.
+    class_shards: HashMap<String, (i64, i64)>,
+    /// See [`ClassReport::missing_reports`].
+    missing_reports: u32,
+    /// See [`ClassReport::repeated_classes`].
+    repeated_classes: BTreeSet<String>,
+    /// The largest `<n>` of `shard_<k>_of_<n>` in the paths of the reports, see [`ClassReport::shards`].
+    declared_shards: Option<u32>,
+    /// See [`ClassReport::cached_shards`].
+    cached_shards: u32,
     /// The shards that timed out, as [`ShardTimeout`] without the shard count, which is known only at the end.
     timeouts: Vec<ShardTimeout>,
 }
@@ -328,7 +371,12 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
                 timed: true,
                 class_seconds: BTreeMap::new(),
                 shard_costs: Vec::new(),
-                plan_digests: BTreeSet::new(),
+                shard_seconds: Vec::new(),
+                class_shards: HashMap::new(),
+                missing_reports: 0,
+                repeated_classes: BTreeSet::new(),
+                declared_shards: None,
+                cached_shards: 0,
                 timeouts: Vec::new(),
             });
             targets.len() - 1
@@ -338,6 +386,10 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
         // One shard that really ran makes the whole target not a cache hit: the cost line must not claim a target
         // was free when part of it was paid for.
         target.cached &= last.cached;
+        target.cached_shards += u32::from(last.cached);
+        if let Some(count) = last.xml_path.as_deref().and_then(shard_count_of_path) {
+            target.declared_shards = Some(target.declared_shards.map_or(count, |declared| declared.max(count)));
+        }
         target.duration_ms = target.duration_ms.max(last.duration_ms);
         let passed = last.status == "PASSED";
         let timed_out = last.status == "TIMEOUT";
@@ -356,14 +408,20 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
                 // truncated document degrades the *counts* and not the run.
                 if let Ok(text) = runtime.read_text_file(Path::new(xml)) {
                     suites = junit::parse(&text);
-                    target.plan_digests.insert(junit::shard_plan_digest(&text));
                 } else {
                     degraded = true;
                     target.timed = false;
+                    target.missing_reports += 1;
                 }
             }
-            _ if !passed => degraded = true,
-            _ => target.timed = false,
+            _ if !passed => {
+                degraded = true;
+                target.missing_reports += 1;
+            }
+            _ => {
+                target.timed = false;
+                target.missing_reports += 1;
+            }
         }
 
         let mut interrupted = Vec::new();
@@ -375,7 +433,12 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
             if suite.wrapper_exit_code.is_some() {
                 target.wrapper_exit_code = suite.wrapper_exit_code;
                 target.timed = false;
+                target.missing_reports += 1;
                 continue;
+            }
+            let shard = (last.run, last.shard);
+            if *target.class_shards.entry(suite.name.clone()).or_insert(shard) != shard {
+                target.repeated_classes.insert(suite.name.clone());
             }
             *target.class_seconds.entry(suite.name.clone()).or_default() += suite.time_seconds;
             *shard_seconds.entry(suite.name.clone()).or_default() += suite.time_seconds;
@@ -420,6 +483,9 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
             flaky.extend(retried);
         }
 
+        if passed && !last.cached {
+            target.shard_seconds.push(outer_class_seconds(&shard_seconds));
+        }
         if passed && !last.cached && !shard_seconds.is_empty() {
             #[expect(clippy::cast_precision_loss, reason = "a shard lasts far less than 2^52 ms")]
             let wall = last.duration_ms as f64 / 1000.0;
@@ -477,11 +543,21 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
         }
     }
 
-    // A cached shard keeps the test.xml of the run that cached it, so its digest is the plan of that run.
-    let mixed_shard_plans: Vec<String> = targets
+    let class_reports: Vec<ClassReport> = targets
         .iter()
-        .filter(|target| target.plan_digests.len() > 1)
-        .map(|target| target.label.clone())
+        .map(|target| ClassReport {
+            label: target.label.clone(),
+            shards: target
+                .declared_shards
+                .unwrap_or_else(|| u32::try_from(target.shards.len()).unwrap_or(u32::MAX)),
+            reported_shards: u32::try_from(target.shards.len()).unwrap_or(u32::MAX),
+            cached_shards: target.cached_shards,
+            class_seconds: target.class_seconds.clone(),
+            missing_reports: target.missing_reports,
+            timed_out_shards: u32::try_from(target.timeouts.len()).unwrap_or(u32::MAX),
+            failed_tests: target.failed,
+            repeated_classes: target.repeated_classes.iter().cloned().collect(),
+        })
         .collect();
     let timings = take_class_timings(&mut targets, |target| target.timed);
     let lower_bounds = take_class_timings(&mut targets, |target| !target.timeouts.is_empty());
@@ -528,7 +604,6 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
         targets: &targets,
         build_errors: &build_errors,
         degraded,
-        mixed_shard_plans: &mixed_shard_plans,
     });
     RunResult {
         status,
@@ -541,21 +616,21 @@ pub fn collect_results(runtime: &dyn Runtime, bep: &BepSummary, duration_ms: u64
         degraded,
         timings,
         lower_bounds,
-        mixed_shard_plans,
         timeouts,
+        class_reports,
     }
 }
 
-/// The class timings of each target that `selects` keeps and that ran one plan. The timings move out of the target, so a
-/// later call does not take them again.
+/// The class timings of each target that `selects` keeps. The timings move out of the target, so a later call does not
+/// take them again.
 fn take_class_timings(targets: &mut [Aggregate], selects: impl Fn(&Aggregate) -> bool) -> Vec<TargetTiming> {
     targets
         .iter_mut()
-        .filter(|target| selects(target) && target.plan_digests.len() <= 1 && !target.class_seconds.is_empty())
+        .filter(|target| selects(target) && !target.class_seconds.is_empty())
         .map(|target| TargetTiming {
             label: target.label.clone(),
             class_seconds: std::mem::take(&mut target.class_seconds),
-            fixed_seconds: fixed_seconds(&target.shard_costs),
+            shard_seconds: std::mem::take(&mut target.shard_seconds),
         })
         .collect()
 }

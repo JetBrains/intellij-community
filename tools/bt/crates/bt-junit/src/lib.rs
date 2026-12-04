@@ -144,18 +144,6 @@ pub fn parse(xml: &str) -> Vec<Suite> {
     scan(xml).0
 }
 
-/// The `shardPlan` attribute of the `<testsuites>` root: the digest of the shard plan that the JUnit runner of one
-/// shard read. `None` for a report without it.
-pub fn shard_plan_digest(xml: &str) -> Option<String> {
-    let start = xml.find("<testsuites")?;
-    let tag = Tag::parse(&xml[start..=find_tag_end(xml, start)?]);
-    if tag.opens("testsuites") {
-        tag.attribute("shardPlan")
-    } else {
-        None
-    }
-}
-
 /// Integrity metadata plus suites in stable timestamp order ([`compare_suites_by_timestamp`]).
 pub fn parse_report(xml: &str) -> Report {
     let (mut suites, integrity) = scan(xml);

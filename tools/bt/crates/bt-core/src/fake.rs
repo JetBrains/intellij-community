@@ -60,7 +60,7 @@ pub fn timing(label: &str, classes: &[(&str, f64)]) -> crate::result::TargetTimi
     crate::result::TargetTiming {
         label: label.to_owned(),
         class_seconds: classes.iter().map(|(class, seconds)| ((*class).to_owned(), *seconds)).collect(),
-        fixed_seconds: None,
+        shard_seconds: Vec::new(),
     }
 }
 
@@ -112,8 +112,7 @@ pub struct State {
     /// when none is left.
     pub spawn_results: VecDeque<SpawnResult>,
     /// Answers by command: a spawn whose argv, joined by spaces, holds the text of a rule answers the result of the
-    /// first such rule, before the queue of [`State::spawn_results`] is asked. A `bazel query` needs a rule: without
-    /// one the spawn panics, so a test cannot read a query that it did not script as a tree without targets.
+    /// first such rule, before the queue of [`State::spawn_results`] is asked.
     pub spawn_rules: Vec<(String, SpawnResult)>,
     pub clock: u64,
     /// The answer of [`Runtime::self_build_ms`].
@@ -133,9 +132,6 @@ pub struct State {
     pub checkout_trees: VecDeque<CheckoutTree>,
     /// The tree of each commit, for [`Runtime::commit_tree`].
     pub commit_trees: BTreeMap<String, String>,
-    /// The absolute common git directory of [`Runtime::git_common_path`]. `None` stands for a checkout outside git, so
-    /// a test that names none keeps the shard plan in the checkout only.
-    pub git_common_dir: Option<String>,
     /// The model that [`Runtime::accio`] answers from.
     pub accio: FakeAccio,
     /// Each [`Runtime::accio`] call, as its arguments joined by spaces, in order.
@@ -151,6 +147,8 @@ pub struct State {
 pub struct FakeAccio {
     /// The classes of the index, each as its file and its FQN in the binary form of the runner.
     pub classes: Vec<(String, String)>,
+    /// The declaration line of a class by its FQN. A class without one is declared at line 1.
+    pub lines: BTreeMap<String, u32>,
     /// The module roots, each as the JSON text of one entry of the `modules` answer.
     pub modules: Vec<String>,
     /// The scripted answers by the arguments of a call joined by spaces. The model answers only a call without one.
@@ -197,7 +195,7 @@ impl FakeAccio {
                     simple_name_of(fqn) == query
                 }
             })
-            .map(|(file, fqn)| class_hit(file, fqn))
+            .map(|(file, fqn)| class_hit(file, fqn, self.lines.get(fqn).copied().unwrap_or(1)))
             .collect();
         let mut answer = serde_json::json!({
             "complete": !self.incomplete.contains(query),
@@ -254,11 +252,11 @@ fn simple_name_of(fqn: &str) -> &str {
 }
 
 /// One `symbol` hit of a class, with `top_level` for a nested class.
-fn class_hit(file: &str, fqn: &str) -> serde_json::Value {
+fn class_hit(file: &str, fqn: &str, line: u32) -> serde_json::Value {
     let language = if file.ends_with(".java") { "java" } else { "kotlin" };
     let mut hit = serde_json::json!({
         "file": file,
-        "line": 1,
+        "line": line,
         "kind": "class",
         "group": "class",
         "language": language,
@@ -368,6 +366,20 @@ impl FakeRuntime {
         self.state().accio.classes.push((file.to_owned(), fqn.to_owned()));
     }
 
+    /// Adds a class to the index of the fake accio, with the text of its file and its declaration line: the first line
+    /// that holds `class <simple name>`.
+    pub fn add_class_source(&self, file: &str, fqn: &str, source: &str) {
+        let declaration = format!("class {}", simple_name_of(fqn));
+        let line = source
+            .lines()
+            .position(|line| line.contains(&declaration))
+            .and_then(|index| u32::try_from(index + 1).ok())
+            .unwrap_or_else(|| panic!("the source of {fqn} declares no {declaration}"));
+        self.put(file, source);
+        self.add_class(file, fqn);
+        self.state().accio.lines.insert(fqn.to_owned(), line);
+    }
+
     /// Adds a module root to the fake accio, as the JSON text of one entry of the `modules` answer.
     pub fn add_module(&self, entry: impl Into<String>) {
         self.state().accio.modules.push(entry.into());
@@ -399,7 +411,6 @@ impl FakeRuntime {
         if let Some((_, result)) = state.spawn_rules.iter().find(|(text, _)| joined.contains(text.as_str())) {
             return result.clone();
         }
-        assert!(!joined.contains(" query "), "a bazel query without a spawn rule: {joined}");
         match state.spawn_results.pop_front() {
             Some(result) => result,
             None => state.spawn_result.clone(),
@@ -534,11 +545,6 @@ impl Runtime for FakeRuntime {
         Ok(self.root.join(".git").join(name))
     }
 
-    /// The file in [`State::git_common_dir`], or `None` when the test named no common git directory.
-    fn git_common_path(&self, name: &str) -> io::Result<Option<PathBuf>> {
-        Ok(self.state().git_common_dir.as_ref().map(|dir| PathBuf::from(dir).join(name)))
-    }
-
     /// Records the argv, beats once as a 30 s run would, and answers the scripted result.
     fn spawn(&self, command: &[OsString], heartbeat: Option<Heartbeat<'_>>) -> SpawnResult {
         let result = self.scripted_spawn(command);
@@ -554,13 +560,28 @@ impl Runtime for FakeRuntime {
         self.scripted_spawn(command)
     }
 
-    /// Records the call and answers it from [`State::accio`].
+    /// Records the call and answers it from [`State::accio`]. A `files` call without a scripted answer lists the files
+    /// of the tree whose name is the pattern, under the directory of `--scope`.
     fn accio(&self, args: &[&str]) -> Result<String, Refusal> {
         let accio = {
             let mut state = self.state();
             state.accio_calls.push(args.join(" "));
             state.accio.clone()
         };
+        if let ["files", name, rest @ ..] = args
+            && !accio.answers.contains_key(&args.join(" "))
+        {
+            let scope = rest.iter().skip_while(|arg| **arg != "--scope").nth(1).copied().unwrap_or_default();
+            let prefix = format!("{}/{}", key(&self.root), scope.trim_end_matches('/'));
+            let hits: Vec<String> = self
+                .state()
+                .files
+                .keys()
+                .filter(|held| held.starts_with(&format!("{prefix}/")) && held.rsplit('/').next() == Some(*name))
+                .filter_map(|held| held.strip_prefix(&format!("{}/", key(&self.root))).map(str::to_owned))
+                .collect();
+            return Ok(serde_json::json!([{ "complete": true, "total": hits.len(), "hits": hits }]).to_string());
+        }
         accio.answer(args)
     }
 
@@ -641,8 +662,18 @@ jps_test(
     )
 }
 
+/// The `BUILD.bazel` of the fixture area whose test target a broad run excludes, and whose library the fast lane
+/// therefore compiles in a spawn of its own.
+pub const EXCLUDED_BUILD_TEXT: &str = r#"jps_test(
+    name = "air-frontend-llm-tests_test",
+    tags = ["air-integration-headless"],
+    runtime_deps = [":air-frontend-llm-tests_test_lib"],
+)
+"#;
+
 /// The files of the fixture area: three modules with a test target, one with a test root and no target, and one
-/// production-only module. [`air_accio`] is what accio knows of them.
+/// production-only module. [`air_accio`] is what accio knows of them. One more `BUILD.bazel` holds the target of
+/// [`EXCLUDED_BUILD_TEXT`], which accio does not know.
 pub fn air_tree() -> BTreeMap<String, String> {
     [
         ("plugins/air/shared/core/BUILD.bazel", build_bazel_text("ai-agent-core-tests_test")),
@@ -670,6 +701,7 @@ pub fn air_tree() -> BTreeMap<String, String> {
             "plugins/air/frontend/prompt/vcs/testSrc/context/AgentPromptChangesTreeContextContributorTest.kt",
             "package com.intellij.air.frontend.prompt.vcs.context\n\nclass AgentPromptChangesTreeContextContributorTest {\n}\n".to_owned(),
         ),
+        ("plugins/air/frontend/llm/BUILD.bazel", EXCLUDED_BUILD_TEXT.to_owned()),
         (
             "plugins/air/notest/testSrc/OrphanTest.kt",
             "package com.intellij.air.notest\n\nclass OrphanTest {\n}\n".to_owned(),

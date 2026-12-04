@@ -21,6 +21,7 @@ mod digest;
 mod execute;
 mod options;
 mod remote;
+mod shards;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
