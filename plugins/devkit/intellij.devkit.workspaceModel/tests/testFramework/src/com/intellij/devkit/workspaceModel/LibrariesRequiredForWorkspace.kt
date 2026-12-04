@@ -81,6 +81,9 @@ internal object LibrariesRequiredForWorkspace {
       "intellij.bazel.clion.common" -> {
         listOf(bazelBackend, bazelCommons)
       }
+      "intellij.bazel.protoedit" -> {
+        listOf(bazelBackend, bazelCommons)
+      }
       "intellij.gradle" -> {
         listOf(gradleToolingExtension, gradleExternalSystemImpl)
       }
