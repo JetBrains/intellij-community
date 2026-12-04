@@ -145,7 +145,7 @@ private object VersionedUserDataFMap0: EmptyFMap(), VersionedUserDataFMap {
   // `get`, `size`, `isEmpty`, `getKeys`, `getValueIdentityHashCode` and `toString` of `EmptyFMap` already describe
   // an empty slice, so only the operations that have to produce a versioned map are overridden here
   override fun <V> plus(key: Key<V>, value: V & Any): KeyFMap = plusImpl(key, value)
-  override fun minus(key: Key<*>): KeyFMap = minusImpl(key)
+  override fun minus(key: Key<*>): KeyFMap = this
   override fun <V> get(key: Key<V?>): V? = null
 
   override fun equalsByReference(other: KeyFMap): Boolean = visibleEqualsByReference(other)
