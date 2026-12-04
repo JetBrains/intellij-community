@@ -28,7 +28,6 @@ import org.jetbrains.intellij.build.buildSearchableOptions
 import org.jetbrains.intellij.build.classPath.PluginBuildResult
 import org.jetbrains.intellij.build.collectStagedHomeJars
 import org.jetbrains.intellij.build.executeStep
-import org.jetbrains.intellij.build.impl.plugins.computeSearchableOptionsInjections
 import org.jetbrains.intellij.build.impl.plugins.getPluginId
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ContentReport
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
@@ -507,9 +506,14 @@ private fun homeRelativePathFunction(planContext: BuildContext, home: StagedHome
 /**
  * The searchable options files of each jar of one staged home, by the jar path relative to the home, in path order.
  *
- * The rules are those of the packer: the options of the plugin `com.intellij` go into the jar of [applicationInfoModule].
- * A bundled plugin maps its modules as [computeSearchableOptionsInjections] does. [homeRelativePath] maps a jar of the plan
- * to its path in the home. Each plugin of [bundledPlugins] must be a plugin of the home.
+ * The rules are those of the packer, `JarPackager.addSearchableOptionSources`. The options of the plugin `com.intellij` go
+ * into the jar of [applicationInfoModule]. The options of a bundled plugin go into the jar of its main module, and the options
+ * of each other module into the jar of that module. The built-in help plugin gets none. [homeRelativePath] maps a jar of the
+ * plan to its path in the home. Each plugin of [bundledPlugins] must be a plugin of the home.
+ *
+ * The reason of an entry does not matter, as in the packer. The function
+ * [org.jetbrains.intellij.build.impl.plugins.computeSearchableOptionsInjections] takes the plugin options only for a main
+ * module entry without a reason, and the main module entries of the plan can have one.
  */
 internal fun computeStagedHomeSearchableOptions(
   platform: List<DistributionFileEntry>,
@@ -527,14 +531,22 @@ internal fun computeStagedHomeSearchableOptions(
     }
   }
   for (plugin in bundledPlugins) {
-    injections.addAll(
-      computeSearchableOptionsInjections(
-        distributionFileEntries = plugin.distribution.toList(),
-        mainModule = plugin.mainModule,
-        pluginId = pluginIdOf(plugin.mainModule),
-        searchableOptionSet = searchableOptionSet,
-      )
-    )
+    if (plugin.mainModule == BUILT_IN_HELP_MODULE_NAME) {
+      continue
+    }
+    for (entry in plugin.distribution) {
+      if (entry !is ModuleOutputEntry) {
+        continue
+      }
+      val moduleName = entry.owner.moduleName
+      val sources = if (moduleName == plugin.mainModule) {
+        searchableOptionSet.createSourceByPlugin(pluginIdOf(plugin.mainModule))
+      }
+      else {
+        searchableOptionSet.createSourceByModule(moduleName)
+      }
+      injections.add(SearchableOptionsInjection(entry.path, sources.map { SearchableOptionsEntry(it.relativePath, it.file) }))
+    }
   }
 
   val result = TreeMap<String, LinkedHashMap<String, SearchableOptionsEntry>>()

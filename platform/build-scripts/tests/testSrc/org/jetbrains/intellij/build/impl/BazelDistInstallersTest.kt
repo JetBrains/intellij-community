@@ -128,7 +128,8 @@ class BazelDistInstallersTest {
       os = OsFamily.MACOS,
       arch = JvmArchitecture.aarch64,
       distribution = listOf(
-        moduleEntry(osDir.resolve("plugins/my/lib/my.jar"), PLUGIN_MODULE, reason = null),
+        // the plan can give a main module entry a reason; the plugin options still go into its jar
+        moduleEntry(osDir.resolve("plugins/my/lib/my.jar"), PLUGIN_MODULE, reason = "<- plugin main module"),
         moduleEntry(osDir.resolve("plugins/my/lib/modules/optional.jar"), CONTENT_MODULE, reason = generateInclusionReasonForContentModule(PLUGIN_MODULE)),
       ),
     )
