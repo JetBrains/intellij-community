@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-scripting-dependencies" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-scripting-dependencies:2.5.0-ij263-72">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-scripting-dependencies:2.5.0-ij263-78">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-dependencies/2.5.0-ij263-72/kotlin-scripting-dependencies-2.5.0-ij263-72.jar">
-              <sha256sum>5e501797938b103442123b4ee8c476a5ba3b3ac5c28536b3ce7df2fd473aedd3</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-dependencies/2.5.0-ij263-78/kotlin-scripting-dependencies-2.5.0-ij263-78.jar">
+              <sha256sum>7c90ac791ed25cb85ace24202b23447465e2cee1b734a9838da872383d567d51</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-dependencies/2.5.0-ij263-72/kotlin-scripting-dependencies-2.5.0-ij263-72.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-dependencies/2.5.0-ij263-78/kotlin-scripting-dependencies-2.5.0-ij263-78.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-dependencies/2.5.0-ij263-72/kotlin-scripting-dependencies-2.5.0-ij263-72-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-dependencies/2.5.0-ij263-78/kotlin-scripting-dependencies-2.5.0-ij263-78-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

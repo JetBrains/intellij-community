@@ -9,19 +9,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-script-runtime" type="repository">
-        <properties maven-id="org.jetbrains.kotlin:kotlin-script-runtime:2.5.0-ij263-72">
+        <properties maven-id="org.jetbrains.kotlin:kotlin-script-runtime:2.5.0-ij263-78">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.0-ij263-72/kotlin-script-runtime-2.5.0-ij263-72.jar">
-              <sha256sum>bbf840d33e3e95a9d5c89eacc299b887544a4bc55dd8bde24dd9039e83da50c3</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.0-ij263-78/kotlin-script-runtime-2.5.0-ij263-78.jar">
+              <sha256sum>7477b1d71f56ca37da5058776a495873dd1741d5ef622a8b70d768eff13ae00b</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.0-ij263-72/kotlin-script-runtime-2.5.0-ij263-72.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.0-ij263-78/kotlin-script-runtime-2.5.0-ij263-78.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.0-ij263-72/kotlin-script-runtime-2.5.0-ij263-72-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-script-runtime/2.5.0-ij263-78/kotlin-script-runtime-2.5.0-ij263-78-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

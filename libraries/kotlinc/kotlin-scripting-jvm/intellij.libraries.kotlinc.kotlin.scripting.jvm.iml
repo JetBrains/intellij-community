@@ -25,19 +25,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-scripting-jvm" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-scripting-jvm:2.5.0-ij263-72">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-scripting-jvm:2.5.0-ij263-78">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-jvm/2.5.0-ij263-72/kotlin-scripting-jvm-2.5.0-ij263-72.jar">
-              <sha256sum>7e8ee5b16c10288f9f66ed057af3cb9d3a75ad3b1cdc3d1ae31415429dfd1519</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-jvm/2.5.0-ij263-78/kotlin-scripting-jvm-2.5.0-ij263-78.jar">
+              <sha256sum>5cf332a28ac58542739cf41baeded4f9be7e6822584a561156a051bc9a28c970</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-jvm/2.5.0-ij263-72/kotlin-scripting-jvm-2.5.0-ij263-72.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-jvm/2.5.0-ij263-78/kotlin-scripting-jvm-2.5.0-ij263-78.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-jvm/2.5.0-ij263-72/kotlin-scripting-jvm-2.5.0-ij263-72-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-scripting-jvm/2.5.0-ij263-78/kotlin-scripting-jvm-2.5.0-ij263-78-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

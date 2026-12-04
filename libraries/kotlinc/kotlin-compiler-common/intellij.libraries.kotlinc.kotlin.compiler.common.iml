@@ -25,19 +25,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-compiler-common" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-compiler-common-for-ide:2.5.0-ij263-72">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-compiler-common-for-ide:2.5.0-ij263-78">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-common-for-ide/2.5.0-ij263-72/kotlin-compiler-common-for-ide-2.5.0-ij263-72.jar">
-              <sha256sum>c03f9dc661b5a711193ea86b36e226a311d26a7c6011962451eff24904e9da94</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-common-for-ide/2.5.0-ij263-78/kotlin-compiler-common-for-ide-2.5.0-ij263-78.jar">
+              <sha256sum>a94c9f22a5706f7fa6e72a16f4c1d50cdaedf6b841d05b8e4c1b80f5dc2f33ef</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-common-for-ide/2.5.0-ij263-72/kotlin-compiler-common-for-ide-2.5.0-ij263-72.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-common-for-ide/2.5.0-ij263-78/kotlin-compiler-common-for-ide-2.5.0-ij263-78.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-common-for-ide/2.5.0-ij263-72/kotlin-compiler-common-for-ide-2.5.0-ij263-72-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-compiler-common-for-ide/2.5.0-ij263-78/kotlin-compiler-common-for-ide-2.5.0-ij263-78-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
