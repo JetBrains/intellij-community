@@ -135,13 +135,53 @@ class DistPluginExecutionCallsTest {
     )
   }
 
+  /** A partial fold leaves a platform with a plan file of its own, so its chain gets a call with `platform_plans`. */
   @Test
-  fun `folded and unfolded chains of one plugin fail the render`() {
-    val variants = listOf(variant("darwin_aarch64", folded = true), variant("linux_x64", folded = false))
+  fun `the folded chains share one call and a chain outside the fold keeps its own`() {
+    val variants = listOf(
+      variant("darwin_aarch64", folded = true, values = mapOf("destination" to "lib/darwin_aarch64")),
+      variant("linux_x64", folded = true, values = mapOf("destination" to "lib/linux_x64")),
+      variant("windows_x64", folded = false),
+    )
+
+    val text = renderDistPluginExecutionCalls(mainModule, variants)
+
+    assertThat(text).isEqualTo(
+      """
+      dist_complex_plugin(
+          descriptor = "//plugins/sample:descriptor_{platform}",
+          main_module = "intellij.sample",
+          platform_values = {
+              "darwin_aarch64": {
+                  "destination": "lib/darwin_aarch64",
+              },
+              "linux_x64": {
+                  "destination": "lib/linux_x64",
+              },
+          },
+          platforms = [
+              "darwin_aarch64",
+              "linux_x64",
+          ],
+      )
+
+      dist_complex_plugin(
+          descriptor = "//plugins/sample:descriptor_{platform}",
+          main_module = "intellij.sample",
+          platform_plans = True,
+          platforms = ["windows_x64"],
+      )
+      """.trimIndent() + "\n"
+    )
+  }
+
+  @Test
+  fun `slot values without a folded plan file fail the render`() {
+    val variants = listOf(variant("darwin_aarch64", folded = false, values = mapOf("destination" to "lib")))
 
     assertThatThrownBy { renderDistPluginExecutionCalls(mainModule, variants) }
       .isInstanceOf(IllegalArgumentException::class.java)
-      .hasMessageContaining("mixes folded and unfolded plan files")
+      .hasMessageContaining("states plan slot values without a folded plan file")
   }
 
   private fun variant(

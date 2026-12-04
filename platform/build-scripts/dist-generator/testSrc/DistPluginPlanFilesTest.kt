@@ -291,6 +291,37 @@ class DistPluginPlanFilesTest {
   }
 
   @Test
+  fun `the platforms that share a shape fold, and a platform with another shape keeps its own file`() {
+    val records = LinkedHashMap<DistPluginPlanKey, DistPluginPlanRecord>()
+    // The windows record packs one jar more, so its shape differs, and the other two records still fold.
+    val shapes = listOf("darwin_aarch64", "linux_x64", "windows_x64")
+    for (platform in shapes) {
+      val jars = if (platform == "windows_x64") listOf("lib/x.jar", "lib/x-windows.jar") else listOf("lib/x-$platform.jar")
+      records.put(key("idea", platform), record(jars, variant = platform))
+    }
+
+    val files = collectDistPluginPlanFiles(dir, records, index, CommunityDistHalf, productOrder = listOf("idea"))
+
+    assertThat(files.files.keys).containsExactly("$planDirectory/$plugin.dev-plan.json", "$planDirectory/$plugin.windows_x64.dev-plan.json")
+    assertThat(files.files.getValue("$planDirectory/$plugin.dev-plan.json")).contains("{platform:").doesNotContain("windows")
+    for (platform in shapes) {
+      val record = records.getValue(key("idea", platform))
+      val labels = files.executionGraphLabels(key("idea", platform), record)
+      files.checkExecutionGraph(key("idea", platform), record, labels)
+      if (platform == "windows_x64") {
+        assertThat(labels.projection).isEqualTo("$planPackage:$plugin.windows_x64.dev-plan.json")
+        assertThat(labels.folded).isFalse()
+        assertThat(labels.platformValues).isEmpty()
+      }
+      else {
+        assertThat(labels.projection).isEqualTo("$planPackage:$plugin.dev-plan.json")
+        assertThat(labels.folded).isTrue()
+        assertThat(labels.platformValues).hasSize(1)
+      }
+    }
+  }
+
+  @Test
   fun `an ultimate plugin keeps its plan file in its own package and exports nothing`() {
     val files = collectDistPluginPlanFiles(dir, records(serverDestination = "lib/x.jar"), index, CommunityDistHalf, productOrder = listOf("idea", "server"))
 

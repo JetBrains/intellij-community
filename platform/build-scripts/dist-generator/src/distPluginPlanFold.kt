@@ -22,8 +22,8 @@ private val JSON_WHITESPACE = setOf(' ', '\t', '\n', '\r')
 /** The outcome of folding the per-platform plan texts of one plugin into one tokenized body. */
 sealed interface DistPluginPlanFold {
   /**
-   * One body serves every platform. [valuesByPlatform] keeps the input platform order, and each platform holds every
-   * slot in document order. [resolvePluginPlanText] with a platform and its values gives back that platform's record
+   * One body serves every platform of [valuesByPlatform]: every input platform, or the group of a partial fold.
+   * [valuesByPlatform] keeps the input platform order, and each platform holds every slot in document order. [resolvePluginPlanText] with a platform and its values gives back that platform's record
    * text byte for byte.
    */
   class Folded(

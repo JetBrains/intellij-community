@@ -6,9 +6,8 @@
 DIST_PLAN_FILES = [
     "//android/android-plugin/descriptor:intellij.android.plugin.descriptor.darwin_aarch64.dev-plan",
     "//android/android-plugin/descriptor:intellij.android.plugin.descriptor.darwin_x64.dev-plan",
-    "//android/android-plugin/descriptor:intellij.android.plugin.descriptor.linux_aarch64.dev-plan",
+    "//android/android-plugin/descriptor:intellij.android.plugin.descriptor.dev-plan",
     "//android/android-plugin/descriptor:intellij.android.plugin.descriptor.linux_x64.dev-plan",
-    "//android/android-plugin/descriptor:intellij.android.plugin.descriptor.windows_aarch64.dev-plan",
     "//android/android-plugin/descriptor:intellij.android.plugin.descriptor.windows_x64.dev-plan",
     "//platform/compose/plugin:intellij.platform.compose.plugin.dev-plan",
     "//platform/vcs/plugin:intellij.platform.vcs.plugin.dev-plan",

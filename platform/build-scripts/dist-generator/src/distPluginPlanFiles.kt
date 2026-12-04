@@ -127,9 +127,10 @@ internal class DistPluginPlanFiles private constructor(
     /**
      * Emits the plan files of [records]. A plan file has one of three forms. A neutral record has
      * `<plugin>.dev-plan.json` without a token. The platform records of one plugin fold into one tokenized
-     * `<plugin>.dev-plan.json` when they share one JSON shape. Every platform key then binds to that file and to its
-     * slot values. A platform record whose fold was refused keeps `<plugin>.<platform>.dev-plan.json`. The census
-     * prints one line per plugin with platform records.
+     * `<plugin>.dev-plan.json` when they share one JSON shape. When only some of them share a shape, the largest such
+     * group folds, see [foldPlatformRecords]. Every folded platform key binds to that file and to its slot values. A
+     * platform record outside the fold keeps `<plugin>.<platform>.dev-plan.json`. The census prints one line per
+     * plugin with platform records.
      *
      * Two products may plan one plugin. Products whose texts are equal share one text class and its files. The first
      * class in [productOrder] is the baseline, and it names the files above. Every other class writes
@@ -220,13 +221,13 @@ internal class DistPluginPlanFiles private constructor(
           if (fold != null && !shared) {
             // The shared file registers once, with the first platform key of the group.
             val path = planHome.path(foldedFileName)
-            val owner = group.keys.first { it.variant.isNotEmpty() }
+            val owner = group.keys.first { it.variant in fold.valuesByPlatform }
             require(paths.putIfAbsent(devBuildPathIdentity(path), owner) == null) { "Plugin projection paths collide at '$path'" }
             files.put(path, fold.body)
             if (planHome === home) pluginFileNames.add(foldedFileName)
           }
           for ((key, record) in group) {
-            if (fold != null && key.variant.isNotEmpty()) {
+            if (fold != null && key.variant in fold.valuesByPlatform) {
               val labels = DistPluginExecutionGraphLabels(
                 projection = planHome.label(foldedFileName),
                 platformValues = fold.valuesByPlatform.getValue(key.variant),
@@ -304,7 +305,8 @@ private fun planSweepDirectories(projectRoot: Path, index: DistBazelIndex, homes
 /**
  * The plan texts of one product's records of one plugin, keyed by what follows the plugin in the file name. The key is
  * the empty string for a neutral or folded file, and `.<platform>` for a kept platform record. Two products whose maps
- * are equal share the baseline's files. [fold] is the fold of the platform records, or `null` when they keep their files.
+ * are equal share the baseline's files. [fold] is the fold of the platform records that fold, or `null` when every
+ * record keeps its file. A platform record outside [fold] keeps its file.
  */
 internal class ProductPlanTexts(
   @JvmField val files: Map<String, String>,
@@ -329,7 +331,7 @@ private fun productPlanTexts(
     files.put("", fold.body)
   }
   for (key in group.keys) {
-    if (fold == null || key.variant.isEmpty()) {
+    if (fold == null || key.variant !in fold.valuesByPlatform) {
       files.put(if (key.variant.isEmpty()) "" else ".${key.variant}", texts.getValue(key).get())
     }
   }
@@ -341,6 +343,10 @@ private fun productPlanTexts(
  * tokenized body resolves to every record; the fold proves the resolution and fails the run on a mismatch. `kept`
  * names the first differing path when the records differ in shape, or the one platform record. A folded plan can have
  * no slot. Returns null when the records keep their per-platform files.
+ *
+ * When the records of all platforms do not fold, the largest group of platforms whose records fold among themselves
+ * folds, see [largestPlatformGroup]. Its census line also names the platforms that keep their files. So one platform
+ * with an extra asset keeps a file of its own, and the other platforms still share one file.
  */
 private fun foldPlatformRecords(
   product: String,
@@ -366,10 +372,47 @@ private fun foldPlatformRecords(
       fold
     }
     is DistPluginPlanFold.Refused -> {
-      census.add("kept $plugin at ${fold.path}: ${fold.reason} (${fold.platformA} vs ${fold.platformB})")
-      null
+      val group = largestPlatformGroup(textsByPlatform)
+      if (group == null) {
+        census.add("kept $plugin at ${fold.path}: ${fold.reason} (${fold.platformA} vs ${fold.platformB})")
+        return null
+      }
+      val kept = textsByPlatform.keys.filter { it !in group.valuesByPlatform }.joinToString(", ")
+      census.add(
+        "folded $plugin platforms=[${group.valuesByPlatform.keys.joinToString(", ")}] slots=[${group.slotNames.joinToString(", ")}] " +
+        "kept=[$kept] at ${fold.path}: ${fold.reason} (${fold.platformA} vs ${fold.platformB}) " +
+        "proof=resolved ${group.valuesByPlatform.size} of ${group.valuesByPlatform.size} records"
+      )
+      group
     }
   }
+}
+
+/**
+ * The fold of the largest group of platforms whose records fold among themselves, or null when no two records fold.
+ *
+ * Each platform in the order of [textsByPlatform] joins the first group whose records fold with its record, else it
+ * starts a group. The first of the largest groups wins, so the result does not depend on anything but the order.
+ */
+private fun largestPlatformGroup(textsByPlatform: LinkedHashMap<String, String>): DistPluginPlanFold.Folded? {
+  val groups = ArrayList<MutableList<String>>()
+  for (platform in textsByPlatform.keys) {
+    val group = groups.firstOrNull { group -> foldPlatformGroup(group + platform, textsByPlatform) != null }
+    if (group == null) {
+      groups.add(mutableListOf(platform))
+    }
+    else {
+      group.add(platform)
+    }
+  }
+  val largest = groups.maxBy { it.size }
+  return if (largest.size < 2) null else checkNotNull(foldPlatformGroup(largest, textsByPlatform))
+}
+
+/** The fold of the records of [platforms], or null when it is refused. */
+private fun foldPlatformGroup(platforms: List<String>, textsByPlatform: Map<String, String>): DistPluginPlanFold.Folded? {
+  val texts = platforms.associateWithTo(LinkedHashMap()) { textsByPlatform.getValue(it) }
+  return foldDistPluginPlanTexts(texts) as? DistPluginPlanFold.Folded
 }
 
 /**

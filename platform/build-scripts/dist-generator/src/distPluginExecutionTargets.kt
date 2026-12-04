@@ -391,11 +391,13 @@ private val PLATFORM_ARGUMENTS = java.util.Set.of(
 )
 
 /**
- * Renders the `dist_complex_plugin` calls of one plugin. One call declares every platform chain when the chains
- * differ only in the platform token. Otherwise each chain keeps a call of its own, so the difference stays visible in
- * the generated file instead of hidden behind a fallback. A call whose chains keep a plan file per platform, because
- * the fold was refused, states `platform_plans = True`. A call whose chains have a folded plan file with slots states
- * the slot values of each of its platforms in `platform_values`. A folded plan file without a slot states neither.
+ * Renders the `dist_complex_plugin` calls of one plugin. The chains with a folded plan file and the chains with a plan
+ * file per platform render apart, because a partial fold leaves some platforms with a file of their own. In each of the
+ * two sets, one call declares every chain when the chains differ only in the platform token. Otherwise each chain
+ * keeps a call of its own, so the difference stays visible in the generated file instead of hidden behind a fallback.
+ * A call whose chains keep a plan file per platform states `platform_plans = True`. A call whose chains have a folded
+ * plan file with slots states the slot values of each of its platforms in `platform_values`. A folded plan file
+ * without a slot states neither. The calls follow the order of the first chain of each set.
  *
  * The calls are top-level statements of a `BUILD.bazel`: each ends with one newline, one blank line separates two
  * calls, and the text has no leading blank line.
@@ -407,27 +409,37 @@ internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<D
       require(PLATFORM_TOKEN !in value) { "Plugin '$mainModule' states the platform token in $name: $value" }
     }
   }
-  // Every chain of a plugin with a folded plan file states the same slots. Every chain of another plugin states none.
-  require(variants.map { it.folded }.distinct().size == 1) { "Plugin '$mainModule' mixes folded and unfolded plan files across its chains" }
-  require(variants.map { it.platformValues.keys }.distinct().size == 1) { "Plugin '$mainModule' states different plan slots across its chains" }
-  val folded = variants.first().folded
-  val calls: List<Pair<List<String>, List<Pair<String, String>>>> = if (variants.size == 1 && variants.single().platform == null) {
+  // Every chain with a folded plan file states the same slots. A chain with a plan file per platform states none.
+  require(variants.filter { it.folded }.map { it.platformValues.keys }.distinct().size <= 1) {
+    "Plugin '$mainModule' states different plan slots across its chains"
+  }
+  require(variants.none { !it.folded && it.platformValues.isNotEmpty() }) { "Plugin '$mainModule' states plan slot values without a folded plan file" }
+  val calls: List<RenderedCall> = if (variants.size == 1 && variants.single().platform == null) {
     require(variants.single().platformValues.isEmpty()) { "Plugin '$mainModule' states plan slot values on a chain that serves every platform" }
-    listOf(emptyList<String>() to variants.single().arguments)
+    listOf(RenderedCall(emptyList(), variants.single().arguments, variants.single().folded))
   }
   else {
-    val platforms = variants.map { requireNotNull(it.platform) { "Plugin '$mainModule' mixes a neutral chain with platform chains" } }
-    val masked = variants.map { variant ->
-      variant.arguments.map { (name, value) ->
-        name to (if (name in PLATFORM_ARGUMENTS) value.replace(requireNotNull(variant.platform), PLATFORM_TOKEN) else value)
+    for (variant in variants) {
+      requireNotNull(variant.platform) { "Plugin '$mainModule' mixes a neutral chain with platform chains" }
+    }
+    variants.groupBy { it.folded }.flatMap { (folded, set) ->
+      val masked = set.map { variant ->
+        variant.arguments.map { (name, value) ->
+          name to (if (name in PLATFORM_ARGUMENTS) value.replace(requireNotNull(variant.platform), PLATFORM_TOKEN) else value)
+        }
+      }
+      if (masked.distinct().size == 1) {
+        listOf(RenderedCall(set.map { requireNotNull(it.platform) }, masked.first(), folded))
+      }
+      else {
+        set.map { RenderedCall(listOf(requireNotNull(it.platform)), it.arguments, folded) }
       }
     }
-    if (masked.distinct().size == 1) listOf(platforms to masked.first()) else variants.map { listOf(requireNotNull(it.platform)) to it.arguments }
   }
   val valuesByPlatform = variants.filter { it.platform != null }.associate { requireNotNull(it.platform) to it.platformValues }
   val executablesByPlatform = variants.associate { it.platform.orEmpty() to it.executables }
   return buildString {
-    for ((platforms, arguments) in calls) {
+    for ((platforms, arguments, folded) in calls) {
       val platformValues = executionPlatformValues(platforms.associateWith { valuesByPlatform.getValue(it) })
       val platformPlans = if (platforms.isNotEmpty() && !folded) listOf("platform_plans" to "True") else emptyList()
       val executables = if (platforms.isEmpty()) {
@@ -445,6 +457,13 @@ internal fun renderDistPluginExecutionCalls(mainModule: String, variants: List<D
     }
   }.removePrefix("\n")
 }
+
+/** One `dist_complex_plugin` call: its platforms, empty for a neutral chain, its arguments and whether its plan file is folded. */
+private data class RenderedCall(
+  val platforms: List<String>,
+  val arguments: List<Pair<String, String>>,
+  val folded: Boolean,
+)
 
 /**
  * `{platform: {slot: value}}` in `HOST_PLATFORMS` order, which is the alphabetical order of the ids, with the slots
