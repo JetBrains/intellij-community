@@ -24,9 +24,7 @@ internal class ProcessSemiInteractiveHandlerImpl<T>(
       pyProcessListener?.emit(ProcessEvent.ProcessStarted(binary, args))
       val processOutput = async { process.awaitWithReporting(pyProcessListener) }
       val result = code(process.outputStream.asEelChannel(), processOutput)
-      // PY-89717: see processAwaiter.kt - and LoggingProcess.onExit() override
-      // makes this resolve to ProcessHandleImpl.completion (the "process reaper"
-      // path) rather than the FJP fallback in java.lang.Process.onExit().
+      // PY-89717: see processAwaiter.kt.
       @Suppress("UsePlatformProcessAwaitExit")
       val exitCode = process.onExit().await().exitValue()
       pyProcessListener?.emit(ProcessEvent.ProcessEnded(exitCode))

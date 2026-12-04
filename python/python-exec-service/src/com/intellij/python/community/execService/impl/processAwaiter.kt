@@ -28,8 +28,8 @@ suspend fun Process.awaitWithReporting(progressListener: FlowCollector<ProcessEv
     // blocking dispatcher and parks a Dispatchers.IO worker in native
     // ProcessImpl.waitFor(), which ThreadLeakTracker reports as a leak when
     // the OS process is slow to exit (e.g. Docker target cleanup). Suspend on
-    // ProcessHandle.onExit() instead — the wait is handled by the JDK's
-    // "process reaper" daemon which is whitelisted by `ThreadLeakTracker`.
+    // onExit() instead. `LoggingProcess.onExit()` waits on a thread of
+    // `ProcessIOExecutorService`, which `ThreadLeakTracker` allows.
     @Suppress("UsePlatformProcessAwaitExit")
     val exitCode = onExit().await().exitValue()
     EelProcessExecutionResult(exitCode, stdout = stdout.await(), stderr = stderr.await())

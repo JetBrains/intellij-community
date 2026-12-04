@@ -2,6 +2,8 @@
 package com.intellij.python.community.execService.impl
 
 import com.google.common.io.ByteStreams
+import com.intellij.concurrency.resetThreadContext
+import com.intellij.execution.process.ProcessIOExecutorService
 import com.intellij.execution.process.ProcessTreeKiller
 import com.intellij.execution.process.SelfKiller
 import com.intellij.openapi.application.ApplicationManager
@@ -117,6 +119,21 @@ internal sealed class LoggingProcessImpl(private val cfg: LoggingConfig) : Proce
     )
   }
 
+  /**
+   * Completes when the backing process exits. A thread of [ProcessIOExecutorService] waits for the exit, so the completion
+   * needs no free worker of the common `ForkJoinPool`. The thread context is reset, because the wait belongs to the
+   * process and not to the coroutine that started it.
+   */
+  private val exit: CompletableFuture<Process> = resetThreadContext {
+    CompletableFuture.supplyAsync<Process>(
+      {
+        cfg.backingProcess.waitFor()
+        this
+      },
+      ProcessIOExecutorService.INSTANCE,
+    )
+  }
+
   init {
     with(cfg) {
       coroutineScope.launch {
@@ -132,7 +149,6 @@ internal sealed class LoggingProcessImpl(private val cfg: LoggingConfig) : Proce
 
         // PY-89717: avoid awaitExit() on this app-scoped coroutine to stop
         // ThreadLeakTracker false-positives. See processAwaiter.kt for the full rationale.
-        // (LoggingProcess.onExit() below already delegates to the JDK process reaper.)
         onExit().await()
 
         topicSender.sendProcessExitEvent(
@@ -182,12 +198,9 @@ internal sealed class LoggingProcessImpl(private val cfg: LoggingConfig) : Proce
       cfg.backingProcess.toHandle().pid()
     }
 
-  // PY-89717: delegate to backingProcess.onExit() (which on JDK ProcessImpl uses
-  // ProcessHandleImpl.completion / the whitelisted "process reaper" daemon).
-  // Default java.lang.Process.onExit() would do CompletableFuture.supplyAsync(this::waitForInternal),
-  // spawning a ForkJoinPool worker stuck in ProcessImpl.waitFor.
+  // Each caller gets a copy, so a caller that cancels its future does not cancel the futures of the other callers.
   override fun onExit(): CompletableFuture<Process> =
-    cfg.backingProcess.onExit().thenApply { this }
+    exit.copy()
 
   override fun supportsNormalTermination(): Boolean =
     cfg.backingProcess.supportsNormalTermination()

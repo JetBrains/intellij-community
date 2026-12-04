@@ -22,12 +22,14 @@ import com.jetbrains.python.errorProcessing.Exe
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertInstanceOf
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import kotlin.time.Instant
@@ -53,6 +55,19 @@ internal class LoggingProcessTest {
     backingProcess.supportsNormalTermination.value = false
 
     assertEquals(false, loggingProcess.supportsNormalTermination())
+  }
+
+  @TestFor(issues = ["PY-93208"])
+  @Test // junit5-skill
+  fun `a cancelled exit future does not cancel the exit future of another caller`() {
+    val (_, backingProcess, loggingProcess) = createLoggingProcess()
+    val cancelled = loggingProcess.onExit()
+    val other = loggingProcess.onExit()
+
+    cancelled.cancel(false)
+    backingProcess.exitFuture.complete(0)
+
+    assertThat(other).succeedsWithin(Duration.ofSeconds(30)).isSameAs(loggingProcess)
   }
 
   @Test
