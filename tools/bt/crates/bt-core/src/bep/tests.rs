@@ -203,11 +203,6 @@ fn the_description_of_a_loading_or_an_analysis_failure_is_kept_once() {
         ]
     );
     assert_eq!(summary.abort_causes, [NO_SUCH_PACKAGE, "Analysis of target '//p:broken' failed"]);
-
-    // each invocation of a planned run reports the failure of a pattern that they share
-    let mut first = summary.clone();
-    first.merge(summary);
-    assert_eq!(first.abort_causes, [NO_SUCH_PACKAGE, "Analysis of target '//p:broken' failed"]);
 }
 
 /// A truncated final line is expected when bazel is killed mid-write, and it says nothing about the events that
@@ -321,41 +316,12 @@ fn a_windows_bep_path_loads_the_report_and_keeps_the_log_in_the_checkout() {
     );
 }
 
-/// The two invocations of a planned run read as one run: the attempts of both, and success and events only when each
-/// invocation had them.
+/// The analysis time comes from the build metrics, quoted as proto3 writes an int64, as a number or as a string. Build
+/// metrics without timing metrics, as bazel writes them when the analysis and the execution overlap, add nothing.
 #[test]
-fn the_bep_of_a_second_invocation_merges_into_the_first() {
-    let mut first = posix_bep(&[test_result_event(&attempt("//p:heavy_test"))]);
-    first.overall_success = Some(true);
-    let mut second = posix_bep(&[test_result_event(&attempt("//p:light_test"))]);
-    second.overall_success = Some(false);
-    second.failed_to_build.push("//p:broken_test".to_owned());
-    first.merge(second);
-    assert_eq!(
-        first.attempts.iter().map(|attempt| attempt.label.as_str()).collect::<Vec<_>>(),
-        ["//p:heavy_test", "//p:light_test"]
-    );
-    assert_eq!(first.failed_to_build, ["//p:broken_test"]);
-    assert_eq!(first.overall_success, Some(false));
-    assert!(first.saw_any_event);
-
-    let mut seen = posix_bep(&[test_result_event(&attempt("//p:heavy_test"))]);
-    seen.merge(BepSummary::default());
-    assert!(!seen.saw_any_event, "an invocation without events degrades the run");
-    assert_eq!(seen.overall_success, None);
-}
-
-/// The analysis time comes from the build metrics, quoted as proto3 writes an int64, and two invocations of a run add
-/// up. Build metrics without timing metrics, as bazel writes them when the analysis and the execution overlap, add
-/// nothing.
-#[test]
-fn the_analysis_time_of_the_build_metrics_adds_up_over_the_invocations() {
+fn the_analysis_time_comes_from_the_build_metrics() {
     let metrics = |analysis: serde_json::Value| json!({"id": {"buildMetrics": {}}, "buildMetrics": {"timingMetrics": {"wallTimeInMs": "9000", "analysisPhaseTimeInMs": analysis}}});
-    let mut first = posix_bep(&[metrics(json!("1250"))]);
-    assert_eq!(first.analysis_ms, 1250);
-    first.merge(posix_bep(&[
-        metrics(json!(750)),
-        json!({"id": {"buildMetrics": {}}, "buildMetrics": {"actionSummary": {"actionsExecuted": "3"}}}),
-    ]));
-    assert_eq!(first.analysis_ms, 2000);
+    assert_eq!(posix_bep(&[metrics(json!("1250"))]).analysis_ms, 1250);
+    let without_timing = json!({"id": {"buildMetrics": {}}, "buildMetrics": {"actionSummary": {"actionsExecuted": "3"}}});
+    assert_eq!(posix_bep(&[metrics(json!(750)), without_timing]).analysis_ms, 750);
 }

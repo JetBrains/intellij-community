@@ -2,8 +2,9 @@
 
 //! The JUnit XML report Bazel reads from `XML_OUTPUT_FILE`.
 
+use crate::classes::Classes;
 use crate::event::{Outcome, TestResult};
-use crate::report::Report;
+use crate::report::{counts_of, Counts, Report};
 use std::io::{self, Write};
 
 /// The message of a test which failed and wrote nothing this tool can summarize.
@@ -32,36 +33,73 @@ struct Problem {
     body: Option<String>,
 }
 
-/// Writes the report of one run. `seconds` is how long the whole run took. A `class` is the class name of every test
-/// case, which is then named by the last segment of its test name.
+/// Writes the report of one run. `seconds` is how long the whole run took. A test case with a class of `classes` is
+/// named by the last segment of its test name.
+///
+/// The report holds one suite, named by the suite of `report`, and its time is the time of the whole run. When
+/// `classes` maps a module, the tests of each class of a module get a suite named by the class, as in the report of a
+/// JUnit run. TeamCity then names a test `<class>.<case>`, and `bt` judges the time of each class. The other tests stay
+/// in the suite of `report`. The time of each suite is then the span of its tests, as the time of a JUnit class is.
+/// The tests of a class run in parallel and can wait for one shared setup, so the sum of their times would count that
+/// wait once for each test. A report without the times of the run takes the sum.
 pub(crate) fn write_report(
     report: &Report,
     seconds: f64,
-    class: Option<&str>,
+    classes: &Classes,
     out: &mut impl Write,
 ) -> io::Result<()> {
-    let counts = report.counts();
-    let totals = format!(
+    writeln!(out, r#"<?xml version="1.0" encoding="UTF-8"?>"#)?;
+    writeln!(out, "<testsuites {}>", totals(&report.counts(), seconds))?;
+    for (suite, results) in suites(report, classes) {
+        let time = if classes.maps_modules() {
+            report
+                .span(results.iter().map(|result| result.name.as_str()))
+                .unwrap_or_else(|| results.iter().filter_map(|result| result.seconds).sum())
+        } else {
+            seconds
+        };
+        let counts = counts_of(results.iter().copied());
+        writeln!(
+            out,
+            r#"  <testsuite name="{}" {}>"#,
+            escape(suite),
+            totals(&counts, time)
+        )?;
+        for result in results {
+            write_test_case(result, classes.class_of(&result.name), out)?;
+        }
+        writeln!(out, "  </testsuite>")?;
+    }
+    writeln!(out, "</testsuites>")
+}
+
+/// The attributes of a suite with `counts` and `seconds`.
+fn totals(counts: &Counts, seconds: f64) -> String {
+    format!(
         r#"tests="{}" failures="{}" errors="{}" skipped="{}" time="{}""#,
         counts.total,
         counts.failures,
         counts.errors,
         counts.skipped,
         duration(seconds),
-    );
+    )
+}
 
-    writeln!(out, r#"<?xml version="1.0" encoding="UTF-8"?>"#)?;
-    writeln!(out, "<testsuites {totals}>")?;
-    writeln!(
-        out,
-        r#"  <testsuite name="{}" {totals}>"#,
-        escape(report.suite())
-    )?;
+/// The suites of the report and their results, in the order of the first result of each. A report without a result
+/// holds the suite of `report`, so a run of no test still writes one suite.
+fn suites<'a>(report: &'a Report, classes: &'a Classes) -> Vec<(&'a str, Vec<&'a TestResult>)> {
+    let mut suites: Vec<(&str, Vec<&TestResult>)> = Vec::new();
     for result in report.results() {
-        write_test_case(result, class, out)?;
+        let suite = classes.module_class(&result.name).unwrap_or(report.suite());
+        match suites.iter_mut().find(|(name, _)| *name == suite) {
+            Some((_, results)) => results.push(result),
+            None => suites.push((suite, vec![result])),
+        }
     }
-    writeln!(out, "  </testsuite>")?;
-    writeln!(out, "</testsuites>")
+    if suites.is_empty() {
+        suites.push((report.suite(), Vec::new()));
+    }
+    suites
 }
 
 fn write_test_case(

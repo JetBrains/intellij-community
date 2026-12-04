@@ -370,8 +370,8 @@ impl Instruction {
     }
 
     /// The label that names the instruction in a trace and in a failure: the id, and its scalar arguments in key order,
-    /// as `instructionKey` of the generator spells it. A string argument is written without its quotes. An object or an
-    /// array argument, such as the scope of an authored part, is data for the IDE and does not name the instruction.
+    /// as `instructionKey` of the flow catalog test spells it. A string argument is written without its quotes. An object
+    /// or an array argument, such as the scope of an authored part, is data for the IDE and does not name the instruction.
     pub fn label(&self) -> String {
         let id = self.id().map_or("", |(_, id)| id);
         let args: Vec<String> = self
