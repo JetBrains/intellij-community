@@ -45,7 +45,7 @@ public final class PersistentSubIndexerVersionEnumerator<SubIndexerVersion> impl
     }
   }
 
-  private final @NotNull CachingEnumerator<SubIndexerVersion> myEnumerator;
+  private volatile @NotNull CachingEnumerator<SubIndexerVersion> myEnumerator;
   private final @NotNull File myFile;
   private final @NotNull KeyDescriptor<SubIndexerVersion> mySubIndexerTypeDescriptor;
   private volatile PersistentHashMap<SubIndexerVersion, Integer> myMap;
@@ -59,7 +59,7 @@ public final class PersistentSubIndexerVersionEnumerator<SubIndexerVersion> impl
                                                @NotNull KeyDescriptor<SubIndexerVersion> subIndexerTypeDescriptor) throws IOException {
     myFile = file;
     mySubIndexerTypeDescriptor = subIndexerTypeDescriptor;
-    myEnumerator = new CachingEnumerator<>(new MyEnumerator(), subIndexerTypeDescriptor);
+    myEnumerator = createEnumerator();
     init();
     if (myNextVersion >= STORAGE_SIZE_LIMIT) {
       throw new IOException("Rebuild index due to attribute version enumerator overflow");
@@ -125,7 +125,13 @@ public final class PersistentSubIndexerVersionEnumerator<SubIndexerVersion> impl
 
   public void clear() throws IOException {
     myMap.closeAndClean();
+    myEnumerator = createEnumerator();
+    myValueOfCache = null;
     init();
+  }
+
+  private @NotNull CachingEnumerator<SubIndexerVersion> createEnumerator() {
+    return new CachingEnumerator<>(new MyEnumerator(), mySubIndexerTypeDescriptor);
   }
 
   public void flush() throws IOException {

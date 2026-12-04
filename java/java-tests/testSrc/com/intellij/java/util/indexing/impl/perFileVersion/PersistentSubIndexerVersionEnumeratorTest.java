@@ -96,6 +96,20 @@ public class PersistentSubIndexerVersionEnumeratorTest {
   }
 
   @Test
+  public void testIndexedStateAfterClearSurvivesReopen() throws IOException {
+    myMap = new PersistentSubIndexerRetriever<>(myRoot, "index_name", 0, new MyPerFileIndexExtension());
+    persistIndexedState(foo1);
+    persistIndexedState(boo1);
+    myMap.clear();
+    persistIndexedState(boo1);
+    assertTrue(isIndexedState(boo1));
+
+    myMap.close();
+    myMap = new PersistentSubIndexerRetriever<>(myRoot, "index_name", 0, new MyPerFileIndexExtension());
+    assertTrue(isIndexedState(boo1));
+  }
+
+  @Test
   public void testStaleKeysRemoval() {
     int baseThreshold = PersistentSubIndexerVersionEnumerator.getStorageSizeLimit();
     PersistentSubIndexerVersionEnumerator.setStorageSizeLimit(2);
