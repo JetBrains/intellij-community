@@ -63,10 +63,12 @@ interface ProjectViewRpc : RemoteApi<Unit> {
   suspend fun completeSelectPaneRequest(projectId: ProjectId, requestId: Long, isSelected: Boolean)
 
   /**
-   * Exists solely to support RD test API hacks.
+   * Finds the file at the [relativePath] in the first base directory of the project that has it.
+   * Gives `null` if no base directory has the file.
+   * Only the tests use it, such as the RD test API and the performance tests.
    */
   @TestOnly
-  suspend fun getFileInFirstContentRoot(projectId: ProjectId, relativePath: String): VirtualFileId
+  suspend fun findFileByRelativePath(projectId: ProjectId, relativePath: String): VirtualFileId?
 
   companion object {
     suspend fun awaitConnectionAndGetInstance(): ProjectViewRpc = LiteRemoteApiProviderService.awaitConnectionAndResolve(remoteApiDescriptor<ProjectViewRpc>())

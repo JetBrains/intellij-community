@@ -3,8 +3,7 @@ package com.intellij.platform.projectView.backend.rpc
 
 import com.intellij.ide.vfs.VirtualFileId
 import com.intellij.ide.vfs.rpcId
-import com.intellij.openapi.roots.ProjectRootManager
-import com.intellij.openapi.vfs.resolveFromRootOrRelative
+import com.intellij.openapi.project.BaseProjectDirectories.Companion.getBaseDirectories
 import com.intellij.platform.project.ProjectId
 import com.intellij.platform.project.findProject
 import com.intellij.platform.projectView.ProjectViewPanesImpl
@@ -97,10 +96,9 @@ internal class ProjectViewRpcImpl : ProjectViewRpc {
     BackendProjectViewImpl.getInstance(projectId.findProject()).completeSelectPaneRequest(requestId, isSelected)
   }
 
-  override suspend fun getFileInFirstContentRoot(projectId: ProjectId, relativePath: String): VirtualFileId {
-    return ProjectRootManager.getInstance(projectId.findProject()).contentRoots
-      .firstNotNullOf { it }
-      .resolveFromRootOrRelative(relativePath)!!
-      .rpcId()
+  override suspend fun findFileByRelativePath(projectId: ProjectId, relativePath: String): VirtualFileId? {
+    return projectId.findProject().getBaseDirectories()
+      .firstNotNullOfOrNull { it.findFileByRelativePath(relativePath) }
+      ?.rpcId()
   }
 }
