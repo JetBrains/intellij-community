@@ -8,7 +8,6 @@ import com.intellij.openapi.components.serviceAsync
 import com.intellij.util.Urls.parseEncoded
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.GitLabServersManager
 import org.jetbrains.plugins.gitlab.api.GitLabApiManager
 import org.jetbrains.plugins.gitlab.api.GitLabServerPath
@@ -34,8 +33,7 @@ object GitLabSecurityUtil {
       ?.toExternalForm()
   }
 
-  @ApiStatus.Internal
-  suspend fun validateAndResolveUsername(
+  internal suspend fun validateAndResolveUsername(
     requiredUsername: String?,
     serverPath: GitLabServerPath,
     accessToken: String,

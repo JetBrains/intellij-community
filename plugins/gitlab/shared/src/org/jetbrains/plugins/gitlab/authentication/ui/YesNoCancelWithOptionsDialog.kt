@@ -7,7 +7,6 @@ import com.intellij.openapi.ui.OptionAction
 import com.intellij.openapi.ui.messages.MessageDialog
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.util.ui.UIUtil
-import org.jetbrains.annotations.ApiStatus
 import java.awt.Component
 import java.awt.event.ActionEvent
 import javax.swing.AbstractAction
@@ -17,8 +16,7 @@ import javax.swing.Icon
 /**
  * A message dialog with a "Cancel" button, a single "No" button, and one or more "Yes" buttons collapsed into a split button.
  */
-@ApiStatus.Internal
-class YesNoCancelWithOptionsDialog<T>(
+internal class YesNoCancelWithOptionsDialog<T>(
   project: Project?,
   parentComponent: Component?,
   title: @NlsContexts.DialogTitle String,

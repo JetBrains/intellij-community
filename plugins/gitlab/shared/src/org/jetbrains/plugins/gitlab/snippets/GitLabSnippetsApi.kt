@@ -7,7 +7,6 @@ import com.intellij.collaboration.async.collectBatches
 import com.intellij.openapi.vfs.VirtualFile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabApi
 import org.jetbrains.plugins.gitlab.api.GitLabGQLQuery
 import org.jetbrains.plugins.gitlab.api.GitLabProjectCoordinates
@@ -30,8 +29,7 @@ private class CreateSnippetResult(snippet: GitLabSnippetDTO?, errors: List<Strin
  * the user is a member of and can create snippets on.
  */
 @SinceGitLab("13.0")
-@ApiStatus.Internal
-fun GitLabApi.GraphQL.getSnippetAllowedProjects(): Flow<List<GitLabProjectCoordinates>> =
+internal fun GitLabApi.GraphQL.getSnippetAllowedProjects(): Flow<List<GitLabProjectCoordinates>> =
   ApiPageUtil.createGQLPagesFlow { page ->
     val parameters = page.asParameters()
     runQuery<GitLabProjectsForSnippetsDTO>(GitLabGQLQuery.GET_MEMBER_PROJECTS_FOR_SNIPPETS, parameters, "projects")
@@ -50,8 +48,7 @@ fun GitLabApi.GraphQL.getSnippetAllowedProjects(): Flow<List<GitLabProjectCoordi
  * A file name selection function can be passed to decide how to turn a [VirtualFile]
  * into a file name.
  */
-@ApiStatus.Internal
-suspend fun GitLabApi.GraphQL.createSnippet(
+internal suspend fun GitLabApi.GraphQL.createSnippet(
   project: GitLabProjectCoordinates?,
   title: String,
   description: String?,

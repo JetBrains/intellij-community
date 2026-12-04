@@ -74,8 +74,7 @@ class GitLabLoginErrorStatusPresenter(
   }
 }
 
-@ApiStatus.Internal
-object GitLabLoginErrorUtil {
+internal object GitLabLoginErrorUtil {
   fun getLoginErrorMessage(error: Throwable): @NlsContexts.DialogMessage String =
     when (error) {
       is ConnectException -> CollaborationToolsBundle.message("clone.dialog.login.error.server")

@@ -12,7 +12,6 @@ import com.intellij.util.ui.ImageUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabProject
 import org.jetbrains.plugins.gitlab.mergerequest.util.GitLabThrowableUtil
@@ -25,8 +24,7 @@ import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 
 
-@ApiStatus.Internal
-object GitLabUploadFileUtil {
+internal object GitLabUploadFileUtil {
 
   suspend fun uploadFileAndNotify(
     project: Project,
