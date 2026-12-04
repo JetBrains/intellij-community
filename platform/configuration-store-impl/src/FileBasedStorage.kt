@@ -39,6 +39,8 @@ import javax.xml.stream.XMLStreamException
 @JvmField
 internal val XML_PROLOG: ByteArray = """<?xml version="1.0" encoding="UTF-8"?>""".toByteArray()
 
+private val isForceLoadingStateOnEdtError: Boolean = java.lang.Boolean.getBoolean("ide.loading.state.on.edt.error")
+
 @ApiStatus.Internal
 abstract class FileBasedStorage internal constructor(
   file: Path,
@@ -146,7 +148,7 @@ abstract class FileBasedStorage internal constructor(
     if (result == null) {
       result = findFileByNioPathRefreshIfNeeded(file, requestor = RELOADING_STORAGE_WRITE_REQUESTOR)
       if (result != null && result.isValid) {
-        // otherwise virtualFile.contentsToByteArray() will query expensive FileTypeManager.getInstance()).getByFile()
+        // otherwise virtualFile.contentsToByteArray() will query expensive FileTypeManager.getInstance().getByFile()
         result.setCharset(Charsets.UTF_8, null, false)
         cachedVirtualFile = result
       }
@@ -168,7 +170,12 @@ abstract class FileBasedStorage internal constructor(
 
     val app = ApplicationManager.getApplication()
     if (EDT.isCurrentThreadEdt() && app != null && !app.isHeadlessEnvironment && !app.isUnitTestMode) {
-      LOG.warnWithDebug("Loading persistent state ${fileSpec} on UI Thread (EDT)", Throwable())
+      if (isForceLoadingStateOnEdtError) {
+        LOG.error(Throwable("Loading persistent state ${fileSpec} on UI Thread (EDT)"))
+      }
+      else {
+        LOG.warnWithDebug("Loading persistent state ${fileSpec} on UI Thread (EDT)", Throwable())
+      }
     }
 
     try {
