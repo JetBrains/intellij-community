@@ -280,6 +280,9 @@ fun buildDistributionsFromBazelDist(
         }
       }
     }
+    if (context.productProperties.generateLibraryLicensesTable) {
+      publishThirdPartyLibraryTable(homes = homes, context = context)
+    }
 
     val distributions = buildArtifactsFromHomes(context, homes)
     lookForJunkFiles(context = context, paths = homes.map { it.dir })
@@ -1051,6 +1054,21 @@ private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHom
     // `executeStep` joins its task scope, so the step returns the tasks
     tasks
   }?.map { it.get() } ?: emptyList()
+}
+
+/**
+ * Publishes `license/third-party-libraries.{html,json}` of the first home as the third-party table artifacts of the build.
+ * The distribution plan declares these files in each export, and the files are the same in each home.
+ */
+private fun publishThirdPartyLibraryTable(homes: List<StagedHome>, context: BuildContext) {
+  val home = homes.firstOrNull()?.home ?: return
+  val artifactNamePrefix = context.productProperties.getBaseArtifactName(context)
+  Files.createDirectories(context.paths.artifactDir)
+  for (extension in listOf("html", "json")) {
+    val artifact = context.paths.artifactDir.resolve("$artifactNamePrefix-third-party-libraries.$extension")
+    Files.copy(home.resolve("license/third-party-libraries.$extension"), artifact, StandardCopyOption.REPLACE_EXISTING)
+    context.notifyArtifactBuilt(artifact)
+  }
 }
 
 /**
