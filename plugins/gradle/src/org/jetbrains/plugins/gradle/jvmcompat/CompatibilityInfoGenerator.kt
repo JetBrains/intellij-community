@@ -128,10 +128,13 @@ internal fun getGeneratedString(data: ClassFileData): String {
     | */
     |internal val DEFAULT_DATA = GradleCompatibilityState(
     |  supportedJavaVersions = listOf(
-    ${data.parsedData.supportedJavaVersions.printJavaVersions("|    ")}
+    ${data.parsedData.supportedJavaVersions.printOnOneLine("|    ")}
     |  ),
     |  supportedGradleVersions = listOf(
     ${data.parsedData.supportedGradleVersions.printGradleVersions("|    ")}
+    |  ),
+    |  vulnerableGradleVersions = listOf(
+    ${data.parsedData.vulnerableGradleVersions.printOnOneLine("|    ")}
     |  ),
     |  compatibility = listOf(
     ${data.parsedData.compatibility.printCompatibility("|    ")}
@@ -162,7 +165,7 @@ private fun List<String>.printGradleVersions(indentPrefix: String): String {
     }
 }
 
-private fun List<String>.printJavaVersions(indentPrefix: String): String {
+private fun List<String>.printOnOneLine(indentPrefix: String): String {
   return indentPrefix + joinToString(", ") {
     "\"$it\""
   }

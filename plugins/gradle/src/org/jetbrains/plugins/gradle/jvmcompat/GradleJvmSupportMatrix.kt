@@ -9,6 +9,7 @@ import com.intellij.util.lang.JavaVersion
 import org.gradle.util.GradleVersion
 import org.jetbrains.annotations.TestOnly
 import org.jetbrains.plugins.gradle.util.Ranges
+import org.jetbrains.plugins.gradle.util.range
 
 @State(name = "GradleJvmSupportMatrix", storages = [Storage(StoragePathMacros.CACHE_FILE)])
 class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>(
@@ -27,10 +28,14 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
   @Volatile
   private var compatibility: List<Pair<Ranges<JavaVersion>, Ranges<GradleVersion>>> = emptyList()
 
+  @Volatile
+  private var vulnerableGradleVersions: Ranges<GradleVersion> = range()
+
   private fun applyState(state: GradleCompatibilityState) {
     compatibility = getCompatibilityRanges(state)
     supportedGradleVersions = state.supportedGradleVersions.map(GradleVersion::version)
     supportedJavaVersions = state.supportedJavaVersions.mapNotNull(JavaVersion::tryParse)
+    vulnerableGradleVersions = IdeVersionedDataParser.parseRange(state.vulnerableGradleVersions, GradleVersion::version)
   }
 
   init {
@@ -66,15 +71,19 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
   }
 
   private fun isGradleSupportedByIdeaImpl(gradleVersion: GradleVersion): Boolean {
-    return getAllSupportedGradleVersionsByIdeaImpl().min().takeMajorMinor() <= gradleVersion.baseVersion
+    return supportedGradleVersions.min().takeMajorMinor() <= gradleVersion.baseVersion
   }
 
   private fun isGradleDeprecatedByIdeaImpl(gradleVersion: GradleVersion): Boolean {
     return gradleVersion.baseVersion < GradleVersion.version(OLDEST_NON_DEPRECATED_GRADLE_VERSION_STRING)
   }
 
+  private fun isGradleVulnerableImpl(gradleVersion: GradleVersion): Boolean {
+    return gradleVersion.baseVersion in vulnerableGradleVersions
+  }
+
   private fun getSupportedGradleVersionsImpl(javaVersion: JavaVersion): List<GradleVersion> {
-    return getAllSupportedGradleVersionsByIdeaImpl().filter {
+    return getSuggestedGradleVersionsImpl().filter {
       isSupportedImpl(it, javaVersion)
     }
   }
@@ -101,8 +110,8 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
     return getSupportedJavaVersionsImpl(gradleVersion).firstOrNull()
   }
 
-  private fun getAllSupportedGradleVersionsByIdeaImpl(): List<GradleVersion> {
-    return supportedGradleVersions
+  private fun getSuggestedGradleVersionsImpl(): List<GradleVersion> {
+    return supportedGradleVersions.filterNot { isGradleVulnerableImpl(it) }
   }
 
   private fun getAllSupportedJavaVersionsByIdeaImpl(): List<JavaVersion> {
@@ -110,15 +119,15 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
   }
 
   private fun suggestOldestSupportedGradleVersionByIdeaImpl(): GradleVersion {
-    return getAllSupportedGradleVersionsByIdeaImpl().min()
+    return getSuggestedGradleVersionsImpl().min()
   }
 
   private fun suggestLatestSupportedGradleVersionByIdeaImpl(): GradleVersion {
-    return getAllSupportedGradleVersionsByIdeaImpl().max()
+    return getSuggestedGradleVersionsImpl().max()
   }
 
   private fun suggestOldestNonDeprecatedGradleVersionByIdeaImpl(): GradleVersion {
-    return getAllSupportedGradleVersionsByIdeaImpl().filterNot { isGradleDeprecatedByIdeaImpl(it) }.min()
+    return getSuggestedGradleVersionsImpl().filterNot { isGradleDeprecatedByIdeaImpl(it) }.min()
   }
 
   private fun suggestRecommendedGradleVersionByIdeaImpl(): GradleVersion {
@@ -130,7 +139,7 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
   }
 
   private fun suggestLatestMinorGradleVersionImpl(major: Int): GradleVersion? {
-    return getAllSupportedGradleVersionsByIdeaImpl().filter { it.majorVersion == major }.maxOrNull()
+    return getSuggestedGradleVersionsImpl().filter { it.majorVersion == major }.maxOrNull()
   }
 
   @TestOnly
@@ -176,6 +185,11 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
       return getInstance().isGradleDeprecatedByIdeaImpl(gradleVersion)
     }
 
+    @JvmStatic
+    fun isGradleVulnerable(gradleVersion: GradleVersion): Boolean {
+      return getInstance().isGradleVulnerableImpl(gradleVersion)
+    }
+
     fun getSupportedGradleVersions(javaVersion: JavaVersion): List<GradleVersion> {
       return getInstance().getSupportedGradleVersionsImpl(javaVersion)
     }
@@ -200,11 +214,13 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
       return getInstance().suggestOldestCompatibleJavaVersionImpl(gradleVersion)
     }
 
-    /**
-     * Returns sorted list (from min to max) of Gradle versions which supported by current Idea.
-     */
+    fun getSuggestedGradleVersions(): List<GradleVersion> {
+      return getInstance().getSuggestedGradleVersionsImpl()
+    }
+
+    @Deprecated("The list skips the versions with known vulnerabilities", ReplaceWith("getSuggestedGradleVersions()"))
     fun getAllSupportedGradleVersionsByIdea(): List<GradleVersion> {
-      return getInstance().getAllSupportedGradleVersionsByIdeaImpl()
+      return getSuggestedGradleVersions()
     }
 
     /**

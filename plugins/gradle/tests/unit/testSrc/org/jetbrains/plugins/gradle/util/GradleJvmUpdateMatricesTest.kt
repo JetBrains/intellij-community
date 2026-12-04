@@ -12,6 +12,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilityState
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilitySupportUpdater
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
+import org.jetbrains.plugins.gradle.jvmcompat.VersionMapping
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -99,6 +100,8 @@ class GradleJvmUpdateMatricesTest {
     assertEquals(1, requests)
     assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!).containsExactlyInAnyOrder("1.0", "2.0")
     assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!).containsExactlyInAnyOrder("5", "6")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.vulnerableGradleVersions!!).containsExactlyInAnyOrder("1.0-1.5")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.compatibility!!).containsExactlyInAnyOrder(VersionMapping("5-6", "1.0-2.0"))
     assertFalse(zeroUpdateTime == GradleJvmSupportMatrix.getInstance().state?.lastUpdateTime)
   }
 
@@ -108,8 +111,6 @@ class GradleJvmUpdateMatricesTest {
     GradleCompatibilitySupportUpdater.getInstance().checkForUpdates()
     assertEquals(1, requests)
     val newUpdateTime = GradleJvmSupportMatrix.getInstance().state?.lastUpdateTime
-    assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!).containsExactlyInAnyOrder("1.0", "2.0")
-    assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!).containsExactlyInAnyOrder("5", "6")
     assertFalse(zeroUpdateTime == newUpdateTime)
     requests = 0
 
@@ -126,6 +127,8 @@ class GradleJvmUpdateMatricesTest {
     assertEquals(1, requests)
     assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!).containsExactlyInAnyOrder("42.0", "43.0")
     assertThat(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!).containsExactlyInAnyOrder("7", "8")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.vulnerableGradleVersions!!).containsExactlyInAnyOrder("42.0-42.5")
+    assertThat(GradleJvmSupportMatrix.getInstance().state?.compatibility!!).containsExactlyInAnyOrder(VersionMapping("7-8", "42.0-43.0"))
     assertFalse(zeroUpdateTime == GradleJvmSupportMatrix.getInstance().state?.lastUpdateTime)
   }
 

@@ -510,7 +510,7 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
   }
 
   protected open fun suggestGradleVersions(): List<String> {
-    return GradleJvmSupportMatrix.getAllSupportedGradleVersionsByIdea().filter {
+    return GradleJvmSupportMatrix.getSuggestedGradleVersions().filter {
       validateJdkCompatibility(it) && validateGradleVersion(it)
     }.map { it.version }
   }
