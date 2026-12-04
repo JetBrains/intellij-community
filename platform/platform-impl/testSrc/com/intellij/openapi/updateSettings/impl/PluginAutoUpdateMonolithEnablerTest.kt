@@ -5,15 +5,20 @@ import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.ide.plugins.PluginManagementPolicy
 import com.intellij.ide.util.PropertiesComponent.getInstance
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.updateSettings.impl.PluginAutoUpdateEnabler.Feature.Banner
-import com.intellij.openapi.updateSettings.impl.PluginAutoUpdateEnabler.Feature.Notification
+import com.intellij.openapi.updateSettings.impl.PluginAutoUpdateMonolithEnabler.Feature.Banner
+import com.intellij.openapi.updateSettings.impl.PluginAutoUpdateMonolithEnabler.Feature.Notification
+import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.SystemProperty
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.util.PlatformUtils
+import com.intellij.util.xmlb.SkipDefaultsSerializationFilter
+import com.intellij.util.xmlb.XmlSerializer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -23,41 +28,70 @@ import org.junit.jupiter.api.Test
 
 @RegistryKey(key = "platform.enable.plugin.update.source.feature", value = "true")
 @RegistryKey(key = "platform.disable.plugin.update.sources.ui.and.filtering.for.internal.users", value = "false")
-@RegistryKey(key = "plugin.auto.update.enabler.enabled", value = "false")
+@RegistryKey(key = "plugin.auto.update.enabler.enabled.in.monolith", value = "false")
 @TestApplication
-class PluginAutoUpdateEnablerTest {
+class PluginAutoUpdateMonolithEnablerTest {
 
   @TestDisposable
   private lateinit var disposable: Disposable
 
   private val project = projectFixture()
   private var originalAutoUpdateEnabled = false
+  private var originalLocalAutoUpdateEnabled = false
 
   @BeforeEach
   fun setUp() {
-    originalAutoUpdateEnabled = UpdateSettings.getInstance().isPluginsAutoUpdateEnabled
+    val settings = UpdateSettings.getInstance()
+    originalAutoUpdateEnabled = settings.state.isPluginsAutoUpdateExplicitlyEnabled
+    originalLocalAutoUpdateEnabled = settings.state.isPluginsAutoUpdateEnabledAutomaticallyInMonolith
     resetAutoUpdateState()
   }
 
   @AfterEach
   fun tearDown() {
     resetAutoUpdateState()
-    UpdateSettings.getInstance().isPluginsAutoUpdateEnabled = originalAutoUpdateEnabled
+    val options = UpdateSettings.getInstance().state
+    options.isPluginsAutoUpdateExplicitlyEnabled = originalAutoUpdateEnabled
+    options.isPluginsAutoUpdateEnabledAutomaticallyInMonolith = originalLocalAutoUpdateEnabled
   }
 
   @Test
   fun `activity enables auto-update when all gates pass`(): Unit = timeoutRunBlocking {
     enableStartupActivity()
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateIfNeeded()
-    assertTrue(UpdateSettings.getInstance().isPluginsAutoUpdateEnabled)
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
+    val options = UpdateSettings.getInstance().state
+    assertTrue(options.isPluginsAutoUpdateEnabled)
+    assertFalse(options.isPluginsAutoUpdateExplicitlyEnabled)
+    val xml = XmlSerializer.serialize(options, SkipDefaultsSerializationFilter())
+    assertTrue(xml.getChildren("option").none { it.getAttributeValue("name") == "PLUGINS_AUTO_UPDATE" })
+    val restoredState = XmlSerializer.deserialize(xml, UpdateOptions::class.java)
+    assertTrue(restoredState.isPluginsAutoUpdateEnabledAutomaticallyInMonolith)
+    val detachedSettings = UpdateSettings()
+    detachedSettings.state.copyFrom(options)
+    assertFalse(detachedSettings.state.isPluginsAutoUpdateEnabled)
     assertNotificationShownOnRequest(true)
     assertBannerShownOnRequest(true)
   }
 
   @Test
+  fun `explicit auto-update keeps its XML option`() {
+    val xml = JDOMUtil.load("""
+      <component name="UpdatesConfigurable">
+        <option name="PLUGINS_AUTO_UPDATE" value="true" />
+      </component>
+    """.trimIndent())
+    val state = XmlSerializer.deserialize(xml, UpdateOptions::class.java)
+    assertTrue(state.isPluginsAutoUpdateEnabled)
+    assertTrue(state.isPluginsAutoUpdateExplicitlyEnabled)
+    val saved = XmlSerializer.serialize(state, SkipDefaultsSerializationFilter()).getChildren("option").single()
+    assertEquals("PLUGINS_AUTO_UPDATE", saved.getAttributeValue("name"))
+    assertEquals("true", saved.getAttributeValue("value"))
+  }
+
+  @Test
   fun `activity stays idle when its registry key is off`(): Unit = timeoutRunBlocking {
     enablePluginUpdateSourceFiltering()
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateIfNeeded()
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
     assertAutoUpdateIsOff()
   }
 
@@ -65,16 +99,36 @@ class PluginAutoUpdateEnablerTest {
   fun `activity stays idle when the policy forbids auto-update`(): Unit = timeoutRunBlocking {
     enableStartupActivity()
     maskPluginManagementPolicyForbiddingAutoUpdate()
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateIfNeeded()
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
     assertAutoUpdateIsOff()
   }
 
   @Test
   fun `activity stays idle when plugin update-source filtering is off`(): Unit = timeoutRunBlocking {
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateEnabler(disposable)
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateEnabler(disposable)
     Registry.get(PLUGIN_UPDATE_SOURCE_FILTER_REGISTRY_PROPERTY).setValue(false, disposable)
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateIfNeeded()
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
     assertAutoUpdateIsOff()
+  }
+
+  @Test
+  @SystemProperty(propertyKey = PlatformUtils.PLATFORM_PREFIX_KEY, propertyValue = PlatformUtils.JETBRAINS_CLIENT_PREFIX)
+  fun `split frontend skips monolith auto-update rollout`() {
+    enableStartupActivity()
+    val settings = UpdateSettings.getInstance()
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
+    assertFalse(settings.state.isPluginsAutoUpdateEnabledAutomaticallyInMonolith)
+    assertFalse(getInstance().getBoolean(RUN_ONCE_PROPERTY))
+
+    settings.state.isPluginsAutoUpdateEnabledAutomaticallyInMonolith = true
+    assertFalse(settings.isPluginsAutoUpdateEnabled)
+    settings.isPluginsAutoUpdateEnabled = true
+    assertTrue(settings.isPluginsAutoUpdateEnabled)
+
+    Notification.enable()
+    Banner.enable()
+    assertFalse(PluginAutoUpdateMonolithEnabler.notifyAboutEnabledAutoUpdateIfNeeded(null))
+    assertBannerShownOnRequest(false)
   }
 
   @Test
@@ -82,7 +136,7 @@ class PluginAutoUpdateEnablerTest {
     enableStartupActivity()
     UpdateSettings.getInstance().isPluginsAutoUpdateEnabled = true
 
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateIfNeeded()
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
 
     assertTrue(UpdateSettings.getInstance().isPluginsAutoUpdateEnabled)
     assertNotificationShownOnRequest(false)
@@ -92,22 +146,22 @@ class PluginAutoUpdateEnablerTest {
   @Test
   fun `activity enables auto-update only once`(): Unit = timeoutRunBlocking {
     enableStartupActivity()
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateIfNeeded()
-    PluginAutoUpdateEnabler.Feature.entries.forEach { it.disable() }
-    UpdateSettings.getInstance().isPluginsAutoUpdateEnabled = false
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
+    PluginAutoUpdateMonolithEnabler.Feature.entries.forEach { it.disable() }
+    UpdateSettings.getInstance().state.isPluginsAutoUpdateEnabled = false
 
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateIfNeeded()
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
     assertAutoUpdateIsOff()
   }
 
   @Test
   fun `a blocked activity does not consume the run-once key`(): Unit = timeoutRunBlocking {
     enablePluginUpdateSourceFiltering()
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateIfNeeded()
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
     assertAutoUpdateIsOff()
 
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateEnabler(disposable)
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateIfNeeded()
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateEnabler(disposable)
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateIfNeeded()
     assertNotificationShownOnRequest(true)
     assertBannerShownOnRequest(true)
   }
@@ -117,7 +171,7 @@ class PluginAutoUpdateEnablerTest {
     UpdateSettings.getInstance().isPluginsAutoUpdateEnabled = true
     Notification.enable()
     assertTrue(Notification.isEnabled())
-    PluginAutoUpdateEnabler.notifyAboutEnabledAutoUpdateIfNeeded(project.get())
+    PluginAutoUpdateMonolithEnabler.notifyAboutEnabledAutoUpdateIfNeeded(project.get())
     assertFalse(Notification.isEnabled())
   }
 
@@ -160,7 +214,7 @@ class PluginAutoUpdateEnablerTest {
   }
 
   private fun enableStartupActivity() {
-    PluginAutoUpdateEnabler.enablePluginAutoUpdateEnabler(disposable)
+    PluginAutoUpdateMonolithEnabler.enablePluginAutoUpdateEnabler(disposable)
     enablePluginUpdateSourceFiltering()
   }
 
@@ -178,7 +232,7 @@ class PluginAutoUpdateEnablerTest {
 
   private fun resetAutoUpdateState() {
     UpdateSettings.getInstance().isPluginsAutoUpdateEnabled = false
-    PluginAutoUpdateEnabler.Feature.entries.forEach { it.disable() }
+    PluginAutoUpdateMonolithEnabler.Feature.entries.forEach { it.disable() }
     getInstance().unsetValue(RUN_ONCE_PROPERTY)
   }
 
@@ -189,11 +243,11 @@ class PluginAutoUpdateEnablerTest {
   }
 
   private fun assertNotificationShownOnRequest(expected: Boolean) {
-    assertEquals(expected, PluginAutoUpdateEnabler.notifyAboutEnabledAutoUpdateIfNeeded(project.get()))
+    assertEquals(expected, PluginAutoUpdateMonolithEnabler.notifyAboutEnabledAutoUpdateIfNeeded(project.get()))
   }
 
   private fun assertBannerShownOnRequest(expected: Boolean) {
-    assertEquals(expected, PluginAutoUpdateEnabler.createBannerIfNeeded() != null)
+    assertEquals(expected, PluginAutoUpdateMonolithEnabler.createBannerIfNeeded() != null)
   }
 
   private class TestPluginManagementPolicy(

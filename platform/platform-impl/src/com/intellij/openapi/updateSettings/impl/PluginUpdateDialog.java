@@ -286,7 +286,7 @@ public class PluginUpdateDialog extends DialogWrapper {
               !UpdateSettings.getInstance().getState().isPluginsAutoUpdateEnabled()) {
             notifyAboutAutoUpdatePossibility(myProject);
           }
-          PluginAutoUpdateEnabler.INSTANCE.notifyAboutEnabledAutoUpdateIfNeeded(myProject);
+          PluginAutoUpdateMonolithEnabler.INSTANCE.notifyAboutEnabledAutoUpdateIfNeeded(myProject);
           if (!restartRequired) {
             UpdateCheckerFacade.getInstance().getNotificationGroupForPluginUpdateResults()
               .createNotification(getUpdateNotificationMessage(installedDescriptors),
@@ -444,7 +444,7 @@ public class PluginUpdateDialog extends DialogWrapper {
     JPanel leftPanel = new JPanel(new BorderLayout());
     leftPanel.add(PluginManagerConfigurablePanel.createScrollPane(myPluginsPanel, true));
 
-    var banner = PluginAutoUpdateEnabler.INSTANCE.createBannerIfNeeded();
+    var banner = PluginAutoUpdateMonolithEnabler.INSTANCE.createBannerIfNeeded();
     if (banner != null) {
       leftPanel.add(banner, BorderLayout.NORTH);
     }
