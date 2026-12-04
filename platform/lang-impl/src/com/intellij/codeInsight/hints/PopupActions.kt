@@ -88,7 +88,7 @@ private fun showParameterHintsDialog(e: AnActionEvent, getPattern: (HintInfo?) -
   val editor = e.getData(CommonDataKeys.EDITOR) ?: return
 
   val fileLanguage = file.language
-  val fileLanguageProvider = InlayParameterHintsExtension.forLanguage(fileLanguage) ?: return
+  val fileLanguageProvider = InlayParameterHintsExtension.forLanguage(fileLanguage, file.project) ?: return
 
   val offset = editor.caretModel.offset
   val info = getHintInfoFromProvider(offset, file, editor)
@@ -125,7 +125,7 @@ class AddToExcludeListCurrentMethodIntention : IntentionAction, LowPriorityActio
 
   override fun isAvailable(project: Project, editor: Editor, psiFile: PsiFile): Boolean {
     val language = psiFile.language
-    val hintsProvider = InlayParameterHintsExtension.forLanguage(language) ?: return false
+    val hintsProvider = InlayParameterHintsExtension.forLanguage(language, project) ?: return false
     return hintsProvider.isBlackListSupported
            && hasEditorParameterHintAtOffset(editor, psiFile)
            && isMethodHintAtOffset(editor, psiFile)
@@ -210,7 +210,7 @@ class DisableCustomHintsOption: IntentionAction, LowPriorityAction {
   override fun getFamilyName(): String = CodeInsightBundle.message("inlay.hints.intention.family.name")
 
   override fun isAvailable(project: Project, editor: Editor, psiFile: PsiFile): Boolean {
-    InlayParameterHintsExtension.forLanguage(psiFile.language) ?: return false
+    InlayParameterHintsExtension.forLanguage(psiFile.language, project) ?: return false
     if (!hasEditorParameterHintAtOffset(editor, psiFile)) return false
 
     val option = getOptionHintAtOffset(editor, psiFile) ?: return false
@@ -254,7 +254,7 @@ class EnableCustomHintsOption: IntentionAction, HighPriorityAction {
     if(!isParameterHintsEnabledForLanguage(language)) return false
     if (editor !is EditorImpl) return false
 
-    InlayParameterHintsExtension.forLanguage(psiFile.language) ?: return false
+    InlayParameterHintsExtension.forLanguage(psiFile.language, project) ?: return false
 
     val option = getDisabledOptionInfoAtCaretOffset(editor, psiFile) ?: return false
     lastOptionName = option.optionName
@@ -266,7 +266,7 @@ class EnableCustomHintsOption: IntentionAction, HighPriorityAction {
     val offset = editor.caretModel.offset
 
     val element = file.findElementAt(offset) ?: return null
-    val provider = InlayParameterHintsExtension.forLanguage(file.language) ?: return null
+    val provider = InlayParameterHintsExtension.forLanguage(file.language, file.project) ?: return null
 
     val target = PsiTreeUtil.findFirstParent(element) { it is PsiFile
                                                         || provider.hasDisabledOptionHintInfo(it, file) }
@@ -364,7 +364,7 @@ private fun getHintInfoFromProvider(offset: Int, file: PsiFile, editor: Editor):
 private fun getInfoForElement(file: PsiFile,
                               element: PsiElement?,
                               editor: Editor): HintInfo? {
-  val provider = InlayParameterHintsExtension.forLanguage(file.language) ?: return null
+  val provider = InlayParameterHintsExtension.forLanguage(file.language, file.project) ?: return null
 
   val method = PsiTreeUtil.findFirstParent(element) {
     it is PsiFile

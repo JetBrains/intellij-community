@@ -8,9 +8,13 @@ import com.intellij.lang.LanguageExtension
 import com.intellij.lang.LanguageExtensionPoint
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.extensions.TechnologyAware
+import com.intellij.openapi.extensions.TechnologyFilter
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsActions
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.psi.PsiElement
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.NonNls
 import java.util.function.Supplier
@@ -18,7 +22,17 @@ import java.util.function.Supplier
 val PARAMETER_NAME_HINTS_EP: ExtensionPointName<LanguageExtensionPoint<InlayParameterHintsProvider>> =
   ExtensionPointName.create("com.intellij.codeInsight.parameterNameHints")
 
-object InlayParameterHintsExtension : LanguageExtension<InlayParameterHintsProvider>(PARAMETER_NAME_HINTS_EP)
+@TechnologyAware
+object InlayParameterHintsExtension : LanguageExtension<InlayParameterHintsProvider>(PARAMETER_NAME_HINTS_EP) {
+  /**
+   * The provider of [forLanguage] among the providers that apply to [project], see [TechnologyFilter].
+   * The result is the first provider of [allForLanguage] with [project].
+   */
+  @ApiStatus.Experimental
+  fun forLanguage(language: Language, project: Project): InlayParameterHintsProvider? {
+    return allForLanguage(language, project).firstOrNull()
+  }
+}
 
 /**
  * If you are just implementing parameter hints, only three options are relevant to you: text, offset, isShowOnlyIfExistedBefore. The rest

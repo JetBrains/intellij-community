@@ -6,7 +6,9 @@ import com.intellij.codeInsight.hints.declarative.InlayTreeSink
 import com.intellij.codeInsight.hints.declarative.InlineInlayPosition
 import com.intellij.codeInsight.hints.declarative.SharedBypassCollector
 import com.intellij.codeInsight.hints.declarative.impl.inlineDeclarativeHintInlays
+import com.intellij.codeInsight.daemon.impl.ParameterHintsPresentationManager
 import com.intellij.codeInsight.hints.presentation.PresentationFactory
+import com.intellij.lang.LanguageExtensionPoint
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
@@ -19,6 +21,7 @@ import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiPlainText
 import com.intellij.testFramework.FakeTechnologyFilterBase
 import com.intellij.testFramework.IndexingTestUtil.Companion.suspendUntilIndexesAreReady
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -33,6 +36,7 @@ import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import com.intellij.testFramework.registerOrReplaceServiceInstance
 import com.intellij.util.ArrayUtilRt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -104,6 +108,28 @@ internal class InlayHintsTechnologiesTest {
     }
   }
 
+  @Test
+  fun `the parameter hints pass skips a provider of a module that does not apply to the project`(@TestDisposable disposable: Disposable) {
+    timeoutRunBlocking(60.seconds) {
+      val bean = LanguageExtensionPoint<InlayParameterHintsProvider>(PlainTextLanguage.INSTANCE.id, MarkingParameterHintsProvider())
+      bean.pluginDescriptor = providerModule
+      PARAMETER_NAME_HINTS_EP.point.registerExtension(bean, providerModule, disposable)
+      val filter = installFilter(disposable)
+
+      highlight()
+      assertThat(parameterHints()).isEqualTo(1)
+
+      filter.changeApplicable(false)
+      highlight()
+      assertThat(parameterHints()).isEqualTo(0)
+      assertThat(InlayParameterHintsExtension.forLanguage(PlainTextLanguage.INSTANCE, project)).isNull()
+
+      filter.changeApplicable(true)
+      highlight()
+      assertThat(parameterHints()).isEqualTo(1)
+    }
+  }
+
   private fun installFilter(disposable: Disposable): FakeFilter {
     val filter = FakeFilter(project, providerModule)
     ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
@@ -114,13 +140,29 @@ internal class InlayHintsTechnologiesTest {
     return editor.inlayModel.getInlineElementsInRange(0, editor.document.textLength).count { it.renderer is InlineInlayRenderer }
   }
 
-  private suspend fun highlightAndGetHints(hints: () -> Int): Int {
-    suspendUntilIndexesAreReady(project)
+  /** The parameter hints after the end of the hint animation, which removes a deleted hint. */
+  private suspend fun parameterHints(): Int {
+    val manager = ParameterHintsPresentationManager.getInstance()
     return withContext(Dispatchers.EDT) {
-      CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
-      hints()
+      while (manager.isAnimationInProgress(editor)) {
+        delay(10)
+      }
+      manager.getParameterHintsInRange(editor, 0, editor.document.textLength).size
     }
   }
+
+  private suspend fun highlightAndGetHints(hints: () -> Int): Int {
+    highlight()
+    return withContext(Dispatchers.EDT) { hints() }
+  }
+
+  private suspend fun highlight() {
+    suspendUntilIndexesAreReady(project)
+    withContext(Dispatchers.EDT) {
+      CodeInsightTestFixtureImpl.instantiateAndRun(psiFile, editor, ArrayUtilRt.EMPTY_INT_ARRAY, false, false)
+    }
+  }
+
 }
 
 private const val DECLARATIVE_PROVIDER_ID = "technology.declarative"
@@ -186,4 +228,13 @@ private class MarkingProvider : InlayHintsProvider<NoSettings> {
       }
     }
   }
+}
+
+/** Adds a parameter hint inside the text of a plain text file. */
+private class MarkingParameterHintsProvider : InlayParameterHintsProvider {
+  override fun getParameterHints(element: PsiElement): List<InlayInfo> {
+    return if (element is PsiPlainText) listOf(InlayInfo("marking", 5, false, false, false)) else emptyList()
+  }
+
+  override fun getDefaultBlackList(): Set<String> = emptySet()
 }

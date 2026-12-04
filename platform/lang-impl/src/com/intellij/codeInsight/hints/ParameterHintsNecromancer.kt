@@ -107,7 +107,7 @@ private class ParameterHintsNecromancer(
     val psiManager = project.serviceAsync<PsiManager>()
     val language = readAction { psiManager.findFile(file)?.language }
     return language != null &&
-           InlayParameterHintsExtension.forLanguage(language) != null &&
+           InlayParameterHintsExtension.forLanguage(language, project) != null &&
            isParameterHintsEnabledForLanguageWithOverriders(language)
   }
 
