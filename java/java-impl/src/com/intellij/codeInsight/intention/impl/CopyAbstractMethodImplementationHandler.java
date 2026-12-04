@@ -1,11 +1,13 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.intention.impl;
 
 import com.intellij.codeInsight.ChangeContextUtil;
 import com.intellij.codeInsight.CodeInsightBundle;
 import com.intellij.codeInsight.generation.GenerateMembersUtil;
 import com.intellij.codeInsight.generation.OverrideImplementUtil;
-import com.intellij.ide.util.MethodCellRenderer;
+import com.intellij.codeInsight.navigation.PsiTargetNavigator;
+import com.intellij.ide.util.PsiElementRenderingInfo;
+import com.intellij.ide.util.PsiMethodRenderingInfo;
 import com.intellij.java.JavaBundle;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
@@ -18,7 +20,6 @@ import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
-import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.util.Comparing;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiCodeBlock;
@@ -35,6 +36,7 @@ import com.intellij.psi.search.searches.ClassInheritorsSearch;
 import com.intellij.psi.util.TypeConversionUtil;
 import com.intellij.util.IncorrectOperationException;
 
+import javax.swing.ListSelectionModel;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -67,23 +69,13 @@ public class CopyAbstractMethodImplementationHandler {
                                JavaBundle.message("copy.abstract.method.title"));
       return;
     }
-    if (mySourceMethods.size() == 1) {
-      copyImplementation(mySourceMethods.get(0));
-    }
-    else {
-      mySourceMethods.sort((o1, o2) -> {
-        PsiClass c1 = o1.getContainingClass();
-        PsiClass c2 = o2.getContainingClass();
-        return Comparing.compare(c1.getName(), c2.getName());
+    new PsiTargetNavigator<>(mySourceMethods)
+      .presentationProvider(method -> PsiElementRenderingInfo.targetPresentation(method, new PsiMethodRenderingInfo(true)))
+      .builderConsumer(builder -> builder.setSelectionMode(ListSelectionModel.SINGLE_SELECTION))
+      .navigate(myEditor, JavaBundle.message("copy.abstract.method.popup.title"), method -> {
+        copyImplementation(method);
+        return false;
       });
-      JBPopupFactory.getInstance()
-        .createPopupChooserBuilder(mySourceMethods)
-        .setRenderer(new MethodCellRenderer(true))
-        .setItemChosenCallback((element) -> copyImplementation(element))
-        .setTitle(JavaBundle.message("copy.abstract.method.popup.title"))
-        .createPopup()
-        .showInBestPositionFor(myEditor);
-    }
   }
 
   private void searchExistingImplementations() {
@@ -100,6 +92,7 @@ public class CopyAbstractMethodImplementationHandler {
         }
       }
     }
+    mySourceMethods.sort((o1, o2) -> Comparing.compare(o1.getContainingClass().getName(), o2.getContainingClass().getName()));
     for (Iterator<PsiClass> targetClassIterator = myTargetClasses.iterator(); targetClassIterator.hasNext();) {
       PsiClass targetClass = targetClassIterator.next();
       if (containsAnySuperClass(targetClass)) {
