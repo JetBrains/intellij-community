@@ -9,7 +9,6 @@ import com.intellij.gradle.testFramework.util.importProject
 import com.intellij.openapi.util.io.systemIndependentPath
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.gradle.execution.GradleDebuggingIntegrationTestCase
-import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isJunit5Supported
 import org.junit.Test
 import java.io.File
 import java.util.UUID
@@ -363,10 +362,7 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
 
   @Test
   fun `test tasks debugging for test task`() {
-    val jUnitTestAnnotationClass = when (isJunit5Supported(currentGradleVersion)) {
-      true -> "org.junit.jupiter.api.Test"
-      else -> "org.junit.Test"
-    }
+    val jUnitTestAnnotationClass = "org.junit.jupiter.api.Test"
     createProjectSubFile("src/test/java/TestCase.java", """
       |import java.io.BufferedWriter;
       |import java.io.FileWriter;

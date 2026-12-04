@@ -13,7 +13,6 @@ import com.intellij.gradle.testFramework.fixtures.gradleCodeInsightFixture
 import com.intellij.gradle.testFramework.projectInfo.buildFile
 import com.intellij.gradle.testFramework.projectInfo.simpleSettingsFile
 import com.intellij.gradle.testFramework.util.DEPENDENCY_RESOLUTION_MANAGEMENT_SUPPORTED_VERSIONS
-import com.intellij.gradle.testFramework.util.KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS
 import com.intellij.gradle.testFramework.util.getProjectFile
 import com.intellij.gradle.testFramework.util.withSettingsFile
 import com.intellij.gradle.testFramework.util.writeTextAndCommit
@@ -669,7 +668,7 @@ class KotlinAvoidRepositoriesInBuildGradleInspectionTest {
   @ParameterizedClass
   @AllGradleVersionsSource
   @TargetVersions(
-    KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS, "<6.8",
+    "<6.8",
     reason = "dependencyResolutionManagement was added in Gradle 6.8"
   )
   inner class DependencyResolutionManagementNotSupported(gradleVersion: GradleVersion) {
@@ -690,7 +689,6 @@ class KotlinAvoidRepositoriesInBuildGradleInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class AllGradleVersions(gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by simpleGradleCodeInsightFixture(gradleVersion)
@@ -927,7 +925,6 @@ class KotlinAvoidRepositoriesInBuildGradleInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class PublishingPlugin(gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by publishingPluginCodeInsightFixture(gradleVersion)
@@ -999,7 +996,6 @@ class KotlinAvoidRepositoriesInBuildGradleInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class OnlyBuildFile(gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by onlyBuildFileCodeInsightFixture(gradleVersion)
@@ -1071,7 +1067,6 @@ class KotlinAvoidRepositoriesInBuildGradleInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class MultiModule(gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by multiModuleCodeInsightFixture(gradleVersion)
@@ -1161,7 +1156,6 @@ class KotlinAvoidRepositoriesInBuildGradleInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class CompositeWithSettingsFiles(gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by compositeWithSettingsFilesCodeInsightFixture(gradleVersion)
@@ -1261,7 +1255,6 @@ class KotlinAvoidRepositoriesInBuildGradleInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class CompositeWithoutIncludedSettingsFile(gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by compositeWithoutIncludedSettingsFileCodeInsightFixture(gradleVersion)

@@ -3,7 +3,6 @@ package org.jetbrains.plugins.gradle.execution.test.events
 
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.util.JUNIT_5_SUPPORTED_VERSIONS
 import org.gradle.util.GradleVersion
 import org.intellij.lang.annotations.Language
 import org.jetbrains.plugins.gradle.testFramework.GradleTestExecutionTestCase
@@ -12,7 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest
 class GradleTestNavigationTest : GradleTestExecutionTestCase() {
 
   @ParameterizedTest
-  @TargetVersions(JUNIT_5_SUPPORTED_VERSIONS, "<7.0")
+  @TargetVersions("<7.0")
   @AllGradleVersionsSource
   fun `test display name and navigation with Java and Junit Platform with Gradle before 7_0`(gradleVersion: GradleVersion) {
     testJunitPlatformProject(gradleVersion) {
@@ -83,7 +82,6 @@ class GradleTestNavigationTest : GradleTestExecutionTestCase() {
   }
 
   @ParameterizedTest
-  @TargetVersions(JUNIT_5_SUPPORTED_VERSIONS)
   @AllGradleVersionsSource
   fun `test display name generated and navigation with Java and Junit Platform`(gradleVersion: GradleVersion) {
     testJunitPlatformProject(gradleVersion) {

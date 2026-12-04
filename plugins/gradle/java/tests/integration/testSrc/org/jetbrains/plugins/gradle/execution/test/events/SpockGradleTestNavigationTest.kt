@@ -2,8 +2,6 @@
 package org.jetbrains.plugins.gradle.execution.test.events
 
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
-import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.util.SPOCK_SUPPORTED_VERSIONS
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.testFramework.GradleTestExecutionTestCase
 import org.junit.jupiter.params.ParameterizedTest
@@ -11,7 +9,6 @@ import org.junit.jupiter.params.ParameterizedTest
 class SpockGradleTestNavigationTest : GradleTestExecutionTestCase() {
 
   @ParameterizedTest
-  @TargetVersions(SPOCK_SUPPORTED_VERSIONS)
   @AllGradleVersionsSource
   fun `test display name and navigation with Groovy and Spock`(gradleVersion: GradleVersion) {
     testSpockProject(gradleVersion) {
@@ -39,7 +36,6 @@ class SpockGradleTestNavigationTest : GradleTestExecutionTestCase() {
   }
 
   @ParameterizedTest
-  @TargetVersions(SPOCK_SUPPORTED_VERSIONS)
   @AllGradleVersionsSource
   fun `test navigation for inner Groovy class with Spock specification`(gradleVersion: GradleVersion) {
     testSpockProject(gradleVersion) {

@@ -11,7 +11,6 @@ import com.intellij.gradle.codeInsight.kotlin.testFramework.isMissingDeprecation
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.fixtures.application.GradleImmutableProjectTestApplication
-import com.intellij.gradle.testFramework.util.KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS
 import org.gradle.util.GradleVersion
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -24,7 +23,6 @@ class KotlinAvoidDependencyNamedArgumentsNotationInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class AllGradleVersions(private val gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by customConfigurationsGradleCodeInsightFixture(gradleVersion)
@@ -662,7 +660,7 @@ class KotlinAvoidDependencyNamedArgumentsNotationInspectionTest {
   @ParameterizedClass
   @AllGradleVersionsSource
   @TargetVersions(
-    KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS, "<9.1.0",
+    "<9.1.0",
     reason = "IDEA-381769: highlighting fails on deprecations from Gradle"
   )
   inner class BeforeGradle91(private val gradleVersion: GradleVersion) {

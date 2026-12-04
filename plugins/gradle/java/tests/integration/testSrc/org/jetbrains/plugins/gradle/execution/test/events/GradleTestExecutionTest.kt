@@ -12,7 +12,6 @@ import com.intellij.execution.testframework.sm.runner.SMTestProxy
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.util.CONFIGURATION_CACHE_SUPPORTED_VERSIONS
-import com.intellij.gradle.testFramework.util.JUNIT_5_SUPPORTED_VERSIONS
 import com.intellij.notification.Notification
 import com.intellij.notification.Notifications
 import com.intellij.openapi.Disposable
@@ -60,7 +59,6 @@ class GradleTestExecutionTest(private val singleConsole: Boolean) : GradleTestEx
   }
 
   @ParameterizedTest
-  @TargetVersions(JUNIT_5_SUPPORTED_VERSIONS)
   @AllGradleVersionsSource
   fun `test grouping events of the same suite comes from different tasks`(gradleVersion: GradleVersion) {
     testJunitPlatformProject(gradleVersion) {
@@ -670,7 +668,6 @@ class GradleTestExecutionTest(private val singleConsole: Boolean) : GradleTestEx
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions(JUNIT_5_SUPPORTED_VERSIONS)
   fun `test test task execution with additional gradle listeners`(gradleVersion: GradleVersion) {
     val extension = object : GradleExecutionHelperExtension {
       override fun configureOperation(operation: LongRunningOperation, context: GradleExecutionContext) {

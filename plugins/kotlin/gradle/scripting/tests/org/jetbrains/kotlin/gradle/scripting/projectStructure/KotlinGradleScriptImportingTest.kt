@@ -14,7 +14,6 @@ import com.intellij.gradle.testFramework.projectInfo.simpleJavaRootModuleInfo
 import com.intellij.gradle.testFramework.projectInfo.simpleSettingsFile
 import com.intellij.gradle.testFramework.util.KOTLIN_DSL_BASE_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS
 import com.intellij.gradle.testFramework.util.KOTLIN_DSL_BASE_SCRIPTS_MODEL_IMPORT_UNSUPPORTED_VERSIONS
-import com.intellij.gradle.testFramework.util.KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS
 import com.intellij.gradle.toolingExtension.util.GradleVersionSpecificsUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -56,7 +55,7 @@ class KotlinGradleScriptImportingTest {
     @Nested
     @ParameterizedClass
     @AllGradleVersionsSource
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS, KOTLIN_DSL_BASE_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
+    @TargetVersions(KOTLIN_DSL_BASE_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     inner class BaseScriptModelSupported(gradleVersion: GradleVersion) {
 
         private val gradle by gradleFixture(gradleVersion)
@@ -89,7 +88,7 @@ class KotlinGradleScriptImportingTest {
     @Nested
     @ParameterizedClass
     @AllGradleVersionsSource
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS, KOTLIN_DSL_BASE_SCRIPTS_MODEL_IMPORT_UNSUPPORTED_VERSIONS)
+    @TargetVersions(KOTLIN_DSL_BASE_SCRIPTS_MODEL_IMPORT_UNSUPPORTED_VERSIONS)
     inner class BaseScriptModelUnsupported(gradleVersion: GradleVersion) {
 
         private val gradle by gradleFixture(gradleVersion)

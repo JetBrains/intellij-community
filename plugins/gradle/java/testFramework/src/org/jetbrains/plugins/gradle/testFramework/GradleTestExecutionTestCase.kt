@@ -2,26 +2,15 @@
 package org.jetbrains.plugins.gradle.testFramework
 
 import com.intellij.gradle.testFramework.GradleTestFixtureBuilder
-import com.intellij.gradle.testFramework.util.assertThatJunit5IsSupported
-import com.intellij.gradle.testFramework.util.assertThatSpockIsSupported
 import com.intellij.gradle.testFramework.util.withBuildFile
 import com.intellij.gradle.testFramework.util.withSettingsFile
 import org.gradle.util.GradleVersion
-import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isJunit5Supported
 
 abstract class GradleTestExecutionTestCase : GradleTestExecutionBaseTestCase() {
 
-  val jUnitTestAnnotationClass: String
-    get() = when (isJunit5Supported(gradleVersion)) {
-      true -> "org.junit.jupiter.api.Test"
-      else -> "org.junit.Test"
-    }
+  val jUnitTestAnnotationClass: String = "org.junit.jupiter.api.Test"
 
-  val jUnitIgnoreAnnotationClass: String
-    get() = when (isJunit5Supported(gradleVersion)) {
-      true -> "org.junit.jupiter.api.Disabled"
-      else -> "org.junit.Ignore"
-    }
+  val jUnitIgnoreAnnotationClass: String = "org.junit.jupiter.api.Disabled"
 
   fun isBuiltInTestEventsUsed(): Boolean = isGradleAtLeast("7.6")
 
@@ -32,7 +21,6 @@ abstract class GradleTestExecutionTestCase : GradleTestExecutionBaseTestCase() {
   fun isOpentest4jSupportedByGradleJunit4Integration(): Boolean = isGradleAtLeast("8.4")
 
   fun testJunitPlatformProject(gradleVersion: GradleVersion, action: () -> Unit) {
-    assertThatJunit5IsSupported(gradleVersion)
     testJavaProject(gradleVersion, action)
   }
 
@@ -49,12 +37,10 @@ abstract class GradleTestExecutionTestCase : GradleTestExecutionBaseTestCase() {
   }
 
   fun testJunit5AssertJProject(gradleVersion: GradleVersion, action: () -> Unit) {
-    assertThatJunit5IsSupported(gradleVersion)
     test(gradleVersion, JAVA_JUNIT5_ASSERTJ_FIXTURE, action)
   }
 
   fun testSpockProject(gradleVersion: GradleVersion, action: () -> Unit) {
-    assertThatSpockIsSupported(gradleVersion)
     test(gradleVersion, GROOVY_SPOCK_FIXTURE, action)
   }
 

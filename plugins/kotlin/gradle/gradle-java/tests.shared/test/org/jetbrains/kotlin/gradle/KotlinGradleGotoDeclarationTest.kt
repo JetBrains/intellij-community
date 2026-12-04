@@ -3,8 +3,6 @@ package org.jetbrains.kotlin.gradle
 
 import com.intellij.gradle.testFramework.GradleTestFixtureBuilder
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
-import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.util.KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS
 import com.intellij.gradle.testFramework.util.withBuildFile
 import com.intellij.gradle.testFramework.util.withSettingsFile
 import com.intellij.openapi.util.registry.Registry
@@ -33,7 +31,6 @@ abstract class KotlinGradleGotoDeclarationTest : AbstractKotlinGradleNavigationT
     @ParameterizedTest
     @AllGradleVersionsSource
     @TestMetadata("projectDependency.test")
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testProjectDependency(gradleVersion: GradleVersion) {
         verifyNavigationFromCaretToExpected(gradleVersion)
     }
@@ -41,7 +38,6 @@ abstract class KotlinGradleGotoDeclarationTest : AbstractKotlinGradleNavigationT
     @ParameterizedTest
     @AllGradleVersionsSource
     @TestMetadata("sdkDependencySources.test")
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testSdkDependencySources(gradleVersion: GradleVersion) {
         verifyNavigationFromCaretToExpected(gradleVersion)
     }
@@ -49,7 +45,6 @@ abstract class KotlinGradleGotoDeclarationTest : AbstractKotlinGradleNavigationT
     @ParameterizedTest
     @AllGradleVersionsSource
     @TestMetadata("projectKmpDependency.test")
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testProjectKmpDependency(gradleVersion: GradleVersion) {
         verifyNavigationFromCaretToExpected(gradleVersion)
     }
@@ -57,7 +52,6 @@ abstract class KotlinGradleGotoDeclarationTest : AbstractKotlinGradleNavigationT
     @ParameterizedTest
     @AllGradleVersionsSource
     @TestMetadata("librarySourceDependency.test")
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testLibrarySourceDependency(gradleVersion: GradleVersion) {
         verifyNavigationFromCaretToExpected(gradleVersion)
     }
@@ -65,7 +59,6 @@ abstract class KotlinGradleGotoDeclarationTest : AbstractKotlinGradleNavigationT
     @ParameterizedTest
     @AllGradleVersionsSource
     @TestMetadata("pluginPrecompiled/inGroovy.test")
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testPluginPrecompiledInGroovy(gradleVersion: GradleVersion) {
         verifyNavigationFromCaretToExpected(gradleVersion)
     }
@@ -73,7 +66,6 @@ abstract class KotlinGradleGotoDeclarationTest : AbstractKotlinGradleNavigationT
     @ParameterizedTest
     @AllGradleVersionsSource
     @TestMetadata("pluginPrecompiled/inKotlin.test")
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testPluginPrecompiledInKotlin(gradleVersion: GradleVersion) {
         verifyNavigationFromCaretToExpected(gradleVersion)
     }
@@ -81,7 +73,6 @@ abstract class KotlinGradleGotoDeclarationTest : AbstractKotlinGradleNavigationT
     @ParameterizedTest
     @AllGradleVersionsSource
     @TestMetadata("pluginPrecompiled/inKotlinWithPackage.test")
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testPluginPrecompiledInKotlinWithPackage(gradleVersion: GradleVersion) {
         verifyNavigationFromCaretToExpected(gradleVersion)
     }
@@ -89,7 +80,6 @@ abstract class KotlinGradleGotoDeclarationTest : AbstractKotlinGradleNavigationT
     @ParameterizedTest
     @AllGradleVersionsSource
     @TestMetadata("pluginPrecompiled/inKotlinLocatedInJavaDir.test")
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testPluginPrecompiledInKotlinLocatedInJavaDir(gradleVersion: GradleVersion) {
         verifyNavigationFromCaretToExpected(gradleVersion)
     }

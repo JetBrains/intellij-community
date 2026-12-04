@@ -14,7 +14,6 @@ import com.intellij.gradle.testFramework.fixtures.application.GradleImmutablePro
 import com.intellij.gradle.testFramework.fixtures.gradleCodeInsightFixture
 import com.intellij.gradle.testFramework.projectInfo.buildFile
 import com.intellij.gradle.testFramework.projectInfo.simpleSettingsFile
-import com.intellij.gradle.testFramework.util.KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS
 import com.intellij.gradle.testFramework.util.VERSION_CATALOGS_SUPPORTED_VERSIONS
 import org.gradle.util.GradleVersion
 import org.junit.jupiter.api.BeforeEach
@@ -28,7 +27,6 @@ class KotlinAvoidDuplicateDependenciesInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class CustomConfigurations(private val gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by customConfigurationsGradleCodeInsightFixture(gradleVersion)

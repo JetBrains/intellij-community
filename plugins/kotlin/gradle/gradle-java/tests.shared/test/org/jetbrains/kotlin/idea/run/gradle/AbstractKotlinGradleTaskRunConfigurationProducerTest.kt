@@ -2,8 +2,6 @@
 package org.jetbrains.kotlin.idea.run.gradle
 
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
-import com.intellij.gradle.testFramework.annotations.TargetVersions
-import com.intellij.gradle.testFramework.util.KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS
 import org.gradle.util.GradleVersion
 import org.junit.jupiter.params.ParameterizedTest
 
@@ -36,7 +34,6 @@ abstract class AbstractKotlinGradleTaskRunConfigurationProducerTest : AbstractKo
         taskName : 'tasks { var task<caret>Name by registering }',
         taskName : 'tasks { var task<caret>Name by creating }'
     """)
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testTaskHasConfiguration(gradleVersion: GradleVersion, taskName: String, taskDefinition: String) {
         testKotlinDslEmptyProject(gradleVersion) {
             writeTextAndCommit("build.gradle.kts", taskDefinition)
@@ -53,7 +50,6 @@ abstract class AbstractKotlinGradleTaskRunConfigurationProducerTest : AbstractKo
             doLast { println("task<caret>Name") }
         }' 
     """)
-    @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
     fun testOtherLineDontHaveConfiguration(gradleVersion: GradleVersion, taskDefinition: String) {
         testKotlinDslEmptyProject(gradleVersion) {
             writeTextAndCommit("build.gradle.kts", taskDefinition)

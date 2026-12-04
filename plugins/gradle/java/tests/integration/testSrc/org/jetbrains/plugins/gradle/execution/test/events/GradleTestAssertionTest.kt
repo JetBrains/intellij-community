@@ -5,7 +5,6 @@ import org.assertj.core.api.Assertions.assertThat
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.util.GRADLE_CLASSPATH_ENHANCEMENT_POSSIBLE
-import com.intellij.gradle.testFramework.util.JUNIT_5_SUPPORTED_VERSIONS
 import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertBuildViewNode
 import com.intellij.platform.testFramework.assertion.consoleText
 import org.gradle.util.GradleVersion
@@ -17,7 +16,6 @@ class GradleTestAssertionTest : GradleTestExecutionTestCase() {
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions(JUNIT_5_SUPPORTED_VERSIONS)
   fun `test assertion result of Junit Platform`(gradleVersion: GradleVersion) {
     testJunitPlatformProject(gradleVersion) {
       writeText("src/test/java/org/example/TestCase.java", """
@@ -291,7 +289,6 @@ class GradleTestAssertionTest : GradleTestExecutionTestCase() {
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions(JUNIT_5_SUPPORTED_VERSIONS)
   fun `test assertion result of Junit Platform (Opentest4j)`(gradleVersion: GradleVersion) {
     testJunitPlatformProject(gradleVersion) {
       writeText("src/test/java/org/example/TestCase.java", """
@@ -478,7 +475,6 @@ class GradleTestAssertionTest : GradleTestExecutionTestCase() {
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions(JUNIT_5_SUPPORTED_VERSIONS)
   fun `test assertion result of Junit 5 (AssertJ)`(gradleVersion: GradleVersion) {
     testJunit5AssertJProject(gradleVersion) {
       writeText("src/test/java/org/example/TestCase.java", """
@@ -1816,7 +1812,6 @@ class GradleTestAssertionTest : GradleTestExecutionTestCase() {
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions(JUNIT_5_SUPPORTED_VERSIONS)
   fun `test assertion result of Junit Platform (Opentest4j FileInfo)`(gradleVersion: GradleVersion) {
     testJunitPlatformProject(gradleVersion) {
       val expectedPath = writeText("expected.txt", "Expected text.").path

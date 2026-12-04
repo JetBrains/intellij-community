@@ -15,7 +15,6 @@ import com.intellij.gradle.testFramework.projectInfo.buildFile
 import com.intellij.gradle.testFramework.projectInfo.file
 import com.intellij.gradle.testFramework.projectInfo.simpleSettingsFile
 import com.intellij.gradle.testFramework.util.KOTLIN_DSL_DELEGATING_PROPERTY_SUPPORTED_VERSIONS
-import com.intellij.gradle.testFramework.util.KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS
 import com.intellij.gradle.testFramework.util.VERSION_CATALOGS_SUPPORTED_VERSIONS
 import org.gradle.util.GradleVersion
 import org.junit.jupiter.api.BeforeEach
@@ -29,7 +28,6 @@ class RedundantKotlinStdLibInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class CustomConfigurations(private val gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by customConfigurationsGradleCodeInsightFixture(gradleVersion)
@@ -671,7 +669,7 @@ class RedundantKotlinStdLibInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS, KOTLIN_DSL_DELEGATING_PROPERTY_SUPPORTED_VERSIONS)
+  @TargetVersions(KOTLIN_DSL_DELEGATING_PROPERTY_SUPPORTED_VERSIONS)
   inner class CustomConfigurationsWithDelegatingProperty(private val gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by customConfigurationsGradleCodeInsightFixture(gradleVersion)
@@ -727,7 +725,6 @@ class RedundantKotlinStdLibInspectionTest {
   @Nested
   @ParameterizedClass
   @AllGradleVersionsSource
-  @TargetVersions(KOTLIN_DSL_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS)
   inner class DisabledDefaultStdlib(private val gradleVersion: GradleVersion) {
 
     private val codeInsightFixture by disabledDefaultStdlibCodeInsightFixture(gradleVersion)
