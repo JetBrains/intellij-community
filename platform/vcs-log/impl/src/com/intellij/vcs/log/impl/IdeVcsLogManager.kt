@@ -154,8 +154,8 @@ internal class IdeVcsLogManager(
     }
     // At this point we know that commit exists in permanent graph.
     // Try finding it in the opened tabs or open a new tab if none has a matching filter.
-    // The search waits for the main Log UI of this manager, which is only in a tool window of this project.
-    val window = VcsLogContentUtil.getOwnToolWindow(project) ?: return null
+    // A frame guest searches the tool window of its frame owner, and skips the main Log there: see findOwnMainLog.
+    val window = VcsLogContentUtil.getToolWindow(project) ?: return null
 
     return tryShowCommitSync(window, hash, root, requestFocus, predicate)
            ?: showCommitInEmptyTab(window, hash, root, requestFocus, predicate)
@@ -188,7 +188,7 @@ internal class IdeVcsLogManager(
         }
 
     val selectedContent = contentManager.selectedContent
-    val mainContent = VcsLogContentUtil.findMainLog(contentManager)
+    val mainContent = VcsLogContentUtil.findOwnMainLog(project, toolWindow, contentManager)
 
     if (selectedContent != null && selectedContent != mainContent) {
       val ui = VcsLogContentUtil.getLogUi(selectedContent.component)?.showIfPossible()
@@ -246,7 +246,7 @@ internal class IdeVcsLogManager(
         }
 
     val selectedContent = contentManager.selectedContent
-    val mainContent = VcsLogContentUtil.findMainLog(contentManager)
+    val mainContent = VcsLogContentUtil.findOwnMainLog(project, toolWindow, contentManager)
 
     if (selectedContent != null && selectedContent != mainContent) {
       val ui = VcsLogContentUtil.getLogUi(selectedContent.component)?.showIfPossible()

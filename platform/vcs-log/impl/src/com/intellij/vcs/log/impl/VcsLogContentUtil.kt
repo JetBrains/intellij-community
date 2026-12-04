@@ -139,6 +139,16 @@ object VcsLogContentUtil {
     return cm.contents.find { MAIN_LOG_TAB_NAME == it.tabName }
   }
 
+  /**
+   * The main Log content of [cm] when [toolWindow] belongs to [project], and `null` otherwise. A frame guest gets the
+   * tool window of its frame owner. The main Log there belongs to the owner, and a wait for the main Log UI of the
+   * guest would never end: only the tool window of a project installs that UI.
+   */
+  internal fun findOwnMainLog(project: Project, toolWindow: ToolWindow, cm: ContentManager): Content? {
+    if (toolWindow.project !== project) return null
+    return findMainLog(cm)
+  }
+
   internal fun selectMainLog(toolWindow: ToolWindow): Boolean {
     val cm = toolWindow.contentManager
     val mainContent = findMainLog(cm) ?: return false

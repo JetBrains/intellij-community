@@ -12,8 +12,11 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.toolWindow.ToolWindowHeadlessManagerImpl
+import com.intellij.ui.content.Content
+import com.intellij.ui.content.ContentFactory
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import javax.swing.JPanel
 
 /**
  * The main Log of a project is only in a tool window of that project. A frame guest gets the Version Control tool window of its
@@ -50,6 +53,29 @@ internal class VcsLogOwnToolWindowTest {
   @Test
   fun `a project without the tool window has no own tool window`() {
     assertThat(VcsLogContentUtil.getOwnToolWindow(guest)).isNull()
+  }
+
+  @Test
+  fun `the own tool window gives its main Log content`() {
+    val toolWindow = registerVcsToolWindow(owner)
+    val mainLog = addMainLogContent(toolWindow)
+
+    assertThat(VcsLogContentUtil.findOwnMainLog(owner, toolWindow, toolWindow.contentManager)).isSameAs(mainLog)
+  }
+
+  @Test
+  fun `the tool window of the frame owner gives no main Log content to a guest`() {
+    val toolWindow = registerVcsToolWindow(owner)
+    addMainLogContent(toolWindow)
+
+    assertThat(VcsLogContentUtil.findOwnMainLog(guest, toolWindow, toolWindow.contentManager)).isNull()
+  }
+
+  private fun addMainLogContent(toolWindow: ToolWindow): Content {
+    val content = ContentFactory.getInstance().createContent(JPanel(), VcsLogContentUtil.MAIN_LOG_TAB_NAME, false)
+    content.tabName = VcsLogContentUtil.MAIN_LOG_TAB_NAME
+    toolWindow.contentManager.addContent(content)
+    return content
   }
 
   private fun registerVcsToolWindow(project: Project): ToolWindow {
