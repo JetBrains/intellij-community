@@ -458,8 +458,9 @@ private fun productInfoPath(os: OsFamily): String = if (os == OsFamily.MACOS) "R
 
 /**
  * Writes the keys of [builtinModules] into `product-info.json` of each home, see [productInfoJsonWithBuiltinModules]. One run
- * gives the keys of all homes, as in the build of the scripts. A class path entry of `layout` that a home lacks is a warning,
- * because an OS-specific plugin has other files on another OS.
+ * gives the keys of all homes, as in the build of the scripts. The trace names each class path entry of `layout` that a home
+ * lacks. The production `layout` names such entries too, for example the jar of a module that a scrambled jar holds, so
+ * they are no failure.
  */
 private fun writeBuiltinModulesIntoProductInfo(homes: List<Pair<Path, String>>, builtinModules: BuiltinModulesFileData, context: BuildContext) {
   spanBuilder("write the built-in modules into product-info.json").use { span ->
@@ -472,7 +473,6 @@ private fun writeBuiltinModulesIntoProductInfo(homes: List<Pair<Path, String>>, 
           "the layout of product-info.json names class path entries that the home lacks",
           Attributes.of(AttributeKey.stringKey("home"), home.toString(), AttributeKey.stringArrayKey("entries"), missing),
         )
-        context.messages.warning("product-info.json of $home names ${missing.size} class path entries that the home lacks: ${missing.take(10).joinToString()}")
       }
     }
   }
