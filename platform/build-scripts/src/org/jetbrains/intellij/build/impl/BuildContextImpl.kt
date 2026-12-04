@@ -388,46 +388,10 @@ class BuildContextImpl internal constructor(
     return shouldBuildDistributions() && options.targetOs.contains(os) && (options.targetArch == null || options.targetArch == arch)
   }
 
-  @Suppress("DEPRECATION")
   override fun createCopyForProduct(
     productProperties: ProductProperties,
     projectHomeForCustomizers: Path,
     prepareForBuild: Boolean,
-  ): BuildContext {
-    return createCopy(
-      productProperties = productProperties,
-      projectHomeForCustomizers = projectHomeForCustomizers,
-      prepareForBuild = prepareForBuild,
-      artifactDir = { appInfo -> if (prepareForBuild) paths.artifactDir.resolve(productProperties.productCode ?: appInfo.productCode) else null },
-      proprietaryBuildTools = proprietaryBuildTools,
-      jarCacheManager = jarCacheManager,
-      customizeOptions = {},
-    )
-  }
-
-  override fun createCopyForPlanOnlyPackaging(stepsToSkip: Collection<String>): BuildContext {
-    return createCopy(
-      productProperties = productProperties,
-      projectHomeForCustomizers = paths.projectHome,
-      prepareForBuild = false,
-      artifactDir = { paths.artifactDir },
-      proprietaryBuildTools = proprietaryBuildTools.copy(signTool = ProprietaryBuildTools.DUMMY_SIGN_TOOL),
-      jarCacheManager = NonCachingJarCacheManager,
-      customizeOptions = { options ->
-        options.planOnlyPackaging = true
-        options.buildStepsToSkip += stepsToSkip
-      },
-    )
-  }
-
-  private fun createCopy(
-    productProperties: ProductProperties,
-    projectHomeForCustomizers: Path,
-    prepareForBuild: Boolean,
-    artifactDir: (ApplicationInfoProperties) -> Path?,
-    proprietaryBuildTools: ProprietaryBuildTools,
-    jarCacheManager: JarCacheManager,
-    customizeOptions: (BuildOptions) -> Unit,
   ): BuildContext {
     val sourceOptions = this.options
     val options = if (options.useCompiledClassesFromProjectOutput) {
@@ -442,17 +406,18 @@ class BuildContextImpl internal constructor(
     }
     options.targetArch = sourceOptions.targetArch
     options.targetOs = sourceOptions.targetOs
-    customizeOptions(options)
 
     val newAppInfo = ApplicationInfoPropertiesImpl(project = project, productProperties = productProperties, buildOptions = options)
 
     val buildOut = options.outRootDir ?: createBuildOutputRootEvaluator(paths.projectHome, productProperties, options)(project)
 
+    @Suppress("DEPRECATION")
+    val artifactDir = if (prepareForBuild) paths.artifactDir.resolve(productProperties.productCode ?: newAppInfo.productCode) else null
     // the copy shares the lifetime of this context, so its caches end with the build that owns both
     val compilationContextCopy = compilationContext.createCopy(
       messages = messages,
       options = options,
-      paths = computeBuildPaths(options = options, buildOut = buildOut, projectHome = paths.projectHome, artifactDir = artifactDir(newAppInfo)),
+      paths = computeBuildPaths(options = options, buildOut = buildOut, projectHome = paths.projectHome, artifactDir = artifactDir),
       lifetime = null,
     )
     val copy = BuildContextImpl(

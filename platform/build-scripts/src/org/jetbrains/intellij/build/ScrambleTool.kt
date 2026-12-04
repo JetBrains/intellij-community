@@ -8,10 +8,7 @@ import org.jetbrains.intellij.build.impl.ModuleItem
 import org.jetbrains.intellij.build.impl.PlatformLayout
 import org.jetbrains.intellij.build.impl.PluginLayout
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
-import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
-import java.io.File
 import java.nio.file.Path
-import java.util.TreeMap
 
 /**
  * Implement this interface and pass the implementation to [ProprietaryBuildTools] constructor to support scrambling the product JAR files.
@@ -123,7 +120,7 @@ class StagedHomeJar(
  *
  * - [home] is the directory that holds `lib` and `plugins`.
  * - [platformLayout] and the layouts of [bundledPlugins] name the jars to scramble.
- * - [jars] are the jars of the home with their owner modules, see [collectStagedHomeJars]. The run checks with them
+ * - [jars] are the jars of the home with their owner modules, see `BazelDistContent.jarModules`. The run checks with them
  *   that each module that must be scrambled is in a scrambled jar.
  */
 @ApiStatus.Internal
@@ -148,31 +145,3 @@ class StagedPluginScrambleRequest(
   @JvmField val classpathPlugins: List<StagedPlugin>,
   @JvmField val platformLayout: PlatformLayout,
 )
-
-/**
- * Returns the jars under [distRoot] of the content report of a build, with their owner modules.
- *
- * Pass the platform entries and the bundled plugins of a build with [BuildOptions.planOnlyPackaging], and the
- * distribution directory of that build as [distRoot]. The relative paths of the result are then the paths in a staged home.
- */
-@ApiStatus.Internal
-fun collectStagedHomeJars(
-  distRoot: Path,
-  platform: List<DistributionFileEntry>,
-  bundledPlugins: List<PluginBuildResult>,
-): List<StagedHomeJar> {
-  val jarToOwners = TreeMap<String, LinkedHashSet<String>>()
-  val entries = platform.asSequence() + bundledPlugins.asSequence().flatMap { it.distribution }
-  for (entry in entries) {
-    val file = entry.path
-    if (!file.startsWith(distRoot) || !file.fileName.toString().endsWith(".jar")) {
-      continue
-    }
-
-    val owners = jarToOwners.computeIfAbsent(distRoot.relativize(file).toString().replace(File.separatorChar, '/')) { LinkedHashSet() }
-    if (entry is ModuleOutputEntry) {
-      owners.add(entry.owner.moduleName)
-    }
-  }
-  return jarToOwners.map { (relativePath, owners) -> StagedHomeJar(relativePath = relativePath, ownerModules = owners.toList()) }
-}

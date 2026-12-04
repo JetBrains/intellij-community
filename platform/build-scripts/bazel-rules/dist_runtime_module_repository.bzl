@@ -105,7 +105,7 @@ def _dist_runtime_module_repository_impl(ctx):
             destination.append(info.part)
             inputs.append(info.descriptor)
 
-    layout = ctx.actions.declare_file(ctx.label.name + ".runtime-module-repository-layout.json")
+    layout = ctx.outputs.layout
     selected_facts = ctx.actions.declare_file(ctx.label.name + ".runtime-module-facts.json")
     layout_args = ctx.actions.args()
     layout_args.add_all(parts, format_each = "--part=%s")
@@ -201,12 +201,14 @@ dist_runtime_module_repository = rule(
 
 The two files are predeclared outputs, `<name>.home/modules/module-descriptors.dat` and `.jar`, so a component places
 them by label. The output group `runtime_module_repository_layout` holds the layout and the selected module facts that
-the repository is generated from.
+the repository is generated from. The layout is a predeclared output too, `<name>.runtime-module-repository-layout.json`:
+the installer build reads it as the jars of an export with their modules and libraries.
 """,
     implementation = _dist_runtime_module_repository_impl,
     outputs = {
         "compact": "%{name}.home/modules/module-descriptors.dat",
         "jar": "%{name}.home/modules/module-descriptors.jar",
+        "layout": "%{name}.runtime-module-repository-layout.json",
     },
     attrs = {
         "platform_payload": attr.label(mandatory = True, providers = [DistPlatformPayloadInfo], doc = "The payload of the platform `lib/` jars."),

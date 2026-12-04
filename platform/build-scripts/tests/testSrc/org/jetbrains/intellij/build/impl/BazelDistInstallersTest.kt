@@ -10,9 +10,6 @@ import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.OsFamily
 import org.jetbrains.intellij.build.SearchableOptionSetDescriptor
 import org.jetbrains.intellij.build.SearchableOptionSetIndexItem
-import org.jetbrains.intellij.build.classPath.PluginBuildResult
-import org.jetbrains.intellij.build.generateInclusionReasonForContentModule
-import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -150,39 +147,14 @@ class BazelDistInstallersTest {
 
   @Test
   fun `the searchable options go into the jars of their modules in the home`(@TempDir tempDir: Path) {
-    val distAll = tempDir.resolve("dist.all")
-    val osDir = tempDir.resolve("dist.mac.aarch64")
     val optionSet = searchableOptionSet(tempDir.resolve("options"))
-    val platform = listOf(
-      moduleEntry(distAll.resolve("lib/product.jar"), APP_INFO_MODULE, reason = null),
-      moduleEntry(distAll.resolve("lib/util.jar"), "intellij.platform.util", reason = null),
-    )
-    val plugin = PluginBuildResult(
-      mainModule = PLUGIN_MODULE,
-      dir = osDir.resolve("plugins/my"),
-      os = OsFamily.MACOS,
-      arch = JvmArchitecture.aarch64,
-      distribution = listOf(
-        // the plan can give a main module entry a reason; the plugin options still go into its jar
-        moduleEntry(osDir.resolve("plugins/my/lib/my.jar"), PLUGIN_MODULE, reason = "<- plugin main module"),
-        moduleEntry(osDir.resolve("plugins/my/lib/modules/optional.jar"), CONTENT_MODULE, reason = generateInclusionReasonForContentModule(PLUGIN_MODULE)),
-      ),
-    )
-    val homeRelativePath = { file: Path ->
-      when {
-        file.startsWith(distAll) -> distAll.relativize(file).toString().replace('\\', '/')
-        file.startsWith(osDir) -> osDir.relativize(file).toString().replace('\\', '/')
-        else -> null
-      }
-    }
+    val content = readBazelDistContent(writeLayout(tempDir.resolve("layout.json"), LAYOUT))
 
     val result = computeStagedHomeSearchableOptions(
-      platform = platform,
-      bundledPlugins = listOf(plugin),
+      content = content,
       applicationInfoModule = APP_INFO_MODULE,
       pluginIdOf = { mainModule -> if (mainModule == PLUGIN_MODULE) PLUGIN_ID else error(mainModule) },
       searchableOptionSet = optionSet,
-      homeRelativePath = homeRelativePath,
     )
 
     assertThat(result.mapValues { (_, entries) -> entries.map { it.entryName } }).containsExactly(
@@ -190,17 +162,32 @@ class BazelDistInstallersTest {
       entry("plugins/my/lib/modules/optional.jar", listOf("m-$CONTENT_MODULE-searchableOptions.json")),
       entry("plugins/my/lib/my.jar", listOf("p-$PLUGIN_ID-searchableOptions.json")),
     )
+  }
 
-    assertThatThrownBy {
-      computeStagedHomeSearchableOptions(
-        platform = platform,
-        bundledPlugins = listOf(plugin),
-        applicationInfoModule = APP_INFO_MODULE,
-        pluginIdOf = { PLUGIN_ID },
-        searchableOptionSet = optionSet,
-        homeRelativePath = { file -> if (file.startsWith(distAll)) homeRelativePath(file) else null },
-      )
-    }.hasMessageContaining("is not a file of the home")
+  @Test
+  fun `the content of an export names each jar with its modules, without the frontend-only plugins`(@TempDir tempDir: Path) {
+    val content = readBazelDistContent(writeLayout(tempDir.resolve("layout.json"), LAYOUT))
+
+    assertThat(content.core.mainModule).isEqualTo(APP_INFO_MODULE)
+    assertThat(content.bundledPlugins.map { it.mainModule }).containsExactly(PLUGIN_MODULE)
+    assertThat(content.jarModules()).containsExactly(
+      entry("lib/product.jar", listOf(APP_INFO_MODULE)),
+      entry("lib/util.jar", listOf("intellij.platform.util")),
+      entry("lib/util_rt.jar", emptyList()),
+      entry("plugins/my/lib/modules/optional.jar", listOf(CONTENT_MODULE)),
+      entry("plugins/my/lib/my.jar", listOf(PLUGIN_MODULE)),
+    )
+    assertThat(content.moduleNames().toList()).containsExactly(APP_INFO_MODULE, "intellij.platform.util", PLUGIN_MODULE, CONTENT_MODULE)
+    assertThat(content.bundledPlugins.single().entries.filter { it.kind == BazelDistContentEntry.Kind.MODULE_LIBRARY }.map { it.name to it.path })
+      .containsExactly(PLUGIN_MODULE to "plugins/my/lib/my.jar")
+  }
+
+  @Test
+  fun `the content of an export starts with the core plugin`(@TempDir tempDir: Path) {
+    val layout = """{"plugins": [{"descriptorModule": "$PLUGIN_MODULE", "additionalFrontendOnlyPlugin": false, "entries": [""" +
+                 """{"kind": "module", "name": "$PLUGIN_MODULE", "path": "plugins/my/lib/my.jar", "relativeOutputFile": "my.jar"}]}]}"""
+    assertThatThrownBy { readBazelDistContent(writeLayout(tempDir.resolve("layout.json"), layout)) }
+      .hasMessageContaining("is not the core plugin")
   }
 
   @Test
@@ -277,11 +264,35 @@ class BazelDistInstallersTest {
       baseDir = baseDir,
     )
   }
+}
 
-  private fun moduleEntry(jar: Path, moduleName: String, reason: String?): ModuleOutputEntry {
-    val item = ModuleItem(moduleName = moduleName, relativeOutputFile = jar.fileName.toString(), reason = reason)
-    return ModuleOutputEntry(path = jar, owner = item, size = 0, hash = 0, relativeOutputFile = item.relativeOutputFile, reason = reason)
-  }
+/**
+ * A runtime module repository layout as Bazel writes it: the core plugin, a bundled plugin with a content module and a module
+ * library, and a frontend-only plugin without paths.
+ */
+private val LAYOUT = """
+  {"plugins": [
+    {"descriptorModule": "$APP_INFO_MODULE", "additionalFrontendOnlyPlugin": false, "entries": [
+      {"kind": "module", "name": "$APP_INFO_MODULE", "path": "lib/product.jar", "relativeOutputFile": "product.jar"},
+      {"kind": "module", "name": "intellij.platform.util", "path": "lib/util.jar", "relativeOutputFile": "util.jar"},
+      {"kind": "projectLibrary", "name": "kotlinx-coroutines-core", "path": "lib/util.jar", "relativeOutputFile": "util.jar"},
+      {"kind": "projectLibrary", "name": "trove", "path": "lib/util_rt.jar", "relativeOutputFile": "util_rt.jar"}
+    ]},
+    {"descriptorModule": "$PLUGIN_MODULE", "additionalFrontendOnlyPlugin": false, "entries": [
+      {"kind": "module", "name": "$PLUGIN_MODULE", "path": "plugins/my/lib/my.jar", "relativeOutputFile": "my.jar"},
+      {"kind": "moduleLibrary", "name": "$PLUGIN_MODULE", "path": "plugins/my/lib/my.jar", "relativeOutputFile": "my.jar"},
+      {"kind": "module", "name": "$CONTENT_MODULE", "path": "plugins/my/lib/modules/optional.jar", "relativeOutputFile": "modules/optional.jar"}
+    ]},
+    {"descriptorModule": "intellij.frontend.customization", "additionalFrontendOnlyPlugin": true, "entries": [
+      {"kind": "module", "name": "intellij.frontend.customization", "relativeOutputFile": "frontend.jar"}
+    ]}
+  ]}
+""".trimIndent()
+
+private fun writeLayout(file: Path, layout: String): Path {
+  file.parent.createDirectories()
+  file.writeText(layout)
+  return file
 }
 
 private fun writeJar(file: Path, vararg entries: Pair<String, String>): Path {

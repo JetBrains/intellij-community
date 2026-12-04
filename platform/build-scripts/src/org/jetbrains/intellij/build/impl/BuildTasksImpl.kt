@@ -435,10 +435,11 @@ private fun checkProjectLibraries(names: Collection<String>, fieldName: String, 
   }
 }
 
-internal fun buildSourcesArchive(contentReport: ContentReport, context: BuildContext) {
+/** Writes the sources archive of the open source modules of [modules], see [org.jetbrains.intellij.build.ProductProperties.includeIntoSourcesArchiveFilter]. */
+internal fun buildSourcesArchive(modules: Sequence<String>, context: BuildContext) {
   val productProperties = context.productProperties
   val archiveName = "${productProperties.getBaseArtifactName(context.applicationInfo, context.buildNumber)}-sources.zip"
-  val openSourceModules = getIncludedModules(contentReport.bundled()).filter { moduleName ->
+  val openSourceModules = modules.filter { moduleName ->
     productProperties.includeIntoSourcesArchiveFilter.test(context.outputProvider.findRequiredModule(moduleName), context)
   }.toList()
   zipSourcesOfModules(modules = openSourceModules, targetFile = context.paths.artifactDir.resolve(archiveName), includeLibraries = true, context = context)
@@ -563,7 +564,7 @@ fun buildDistributions(context: BuildContext): ProjectedContentReport? = block("
     val contentReport = spanBuilder("build platform and plugin JARs").use {
       val contentReport = buildDistribution(context)
       if (context.productProperties.buildSourcesArchive) {
-        buildSourcesArchive(contentReport, context)
+        buildSourcesArchive(modules = getIncludedModules(contentReport.bundled()), context = context)
       }
       contentReport
     }
@@ -623,31 +624,10 @@ internal fun prepareDistributionBuild(context: BuildContext) {
 /**
  * Fails when a step of the build reads a file that [BuildOptions.planOnlyPackaging] does not write.
  *
- * The problems are those of [planOnlyPackagingProblems] and of [packedFileStepProblems].
+ * An OS-specific distribution and a plugin archive copy the packed jars. The searchable options and scrambling run the
+ * packed product or read its jars. Bazel writes the plugins that it builds. Signing reads and writes the native files.
  */
 internal fun checkPlanOnlyPackagingPreconditions(context: BuildContext) {
-  val problems = planOnlyPackagingProblems(context) + packedFileStepProblems(context)
-  check(problems.isEmpty()) {
-    "The option 'planOnlyPackaging' writes no jar, but the build reads packed files: ${problems.joinToString(separator = "; ")}"
-  }
-}
-
-/**
- * The options that no plan of the distribution serves. Bazel writes the plugins that it builds, so the plan has no jars of
- * such a plugin.
- */
-internal fun planOnlyPackagingProblems(context: BuildContext): List<String> {
-  return if (context.options.buildPluginsByBazel) listOf("the option 'buildPluginsByBazel' is on") else emptyList()
-}
-
-/**
- * The steps that read the packed jars of the build scripts.
- *
- * An OS-specific distribution and a plugin archive copy the packed jars. The searchable options and scrambling run the
- * packed product or read its jars. Signing reads and writes the native files. The installer build from the Bazel
- * distribution exports runs these steps on the staged homes, so its plan skips them.
- */
-internal fun packedFileStepProblems(context: BuildContext): List<String> {
   val problems = ArrayList<String>()
   for (step in listOf(BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP, BuildOptions.ARCHIVE_PLUGINS, BuildOptions.SEARCHABLE_OPTIONS_INDEX_STEP)) {
     if (!context.isStepSkipped(step)) {
@@ -657,11 +637,16 @@ internal fun packedFileStepProblems(context: BuildContext): List<String> {
   if (!context.isStepSkipped(BuildOptions.SCRAMBLING_STEP) && context.proprietaryBuildTools.scrambleTool != null) {
     problems.add("the step '${BuildOptions.SCRAMBLING_STEP}' is not skipped, and the build has a scramble tool")
   }
+  if (context.options.buildPluginsByBazel) {
+    problems.add("the option 'buildPluginsByBazel' is on")
+  }
   val signNativeFileMode = context.proprietaryBuildTools.signTool.signNativeFileMode
   if (signNativeFileMode != SignNativeFileMode.DISABLED) {
     problems.add("the sign tool signs native files in the mode $signNativeFileMode")
   }
-  return problems
+  check(problems.isEmpty()) {
+    "The option 'planOnlyPackaging' writes no jar, but the build reads packed files: ${problems.joinToString(separator = "; ")}"
+  }
 }
 
 @Suppress("DEPRECATION")

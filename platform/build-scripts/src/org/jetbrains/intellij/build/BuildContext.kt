@@ -183,16 +183,6 @@ interface BuildContext : CompilationContext {
 
   fun createCopyForProduct(productProperties: ProductProperties, projectHomeForCustomizers: Path, prepareForBuild: Boolean = true): BuildContext
 
-  /**
-   * Creates a copy of this context that computes the content report of the distribution and writes no jar, see
-   * [BuildOptions.planOnlyPackaging].
-   *
-   * The copy has the same product, paths and artifact directory. It skips [stepsToSkip] in addition to the skipped steps of
-   * this context, and its sign tool signs nothing. This context keeps its options.
-   */
-  @Internal
-  fun createCopyForPlanOnlyPackaging(stepsToSkip: Collection<String>): BuildContext
-
   fun reportDistributionBuildNumber()
 
   fun cleanupJarCache()

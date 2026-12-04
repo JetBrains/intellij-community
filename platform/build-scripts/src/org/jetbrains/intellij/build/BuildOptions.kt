@@ -151,11 +151,11 @@ data class BuildOptions(
    * plans, see [BuildContext.hasDistributionFile]. The content report is the same as after a write, but a size and a hash
    * of a jar are zero. The runtime module repository and the small files that the layout copies are still written.
    *
-   * A packaging content test sets it, because no check of such a test reads the bytes of a packed jar. The installer build
-   * from the Bazel distribution exports sets it in a copy of its context, see [BuildContext.createCopyForPlanOnlyPackaging].
-   * The build refuses the option when it must read a packed file: an OS-specific distribution, a plugin archive, the
-   * searchable options, scrambling, a plugin that Bazel builds, or signing. A copy of the options keeps the value.
+   * A packaging content test sets it, because no check of such a test reads the bytes of a packed jar. The build refuses
+   * the option when it must read a packed file: an OS-specific distribution, a plugin archive, the searchable options,
+   * scrambling, a plugin that Bazel builds, or signing. A copy of the options keeps the value.
    */
+  @set:TestOnly
   @Internal
   var planOnlyPackaging: Boolean = false,
 
