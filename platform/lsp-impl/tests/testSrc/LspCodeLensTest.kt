@@ -2,6 +2,7 @@ package com.intellij.platform.lsp
 
 import com.intellij.codeInsight.daemon.GutterIconNavigationHandler
 import com.intellij.codeInsight.daemon.LineMarkerInfo.LineMarkerGutterIconRenderer
+import com.intellij.codeInsight.codeVision.settings.CodeVisionSettings
 import com.intellij.codeInsight.multiverse.CodeInsightContext
 import com.intellij.codeInsight.multiverse.codeInsightContext
 import com.intellij.openapi.application.EDT
@@ -291,6 +292,33 @@ class LspCodeLensTest {
       }
 
       serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `an allowlisted code lens is pulled without a highlighting pass when code vision is off`() = timeoutRunBlocking {
+      val settings = CodeVisionSettings.getInstance()
+      withContext(Dispatchers.EDT) { settings.codeVisionEnabled = false }
+      try {
+        // The shared file of the class has started the server already.
+        val serverSession = fakeLspIntegration.serverSession()
+        (codeInsight as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
+        val virtualFile = codeInsight.addFileToProject("gutter-lens-on-open.txt", "fun main() {}").virtualFile
+        val lensesRequested = serverSession.expectRequest(serverSession.CODE_LENS, {
+          it.textDocument.uri == serverSession.fileUri(virtualFile)
+        }) {
+          listOf(CodeLens(Range(Position(0, 0), Position(0, 1)), Command("Run", GUTTER_LENS_COMMAND), null))
+        }
+
+        codeInsight.configureFromExistingVirtualFile(virtualFile)
+        lensesRequested.await()
+
+        waitUntilAssertSucceeds(message = "The gutter icon of the code lens is not shown") {
+          assertEquals(listOf("Run"), codeInsight.gutterTooltips())
+        }
+      }
+      finally {
+        withContext(Dispatchers.EDT) { settings.codeVisionEnabled = true }
+      }
     }
 
     @Test

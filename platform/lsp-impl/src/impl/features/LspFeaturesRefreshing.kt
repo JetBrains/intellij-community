@@ -26,6 +26,8 @@ internal object LspFeaturesRefreshing {
     // and they don't run again until the PSI changes.
     LspInlayApplier.getInstance(client.project).scheduleRefresh(file)
     client.highlightingCacheRegistry.inheritanceMarkersCache.schedulePull(file)
+    // Code Vision may be off, and then nothing else asks for the code lenses that the gutter shows.
+    client.highlightingCacheRegistry.codeLensCache.schedulePull(file)
     refreshBreadcrumbs()
   }
 

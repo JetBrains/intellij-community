@@ -284,8 +284,6 @@ class LspClientImpl internal constructor(
           }
         }
         documentSyncManager.openForOpenedOrUnsavedFiles()
-        LspFeaturesRefreshing.refreshBreadcrumbs()
-        LspFeaturesRefreshing.refreshCodeLenses(project)
       }
       catch (e: Exception) {
         // stack trace of the LspInitializationException is always the same, so not interesting; let's log its cause
