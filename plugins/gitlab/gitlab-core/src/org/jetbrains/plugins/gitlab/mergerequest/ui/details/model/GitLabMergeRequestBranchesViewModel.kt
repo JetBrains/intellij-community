@@ -6,8 +6,8 @@ import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewBranches
 import com.intellij.collaboration.ui.codereview.details.model.CodeReviewBranchesViewModel
 import com.intellij.collaboration.util.SingleCoroutineLauncher
-import com.intellij.dvcs.DvcsUtil
 import com.intellij.openapi.project.Project
+import com.intellij.platform.vcs.VcsUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -47,7 +47,7 @@ internal class GitLabMergeRequestBranchesViewModel(
     val sourceProject = details.sourceProject
     if (sourceProject == null) {
       val diffRefs = details.diffRefs
-      if (diffRefs != null) return DvcsUtil.getShortHash(diffRefs.headSha)
+      if (diffRefs != null) return VcsUtil.getShortHash(diffRefs.headSha)
       else return details.sourceBranch
     }
     if (details.targetProject == sourceProject) return details.sourceBranch
