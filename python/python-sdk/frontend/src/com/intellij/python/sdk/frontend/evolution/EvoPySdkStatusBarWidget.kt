@@ -4,6 +4,8 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.icons.icon
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.EDT
+import com.intellij.util.concurrency.annotations.RequiresReadLock
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.roots.ModuleRootManager
@@ -117,7 +119,8 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   private data class Found(val shown: Shown, val revision: Int, val opens: Int)
 
-  private data class Request(val project: Project, val file: VirtualFile?)
+  /** What the status bar asks the widget to show. [project] is `null` when no live project is current. */
+  private data class Request(val project: Project?, val file: VirtualFile?)
 
   private val request = MutableStateFlow<Request?>(null)
 
@@ -132,7 +135,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   init {
     scope.launch {
-      request.filterNotNull().distinctUntilChangedBy { it.project }.flatMapLatest { shownFlow(it.project) }.collect {
+      request.filterNotNull().distinctUntilChangedBy { it.project }.flatMapLatest { it.project?.let(::shownFlow) ?: flowOf(null) }.collect {
         val previous = shown.value
         shown.value = it
         if (it == null || it.configuring || it.address() != previous?.address()) session?.cancel()
@@ -157,7 +160,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     var fetched: Fetched? = null
     val structures = flow { emitAll(requestEvoPyProjects(projectId)) }.map { Structure(it) }
     return combine(structures, lockFlow(project), files, opens) { structure, lock, file, opens ->
-      forFile(project, structure, file)?.let { Found(Shown(project, structure, it, null, null, lock.configuring), lock.revision, opens) }
+      readAction { if (project.isDisposed) null else forFile(project, structure, file) }?.let { Found(Shown(project, structure, it, null, null, lock.configuring), lock.revision, opens) }
     }.distinctUntilChanged().transformLatest { found ->
       found ?: return@transformLatest emit(null)
       val next = found.shown
@@ -217,8 +220,10 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
   private fun targetProject(): Project? = (getEditor()?.project ?: project.workspace.projects.singleOrNull())?.takeUnless { it.isDisposed }
 
   override fun getWidgetState(file: VirtualFile?): WidgetState {
-    val targetProject = targetProject() ?: return WidgetState.HIDDEN
+    val targetProject = targetProject()
+    // Also without a project: a closed member project must not keep its flow.
     request.value = Request(targetProject, file)
+    targetProject ?: return WidgetState.HIDDEN
     val shown = shown.value?.takeIf { it.project === targetProject } ?: return WidgetState.HIDDEN
     val target = forFile(shown.project, shown.structure, file) ?: return WidgetState.HIDDEN
     val configuring = shown.configuring
@@ -384,19 +389,19 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
    * This copy exists because the frontend holds [EvoPyProjectDto] and not `EvoPyProject`. Change the two together: a
    * surface that answers on its own rule names an interpreter another surface does not (PY-90174).
    *
-   * Which module a file belongs to is asked of the module model first, so where there is one it stays the authority
-   * and a file it owns by nobody still takes the fallback. A JetBrains Client and JetBrains Light have no module model,
+   * Where there is a module model, it is the authority: a file in no module, also a file in an excluded root, takes
+   * the fallback, as in `Snapshot.forFile`. A JetBrains Client and JetBrains Light have no module model,
    * their silence is no answer, and the question goes to the content roots the backend sent — [pyProjectForPath], which
    * states that rule and is where a unit test reaches it (PY-94235).
    */
+  @RequiresReadLock
   private fun forFile(project: Project, structure: Structure, file: VirtualFile?): EvoPyProjectDto? {
     file ?: return structure.main
-    findModule(project, file)?.let { return structure.of(it) }
-    return structure.ofPath(file.path) ?: structure.main
+    val modules = ModuleManager.getInstance(project).modules
+    if (modules.isEmpty()) return structure.ofPath(file.path) ?: structure.main
+    val module = modules.firstOrNull { it.moduleContentScope.contains(file) } ?: return structure.main
+    return structure.of(module)
   }
-
-  private fun findModule(project: Project, file: VirtualFile): Module? =
-    ModuleManager.getInstance(project).modules.firstOrNull { it.moduleContentScope.contains(file) }
 
   override fun createInstance(project: Project): StatusBarWidget = EvoPySdkStatusBarWidget(project, scope)
 }
