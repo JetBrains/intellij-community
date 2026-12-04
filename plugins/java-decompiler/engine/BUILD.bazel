@@ -75,7 +75,7 @@ jvm_library(
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//libraries/junit6-launcher",
-        "@lib//:eclipse",
+        "//java/libraries/eclipse",
         "//libraries/groovy",
         "//plugins/java-decompiler/engine",
     ],

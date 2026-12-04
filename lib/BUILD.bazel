@@ -63,16 +63,9 @@ java_plugin(
 
 ### auto-generated section `local-libs` start
 java_import(
-    name = "eclipse",
+    name = "java-libraries-eclipse-ecj",
     jars = ["ecj-4.25.jar"],
     visibility = ["//visibility:public"],
-)
-
-java_library(
-    name = "eclipse-provided",
-    neverlink = True,
-    visibility = ["//visibility:public"],
-    exports = [":eclipse"],
 )
 
 java_import(

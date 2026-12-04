@@ -161,6 +161,7 @@ dist_plugin_descriptor(
         "@community//java/jsp-spi:resources/intellij.jsp.spi.xml",
         "@community//java/langInjection/jps:resources/intellij.java.langInjection.jps.xml",
         "@community//java/langInjection:resources/intellij.java.langInjection.xml",
+        "@community//java/libraries/eclipse:resources/intellij.java.libraries.eclipse.xml",
         "@community//java/manifest:resources/intellij.java.manifest.xml",
         "@community//java/mcp:resources/intellij.java.mcp.xml",
         "@community//java/openapi:resources/intellij.java.xml",
@@ -264,6 +265,7 @@ dev_plugin(
         "//java/jsp-spi:jsp-spi_content_module_jar",
         "//java/langInjection/jps:jps_content_module_jar",
         "//java/langInjection:langInjection_content_module_jar",
+        "//java/libraries/eclipse:eclipse_content_module_jar",
         "//java/manifest:manifest_content_module_jar",
         "//java/mcp:mcp_content_module_jar",
         "//java/openapi:java_content_module_jar",
@@ -325,12 +327,8 @@ dev_plugin(
         "lib/sa-jdwp.jar": [
             "@lib//:java-debugger-impl-sa-jdwp",
         ],
-        "lib/ecj/eclipse.jar": [
-            "@lib//:eclipse",
-        ],
     },
     libraries = [
-        "@lib//:eclipse",
         "@lib//:java-debugger-impl-sa-jdwp",
         "@lib//:java-debugger-libraries-jb-jdi-jb-jdi",
         "@lib//:java-debugger-memory-agent-debugger-memory-agent",

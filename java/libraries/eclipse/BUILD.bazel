@@ -1,0 +1,36 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.java.libraries.eclipse` start
+content_module_jar(
+    libraries = ["@lib//:java-libraries-eclipse-ecj"],
+    module = ":eclipse",
+)
+### auto-generated section `dev intellij.java.libraries.eclipse` end
+
+### auto-generated section `build intellij.java.libraries.eclipse` start
+jvm_library(
+    name = "eclipse",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.java.libraries.eclipse",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = ["@lib//:java-libraries-eclipse-ecj"],
+    runtime_deps = ["@lib//:java-libraries-eclipse-ecj"],
+)
+### auto-generated section `build intellij.java.libraries.eclipse` end
+
+### auto-generated section `iml intellij.java.libraries.eclipse` start
+jps_module(
+    name = "intellij.java.libraries.eclipse",
+    descriptors = ["resources/intellij.java.libraries.eclipse.xml"],
+    target = "eclipse",
+)
+### auto-generated section `iml intellij.java.libraries.eclipse` end

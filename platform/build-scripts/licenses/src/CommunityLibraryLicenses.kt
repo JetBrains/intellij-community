@@ -381,7 +381,7 @@ val COMMUNITY_LICENSES_LIST: List<LibraryLicense> = listOf(
       "Akos Kitta", "Yaohai Zheng"
     ),
 
-  LibraryLicense("Eclipse JDT Core", version = "4.2.1", attachedTo = "intellij.platform.jps.build", url = "https://www.eclipse.org/jdt/core/index.php")
+  LibraryLicense("Eclipse JDT Core", libraryName = "ecj", version = "4.25", url = "https://www.eclipse.org/jdt/core/index.php")
     .eplV2("https://github.com/eclipse-jdt/eclipse.jdt.core/blob/master/LICENSE"),
 
   LibraryLicense("Eclipse Layout Kernel", url = "https://www.eclipse.org/elk/", libraryName = "eclipse-layout-kernel")

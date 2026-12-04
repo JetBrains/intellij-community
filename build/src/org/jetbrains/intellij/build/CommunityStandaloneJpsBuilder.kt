@@ -109,12 +109,13 @@ fun buildCommunityStandaloneJpsBuilder(
 
   for (it in listOf(
     "Log4J",
-    "Eclipse",
     "slf4j-api",
     "kotlin-stdlib",
   )) {
     layout.withProjectLibrary(it, LibraryPackMode.STANDALONE_MERGED)
   }
+
+  layout.withModuleLibrary("ecj", "intellij.java.libraries.eclipse", "eclipse.jar")
 
   layout.withModule("intellij.ant.jps", "intellij.ant.jps.jar")
 

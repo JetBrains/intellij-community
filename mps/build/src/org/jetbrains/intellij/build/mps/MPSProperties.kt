@@ -130,7 +130,7 @@ class MPSProperties : JetBrainsProductProperties() {
 
             layout.excludeFromModule("intellij.platform.testFramework", "mockito-extensions/**")
 
-            layout.withProjectLibrary("Eclipse", "lib.jar", "withProjectLibrary")
+            layout.withModuleLibrary("ecj", "intellij.java.libraries.eclipse", "lib.jar")
             // the JPS build process reads the library from lib/; the wrapper module itself ships with the aether dependency resolver plugin
             layout.withModuleLibrary("maven-resolver-provider", "intellij.libraries.maven.resolver.provider", "")
         }

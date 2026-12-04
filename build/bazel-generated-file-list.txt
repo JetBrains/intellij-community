@@ -381,6 +381,7 @@ java/jsp-openapi intellij.jsp
 java/jsp-spi intellij.jsp.spi
 java/langInjection intellij.java.langInjection
 java/langInjection/jps intellij.java.langInjection.jps
+java/libraries/eclipse intellij.java.libraries.eclipse
 java/manifest intellij.java.manifest intellij.java.manifest.tests
 java/mcp intellij.java.mcp intellij.java.mcp.tests
 java/openapi intellij.java

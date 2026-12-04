@@ -71,6 +71,7 @@
     <module name="intellij.platform.jps.build.javac.rt" loading="embedded"/>
     <module name="intellij.java.rt" loading="embedded"/>
     <module name="intellij.platform.jps.build.launcher" loading="embedded"/>
+    <module name="intellij.java.libraries.eclipse" loading="on-demand"/>
     <module name="intellij.java.guiForms.compiler" loading="embedded"/>
     <module name="intellij.java.compiler.antTasks" loading="embedded"/>
     <module name="intellij.java.compiler.instrumentationUtil" loading="embedded"/>

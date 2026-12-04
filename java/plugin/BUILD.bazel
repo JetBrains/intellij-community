@@ -54,6 +54,7 @@ dist_plugin(
         "intellij.platform.jps.build.javac.rt": "@community//build:build-javac-rt",
         "intellij.java.rt": "//java/java-runtime:rt",
         "intellij.platform.jps.build.launcher": "//jps/jps-launcher:build-launcher",
+        "intellij.java.libraries.eclipse": "//java/libraries/eclipse",
         "intellij.java.guiForms.compiler": "//java/compiler/forms-compiler:java-guiForms-compiler",
         "intellij.java.compiler.antTasks": "//java/compiler/javac2:java-compiler-antTasks",
         "intellij.java.compiler.instrumentationUtil": "//java/compiler/instrumentation-util",

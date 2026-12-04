@@ -19,8 +19,6 @@ object JavaPluginLayout {
 
   private fun javaPlugin(addition: ((PluginLayout.PluginLayoutSpec) -> Unit)? = null): PluginLayout {
     return PluginLayout.plugin(mainModuleName = MAIN_MODULE_NAME, auto = true) { spec ->
-      spec.withProjectLibrary("Eclipse", "ecj")
-
       spec.withModuleLibrary("debugger-memory-agent", "intellij.java.debugger.memory.agent", "")
       // explicitly pack and sa-jdwp as a separate JARs
       spec.withModuleLibrary("sa-jdwp", "intellij.java.debugger.impl", "sa-jdwp.jar")

@@ -158,7 +158,7 @@ jvm_library(
         "//platform/testFramework/impl",
         "//platform/bazel-runfiles",
         "//java/compiler/instrumentation-util",
-        "@lib//:eclipse",
+        "//java/libraries/eclipse",
         "@lib//:kotlin-stdlib",
         "//libraries/asm",
         "//jps/model-impl",

@@ -79,7 +79,7 @@ public final class EclipseCompilerTool extends JavaCompilingTool {
   }
 
   public static @Nullable File findEcjJarFile() {
-    File result = new File(PathManager.getHomePath(), "plugins/java/lib/ecj/eclipse.jar");
+    File result = new File(PathManager.getHomePath(), "plugins/java/lib/modules/intellij.java.libraries.eclipse.jar");
     if (result.exists()) {
       return result;
     }

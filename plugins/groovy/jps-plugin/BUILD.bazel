@@ -1,6 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 jps_test(
@@ -16,6 +16,11 @@ content_module_jar(module = ":jps")
 ### auto-generated section `dev intellij.groovy.jps` end
 
 ### auto-generated section `build intellij.groovy.jps` start
+jvm_provided_library(
+    name = "java_libraries_eclipse_provided",
+    lib = "//java/libraries/eclipse",
+)
+
 jvm_library(
     name = "jps",
     srcs = glob(
@@ -43,7 +48,6 @@ jvm_library(
         "//jps/model-serialization",
         "//jps/model-impl",
         "//java/compiler/instrumentation-util",
-        "@lib//:eclipse-provided",
         "//platform/util-class-loader:util-classLoader",
         "//libraries/asm",
         "//platform/util/jdom",
@@ -52,6 +56,7 @@ jvm_library(
         "//platform/util/base",
         "@lib//:kotlin-stdlib",
         "//libraries/jetbrains/annotations",
+        ":java_libraries_eclipse_provided",
     ],
 )
 ### auto-generated section `build intellij.groovy.jps` end
