@@ -384,6 +384,8 @@ private fun renderCrossHalfPackage(
  * jar of a reused module, which is a label of the product package of the ultimate half for a relocated call, see
  * [DistBuildSections.relocatedContentModuleJarCalls].
  *
+ * `content_module_jars` lists the reused jars sorted by [DistBazelIndex.recordedLabel], so both halves give one order.
+ *
  * `modules` names the production target of each module token. `test_module_jars` names the test jar of each module of
  * [DistSimplePackaging.testModules] instead.
  */
@@ -405,7 +407,7 @@ internal fun renderCrossHalfDevPluginTarget(
   appendStarlarkStringList(name = "classpath_jars", values = packaging.classpathJars.map(index::planLabel))
   appendStarlarkStringList(
     name = "content_module_jars",
-    values = packaging.reusedModules.map { contentModuleJarLabel(it) ?: error("Module '$it' has no content_module_jar label") }.sorted(),
+    values = packaging.reusedModules.map { contentModuleJarLabel(it) ?: error("Module '$it' has no content_module_jar label") }.sortedBy(index::recordedLabel),
   )
   appendStarlarkString(name = "descriptor", value = index.planLabel(descriptorLabel))
   if (!embedContentModules) {

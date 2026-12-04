@@ -216,6 +216,8 @@ dist_plugin_descriptor(
 dev_plugin(
     name = "intellij.java.plugin_dev_plugin",
     content_module_jars = [
+        "@community//build:build-javac-rt_content_module_jar",
+        "@community//build:dependency-graph_content_module_jar",
         "//java/codeserver/core:core_content_module_jar",
         "//java/codeserver/highlighting:highlighting_content_module_jar",
         "//java/compiler/external-javac:external-javac_content_module_jar",
@@ -286,8 +288,6 @@ dev_plugin(
         "//uast/uast-common:uast_content_module_jar",
         "//uast/uast-java-ide:java-uast-ide_content_module_jar",
         "//uast/uast-java:java-uast_content_module_jar",
-        "@community//build:build-javac-rt_content_module_jar",
-        "@community//build:dependency-graph_content_module_jar",
     ],
     descriptor = "//build/dist-descriptors/intellij.java.plugin:intellij.java.plugin_dev_descriptor",
     jars = {

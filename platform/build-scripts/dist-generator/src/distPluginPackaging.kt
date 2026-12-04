@@ -285,9 +285,10 @@ internal fun classifySimplePluginPackaging(
   }
   val crossHalf = crossHalfCauses.isNotEmpty()
   val pluginDirectory = entry.layout("").directoryName
-  // The product package lists the reused jars by label, sorted. The own section lists them in content order.
+  // The product package lists the reused jars sorted by the recorded label, so both halves give one order. The own
+  // section lists them in content order.
   val declaredReuse = if (crossHalf) {
-    reused.sortedBy { contentModuleJarLabel(it) ?: error("Module '$it' has no content_module_jar label") }
+    reused.sortedBy { index.recordedLabel(contentModuleJarLabel(it) ?: error("Module '$it' has no content_module_jar label")) }
   }
   else {
     contentModuleNames.filter { it in reusedSet }
