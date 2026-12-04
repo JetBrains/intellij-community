@@ -10,6 +10,7 @@ import com.intellij.history.integration.IntegrationFixture.Companion.move
 import com.intellij.history.integration.integrationFixture
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.service
+import com.intellij.openapi.util.Clock
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.lvcs.impl.settings.ActivityViewApplicationSettings
 import com.intellij.testFramework.junit5.TestApplication
@@ -191,6 +192,8 @@ class LocalHistoryActivityProviderTest {
 
   @Test
   fun `test multiple files history`() {
+    // Local History records the time in milliseconds, so the change sets of the two files often get the same timestamp
+    Clock.setTime(1000)
     val file = fixture.createFile("file.txt")
     val otherFile = fixture.createFile("other.txt")
     val excludedFile = fixture.createFile("excluded.txt")

@@ -66,7 +66,9 @@ class LocalHistoryActivityProvider(val project: Project, private val gateway: Id
       doLoadPathActivityList(projectId, scope, path,  affectedPaths, activityItems, filter)
     }
 
-    return ActivityData(activityItems.toSet().sortedByDescending { it.timestamp }).also { it.putUserData(AFFECTED_PATHS, affectedPaths) }
+    val sortedItems = activityItems.toSet().sortedWith(compareByDescending<ActivityItem> { it.timestamp }
+                                                          .thenByDescending { (it as? ChangeSetActivityItem)?.id })
+    return ActivityData(sortedItems).also { it.putUserData(AFFECTED_PATHS, affectedPaths) }
   }
 
   private fun doLoadPathActivityList(
