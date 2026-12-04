@@ -58,6 +58,16 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
         runTest("../testData/evaluationExpression/capturedInLocalClass.kt");
     }
 
+    @TestMetadata("capturedInSuspendLambda.kt")
+    public void testCapturedInSuspendLambda() throws Exception {
+        runTest("../testData/evaluationExpression/capturedInSuspendLambda.kt");
+    }
+
+    @TestMetadata("capturedInSuspendLambdaAfterSuspension.kt")
+    public void testCapturedInSuspendLambdaAfterSuspension() throws Exception {
+        runTest("../testData/evaluationExpression/capturedInSuspendLambdaAfterSuspension.kt");
+    }
+
     @TestMetadata("capturedJavaKeywordNameInLambda.kt")
     public void testCapturedJavaKeywordNameInLambda() throws Exception {
         runTest("../testData/evaluationExpression/capturedJavaKeywordNameInLambda.kt");
@@ -71,6 +81,11 @@ public class K2IdeK2CodeKotlinEvaluationExpressionTestGenerated extends Abstract
     @TestMetadata("capturedShadowedByLocalInLambda.kt")
     public void testCapturedShadowedByLocalInLambda() throws Exception {
         runTest("../testData/evaluationExpression/capturedShadowedByLocalInLambda.kt");
+    }
+
+    @TestMetadata("capturedShadowedByLocalInSuspendLambda.kt")
+    public void testCapturedShadowedByLocalInSuspendLambda() throws Exception {
+        runTest("../testData/evaluationExpression/capturedShadowedByLocalInSuspendLambda.kt");
     }
 
     @TestMetadata("castToClassNamedAsJdkClass.kt")

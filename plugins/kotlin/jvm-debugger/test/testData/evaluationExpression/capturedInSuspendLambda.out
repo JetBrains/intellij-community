@@ -1,0 +1,10 @@
+LineBreakpoint created at capturedInSuspendLambda.kt:12
+Run Java
+Connected to the target VM
+capturedInSuspendLambda.kt:12
+Compile bytecode for sl
+Compile bytecode for a
+Compile bytecode for (a as IntArray)[0]
+Disconnected from the target VM
+
+Process finished with exit code 0
