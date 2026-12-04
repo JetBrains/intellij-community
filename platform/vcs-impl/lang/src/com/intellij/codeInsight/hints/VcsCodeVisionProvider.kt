@@ -14,6 +14,7 @@ import com.intellij.codeInsight.codeVision.ui.model.ClickableTextCodeVisionEntry
 import com.intellij.codeInsight.multiverse.EditorContextManager
 import com.intellij.icons.AllIcons
 import com.intellij.lang.Language
+import com.intellij.lang.LanguageExtensionPoint
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
@@ -23,6 +24,8 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.ex.util.EditorUtil
+import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName
+import com.intellij.openapi.extensions.TechnologyFilter
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
@@ -87,12 +90,12 @@ class VcsCodeVisionProvider : CodeVisionProvider<Unit> {
       val file = EditorContextManager.getPsiFileForEditor(editor, project) ?: return@computeCodeVisionUnderReadAction READY_EMPTY
 
       val fileLanguage = file.language
-      val fileContext = VcsCodeVisionLanguageContext.providersExtensionPoint.forLanguage(fileLanguage)
+      val fileContext = languageContext(fileLanguage, project)
       val additionalContexts: List<VcsCodeVisionLanguageContext> =
         if (fileContext == null)
-          VcsCodeVisionLanguageContext.providersExtensionPoint.point?.extensionList?.map { it.instance }?.filter {
+          TECHNOLOGY_AWARE_CONTEXT_EP.extensionList(project).map { it.instance }.filter {
             it.isCustomFileAccepted(file)
-          } ?: emptyList()
+          }
         else emptyList()
       // If an annotation is not loaded and the context can't be resolved, we can immediately return an empty state.
       if (fileContext == null && additionalContexts.isEmpty()) return@computeCodeVisionUnderReadAction READY_EMPTY
@@ -120,7 +123,7 @@ class VcsCodeVisionProvider : CodeVisionProvider<Unit> {
         }
         else {
           language = element.language
-          elementContext = VcsCodeVisionLanguageContext.providersExtensionPoint.forLanguage(language)
+          elementContext = languageContext(language, project)
           if (!additionalContexts.contains(elementContext)) {
             continue
           }
@@ -173,7 +176,7 @@ class VcsCodeVisionProvider : CodeVisionProvider<Unit> {
     if (psiFile == null) return null
     val language = psiFile.language
     val project = editor.project ?: return null
-    val visionLanguageContext = VcsCodeVisionLanguageContext.providersExtensionPoint.forLanguage(language) ?: return null
+    val visionLanguageContext = languageContext(language, project) ?: return null
     val virtualFile = psiFile.virtualFile
     if (virtualFile == null) return null
     val vcs = ProjectLevelVcsManager.getInstance(project).getVcsFor(virtualFile) ?: return null
@@ -202,6 +205,14 @@ class VcsCodeVisionProvider : CodeVisionProvider<Unit> {
     get() = Companion.id
 }
 
+private val TECHNOLOGY_AWARE_CONTEXT_EP =
+  TechnologyAwareExtensionPointName<LanguageExtensionPoint<VcsCodeVisionLanguageContext>>(VcsCodeVisionLanguageContext.EXTENSION)
+
+/** The context of [language] among the contexts that apply to [project], see [TechnologyFilter]. */
+private fun languageContext(language: Language, project: Project): VcsCodeVisionLanguageContext? {
+  return VcsCodeVisionLanguageContext.providersExtensionPoint.allForLanguage(language, project).firstOrNull()
+}
+
 // implemented not as inplace lambda to avoid capturing project/editor
 private class CodeAuthorClickHandler(element: PsiElement, private val language: Language) : (MouseEvent?, Editor) -> Unit {
   private val elementPointer = SmartPointerManager.createPointer(element)
@@ -211,7 +222,7 @@ private class CodeAuthorClickHandler(element: PsiElement, private val language: 
     val component = event.component as? JComponent ?: return
     invokeAnnotateAction(event, component)
     val element = elementPointer.element ?: return
-    val visionLanguageContext = VcsCodeVisionLanguageContext.providersExtensionPoint.forLanguage(language)
+    val visionLanguageContext = languageContext(language, element.project) ?: return
     visionLanguageContext.handleClick(event, editor, element)
   }
 }

@@ -3,6 +3,7 @@ package com.intellij.codeInsight.hints
 
 import com.intellij.lang.LanguageExtension
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.extensions.TechnologyAware
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -16,6 +17,7 @@ import java.awt.event.MouseEvent
  * Adds support for author code lenses to editor.
  */
 @ApiStatus.Experimental
+@TechnologyAware
 interface VcsCodeVisionLanguageContext {
   companion object {
     const val EXTENSION: String = "com.intellij.vcs.codeVisionLanguageContext"
