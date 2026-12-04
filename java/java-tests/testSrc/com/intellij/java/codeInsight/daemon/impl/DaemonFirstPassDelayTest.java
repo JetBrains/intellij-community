@@ -8,8 +8,12 @@ import com.intellij.codeHighlighting.TextEditorHighlightingPassRegistrar;
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.codeInsight.daemon.ProductionDaemonAnalyzerFixture;
 import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerImpl;
+import com.intellij.codeInsight.daemon.impl.ProgressableTextEditorHighlightingPass;
 import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl;
+import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.lang.annotation.AnnotationHolder;
 import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.EditorFactory;
@@ -17,10 +21,16 @@ import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.TextEditor;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.progress.util.ProgressIndicatorUtils;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiDocumentManager;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiFileFactory;
+import com.intellij.psi.PsiJavaFile;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.junit5.TestApplication;
@@ -33,9 +43,11 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -267,6 +279,135 @@ public class DaemonFirstPassDelayTest {
   }
 
   @Test
+  public void testSecondEditorSharesAnUnfinishedDocumentPass() {
+    ProductionDaemonAnalyzerFixture fixture = daemonFixture.get();
+    fixture.runTest(() -> {
+      List<FileEditor> finished = new CopyOnWriteArrayList<>();
+      fixture.getProject().getMessageBus().connect(fixture.getTestRootDisposable()).subscribe(
+        DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC, new DaemonCodeAnalyzer.DaemonListener() {
+          @Override
+          public void daemonFinished(@NotNull Collection<? extends FileEditor> fileEditors) {
+            finished.addAll(fileEditors);
+          }
+        });
+      BlockingDocumentAnnotator.annotations.set(0);
+      BlockingDocumentAnnotator.released.set(false);
+      DaemonAnnotatorsRespondToChangesTest.useAnnotatorsIn(
+        JavaFileType.INSTANCE.getLanguage(),
+        new DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator[]{new BlockingDocumentAnnotator()}, () -> {
+          AtomicReference<Editor> secondEditor = new AtomicReference<>();
+          try {
+            ApplicationManager.getApplication().invokeAndWait(() -> {
+              fixture.configureByText(JavaFileType.INSTANCE, "class X {}");
+              EditorFactory editorFactory = EditorFactory.getInstance();
+              Editor editor = editorFactory.createEditor(fixture.getEditor().getDocument(), fixture.getProject());
+              Disposer.register(fixture.getTestRootDisposable(), () -> editorFactory.releaseEditor(editor));
+              secondEditor.set(editor);
+            });
+            waitUntil(() -> BlockingDocumentAnnotator.annotations.get() > 0, "The first editor must start the document pass");
+            fixture.setActiveEditors(fixture.getEditor(), secondEditor.get());
+            waitUntil(() -> isForEditor(finished, secondEditor.get()), "The second editor must finish while the first pass runs");
+            assertEquals(1, BlockingDocumentAnnotator.annotations.get(), "The second editor must reuse the document pass");
+          }
+          finally {
+            BlockingDocumentAnnotator.released.set(true);
+          }
+          waitUntil(() -> isForEditor(finished, fixture.getEditor()), "The first editor must finish after the pass is released");
+        });
+    });
+  }
+
+  public static final class BlockingDocumentAnnotator extends DaemonAnnotatorsRespondToChangesTest.MyRecordingAnnotator {
+    private static final AtomicInteger annotations = new AtomicInteger();
+    private static final AtomicBoolean released = new AtomicBoolean();
+
+    @Override
+    public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
+      if (element instanceof PsiJavaFile file && "tempFile.java".equals(file.getName())) {
+        iDidIt();
+        if (annotations.incrementAndGet() == 1) {
+          while (!released.get()) {
+            ProgressManager.checkCanceled();
+            TimeoutUtil.sleep(10);
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  public void testLaterUpdateKeepsTheSharedDocumentPassAfterItsOwnerFinishes() {
+    ProductionDaemonAnalyzerFixture fixture = daemonFixture.get();
+    fixture.runTest(() -> {
+      Project project = fixture.getProject();
+      AtomicInteger collected = new AtomicInteger();
+      AtomicReference<Editor> secondEditor = new AtomicReference<>();
+      AtomicReference<Editor> thirdEditor = new AtomicReference<>();
+      CompletableFuture<Void> releaseOwner = new CompletableFuture<>();
+      CompletableFuture<Void> ownerFinished = new CompletableFuture<>();
+      List<FileEditor> finished = new CopyOnWriteArrayList<>();
+      project.getMessageBus().connect(fixture.getTestRootDisposable()).subscribe(
+        DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC, new DaemonCodeAnalyzer.DaemonListener() {
+          @Override
+          public void daemonFinished(@NotNull Collection<? extends FileEditor> fileEditors) {
+            if (isForEditor(fileEditors, fixture.getEditor())) {
+              ownerFinished.complete(null);
+            }
+            finished.addAll(fileEditors);
+          }
+        });
+      TextEditorHighlightingPassFactory factory = (file, editor) -> {
+        Editor owner = fixture.getEditor();
+        if (owner == null || editor.getDocument() != owner.getDocument()) {
+          return null;
+        }
+        if (editor == thirdEditor.get()) {
+          ProgressIndicatorUtils.awaitWithCheckCanceled(ownerFinished);
+        }
+        Document document = editor.getDocument();
+        return new ProgressableTextEditorHighlightingPass(
+          project, document, "Test pass", file, editor, new TextRange(0, document.getTextLength()), false, null) {
+          @Override
+          protected void collectInformationWithProgress(@NotNull ProgressIndicator progress) {
+            collected.incrementAndGet();
+            if (editor == owner) {
+              ProgressIndicatorUtils.awaitWithCheckCanceled(releaseOwner);
+            }
+          }
+
+          @Override
+          protected void applyInformationWithProgress() {
+          }
+        };
+      };
+      TextEditorHighlightingPassRegistrar.getInstance(project).registerTextEditorHighlightingPass(factory, null, null, false, -1);
+      try {
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+          fixture.configureByText(PlainTextFileType.INSTANCE, "text");
+          EditorFactory editorFactory = EditorFactory.getInstance();
+          Document document = fixture.getEditor().getDocument();
+          Editor second = editorFactory.createEditor(document, project);
+          Disposer.register(fixture.getTestRootDisposable(), () -> editorFactory.releaseEditor(second));
+          Editor third = editorFactory.createEditor(document, project);
+          Disposer.register(fixture.getTestRootDisposable(), () -> editorFactory.releaseEditor(third));
+          secondEditor.set(second);
+          thirdEditor.set(third);
+        });
+        waitUntil(() -> collected.get() > 0, "The first editor must start the document pass");
+        fixture.setActiveEditors(fixture.getEditor(), secondEditor.get(), thirdEditor.get());
+        waitUntil(() -> isForEditor(finished, secondEditor.get()), "The second editor must finish while the first pass runs");
+        releaseOwner.complete(null);
+        waitUntil(() -> isForEditor(finished, thirdEditor.get()), "The third editor must finish after the owner");
+        assertEquals(1, collected.get(), "All three editors must use the same document pass");
+      }
+      finally {
+        releaseOwner.complete(null);
+        ownerFinished.complete(null);
+      }
+    });
+  }
+
+  @Test
   public void testFocusMoveToAnotherEditorCancelsTheUnfinishedPass() {
     ProductionDaemonAnalyzerFixture fixture = daemonFixture.get();
     fixture.runTest(() -> TestDaemonCodeAnalyzerImpl.runWithReparseDelay(REPARSE_DELAY_MS, () -> {
@@ -310,7 +451,7 @@ public class DaemonFirstPassDelayTest {
     });
   }
 
-  private static boolean isForEditor(@NotNull List<FileEditor> fileEditors, @NotNull Editor editor) {
+  private static boolean isForEditor(@NotNull Collection<? extends FileEditor> fileEditors, @NotNull Editor editor) {
     return ContainerUtil.exists(fileEditors, fileEditor -> fileEditor instanceof TextEditor textEditor && textEditor.getEditor() == editor);
   }
 

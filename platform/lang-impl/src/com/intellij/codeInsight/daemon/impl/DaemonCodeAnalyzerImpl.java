@@ -122,7 +122,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -149,6 +148,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
   private PsiDocumentManager psiDocumentManager;
   private FileEditorManager fileEditorManager;
   private final Map<FileEditor, DaemonProgressIndicator> myUpdateProgress = new HashMap<>(); // guarded by `this` lock
+  private final Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> myActiveDocumentPasses = new HashMap<>();
 
   private final UpdateRunnable myUpdateRunnable = new UpdateRunnable(this);
   private volatile @NotNull Future<?> myUpdateRunnableFuture = CompletableFuture.completedFuture(null);
@@ -953,6 +953,9 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
 
   private synchronized void removeIndicatorFromMap(@NotNull FileEditor fileEditor, @NotNull DaemonProgressIndicator indicator) {
     myUpdateProgress.remove(fileEditor, indicator);
+    synchronized (myActiveDocumentPasses) {
+      myActiveDocumentPasses.values().removeIf(pass -> pass.isOwnedBy(indicator));
+    }
   }
 
   /**
@@ -1294,7 +1297,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     // have to store created indicators because myUpdateProgress removes the canceled indicator immediately
     List<ProgressIndicator> createdIndicators = new ArrayList<>();
     List<String> result = new SmartList<>();
-    Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> mainDocumentPasses = new ConcurrentHashMap<>();
+    Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> updateDocumentPasses = new HashMap<>();
     //noinspection IncorrectCancellationExceptionHandling
     try {
       if (LOG.isDebugEnabled()) {
@@ -1336,8 +1339,8 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
             }
             else {
               attemptedSessionCreation = true;
-              progressIndicator = queuePassesCreation(fileEditor, virtualFile, ArrayUtil.EMPTY_INT_ARRAY, mainDocumentPasses,
-                                                        backgroundHighlighter, updateCancelEventCount);
+              progressIndicator = queuePassesCreation(fileEditor, virtualFile, ArrayUtil.EMPTY_INT_ARRAY, updateDocumentPasses,
+                                                       backgroundHighlighter, updateCancelEventCount);
             }
           }
           submitted |= progressIndicator != null;
@@ -1402,8 +1405,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
                                                   @NotNull VirtualFile virtualFile,
                                                   int @NotNull [] passesToIgnore,
                                                   @Nullable BackgroundEditorHighlighter backgroundHighlighter) {
-    return queuePassesCreation(fileEditor, virtualFile, passesToIgnore, new ConcurrentHashMap<>(),
-                               backgroundHighlighter, daemonCancelEventCount.get());
+    return queuePassesCreation(fileEditor, virtualFile, passesToIgnore, new HashMap<>(), backgroundHighlighter, daemonCancelEventCount.get());
   }
 
   /**
@@ -1418,7 +1420,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     @NotNull FileEditor fileEditor,
     @NotNull VirtualFile virtualFile,
     int @NotNull [] passesToIgnore,
-    @NotNull Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> mainDocumentPasses,
+    @NotNull Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> updateDocumentPasses,
     @Nullable BackgroundEditorHighlighter backgroundHighlighter,
     int updateCancelEventCount
   ) {
@@ -1486,7 +1488,8 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
       // pre-create HighlightingSession in EDT to make visible range available in a background thread
       session = HighlightingSessionImpl.createHighlightingSession(psiFileToSubmit, editor, scheme, progress, daemonCancelEventCount);
       Runnable runnable = ThreadContext.captureThreadContext(Context.current().wrap(() ->
-        submitInBackground(fileEditor, document, virtualFile, psiFileToSubmit, backgroundHighlighter, passesToIgnore, progress, session, mainDocumentPasses)));
+        submitInBackground(fileEditor, document, virtualFile, psiFileToSubmit, backgroundHighlighter, passesToIgnore,
+                           progress, session, updateDocumentPasses)));
       ((JobLauncherImpl)JobLauncher.getInstance()).submitToJobThread(runnable,
                                                                     // manifest exceptions in EDT to avoid storing them in the Future and abandoning
         task -> ApplicationManager.getApplication().invokeLater(() -> ConcurrencyUtil.manifestExceptionsIn(task)));
@@ -1505,8 +1508,8 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
                                   @NotNull BackgroundEditorHighlighter backgroundEditorHighlighter,
                                   int @NotNull [] passesToIgnore,
                                   @NotNull DaemonProgressIndicator progress,
-                                  @NotNull HighlightingSessionImpl initialSession,
-                                  @NotNull Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> mainDocumentPasses) {
+                                   @NotNull HighlightingSessionImpl initialSession,
+                                   @NotNull Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> updateDocumentPasses) {
     ThreadingAssertions.assertBackgroundThread();
     if (LOG.isTraceEnabled()) {
       LOG.trace("submitInBackground: " + virtualFile + "; viewProvider.hashCode()={"+psiFile.getViewProvider().hashCode()+"}");
@@ -1549,20 +1552,6 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
             if (passesToIgnore.length != 0) {
               r = ContainerUtil.findAllAsArray(r, pass->!(pass instanceof TextEditorHighlightingPass te) || ArrayUtil.indexOf(passesToIgnore, te.getId()) == -1);
             }
-            for (int i = 0; i < r.length; i++) {
-              HighlightingPass pass = r[i];
-              if (pass instanceof ProgressableTextEditorHighlightingPass progr) {
-                ProgressableTextEditorHighlightingPass created = mainDocumentPasses.putIfAbsent(new MainDocumentPassKey(document, context[0], progr.getClass()), progr);
-                if (created != null) {
-                  // When the document-bound pass was already created for this document and context, do not create additional instances of it.
-                  // Reuse the first created one for all other file editors with this context.
-                  // Thus, we can distinguish whether we run the first copy of this pass (and should call collectInformation()), or
-                  // we are running a duplicate (in which case we should wait for the first copy to complete),
-                  // see ProgressableTextEditorHighlightingPass.waitMyJob()
-                  r[i] = created;
-                }
-              }
-            }
             // wait for heavy processing to stop, re-schedule daemon but not too soon
             if (heavyProcessIsRunning()) {
               boolean checkAwareness = Registry.is("ide.dumb.mode.check.awareness");
@@ -1571,6 +1560,7 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
                 LOG.debug("submitInBackground: heavyProcessIsRunning=true, so only these passes are created: " + Arrays.toString(r));
               }
             }
+            reuseDocumentPasses(document, context[0], progress, r, updateDocumentPasses);
             return r;
           }
         });
@@ -1598,6 +1588,34 @@ public final class DaemonCodeAnalyzerImpl extends DaemonCodeAnalyzerEx
     // do not let gc to collect PsiFile causing TextEditorBackgroundHighlighter.renewFile to return new instance,
     // and thus HighlightingSessionImpl.getFromCurrentIndicator(psiFile) returning null
     Reference.reachabilityFence(psiFile);
+  }
+
+  private void reuseDocumentPasses(@NotNull Document document,
+                                   @NotNull CodeInsightContext context,
+                                   @NotNull DaemonProgressIndicator progress,
+                                   HighlightingPass @NotNull [] passes,
+                                   @NotNull Map<MainDocumentPassKey, ProgressableTextEditorHighlightingPass> updateDocumentPasses) {
+    synchronized (myActiveDocumentPasses) {
+      if (progress.isCanceled()) {
+        throw new ProcessCanceledException();
+      }
+      for (int i = 0; i < passes.length; i++) {
+        if (!(passes[i] instanceof ProgressableTextEditorHighlightingPass pass)) {
+          continue;
+        }
+        MainDocumentPassKey key = new MainDocumentPassKey(document, context, pass.getClass());
+        ProgressableTextEditorHighlightingPass sharedPass = updateDocumentPasses.get(key);
+        if (sharedPass == null) {
+          sharedPass = myActiveDocumentPasses.get(key);
+          if (sharedPass == null || sharedPass.getHighlightingSession().getProgressIndicator().isCanceled()) {
+            sharedPass = pass;
+            myActiveDocumentPasses.put(key, sharedPass);
+          }
+          updateDocumentPasses.put(key, sharedPass);
+        }
+        passes[i] = sharedPass;
+      }
+    }
   }
 
   @RequiresBackgroundThread
