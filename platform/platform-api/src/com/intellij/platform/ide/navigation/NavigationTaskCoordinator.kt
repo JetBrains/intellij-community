@@ -13,13 +13,11 @@ import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.util.coroutines.AsyncTaskTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.future.asCompletableFuture
 import org.jetbrains.annotations.ApiStatus
 import java.util.concurrent.CompletableFuture
-import kotlin.coroutines.CoroutineContext
 
 private val shouldRescheduleNavigationFromWriteLock: Boolean
   get() = Registry.`is`("ide.navigation.write.lock.free")
@@ -58,22 +56,26 @@ class NavigationTaskCoordinator(
     val scope = coroutineScope.orServiceScope()
     val modalityState = navigateContext?.modalityState ?: ModalityState.defaultModalityState()
     val context = navigateContext?.coroutineContext ?: (ClientId.coroutineContext() + modalityState.asContextElement())
-    val task = createTask(scope, context, action)
+    val task = scope.async(context, start = CoroutineStart.LAZY) {
+      action()
+    }
     val taskFuture = task.asCompletableFuture()
+    register(trackingJob(task, taskFuture))
     startNavigationTask(task, modalityState)
     return taskFuture
   }
 
   /**
-   * Creates a lazy navigation task and atomically registers it,
-   * so the task is visible to [pendingNavigation] before the caller starts it.
+   * Returns a job which completes when both [task] and [taskFuture] are complete.
+   * Register it before [task] starts, so the task is visible to [pendingNavigation] at once,
+   * and the returned future is done when [pendingNavigation] completes.
    */
-  private fun createTask(scope: CoroutineScope, context: CoroutineContext, action: suspend () -> Boolean): Deferred<Boolean> {
-    val task = scope.async(context, start = CoroutineStart.LAZY) {
-      action()
+  private fun trackingJob(task: Job, taskFuture: CompletableFuture<*>): Job {
+    val tracking = Job()
+    taskFuture.whenComplete { _, _ ->
+      task.invokeOnCompletion { tracking.complete() }
     }
-    register(task)
-    return task
+    return tracking
   }
 
   /**
