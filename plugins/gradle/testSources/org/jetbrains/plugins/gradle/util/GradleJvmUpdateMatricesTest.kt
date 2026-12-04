@@ -10,6 +10,7 @@ import com.sun.net.httpserver.HttpServer
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilityState
 import org.jetbrains.plugins.gradle.jvmcompat.GradleCompatibilitySupportUpdater
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
+import org.jetbrains.plugins.gradle.jvmcompat.VersionMapping
 import java.io.BufferedReader
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
@@ -92,6 +93,8 @@ class GradleJvmUpdateMatricesTest : LightIdeaTestCase() {
     assertEquals(1, requests)
     UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!, "1.0", "2.0")
     UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!, "5", "6")
+    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.vulnerableGradleVersions!!, "1.0-1.5")
+    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.compatibility!!, VersionMapping("5-6", "1.0-2.0"))
     assertFalse(zeroUpdateTime == GradleJvmSupportMatrix.getInstance().state?.lastUpdateTime)
   }
 
@@ -100,8 +103,6 @@ class GradleJvmUpdateMatricesTest : LightIdeaTestCase() {
     GradleCompatibilitySupportUpdater.getInstance().checkForUpdates()
     assertEquals(1, requests)
     val newUpdateTime = GradleJvmSupportMatrix.getInstance().state?.lastUpdateTime
-    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!, "1.0", "2.0")
-    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!, "5", "6")
     assertFalse(zeroUpdateTime == newUpdateTime)
     requests = 0
 
@@ -117,6 +118,8 @@ class GradleJvmUpdateMatricesTest : LightIdeaTestCase() {
     assertEquals(1, requests)
     UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedGradleVersions!!, "42.0", "43.0")
     UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.supportedJavaVersions!!, "7", "8")
+    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.vulnerableGradleVersions!!, "42.0-42.5")
+    UsefulTestCase.assertSameElements(GradleJvmSupportMatrix.getInstance().state?.compatibility!!, VersionMapping("7-8", "42.0-43.0"))
     assertFalse(zeroUpdateTime == GradleJvmSupportMatrix.getInstance().state?.lastUpdateTime)
   }
 
