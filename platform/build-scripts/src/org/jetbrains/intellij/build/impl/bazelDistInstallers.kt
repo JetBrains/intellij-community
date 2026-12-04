@@ -60,6 +60,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 import java.util.HexFormat
 import java.util.TreeMap
+import java.util.TreeSet
 import kotlin.io.path.invariantSeparatorsPathString
 
 /** The system property with the `$(rlocationpath)` of the `dist` tool of the build, see [readBazelDistInstallerInputs]. */
@@ -229,7 +230,7 @@ private class StagedHome(@JvmField val export: BazelDistExport, @JvmField val di
  *    into `product-info.json` of each home, and the index into the jars of each home;
  * 6. scrambling of the home of this host, and a copy of each scrambled jar into the other homes;
  * 7. the published plugins and their repository, by `dist plugin-repository`;
- * 8. the signing of the Windows natives outside `bin`;
+ * 8. the signing of the natives inside the jars, once per jar content, and of the Windows natives outside `bin`;
  * 9. the installers of each home, the software bill of materials, the sources archive and the Maven artifacts.
  *
  * The steps 4-8 change the jars of the homes, so the installers come last. The build of each other product keeps
@@ -270,6 +271,8 @@ fun buildDistributionsFromBazelDist(
   if (hostHome != null) {
     checkClassFiles(root = hostHome.home, isDistAll = true, context = context)
   }
+
+  signNativesInHomeJars(context = context, homes = homes)
 
   buildPublishedPlugins(context = context, inputs = inputs, hostHome = hostHome, platformLayout = platformLayout)
 
@@ -629,9 +632,60 @@ private fun scrambleStagedHomes(
   copyScrambledJars(source = hostHome.home, sourceHashesBefore = jarHashes, targets = homes.filter { it !== hostHome }.map { it.home }, changedPaths = changedPaths)
 }
 
+/**
+ * Signs the native binaries inside the jars of [homes], as the build of the scripts signs them while it packs a jar: macOS
+ * binaries with [BuildContext.isMacCodeSignEnabled], Windows binaries unless the build skips the Windows signing.
+ *
+ * Each jar content is signed once, and the signed jar replaces each jar of the same content in every home. So a shared jar
+ * has the same signed bytes on each OS, as in the build of the scripts, and the sign service gets each binary once.
+ */
+private fun signNativesInHomeJars(context: BuildContext, homes: List<StagedHome>) {
+  val signMac = context.isMacCodeSignEnabled
+  val signWindows = !context.isStepSkipped(BuildOptions.WIN_SIGN_STEP) &&
+                    context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.DISABLED
+  if (!signMac && !signWindows) {
+    Span.current().addEvent("skip the signing of the natives inside the jars: the build signs neither macOS nor Windows binaries")
+    return
+  }
+
+  spanBuilder("sign the natives inside the jars of the staged homes").use { span ->
+    val jars = homes.flatMap { home -> listHomeJars(home.home).map { home.home.resolve(it) } }.filter(::hasNativeBinaryEntry)
+    val groups = groupFilesByContent(jars)
+    span.setAttribute(AttributeKey.longKey("jarCount"), jars.size.toLong())
+    span.setAttribute(AttributeKey.longKey("contentCount"), groups.size.toLong())
+    taskScope {
+      for (files in groups.values) {
+        fork("sign the natives of ${files.first().fileName}") {
+          val signed = files.first()
+          if (signNativesInJar(jar = signed, signMac = signMac, signWindows = signWindows, context = context)) {
+            for (file in files.drop(1)) {
+              Files.copy(signed, file, StandardCopyOption.REPLACE_EXISTING)
+            }
+          }
+        }
+      }
+      join()
+    }
+  }
+}
+
+/** Groups [files] by the SHA-256 of their content, in the order of [files]. */
+internal fun groupFilesByContent(files: List<Path>): Map<String, List<Path>> {
+  val result = LinkedHashMap<String, MutableList<Path>>()
+  for (file in files) {
+    result.computeIfAbsent(sha256(file)) { ArrayList() }.add(file)
+  }
+  return result
+}
+
 /** The SHA-256 of each jar below `lib` and `plugins` of [home], by the path relative to [home] with `/` as the separator. */
 internal fun hashHomeJars(home: Path): Map<String, String> {
-  val result = TreeMap<String, String>()
+  return listHomeJars(home).associateWithTo(TreeMap()) { sha256(home.resolve(it)) }
+}
+
+/** The paths of the jars below `lib` and `plugins` of [home], relative to [home] with `/` as the separator, sorted. */
+internal fun listHomeJars(home: Path): List<String> {
+  val result = TreeSet<String>()
   for (dirName in listOf(LIB_DIRECTORY, PLUGINS_DIRECTORY)) {
     val dir = home.resolve(dirName)
     if (!Files.isDirectory(dir)) {
@@ -640,13 +694,13 @@ internal fun hashHomeJars(home: Path): Map<String, String> {
     Files.walkFileTree(dir, object : SimpleFileVisitor<Path>() {
       override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
         if (attrs.isRegularFile && file.fileName.toString().endsWith(".jar")) {
-          result.put(home.relativize(file).invariantSeparatorsPathString, sha256(file))
+          result.add(home.relativize(file).invariantSeparatorsPathString)
         }
         return FileVisitResult.CONTINUE
       }
     })
   }
-  return result
+  return result.toList()
 }
 
 /**

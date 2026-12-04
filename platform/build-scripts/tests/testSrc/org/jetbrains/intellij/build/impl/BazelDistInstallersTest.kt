@@ -217,6 +217,20 @@ class BazelDistInstallersTest {
   }
 
   @Test
+  fun `jars group by content across homes`(@TempDir tempDir: Path) {
+    val linuxShared = writeJar(tempDir.resolve("linux/lib/lz4.jar"), "darwin/liblz4.dylib" to "mac binary")
+    val macShared = writeJar(tempDir.resolve("mac/lib/lz4.jar"), "darwin/liblz4.dylib" to "mac binary")
+    val macOwn = writeJar(tempDir.resolve("mac/plugins/air/lib/air.jar"), "darwin/libair.dylib" to "air")
+    val plain = writeJar(tempDir.resolve("mac/lib/app.jar"), "a/A.class" to "a")
+
+    assertThat(listHomeJars(tempDir.resolve("mac"))).containsExactly("lib/app.jar", "lib/lz4.jar", "plugins/air/lib/air.jar")
+    assertThat(hasNativeBinaryEntry(macShared)).isTrue()
+    assertThat(hasNativeBinaryEntry(plain)).isFalse()
+    assertThat(groupFilesByContent(listOf(linuxShared, macOwn, macShared)).values.toList())
+      .containsExactly(listOf(linuxShared, macShared), listOf(macOwn))
+  }
+
+  @Test
   fun `the plugin index has three fields per line`(@TempDir tempDir: Path) {
     val index = tempDir.resolve("index.tsv")
     index.writeText("intellij.python.plugin\tpython\t//build:light_update_from_sources_plugin_intellij.python.plugin\n\n")

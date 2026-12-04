@@ -132,14 +132,13 @@ private fun signAndRepackZipIfMacSignaturesAreMissing(zip: Path, context: BuildC
 
 /**
  * Signs the Windows binaries of the Windows IDE home [home] that the signing of its `bin` directory leaves out: each `.exe`
- * and `.dll` file below `lib` and `plugins`, and each such entry of a jar below them.
+ * and `.dll` file below `lib` and `plugins`. [signNativesInJar] signs the binaries inside the jars.
  *
  * The signing replaces an existing signature. A home of a Bazel distribution export needs it, because the export holds
  * the natives as the libraries ship them, and no presigned file replaces them.
  */
 internal fun signWindowsBinariesOutsideBin(home: Path, context: BuildContext) {
   val files = ArrayList<Path>()
-  val jars = ArrayList<Path>()
   for (dirName in listOf("lib", "plugins")) {
     val dir = home.resolve(dirName)
     if (!Files.isDirectory(dir)) {
@@ -147,48 +146,93 @@ internal fun signWindowsBinariesOutsideBin(home: Path, context: BuildContext) {
     }
     Files.walkFileTree(dir, object : SimpleFileVisitor<Path>() {
       override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-        val name = file.fileName.toString()
-        when {
-          !attrs.isRegularFile -> {}
-          isWindowsBinaryName(name) -> files.add(file)
-          name.endsWith(".jar") -> jars.add(file)
+        if (attrs.isRegularFile && isWindowsBinaryName(file.fileName.toString())) {
+          files.add(file)
         }
         return FileVisitResult.CONTINUE
       }
     })
   }
 
-  val entriesByJar = LinkedHashMap<Path, Map<String, Path>>()
-  for (jar in jars) {
-    val entries = LinkedHashMap<String, Path>()
-    readZipFile(jar) { name, dataSupplier ->
-      if (isWindowsBinaryName(name)) {
-        val fileName = name.substringAfterLast('/')
-        val entryFile = Files.createTempFile(context.paths.tempDir, fileName.substringBeforeLast('.').takeLast(64), ".${fileName.substringAfterLast('.')}")
-        FileChannel.open(entryFile, WRITE_OPEN_OPTION).use { writeToFileChannelFully(it, dataSupplier()) }
-        entries.put(name, entryFile)
-      }
+  Span.current().setAttribute(AttributeKey.stringArrayKey("files"), files.map { home.relativize(it).invariantSeparatorsPathString })
+  if (files.isNotEmpty()) {
+    context.signFiles(files, WINDOWS_REPLACING_SIGN_OPTIONS)
+  }
+}
+
+/** The sign options of a Windows binary whose existing signature the new one replaces. */
+private val WINDOWS_REPLACING_SIGN_OPTIONS: PersistentMap<String, String>
+  get() = BuildOptions.WIN_SIGN_OPTIONS.putAll(mapOf("contentType" to "application/x-exe", "jsign_replace" to "true"))
+
+/** Returns `true` when an entry of [jar] has the name of a native binary that [signNativesInJar] signs. */
+internal fun hasNativeBinaryEntry(jar: Path): Boolean {
+  var found = false
+  readZipFile(jar) { name, _ ->
+    if (isMacLibrary(name) || isWindowsBinaryName(name)) {
+      found = true
+      ZipEntryProcessorResult.STOP
+    }
+    else {
       ZipEntryProcessorResult.CONTINUE
     }
-    if (entries.isNotEmpty()) {
-      entriesByJar.put(jar, entries)
+  }
+  return found
+}
+
+/**
+ * Signs the native binaries inside [jar] and writes the jar again with the signed binaries. With [signMac], each unsigned
+ * Mach-O entry gets a macOS signature. With [signWindows], each `.exe` and `.dll` entry gets an Authenticode signature that
+ * replaces an existing one. Returns `true` when the jar changed.
+ */
+internal fun signNativesInJar(jar: Path, signMac: Boolean, signWindows: Boolean, context: BuildContext): Boolean {
+  val macEntries = LinkedHashMap<String, Path>()
+  val windowsEntries = LinkedHashMap<String, Path>()
+  readZipFile(jar) { name, dataSupplier ->
+    if (signMac && isMacLibrary(name)) {
+      val data = dataSupplier()
+      val byteChannel = ByteBufferChannel(data)
+      data.mark()
+      if (isMacBinary(byteChannel)) {
+        data.reset()
+        if (!isSigned(byteChannel, name)) {
+          data.reset()
+          macEntries.put(name, writeEntryToTempFile(name, data, context))
+        }
+      }
     }
+    else if (signWindows && isWindowsBinaryName(name)) {
+      windowsEntries.put(name, writeEntryToTempFile(name, dataSupplier(), context))
+    }
+    ZipEntryProcessorResult.CONTINUE
+  }
+  if (macEntries.isEmpty() && windowsEntries.isEmpty()) {
+    return false
   }
 
-  val toSign = files + entriesByJar.values.flatMap { it.values }
-  Span.current().setAttribute(AttributeKey.stringArrayKey("files"), files.map { home.relativize(it).invariantSeparatorsPathString })
-  Span.current().setAttribute(AttributeKey.stringArrayKey("jars"), entriesByJar.keys.map { home.relativize(it).invariantSeparatorsPathString })
-  if (toSign.isEmpty()) {
-    return
+  try {
+    if (macEntries.isNotEmpty()) {
+      signMacBinaries(macEntries.values.toList(), context, checkPermissions = false)
+    }
+    if (windowsEntries.isNotEmpty()) {
+      context.signFiles(windowsEntries.values.toList(), WINDOWS_REPLACING_SIGN_OPTIONS)
+    }
+    copyZipReplacing(origin = jar, entries = macEntries + windowsEntries, lastModifiedTimeInSeconds = context.options.buildDateInSeconds)
   }
-
-  context.signFiles(toSign, BuildOptions.WIN_SIGN_OPTIONS.putAll(mapOf("contentType" to "application/x-exe", "jsign_replace" to "true")))
-  for ((jar, entries) in entriesByJar) {
-    copyZipReplacing(origin = jar, entries = entries, lastModifiedTimeInSeconds = context.options.buildDateInSeconds)
-    for (file in entries.values) {
+  finally {
+    for (file in macEntries.values + windowsEntries.values) {
       Files.deleteIfExists(file)
     }
   }
+  return true
+}
+
+/** Writes the entry [name] with [data] into a temporary file that keeps the extension of the entry, for a sign tool. */
+private fun writeEntryToTempFile(name: String, data: java.nio.ByteBuffer, context: BuildContext): Path {
+  val fileName = name.substringAfterLast('/')
+  val extension = fileName.substringAfterLast('.', missingDelimiterValue = "")
+  val file = Files.createTempFile(context.paths.tempDir, fileName.substringBeforeLast('.').takeLast(64), if (extension.isEmpty()) "" else ".$extension")
+  FileChannel.open(file, WRITE_OPEN_OPTION).use { writeToFileChannelFully(it, data) }
+  return file
 }
 
 private fun isWindowsBinaryName(name: String): Boolean = name.endsWith(".exe") || name.endsWith(".dll")
