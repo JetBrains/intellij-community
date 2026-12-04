@@ -51,6 +51,7 @@ import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.InvalidVirtualFileAccessException;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.limits.FileSizeLimit;
 import com.intellij.pom.core.impl.PomModelImpl;
@@ -260,7 +261,12 @@ public abstract class PsiDocumentManagerBase extends PsiDocumentManagerEx implem
   }
 
   private @Nullable PsiFile getCachedPsiFile(@NotNull VirtualFile virtualFile, @NotNull CodeInsightContext context) {
-    return getFileManager().getCachedPsiFile(virtualFile, context);
+    try {
+      return getFileManager().getCachedPsiFile(virtualFile, context);
+    }
+    catch (InvalidVirtualFileAccessException ignored) {
+      return null;
+    }
   }
 
   private @NotNull FileManagerEx getFileManager() {
