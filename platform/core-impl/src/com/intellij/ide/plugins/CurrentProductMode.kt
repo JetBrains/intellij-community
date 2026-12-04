@@ -89,11 +89,15 @@ object CurrentProductMode {
       logger<CurrentProductMode>().info("Product mode '${mode.id}' comes from the '$PRODUCT_MODE_PROPERTY' system property")
       return mode
     }
-    // No property, so infer the mode. A distribution that uses the modular loader always sets the
-    // property, so only a dev build or a run from sources reaches this branch.
+    // No property, so infer the mode. A distribution that uses the modular loader always sets the property
+    // for every mode except JetBrains Light's, so most products reach this branch only in a dev build or a
+    // run from sources. JetBrains Light sets no property at all, so this inference is its only source of the
+    // mode: a remote dev host launch, such as `serverMode`, makes it a BACKEND, and any other launch makes it
+    // LIGHT_MONOLITH.
     val mode = when {
       AppMode.isRemoteDevHost() -> ProductMode.BACKEND
       PlatformUtils.isJetBrainsClient() -> ProductMode.FRONTEND
+      PlatformUtils.getPlatformPrefix() == PlatformUtils.LIGHT_PREFIX -> ProductMode.LIGHT_MONOLITH
       else -> ProductMode.MONOLITH
     }
     logger<CurrentProductMode>().info("Product mode '${mode.id}' is inferred; '$PRODUCT_MODE_PROPERTY' is not set")
