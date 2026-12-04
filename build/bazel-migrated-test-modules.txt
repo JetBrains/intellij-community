@@ -90,6 +90,7 @@ intellij.devkit.java.tests
 intellij.devkit.jps.tests
 intellij.devkit.kotlin.tests
 intellij.devkit.testFramework
+intellij.devkit.themes.tests
 intellij.devkit.workspaceModel.tests
 intellij.driver.client.tests
 intellij.eclipse.tests
