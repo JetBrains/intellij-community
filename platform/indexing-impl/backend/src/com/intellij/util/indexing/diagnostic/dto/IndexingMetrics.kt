@@ -132,10 +132,25 @@ data class IndexingMetrics(val jsonIndexDiagnostics: List<JsonIndexingActivityDi
       return indexedFiles
     }
 
+  /**
+   * Speed of the slowest indexing run of each file type, in KB/s. A small first run mostly measures warm-up, so the value
+   * changes with the split of the files into runs; [processingSpeedPerFileTypeMerged] does not.
+   */
   val processingSpeedPerFileTypeWorst: Map<String, Int>
     get() {
       return indexingHistories.flatMap { it.totalStatsPerFileType }.groupBy { it.fileType }.mapValues {
         it.value.minOf { jsonStatsPerFileType -> jsonStatsPerFileType.totalProcessingSpeed.toKiloBytesPerSecond() }
+      }
+    }
+
+  /**
+   * Speed of each file type over all indexing runs, in KB/s: the total bytes per the total processing time.
+   * A session with one run gets the speed of that run.
+   */
+  val processingSpeedPerFileTypeMerged: Map<String, Int>
+    get() {
+      return indexingHistories.flatMap { it.totalStatsPerFileType }.groupBy { it.fileType }.mapValues {
+        it.value.map { jsonStatsPerFileType -> jsonStatsPerFileType.totalProcessingSpeed }.merged().toKiloBytesPerSecond()
       }
     }
 
@@ -168,6 +183,15 @@ data class IndexingMetrics(val jsonIndexDiagnostics: List<JsonIndexingActivityDi
         it.value.minOf { jsonStatsPerParentLanguage -> jsonStatsPerParentLanguage.totalProcessingSpeed.toKiloBytesPerSecond() }
       }
     }
+
+  val processingSpeedPerBaseLanguageMerged: Map<String, Int>
+    get() {
+      return indexingHistories.flatMap { it.totalStatsPerBaseLanguage }.groupBy { it.language }.mapValues {
+        it.value.map { jsonStatsPerParentLanguage -> jsonStatsPerParentLanguage.totalProcessingSpeed }.merged().toKiloBytesPerSecond()
+      }
+    }
+
+  private fun List<JsonProcessingSpeed>.merged(): JsonProcessingSpeed = JsonProcessingSpeed(sumOf { it.totalBytes }, sumOf { it.totalCpuTime })
 
   val processingSpeedPerBaseLanguageAvg: Map<String, Int>
     get() {
@@ -252,8 +276,10 @@ fun IndexingMetrics.getListOfIndexingMetrics(): List<IndexingMetric> {
     IndexingMetric.Counter("numberOfRunsOfIndexing", value = totalNumberOfRunsOfIndexing)
   ) + getProcessingSpeedOfFileTypes(processingSpeedPerFileTypeAvg, "Avg") +
          getProcessingSpeedOfFileTypes(processingSpeedPerFileTypeWorst, "Worst") +
+         getProcessingSpeedOfFileTypes(processingSpeedPerFileTypeMerged, "Merged") +
          getProcessingSpeedOfBaseLanguages(processingSpeedPerBaseLanguageAvg, "Avg") +
          getProcessingSpeedOfBaseLanguages(processingSpeedPerBaseLanguageWorst, "Worst") +
+         getProcessingSpeedOfBaseLanguages(processingSpeedPerBaseLanguageMerged, "Merged") +
          getProcessingTimeOfFileType(processingTimePerFileType) +
          getNumberOfIndexedFilesOfFileTypes(numberOfIndexedFilesPerFileType)
 }
