@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.github.authentication.accounts.GHAccountManager
 import org.jetbrains.plugins.github.authentication.accounts.GithubAccount
+import org.jetbrains.plugins.github.authentication.accounts.GithubProjectDefaultAccountHolder
 import org.jetbrains.plugins.github.util.GHGitRepositoryMapping
 import org.jetbrains.plugins.github.util.GHHostedRepositoriesManager
 
@@ -16,11 +17,13 @@ class GHRepositoryAndAccountSelectorViewModel internal constructor(
   scope: CoroutineScope,
   repositoriesManager: GHHostedRepositoriesManager,
   accountManager: GHAccountManager,
+  defaultAccountHolder: GithubProjectDefaultAccountHolder,
   onSelected: suspend (GHGitRepositoryMapping, GithubAccount) -> Unit
 ) : RepositoryAndAccountSelectorViewModelBase<GHGitRepositoryMapping, GithubAccount>(
   scope,
   repositoriesManager,
   accountManager,
+  defaultAccountHolder,
   onSelected) {
 
   val githubLoginAvailableState: StateFlow<Boolean> =

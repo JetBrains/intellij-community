@@ -71,7 +71,7 @@ class GHPRProjectViewModel(private val project: Project, parentCs: CoroutineScop
     }
 
   val selectorVm: GHRepositoryAndAccountSelectorViewModel by lazy {
-    val vm = GHRepositoryAndAccountSelectorViewModel(cs, repositoriesManager, accountManager, ::connect)
+    val vm = GHRepositoryAndAccountSelectorViewModel(cs, repositoriesManager, accountManager, project.service(), ::connect)
     cs.launchNow {
       combine(repositoriesManager.knownRepositoriesState, connectionManager.connectionState, ::Pair).collectLatest { (repos, connection) ->
         if (connection != null) {
@@ -82,8 +82,7 @@ class GHPRProjectViewModel(private val project: Project, parentCs: CoroutineScop
           it.remote.url == url
         } ?: return@collectLatest
         with(vm) {
-          repoSelectionState.value = repo
-          accountSelectionState.value = account
+          selectRepoAndAccount(repo, account)
           submitSelection()
         }
       }
@@ -95,8 +94,7 @@ class GHPRProjectViewModel(private val project: Project, parentCs: CoroutineScop
         // Skip once connected, else a later re-emission would reconnect and cancel in-flight work.
         if (repoAndAccount != null && connection == null) {
           with(vm) {
-            repoSelectionState.value = repoAndAccount.first
-            accountSelectionState.value = repoAndAccount.second
+            selectRepoAndAccount(repoAndAccount.first, repoAndAccount.second)
             submitSelection()
           }
         }

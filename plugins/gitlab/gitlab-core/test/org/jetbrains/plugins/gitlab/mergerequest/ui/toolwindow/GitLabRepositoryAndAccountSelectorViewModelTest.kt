@@ -48,7 +48,7 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
     every { accountManager.canPersistCredentials } returns MutableStateFlow(true)
 
     val scope = childScope(this::class)
-    val vm = GitLabRepositoryAndAccountSelectorViewModel(project, scope, projectManager, accountManager) { _, _ -> mockk() }
+    val vm = GitLabRepositoryAndAccountSelectorViewModel(project, scope, projectManager, accountManager, null) { _, _ -> mockk() }
 
     vm.submitAvailableState.awaitValue(true)
     assertEquals(projectMapping, vm.repoSelectionState.value)
@@ -60,50 +60,67 @@ internal class GitLabRepositoryAndAccountSelectorViewModelTest {
   }
 
   @Test
-  fun `multiple accounts initial selection`() = timeoutRunBlocking {
-    val projectMapping = mockk<GitLabProjectMapping> {
-      every { repository } answers {
-        mockk {
-          every { serverPath } returns GitLabServerPath.DEFAULT_SERVER
-        }
-      }
-    }
-
+  fun `multiple accounts initial selection falls back to the first account by name`() = timeoutRunBlocking {
+    val projectMapping = mockProjectMapping()
     every { projectManager.knownRepositoriesState } returns MutableStateFlow(setOf(projectMapping))
 
     val account = GitLabAccount(name = "test", server = GitLabServerPath.DEFAULT_SERVER)
     val secondAccount = GitLabAccount(name = "secondAccount", server = GitLabServerPath.DEFAULT_SERVER)
-    every { accountManager.accountsState } returns MutableStateFlow(setOf(account, secondAccount))
+    mockAccounts(MutableStateFlow(setOf(account, secondAccount)))
+
+    val scope = childScope(this::class)
+    val vm = GitLabRepositoryAndAccountSelectorViewModel(project, scope, projectManager, accountManager, null) { _, _ -> mockk() }
+
+    vm.submitAvailableState.awaitValue(true)
+    assertEquals(projectMapping, vm.repoSelectionState.value)
+    assertEquals(secondAccount, vm.accountSelectionState.value)
+    assertEquals(false, vm.isLoginAvailable.value)
+
+    vm.selectAccount(account)
+
+    vm.submitAvailableState.awaitValue(true)
+    assertEquals(projectMapping, vm.repoSelectionState.value)
+    assertEquals(account, vm.accountSelectionState.value)
+
+    scope.cancel()
+  }
+
+  @Test
+  fun `selected account is shown when the accounts get it`() = timeoutRunBlocking {
+    val projectMapping = mockProjectMapping()
+    every { projectManager.knownRepositoriesState } returns MutableStateFlow(setOf(projectMapping))
+
+    val account = GitLabAccount(name = "test", server = GitLabServerPath.DEFAULT_SERVER)
+    val newAccount = GitLabAccount(name = "newAccount", server = GitLabServerPath.DEFAULT_SERVER)
+    val accounts = MutableStateFlow(setOf(account))
+    mockAccounts(accounts)
+
+    val scope = childScope(this::class)
+    val vm = GitLabRepositoryAndAccountSelectorViewModel(project, scope, projectManager, accountManager, null) { _, _ -> mockk() }
+
+    vm.selectAccount(newAccount)
+    assertEquals(account, vm.accountSelectionState.value)
+
+    accounts.value = setOf(account, newAccount)
+    assertEquals(newAccount, vm.accountSelectionState.value)
+    vm.submitAvailableState.awaitValue(true)
+
+    scope.cancel()
+  }
+
+  private fun mockProjectMapping(): GitLabProjectMapping = mockk {
+    every { repository } answers {
+      mockk {
+        every { serverPath } returns GitLabServerPath.DEFAULT_SERVER
+      }
+    }
+  }
+
+  private fun mockAccounts(accounts: StateFlow<Set<GitLabAccount>>) {
+    every { accountManager.accountsState } returns accounts
     every { accountManager.getCredentialsFlow(any()) } returns MutableStateFlow(GitLabCredentials.Token(""))
     coEvery { accountManager.findCredentials(any()) } returns GitLabCredentials.Token("")
     every { accountManager.canPersistCredentials } returns MutableStateFlow(true)
-
-    val scope = childScope(this::class)
-    val vm = GitLabRepositoryAndAccountSelectorViewModel(project, scope, projectManager, accountManager) { _, _ -> mockk() }
-
-    vm.missingCredentialsState.awaitValue(false)
-    assertEquals(null, vm.repoSelectionState.value)
-    assertEquals(null, vm.accountSelectionState.value)
-    assertEquals(false, vm.isLoginAvailable.value)
-    assertEquals(false, vm.submitAvailableState.value)
-
-    vm.repoSelectionState.value = projectMapping
-
-    vm.isLoginAvailable.awaitValue(true)
-    assertEquals(projectMapping, vm.repoSelectionState.value)
-    assertEquals(null, vm.accountSelectionState.value)
-    assertEquals(false, vm.missingCredentialsState.value)
-    assertEquals(false, vm.submitAvailableState.value)
-
-    vm.accountSelectionState.value = account
-
-    vm.submitAvailableState.awaitValue(true)
-    vm.isLoginAvailable.awaitValue(false)
-    assertEquals(projectMapping, vm.repoSelectionState.value)
-    assertEquals(account, vm.accountSelectionState.value)
-    assertEquals(false, vm.missingCredentialsState.value)
-
-    scope.cancel()
   }
 
   /**

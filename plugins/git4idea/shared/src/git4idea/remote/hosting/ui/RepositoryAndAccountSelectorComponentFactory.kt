@@ -2,7 +2,6 @@
 package git4idea.remote.hosting.ui
 
 import com.intellij.collaboration.async.mapState
-import com.intellij.collaboration.auth.DefaultAccountHolder
 import com.intellij.collaboration.auth.ServerAccount
 import com.intellij.collaboration.auth.ui.AccountsPanelFactory
 import com.intellij.collaboration.auth.ui.LoadingAccountsDetailsProvider
@@ -54,19 +53,8 @@ class RepositoryAndAccountSelectorComponentFactory<M : HostedGitRemoteMapping, A
     submitActionText: @Nls String,
     loginButtons: List<JButton>,
     errorPresenter: ErrorStatusPresenter<RepositoryAndAccountSelectorViewModel.Error>
-  ): JComponent = create(scope,null, repoNamer, detailsProvider,accountsPopupActionsSupplier,submitActionText,loginButtons,errorPresenter)
-
-  fun create(
-    scope: CoroutineScope,
-    defaultAccountHolder: DefaultAccountHolder<A>?,
-    repoNamer: (M) -> @Nls String,
-    detailsProvider: LoadingAccountsDetailsProvider<A, *>,
-    accountsPopupActionsSupplier: (M) -> List<Action>,
-    submitActionText: @Nls String,
-    loginButtons: List<JButton>,
-    errorPresenter: ErrorStatusPresenter<RepositoryAndAccountSelectorViewModel.Error>
   ): JComponent {
-    val repoCombo = SimpleComboboxWithActionsFactory(vm.repositoriesState, vm.repoSelectionState).create(scope, { mapping ->
+    val repoCombo = SimpleComboboxWithActionsFactory(vm.repoListSelectionState, vm::selectRepo).create(scope, { mapping ->
       SimpleComboboxWithActionsFactory.Presentation(
         repoNamer(mapping),
         mapping.remoteUrl.remote.name
@@ -76,9 +64,8 @@ class RepositoryAndAccountSelectorComponentFactory<M : HostedGitRemoteMapping, A
       bindDisabledIn(scope, vm.busyState)
     }
 
-    val accountCombo = AccountSelectorComponentFactory(vm.accountsState, vm.accountSelectionState).create(
+    val accountCombo = AccountSelectorComponentFactory(vm.accountListSelectionState, vm::selectAccount).create(
       scope,
-      defaultAccountHolder,
       detailsProvider,
       Avatar.Sizes.BASE,
       Avatar.Sizes.ACCOUNT,

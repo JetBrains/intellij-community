@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.model
 
 import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.auth.DefaultAccountHolder
 import com.intellij.openapi.project.Project
 import git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModelBase
 import kotlinx.coroutines.CoroutineScope
@@ -25,11 +26,13 @@ class GitLabRepositoryAndAccountSelectorViewModel(
   private val scope: CoroutineScope,
   projectsManager: GitLabProjectsManager,
   val accountManager: GitLabAccountManager,
+  defaultAccountHolder: DefaultAccountHolder<GitLabAccount>?,
   onSelected: suspend (GitLabProjectMapping, GitLabAccount) -> Unit,
 ) : RepositoryAndAccountSelectorViewModelBase<GitLabProjectMapping, GitLabAccount>(
   scope,
   projectsManager,
   accountManager,
+  defaultAccountHolder,
   onSelected
 ) {
 
@@ -47,8 +50,7 @@ class GitLabRepositoryAndAccountSelectorViewModel(
     scope.launch(start = CoroutineStart.UNDISPATCHED) {
       singleProjectAndAccountState.collect {
         if (it != null) {
-          repoSelectionState.value = it.first
-          accountSelectionState.value = it.second
+          selectRepoAndAccount(it.first, it.second)
         }
       }
     }
@@ -65,7 +67,7 @@ class GitLabRepositoryAndAccountSelectorViewModel(
   fun authenticateAccount(account: GitLabAccount, credentials: GitLabCredentials, submit: Boolean) {
     scope.launch {
       accountManager.updateAccount(account, credentials)
-      accountSelectionState.value = account
+      selectAccount(account)
       if (submit) {
         submitSelection()
       }

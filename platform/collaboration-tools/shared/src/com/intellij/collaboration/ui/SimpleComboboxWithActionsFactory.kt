@@ -1,6 +1,7 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.collaboration.ui
 
+import com.intellij.collaboration.ui.util.ListWithSelection
 import com.intellij.collaboration.ui.util.bindIn
 import com.intellij.collaboration.ui.util.name
 import com.intellij.openapi.ui.ComboBox
@@ -19,18 +20,17 @@ import javax.swing.JList
 
 @ApiStatus.Internal
 class SimpleComboboxWithActionsFactory<T : Any>(
-  private val mappingsState: StateFlow<Collection<T>>,
-  private val selectionState: MutableStateFlow<T?>,
+  private val selection: StateFlow<ListWithSelection<T>>,
+  private val onSelected: (T) -> Unit,
 ) {
   fun create(
     scope: CoroutineScope,
     presenter: (T) -> Presentation,
     actions: StateFlow<List<Action>> = MutableStateFlow(emptyList()),
-    sortComparator: Comparator<T> = Comparator.comparing { presenter(it).name },
   ): ComboBox<*> {
 
     val comboModel = ComboBoxWithActionsModel<T>().apply {
-      bindIn(scope, mappingsState, selectionState, actions, sortComparator) { selectionState.value = it }
+      bindIn(scope, selection, actions, onSelected)
     }
 
     return ComboBox(comboModel).apply {

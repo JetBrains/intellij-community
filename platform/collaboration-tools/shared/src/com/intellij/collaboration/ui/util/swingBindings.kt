@@ -132,42 +132,19 @@ private fun <T> ComboBoxModel<*>.bindListSelectionIn(
   }
 }
 
-@RequiresEdt
-internal fun <T> ComboBoxWithActionsModel<T>.bindIn(
-  scope: CoroutineScope,
-  items: StateFlow<Collection<T>>,
-  selectionState: StateFlow<T?>,
-  sortComparator: Comparator<T>,
-  onSelected: (T?) -> Unit,
-) {
-  scope.launchUiBinding(items) {
-    val sortedItems = it.sortedWith(sortComparator)
-    this@bindIn.items = sortedItems
-    if (!sortedItems.contains(selectionState.value)) {
-      onSelected(sortedItems.firstOrNull())
-    }
-  }
-  addSelectionChangeListenerIn(scope) {
-    onSelected(selectedItem?.wrappee)
-  }
-  scope.launchUiBinding(selectionState) { item ->
-    if (selectedItem?.wrappee != item) {
-      selectedItem = item?.let { ComboBoxWithActionsModel.Item.Wrapper(it) }
-    }
-  }
-}
-
+/**
+ * Binds the items and the selected item of the combo box model to [selection], and its actions to [actions].
+ * Each item that the user selects goes to [onSelected]. A change that the binding applies does not go to [onSelected].
+ */
 @ApiStatus.Internal
 @RequiresEdt
-fun <T> ComboBoxWithActionsModel<T>.bindIn(
+fun <T : Any> ComboBoxWithActionsModel<T>.bindIn(
   scope: CoroutineScope,
-  items: StateFlow<Collection<T>>,
-  selectionState: StateFlow<T?>,
+  selection: StateFlow<ListWithSelection<T>>,
   actions: StateFlow<List<Action>>,
-  sortComparator: Comparator<T>,
-  onSelected: (T?) -> Unit,
+  onSelected: (T) -> Unit,
 ) {
-  bindIn(scope, items, selectionState, sortComparator, onSelected)
+  bindListSelectionIn(scope, selection, { items = it }, onSelected)
 
   scope.launchUiBinding(actions) {
     this@bindIn.actions = it

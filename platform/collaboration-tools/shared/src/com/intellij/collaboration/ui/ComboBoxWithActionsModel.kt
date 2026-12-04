@@ -1,7 +1,6 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.collaboration.ui
 
-import com.intellij.collaboration.util.CollectionDelta
 import com.intellij.ui.MutableCollectionComboBoxModel
 import com.intellij.util.EventDispatcher
 import com.intellij.util.asSafely
@@ -14,23 +13,22 @@ import javax.swing.event.ListDataListener
 import kotlin.properties.Delegates
 
 @ApiStatus.Internal
-fun <T : Any> MutableCollectionComboBoxModel<T>.setItems(value: List<T>) {
-  val delta = CollectionDelta(items, value)
-  delta.removedItems.forEach { removeElement(it) }
-  add(delta.newItems.toList())
-}
-
-@ApiStatus.Internal
 class ComboBoxWithActionsModel<T>
   : ComboBoxModel<ComboBoxWithActionsModel.Item<T>> {
 
   private val itemsModel = MutableCollectionComboBoxModel<Item.Wrapper<T>>()
   private val listEventDispatcher = EventDispatcher.create(ListDataListener::class.java)
 
+  /**
+   * The items in the order of the model. A new list replaces the items of the model when it differs from them.
+   */
   var items: List<T>
     get() = itemsModel.items.map { it.wrappee }
     set(value) {
-      itemsModel.setItems(value.map { Item.Wrapper(it) })
+      val wrappers = value.map { Item.Wrapper(it) }
+      if (itemsModel.items != wrappers) {
+        itemsModel.replaceAll(wrappers)
+      }
     }
 
   var actions: List<Action> by Delegates.observable(emptyList()) { _, oldValue, newValue ->

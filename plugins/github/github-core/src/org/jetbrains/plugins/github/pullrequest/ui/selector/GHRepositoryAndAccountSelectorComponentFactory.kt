@@ -5,7 +5,6 @@ import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.isDefault
 import com.intellij.collaboration.ui.util.bindDisabledIn
 import com.intellij.collaboration.ui.util.bindVisibilityIn
-import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.ui.components.ActionLink
 import git4idea.remote.hosting.ui.RepositoryAndAccountSelectorComponentFactory
@@ -16,7 +15,6 @@ import org.jetbrains.plugins.github.authentication.AuthorizationType
 import org.jetbrains.plugins.github.authentication.GHAccountsUtil
 import org.jetbrains.plugins.github.authentication.GHLoginSource
 import org.jetbrains.plugins.github.authentication.accounts.GHAccountManager
-import org.jetbrains.plugins.github.authentication.accounts.GithubProjectDefaultAccountHolder
 import org.jetbrains.plugins.github.authentication.ui.GHAccountsDetailsProvider
 import org.jetbrains.plugins.github.i18n.GithubBundle
 import org.jetbrains.plugins.github.ui.util.GHUIUtil
@@ -35,7 +33,6 @@ class GHRepositoryAndAccountSelectorComponentFactory(
 ) {
 
   fun create(scope: CoroutineScope): JComponent {
-    val defaultAccountHolder = project.service<GithubProjectDefaultAccountHolder>()
     val accountDetailsProvider = GHAccountsDetailsProvider(scope, accountManager)
     val errorPresenter = GHSelectorErrorStatusPresenter(project, loginSource) {
       vm.submitSelection()
@@ -44,7 +41,6 @@ class GHRepositoryAndAccountSelectorComponentFactory(
     return RepositoryAndAccountSelectorComponentFactory(vm)
       .create(
         scope = scope,
-        defaultAccountHolder = defaultAccountHolder,
         repoNamer = { mapping ->
           val allRepositories = vm.repositoriesState.value.map { it.repository }
           GHUIUtil.getRepositoryDisplayName(allRepositories, mapping.repository, true)
@@ -129,7 +125,7 @@ class GHRepositoryAndAccountSelectorComponentFactory(
                                               authType = authType,
                                               loginSource = loginSource
       )?.also {
-        vm.accountSelectionState.value = it
+        vm.selectAccount(it)
       } != null
     }
     else if (vm.missingCredentialsState.value == true) {
@@ -143,7 +139,7 @@ class GHRepositoryAndAccountSelectorComponentFactory(
     val account = vm.accountSelectionState.value
     if (account == null || forceNew) {
       return GHAccountsUtil.logIn(server, login = null, project = project, loginSource = loginSource)?.also {
-        vm.accountSelectionState.value = it
+        vm.selectAccount(it)
       } != null
     }
     else if (vm.missingCredentialsState.value == true) {

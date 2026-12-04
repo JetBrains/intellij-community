@@ -2,9 +2,14 @@
 package git4idea.remote.hosting.ui
 
 import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.async.combineStates
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.auth.AccountManager
+import com.intellij.collaboration.auth.DefaultAccountHolder
 import com.intellij.collaboration.auth.ServerAccount
+import com.intellij.collaboration.ui.util.ListWithSelection
+import com.intellij.collaboration.ui.util.selectedItem
 import com.intellij.collaboration.util.URIUtil
 import com.intellij.openapi.application.EDT
 import com.intellij.platform.util.coroutines.childScope
@@ -29,6 +34,7 @@ abstract class RepositoryAndAccountSelectorViewModelBase<M : HostedGitRemoteMapp
   parentCs: CoroutineScope,
   repositoriesManager: HostedGitRepositoriesManager<M>,
   accountManager: AccountManager<A, *>,
+  defaultAccountHolder: DefaultAccountHolder<A>?,
   private val onSelected: suspend (M, A) -> Unit
 ) : RepositoryAndAccountSelectorViewModel<M, A> {
 
@@ -36,9 +42,16 @@ abstract class RepositoryAndAccountSelectorViewModelBase<M : HostedGitRemoteMapp
 
   final override val repositoriesState: StateFlow<Set<M>> = repositoriesManager.knownRepositoriesState
 
-  final override val repoSelectionState: MutableStateFlow<M?> = MutableStateFlow(null)
+  private val wantedRepoState = MutableStateFlow<M?>(null)
 
-  final override val accountsState: StateFlow<List<A>> = combineState(cs, accountManager.accountsState, repoSelectionState) { accounts, repo ->
+  final override val repoListSelectionState: StateFlow<ListWithSelection<M>> =
+    combineStates(repositoriesState, wantedRepoState) { repos, repo ->
+      ListWithSelection.simple(repos.sortedBy { URIUtil.toStringWithoutScheme(it.repository.getWebURI()) }, repo)
+    }
+
+  final override val repoSelectionState: StateFlow<M?> = repoListSelectionState.mapState { it.selectedItem }
+
+  final override val accountsState: StateFlow<List<A>> = combineStates(accountManager.accountsState, repoSelectionState) { accounts, repo ->
     if (repo == null) {
       emptyList()
     }
@@ -47,7 +60,17 @@ abstract class RepositoryAndAccountSelectorViewModelBase<M : HostedGitRemoteMapp
     }
   }
 
-  final override val accountSelectionState: MutableStateFlow<A?> = MutableStateFlow(null)
+  private val defaultAccount: A? = defaultAccountHolder?.account
+
+  private val wantedAccountState = MutableStateFlow<A?>(null)
+
+  final override val accountListSelectionState: StateFlow<ListWithSelection<A>> =
+    combineStates(accountsState, wantedAccountState) { accounts, account ->
+      val selected = account?.takeIf { it in accounts } ?: defaultAccount
+      ListWithSelection.simple(accounts.sortedBy { it.name }, selected)
+    }
+
+  final override val accountSelectionState: StateFlow<A?> = accountListSelectionState.mapState { it.selectedItem }
 
   override val canPersistCredentials: StateFlow<Boolean> = accountManager.canPersistCredentials
     .stateIn(cs, SharingStarted.Eagerly, true)
@@ -115,8 +138,16 @@ abstract class RepositoryAndAccountSelectorViewModelBase<M : HostedGitRemoteMapp
     }
   }
 
+  override fun selectRepo(repo: M) {
+    wantedRepoState.value = repo
+  }
+
+  override fun selectAccount(account: A) {
+    wantedAccountState.value = account
+  }
+
   override fun selectRepoAndAccount(projectMapping: M, account: A) {
-    repoSelectionState.value = projectMapping
-    accountSelectionState.value = account
+    selectRepo(projectMapping)
+    selectAccount(account)
   }
 }

@@ -352,7 +352,22 @@ f:git4idea.remote.hosting.SingleHostedGitRepositoryConnectionManagerImpl
 - closeConnection(kotlin.coroutines.Continuation):java.lang.Object
 f:git4idea.remote.hosting.ui.RepositoryAndAccountSelectorComponentFactory
 - <init>(git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel):V
+git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel
+- a:getAccountListSelectionState():kotlinx.coroutines.flow.StateFlow
+- a:getAccountSelectionState():kotlinx.coroutines.flow.StateFlow
+- a:getRepoListSelectionState():kotlinx.coroutines.flow.StateFlow
+- a:getRepoSelectionState():kotlinx.coroutines.flow.StateFlow
+- a:selectAccount(com.intellij.collaboration.auth.ServerAccount):V
+- a:selectRepo(git4idea.remote.hosting.HostedGitRemoteMapping):V
 git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModel$Error
+a:git4idea.remote.hosting.ui.RepositoryAndAccountSelectorViewModelBase
+- <init>(kotlinx.coroutines.CoroutineScope,git4idea.remote.hosting.HostedGitRepositoriesManager,com.intellij.collaboration.auth.AccountManager,com.intellij.collaboration.auth.DefaultAccountHolder,kotlin.jvm.functions.Function3):V
+- f:getAccountListSelectionState():kotlinx.coroutines.flow.StateFlow
+- f:getAccountSelectionState():kotlinx.coroutines.flow.StateFlow
+- f:getRepoListSelectionState():kotlinx.coroutines.flow.StateFlow
+- f:getRepoSelectionState():kotlinx.coroutines.flow.StateFlow
+- selectAccount(com.intellij.collaboration.auth.ServerAccount):V
+- selectRepo(git4idea.remote.hosting.HostedGitRemoteMapping):V
 f:git4idea.repo.GitRemote
 - java.lang.Comparable
 - sf:Companion:git4idea.repo.GitRemote$Companion

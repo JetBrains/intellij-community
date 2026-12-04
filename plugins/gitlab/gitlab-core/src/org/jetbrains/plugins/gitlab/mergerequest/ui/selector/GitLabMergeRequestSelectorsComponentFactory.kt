@@ -25,7 +25,6 @@ import org.jetbrains.plugins.gitlab.authentication.GitLabLoginSource
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginUtil
 import org.jetbrains.plugins.gitlab.authentication.LoginResult
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
-import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabProjectDefaultAccountHolder
 import org.jetbrains.plugins.gitlab.authentication.ui.GitLabAccountsDetailsProvider
 import org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.GitLabSelectorErrorStatusPresenter
 import org.jetbrains.plugins.gitlab.mergerequest.ui.toolwindow.model.GitLabRepositoryAndAccountSelectorViewModel
@@ -45,13 +44,11 @@ object GitLabMergeRequestSelectorsComponentFactory {
     project: Project,
     selectorVm: GitLabRepositoryAndAccountSelectorViewModel,
   ): JComponent {
-    val defaultAccountHolder = project.service<GitLabProjectDefaultAccountHolder>()
     val apiManager = service<GitLabApiManager>()
     val accountsDetailsProvider = GitLabAccountsDetailsProvider(cs, apiManager, selectorVm.accountManager)
 
     val selectors = RepositoryAndAccountSelectorComponentFactory(selectorVm).create(
       scope = cs,
-      defaultAccountHolder = defaultAccountHolder,
       repoNamer = { mapping ->
         val allProjects = selectorVm.repositoriesState.value.map { it.repository }
         getProjectDisplayName(allProjects, mapping.repository)

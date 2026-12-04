@@ -2,9 +2,9 @@
 package com.intellij.collaboration.ui
 
 import com.intellij.collaboration.auth.Account
-import com.intellij.collaboration.auth.DefaultAccountHolder
 import com.intellij.collaboration.auth.ServerAccount
 import com.intellij.collaboration.ui.icon.IconsProvider
+import com.intellij.collaboration.ui.util.ListWithSelection
 import com.intellij.collaboration.ui.util.bindIn
 import com.intellij.collaboration.ui.util.name
 import com.intellij.openapi.project.Project
@@ -33,25 +33,20 @@ import javax.swing.event.ListDataEvent
 import javax.swing.event.ListDataListener
 
 class AccountSelectorComponentFactory<A : Account>(
-  private val accountsState: StateFlow<Collection<A>>,
-  private val selectionState: MutableStateFlow<A?>,
+  private val selection: StateFlow<ListWithSelection<A>>,
+  private val onSelected: (A) -> Unit,
 ) {
 
   fun create(
     scope: CoroutineScope,
-    defaultAccountHolder: DefaultAccountHolder<A>?,
     avatarIconsProvider: IconsProvider<A>,
     avatarSize: Int,
     popupAvatarSize: Int,
     emptyStateTooltip: @Nls String,
     actions: StateFlow<List<Action>> = MutableStateFlow(emptyList()),
   ): JComponent {
-    val defaultAccount = defaultAccountHolder?.account
-    if (selectionState.value == null && defaultAccount != null) {
-      selectionState.value = defaultAccount
-    }
     val comboModel = ComboBoxWithActionsModel<A>().apply {
-      bindIn(scope, accountsState, selectionState, actions, Comparator.comparing { it.name }) { selectionState.value = it }
+      bindIn(scope, selection, actions, onSelected)
     }
 
     val label = JLabel().apply {
