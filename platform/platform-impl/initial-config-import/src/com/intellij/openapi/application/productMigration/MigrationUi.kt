@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.application.productMigration
 
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.util.NlsSafe
@@ -208,6 +209,25 @@ fun checkMigrationBackground(data: ByteArray) {
   else {
     getSvgDocumentSize(data)
   }
+}
+
+/**
+ * Returns [image] when both of its variants pass [checkMigrationBackground], else `null`.
+ * A window without a background still works, so a bad background gives a warning with [source] and the reason.
+ */
+@ApiStatus.Internal
+fun checkedMigrationBackground(image: MigrationImageData, source: String): MigrationImageData? {
+  for ((variant, data) in listOf("light" to image.light, "dark" to image.dark)) {
+    try {
+      checkMigrationBackground(data)
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      logger<MigrationBackground>().warn("the migration background ${source} is dropped: the ${variant} variant is not valid: ${e.message}")
+      return null
+    }
+  }
+  return image
 }
 
 /** Reads the size of a PNG from its header, without decoding the pixels: a small file may unpack to a very big image. */

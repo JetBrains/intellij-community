@@ -109,6 +109,7 @@ fun writeMigrationRedirectContent(content: MigrationRedirectContent?, file: Path
  * Returns the content in [file], or `null` when the file does not exist or is not valid. The log gets the reason.
  * A valid content has the window title, the title, the body and the primary button, not blank.
  * It has the light and the dark SVG of both logos. Unknown fields are ignored.
+ * A background that is not valid does not make the content invalid: the content has no background then.
  */
 @ApiStatus.Internal
 fun readMigrationRedirectContent(file: Path): MigrationRedirectContent? {
@@ -138,6 +139,7 @@ private fun parseContent(text: String): MigrationRedirectContent {
   var width: Int? = null
   val texts = HashMap<String, String?>()
   val images = HashMap<String, MigrationImageData>()
+  var background: MigrationImageData? = null
   parseMigrationJson(text) { parser, name ->
     when (name) {
       "version" -> version = parser.intOrNull()
@@ -146,7 +148,11 @@ private fun parseContent(text: String): MigrationRedirectContent {
         if (key in TEXT_KEYS) texts[key] = textParser.stringOrNull() else textParser.skipChildren()
       }
       "images" -> readMigrationJsonObject(parser) { imageParser, key ->
-        if (key == SOURCE_LOGO || key == TARGET_LOGO || key == BACKGROUND) images[key] = readImage(imageParser, key, isBackground = key == BACKGROUND) else imageParser.skipChildren()
+        when (key) {
+          SOURCE_LOGO, TARGET_LOGO -> images[key] = readImage(imageParser, key).also { checkedSvg(it, key) }
+          BACKGROUND -> background = readBackground(imageParser)
+          else -> imageParser.skipChildren()
+        }
       }
       else -> parser.skipChildren()
     }
@@ -165,11 +171,11 @@ private fun parseContent(text: String): MigrationRedirectContent {
     ),
     sourceLogo = images[SOURCE_LOGO] ?: invalidMigrationJson("no 'images.${SOURCE_LOGO}'"),
     targetLogo = images[TARGET_LOGO] ?: invalidMigrationJson("no 'images.${TARGET_LOGO}'"),
-    background = images[BACKGROUND],
+    background = background,
   )
 }
 
-private fun readImage(parser: JsonParser, name: String, isBackground: Boolean = false): MigrationImageData {
+private fun readImage(parser: JsonParser, name: String): MigrationImageData {
   var light: ByteArray? = null
   var dark: ByteArray? = null
   readMigrationJsonObject(parser) { variantParser, variant ->
@@ -180,20 +186,33 @@ private fun readImage(parser: JsonParser, name: String, isBackground: Boolean = 
     }
   }
   return MigrationImageData(
-    light = checkedImage(light ?: invalidMigrationJson("no 'images.${name}.light'"), "${name}.light", isBackground),
-    dark = checkedImage(dark ?: invalidMigrationJson("no 'images.${name}.dark'"), "${name}.dark", isBackground),
+    light = light ?: invalidMigrationJson("no 'images.${name}.light'"),
+    dark = dark ?: invalidMigrationJson("no 'images.${name}.dark'"),
   )
 }
 
-private fun checkedImage(data: ByteArray, name: String, isBackground: Boolean): ByteArray {
-  try {
-    if (isBackground) checkMigrationBackground(data) else getSvgDocumentSize(data)
+private fun checkedSvg(image: MigrationImageData, name: String) {
+  for ((variant, data) in listOf("light" to image.light, "dark" to image.dark)) {
+    try {
+      getSvgDocumentSize(data)
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      invalidMigrationJson("'images.${name}.${variant}' is not an SVG image: ${e.message}")
+    }
   }
-  catch (e: Exception) {
-    rethrowControlFlowException(e)
-    invalidMigrationJson("'images.${name}' is not ${if (isBackground) "an SVG or a PNG image" else "an SVG image"}: ${e.message}")
+}
+
+/** A background that is not valid gives `null`: the window shows without it, and the log gets the reason. */
+private fun readBackground(parser: JsonParser): MigrationImageData? {
+  val image = try {
+    readImage(parser, BACKGROUND)
   }
-  return data
+  catch (e: InvalidMigrationJsonException) {
+    LOG.warn("the migration background 'images.${BACKGROUND}' is dropped: ${e.message}")
+    return null
+  }
+  return checkedMigrationBackground(image, "'images.${BACKGROUND}'")
 }
 
 private fun JsonGenerator.writeImage(name: String, image: MigrationImageData) {
