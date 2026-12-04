@@ -12,7 +12,7 @@ the classes of each plugin, but no rank, no loader count, no time per plugin and
 1. **The debug log of the plugin class loaders carries the time and the activation stack.** `PluginClassLoader`
    writes the nanos of `findClass` of each define. The record of the first class of a loader also holds its activation
    stack, at most 40 frames. The log has the tab-separated format v2, and the
-   [Plugin Class Log](../../../../../../platform/core-impl/spec/plugin-class-log.spec.md) spec is its contract. The
+   Plugin Class Log spec is its contract. The
    trailer `#cost` gives the metrics `pluginLog.writeMs` and `pluginLog.stackMs`. The reader also takes the legacy
    shapes, because `--generation` can reuse an old distribution.
 2. **The thread of a class comes from the JVM.** `class-load.log` has the `tid` decorator and the `os+thread` lines.
