@@ -84,6 +84,18 @@ internal class LspInheritanceMarkersTest {
     return codeInsightFixture.configureByText(name, text).virtualFile
   }
 
+  /**
+   * Opens [virtualFile] in the editor, like [configureFile], and waits until the server got didOpen.
+   * The client pulls the markers right after didOpen, so the test first creates the file and sets up the expectations
+   * on an unstarted [serverSession]. The server starts when the file opens, so the expectations read the URI of the file lazily.
+   */
+  private suspend fun openFile(serverSession: FakeLspServerSession, virtualFile: VirtualFile) {
+    (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
+    val opened = serverSession.expectNotification(serverSession.DID_OPEN) { it.textDocument.uri == serverSession.fileUri(virtualFile) }
+    codeInsightFixture.configureFromExistingVirtualFile(virtualFile)
+    opened.await()
+  }
+
   private suspend fun gutterTooltips(): List<String?> {
     // findAllGutters runs highlighting itself, so it must stay outside the read action.
     val gutters = codeInsightFixture.findAllGutters()
@@ -103,9 +115,9 @@ internal class LspInheritanceMarkersTest {
 
     @Test
     fun `method of a subtyped class gets the overridden marker`() = timeoutRunBlocking {
-      val virtualFile = configureFile("markers1.txt", "class C { fun foo() }")
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers1.txt", "class C { fun foo() }").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
 
       serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
         val member = methodSymbol("foo", selectionRange = range(0, 14, 0, 17))
@@ -121,6 +133,7 @@ internal class LspInheritanceMarkersTest {
         Either.forLeft(listOf(Location(fileUri, range(0, 10, 0, 11))))
       }
 
+      openFile(serverSession, virtualFile)
       waitUntilAssertSucceeds(message = "The gutter markers are not shown") {
         codeInsightFixture.doHighlighting()
         assertEquals(listOf("Has subtypes", "Is overridden"), gutterTooltips().sortedBy { it })
@@ -130,9 +143,9 @@ internal class LspInheritanceMarkersTest {
 
     @Test
     fun `interface and its member get the implemented markers`() = timeoutRunBlocking {
-      val virtualFile = configureFile("markers2.txt", "interface I { fun m() }")
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers2.txt", "interface I { fun m() }").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
 
       serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
         val member = methodSymbol("m", selectionRange = range(0, 18, 0, 19))
@@ -148,6 +161,7 @@ internal class LspInheritanceMarkersTest {
         listOf(typeHierarchyItem("Impl", fileUri, range(0, 14, 0, 15)))
       }
 
+      openFile(serverSession, virtualFile)
       waitUntilAssertSucceeds(message = "The gutter markers are not shown") {
         codeInsightFixture.doHighlighting()
         assertEquals(listOf("Has implementations", "Has implementations"), gutterTooltips())
@@ -157,9 +171,9 @@ internal class LspInheritanceMarkersTest {
 
     @Test
     fun `empty results produce no markers`() = timeoutRunBlocking {
-      val virtualFile = configureFile("markers3.txt", "interface I { fun m() }")
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers3.txt", "interface I { fun m() }").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
 
       serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
         val member = methodSymbol("m", selectionRange = range(0, 18, 0, 19))
@@ -173,6 +187,7 @@ internal class LspInheritanceMarkersTest {
       }
       serverSession.expectRequest(serverSession.TYPE_HIERARCHY_SUBTYPES) { emptyList() }
 
+      openFile(serverSession, virtualFile)
       codeInsightFixture.doHighlighting()
       serverSession.awaitExpected()
 
@@ -182,9 +197,9 @@ internal class LspInheritanceMarkersTest {
 
     @Test
     fun `class without subtypes suppresses its method queries`() = timeoutRunBlocking {
-      val virtualFile = configureFile("markers7.txt", "class C { fun foo() }")
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers7.txt", "class C { fun foo() }").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
 
       serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
         val member = methodSymbol("foo", selectionRange = range(0, 14, 0, 17))
@@ -196,6 +211,7 @@ internal class LspInheritanceMarkersTest {
       serverSession.expectRequest(serverSession.TYPE_HIERARCHY_SUBTYPES) { emptyList() }
       val implementationRequested = serverSession.expectRequest(serverSession.IMPLEMENTATION) { Either.forLeft(emptyList()) }
 
+      openFile(serverSession, virtualFile)
       codeInsightFixture.doHighlighting()
       delay(500)
 
@@ -207,15 +223,16 @@ internal class LspInheritanceMarkersTest {
 
     @Test
     fun `top-level function is not queried`() = timeoutRunBlocking {
-      val virtualFile = configureFile("markers8.txt", "fun foo() {}")
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers8.txt", "fun foo() {}").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
 
       serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
         listOf(Either.forRight(methodSymbol("foo", selectionRange = range(0, 4, 0, 7))))
       }
       val implementationRequested = serverSession.expectRequest(serverSession.IMPLEMENTATION) { Either.forLeft(emptyList()) }
 
+      openFile(serverSession, virtualFile)
       codeInsightFixture.doHighlighting()
       delay(500)
 
@@ -227,11 +244,12 @@ internal class LspInheritanceMarkersTest {
 
     @Test
     fun `no requests when the customizer forbids the file`() = timeoutRunBlocking {
-      val virtualFile = configureFile("disabled.txt", "fun foo() {}")
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("disabled.txt", "fun foo() {}").virtualFile
 
       val documentSymbolRequested = serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL) { emptyList() }
 
+      openFile(serverSession, virtualFile)
       codeInsightFixture.doHighlighting()
       delay(500)
 
@@ -243,9 +261,9 @@ internal class LspInheritanceMarkersTest {
 
     @Test
     fun `symbol count over the cap suppresses per-symbol requests`() = timeoutRunBlocking {
-      val virtualFile = configureFile("markers4.txt", "x".repeat(250))
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers4.txt", "x".repeat(250)).virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
 
       serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
         val members = (2..202).map { i -> methodSymbol("m$i", selectionRange = range(0, i, 0, i + 1)) }
@@ -254,6 +272,7 @@ internal class LspInheritanceMarkersTest {
       val prepareRequested = serverSession.expectRequest(serverSession.PREPARE_TYPE_HIERARCHY) { emptyList() }
       val implementationRequested = serverSession.expectRequest(serverSession.IMPLEMENTATION) { Either.forLeft(emptyList()) }
 
+      openFile(serverSession, virtualFile)
       codeInsightFixture.doHighlighting()
       delay(500)
 
@@ -267,9 +286,9 @@ internal class LspInheritanceMarkersTest {
 
     @Test
     fun `typing cancels the in-flight batch and a new pull follows`() = timeoutRunBlocking {
-      val virtualFile = configureFile("markers5.txt", "interface I { fun m() }")
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers5.txt", "interface I { fun m() }").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
 
       serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
         val member = methodSymbol("m", selectionRange = range(0, 18, 0, 19))
@@ -282,6 +301,7 @@ internal class LspInheritanceMarkersTest {
       val pendingImplementation = UnansweredRequest()
       val implementationRequested = serverSession.expectRequest(serverSession.IMPLEMENTATION) { pendingImplementation.hold() }
 
+      openFile(serverSession, virtualFile)
       codeInsightFixture.doHighlighting()
       implementationRequested.await()
 
@@ -315,9 +335,9 @@ internal class LspInheritanceMarkersTest {
 
     @Test
     fun `gutter click re-requests the targets and navigates`() = timeoutRunBlocking {
-      val virtualFile = configureFile("markers6.txt", "interface I { fun m() }")
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
-      val fileUri = serverSession.fileUri(virtualFile)
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("markers6.txt", "interface I { fun m() }").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
 
       serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
         val member = methodSymbol("m", selectionRange = range(0, 18, 0, 19))
@@ -331,6 +351,7 @@ internal class LspInheritanceMarkersTest {
         Either.forLeft(listOf(Location(fileUri, range(0, 3, 0, 4))))
       }
 
+      openFile(serverSession, virtualFile)
       waitUntilAssertSucceeds(message = "The gutter marker is not shown") {
         codeInsightFixture.doHighlighting()
         assertEquals(1, gutterTooltips().size)

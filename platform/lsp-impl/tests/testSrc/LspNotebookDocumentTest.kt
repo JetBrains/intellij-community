@@ -472,9 +472,12 @@ internal class LspNotebookDocumentTest {
     fun `textDocument documentColor -- request uses cell URI for notebook file`(): Unit = timeoutRunBlocking {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
+      // The bootstrap file starts the server before the notebook exists. The expectations below must be
+      // registered before the notebook opens, because the client pulls as soon as the file is opened.
       val sourceText = "color: red\n---\ncell one"
-      val virtualFile = codeInsightFixture.configureByText("test.test-notebook", sourceText).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val bootstrapFile = codeInsightFixture.configureByText("bootstrap.txt", "bootstrap").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(bootstrapFile)
+      val virtualFile = codeInsightFixture.addFileToProject("test.test-notebook", sourceText).virtualFile
       val fileUri = serverSession.fileUri(virtualFile)
 
       serverSession.expectRequest(serverSession.DOCUMENT_COLOR, { params ->
@@ -485,6 +488,9 @@ internal class LspNotebookDocumentTest {
         params.textDocument.uri == "$fileUri#cell-1"
       }) { emptyList() }
 
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.openFileInEditor(virtualFile)
+      }
       launch(start = CoroutineStart.UNDISPATCHED) {
         checkInlaysRetrying(sourceText, "color: /*<# <image> #>*/red\n---\ncell one")
       }
@@ -545,9 +551,12 @@ internal class LspNotebookDocumentTest {
     fun `textDocument inlayHint -- request uses cell URI for notebook file`(): Unit = timeoutRunBlocking {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
+      // The bootstrap file starts the server before the notebook exists. The expectations below must be
+      // registered before the notebook opens, because the client pulls as soon as the file is opened.
       val content = "hello world\n---\ncell one"
-      val virtualFile = codeInsightFixture.configureByText("test.test-notebook", content).virtualFile
-      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val bootstrapFile = codeInsightFixture.configureByText("bootstrap.txt", "bootstrap").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(bootstrapFile)
+      val virtualFile = codeInsightFixture.addFileToProject("test.test-notebook", content).virtualFile
       val fileUri = serverSession.fileUri(virtualFile)
 
       serverSession.expectRequest(serverSession.INLAY_HINT, { params ->
@@ -558,6 +567,9 @@ internal class LspNotebookDocumentTest {
         params.textDocument.uri == "$fileUri#cell-1"
       }) { emptyList() }
 
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.openFileInEditor(virtualFile)
+      }
       codeInsightFixture.doHighlighting()
       serverSession.awaitExpected()
     }
