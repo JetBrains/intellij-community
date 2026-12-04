@@ -83,6 +83,7 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 import kotlin.io.path.outputStream
 import kotlin.io.path.readText
+import kotlin.io.path.writeText
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -505,12 +506,56 @@ internal class WelcomeFilesCloseTest {
     TestDialogManager.setTestDialog({ questionCount++; Messages.OK }, disposable)
     val target = tempDirFixture.get().resolve("vetoed.txt")
     replaceSaveDialog(target) {}
-    val vetoer = object : FileDocumentSynchronizationVetoer() {
-      override fun maySaveDocument(document: Document, isSaveExplicit: Boolean): Boolean {
-        return FileDocumentManager.getInstance().getFile(document)?.name != "vetoed.txt"
-      }
+    var veto = true
+    vetoSaveOf("vetoed.txt") { veto }
+
+    // The project manager calls the close handlers under the write-intent lock, so the test does the same.
+    val canClose = withContext(Dispatchers.EDT) {
+      ProjectManagerEx.getInstanceEx().canClose(project)
     }
-    FileDocumentSynchronizationVetoer.EP_NAME.point.registerExtension(vetoer, disposable)
+    val targetFile = withContext(Dispatchers.IO) { checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target)) }
+    createdFiles.add(targetFile)
+
+    assertFalse(canClose)
+    assertEquals(1, questionCount)
+    assertTrue(file.isValid)
+    assertTrue(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(file) })
+    withContext(Dispatchers.EDT) {
+      val documentManager = FileDocumentManager.getInstance()
+      documentManager.getCachedDocument(targetFile)?.let { targetDocument ->
+        assertFalse(documentManager.isDocumentUnsaved(targetDocument), "The document of the target has no unsaved text")
+        assertEquals("", targetDocument.text, "The document of the target holds the text of the disk again")
+      }
+      veto = false
+      documentManager.saveAllDocuments()
+    }
+    assertEquals("", withContext(Dispatchers.IO) { target.readText() }, "A later save of all documents writes nothing to the target")
+  }
+
+  @Test
+  fun `project close keeps the unsaved text of a target that stays unsaved`(): Unit = timeoutRunBlocking {
+    markAsWelcomeProject(project, disposable)
+    val file = createWelcomeFile()
+    openAndAwaitMarker(file)
+    val target = tempDirFixture.get().resolve("vetoed.txt")
+    val targetFile = withContext(Dispatchers.IO) {
+      target.writeText("disk text")
+      checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target))
+    }
+    createdFiles.add(targetFile)
+    val targetDocument = withContext(Dispatchers.EDT) {
+      val documentManager = FileDocumentManager.getInstance()
+      val document = checkNotNull(documentManager.getDocument(file))
+      val targetDocument = checkNotNull(documentManager.getDocument(targetFile))
+      WriteCommandAction.runWriteCommandAction(project) {
+        document.setText("text of the user")
+        targetDocument.setText("edits of the user")
+      }
+      targetDocument
+    }
+    TestDialogManager.setTestDialog(TestDialog.OK, disposable)
+    replaceSaveDialog(target) {}
+    vetoSaveOf("vetoed.txt") { true }
 
     try {
       // The project manager calls the close handlers under the write-intent lock, so the test does the same.
@@ -519,18 +564,17 @@ internal class WelcomeFilesCloseTest {
       }
 
       assertFalse(canClose)
-      assertEquals(1, questionCount)
+      withContext(Dispatchers.EDT) {
+        assertEquals("edits of the user", targetDocument.text)
+        assertTrue(FileDocumentManager.getInstance().isDocumentUnsaved(targetDocument), "The document of the target keeps its unsaved text")
+      }
+      assertEquals("disk text", withContext(Dispatchers.IO) { target.readText() })
       assertTrue(file.isValid)
       assertTrue(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(file) })
     }
     finally {
-      // The document of the target holds the text that the vetoer kept in memory. A later save of all documents must not write it.
-      val targetFile = withContext(Dispatchers.IO) { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target) }
-      withContext(Dispatchers.EDT) {
-        val documentManager = FileDocumentManager.getInstance()
-        targetFile?.let { documentManager.getCachedDocument(it) }?.let { documentManager.reloadFromDisk(it) }
-      }
-      targetFile?.let { createdFiles.add(it) }
+      // The unsaved text of the target is the expected result. A later save of all documents must not write it.
+      withContext(Dispatchers.EDT) { FileDocumentManager.getInstance().reloadFromDisk(targetDocument) }
     }
   }
 
@@ -757,6 +801,18 @@ internal class WelcomeFilesCloseTest {
       }
     }
     ApplicationManager.getApplication().replaceService(FileChooserFactory::class.java, factory, disposable)
+  }
+
+  /**
+   * Vetoes each save of a document of a file with the name [fileName] while [veto] gives true, until the test ends.
+   */
+  private fun vetoSaveOf(fileName: String, veto: () -> Boolean) {
+    val vetoer = object : FileDocumentSynchronizationVetoer() {
+      override fun maySaveDocument(document: Document, isSaveExplicit: Boolean): Boolean {
+        return !veto() || FileDocumentManager.getInstance().getFile(document)?.name != fileName
+      }
+    }
+    FileDocumentSynchronizationVetoer.EP_NAME.point.registerExtension(vetoer, disposable)
   }
 
   /**

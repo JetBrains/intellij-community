@@ -22,9 +22,11 @@ import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.impl.FusAwareAction
 import com.intellij.openapi.application.ApplicationBundle
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.command.undo.UndoUtil
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.editor.ex.DocumentEx
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.fileChooser.FileChooserFactory
 import com.intellij.openapi.fileChooser.FileSaverDescriptor
@@ -346,6 +348,7 @@ private fun doSaveFilesOnExit(
  * Returns the files that their targets hold now.
  * A failure with an exception goes to the log, and one error dialog names all such files.
  * A file whose target document stays unsaved gets no dialog here, see [writeFile].
+ * The target document of a write that fails keeps no text of the Home file, so a later save of all documents does not write it.
  */
 private fun writeWelcomeFiles(project: Project, files: List<VirtualFile>, target: (VirtualFile) -> VirtualFile): List<VirtualFile> {
   val written = ArrayList<VirtualFile>()
@@ -408,6 +411,7 @@ private fun createChildFile(targetDir: VirtualFile, name: String, extensionWithD
  * - [targetFile] has no writable document. A binary file format is an example.
  *
  * Returns false when the document of [targetFile] stays unsaved. For an I/O error of that save, the platform shows its own dialog.
+ * After a save that fails, also with an exception, the document of [targetFile] gets back the text from before the write.
  * Throws an [IOException] when the copy on disk fails.
  */
 @Throws(IOException::class)
@@ -425,9 +429,21 @@ private fun writeFile(manager: FileDocumentManager, file: VirtualFile, targetFil
   }
   else {
     targetFile.refresh(false, false)
-    target.setText(source.charsSequence)
-    manager.saveDocument(target)
-    if (manager.isDocumentUnsaved(target)) {
+    val wasUnsaved = manager.isDocumentUnsaved(target)
+    val previousText = target.immutableCharSequence
+    val previousStamp = target.modificationStamp
+    var saved = false
+    try {
+      target.setText(source.charsSequence)
+      manager.saveDocument(target)
+      saved = !manager.isDocumentUnsaved(target)
+    }
+    finally {
+      if (!saved) {
+        restoreTarget(manager, targetFile, target, previousText, previousStamp, wasUnsaved)
+      }
+    }
+    if (!saved) {
       return false
     }
 
@@ -437,6 +453,32 @@ private fun writeFile(manager: FileDocumentManager, file: VirtualFile, targetFil
     TrustedProjects.setProjectTrusted(locatedProject, true)
   }
   return true
+}
+
+/**
+ * Puts [text] and [stamp] back into [target], the document of [targetFile], after a save of [target] that failed.
+ * With [wasUnsaved], the document stays unsaved, as it was before the save. Without it, the document has no unsaved text again.
+ * A failure goes to the log, so the exception of the save stays the one that the caller gets.
+ */
+private fun restoreTarget(
+  manager: FileDocumentManager,
+  targetFile: VirtualFile,
+  target: Document,
+  text: CharSequence,
+  stamp: Long,
+  wasUnsaved: Boolean,
+) {
+  try {
+    CommandProcessor.getInstance().executeCommand(null, { (target as DocumentEx).replaceText(text, stamp) }, "", null)
+    if (!wasUnsaved) {
+      // The text and the stamp equal the file again, so the save writes nothing.
+      manager.saveDocument(target)
+    }
+  }
+  catch (e: Exception) {
+    rethrowControlFlowException(e)
+    LOG.warn("Cannot put back the text of the document of ${targetFile.path}", e)
+  }
 }
 
 /**
