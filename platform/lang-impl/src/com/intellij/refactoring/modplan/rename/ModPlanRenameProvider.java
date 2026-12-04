@@ -317,8 +317,9 @@ public interface ModPlanRenameProvider {
     }
 
     private @Nullable SymbolPointer keyOf(@NotNull SymbolPointer subject) {
+      if (myNewNames.containsKey(subject)) return subject;
       for (SymbolPointer key : myNewNames.keySet()) {
-        if (key == subject || key.isSameSymbol(subject)) return key;
+        if (key.isSameSymbol(subject)) return key;
       }
       return null;
     }
