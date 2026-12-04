@@ -1,7 +1,11 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_non_classpath_data.bzl", "ij_plugin_library_entries")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
 load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
+load("//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "select_for_target_platform")
 
 ### auto-generated section `dev intellij.pty4j.plugin` start
 dist_plugin(
@@ -44,14 +48,81 @@ dist_complex_plugin(
 )
 ### auto-generated section `dev intellij.pty4j.plugin` end
 
+# The native files of each directory go to the same directory under `lib/pty4j/`, as the build scripts put the files of `pty4j`.
+# `//libraries/pty4j` keeps the native entries out of its jar. The build scripts sign the files when they build the IDE artifacts.
+[
+    ij_plugin_library_entries(
+        name = "pty4j-natives-" + directory.replace("/", "-"),
+        entries = {"resources/com/pty4j/native/" + directory + "/": "lib/pty4j/" + directory},
+        jar_name = "pty4j.jar",
+        library = "@lib//:libraries-pty4j-pty4j",
+    )
+    for directory in [
+        "linux/aarch64",
+        "linux/x86-64",
+        "win/aarch64",
+        "win/x86-64",
+    ]
+]
+
+# The macOS files are universal, so both macOS platforms use them. A directory entry gives the mode `0644` to each file,
+# so `pkg_files` maps the executable file with the mode `0755`.
+ij_plugin_library_entries(
+    name = "pty4j-natives-darwin",
+    entries = {"resources/com/pty4j/native/darwin/libpty.dylib": "lib/pty4j/darwin/libpty.dylib"},
+    jar_name = "pty4j.jar",
+    library = "@lib//:libraries-pty4j-pty4j",
+)
+
+ij_plugin_library_entries(
+    name = "pty4j-natives-darwin-executable-entries",
+    entries = {"resources/com/pty4j/native/darwin/pty4j-unix-spawn-helper": "lib/pty4j/darwin/pty4j-unix-spawn-helper"},
+    jar_name = "pty4j.jar",
+    library = "@lib//:libraries-pty4j-pty4j",
+)
+
+pkg_files(
+    name = "pty4j-natives-darwin-executables",
+    srcs = [":pty4j-natives-darwin-executable-entries"],
+    attributes = pkg_attributes(mode = "0755"),
+    prefix = "lib/pty4j/darwin",
+    strip_prefix = strip_prefix.files_only(),
+)
+
+PTY4J_DARWIN_FILES = [
+    ":pty4j-natives-darwin",
+    ":pty4j-natives-darwin-executables",
+]
+
+# The native files of the target platform. The cross-platform variant has the files of all platforms, as the build scripts give
+# without a target OS.
+PTY4J_FILES = select_for_target_platform(
+    {
+        "darwin_aarch64": PTY4J_DARWIN_FILES,
+        "darwin_x64": PTY4J_DARWIN_FILES,
+        "linux_aarch64": [":pty4j-natives-linux-aarch64"],
+        "linux_x64": [":pty4j-natives-linux-x86-64"],
+        "windows_aarch64": [":pty4j-natives-win-aarch64"],
+        "windows_x64": [":pty4j-natives-win-x86-64"],
+    },
+    default = PTY4J_DARWIN_FILES + [
+        ":pty4j-natives-linux-aarch64",
+        ":pty4j-natives-linux-x86-64",
+        ":pty4j-natives-win-aarch64",
+        ":pty4j-natives-win-x86-64",
+    ],
+)
+
 ### auto-generated section `build intellij.pty4j.plugin` start
-jvm_library(
+ij_plugin_module(
     name = "plugin",
     srcs = glob(
         [],
         allow_empty = True,
     ),
     module_name = "intellij.pty4j.plugin",
+    # manually written attribute
+    non_classpath_data = PTY4J_FILES,
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
@@ -65,10 +136,22 @@ jvm_library(
 )
 ### auto-generated section `build intellij.pty4j.plugin` end
 
+### auto-generated section `plugin intellij.pty4j.plugin` start
+ij_plugin(
+    name = "plugin_plugin",
+    descriptor_module = ":plugin_plugin_module",
+    content_modules = ["//libraries/pty4j:pty4j_plugin_module"],
+    # manually written attribute
+    platform_specific = True,
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `plugin intellij.pty4j.plugin` end
+
 ### auto-generated section `iml intellij.pty4j.plugin` start
 jps_module(
     name = "intellij.pty4j.plugin",
     descriptors = ["resources/META-INF/plugin.xml"],
+    plugin = True,
     target = "plugin",
 )
 ### auto-generated section `iml intellij.pty4j.plugin` end

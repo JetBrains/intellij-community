@@ -1,5 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 ### auto-generated section `dev intellij.libraries.pty4j` start
@@ -11,14 +11,21 @@ content_module_jar(
 )
 ### auto-generated section `dev intellij.libraries.pty4j` end
 
+# The native entries go to `lib/pty4j` of the PTY4J plugin, see `//plugins/pty4j/plugin`, as the build scripts do for the library `pty4j`.
+
 ### auto-generated section `build intellij.libraries.pty4j` start
-jvm_library(
+ij_plugin_module(
     name = "pty4j",
     srcs = glob(
         [],
         allow_empty = True,
     ),
     module_name = "intellij.libraries.pty4j",
+    packed_deps = ["@lib//:libraries-pty4j-pty4j"],
+    # manually written attribute
+    packed_deps_entry_renaming = {
+        "@lib//:libraries-pty4j-pty4j": {"pty4j.jar!/resources/com/pty4j/native/": "$skip"},
+    },
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
