@@ -143,9 +143,6 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
     if (useCompileClasspathPackaging) {
       // use jars instead of class folders for everything on the compile classpath
       // https://docs.gradle.org/current/userguide/java_library_plugin.html#sec:java_library_classes_usage
-      if (isGradleOlderThan("5.6.1")) {
-        return;
-      }
       settings.setVmOptions("-Dorg.gradle.java.compile-classpath-packaging=true");
     }
     ExternalSystemProgressNotificationManager notificationManager =

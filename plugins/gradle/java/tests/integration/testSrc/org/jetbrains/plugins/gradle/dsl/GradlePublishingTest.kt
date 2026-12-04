@@ -10,6 +10,8 @@ import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.service.resolve.GradleCommonClassNames.GRADLE_API_ARTIFACTS_REPOSITORIES_MAVEN_ARTIFACT_REPOSITORY
 import org.junit.jupiter.params.ParameterizedTest
 
+private const val PUBLISHING_EXTENSION_FQN = "org.gradle.api.publish.internal.DefaultPublishingExtension"
+
 class GradlePublishingTest : GradleCodeInsightTestCase() {
 
   @ParameterizedTest
@@ -17,7 +19,7 @@ class GradlePublishingTest : GradleCodeInsightTestCase() {
   fun `test publishing closure delegate`(gradleVersion: GradleVersion, decorator: String) {
     test(gradleVersion, FIXTURE_BUILDER) {
       testBuildscript(decorator, "publishing { <caret> }") {
-        closureDelegateTest(getPublishingExtensionFqn(), 1)
+        closureDelegateTest(PUBLISHING_EXTENSION_FQN, 1)
       }
     }
   }

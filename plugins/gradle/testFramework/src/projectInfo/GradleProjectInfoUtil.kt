@@ -132,17 +132,13 @@ fun multiModuleProjectInfo(
       }
     }
 
-    val includedProjectIdeName = when (GradleVersionUtil.isGradleAtLeast(gradleVersion, "6.0")) {
-      true -> "includedProject"
-      else -> "includedProjectName"
-    }
-    compositeInfo(includedProjectIdeName, "../includedProject") {
+    compositeInfo("includedProject", "../includedProject") {
       settingsFile {
         setProjectName("includedProjectName")
         include("module")
       }
       simpleJavaRootModuleInfo(groupId = "includedProjectGroup", version = "1.0")
-      simpleJavaModuleInfo("$includedProjectIdeName.module", "module", groupId = "includedProjectModuleGroup", version = "1.0")
+      simpleJavaModuleInfo("includedProject.module", "module", groupId = "includedProjectModuleGroup", version = "1.0")
     }
     if (includeProjectsWithDuplicatedNames) {
       compositeInfo("includedProject2", "../includedProject2") {

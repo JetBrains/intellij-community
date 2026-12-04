@@ -1288,7 +1288,7 @@ class GradleTestAssertionTest : GradleTestExecutionTestCase() {
       assertTestViewTree {
         assertNode("Gradle suite") {
           assertNode("Gradle test") {
-            assertNode("TestCase", flattenIf = isGradleOlderThan("5.0")) {
+            assertNode("TestCase") {
               assertNode("test_assert_equals_for_ints") {
                 assertTestConsoleContains("""
                   |
@@ -1458,7 +1458,7 @@ class GradleTestAssertionTest : GradleTestExecutionTestCase() {
       assertTestViewTree {
         assertNode("Gradle suite") {
           assertNode("Gradle test") {
-            assertNode("TestCase", flattenIf = isGradleOlderThan("5.0")) {
+            assertNode("TestCase") {
               assertNode("test_assert_equals_for_ints") {
                 assertTestConsoleContains("""
                   |

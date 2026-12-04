@@ -54,14 +54,12 @@ abstract class GradleOutputParsersMessagesImportingTestCase : BuildViewMessagesI
     }
 
     @JvmStatic
-    fun GradleScriptTreeBuilder.mavenRepository(url: String, useOldStyleMetadata: Boolean) {
+    fun GradleScriptTreeBuilder.mavenRepositoryWithArtifactMetadata(url: String) {
       call("maven") {
         assign("url", url)
-        if (useOldStyleMetadata) {
-          call("metadataSources") {
-            call("mavenPom")
-            call("artifact")
-          }
+        call("metadataSources") {
+          call("mavenPom")
+          call("artifact")
         }
       }
     }

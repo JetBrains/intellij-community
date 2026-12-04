@@ -660,18 +660,16 @@ class GradlePhasedSyncTest : GradlePhasedSyncTestCase() {
     Disposer.newDisposable().use { disposable ->
       Registry.get("gradle.phased.sync.bridge.disabled").setValue(true, disposable)
 
-      val includedProjectName = if (isGradleAtLeast("6.0")) "includedProject" else "includedProjectName"
-
       val modulesToSetSdks = listOf(
         "rootProjectName.module",
-        "$includedProjectName.module"
+        "includedProject.module"
       )
 
       val modulesToAddLibraries = listOf(
         "rootProjectName.main", "rootProjectName.test",
         "rootProjectName.module.main", "rootProjectName.module.test",
-        "$includedProjectName.main", "$includedProjectName.test",
-        "$includedProjectName.module.main", "$includedProjectName.module.test"
+        "includedProject.main", "includedProject.test",
+        "includedProject.module.main", "includedProject.module.test"
       )
 
       val (libraryDependency, libraryData) = prepareFakeLibrary()

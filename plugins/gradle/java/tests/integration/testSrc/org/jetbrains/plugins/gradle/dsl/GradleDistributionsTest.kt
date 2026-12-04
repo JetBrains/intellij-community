@@ -15,6 +15,8 @@ import org.jetbrains.plugins.gradle.service.resolve.GradleCommonClassNames.GRADL
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 
+private const val DISTRIBUTION_CONTAINER_FQN = "org.gradle.api.NamedDomainObjectContainer<org.gradle.api.distribution.Distribution>"
+
 class GradleDistributionsTest : GradleCodeInsightTestCase() {
 
   @ParameterizedTest
@@ -22,7 +24,7 @@ class GradleDistributionsTest : GradleCodeInsightTestCase() {
   fun `test distributions container`(gradleVersion: GradleVersion, decorator: String) {
     test(gradleVersion, FIXTURE_BUILDER) {
       testBuildscript(decorator, "<caret>distributions") {
-        referenceExpressionTest(GradleExtensionProperty::class.java, getDistributionContainerFqn())
+        referenceExpressionTest(GradleExtensionProperty::class.java, DISTRIBUTION_CONTAINER_FQN)
       }
     }
   }
@@ -32,7 +34,7 @@ class GradleDistributionsTest : GradleCodeInsightTestCase() {
   fun `test distributions call`(gradleVersion: GradleVersion, decorator: String) {
     test(gradleVersion, FIXTURE_BUILDER) {
       testBuildscript(decorator, "<caret>distributions {}") {
-        methodCallTest(PsiMethod::class.java, getDistributionContainerFqn())
+        methodCallTest(PsiMethod::class.java, DISTRIBUTION_CONTAINER_FQN)
       }
     }
   }
@@ -42,7 +44,7 @@ class GradleDistributionsTest : GradleCodeInsightTestCase() {
   fun `test distributions closure delegate`(gradleVersion: GradleVersion, decorator: String) {
     test(gradleVersion, FIXTURE_BUILDER) {
       testBuildscript(decorator, "distributions { <caret> }") {
-        closureDelegateTest(getDistributionContainerFqn(), 1)
+        closureDelegateTest(DISTRIBUTION_CONTAINER_FQN, 1)
       }
     }
   }

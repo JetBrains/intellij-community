@@ -77,32 +77,29 @@ public class GradleCompositeImportingTest extends GradleImportingTestCase {
 
     importProject();
 
-    // Gradle 6 changes the IdentityPath return value
-    var appName = isGradleAtLeast("6.0")  ? "my-app" : "my-app-name";
-
     assertModules("adhoc",
-                  appName, appName + ".main", appName + ".test",
+                  "my-app", "my-app.main", "my-app.test",
                   "my-utils",
                   "my-utils.string-utils", "my-utils.string-utils.test", "my-utils.string-utils.main",
                   "my-utils.number-utils", "my-utils.number-utils.main", "my-utils.number-utils.test");
 
-    String[] rootModules = new String[]{"adhoc", appName, "my-utils", "my-utils.string-utils", "my-utils.number-utils"};
+    String[] rootModules = new String[]{"adhoc", "my-app", "my-utils", "my-utils.string-utils", "my-utils.number-utils"};
     for (String rootModule : rootModules) {
       assertModuleLibDeps(rootModule);
       assertModuleModuleDeps(rootModule);
     }
-    assertModuleModuleDeps(appName + ".main", "my-utils.number-utils.main", "my-utils.string-utils.main");
-    assertModuleModuleDepScope(appName + ".main", "my-utils.number-utils.main", COMPILE);
-    assertModuleModuleDepScope(appName + ".main", "my-utils.string-utils.main", COMPILE);
-    assertModuleLibDepScope(appName + ".main", "Gradle: org.apache.commons:commons-lang3:3.4", COMPILE);
+    assertModuleModuleDeps("my-app.main", "my-utils.number-utils.main", "my-utils.string-utils.main");
+    assertModuleModuleDepScope("my-app.main", "my-utils.number-utils.main", COMPILE);
+    assertModuleModuleDepScope("my-app.main", "my-utils.string-utils.main", COMPILE);
+    assertModuleLibDepScope("my-app.main", "Gradle: org.apache.commons:commons-lang3:3.4", COMPILE);
 
     assertTasksProjectPath("adhoc", getProjectPath());
     if (isGradleAtLeast("6.8")) {
       /* Has to be :my-app: as this is the name of the included build (rootProject.name) is not used for path construction */
-      assertTasksProjectPath(appName, getProjectPath(), ":my-app:");
+      assertTasksProjectPath("my-app", getProjectPath(), ":my-app:");
       assertTasksProjectPath("my-utils", getProjectPath(), ":my-utils:");
     } else {
-      assertTasksProjectPath(appName, path("../my-app"));
+      assertTasksProjectPath("my-app", path("../my-app"));
       assertTasksProjectPath("my-utils", path("../my-utils"));
     }
   }
@@ -535,10 +532,8 @@ public class GradleCompositeImportingTest extends GradleImportingTestCase {
 
     importProject("");
 
-    // Gradle 6 changes the IdentityPath return value
-    var pluginName = isGradleAtLeast("6.0")  ? "plugin" : "test-plugin";
     assertModules("project",
-                  pluginName, pluginName + ".main", pluginName + ".test",
+                  "plugin", "plugin.main", "plugin.test",
                   "consumer", "consumer.library", "consumer.library.main", "consumer.library.test", "consumer.library.integrationTest");
   }
 
@@ -575,14 +570,11 @@ public class GradleCompositeImportingTest extends GradleImportingTestCase {
 
     importProject("");
 
-    // Gradle 6 changed IdentityPath return value
-    var includedProjectName = isGradleAtLeast("6.0") ? "included-project" : "myId";
-
     assertModules("root-project",
                   "root-project.sub-project", "root-project.sub-project.main", "root-project.sub-project.test",
-                  includedProjectName, includedProjectName + ".main", includedProjectName + ".test");
+                  "included-project", "included-project.main", "included-project.test");
 
-    assertModuleModuleDeps("root-project.sub-project.main", includedProjectName + ".main");
+    assertModuleModuleDeps("root-project.sub-project.main", "included-project.main");
   }
 
   @Test

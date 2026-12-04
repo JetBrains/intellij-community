@@ -399,7 +399,7 @@ class GradleTestNavigationTest : GradleTestExecutionTestCase() {
       assertTestViewTree {
         assertNode("Gradle suite") {
           assertNode("Gradle test") {
-            assertNode("TestCase", flattenIf = isGradleOlderThan("5.0")) {
+            assertNode("TestCase") {
               assertPsiLocation("TestCase")
               assertNode("test") {
                 assertPsiLocation("TestCase", "test")
@@ -408,7 +408,7 @@ class GradleTestNavigationTest : GradleTestExecutionTestCase() {
                 assertPsiLocation("TestCase", "successful_test")
               }
             }
-            assertNode("ParametrizedTestCase", flattenIf = isGradleOlderThan("5.0")) {
+            assertNode("ParametrizedTestCase") {
               assertPsiLocation("ParametrizedTestCase")
               assertNode("parametrized_test[0](1, first)") {
                 assertPsiLocation("ParametrizedTestCase", "parametrized_test", "[0]")

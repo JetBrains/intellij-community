@@ -17,6 +17,8 @@ import org.jetbrains.plugins.groovy.lang.resolve.api.GroovyProperty
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.params.ParameterizedTest
 
+private const val EXTRA_PROPERTIES_EXTENSION_FQN = "org.gradle.internal.extensibility.DefaultExtraPropertiesExtension"
+
 class GradleExtensionsTest : GradleCodeInsightTestCase() {
 
   @ParameterizedTest
@@ -26,7 +28,7 @@ class GradleExtensionsTest : GradleCodeInsightTestCase() {
       testBuildscript("<caret>ext") {
         val ref = elementUnderCaret(GrReferenceExpression::class.java)
         assertInstanceOf<GroovyProperty>(ref.resolve())
-        assertTrue(ref.type!!.equalsToText(getExtraPropertiesExtensionFqn()))
+        assertTrue(ref.type!!.equalsToText(EXTRA_PROPERTIES_EXTENSION_FQN))
       }
     }
   }
@@ -38,7 +40,7 @@ class GradleExtensionsTest : GradleCodeInsightTestCase() {
       testBuildscript("<caret>ext {}") {
         val call = elementUnderCaret(GrMethodCallExpression::class.java)
         assertInstanceOf<GrMethod>(call.resolveMethod())
-        assertTrue(call.type!!.equalsToText(getExtraPropertiesExtensionFqn()))
+        assertTrue(call.type!!.equalsToText(EXTRA_PROPERTIES_EXTENSION_FQN))
       }
     }
   }
@@ -48,7 +50,7 @@ class GradleExtensionsTest : GradleCodeInsightTestCase() {
   fun `test project level extension closure delegate type`(gradleVersion: GradleVersion) {
     test(gradleVersion, FIXTURE_BUILDER) {
       testBuildscript("ext { <caret> }") {
-        closureDelegateTest(getExtraPropertiesExtensionFqn(), 1)
+        closureDelegateTest(EXTRA_PROPERTIES_EXTENSION_FQN, 1)
       }
     }
   }

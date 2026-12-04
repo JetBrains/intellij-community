@@ -13,7 +13,6 @@ import com.intellij.gradle.testFramework.projectInfo.buildFile
 import com.intellij.gradle.testFramework.projectInfo.gradleProjectInfo
 import com.intellij.gradle.testFramework.projectInfo.initProject
 import com.intellij.gradle.testFramework.projectInfo.simpleSettingsFile
-import com.intellij.gradle.toolingExtension.util.GradleVersionUtil
 import com.intellij.openapi.Disposable
 import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertBuildViewTree
 import com.intellij.platform.testFramework.assertion.BuildViewNodeAssertion
@@ -81,7 +80,7 @@ class GradleBuildIssueImportingTest(private val gradleVersion: GradleVersion) {
     assertBuildViewTree(syncView) {
       assertNode("failed") {
         assertNodeWithDeprecatedGradleWarning(gradleVersion)
-        assertBuildFailureNodes(gradleVersion, gradleDsl, brokenFile) {
+        assertBuildFailureNodes(gradleDsl, brokenFile) {
           assertNode(TEST_BUILD_ISSUE_TITLE) {
             assertIsNodeSelected(false)
             assertConsoleText(TEST_BUILD_ISSUE_DESCRIPTION + "\n\n")
@@ -106,7 +105,7 @@ class GradleBuildIssueImportingTest(private val gradleVersion: GradleVersion) {
     assertBuildViewTree(syncView) {
       assertNode("failed") {
         assertNodeWithDeprecatedGradleWarning(gradleVersion)
-        assertBuildFailureNodes(gradleVersion, gradleDsl, BrokenFile.BUILD_SCRIPT) {
+        assertBuildFailureNodes(gradleDsl, BrokenFile.BUILD_SCRIPT) {
           assertNode(TEST_BUILD_ISSUE_TITLE) {
             assertIsNodeSelected(false)
             assertConsoleText(TEST_BUILD_ISSUE_DESCRIPTION + "\n\n")
@@ -166,17 +165,13 @@ class GradleBuildIssueImportingTest(private val gradleVersion: GradleVersion) {
       }
     }
 
-    private fun getFailureTitle(gradleVersion: GradleVersion, gradleDsl: GradleDsl, brokenFile: BrokenFile): String =
+    private fun getFailureTitle(gradleDsl: GradleDsl, brokenFile: BrokenFile): String =
       when (gradleDsl) {
         GradleDsl.GROOVY -> when (brokenFile) {
           BrokenFile.SETTINGS_SCRIPT -> "A problem occurred evaluating settings 'project'."
           BrokenFile.BUILD_SCRIPT -> "A problem occurred evaluating root project 'project'."
         }
-        GradleDsl.KOTLIN -> when {
-          brokenFile == BrokenFile.BUILD_SCRIPT && !hasFilePosition(gradleVersion,
-                                                                    gradleDsl) -> "A problem occurred configuring root project 'project'."
-          else -> TEST_BUILD_SCRIPT_EXCEPTION_MESSAGE
-        }
+        GradleDsl.KOTLIN -> TEST_BUILD_SCRIPT_EXCEPTION_MESSAGE
       }
 
     private fun GradleScriptElementBuilder.throwTestBuildScriptException(gradleDsl: GradleDsl) =
@@ -188,11 +183,7 @@ class GradleBuildIssueImportingTest(private val gradleVersion: GradleVersion) {
         GradleDsl.KOTLIN -> code("throw $className(\"$message\")")
       }
 
-    private fun hasFilePosition(gradleVersion: GradleVersion, gradleDsl: GradleDsl): Boolean =
-      gradleDsl == GradleDsl.GROOVY || !GradleVersionUtil.isGradleOlderThan(gradleVersion, "4.10")
-
     private fun BuildViewNodeAssertion.assertBuildFailureNodes(
-      gradleVersion: GradleVersion,
       gradleDsl: GradleDsl,
       brokenFile: BrokenFile,
       assertIssues: BuildViewNodeAssertion.() -> Unit,
@@ -201,26 +192,15 @@ class GradleBuildIssueImportingTest(private val gradleVersion: GradleVersion) {
         BrokenFile.SETTINGS_SCRIPT -> gradleDsl.settingsScriptName
         BrokenFile.BUILD_SCRIPT -> gradleDsl.buildScriptName
       }
-      val failureTitle = getFailureTitle(gradleVersion, gradleDsl, brokenFile)
-      if (hasFilePosition(gradleVersion, gradleDsl)) {
-        assertNode(BUILD_FAILURE_TITLE) {
-          assertIsNodeSelected(true)
-          assertNode(scriptName) {
-            assertNode(failureTitle) {
-              assertIsNodeSelected(false)
-            }
-            assertIssues()
-          }
-        }
-      }
-      else {
-        assertNode(BUILD_FAILURE_TITLE) {
-          assertIsNodeSelected(true)
+      val failureTitle = getFailureTitle(gradleDsl, brokenFile)
+      assertNode(BUILD_FAILURE_TITLE) {
+        assertIsNodeSelected(true)
+        assertNode(scriptName) {
           assertNode(failureTitle) {
             assertIsNodeSelected(false)
           }
+          assertIssues()
         }
-        assertIssues()
       }
     }
   }

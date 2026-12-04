@@ -39,18 +39,11 @@ class GradleExtensionsImportingTest : GradleImportingTestCase() {
   }
 
   private fun getExpectedExtensionsMap(): Map<String, String> = buildMap {
-    put("ext", "org.gradle.api.internal.plugins.DefaultExtraPropertiesExtension")
+    put("ext", "org.gradle.internal.extensibility.DefaultExtraPropertiesExtension")
     put("idea", "org.gradle.plugins.ide.idea.model.IdeaModel")
     put("reporting", "org.gradle.api.reporting.ReportingExtension")
-    if (isGradleAtLeast("4.10")) {
-      put("sourceSets", "org.gradle.api.tasks.SourceSetContainer")
-      put("java", "org.gradle.api.plugins.internal.DefaultJavaPluginExtension")
-    }
-    if (isGradleAtLeast("5.2")) {
-      // Replaced ext Gradle extension
-      remove("ext", "org.gradle.api.internal.plugins.DefaultExtraPropertiesExtension")
-      put("ext", "org.gradle.internal.extensibility.DefaultExtraPropertiesExtension")
-    }
+    put("sourceSets", "org.gradle.api.tasks.SourceSetContainer")
+    put("java", "org.gradle.api.plugins.internal.DefaultJavaPluginExtension")
     if (isGradleAtLeast("6.2")) {
       put("javaInstalls", "org.gradle.jvm.toolchain.internal.DefaultJavaInstallationRegistry")
     }

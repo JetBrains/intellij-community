@@ -82,7 +82,6 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
   @TargetVersions("8.0+")
   public void testDelegationBuildsBuildSrc() throws IOException {
     var buildPath = "build/classes/java";
-    var junitTestAnnotation = isGradleAtLeast("4.7") ? "org.junit.jupiter.api.Test" : "org.junit.Test";
 
     createProjectSubFile("settings.gradle", settingsScript(
       it -> it.setProjectName("project")
@@ -116,7 +115,7 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
     createProjectSubFile("buildSrc/src/test/java/org/example/TestCase.java", """
         package org.example;
         
-        import %s;
+        import org.junit.jupiter.api.Test;
         
         public class TestCase {
         
@@ -126,7 +125,7 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
             Main.sayHello();
           }
         }
-      """.formatted(junitTestAnnotation));
+      """);
 
     assertDoesntExist(new File(getProjectPath(), "buildSrc/" + buildPath + "/main/org/example/Main.class"));
     assertDoesntExist(new File(getProjectPath(), "buildSrc/" + buildPath + "/test/org/example/TestCase.class"));
@@ -263,13 +262,10 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
                                     path("api/build/classes/java/main"),
                                     path("impl/build/classes/java/main"),
                                     path("api/build/libs/api.jar"),
-                                    path("impl/build/libs/impl.jar")));
-
-    if (isGradleAtLeast("5.2")) {
-      expected.addAll(asList(path("build/generated/sources/annotationProcessor/java/main"),
-                             path("api/build/generated/sources/annotationProcessor/java/main"),
-                             path("impl/build/generated/sources/annotationProcessor/java/main")));
-    }
+                                    path("impl/build/libs/impl.jar"),
+                                    path("build/generated/sources/annotationProcessor/java/main"),
+                                    path("api/build/generated/sources/annotationProcessor/java/main"),
+                                    path("impl/build/generated/sources/annotationProcessor/java/main")));
 
     if (isGradleAtLeast("6.3")) {
       expected.addAll(asList(path("build/generated/sources/headers/java/main"),
@@ -304,12 +300,9 @@ public class GradleDelegatedBuildTest extends GradleDelegatedBuildTestCase {
     compileModules("project.test");
 
     expected = new ArrayList<>(List.of(path("build/classes/java/main"),
-                       path("build/classes/java/test")));
-
-    if (isGradleAtLeast("5.2")) {
-      expected.addAll(asList(path("build/generated/sources/annotationProcessor/java/main"),
-                             path("build/generated/sources/annotationProcessor/java/test")));
-    }
+                       path("build/classes/java/test"),
+                       path("build/generated/sources/annotationProcessor/java/main"),
+                       path("build/generated/sources/annotationProcessor/java/test")));
 
     if (isGradleAtLeast("6.3")) {
       expected.addAll(asList(path("build/generated/sources/headers/java/main"),

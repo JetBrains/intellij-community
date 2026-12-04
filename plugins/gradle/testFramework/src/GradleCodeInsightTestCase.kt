@@ -114,25 +114,6 @@ abstract class GradleCodeInsightTestCase : GradleCodeInsightBaseTestCase(), Expr
     }
   }
 
-  fun getDistributionContainerFqn(): String {
-    return "org.gradle.api.NamedDomainObjectContainer<org.gradle.api.distribution.Distribution>"
-  }
-
-  fun getExtraPropertiesExtensionFqn(): String {
-    return when {
-      isGradleOlderThan("5.2") -> "org.gradle.api.internal.plugins.DefaultExtraPropertiesExtension"
-      else -> "org.gradle.internal.extensibility.DefaultExtraPropertiesExtension"
-    }
-  }
-
-  fun getPublishingExtensionFqn(): String {
-    return when {
-      isGradleOlderThan("4.8") -> "org.gradle.api.publish.internal.DefaultPublishingExtension"
-      isGradleAtLeast("5.0") -> "org.gradle.api.publish.internal.DefaultPublishingExtension"
-      else -> "org.gradle.api.publish.internal.DeferredConfigurablePublishingExtension"
-    }
-  }
-
   companion object {
     const val PROJECT_CONTEXTS = """
       "",

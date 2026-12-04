@@ -61,23 +61,13 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
         assertNode(":api:processResources")
         assertNode(":api:classes")
         assertNode(":api:jar")
-        if (isGradleAtLeast("4.7")) {
-          assertNode(":impl:compileJava") {
-            assertNode("App.java") {
-              assertNode("uses or overrides a deprecated API.")
-            }
-          }
-          assertNode(":impl:processResources")
-          assertNode(":impl:classes")
-        }
-        else {
-          assertNode(":impl:compileJava")
-          assertNode(":impl:processResources")
-          assertNode(":impl:classes")
+        assertNode(":impl:compileJava") {
           assertNode("App.java") {
             assertNode("uses or overrides a deprecated API.")
           }
         }
+        assertNode(":impl:processResources")
+        assertNode(":impl:classes")
       }
     }
 
@@ -98,20 +88,11 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
     assertBuildViewTree(buildView) {
       assertNode("failed") {
         assertNodeWithDeprecatedGradleWarning()
-        if (isGradleAtLeast("4.7")) {
-          assertNode(":brokenProject:compileJava") {
-            assertNode("App2.java") {
-              assertNode("';' expected")
-              assertNode("invalid method declaration; return type required")
-              assertCompilationReportErrors()
-            }
-          }
-        }
-        else {
-          assertNode(":brokenProject:compileJava")
+        assertNode(":brokenProject:compileJava") {
           assertNode("App2.java") {
             assertNode("';' expected")
             assertNode("invalid method declaration; return type required")
+            assertCompilationReportErrors()
           }
         }
       }
@@ -197,7 +178,7 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
     importProject {
       withJavaPlugin()
       withRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addTestImplementationDependency("junit:junit:99.99")
     }
@@ -247,7 +228,7 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
     importProject {
       withJavaPlugin()
       withRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addTestImplementationDependency("junit:junit:4.12")
       addTestImplementationDependency("junit:junit:99.99")

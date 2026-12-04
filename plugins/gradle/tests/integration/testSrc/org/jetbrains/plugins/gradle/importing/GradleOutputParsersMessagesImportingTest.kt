@@ -193,7 +193,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     importProject {
       withJavaPlugin()
       withRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addTestImplementationDependency("junit:junit:4.12")
     }
@@ -208,7 +208,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     importProject {
       withJavaPlugin()
       withRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addTestImplementationDependency("junit:junit:4.12")
       addTestImplementationDependency("junit:junit:99.99")
@@ -235,7 +235,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     importProject {
       withJavaPlugin()
       withRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addTestImplementationDependency("junit:junit:4.12")
       addTestImplementationDependency("junit:junit:99.99")
@@ -259,11 +259,10 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     currentExternalProjectSettings.isResolveModulePerSourceSet = true
     // check unresolved dependency for disabled offline mode
     GradleSettings.getInstance(myProject).isOfflineWork = false
-    val itemLinePrefix = if (isGradleOlderThan("4.8")) " " else "-"
     importProject {
       withJavaPlugin()
       withRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addTestImplementationDependency("junit:junit:4.12")
       addTestImplementationDependency("junit:junit:99.99")
@@ -279,8 +278,8 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
       assertEquals("    - junit:junit:99.99\n" +
                    "project:test: Could not find junit:junit:99.99.\n" +
                    "Searched in the following locations:\n" +
-                   "  $itemLinePrefix $MAVEN_REPOSITORY/junit/junit/99.99/junit-99.99.pom\n" +
-                   "  $itemLinePrefix $MAVEN_REPOSITORY/junit/junit/99.99/junit-99.99.jar\n" +
+                   "  - $MAVEN_REPOSITORY/junit/junit/99.99/junit-99.99.pom\n" +
+                   "  - $MAVEN_REPOSITORY/junit/junit/99.99/junit-99.99.jar\n" +
                    "Required by:\n" +
                    "    $projectQualifier\n" +
                    "\n" +
@@ -293,7 +292,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
   @Test
   fun `test unresolved build script dependencies errors on Sync`() {
     val artifacts = when {
-      currentGradleBaseVersion in version("4.6")..version("7.4") -> "artifacts"
+      currentGradleBaseVersion <= version("7.4") -> "artifacts"
       currentGradleBaseVersion >= version("8.7") -> "artifacts"
       else -> "files"
     }
@@ -337,7 +336,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     // successful import when repository is added
     importProject {
       withBuildScriptRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addBuildScriptDependency("classpath 'junit:junit:4.12'")
     }
@@ -351,7 +350,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     GradleSettings.getInstance(myProject).isOfflineWork = true
     importProject {
       withBuildScriptRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addBuildScriptDependency("classpath 'junit:junit:99.99'")
     }
@@ -380,11 +379,10 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     assertSyncViewRerunActions() // quick fix above uses Sync view 'rerun' action to restart import with changes offline mode
 
     // check unresolved dependency for disabled offline mode
-    val itemLinePrefix = if (isGradleOlderThan("4.8")) " " else "-"
     GradleSettings.getInstance(myProject).isOfflineWork = false
     importProject {
       withBuildScriptRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addBuildScriptDependency("classpath 'junit:junit:99.99'")
     }
@@ -404,8 +402,8 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
                    "> Could not resolve all $artifacts for configuration '$configurationName'.\n" +
                    "   > Could not find junit:junit:99.99.\n" +
                    "     Searched in the following locations:\n" +
-                   "       $itemLinePrefix $MAVEN_REPOSITORY/junit/junit/99.99/junit-99.99.pom\n" +
-                   "       $itemLinePrefix $MAVEN_REPOSITORY/junit/junit/99.99/junit-99.99.jar\n" +
+                   "       - $MAVEN_REPOSITORY/junit/junit/99.99/junit-99.99.pom\n" +
+                   "       - $MAVEN_REPOSITORY/junit/junit/99.99/junit-99.99.jar\n" +
                    "     Required by:\n" +
                    "         $projectQualifier\n", it.consoleText)
     }
@@ -632,7 +630,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
     importProject {
       withJavaPlugin()
       withRepository {
-        mavenRepository(MAVEN_REPOSITORY, isGradleAtLeast("6.0"))
+        mavenRepositoryWithArtifactMetadata(MAVEN_REPOSITORY)
       }
       addTestImplementationDependency("org.junit.jupiter:junit-jupiter:6.0.0")
     }
