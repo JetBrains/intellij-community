@@ -173,6 +173,9 @@ pub struct MergeSpec {
 /// One rule of `packed_deps_entry_renaming` of `ij_plugin_module` on one library source: it renames the entry `entry`
 /// to `target`, or skips it when `target` is `None`.
 ///
+/// An `entry` that ends with `/` is a directory rule. It skips each entry whose name starts with `entry`, and it has no
+/// `target`.
+///
 /// The entry filter of the source judges the entry by its name in the source jar, and a rule renames only an entry
 /// that the filter keeps. A rule resolves a collision between entries that ship. A legal notice that the library filter
 /// drops, such as `META-INF/NOTICE`, ships under no name, as in the jar of the Kotlin packer. A rule of a group of jars
@@ -188,10 +191,17 @@ pub struct EntryRule {
     pub id: String,
     /// The index of the library source in [`MergeSpec::sources`].
     pub source: usize,
-    /// The entry name in the source jar.
+    /// The entry name in the source jar, or a directory name that ends with `/`.
     pub entry: String,
     /// The entry name in the output jar, or `None` to skip the entry.
     pub target: Option<String>,
+}
+
+impl EntryRule {
+    /// Whether the rule skips each entry under the directory `entry`.
+    pub fn is_directory(&self) -> bool {
+        self.entry.ends_with('/')
+    }
 }
 
 /// What a merge did.
@@ -264,10 +274,16 @@ impl MergeSpec {
         let mut duplicates: Vec<String> = Vec::new();
         let mut entities: Vec<String> = Vec::new();
         let mut module_manifest: Option<&Path> = None;
-        // The rules of each library source by the entry they name, and the groups that found their entry.
+        // The rules of each library source by the entry they name, the directory rules of each library source, and the
+        // groups that found their entry.
         let mut rules: HashMap<usize, HashMap<&str, &EntryRule>> = HashMap::new();
+        let mut directory_rules: HashMap<usize, Vec<&EntryRule>> = HashMap::new();
         for rule in &self.entry_rules {
-            rules.entry(rule.source).or_default().insert(rule.entry.as_str(), rule);
+            if rule.is_directory() {
+                directory_rules.entry(rule.source).or_default().push(rule);
+            } else {
+                rules.entry(rule.source).or_default().insert(rule.entry.as_str(), rule);
+            }
         }
         let mut applied: HashSet<&str> = HashSet::new();
 
@@ -336,10 +352,14 @@ impl MergeSpec {
                 .filter(|natives| natives.index == i)
                 .map(|natives| &natives.reserved);
             let source_rules = rules.get(&i);
+            let source_directory_rules = directory_rules.get(&i);
             for entry in jar.entries() {
                 // The filter judges the name in the source jar. A rule renames or skips the entry before every other
                 // check, so each other check reads the new name.
-                let name: &str = match source_rules.and_then(|rules| rules.get(entry.name)) {
+                let rule = source_rules.and_then(|rules| rules.get(entry.name).copied()).or_else(|| {
+                    source_directory_rules.and_then(|rules| rules.iter().find(|rule| entry.name.starts_with(rule.entry.as_str())).copied())
+                });
+                let name: &str = match rule {
                     None => entry.name,
                     Some(rule) => {
                         applied.insert(rule.id.as_str());
@@ -493,8 +513,9 @@ impl MergeSpec {
 }
 
 impl MergeSpec {
-    /// Refuses an entry rule that names no library source, renames an entry to its own name, or names an entry that
-    /// another rule of the source names. A natives jar takes no rule, because its native names are reserved by name.
+    /// Refuses an entry rule that names no library source, renames an entry to its own name, renames a directory, or
+    /// names an entry that another rule of the source names. A directory rule names each entry under its directory.
+    /// A natives jar takes no rule, because its native names are reserved by name.
     fn validate_entry_rules(&self) -> Result<()> {
         if self.entry_rules.is_empty() {
             return Ok(());
@@ -515,6 +536,14 @@ impl MergeSpec {
             else {
                 bail!("{}: the entry rule {} names no library source", self.output.display(), rule.id);
             };
+            if rule.is_directory() && rule.target.is_some() {
+                bail!(
+                    "{}: the entry rule {} renames the directory '{}'; a directory rule can only skip",
+                    self.output.display(),
+                    rule.id,
+                    rule.entry
+                );
+            }
             if rule.target.as_deref() == Some(rule.entry.as_str()) {
                 bail!(
                     "{}: the entry rule {} renames '{}' to the same name",
@@ -528,6 +557,20 @@ impl MergeSpec {
                     "{}: two entry rules name '{}' of {}",
                     self.output.display(),
                     rule.entry,
+                    source.display()
+                );
+            }
+            if rule.is_directory()
+                && let Some(other) = self
+                    .entry_rules
+                    .iter()
+                    .find(|other| other.source == rule.source && other.entry != rule.entry && other.entry.starts_with(rule.entry.as_str()))
+            {
+                bail!(
+                    "{}: the entry rules name '{}' and '{}' under it of {}",
+                    self.output.display(),
+                    rule.entry,
+                    other.entry,
                     source.display()
                 );
             }

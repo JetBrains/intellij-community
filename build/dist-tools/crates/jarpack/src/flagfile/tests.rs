@@ -365,7 +365,7 @@ fn parse_flag_file_reads_the_entry_rules_of_a_library_source() {
     let spec = parse_recipe(
         &scratch,
         "output=out/a.jar\nmodule=mod/a.jar\nlibrary=lib/b.jar\nrename=1=about.html=about-b.html\nskip=2=META-INF/B.SF\n\
-         library=lib/c.jar\nlibrary=lib/d.jar\nskip=2=META-INF/B.SF\n",
+         library=lib/c.jar\nlibrary=lib/d.jar\nskip=2=META-INF/B.SF\nskip=3=native/\n",
     )
     .unwrap();
     let rule = |id: &str, source: usize, entry: &str, target: Option<&str>| EntryRule {
@@ -380,6 +380,7 @@ fn parse_flag_file_reads_the_entry_rules_of_a_library_source() {
             rule("1", 1, "about.html", Some("about-b.html")),
             rule("2", 1, "META-INF/B.SF", None),
             rule("2", 3, "META-INF/B.SF", None),
+            rule("3", 3, "native/", None),
         ]
     );
 }

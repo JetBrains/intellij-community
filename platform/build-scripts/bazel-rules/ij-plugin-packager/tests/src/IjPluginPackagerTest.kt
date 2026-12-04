@@ -414,6 +414,150 @@ internal class IjPluginPackagerTest {
     })
   }
 
+  @Test
+  fun skipsDirectoryOfContentModuleLibraries(@TempDir tempDirectory: Path) {
+    createContentModuleWithConflictingLibraries(tempDirectory.resolve("input"))
+
+    val outputDirectory = tempDirectory.resolve("output")
+    IjPluginPackager.packPlugin(
+      args = listOf(
+        "output",
+        "--descriptor_module",
+        "descriptor:input/descriptor.jar",
+        "--content_module",
+        "content.module:input/content-module.jar,input/first.jar,input/second.jar,input/third.jar",
+        // the group has two JARs, and only one of them contains the directory
+        "--skipped_library_entry",
+        "content.module:META-INF/:input/second.jar,input/third.jar",
+      ),
+      baseDir = tempDirectory,
+    )
+
+    outputDirectory.resolve("lib/modules").assertMatches(directoryContent {
+      zip("content.module.jar") {
+        file("__index__")
+        dir("META-INF") {
+          file("LICENSE", "first license")
+          file("NOTICE", "first notice")
+        }
+        file("content.module.xml", "<idea-plugin></idea-plugin>")
+        file("First.class", "first")
+        file("Second.class", "second")
+        file("Third.class", "third")
+      }
+    })
+  }
+
+  @Test
+  fun skipsDirectoryOfDescriptorModuleLibrary(@TempDir tempDirectory: Path) {
+    val inputDirectory = tempDirectory.resolve("input")
+    createDescriptorJar(inputDirectory)
+    createLibraryWithNativeFiles(inputDirectory)
+
+    val outputDirectory = tempDirectory.resolve("output")
+    IjPluginPackager.packPlugin(
+      args = listOf(
+        "output",
+        "--descriptor_module",
+        "descriptor:input/descriptor.jar,input/library.jar",
+        "--skipped_library_entry",
+        "descriptor:resources/native/:input/library.jar",
+      ),
+      baseDir = tempDirectory,
+    )
+
+    outputDirectory.resolve("lib").assertMatches(directoryContent {
+      zip("descriptor.jar") {
+        file("__index__")
+        dir("META-INF") {
+          file("plugin.xml", """
+            <idea-plugin>
+              <id>my.plugin</id>
+            </idea-plugin>
+          """.trimIndent())
+        }
+      }
+      zip("library.jar") {
+        file("__index__")
+        dir("resources") {
+          file("native-info.txt", "kept")
+        }
+        file("Library.class", "library")
+      }
+    })
+  }
+
+  @Test
+  fun reportsErrorIfSkippedDirectoryIsNotFound(@TempDir tempDirectory: Path) {
+    val inputDirectory = tempDirectory.resolve("input")
+    createDescriptorJar(inputDirectory)
+    createLibraryWithNativeFiles(inputDirectory)
+
+    val error = assertThrows(IjPluginPackagingException::class.java) {
+      IjPluginPackager.packPlugin(
+        args = listOf(
+          "output",
+          "--descriptor_module",
+          "descriptor:input/descriptor.jar,input/library.jar",
+          "--skipped_library_entry",
+          "descriptor:resources/missing/:input/library.jar",
+        ),
+        baseDir = tempDirectory,
+      )
+    }
+
+    assertEquals(
+      "'packed_deps_entry_renaming' of 'descriptor' specifies entries that are not found in the JARs: " +
+      "'resources/missing/' in ${inputDirectory.resolve("library.jar")}",
+      error.message,
+    )
+  }
+
+  @Test
+  fun reportsErrorIfEntryRuleIsUnderSkippedDirectory(@TempDir tempDirectory: Path) {
+    val inputDirectory = tempDirectory.resolve("input")
+    createDescriptorJar(inputDirectory)
+    createLibraryWithNativeFiles(inputDirectory)
+
+    val error = assertThrows(IjPluginPackagingException::class.java) {
+      IjPluginPackager.packPlugin(
+        args = listOf(
+          "output",
+          "--descriptor_module",
+          "descriptor:input/descriptor.jar,input/library.jar",
+          "--renamed_library_entry",
+          "descriptor:resources/native/linux/libfoo.so:libfoo.so:input/library.jar",
+          "--skipped_library_entry",
+          "descriptor:resources/native/:input/library.jar",
+        ),
+        baseDir = tempDirectory,
+      )
+    }
+
+    assertEquals(
+      "Two rules in 'packed_deps_entry_renaming' of 'descriptor' rename or skip " +
+      "'resources/native/linux/libfoo.so' and 'resources/native/' in ${inputDirectory.resolve("library.jar")}",
+      error.message,
+    )
+  }
+
+  private fun createLibraryWithNativeFiles(inputDirectory: Path) {
+    directoryContent {
+      zip("library.jar") {
+        dir("resources") {
+          dir("native") {
+            dir("linux") {
+              file("libfoo.so", "linux library")
+            }
+            file("foo.dll", "windows library")
+          }
+          file("native-info.txt", "kept")
+        }
+        file("Library.class", "library")
+      }
+    }.generate(inputDirectory)
+  }
+
   private fun createContentModuleWithConflictingLibraries(inputDirectory: Path) {
     directoryContent {
       zip("descriptor.jar") {

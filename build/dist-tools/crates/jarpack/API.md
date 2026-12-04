@@ -31,7 +31,7 @@ plan files through pluginpack. Each other input fails with an error that names i
 | A native entry in `nativelib::select` | ASCII | other names. The family match folds ASCII case only. |
 | The native tree before the pack | an empty directory | an absent directory, or a directory that holds an entry |
 | `rename=<rule>=<entry>=<target>`, `skip=<rule>=<entry>` | right after a `library=` line or another rule line, with no empty part and no `=` in a part | a rule after any other line, an empty part, or a part with `=` |
-| An entry rule | a library source, an entry that one jar of its rule has, a new name | a module source, a natives jar, a rule that renames to the same name, two rules of one entry of one jar, and a rule whose entry no jar of the rule has |
+| An entry rule | a library source, an entry that one jar of its rule has, a new name, a skipped directory that ends with `/` and holds an entry of one jar of its rule | a module source, a natives jar, a rule that renames to the same name, a rule that renames a directory, two rules of one entry of one jar, a rule under the directory of another rule of the same jar, and a rule whose entry no jar of the rule has |
 | `main-jar-layout=`, `merge-candidate=<module>=<path>`, `unused-inputs-list=` | one layout, candidates with distinct modules, one unused inputs list | a candidate or a list without a layout, a second layout or list, a module named twice, a natives jar, and a list that is an input or another output |
 
 The packer writes no directory record, and it refuses `directory-entries=` as an unknown option. A directory of a
@@ -108,6 +108,7 @@ reserves its names inside the merge.
 An `EntryRule` of `MergeSpec::entry_rules` is one rule of `packed_deps_entry_renaming` of `ij_plugin_module` on one
 library source. The entry filter of the source judges the name in the source jar, so a legal notice that the library
 filter drops ships under no name. A rule renames or skips an entry that the filter keeps.
+A rule whose entry ends with `/` is a directory rule. It skips each entry under that directory, and it renames nothing.
 A rule of a group of jars has one `id` on each jar of the group. The merge refuses an `id` whose entry no jar of the
 group has, as `LibraryEntryRenaming.checkAllRulesApplied` does. A group spans the jars of one recipe, so a rule on the
 separate `packed_deps` jars of a descriptor module must find its entry in each jar. That is stricter than `ij_plugin`.

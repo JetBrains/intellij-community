@@ -41,10 +41,10 @@ def _jar_prefix_test_impl(ctx):
     asserts.equals(
         env,
         {
-            ",".join(_FIXTURE_JARS): ({}, ["c.txt"]),
+            ",".join(_FIXTURE_JARS): ({}, ["c.txt", "native/"]),
             "first-1.2.jar": ({"a.txt": "a-first.txt", "b.txt": "b-first.txt"}, []),
             "second-2.0.jar": ({"a.txt": "a-second.txt"}, []),
-            "third.jar": ({}, ["a.txt"]),
+            "third.jar": ({}, ["a.txt", "native/third/"]),
         },
         groups,
     )
@@ -107,10 +107,13 @@ def packed_deps_entry_renaming_tests(name):
             multi_jar_library: {
                 "c.txt": "$skip",
                 "first-1.2.jar!/a.txt": "a-first.txt",
+                # a path that ends with '/' skips each entry under the directory
+                "native/": "$skip",
                 # the name without the version selects the same JAR
                 "first.jar!/b.txt": "b-first.txt",
                 "second-2.0.jar!/a.txt": "a-second.txt",
                 "third.jar!/a.txt": "$skip",
+                "third.jar!/native/third/": "$skip",
             },
         },
         tags = ["manual"],
@@ -129,6 +132,9 @@ def packed_deps_entry_renaming_tests(name):
         ("empty-target", [_LIBRARY], _LIBRARY, {"a.txt": ""}, unsupported_path),
         ("absolute-source", [_LIBRARY], _LIBRARY, {"/a.txt": "b.txt"}, unsupported_path),
         ("directory-target", [_LIBRARY], _LIBRARY, {"a.txt": "b/"}, unsupported_path),
+        ("directory-rename", [_LIBRARY], _LIBRARY, {"a/": "b/"}, "renames the directory 'a/'"),
+        ("directory-root", [_LIBRARY], _LIBRARY, {"/": "$skip"}, unsupported_path),
+        ("directory-double-slash", [_LIBRARY], _LIBRARY, {"a//b/": "$skip"}, unsupported_path),
         ("same-path", [_LIBRARY], _LIBRARY, {"a.txt": "a.txt"}, "renames 'a.txt' to the same path"),
         ("unknown-jar", [multi_jar_library], multi_jar_library, {"fourth.jar!/a.txt": "b.txt"}, "matches 0 JARs of the label"),
         ("ambiguous-jar", [multi_jar_library], multi_jar_library, {"second.jar!/a.txt": "b.txt"}, "matches 2 JARs of the label"),

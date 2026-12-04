@@ -11,7 +11,7 @@ PluginModuleInfo = provider(
         "module_name": "The module name (from the `<module>` tag for a content module, or the JPS module name for a plugin descriptor module).",
         "all_output_jars": "All JARs that should be packed together with the module inside the plugin distribution",
         "non_classpath_data": "Files, directories and archives to be put into the plugin distribution; consists of structs with `file`, `relative_path` and `mode` properties for a copy, and with `archive`, `relative_path` and `strip_components` properties for an archive to extract",
-        "packed_jar_entry_renamings": "Entries of `packed_deps` JARs to rename or skip; consists of structs with `jars`, `renamed` (a dict of the source path to the new path) and `skipped` (a list of source paths) properties",
+        "packed_jar_entry_renamings": "Entries of `packed_deps` JARs to rename or skip; consists of structs with `jars`, `renamed` (a dict of the source path to the new path) and `skipped` (a list of source paths; a path that ends with `/` skips each entry under that directory) properties",
         "platform_specific": "Whether `non_classpath_data` is a `select()`, so the data depends on the target platform",
     },
 )
@@ -83,12 +83,19 @@ def _collect_entry_renamings(packed_deps_entry_renaming, jars_by_label):
                 jar = _select_library_jar(jar_name, jars, label, attr = "packed_deps_entry_renaming")
                 selected_jars = [jar]
                 group_key = jar.path
-            _check_entry_path(source_path, label)
+            is_skipped = target_path == _SKIP_ENTRY
+            _check_entry_path(source_path, label, allow_directory = True)
+            if not is_skipped and source_path.endswith("/"):
+                fail(
+                    "packed_deps_entry_renaming of %s renames the directory '%s': a directory can only map to '%s'" %
+                    (label, key, _SKIP_ENTRY),
+                    attr = "packed_deps_entry_renaming",
+                )
             group = groups.get(group_key)
             if group == None:
                 group = struct(jars = selected_jars, renamed = {}, skipped = [])
                 groups[group_key] = group
-            if target_path == _SKIP_ENTRY:
+            if is_skipped:
                 group.skipped.append(source_path)
                 continue
             _check_entry_path(target_path, label)
@@ -98,12 +105,17 @@ def _collect_entry_renamings(packed_deps_entry_renaming, jars_by_label):
         result.extend(groups.values())
     return result
 
-def _check_entry_path(path, label):
-    """Fails for a path that cannot be a JAR entry or that contains a separator of the packager arguments."""
-    if type(path) != "string" or not path or path.startswith("/") or path.endswith("/") or any([c in path for c in [":", ",", "\n"]]):
+def _check_entry_path(path, label, allow_directory = False):
+    """Fails for a path that cannot be a JAR entry or that contains a separator of the packager arguments.
+
+    If `allow_directory` is true, the path can also be a directory path that ends with `/`.
+    """
+    if (type(path) != "string" or not path or path.startswith("/") or "//" in path or
+        (path.endswith("/") and not allow_directory) or any([c in path for c in [":", ",", "\n"]])):
+        expected = "a relative file path or directory path ending with '/'" if allow_directory else "a relative file path"
         fail(
-            "packed_deps_entry_renaming of %s specifies unsupported entry path %r: expected a relative file path without ':', ',' and line breaks" %
-            (label, path),
+            "packed_deps_entry_renaming of %s specifies unsupported entry path %r: expected %s without ':', ',' and line breaks" %
+            (label, path, expected),
             attr = "packed_deps_entry_renaming",
         )
 
@@ -178,7 +190,9 @@ _ij_plugin_module = rule(
 
             Each key is a label from `packed_deps`. Each value is a JSON object that maps the path of an entry in the JARs of that label
             to the new path of the entry, or to `$skip`. The packager does not pack an entry that maps to `$skip`.
-            The packager reports an error if an entry is in none of the JARs of its label.
+            A path that ends with `/` is a directory, for example `resources/com/pty4j/native/`. It can map only to `$skip`.
+            The packager then does not pack any entry under that directory.
+            The packager reports an error if an entry, or an entry under a directory, is in none of the JARs of its label.
 
             An entry path applies to all JARs of the label. To select one JAR, write `<jar-file-name>!/<entry-path>`.
             The JAR file name is the name with the version, for example `asm-tree-9.10.1.jar`, or without it, for example `asm-tree.jar`.
@@ -214,6 +228,7 @@ def ij_plugin_module(
         packed_deps: Dependencies that should be packed together with this module in the plugin distribution
         packed_deps_entry_renaming: A dict that maps a label from `packed_deps` to a dict of entry paths in its JARs.
             The inner dict maps the path of an entry to its new path, or to `$skip` to leave the entry out.
+            A path that ends with `/` maps to `$skip` and leaves out each entry under that directory.
             The path of an entry applies to all JARs of the label. `<jar-file-name>!/<entry-path>` selects one JAR,
             by the file name with or without the version.
             Use it when two JARs that the packager merges into one JAR have an entry with the same path.

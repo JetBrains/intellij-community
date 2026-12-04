@@ -64,7 +64,8 @@ pub struct MergeCandidate {
 /// that says one thing and packs another, so the parser refuses it.
 ///
 /// `rename=<rule>=<entry>=<target>` and `skip=<rule>=<entry>` follow a `library=` line or another such line, and add
-/// an [`EntryRule`] to that library source. The cut is at each `=`, so no part holds one.
+/// an [`EntryRule`] to that library source. The cut is at each `=`, so no part holds one. A `skip=` entry that ends
+/// with `/` skips each entry under that directory.
 ///
 /// `main-jar-layout=`, `merge-candidate=` and `unused-inputs-list=` state a [`MainJarMerge`].
 ///

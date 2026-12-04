@@ -47,7 +47,8 @@ import kotlin.io.path.readText
  *   specified library JARs of the module the path `target_path` in the output JAR; the `packed_deps_entry_renaming` attribute of
  *   `ij_plugin_module` gives these arguments. The packager reports an error if none of the JARs contains `source_path`;
  * * `--skipped_library_entry module_name:source_path:path_to_jar[,path_to_jar...]`: does not pack the entry `source_path` of the specified
- *   library JARs of the module. The packager reports an error if none of the JARs contains `source_path`;
+ *   library JARs of the module. If `source_path` ends with `/`, the packager does not pack any entry under that directory. The packager
+ *   reports an error if none of the JARs contains `source_path`, or an entry under it;
  * * `--packed_modules path`: enables generation of the `packed-modules.yaml` file, which names each jar in the distribution and the modules packed into it;
  * * `--file_attributes path`: enables generation of the `file-attributes.txt` file, which states each mode other than `0644`, see [FileAttributesWriter];
  * * `--plugin_version version`: updates `<version>` tag in `plugin.xml` with the provided version;

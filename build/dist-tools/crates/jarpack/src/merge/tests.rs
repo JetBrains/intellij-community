@@ -827,6 +827,43 @@ fn an_entry_rule_renames_or_skips_an_entry_of_its_library() {
     assert!(!entry_names(&data).iter().any(|name| name == "org/first/skipped.txt"));
 }
 
+/// A directory rule skips each entry under its directory, and a directory without an entry is refused.
+#[test]
+fn a_directory_rule_skips_each_entry_under_its_directory() {
+    let scratch = Scratch::new();
+    let library = write_zip_jar(
+        &scratch,
+        "natives.jar",
+        &[
+            entry("org/natives/N.class", "n"),
+            entry("resources/native/linux/libn.so", "linux"),
+            entry("resources/native/win/n.dll", "win"),
+            entry("resources/native-info.txt", "kept"),
+        ],
+    );
+    let (data, _) = pack(
+        &scratch,
+        MergeSpec {
+            entry_rules: vec![rule("1", 0, "resources/native/", None)],
+            ..spec("skipped-directory.jar", vec![Source::library(&library)])
+        },
+    );
+    let names = entry_names(&data);
+    assert!(names.iter().any(|name| name == "org/natives/N.class"), "{names:?}");
+    assert!(names.iter().any(|name| name == "resources/native-info.txt"), "{names:?}");
+    assert!(!names.iter().any(|name| name.starts_with("resources/native/")), "{names:?}");
+
+    let missing = MergeSpec {
+        entry_rules: vec![rule("2", 0, "resources/absent/", None)],
+        ..spec(scratch.dir().join("absent.jar").to_str().unwrap(), vec![Source::library(&library)])
+    };
+    assert!(
+        pack_error(&missing).contains("the entry rule 2 names 'resources/absent/', and none of its jars has that entry"),
+        "{}",
+        pack_error(&missing)
+    );
+}
+
 /// A rule of a legal notice that the library filter drops applies, and the notice ships under no name.
 #[test]
 fn an_entry_rule_does_not_bring_back_an_entry_that_the_filter_drops() {
@@ -900,6 +937,21 @@ fn an_entry_rule_that_cannot_apply_is_refused() {
             "two entry rules name 'a'",
         ),
         ("an empty id", vec![rule("", 0, "a", None)], "an empty id or entry name"),
+        (
+            "a renamed directory",
+            vec![rule("1", 0, "dir/", Some("other/"))],
+            "renames the directory 'dir/'",
+        ),
+        (
+            "an entry under a directory rule",
+            vec![rule("1", 0, "dir/a", Some("b")), rule("2", 0, "dir/", None)],
+            "the entry rules name 'dir/' and 'dir/a' under it",
+        ),
+        (
+            "nested directory rules",
+            vec![rule("1", 0, "dir/", None), rule("2", 0, "dir/sub/", None)],
+            "the entry rules name 'dir/' and 'dir/sub/' under it",
+        ),
     ] {
         let refused = MergeSpec {
             entry_rules: rules,
