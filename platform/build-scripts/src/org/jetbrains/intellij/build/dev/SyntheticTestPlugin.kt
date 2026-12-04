@@ -36,8 +36,8 @@ private const val JETBRAINS_NAMESPACE = "jetbrains"
 private const val LIBRARY_MODULE_PREFIX = "intellij.libraries."
 
 /**
- * Test support modules with production roots that the rule of the generator does not name and no product registers: the
- * platform packs `intellij.java.rt` as a plain jar, and the rest exist for test runs only.
+ * Test support modules with production roots that the rule of the generator does not name. A product without the Java
+ * plugin does not register `intellij.java.rt`, and the rest exist for test runs only.
  */
 private val TEST_SUPPORT_MODULES = setOf(
   "intellij.java.rt",
@@ -90,7 +90,7 @@ private fun otherPluginLayouts(pluginModuleName: String, context: BuildContext):
 
 /**
  * A module resolves a `<dependencies><module name="..."/>` only through a registration in the `jetbrains` namespace; a
- * module a jar merely packs, like `idea_rt.jar` of `intellij.java.rt`, resolves nothing. A module registered in a
+ * module that a layout jar merely packs resolves nothing. A module registered in a
  * `<content>` block without a namespace is its plugin's own copy, which no other plugin resolves, so the synthetic plugin
  * copies its own.
  */

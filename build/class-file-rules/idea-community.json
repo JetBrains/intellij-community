@@ -1,6 +1,6 @@
 {
   "versions": {
-    "plugins/java/lib/idea_rt.jar": "1.8",
+    "plugins/java/lib/intellij.java.rt.jar": "1.8",
     "plugins/java/lib/sa-jdwp": "",
     "plugins/java-coverage/lib/intellij.java.coverage.rt.jar": "1.8",
     "plugins/java-coverage/lib/modules/intellij.java.coverage.rt.junit.jar": "1.8",

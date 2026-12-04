@@ -15,6 +15,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.JavaSdkVersion;
 import com.intellij.openapi.projectRoots.JavaSdkVersionUtil;
 import com.intellij.openapi.projectRoots.ex.JavaSdkUtil;
+import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.PathsList;
@@ -150,11 +151,12 @@ public class RemoteConnectionBuilder {
       }
       else {
         // Works for IDEA/dev build/test configurations
-        boolean isIdeaBuild = ContainerUtil.exists(pathsList.getPathList(), p -> p.contains("intellij.java.rt"));
+        String path = JavaSdkUtil.getIdeaRtJarPath();
+        // the jar of this IDE is also named after the module, so it does not mark the run configuration as an IDEA build
+        boolean isIdeaBuild = ContainerUtil.exists(pathsList.getPathList(), p -> p.contains("intellij.java.rt") && !FileUtil.pathsEqual(p, path));
         if (isIdeaBuild) {
-          // When building IDEA itself, idea_rt.jar should not be taken from sources,
-          // as IDEA expects to use the matching idea_rt.jar from the installation dir.
-          String path = JavaSdkUtil.getIdeaRtJarPath();
+          // When building IDEA itself, the runtime jar should not be taken from sources,
+          // as IDEA expects to use the matching runtime jar from the installation dir.
           pathsList.addFirst(path);
           LOG.debug("Running IDEA from release IDE, add rt.jar: " + path);
         }

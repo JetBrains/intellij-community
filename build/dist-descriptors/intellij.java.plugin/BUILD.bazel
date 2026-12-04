@@ -153,6 +153,7 @@ dist_plugin_descriptor(
         "@community//java/java-indexing-serializers:resources/intellij.java.indexing.serializers.xml",
         "@community//java/java-jar-repository:resources/intellij.java.jarRepository.xml",
         "@community//java/java-promo:resources/intellij.java.promo.xml",
+        "@community//java/java-runtime:resources/intellij.java.rt.xml",
         "@community//java/java-structure-view:resources/intellij.java.structureView.xml",
         "@community//java/java-todo:resources/intellij.java.todo.xml",
         "@community//java/jsp-base-openapi:resources/intellij.jsp.base.xml",
@@ -252,6 +253,7 @@ dev_plugin(
         "//java/java-indexing-serializers:indexing-serializers_content_module_jar",
         "//java/java-jar-repository:jarRepository_content_module_jar",
         "//java/java-promo:promo_content_module_jar",
+        "//java/java-runtime:rt_content_module_jar",
         "//java/java-structure-view:structureView_content_module_jar",
         "//java/java-todo:todo_content_module_jar",
         "//java/jsp-base-openapi:jsp-base_content_module_jar",
@@ -312,9 +314,6 @@ dev_plugin(
         "lib/jps-launcher.jar": [
             "intellij.platform.jps.build.launcher",
         ],
-        "lib/idea_rt.jar": [
-            "intellij.java.rt",
-        ],
         "lib/resources/jdkAnnotations.jar": [
             "intellij.java.jdkAnnotations",
         ],
@@ -345,6 +344,7 @@ dev_plugin(
         "intellij.java.compiler.instrumentationUtil": "lib/intellij.java.compiler.instrumentationUtil.jar",
         "intellij.java.compiler.instrumentationUtil.java8": "lib/intellij.java.compiler.instrumentationUtil.java8.jar",
         "intellij.java.guiForms.compiler": "lib/intellij.java.guiForms.compiler.jar",
+        "intellij.java.rt": "lib/intellij.java.rt.jar",
         "intellij.libraries.jps.javac.extension": "lib/intellij.libraries.jps.javac.extension.jar",
         "intellij.platform.jps.build.javac.rt": "lib/intellij.platform.jps.build.javac.rt.jar",
     },
@@ -352,7 +352,6 @@ dev_plugin(
         "//java/debugger/impl": "intellij.java.debugger.impl",
         "//java/debugger/jb-jdi:java-debugger-libraries-jb-jdi": "intellij.java.debugger.libraries.jb.jdi",
         "//java/debugger/memory-agent:java-debugger-memory-agent": "intellij.java.debugger.memory.agent",
-        "//java/java-runtime:rt": "intellij.java.rt",
         "//java/jdkAnnotations": "intellij.java.jdkAnnotations",
         "//java/plugin": "intellij.java.plugin",
         "//jps/jps-launcher:build-launcher": "intellij.platform.jps.build.launcher",
