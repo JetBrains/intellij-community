@@ -465,7 +465,9 @@ public final class SingleConfigurationConfigurable<Config extends RunConfigurati
   public @NotNull RunnerAndConfigurationSettings createSnapshot(boolean cloneBeforeRunTasks) throws ConfigurationException {
     RunnerAndConfigurationSettings snapshot = getEditor().getSnapshot();
     RunConfiguration runConfiguration = snapshot.getConfiguration();
-    runConfiguration.setAllowRunningInParallel(myIsAllowRunningInParallel);
+    if (hasParallelCheckBox()) {
+      runConfiguration.setAllowRunningInParallel(myIsAllowRunningInParallel);
+    }
     if (runConfiguration instanceof TargetEnvironmentAwareRunProfile) {
       ((TargetEnvironmentAwareRunProfile)runConfiguration).setDefaultTargetName(myRunOnTargetPanel.getDefaultTargetName());
     }
