@@ -24,6 +24,8 @@ class GroovyTypeInferenceTest {
 
   @Test fun testAsyncExpression() = testType("async { return 1 }", "groovy.concurrent.Awaitable<java.lang.Integer>")
 
+  @Test fun testVoidAsyncExpression() = testType("async { def x = 1 }", "groovy.concurrent.Awaitable<java.lang.Void>")
+
   @Test
   fun testAsyncGenerator() {
     testType("""async {

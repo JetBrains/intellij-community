@@ -57,6 +57,7 @@ public final class GrAsyncExpressionImpl extends GrExpressionImpl implements GrA
             return TypesUtil.createGenericType("java.lang.Iterable", this, value.getType());
           }
         }
+        return TypesUtil.createGenericType("groovy.concurrent.Awaitable", this, TypesUtil.createTypeByFQClassName("java.lang.Void", this));
       }
       if (PsiTypes.nullType().equals(returnType)) {
         return TypesUtil.createGenericType("groovy.concurrent.Awaitable", this, TypesUtil.createTypeByFQClassName("java.lang.Void", this));
