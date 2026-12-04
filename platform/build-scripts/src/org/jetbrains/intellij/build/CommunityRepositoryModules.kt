@@ -34,6 +34,7 @@ import org.jetbrains.intellij.build.io.copyFile
 import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.kotlin.CommunityKotlinPluginBuilder
 import org.jetbrains.intellij.build.productLayout.JNA_PLUGIN_MODULE
+import org.jetbrains.intellij.build.productLayout.PTY4J_PLUGIN_MODULE
 import org.jetbrains.intellij.build.python.PythonCommunityPluginModules
 import org.jetbrains.intellij.build.python.withBundledPydevdNativeDeps
 import org.jetbrains.intellij.build.python.withBundledPyrefly
@@ -210,6 +211,7 @@ fun getCommunityRepositoryPlugins(): PersistentList<PluginLayout> {
     },
   )
     .addingAll(createJnaPluginLayouts())
+    .addingAll(createPty4jPluginLayouts())
     .addingAll(allJcefPlugins().toList())
 }
 
@@ -281,6 +283,14 @@ private fun jcefCrossPlatformEmpty(): PluginLayout {
  */
 fun createJnaPluginLayouts(): PersistentList<PluginLayout> {
   return createPlatformSpecificLayouts(JNA_PLUGIN_MODULE)
+}
+
+/**
+ * Returns layouts of the PTY4J plugin for different operating systems and architectures.
+ * PTY4J plugin has different distributions because it unpacks platform-dependent libraries from pty4j library.
+ */
+fun createPty4jPluginLayouts(): PersistentList<PluginLayout> {
+  return createPlatformSpecificLayouts(PTY4J_PLUGIN_MODULE)
 }
 
 /**

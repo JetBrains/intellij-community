@@ -9,13 +9,21 @@ dist_plugin(
     descriptor = "resources/META-INF/plugin.xml",
     main_module = "intellij.pty4j.plugin",
     module_labels = {"intellij.pty4j.plugin": "//plugins/pty4j/plugin"},
+    variants = [
+        "darwin_aarch64",
+        "darwin_x64",
+        "linux_aarch64",
+        "linux_x64",
+        "windows_aarch64",
+        "windows_x64",
+    ],
 )
 
 dist_complex_plugin(
     artifact_inputs = {
         "//plugins/pty4j/plugin:plugin.jar": "intellij.pty4j.plugin",
     },
-    descriptor = "//plugins/pty4j/plugin:intellij.pty4j.plugin_dev_descriptor",
+    descriptor = "//plugins/pty4j/plugin:intellij.pty4j.plugin_{platform}_dev_descriptor",
     execution_version = 2,
     independent_artifacts = ["//libraries/pty4j:pty4j_content_module_jar"],
     independent_destinations = {
