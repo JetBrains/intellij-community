@@ -931,6 +931,16 @@ fn script_templates() -> HashMap<String, String> {
 
 /// Renders the home files of the IDEA fixture on `platform` with `model` and `templates`.
 fn render_home(model: &LaunchModel, platform: &str, templates: &HashMap<String, String>) -> anyhow::Result<BTreeMap<String, HomeFile>> {
+    render_home_with_frontend(model, platform, templates, None)
+}
+
+/// Renders the home files as [`render_home`] does, for a product whose embedded frontend has the base file name `frontend`.
+fn render_home_with_frontend(
+    model: &LaunchModel,
+    platform: &str,
+    templates: &HashMap<String, String>,
+    frontend: Option<&str>,
+) -> anyhow::Result<BTreeMap<String, HomeFile>> {
     let application_info = IDEA.read_application_info();
     let build_number = IDEA.build_number();
     let build_date = appinfo::format_build_date_time(PINNED_BUILD_DATE_SECONDS);
@@ -951,13 +961,14 @@ fn render_home(model: &LaunchModel, platform: &str, templates: &HashMap<String, 
         target,
         vm_options: "-Xms128m\n-Xmx2048m\n",
         frontend_vm_options: Some("-Xms128m\n-Xmx1500m\n"),
+        frontend_base_file_name: frontend,
         opened_packages: &opened,
     };
     render_home_files(&facts, templates)
 }
 
-/// The IDEA fixture with an embedded frontend: the frontend JVM arguments, the `thinClient` command and the base file
-/// name of the frontend, as the launch model of a product with an embedded frontend states them.
+/// The IDEA fixture with an embedded frontend: the frontend JVM arguments and the `thinClient` command, as the launch
+/// model of a product with an embedded frontend states them.
 fn frontend_model() -> Value {
     let mut model: Value = serde_json::from_str(&read_text(testdata(IDEA.model))).unwrap();
     model["frontendJvmArguments"] = serde_json::json!({
@@ -977,7 +988,6 @@ fn frontend_model() -> Value {
         "mainClass": "com.intellij.platform.runtime.loader.IntellijLoader",
         "envVarBaseName": "JETBRAINS_CLIENT",
     }]);
-    model["frontendBaseFileName"] = serde_json::json!("jetbrains_client");
     model
 }
 
@@ -1038,7 +1048,8 @@ fn the_scripts_of_linux_follow_the_templates() {
 #[test]
 fn the_embedded_frontend_gets_its_own_linux_script() {
     let model = parse_launch_model(frontend_model().to_string().as_bytes()).unwrap();
-    let files = render_home(&model, "linux_x64", &script_templates()).unwrap();
+    let frontend = Some("jetbrains_client");
+    let files = render_home_with_frontend(&model, "linux_x64", &script_templates(), frontend).unwrap();
     assert_eq!(
         files.keys().map(String::as_str).collect::<Vec<_>>(),
         [
@@ -1070,24 +1081,28 @@ fn the_embedded_frontend_gets_its_own_linux_script() {
     assert!(!text.contains("IDEA_") && !text.contains("idea64"), "{text}");
 
     for platform in ["darwin_aarch64", "windows_x64"] {
-        let files = render_home(&model, platform, &script_templates()).unwrap();
+        let files = render_home_with_frontend(&model, platform, &script_templates(), frontend).unwrap();
         assert!(!files.keys().any(|key| key.contains("jetbrains_client")), "{platform}");
     }
+    // Without the base file name of a frontend, the home has no frontend script.
+    let files = render_home(&model, "linux_x64", &script_templates()).unwrap();
+    assert!(!files.contains_key("bin/jetbrains_client.sh"));
 }
 
 #[test]
 fn the_linux_script_of_the_frontend_needs_the_thin_client_command() {
     let mut model = frontend_model();
     model["customCommands"][0]["commands"] = serde_json::json!(["ijLight"]);
-    let error = render_home(
+    let error = render_home_with_frontend(
         &parse_launch_model(model.to_string().as_bytes()).unwrap(),
         "linux_x64",
         &script_templates(),
+        Some("jetbrains_client"),
     )
     .unwrap_err();
     assert_eq!(
         error.to_string(),
-        "the model states frontendBaseFileName, but no thinClient command"
+        "the Linux script of the frontend needs a thinClient command, and the model states none"
     );
 }
 

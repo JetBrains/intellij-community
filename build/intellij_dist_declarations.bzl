@@ -698,8 +698,17 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         home_files = getattr(plan.launch, "home_files", {})
         home_icons = getattr(plan.launch, "icons", {})
 
+        # The embedded frontend: its Windows launchers take its application info, its product code and its Windows icon.
+        # `LinuxDistributionBuilder.copyFilesForOsDistribution` also writes its launcher script into the Linux home. The
+        # base file name of the script comes from the plan of the frontend.
+        frontend = _embedded_frontend_launchers(tables, plan)
+        frontend_base_file_name = frontend.plan.launch.launcher.base_file_name if frontend else None
+
         def home_paths(os):
-            return dict(home_files.get(os, {})) | {path: False for path in home_icons.get(os, {})}
+            paths = dict(home_files.get(os, {}))
+            if frontend_base_file_name and os == "linux":
+                paths["bin/%s.sh" % frontend_base_file_name] = True
+            return paths | {path: False for path in home_icons.get(os, {})}
 
         home_oses = [platform_parts(target_platform).os] if target_platform else _OS_TOKENS
         home_outputs = [home_file_output(files, os, path) for os in home_oses for path in home_paths(os)]
@@ -726,8 +735,6 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             entry = launchers.get(kind)
             return "%s/%s" % (files, entry.path) if entry else None
 
-        # The launchers of the embedded frontend take its application info, its product code and its Windows icon.
-        frontend = _embedded_frontend_launchers(tables, plan)
         frontend_launchers = {entry.kind: entry for entry in frontend.launchers} if frontend else {}
         frontend_icon = None
         frontend_info = None
@@ -775,6 +782,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             frontend_application_info = frontend_info.source if frontend_info else None,
             frontend_replacements = getattr(frontend_info, "replacements", []) if frontend_info else [],
             frontend_product_code = frontend.plan.launch.product_code if frontend_info else "",
+            frontend_base_file_name = frontend_base_file_name,
             frontend_windows_launcher_icon = frontend_icon.release if frontend_icon else None,
             frontend_windows_launcher_eap_icon = frontend_icon.eap if frontend_icon else None,
         )

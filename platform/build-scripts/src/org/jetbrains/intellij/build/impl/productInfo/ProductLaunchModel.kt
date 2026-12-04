@@ -95,14 +95,6 @@ data class ProductLaunchModel(
    * flag of the product. [computeProductLaunchModel] checks that the frontend has the same flag.
    */
   @JvmField val frontendVmOptions: ProductVmOptions? = null,
-  /**
-   * The base file name of the embedded frontend, or `null` without one. On Linux the frontend gets the launcher script
-   * `bin/<name>.sh`, which starts the `thinClient` command.
-   *
-   * It mirrors `LinuxDistributionBuilder.generateLauncherScript` over the context of the embedded frontend. That context
-   * has the full name, the vendor and the system selector of the product, which [computeProductLaunchModel] checks.
-   */
-  @JvmField val frontendBaseFileName: String? = null,
   @JvmField val ideaProperties: ProductLaunchIdeaProperties,
   /**
    * The facts of `Info.plist` and `InfoPlist.strings` of the macOS app, or `null` for a product without one. A product
@@ -441,6 +433,25 @@ fun computeProductLaunchModel(
     ))
   }
 
+  // The host home holds the Linux script of the embedded frontend, `bin/<frontend base>.sh`. The tool renders it from the
+  // thinClient command, with the full name and the vendor of the product, as the context of the frontend states them.
+  if (embeddedFrontend != null) {
+    val frontend = embeddedFrontend
+    check(properties.launcherCustomCommands) {
+      "The product ${properties.platformPrefix} embeds the frontend ${frontend.properties.platformPrefix}, but states no launcher " +
+      "custom commands. The tool renders the Linux script of the frontend from the thinClient command."
+    }
+    check(frontend.applicationInfo.fullProductName == applicationInfo.fullProductName) {
+      "The embedded frontend ${frontend.properties.platformPrefix} has the full name ${frontend.applicationInfo.fullProductName}, but " +
+      "the product has ${applicationInfo.fullProductName}. The tool renders the full name of the product for the frontend script."
+    }
+    val frontendEnvVarBaseName = frontend.properties.getEnvironmentVariableBaseName(frontend.applicationInfo)
+    check(frontendEnvVarBaseName == FRONTEND_ENV_VAR_BASE_NAME) {
+      "The embedded frontend ${frontend.properties.platformPrefix} has the environment variable base name $frontendEnvVarBaseName, " +
+      "but the tool renders $FRONTEND_ENV_VAR_BASE_NAME of the thinClient command for the frontend script."
+    }
+  }
+
   return ProductLaunchModel(
     productCode = applicationInfo.productCode,
     envVarBaseName = properties.getEnvironmentVariableBaseName(applicationInfo),
@@ -470,22 +481,6 @@ fun computeProductLaunchModel(
         "product has ${applicationInfo.isEAP}. The tool inserts the EAP line of the frontend vmoptions file by the flag of the product."
       }
       productVmOptions(frontend.properties, frontendPluginRepositoryVmOptions)
-    },
-    frontendBaseFileName = embeddedFrontend?.let { frontend ->
-      check(properties.launcherCustomCommands) {
-        "The product ${properties.platformPrefix} embeds the frontend ${frontend.properties.platformPrefix}, but states no launcher " +
-        "custom commands. The tool renders the Linux script of the frontend from the thinClient command."
-      }
-      check(frontend.applicationInfo.fullProductName == applicationInfo.fullProductName) {
-        "The embedded frontend ${frontend.properties.platformPrefix} has the full name ${frontend.applicationInfo.fullProductName}, but " +
-        "the product has ${applicationInfo.fullProductName}. The tool renders the full name of the product for the frontend script."
-      }
-      val frontendEnvVarBaseName = frontend.properties.getEnvironmentVariableBaseName(frontend.applicationInfo)
-      check(frontendEnvVarBaseName == FRONTEND_ENV_VAR_BASE_NAME) {
-        "The embedded frontend ${frontend.properties.platformPrefix} has the environment variable base name $frontendEnvVarBaseName, " +
-        "but the tool renders $FRONTEND_ENV_VAR_BASE_NAME of the thinClient command for the frontend script."
-      }
-      frontend.properties.baseFileName
     },
     ideaProperties = ProductLaunchIdeaProperties(
       languageServerBase = product.isLanguageServer,
@@ -759,7 +754,6 @@ fun ProductLaunchModel.homeFiles(os: OsFamily): Map<String, Boolean> {
     OsFamily.LINUX -> {
       scripts.associateTo(result) { "bin/$it.sh" to true }
       result.put("bin/$baseFileName.sh", true)
-      frontendBaseFileName?.let { result.put("bin/$it.sh", true) }
       if (!languageServer) {
         result.put("Install-Linux-tar.txt", false)
       }

@@ -176,6 +176,8 @@ def _home_args(ctx, args, inputs, outputs):
     if directory == None:
         return
     args.add("--home-files-out=" + directory)
+    if ctx.attr.frontend_base_file_name:
+        args.add("--frontend-base-file-name=" + ctx.attr.frontend_base_file_name)
     for target, key in (ctx.attr.templates | ctx.attr._script_templates).items():
         files = target[DefaultInfo].files.to_list()
         if len(files) != 1:
@@ -415,6 +417,10 @@ dist_product_files = rule(
         "home_files": attr.output_list(
             doc = "The text files and the icons of the home that the tool writes, each at `home_file_output` of its OS token " +
                   "and its home path. The action writes those of the target OS, and the rule writes the others empty.",
+        ),
+        "frontend_base_file_name": attr.string(
+            doc = "The base file name of the embedded frontend, from the plan of the frontend. The Linux home then has the " +
+                  "launcher script `bin/<name>.sh` of the frontend, which `home_files` must name.",
         ),
         "templates": attr.label_keyed_string_dict(
             allow_files = True,

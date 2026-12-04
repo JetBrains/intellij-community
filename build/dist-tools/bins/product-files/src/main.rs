@@ -97,6 +97,9 @@ struct Options {
     windows_resource_header: Option<PathBuf>,
     /// The Windows launchers of the embedded frontend, which the host home holds beside its own.
     frontend_launchers: Option<FrontendLaunchers>,
+    /// The base file name of the embedded frontend, from the plan of the frontend. The Linux home then holds the launcher
+    /// script `bin/<name>.sh` of the frontend. It needs `home_files_out`.
+    frontend_base_file_name: Option<String>,
 }
 
 /// The Windows launchers of the embedded frontend of a product, as `WindowsDistributionBuilder.copyFilesForOsDistribution`
@@ -247,6 +250,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let frontend_product_code = options.take("--frontend-product-code")?;
     let frontend_icon = take_path(&mut options, "--frontend-windows-icon")?;
     let frontend_eap_icon = take_path(&mut options, "--frontend-windows-eap-icon")?;
+    let frontend_base_file_name = options.take("--frontend-base-file-name")?;
     options.finish()?;
     let frontend_launchers = match (frontend_application_info, frontend_product_code, frontend_icon, frontend_eap_icon) {
         (Some(application_info), Some(product_code), Some(icon), Some(eap_icon))
@@ -272,6 +276,11 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     }
     if home_files_out.is_none() && !(home_files.is_empty() && templates.is_empty() && home_icons.is_empty() && home_eap_icons.is_empty()) {
         anyhow::bail!("--home-file, --template, --home-icon and --home-eap-icon need --home-files-out");
+    }
+    match &frontend_base_file_name {
+        Some(name) if name.is_empty() => anyhow::bail!("--frontend-base-file-name must not be empty"),
+        Some(_) if home_files_out.is_none() => anyhow::bail!("--frontend-base-file-name needs --home-files-out"),
+        _ => {}
     }
     if let Some(url) = &plugin_repository_artifacts_url {
         // `customPluginRepositoryOptions` refuses an insecure artifact server.
@@ -323,6 +332,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         windows_launchers,
         windows_resource_header,
         frontend_launchers,
+        frontend_base_file_name,
     })
 }
 
@@ -490,6 +500,7 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
             target,
             vm_options: &files.vm_options,
             frontend_vm_options: files.frontend_vm_options.as_deref(),
+            frontend_base_file_name: options.frontend_base_file_name.as_deref(),
             opened_packages: &opened_packages,
         };
         write_home_files(options, &facts, directory).with_context(|| options.model.display().to_string())?;

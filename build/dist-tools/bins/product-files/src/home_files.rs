@@ -100,6 +100,9 @@ pub(crate) struct HomeFacts<'a> {
     pub vm_options: &'a str,
     /// The text of the vmoptions file of the embedded frontend, or `None` for a product without one.
     pub frontend_vm_options: Option<&'a str>,
+    /// The base file name of the embedded frontend, from the plan of the frontend. On Linux the frontend gets the launcher
+    /// script `bin/<name>.sh`. `None` for a product without a frontend.
+    pub frontend_base_file_name: Option<&'a str>,
     pub opened_packages: &'a [String],
 }
 
@@ -150,7 +153,7 @@ fn frontend_launch<'a>(facts: &'a HomeFacts<'_>) -> anyhow::Result<(&'a CustomCo
         .iter()
         .find(|command| command.commands.iter().any(|name| name == FRONTEND_COMMAND))
     else {
-        bail!("the model states frontendBaseFileName, but no {FRONTEND_COMMAND} command");
+        bail!("the Linux script of the frontend needs a {FRONTEND_COMMAND} command, and the model states none");
     };
     if command.jvm_arguments != Some(JvmArgumentsRef::Frontend) {
         bail!("the {FRONTEND_COMMAND} command does not render the frontend JVM arguments");
@@ -217,7 +220,7 @@ pub(crate) fn render_home_files(facts: &HomeFacts<'_>, templates: &HashMap<Strin
             ];
             let text = render(LINUX_LAUNCHER_TEMPLATE, &[&product_values[..], &launcher_values[..]].concat())?;
             add(format!("bin/{script_name}"), text, true)?;
-            if let Some(frontend) = &model.frontend_base_file_name {
+            if let Some(frontend) = facts.frontend_base_file_name {
                 // LinuxDistributionBuilder.copyFilesForOsDistribution: generateLauncherScript over the context of the
                 // embedded frontend. That context has the full name, the vendor and the system selector of the product.
                 // The template states no product code, so the frontend script gets none.
@@ -229,7 +232,7 @@ pub(crate) fn render_home_files(facts: &HomeFacts<'_>, templates: &HashMap<Strin
                     bail!("the {FRONTEND_COMMAND} command states no mainClass");
                 };
                 let Some(frontend_vm_options) = facts.frontend_vm_options else {
-                    bail!("the model states frontendBaseFileName, but the tool has no frontend vmoptions file");
+                    bail!("the Linux script of the frontend needs the frontend vmoptions file, and the model states none");
                 };
                 let xmx = first_xmx(frontend_vm_options)
                     .with_context(|| format!("the frontend vmoptions file of {} has no -Xmx line", facts.target.os))?;
@@ -241,7 +244,7 @@ pub(crate) fn render_home_files(facts: &HomeFacts<'_>, templates: &HashMap<Strin
                     ("product_uc", env_var_base_name.as_str()),
                     ("product_vendor", vendor),
                     ("script_name", frontend_script_name.as_str()),
-                    ("vm_options", frontend.as_str()),
+                    ("vm_options", frontend),
                     ("system_selector", system_selector.as_str()),
                     ("ide_jvm_args", jvm_arguments.as_str()),
                     ("ide_default_xmx", xmx.as_str()),
