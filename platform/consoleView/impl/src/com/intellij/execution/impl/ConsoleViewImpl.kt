@@ -135,6 +135,7 @@ import java.io.IOException
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -170,6 +171,15 @@ open class ConsoleViewImpl protected constructor(
 
   /** Queues output flush, clear, and scroll requests on the EDT. */
   private val flushAlarm: Alarm
+
+  /** Runs [ConsoleFolding.prepareInBackground] of each folding on a pooled thread. */
+  private val foldingsPreparation: Future<*>
+
+  /**
+   * Holds the flush requests that the console queues before [foldingsPreparation] ends, in their queue order.
+   * Holds `null` after the preparation ends. Guarded by [LOCK].
+   */
+  private var postponedFlushRequests: MutableList<FlushRunnable>? = ArrayList()
 
   private val commandLineFolding: CommandLineFolding = CommandLineFolding()
 
@@ -306,7 +316,7 @@ open class ConsoleViewImpl protected constructor(
 
   fun foldImmediately() {
     ThreadingAssertions.assertEventDispatchThread()
-    if (!flushAlarm.isEmpty) {
+    if (!flushAlarm.isEmpty || hasPostponedFlushRequests()) {
       cancelAllFlushRequests()
       flushDeferredText()
     }
@@ -554,6 +564,9 @@ open class ConsoleViewImpl protected constructor(
 
   private fun cancelAllFlushRequests() {
     flushAlarm.cancelAllRequests()
+    synchronized(LOCK) {
+      postponedFlushRequests?.clear()
+    }
     CLEAR.clearRequested()
     FLUSH.clearRequested()
   }
@@ -563,6 +576,7 @@ open class ConsoleViewImpl protected constructor(
   fun waitAllRequests() {
     assert(ApplicationManager.getApplication().isUnitTestMode)
     val future = ApplicationManager.getApplication().executeOnPooledThread {
+      foldingsPreparation.get(10, TimeUnit.SECONDS)
       while (true) {
         try {
           flushAlarm.waitForAllExecuted(10, TimeUnit.SECONDS)
@@ -1609,8 +1623,18 @@ open class ConsoleViewImpl protected constructor(
     fun queue(delay: Long) {
       if (flushAlarm.isDisposed) return
       if (adHoc || requested.compareAndSet(false, true)) {
-        flushAlarm.addRequest(this, delay, stateForUpdate)
+        synchronized(LOCK) {
+          postponedFlushRequests?.let {
+            it.add(this)
+            return
+          }
+        }
+        addToFlushAlarm(delay)
       }
+    }
+
+    fun addToFlushAlarm(delay: Long) {
+      flushAlarm.addRequest(this, delay, stateForUpdate)
     }
 
     fun clearRequested() {
@@ -1666,11 +1690,39 @@ open class ConsoleViewImpl protected constructor(
       this.project = project
       mySearchScope = searchScope
       initializeFiltersAndListeners(usePredefinedMessageFilter)
+      foldingsPreparation = startFoldingsPreparation()
       Disposer.register(this, consoleResources)
       initialized = true
     }
     finally {
       if (!initialized) Disposer.dispose(consoleResources)
+    }
+  }
+
+  private fun startFoldingsPreparation(): Future<*> {
+    val preparation = ApplicationManager.getApplication().executeOnPooledThread {
+      try {
+        ConsoleFolding.EP_NAME.forEachExtensionSafe { it.prepareInBackground() }
+      }
+      finally {
+        releasePostponedFlushRequests()
+      }
+    }
+    Disposer.register(consoleResources) { preparation.cancel(false) }
+    return preparation
+  }
+
+  private fun hasPostponedFlushRequests(): Boolean =
+    synchronized(LOCK) { !postponedFlushRequests.isNullOrEmpty() }
+
+  private fun releasePostponedFlushRequests() {
+    synchronized(LOCK) {
+      val requests = postponedFlushRequests ?: return
+      postponedFlushRequests = null
+      if (flushAlarm.isDisposed) return
+      for (request in requests) {
+        request.addToFlushAlarm(0)
+      }
     }
   }
 

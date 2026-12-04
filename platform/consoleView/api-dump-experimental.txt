@@ -1,0 +1,2 @@
+a:com.intellij.execution.ConsoleFolding
+- *:prepareInBackground():V

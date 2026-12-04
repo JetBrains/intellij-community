@@ -4,6 +4,8 @@ package com.intellij.execution;
 import com.intellij.execution.ui.ConsoleView;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.project.Project;
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -58,5 +60,15 @@ public abstract class ConsoleFolding {
    */
   public boolean isEnabledForConsole(@NotNull ConsoleView consoleView) {
     return true;
+  }
+
+  /**
+   * Loads the data that the other methods of this folding need on the EDT.
+   * The console calls this method on a background thread, once for each console, before the first flush that the console schedules.
+   * For example, an implementation creates its settings service here, so that the EDT does not load the settings.
+   */
+  @ApiStatus.Experimental
+  @RequiresBackgroundThread
+  public void prepareInBackground() {
   }
 }
