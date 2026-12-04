@@ -20,7 +20,7 @@ import com.intellij.codeInsight.multiverse.EditorContextManager
 import com.intellij.codeInsight.multiverse.isSharedSourceSupportEnabled
 import com.intellij.codeWithMe.ClientId
 import com.intellij.concurrency.JobLauncher
-import com.intellij.concurrency.JobLauncherImpl
+import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.PowerSaveMode
 import com.intellij.ide.plugins.DynamicPluginListener
 import com.intellij.ide.plugins.IdeaPluginDescriptor
@@ -33,7 +33,6 @@ import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.openapi.diagnostic.trace
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
@@ -117,8 +116,13 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
 
   val invalidateProviderSignal: Signal<LensInvalidateSignal> = Signal()
 
-  var providers: List<CodeVisionProvider<*>> = CodeVisionProviderFactory.createAllProviders(project)
+  /** The providers that apply to the project, see [CodeVisionProviderFactory.createApplicableProviders]. */
+  var providers: List<CodeVisionProvider<*>> = CodeVisionProviderFactory.createApplicableProviders(project)
     private set
+
+  /** The ids of the providers that left [providers]. An editor removes their lenses at its next update. */
+  @Volatile
+  private var removedProviderIds: Set<String> = emptySet()
 
   private val defaultSortedProvidersList = mutableListOf<String>()
 
@@ -249,8 +253,12 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
   }
 
   @ApiStatus.Internal
+  @RequiresEdt
   fun recollectAndRearrangeProviders() {
-    providers = CodeVisionProviderFactory.createAllProviders(project)
+    val oldIds = providers.mapTo(HashSet()) { it.id }
+    providers = CodeVisionProviderFactory.createApplicableProviders(project)
+    val newIds = providers.mapTo(HashSet()) { it.id }
+    removedProviderIds = (removedProviderIds + oldIds) - newIds
     rearrangeProviders()
   }
 
@@ -299,14 +307,17 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
 
   private fun subscribeMetricsPositionChanged() {
     lifeSettingModel.visibleMetricsAboveDeclarationCount.advise(codeVisionLifetime) {
-      invalidateProviderSignal.fire(LensInvalidateSignal(null, emptyList()))
+      invalidateProvider(LensInvalidateSignal(null, emptyList()))
     }
 
     lifeSettingModel.visibleMetricsNextToDeclarationCount.advise(codeVisionLifetime) {
-      invalidateProviderSignal.fire(LensInvalidateSignal(null, emptyList()))
+      invalidateProvider(LensInvalidateSignal(null, emptyList()))
     }
   }
 
+  /**
+   * We also rely on the [com.intellij.codeInsight.hints.InlayHintsTechnologyFilterListener]
+   */
   private fun subscribeDynamicPluginLoaded(enableCodeVisionLifetime: Lifetime) {
     recollectAndRearrangeProviders()
     project.messageBus.connect(enableCodeVisionLifetime.createNestedDisposable())
@@ -335,7 +346,7 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
             ModificationStampUtil.clearModificationStamp(editor)
           }
           DaemonCodeAnalyzer.getInstance(project).restart("CodeVisionHost.providerAvailabilityChanged $id")
-          invalidateProviderSignal.fire(LensInvalidateSignal(null))
+          invalidateProvider(LensInvalidateSignal(null))
         }
       })
   }
@@ -520,7 +531,7 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
         || !lifeSettingModel.isEnabled.value
         || !CodeVisionProjectSettings.getInstance(project).isEnabledForProject()
         || PowerSaveMode.isEnabled()) {
-      consumer(emptyList(), providers.map { it.id })
+      consumer(emptyList(), providers.map { it.id } + removedProviderIds)
       return
     }
 
@@ -578,6 +589,12 @@ open class CodeVisionHost(val project: Project, protected val coroutineScope: Co
         if (modCount != modificationCount(editor)) {
           // psi or document changed, aborting current run as outdated
           return@executeOnPooledThread
+        }
+      }
+
+      for (providerId in removedProviderIds) {
+        if (context.hasProviderCodeVision(providerId)) {
+          providerWhoWantToUpdate.add(providerId)
         }
       }
 

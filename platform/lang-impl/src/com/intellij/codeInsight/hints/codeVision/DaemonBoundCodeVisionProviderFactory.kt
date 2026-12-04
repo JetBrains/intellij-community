@@ -9,4 +9,8 @@ internal class DaemonBoundCodeVisionProviderFactory : CodeVisionProviderFactory 
   override fun createProviders(project: Project): Sequence<CodeVisionProvider<*>> {
     return DaemonBoundCodeVisionProvider.extensionPoint.extensionList.asSequence().map(::CodeVisionProviderAdapter)
   }
+
+  override fun createApplicableProviders(project: Project): Sequence<CodeVisionProvider<*>> {
+    return DaemonBoundCodeVisionProvider.technologyAwareExtensionPoint.extensionList(project).asSequence().map(::CodeVisionProviderAdapter)
+  }
 }

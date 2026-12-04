@@ -60,7 +60,7 @@ class CodeVisionPass(
          collect(editor, file, providerIdToLenses, providers)
       }, indicator)
 
-      val allProviders = CodeVisionProviderFactory.createAllProviders(file.project)
+      val allProviders = CodeVisionProviderFactory.createApplicableProviders(file.project)
       val dataForAllProviders = HashMap<String, DaemonBoundCodeVisionCacheService.CodeVisionWithStamp>()
       val modificationStamp = file.modificationStamp
       for (provider in allProviders) {
@@ -129,7 +129,7 @@ class CodeVisionPass(
     val settings = CodeVisionSettings.getInstance()
     if (!settings.codeVisionEnabled) return
     if (!CodeVisionProjectSettings.getInstance(myProject).isEnabledForProject()) return
-    val providers = DaemonBoundCodeVisionProvider.extensionPoint.extensionList
+    val providers = DaemonBoundCodeVisionProvider.technologyAwareExtensionPoint.extensionList(myProject)
       .filter { provider ->
         InlayHintSettingsOverrider.isEnabledByOverriders(CodeVisionInlayHintSettingsKey(groupId = provider.groupId))
         ?: settings.isProviderEnabled(provider.groupId)

@@ -35,6 +35,10 @@ c:com.intellij.codeInsight.actions.VcsFacade
 *f:com.intellij.codeInsight.codeVision.CodeVisionProvider$Companion
 - sf:EP_NAME:java.lang.String
 - f:getProvidersExtensionPoint():com.intellij.openapi.extensions.ExtensionPointName
+com.intellij.codeInsight.codeVision.CodeVisionProviderFactory
+- *:createApplicableProviders(com.intellij.openapi.project.Project):kotlin.sequences.Sequence
+f:com.intellij.codeInsight.codeVision.CodeVisionProviderFactory$Companion
+- *f:createApplicableProviders(com.intellij.openapi.project.Project):java.util.List
 *a:com.intellij.codeInsight.completion.command.commands.AbstractChangeSignatureCompletionCommandProvider
 - com.intellij.codeInsight.completion.command.commands.ActionCommandProvider
 - <init>():V

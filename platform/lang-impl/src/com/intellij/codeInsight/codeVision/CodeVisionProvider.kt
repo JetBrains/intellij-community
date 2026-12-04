@@ -5,6 +5,7 @@ import com.intellij.codeInsight.codeVision.settings.PlatformCodeVisionIds
 import com.intellij.codeInsight.codeVision.ui.model.CodeVisionPredefinedActionEntry
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.extensions.ExtensionPointName
+import com.intellij.openapi.extensions.TechnologyAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiFile
@@ -22,6 +23,7 @@ import org.jetbrains.annotations.Nls
  * @see CodeVisionProviderFactory
  */
 @ApiStatus.Experimental
+@TechnologyAware
 interface CodeVisionProvider<T> {
   companion object {
     const val EP_NAME: String = "com.intellij.codeInsight.codeVisionProvider"

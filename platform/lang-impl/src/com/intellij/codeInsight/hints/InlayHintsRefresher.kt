@@ -28,6 +28,7 @@ object InlayHintsRefresher {
     for (textEditor in projectTextEditors(project)) {
       resetInlayStamps(textEditor.editor)
     }
+    project.service<CodeVisionHost>().recollectAndRearrangeProviders()
     project.service<CodeVisionHost>()
       .invalidateProvider(CodeVisionHost.LensInvalidateSignal(null))
     InlayHintsPassFactoryInternal.forceHintsUpdateOnNextPass()
