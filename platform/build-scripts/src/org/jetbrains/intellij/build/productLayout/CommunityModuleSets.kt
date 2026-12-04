@@ -256,6 +256,7 @@ object CommunityModuleSets {
     module("intellij.platform.vcs.shared")
     module("intellij.platform.vcs.impl.shared")
     module("intellij.platform.vcs.dvcs.impl.shared")
+    module("intellij.platform.vcs.log.impl.shared")
   }
 
   /**

@@ -1259,6 +1259,7 @@ platform/vcs-log/graph intellij.platform.vcs.log.graph.impl intellij.platform.vc
 platform/vcs-log/graph-api intellij.platform.vcs.log.graph
 platform/vcs-log/impl intellij.platform.vcs.log.impl intellij.platform.vcs.log.impl.tests
 platform/vcs-log/impl/bookmarks intellij.platform.vcs.log.impl.bookmarks
+platform/vcs-log/impl/shared intellij.platform.vcs.log.impl.shared
 platform/vcs-log/impl/testFramework intellij.platform.vcs.log.impl.testFramework
 platform/vcs-tests intellij.platform.vcs.testFramework intellij.platform.vcs.tests intellij.platform.vcs.tests.main
 platform/vcs/plugin intellij.platform.vcs.plugin
