@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.jarRepository;
 
 import com.intellij.CommonBundle;
@@ -45,6 +45,7 @@ import com.intellij.util.SlowOperations;
 import com.intellij.util.SystemProperties;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.containers.ContainerUtil;
+import com.intellij.util.io.PlatformNioHelper;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.transfer.RepositoryOfflineException;
@@ -697,7 +698,7 @@ public final class JarRepositoryManager {
             FileUtil.copy(repoFile, toFile);
           }
         }
-        else if (!EelProviderUtil.ownsPath(targetRepositoryMachine, Path.of(each.getFile().getPath()))) {
+        else if (!PlatformNioHelper.isLocalPath(Path.of(each.getFile().getPath()))) {
           // if .m2 is located remotely, then we need to copy the files to the remote location
           String suffix = repoFile.getAbsolutePath().substring(repositoryPath.length());
           String actualPath = repositoryPath + suffix;

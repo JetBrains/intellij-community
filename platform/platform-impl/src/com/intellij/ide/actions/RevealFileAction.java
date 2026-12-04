@@ -23,9 +23,8 @@ import com.intellij.openapi.util.NlsActions.ActionText;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.ArchiveFileSystem;
-import com.intellij.platform.eel.provider.EelProviderUtil;
-import com.intellij.platform.eel.provider.LocalEelMachine;
 import com.intellij.util.SystemProperties;
+import com.intellij.util.io.PlatformNioHelper;
 import com.intellij.util.system.OS;
 import com.intellij.util.system.WindowsShellOperations;
 import org.jetbrains.annotations.ApiStatus;
@@ -258,7 +257,7 @@ public class RevealFileAction extends DumbAwareAction implements LightEditCompat
   }
 
   private static Path canonicalize(Path path) {
-    if (!EelProviderUtil.ownsPath(LocalEelMachine.INSTANCE, path)) {
+    if (!PlatformNioHelper.isLocalPath(path)) {
       try {
         return path.toRealPath();
       }

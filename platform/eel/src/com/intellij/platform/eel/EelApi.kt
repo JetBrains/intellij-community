@@ -37,6 +37,7 @@ interface LocalEelApi : EelApi
  * [EelPosixApi] and [EelWindowsApi] are the OS-family-specific refinements that narrow the capabilities and info to a known [EelOsFamily].
  *
  * ## Type Consistency Across `EelMachine`, `EelDescriptor`, and `Eel*Api`
+ *
  * Although not expressible in the static type system, all [EelMachine], [EelDescriptor], and `Eel*Api` instances for a given environment
  * are consistently linked by their backend and operating system characteristics:
  * - **Backend family**: If an [EelMachine] is backed by IJent (or is [com.intellij.platform.eel.provider.LocalEelMachine]), its

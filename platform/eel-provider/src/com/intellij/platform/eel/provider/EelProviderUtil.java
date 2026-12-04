@@ -12,10 +12,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Path;
 
-/**
- * Java facade for EEL provider utility functions defined across multiple Kotlin files.
- * Kotlin callers should use the extension functions directly.
- */
+/// Java facade for EEL provider utility functions defined across multiple Kotlin files.
+/// Kotlin callers should use the extension functions directly.
 @ApiStatus.Experimental
 public final class EelProviderUtil {
   private EelProviderUtil() { }

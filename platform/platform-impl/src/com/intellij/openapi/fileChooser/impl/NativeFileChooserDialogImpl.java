@@ -15,6 +15,7 @@ import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.ui.UIBundle;
 import com.intellij.util.Consumer;
 import com.intellij.util.ThrowableConsumer;
+import com.intellij.util.io.PlatformNioHelper;
 import com.intellij.util.ui.OwnerOptional;
 import com.jetbrains.JBRFileDialog;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +23,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.awt.Component;
 import java.awt.FileDialog;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -110,7 +110,7 @@ final class NativeFileChooserDialogImpl implements FileChooserDialog, PathChoose
     if (pathToSelect == null && toSelect.length > 0) {
       pathToSelect = toSelect[0];
     }
-    if (pathToSelect != null && pathToSelect.getFileSystem().equals(FileSystems.getDefault())) {
+    if (pathToSelect != null && PlatformNioHelper.isLocalPath(pathToSelect)) {
       if (Files.isDirectory(pathToSelect)) {
         myFileDialog.setDirectory(pathToSelect.toString());
         myFileDialog.setFile(null);

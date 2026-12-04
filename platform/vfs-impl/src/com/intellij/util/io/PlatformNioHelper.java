@@ -13,6 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.FileVisitor;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +24,12 @@ import java.util.function.BiPredicate;
 @ApiStatus.Internal
 public final class PlatformNioHelper {
   private PlatformNioHelper() { }
+
+  /// Returns `true` for a path on the default NIO file system and accessible via the local file API –
+  /// so both archives and remote Eel hosts are excluded, but files on a mounted network volume are considered local.
+  public static boolean isLocalPath(@NotNull Path path) {
+    return path.getFileSystem().equals(FileSystems.getDefault()) && EelProviderUtil.ownsPath(LocalEelMachine.INSTANCE, path);
+  }
 
   private static final class SettingsHolder {
     private static final boolean useWinDirStream = Registry.is("vfs.windows.use.buffered.directory.stream", false);
@@ -61,7 +68,7 @@ public final class PlatformNioHelper {
   /// Whether directory enumeration for `directory` should use the Windows-native
   /// [WindowsBufferedDirectoryStream] instead of the stock [Files#newDirectoryStream].
   public static boolean useWindowsBufferedDirectoryStream(@NotNull Path directory) {
-    return OS.CURRENT == OS.Windows && SettingsHolder.useWinDirStream && EelProviderUtil.ownsPath(LocalEelMachine.INSTANCE, directory);
+    return OS.CURRENT == OS.Windows && SettingsHolder.useWinDirStream && isLocalPath(directory);
   }
 
   /// A specialized alternative to [Files#newDirectoryStream] and [Files#walkFileTree].
