@@ -119,3 +119,19 @@ fn counts_every_outcome_apart() {
     );
     assert_eq!(counts.passed(), 1);
 }
+
+/// Two tests of 0.5 s each run at the same time, so they take 0.75 s together, not 1 s.
+#[test]
+fn the_span_of_tests_that_ran_in_parallel_is_shorter_than_their_sum() {
+    let mut report = Report::new("suite".to_owned());
+    report.record_at(Event::TestStarted { name: "a".to_owned() }, 1.0);
+    report.record_at(Event::TestStarted { name: "b".to_owned() }, 1.25);
+    report.record_at(result("a", Outcome::Passed), 1.5);
+    report.record_at(result("b", Outcome::Passed), 1.75);
+    report.record_at(Event::TestStarted { name: "c".to_owned() }, 0.0);
+    report.record_at(result("c", Outcome::Passed), 9.0);
+
+    assert_eq!(report.span(["a", "b"]), Some(0.75));
+    assert_eq!(report.span(["a"]), Some(0.5));
+    assert_eq!(report.span(["unknown"]), None);
+}

@@ -9,6 +9,7 @@ use bt_core::exit;
 use bt_core::fake::{AttemptSpec, FakeRuntime, attempt, bep_lines, case, suite, suite_xml, test_result_event, wrapper_xml};
 use bt_core::result::{Failure, FlakyRun, ShardTimeout, collect_results};
 use bt_core::runtime::Runtime;
+use bt_core::shard_advice::UnevenShards;
 
 #[test]
 fn clamp_lines_preserves_clipping_and_omitted_counts() {
@@ -201,8 +202,8 @@ fn digest_result(apply: impl FnOnce(&mut RunResult)) -> RunResult {
         degraded: false,
         timings: Vec::new(),
         lower_bounds: Vec::new(),
-        mixed_shard_plans: Vec::new(),
         timeouts: Vec::new(),
+        class_reports: Vec::new(),
     };
     apply(&mut result);
     result
@@ -839,15 +840,50 @@ fn a_discovery_failure_names_the_method_filter() {
     }
 }
 
+/// The advice names the label, the shards and the seconds of the run, and the `shard_count` to set. A target with a shard
+/// timeout that more shards cannot help gets another fix.
 #[test]
-fn a_run_with_mixed_shard_plans_names_the_target_and_the_rerun() {
-    let text = render(&digest_result(|result| {
-        result.status = RunStatus::Infra;
-        result.targets = vec![digest_target(|_| {})];
-        result.mixed_shard_plans = vec!["//p:t".to_owned()];
-    }));
-    assert!(
-        text.contains("the shards of //p:t read different shard plans") && text.contains("--no-cache"),
+fn the_shard_advice_names_the_count_to_set_in_the_build_file() {
+    let advice = |shards: u32, shard_count: Option<u32>, timed_out: bool| ShardAdvice {
+        label: "//p:t".to_owned(),
+        shards,
+        seconds: 226,
+        shard_count,
+        timed_out,
+        uneven: None,
+    };
+    assert_eq!(
+        render_shard_advice(&advice(1, Some(3), false)),
+        "shards //p:t ran 226 s of test classes in 1 shard: set shard_count = 3 in its BUILD.bazel"
+    );
+    assert_eq!(
+        render_shard_advice(&advice(2, Some(3), true)),
+        "shards //p:t ran 226 s of test classes in 2 shards, and a shard timed out: set shard_count = 3 in its BUILD.bazel"
+    );
+    assert_eq!(
+        render_shard_advice(&advice(8, None, true)),
+        "shards //p:t ran 226 s of test classes in 8 shards, and a shard timed out: more shards cannot help, so raise its timeout or split the class"
+    );
+    let uneven = ShardAdvice {
+        label: "@@community+//p:t".to_owned(),
+        uneven: Some(UnevenShards {
+            slowest_seconds: 200,
+            even_seconds: 90,
+        }),
+        ..advice(4, None, false)
+    };
+    assert_eq!(
+        render_shard_advice(&uneven),
+        "shards @@community+//p:t are uneven (slowest 200 s, even 90 s): run bt shards --write @community//p:t"
+    );
+    let options = RenderOptions {
+        shard_advice: vec![advice(1, Some(3), false)],
+        ..RenderOptions::default()
+    };
+    let text = render_digest(&digest_result(|result| result.targets = vec![digest_target(|_| {})]), &options);
+    assert_eq!(
+        text.lines().nth(1),
+        Some(render_shard_advice(&advice(1, Some(3), false)).as_str()),
         "{text}"
     );
 }

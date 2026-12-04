@@ -13,10 +13,10 @@ fn run(argv: &[&str]) -> Args {
 
 #[test]
 fn parse_options_separates_positionals_flags_values_and_passthrough() {
-    let args = run(&["FooTest", "--shards", "3", "--json", "--", "--test_arg=--x"]);
+    let args = run(&["FooTest", "--shards", "1", "--json", "--", "--test_arg=--x"]);
     assert_eq!(args.selector.as_deref(), Some("FooTest"));
     assert!(args.shared.json);
-    assert_eq!(args.shards, Some(3));
+    assert_eq!(args.shards, Some(1));
     assert_eq!(args.max_failures, 3, "the default");
     // Everything past `--` is bazel's, including a token that looks like one of ours.
     assert_eq!(args.passthrough, ["--test_arg=--x"]);
@@ -199,6 +199,7 @@ fn a_count_is_checked_before_any_work_starts() {
     for argv in [
         ["--shards", "six"],
         ["--shards", "0"],
+        ["--shards", "2"],
         ["--shards", "51"],
         ["--max-failures", "101"],
         ["--max-failures", "-1"],
@@ -209,7 +210,21 @@ fn a_count_is_checked_before_any_work_starts() {
         assert_eq!(refusal(parse_args(argv, areas())).exit, exit::USAGE, "{argv:?}");
     }
     assert_eq!(run(&["--lane", "fast"]).shards, None);
-    assert_eq!(run(&["--lane", "fast", "--shards", "50", "--max-failures", "100"]).shards, Some(50));
+    assert_eq!(run(&["--lane", "fast", "--shards", "1", "--max-failures", "100"]).shards, Some(1));
+}
+
+/// `--shards` takes only 1, and the refusal names the `shard_count` of the BUILD file. clap refuses it before a run
+/// starts, so a `--host` run sends nothing.
+#[test]
+fn a_shard_count_above_one_names_the_build_file() {
+    for argv in [
+        &["FooTest", "--shards", "2"][..],
+        &["--host", "studio", "--lane", "fast", "--shards", "6"][..],
+    ] {
+        let failure = refusal(parse_args(argv, areas()));
+        assert_eq!(failure.exit, exit::USAGE, "{argv:?}");
+        assert!(failure.message.contains("set shard_count ="), "{argv:?}: {}", failure.message);
+    }
 }
 
 #[test]

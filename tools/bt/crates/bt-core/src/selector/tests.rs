@@ -434,45 +434,150 @@ fn a_class_of_a_main_module_with_a_test_root_resolves_to_its_starter_test() {
     );
 }
 
-/// A target that pins `JB_TEST_JUNIT5_FILTERS` runs a named subset of the same `_test_lib`, so the unfiltered target
-/// is the answer for every class of the module.
-#[test]
-fn the_unfiltered_target_wins_over_a_filtered_one_of_the_same_test_library() {
-    let root = "plugins/air/frontend/prompt/ui";
+const PROMPT_UI: &str = "plugins/air/frontend/prompt/ui";
+
+/// The `BUILD.bazel` of [`PROMPT_UI`] once the slow cases of a module leave its main target: the main target excludes
+/// the tag, a slow target includes it, and the budget target names one class.
+const PROMPT_UI_BUILD: &str = r#"jps_test(
+    name = "ui-tests_test",
+    env = {"JB_TEST_JUNIT5_FILTERS": "exclude-tag=air-slow"},
+    runtime_deps = [":ui-tests_test_lib"],
+)
+
+jps_test(
+    name = "ui-budget_test",
+    env = {"JB_TEST_JUNIT5_FILTERS": "include-classname=com\\.intellij\\.air\\.ui\\.BudgetTest"},
+    runtime_deps = [":ui-tests_test_lib"],
+)
+
+jps_test(
+    name = "ui-slow_test",
+    env = {"JB_TEST_JUNIT5_FILTERS": "include-tag=air-slow"},
+    tags = ["air-slow"],
+    runtime_deps = [":ui-tests_test_lib"],
+)
+"#;
+
+/// The fixture tree with the module root [`PROMPT_UI`], whose test targets are `targets`, each a name and whether it
+/// pins `JB_TEST_JUNIT5_FILTERS`, and whose `BUILD.bazel` is `build_text`.
+fn prompt_ui_tree(targets: &[(&str, bool)], build_text: &str) -> FakeRuntime {
+    let root = PROMPT_UI;
     let tests = jps_json("intellij.air.frontend.prompt.ui.tests", root, &[("testSrc", true)], None);
     let fake = fake_air_tree();
-    fake.add_class(
-        "plugins/air/frontend/prompt/ui/testSrc/BudgetTest.kt",
-        "com.intellij.air.ui.BudgetTest",
-    );
+    let mut rules: Vec<String> = targets
+        .iter()
+        .map(|(name, filtered)| {
+            let env: &[&str] = if *filtered { &["JB_TEST_JUNIT5_FILTERS"] } else { &[] };
+            target_json(root, "jps_test", name, None, env, &["ui-tests_test_lib"])
+        })
+        .collect();
+    rules.push(target_json(
+        root,
+        "jvm_library",
+        "ui-tests_test_lib",
+        Some("intellij.air.frontend.prompt.ui.tests"),
+        &[],
+        &[],
+    ));
     fake.add_module(module_entry_json(
         root,
         Some(&jps_json("intellij.air.frontend.prompt.ui", root, &[("src", false)], Some(&tests))),
         &[],
-        Some(&[
-            target_json(
-                root,
-                "jps_test",
-                "ui-budget_test",
-                None,
-                &["JB_TEST_JUNIT5_FILTERS"],
-                &["ui-tests_test_lib"],
-            ),
-            target_json(root, "jps_test", "ui-tests_test", None, &[], &["ui-tests_test_lib"]),
-            target_json(
-                root,
-                "jvm_library",
-                "ui-tests_test_lib",
-                Some("intellij.air.frontend.prompt.ui.tests"),
-                &[],
-                &[],
-            ),
-        ]),
+        Some(&rules),
     ));
+    fake.put(&format!("{root}/BUILD.bazel"), build_text);
+    fake
+}
+
+/// A target that pins `JB_TEST_JUNIT5_FILTERS` runs a named subset of the same `_test_lib`, so the unfiltered target
+/// is the answer for every class of the module.
+#[test]
+fn the_unfiltered_target_wins_over_a_filtered_one_of_the_same_test_library() {
+    let build_text = "jps_test(\n    name = \"ui-budget_test\",\n    env = {\"JB_TEST_JUNIT5_FILTERS\": \"include-classname=x\"},\n)\n";
+    let fake = prompt_ui_tree(&[("ui-budget_test", true), ("ui-tests_test", false)], build_text);
+    fake.add_class(
+        "plugins/air/frontend/prompt/ui/testSrc/BudgetTest.kt",
+        "com.intellij.air.ui.BudgetTest",
+    );
     assert_eq!(
         resolve_in(&fake, "BudgetTest").map(|resolution| resolution.labels),
         Ok(vec!["//plugins/air/frontend/prompt/ui:ui-tests_test".to_owned()])
     );
+}
+
+/// A class with `@Tag("air-slow")` runs in the target that includes the tag, with or without a method. Every other
+/// class of the module runs in the main target, which excludes the tag.
+#[test]
+fn a_class_with_the_slow_tag_runs_in_the_slow_target_of_its_module() {
+    let fake = prompt_ui_tree(
+        &[("ui-tests_test", true), ("ui-budget_test", true), ("ui-slow_test", true)],
+        PROMPT_UI_BUILD,
+    );
+    fake.add_class_source(
+        "plugins/air/frontend/prompt/ui/testSrc/SweepTest.kt",
+        "com.intellij.air.ui.SweepTest",
+        "package com.intellij.air.ui\n\nimport org.junit.jupiter.api.Tag\n\n@Tag(\"air-slow\")\nclass SweepTest {\n}\n",
+    );
+    fake.add_class_source(
+        "plugins/air/frontend/prompt/ui/testSrc/FastTest.kt",
+        "com.intellij.air.ui.FastTest",
+        "package com.intellij.air.ui\n\nclass FastTest {\n}\n",
+    );
+    for (raw, label) in [
+        ("SweepTest", "ui-slow_test"),
+        ("SweepTest#sweeps", "ui-slow_test"),
+        ("com.intellij.air.ui.SweepTest", "ui-slow_test"),
+        ("FastTest", "ui-tests_test"),
+    ] {
+        assert_eq!(
+            resolve_in(&fake, raw).map(|resolution| resolution.labels),
+            Ok(vec![format!("//{PROMPT_UI}:{label}")]),
+            "{raw}"
+        );
+    }
+}
+
+/// `--module` with the FQN of a tagged class picks the slow target too. Without a class the module runs its main
+/// target, and accio is asked for no class.
+#[test]
+fn a_module_with_the_class_of_a_tag_runs_its_slow_target() {
+    let fake = prompt_ui_tree(
+        &[("ui-tests_test", true), ("ui-budget_test", true), ("ui-slow_test", true)],
+        PROMPT_UI_BUILD,
+    );
+    fake.put("community/MODULE.bazel", "");
+    fake.put(
+        ".idea/modules.xml",
+        &format!(r#"<module filepath="$PROJECT_DIR$/{PROMPT_UI}/intellij.air.frontend.prompt.ui.tests.iml" />"#),
+    );
+    fake.add_class_source(
+        "plugins/air/frontend/prompt/ui/testSrc/SweepTest.kt",
+        "com.intellij.air.ui.SweepTest",
+        "import org.junit.jupiter.api.Tag\n\n@Tag(\"air-slow\")\nclass SweepTest\n",
+    );
+    let inputs = ResolutionInputs::new(&fake, areas());
+    let module = "intellij.air.frontend.prompt.ui.tests";
+    let label = |class: Option<&str>| resolve_module(&fake, &inputs, module, class).map(|resolution| resolution.labels);
+    assert_eq!(label(None), Ok(vec![format!("//{PROMPT_UI}:ui-tests_test")]));
+    assert!(
+        fake.accio_calls().iter().all(|call| !call.starts_with("symbol")),
+        "{:?}",
+        fake.accio_calls()
+    );
+    assert_eq!(
+        label(Some("com.intellij.air.ui.SweepTest")),
+        Ok(vec![format!("//{PROMPT_UI}:ui-slow_test")])
+    );
+    assert_eq!(
+        label(Some("com.intellij.air.ui.Unknown")),
+        Ok(vec![format!("//{PROMPT_UI}:ui-tests_test")])
+    );
+    assert_eq!(
+        filter_class("com.intellij.air.ui.SweepTest#sweeps"),
+        Some("com.intellij.air.ui.SweepTest")
+    );
+    assert_eq!(filter_class("com.intellij.air.ui"), None);
+    assert_eq!(filter_class("SweepTest#sweeps"), None);
 }
 
 /// The runner finds an `@Nested` class only through its outer class, so the filter of a nested class without a method

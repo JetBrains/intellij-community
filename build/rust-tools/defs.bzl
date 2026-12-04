@@ -254,14 +254,15 @@ RUST_TOOLCHAIN_TYPE = Label("@rules_rust//rust:toolchain_type")
 _MAX_CRATE_WALK = 10000
 
 def rust_tool_identity_inputs(ctx, binary):
-    """Returns the facts and the files of the identity of a Rust binary, as `struct(facts, files)`.
+    """Returns the facts, the files and the locked crates of the identity of a Rust binary, as `struct(facts, files, locked)`.
 
     The identity is equal on every host and changes when a build of the binary can change. It states each crate that
     the binary links and each proc macro with its own crates, except the host-only crates of `_HOST_CRATES`: the name,
     the type, the edition and the label. Each file is a source or a compile data file of such a crate, with its short
     path as the name. The facts also state the version, the compilation mode options and the extra flags of the Rust
-    toolchain. The files also hold the Starlark sources of rules_rs. The caller adds the files that pin the host-only
-    crates and the features of a crate, such as `Cargo.lock` and `Cargo.toml` of the workspace.
+    toolchain. The files also hold the Starlark sources of rules_rs. `locked` holds the rustc name of each crate of the
+    walk and of each host-only crate, sorted, for the packages of `Cargo.lock` that pin them. The caller adds the files
+    that pin the features of a crate, such as `Cargo.toml` of the workspace.
 
     Args:
       ctx: the context of a rule with `RUST_TOOL_IDENTITY_ATTRS` and the toolchain `RUST_TOOLCHAIN_TYPE`.
@@ -303,7 +304,8 @@ def rust_tool_identity_inputs(ctx, binary):
     facts.append("compilation mode %s %s" % (mode, toolchain.compilation_mode_opts[mode]))
     facts.append("extra rustc flags %s" % toolchain.extra_rustc_flags)
     facts.append("extra exec rustc flags %s" % toolchain.extra_exec_rustc_flags)
-    return struct(facts = facts, files = [files[name] for name in sorted(files)])
+    locked = {crate.name: None for crate in crates} | {crate: None for crate in _HOST_CRATES}
+    return struct(facts = facts, files = [files[name] for name in sorted(files)], locked = sorted(locked.keys()))
 
 def rust_tool_crate(
         name,
@@ -315,7 +317,6 @@ def rust_tool_crate(
         test_data = [],
         compile_data = [],
         native_deps = [],
-        test_sharding = False,
         testdata_env = None,
         closure = False,
         closure_platform = None,
@@ -378,7 +379,6 @@ def rust_tool_crate(
         run-time data too.
       native_deps: the C libraries that the crate links, which a `build.rs` of the crate builds under cargo. Bazel runs
         no build script of a crate of the workspace.
-      test_sharding: lets the rules_rust wrapper split the libtest cases across the shards of the unit test.
       testdata_env: the environment variable that gives a test the path of `testdata/`. The test also gets
         `testdata/` as compile data and as run-time data.
       closure: pins the crate closure of an action tool in `closure.txt`. Only a binary crate, or a library crate
@@ -459,7 +459,6 @@ def rust_tool_crate(
         integration_test_deps = integration_test_deps,
         compile_data = compile_data,
         test_data = test_data,
-        test_sharding = test_sharding,
         testdata_env = testdata_env,
         closure = closure,
         closure_platform = closure_platform,
@@ -519,7 +518,6 @@ def rust_tool_binary(name, deps, lints, edition, test_deps = [], testdata_env = 
         integration_test_deps = [],
         compile_data = [],
         test_data = [],
-        test_sharding = False,
         testdata_env = testdata_env,
         closure = False,
         integration_tests = False,
@@ -535,7 +533,6 @@ def _rust_tool_targets(
         integration_test_deps,
         compile_data,
         test_data,
-        test_sharding,
         testdata_env,
         closure,
         integration_tests,
@@ -642,9 +639,7 @@ def _rust_tool_targets(
         native.filegroup(name = name + "_testdata", srcs = testdata, visibility = ["//visibility:public"])
         env = {testdata_env: ("../{}/".format(repo) if repo else "") + package + "/testdata"}
 
-    # A `rust_test` does not take `lint_config` from its `crate`, so it is passed again. With `test_sharding`, the
-    # rules_rust wrapper splits the libtest cases across the shards. A lane that runs a test with
-    # `--test_sharding_strategy=forced=2` fails a runner that does not report sharding.
+    # A `rust_test` does not take `lint_config` from its `crate`, so it is passed again.
     test_extra = dict(clippy_attrs)
     if test_env_inherit != None:
         test_extra["env_inherit"] = test_env_inherit
@@ -662,7 +657,6 @@ def _rust_tool_targets(
         data = compile_data + testdata + test_data,
         deps = test_deps,
         env = env | test_env,
-        experimental_enable_sharding = test_sharding,
         lint_config = lints,
         **test_extra
     )
