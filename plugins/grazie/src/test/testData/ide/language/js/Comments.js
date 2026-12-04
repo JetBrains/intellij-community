@@ -1,4 +1,4 @@
-// this is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> multiline comment (with
+// this is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>multiline comment (with
 // parentheses)
 
 // Some legitimate English comment

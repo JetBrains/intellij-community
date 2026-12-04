@@ -23,7 +23,7 @@ class ExampleClassWithNoTypos<T>(val name: String) {
 }
 
 /**
- * It is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> friend of human
+ * It is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>friend of human
  *
  * @param T the <GRAMMAR_ERROR descr="KIND_OF_A">type of a</GRAMMAR_ERROR> <TYPO descr="Typo: In word 'membr'">membr</TYPO> in this group.
  * @property name the <GRAMMAR_ERROR descr="COMMA_WHICH">name which</GRAMMAR_ERROR> group. <GRAMMAR_ERROR descr="UPPERCASE_SENTENCE_START">and</GRAMMAR_ERROR> another sentence.
@@ -40,7 +40,7 @@ class ExampleClassWithTypos<T>(val name: String) {
     }
 
     /**
-     * @param name1 It is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> friend of human
+     * @param name1 It is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>friend of human
      * @param name2 It is an
      * @return friend of human
      */
@@ -50,7 +50,7 @@ class ExampleClassWithTypos<T>(val name: String) {
 // Just some
 // text here
 
-// just <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> text here
+// just <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>text here
 
 /**
  * В коробке лежало <GRAMMAR_ERROR descr="Sklonenije_NUM_NN">пять карандаша</GRAMMAR_ERROR>.
@@ -83,7 +83,7 @@ fun ff() {}
  * a && !b -> ...
  * }
  * ```
- * * This is <GRAMMAR_ERROR descr="EN_A_VS_AN">a</GRAMMAR_ERROR> error.
+ * * This is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">a </GRAMMAR_ERROR>error.
  * ```
  * An non-checked code fragment
  * ```

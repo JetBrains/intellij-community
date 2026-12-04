@@ -63,7 +63,7 @@ class ForMultiLanguageSupport {
 
   // value between hours and minutes (":" is used by default)
 
-  // Copyright refers to <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> legal right bla-bla-bla, and we check for errors here.
+  // Copyright refers to <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>legal right bla-bla-bla, and we check for errors here.
 
   // Avoid false positives when chunking is disabled.
   //     Elements are converted to strings as the time goes by.

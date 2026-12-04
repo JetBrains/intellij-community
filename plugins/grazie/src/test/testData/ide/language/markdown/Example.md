@@ -12,22 +12,22 @@ Of course, it has an `inline` fragment.
 
 Even big fragment with injected code.
 ```html
-<tag>This is <GRAMMAR_ERROR descr="EN_A_VS_AN">a</GRAMMAR_ERROR> error in article, making this paragraph so damn big!</tag>
+<tag>This is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">a </GRAMMAR_ERROR>error in article, making this paragraph so damn big!</tag>
 ```
 
-## Now <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> bad part
+## Now <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>bad part
 
 It <GRAMMAR_ERROR descr="IT_VBZ">are</GRAMMAR_ERROR> written not many good .
 
 Of <GRAMMAR_ERROR descr="MISSING_COMMA_AFTER_INTRODUCTORY_PHRASE">course</GRAMMAR_ERROR> it has <TYPO descr="Typo: In word 'errosr'">errosr</TYPO> in lists:
 * so much <TYPO descr="Typo: In word 'errorsss'">errorsss</TYPO>!
-* even here it is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> friend of human
+* even here it is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>friend of human
 
 <GRAMMAR_ERROR descr="UPPERCASE_SENTENCE_START">once</GRAMMAR_ERROR> more we have an inline fragment and it is `a` friend.
 
 We immediately need to start the drafting of the Longview turbine contract<GRAMMAR_ERROR descr="COMMA_COMPOUND_SENTENCE"> and</GRAMMAR_ERROR> I'd like to see if we are close enough to get that started.
 
-It is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> friend of human
+It is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>friend of human
 
 And we've got error in injected code!
 ```kotlin

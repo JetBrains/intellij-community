@@ -1,6 +1,7 @@
 package com.intellij.grazie.rule
 
 import ai.grazie.nlp.langs.Language
+import ai.grazie.rules.en.EnglishSyntaxParser
 import ai.grazie.rules.tree.StubbedSentence
 import ai.grazie.rules.tree.Tree
 import ai.grazie.text.exclusions.SentenceWithExclusions
@@ -12,6 +13,7 @@ import com.intellij.grazie.utils.HighlightingUtil
 import com.intellij.grazie.utils.HighlightingUtil.checkedDomains
 import com.intellij.grazie.utils.NaturalTextDetector.seemsNatural
 import com.intellij.grazie.utils.hasLanguage
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.TextRange
 import java.util.Objects
 import java.util.SequencedMap
@@ -31,7 +33,8 @@ class ParsedSentence private constructor(
   /** The underlying text  */
   @JvmField val extractedText: TextContent,
 
-  @JvmField val tree: Tree?,
+  private val flatTree: Tree?,
+  private val stubbedTree: StubbedSentence?,
 
   /**
    * The range of the sentence in [extractedText] as reported by the sentence tokenizer,
@@ -39,6 +42,20 @@ class ParsedSentence private constructor(
    */
   @JvmField val untrimmedRange: TextRange,
 ) {
+  @JvmField
+  val tree: Tree? = placeTree { it }
+
+  internal fun englishSyntaxTree(): Tree = checkNotNull(placeTree {
+    ProgressManager.checkCanceled()
+    EnglishSyntaxParser.parse(it)
+  })
+
+  private inline fun placeTree(transform: (Tree) -> Tree): Tree? {
+    val tree = flatTree?.let(transform)?.withStartOffset(textStartOffset) ?: return null
+    val stubbed = stubbedTree ?: return tree
+    return tree.withStubbed(StubbedSentence(stubbed.sentence(), transform(stubbed.tree()).withStartOffset(textStartOffset)))
+  }
+
   override fun toString(): String = text
 
   override fun equals(other: Any?): Boolean {
@@ -88,17 +105,9 @@ class ParsedSentence private constructor(
       val out = ArrayList<ParsedSentence>()
       for (sentence in intersectingSentences) {
         val untrimmedRange = TextRange(sentence.start, sentence.end())
-        var tree = trees[sentence.swe()]
-        if (tree != null) {
-          val start = sentence.start
-          tree = tree.withStartOffset(start)
-          val stubbed = trees[sentence.stubbedSwe()]
-          if (stubbed != null) tree = tree.withStubbed(StubbedSentence(sentence.swe(), stubbed.withStartOffset(start)))
-          out.add(ParsedSentence(tree.startOffset(), tree.text(), content, tree, untrimmedRange))
-        }
-        else {
-          out.add(ParsedSentence(sentence.start, sentence.text, content, null, untrimmedRange))
-        }
+        val tree = trees[sentence.swe()]
+        val stubbed = trees[sentence.stubbedSwe()]?.let { StubbedSentence(sentence.swe(), it) }
+        out.add(ParsedSentence(sentence.start, tree?.text() ?: sentence.text, content, tree, stubbed, untrimmedRange))
       }
       return out
     }

@@ -56,7 +56,7 @@ class PropertiesSupportTest {
     grazie.fixture.configureByText(
       "a.properties",
       """
-        one.typo=It is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> friend of human
+        one.typo=It is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>friend of human
         one.spellcheck.typo=It is <TYPO descr="Typo: In word 'frend'">frend</TYPO> of human
         few.typos=It <GRAMMAR_ERROR descr="IT_VBZ">are</GRAMMAR_ERROR> working for <GRAMMAR_ERROR descr="MUCH_COUNTABLE">much</GRAMMAR_ERROR> warnings
         ignore.template=It is {0} friend

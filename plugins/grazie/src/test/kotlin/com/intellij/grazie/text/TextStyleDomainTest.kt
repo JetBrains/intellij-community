@@ -18,10 +18,11 @@ class TextStyleDomainTest {
 
   @Test
   fun `test honor domain settings`() {
+    val articleRules = setOf("Grazie.RuleEngine.En.Grammar.ARTICLE_FORM")
     GrazieConfig.update {
       it.copy(styleProfile = "Academic")
-        .withDomainDisabledRules(TextStyleDomain.CodeComment, setOf("LanguageTool.EN.EN_A_VS_AN"))
-        .withDomainDisabledRules(TextStyleDomain.CodeDocumentation, setOf("LanguageTool.EN.EN_A_VS_AN"))
+        .withDomainDisabledRules(TextStyleDomain.CodeComment, articleRules)
+        .withDomainDisabledRules(TextStyleDomain.CodeDocumentation, articleRules)
     }
     grazie.fixture.configureByText("C.java", """
       /**
@@ -35,7 +36,7 @@ class TextStyleDomainTest {
     grazie.fixture.checkHighlighting()
 
     grazie.fixture.configureByText(".md", """
-      It is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> dog of human
+      It is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>dog of human
     """.trimIndent())
     grazie.fixture.checkHighlighting()
   }

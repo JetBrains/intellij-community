@@ -166,7 +166,7 @@ class MarkdownSupportTest {
     grazie.fixture.configureByText("a.md", """
       | Name | Notes |
       | ---- | ----- |
-      | yes  | It is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> friend there |
+      | yes  | It is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>friend there |
       | no   | used only in tests, it has <TYPO descr="Typo: In word 'errosr'">errosr</TYPO> |
     """.trimIndent())
     grazie.fixture.checkHighlighting()

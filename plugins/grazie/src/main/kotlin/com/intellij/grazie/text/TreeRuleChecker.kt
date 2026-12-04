@@ -97,6 +97,11 @@ class TreeRuleChecker private constructor() {
       "uk" to "Орфографія",
       "de" to "Mögliche Tippfehler",
     )
+    private val localEnglishSyntaxRuleIds = setOf(
+      "Grammar.PLURALS_IN_COMPOUNDS",
+      "Grammar.ARTICLE_FORM",
+      "Punctuation.SUBORDINATION_COMMA",
+    )
 
     @Suppress("unused")
     @ApiStatus.Internal
@@ -108,9 +113,13 @@ class TreeRuleChecker private constructor() {
         return emptyList()
       }
 
-      val toolkit = LanguageToolkit.forLanguage(language)
-      return toolkit.publishedRules().filter { it.supportsFlatTrees() }.map(::toGrazieRule)
+      return supportedRules(language).map(::toGrazieRule)
     }
+
+    private fun supportedRules(language: Language): List<ai.grazie.rules.Rule> =
+      LanguageToolkit.forLanguage(language).publishedRules().filter {
+        it.supportsFlatTrees() || language == Language.ENGLISH && it.id in localEnglishSyntaxRuleIds
+      }
 
     @JvmStatic
     fun toGrazieRule(rule: ai.grazie.rules.Rule): Rule {
@@ -186,8 +195,8 @@ class TreeRuleChecker private constructor() {
       try {
         val sampleTree = sentences.firstNotNullOfOrNull { it.tree } ?: return sentences.map { MatchingResult.EMPTY }
         val parameters = calcParameters(sentences)
-        val rules = enabledRules(sampleTree.withParameters(parameters), text)
-        return matchTrees(sentences.map { it.tree?.withParameters(parameters) }, rules)
+        val rules = enabledRules(sampleTree, text)
+        return matchTrees(sentences, rules, parameters)
       }
       catch (e: Throwable) {
         val cause = ExceptionUtil.getRootCause(e)
@@ -198,24 +207,23 @@ class TreeRuleChecker private constructor() {
       }
     }
 
-    private fun enabledRules(sampleTree: Tree, content: TextContent): List<ai.grazie.rules.Rule> {
-      val language = sampleTree.treeSupport().grazieLanguage
-      val toolkit = LanguageToolkit.forLanguage(language)
-      val flat = sampleTree.isFlat
-      return toolkit.publishedRules().filter { rule ->
-        (!flat || rule.supportsFlatTrees()) && toGrazieRule(rule).isCurrentlyEnabled(content)
-      }
-    }
+    private fun enabledRules(tree: Tree, content: TextContent): List<ai.grazie.rules.Rule> =
+      supportedRules(tree.treeSupport().grazieLanguage).filter { toGrazieRule(it).isCurrentlyEnabled(content) }
 
-    private fun matchTrees(trees: List<Tree?>, rules: List<ai.grazie.rules.Rule>): List<MatchingResult> {
-      return trees.map { tree ->
-        if (tree == null) return@map MatchingResult.EMPTY
-        val matchingResults = ArrayList<MatchingResult>(rules.size)
-        for (rule in rules) {
-          ProgressManager.checkCanceled()
-          matchingResults.add(rule.match(tree))
+    private fun matchTrees(
+      sentences: List<ParsedSentence>,
+      rules: List<ai.grazie.rules.Rule>,
+      parameters: ParameterValues,
+    ): List<MatchingResult> {
+      return sentences.map { sentence ->
+        val tree = sentence.tree?.withParameters(parameters) ?: return@map MatchingResult.EMPTY
+        val syntaxTree by lazy(LazyThreadSafetyMode.NONE) {
+          sentence.englishSyntaxTree().withParameters(parameters)
         }
-        MatchingResult.concat(matchingResults)
+        MatchingResult.concat(rules.map { rule ->
+          ProgressManager.checkCanceled()
+          rule.match(if (rule.supportsFlatTrees()) tree else syntaxTree)
+        })
       }
     }
 

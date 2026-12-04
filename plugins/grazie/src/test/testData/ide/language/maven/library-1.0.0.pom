@@ -6,5 +6,5 @@
   <groupId>typpo</groupId>
   <artifactId>helloo</artifactId>
   <version>1.0.0</version>
-  <description>Should <TYPO descr="Typo: In word 'typopos'">typopos</TYPO> be detected here? It is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> friend there.</description>
+  <description>Should <TYPO descr="Typo: In word 'typopos'">typopos</TYPO> be detected here? It is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>friend there.</description>
 </project>

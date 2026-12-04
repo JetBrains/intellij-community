@@ -21,7 +21,7 @@ class SuppressionTests {
   fun `test suppressing style inspection doesn't affect grammar issues`() {
     grazie.fixture.configureByText("A.java", """
         class A {
-          // Show is cancelled because of <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> cat
+          // Show is cancelled because of <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>cat
           @SuppressWarnings("GrazieStyle")
           public static void main() {}
         }
@@ -66,7 +66,7 @@ class SuppressionTests {
   fun `test suppress grammar action generates necessary inspection id`() {
     grazie.fixture.configureByText("Class.java", """
       public class Class {
-          // There is <GRAMMAR_ERROR descr="EN_A_VS_AN">a<caret>n</GRAMMAR_ERROR> cat
+          // There is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">a<caret>n </GRAMMAR_ERROR>cat
           public static void main() {}
       }
     """.trimIndent())
@@ -100,7 +100,7 @@ class SuppressionTests {
     grazie.fixture.disableInspections(GrazieInspection.Style())
     grazie.fixture.configureByText("Class.java", """
       public class Class {
-          // Show is cancelled because of <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> cat
+          // Show is cancelled because of <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>cat
           public static void main() {}
       }
     """.trimIndent())

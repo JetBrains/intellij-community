@@ -196,6 +196,7 @@ Checks if the two types of apostrophes (' and ’) are used consistently in a te
 Checks that a sentence starts with an uppercase letter
 Checks upper/lower case spelling of some proper nouns
 Childish language
+Choose 'a' or 'an' according to pronunciation
 Chris rose from his chair an(d) applauded
 Christmas
 Christmas time (Christmastime)
@@ -809,6 +810,7 @@ Pleaser (Please) let me know when you need these
 Plural form of numbers in 'two dozens of' (two dozen)
 Plural of Pokémon
 Plural verb after 'this' or 'that'
+Plurals in compound nouns
 Pokémon
 Pokémon Go
 Ponzi scheme
@@ -889,6 +891,7 @@ Schitt's Creek
 Sentence ending with 'the' or 'a'
 Sentence is a fragment
 Sentence starting with 'And' or 'But'
+Sentence subordination commas
 She bents (bends)
 She brought some things that isn't (aren't) on the list
 She is good-educated (well-educated).

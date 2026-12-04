@@ -30,7 +30,7 @@ class CommitSupportTest {
     grazie.enableProofreadingFor(setOf(Lang.GERMANY_GERMAN))
     configureCommit(grazie.fixture, """
             
-            This is <caret><GRAMMAR_ERROR descr="EN_A_VS_AN">a</GRAMMAR_ERROR> error.
+            This is <caret><GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">a </GRAMMAR_ERROR>error.
             
             This reverts commit 79a9b5d5451e9ba48c238cbe1191743d2f3e09d1.
             
@@ -41,10 +41,10 @@ class CommitSupportTest {
 
     grazie.fixture.checkHighlighting()
 
-    grazie.fixture.findSingleIntention("Wrong article")
-    grazie.fixture.findSingleIntention("an")
-    grazie.fixture.findSingleIntention("Ignore 'a error'")
-    grazie.fixture.findSingleIntention("Configure rule 'Use of 'a' vs. 'an'' in commit messages…")
+    grazie.fixture.findSingleIntention("Use 'an' before a vowel sound")
+    grazie.fixture.findSingleIntention("'an '")
+    grazie.fixture.findSingleIntention("Ignore 'a' in this sentence")
+    grazie.fixture.findSingleIntention("Configure rule 'Choose 'a' or 'an' according to pronunciation' in commit messages…")
   }
 
   @Test
@@ -60,7 +60,10 @@ class CommitSupportTest {
   @Test
   fun `test mass apply is not available in commit messages`() {
     grazie.enableProofreadingFor(setOf(Lang.GERMANY_GERMAN))
-    configureCommit(grazie.fixture, "This is <caret><GRAMMAR_ERROR descr=\"EN_A_VS_AN\">a</GRAMMAR_ERROR> error")
+    configureCommit(
+      grazie.fixture,
+      """This is <caret><GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">a </GRAMMAR_ERROR>error""",
+    )
     grazie.fixture.checkHighlighting()
     assertNull(grazie.fixture.getAvailableIntention("Accept all writing suggestions…"))
   }

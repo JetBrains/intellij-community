@@ -32,7 +32,7 @@ class IgnoreSupportTest {
     grazie.fixture.configureByText(
       "a.ignore",
       """
-        # It is <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> friend of human
+        # It is <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>friend of human
         build/
       """.trimIndent()
     )
@@ -45,7 +45,7 @@ class IgnoreSupportTest {
       "a.ignore",
       """
         # It is
-        # <GRAMMAR_ERROR descr="EN_A_VS_AN">an</GRAMMAR_ERROR> friend of human
+        # <GRAMMAR_ERROR descr="Grazie.RuleEngine.En.Grammar.ARTICLE_FORM">an </GRAMMAR_ERROR>friend of human
         out/
       """.trimIndent()
     )
