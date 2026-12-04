@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.workspaceModel.ide.impl.legacyBridge.sdk
 
 import com.intellij.openapi.components.serviceAsync
@@ -19,6 +19,9 @@ import com.intellij.platform.workspace.jps.entities.SdkRoot
 import com.intellij.platform.workspace.jps.entities.SdkRootTypeId
 import com.intellij.platform.workspace.jps.entities.modifySdkEntity
 import com.intellij.platform.workspace.storage.InternalEnvironmentName
+import com.intellij.platform.workspace.storage.MutableEntityStorage
+import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
+import com.intellij.platform.workspace.storage.instrumentation.MutableEntityStorageInstrumentation
 import com.intellij.util.containers.ConcurrentFactoryMap
 import com.intellij.workspaceModel.ide.JpsGlobalModelSynchronizer
 import com.intellij.workspaceModel.ide.impl.GlobalWorkspaceModel
@@ -135,18 +138,25 @@ class SdkTableBridgeImpl : SdkTableImplementationDelegate {
     }
   }
 
+  @OptIn(EntityStorageInstrumentationApi::class)
   override fun updateSdk(originalSdk: Sdk, modifiedSdk: Sdk) {
     modifiedSdk as ProjectJdkImpl
     originalSdk as ProjectJdkImpl
     val descriptor = modifiedSdk.getEelDescriptor() ?: LocalEelDescriptor
     val globalWorkspaceModel = GlobalWorkspaceModel.getInstance(descriptor.getResolvedEelMachine() ?: LocalEelMachine)
-    val sdkEntity = (globalWorkspaceModel.currentSnapshot.entities(SdkEntity::class.java)
+    val currentSnapshot = globalWorkspaceModel.currentSnapshot
+    val sdkEntity = (currentSnapshot.entities(SdkEntity::class.java)
                        .firstOrNull { it.name == originalSdk.name && it.type == originalSdk.sdkType.name }
                      ?: error("SDK entity for bridge `${originalSdk.name}` `${originalSdk.sdkType.name}` doesn't exist"))
 
-
     val modifiedSdkBridge = modifiedSdk.delegate as SdkBridgeImpl
     val originalSdkBridge = originalSdk.delegate as SdkBridgeImpl
+    val scratchStorage = MutableEntityStorage.from(currentSnapshot)
+    scratchStorage.modifySdkEntity(sdkEntity) {
+      this.applyChangesFrom(modifiedSdkBridge.getEntityBuilder())
+    }
+    if (!(scratchStorage as MutableEntityStorageInstrumentation).hasChanges()) return
+
     globalWorkspaceModel.updateModel("Updating SDK ${originalSdk.name} ${originalSdk.sdkType.name}") {
       it.modifySdkEntity(sdkEntity) {
         this.applyChangesFrom(modifiedSdkBridge.getEntityBuilder())

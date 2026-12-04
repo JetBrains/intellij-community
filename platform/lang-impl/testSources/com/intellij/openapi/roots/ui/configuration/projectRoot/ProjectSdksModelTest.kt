@@ -67,6 +67,32 @@ class ProjectSdksModelTest : LightPlatformTestCase() {
     Assert.assertSame(foundSdk2, sdk)
   }
 
+  fun testUnchangedSdkIsNotUpdated() {
+    val jdkTable = ProjectJdkTable.getInstance(project)
+    val sdk = model.createSdk(sdkType, "unchangedSdk123", "mock")
+    runWriteAction { jdkTable.addJdk(sdk) }
+    disposeOnTearDown(Disposable { runWriteAction { jdkTable.removeJdk(sdk) } })
+
+    model.reset(project)
+    val original = jdkTable.allJdks.single { it.name == sdk.name }
+    val editable = model.projectSdks[original]!!
+    var rootSetChanged = false
+    original.rootProvider.addRootSetChangedListener({ rootSetChanged = true }, testRootDisposable)
+
+    model.apply()
+
+    Assert.assertFalse(rootSetChanged)
+
+    val sdkModificator = editable.sdkModificator
+    sdkModificator.name = "updatedSdk123"
+    runWriteAction { sdkModificator.commitChanges() }
+
+    model.apply()
+
+    Assert.assertTrue(rootSetChanged)
+    Assert.assertEquals("updatedSdk123", original.name)
+  }
+
   private fun doDownloadTest(action: DownloadSdkTest.() -> Unit) {
     val test = DownloadSdkTest()
     test.action()
