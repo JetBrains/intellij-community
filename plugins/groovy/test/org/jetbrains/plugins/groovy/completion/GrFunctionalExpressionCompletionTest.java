@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.jetbrains.plugins.groovy.completion.GroovyCompletionFixtureKt.groovyCompletionFixture;
 
-public abstract class GrFunctionalExpressionCompletionTest {
+abstract class GrFunctionalExpressionCompletionTest {
   private final TestFixture<GroovyCompletionFixture> completion;
 
   protected GrFunctionalExpressionCompletionTest(@NotNull TestFixture<LightJavaProject> project, @NotNull String testDataPath) {

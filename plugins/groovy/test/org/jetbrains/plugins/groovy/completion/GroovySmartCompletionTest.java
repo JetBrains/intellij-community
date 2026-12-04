@@ -131,7 +131,7 @@ public class GroovySmartCompletionTest {
 
   @Test
   public void testEnumMembersInComparison() {
-    completion.get().doSmartCompletion("status", "IN_STOCK", "NOWHERE", "ORDERED", "valueOf");
+    completion.get().doSmartCompletion("status", "IN_STOCK", "NOWHERE", "ORDERED", "valueOf", "getStatus", "valueOf");
   }
 
   @Test

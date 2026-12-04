@@ -15,6 +15,7 @@ import com.intellij.testFramework.junit5.fixture.testFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -68,7 +69,7 @@ class GroovyCompletionFixture internal constructor(
         fixture.type(ch)
       }
       NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
-      val msg = fixture.lookupElementStrings?.joinToString(", ") ?: "<empty>"
+      val msg = { "unexpected completion: " + (fixture.lookupElementStrings?.joinToString(", ") ?: "<empty>") }
       assertNull(fixture.lookupElements, msg)
       if (after == null) {
         fixture.checkResultByFile("${testName}_after.groovy", true)
@@ -109,20 +110,12 @@ class GroovyCompletionFixture internal constructor(
       for (ch in type) {
         fixture.type(ch)
       }
-      assertNotNull(fixture.lookupElements)
-
-      val actual = fixture.lookupElementStrings!!
-      val msg = fixture.lookupElementStrings?.joinToString(", ") ?: "<empty>"
+      val actual = fixture.lookupElementStrings
+      assertNotNull(actual)
+      val msg = actual!!.joinToString(", ") ?: "<empty>"
       when (testType) {
         CompletionResult.contain -> assertTrue(actual.containsAll(variants.asList()), msg)
-        CompletionResult.equal -> {
-          if (variants.isEmpty()) {
-            assertTrue(actual.isEmpty())
-          }
-          else {
-            fixture.assertPreferredCompletionItems(0, *variants)
-          }
-        }
+        CompletionResult.equal -> assertEquals(variants.asList(), actual)
         CompletionResult.notContain -> {
           for (variant in variants) {
             assertFalse(actual.contains(variant), msg)
@@ -162,10 +155,6 @@ class GroovyCompletionFixture internal constructor(
 
   fun checkCompletion(before: String?, type: String, after: String?) {
     doCompletionTest(before, after, type, CompletionType.BASIC)
-  }
-
-  fun checkSingleItemCompletion(before: String?, after: String?) {
-    doCompletionTest(before, after, CompletionType.BASIC)
   }
 
   fun doNoVariantsTest(before: String?, vararg excludedVariants: String) {
