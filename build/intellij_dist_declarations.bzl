@@ -628,7 +628,6 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 # The application-info module jar: the product descriptor and the stamped application info.
                 patches = getattr(jar, "patches", {}),
                 patched_module = getattr(jar, "patched_module", ""),
-                modules_without_output = getattr(jar, "modules_without_output", []),
             )
             residual_jars.append(":" + target_name)
 

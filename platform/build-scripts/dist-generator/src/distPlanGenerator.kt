@@ -740,11 +740,6 @@ class ResidualPlatformJar(
   @JvmField val libraries: List<String>,
   @JvmField val patches: Map<String, String> = emptyMap(),
   @JvmField val patchedModule: String? = null,
-  /**
-   * The members without a production source root, by JPS name. `JarPackager` adds no source of such a member, so the
-   * jar keeps the manifest of its one library, as `isZipEntryIncluded` of `mergeJars.kt` decides.
-   */
-  @JvmField val modulesWithoutOutput: List<String> = emptyList(),
 )
 
 /**
@@ -1854,10 +1849,6 @@ private fun collectComponentPlan(
           libraries = (libraries + layoutLibraries).distinct(),
           patches = patchedModule?.let(modulePatches::getValue) ?: emptyMap(),
           patchedModule = patchedModule,
-          // `createModuleSource` gives no source of a module without a production source root, because no output exists.
-          modulesWithoutOutput = memberNames.filter { name ->
-            outputProvider.findRequiredModule(name).sourceRoots.none { !it.rootType.isForTests }
-          },
         ))
         handedOver.add(destination)
       }
@@ -4144,7 +4135,6 @@ fun residualJarBody(jar: ResidualPlatformJar): String = buildString {
     append("    },\n")
     append("    patched_module = \"").append(requireNotNull(jar.patchedModule)).append("\",\n")
   }
-  appendNonEmptyNameList("modules_without_output", jar.modulesWithoutOutput, indent = "    ")
   append(")")
 }
 

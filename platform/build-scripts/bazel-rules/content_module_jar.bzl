@@ -137,17 +137,16 @@ def merge_order_jars(library_entries):
                 jars.append(jar)
     return jars
 
-def _keep_manifest(library_jars, merged_module_names, modules_without_output = []):
+def _keep_manifest(library_jars, merged_module_names):
     """Whether the one library jar of the jar keeps its manifest: it is the one meaningful source.
 
     A module output keeps its manifest by the rule of the packer, so a module never asks for the flag. A module named
-    `intellij.libraries.*` is a library under the name of a module, and it does not count. Nor does a module of
-    `modules_without_output`: it has no production source root, so `JarPackager` adds no source of it.
+    `intellij.libraries.*` is a library under the name of a module, and it does not count.
     """
     significant_modules = [
         name
         for name in merged_module_names
-        if not name.startswith(_LIB_MODULE_PREFIX) and name not in modules_without_output
+        if not name.startswith(_LIB_MODULE_PREFIX)
     ]
     return len(library_jars) == 1 and not significant_modules
 
@@ -197,7 +196,7 @@ def _packer_resources(os, _inputs_size):
     """One single-threaded packer process."""
     return {"cpu": 1, "memory": 192 if os == "windows" else 96}
 
-def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], extra_outputs = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], metadata = None, library_rules = {}, main_jar_merge = None, modules_without_output = []):
+def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names, mnemonic, progress_message, extra_flags = [], extra_outputs = [], descriptor = None, descriptor_module = None, descriptor_path = "META-INF/plugin.xml", patches = [], metadata = None, library_rules = {}, main_jar_merge = None):
     """Runs the packer over one jar, for either of this file's two rules and for `dev_plugin.bzl`.
 
     The rules differ in the jar's identity - its path, its mnemonic and its provider - and in nothing the packer
@@ -259,7 +258,7 @@ def pack_jar(ctx, output, spans, module_jars, library_jars, merged_module_names,
         merge_inputs = [main_jar_merge.layout] + [candidate.jar for candidate in main_jar_merge.candidates]
         outputs.append(main_jar_merge.unused_inputs_list)
 
-    if descriptor == None and _keep_manifest(library_jars, merged_module_names, modules_without_output):
+    if descriptor == None and _keep_manifest(library_jars, merged_module_names):
         args.add("keep-manifest=true")
     for flag in extra_flags:
         if type(flag) == "string":
@@ -566,7 +565,6 @@ def _dist_platform_jar_impl(ctx):
         extra_flags = ["merge-entities=true"] + (["reject-native-entries=true"] if members else []),
         descriptor_module = patches.module,
         patches = patches.patches,
-        modules_without_output = ctx.attr.modules_without_output,
     )
     return [
         DefaultInfo(files = depset([output])),
@@ -599,10 +597,6 @@ stamped application info.""",
         ),
         "patched_module": attr.string(
             doc = "The JPS name of the member whose output `patches` replaces entries of. Empty for the first member.",
-        ),
-        "modules_without_output": attr.string_list(
-            doc = "The JPS names of the members without a production source root, which `JarPackager` adds no source of. " +
-                  "They do not count when the jar decides to keep the manifest of its one library.",
         ),
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),
         "_trace_spans": attr.label(default = ":trace_spans", providers = [BuildSettingInfo]),
