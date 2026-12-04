@@ -174,12 +174,11 @@ node ../../community/tools/docs-site/scripts/vocabulary.ts site.config.ts
 | `diagramFiles` | A grammar or grid error, a fence that names no diagram, and a diagram that no fence shows. |
 | `decisionFiles` | An archive folder name without a calendar date, an unknown `x-topic`, a `decision <change-id>` mention that names no design, a dead link to a design, an `ADR NNNN` mention, and a link into a `docs/decisions/` folder. |
 | `proseLint` | A long sentence, a history mark, and a long card, in the explainers and the diagram cards. A long sentence and a history mark in a design with an `x-topic`. |
-| `specRefs` | A dead spec target, `[@test]` link, `.md` link, or anchor, and a break of the `plain-1` rules. The prose docs include each design with an `x-topic`. |
+| `specRefs` | A dead spec target, `[@test]` link, `[@test]` test name, `.md` link, anchor, or `// @spec` backlink of a source root, a test in a proposed section, and a break of the `plain-1` rules. The prose docs include each design with an `x-topic`. |
 | `vocabulary` | A term of the site table outside the docs and sections that allow it. |
 
 The doc harvest also fails on a design with an unknown `x-topic`. The `pnpm run check` script of a
-site runs these checks and its own checks. Then it runs the script tests of the site and of the kernel. Air does not run `specRefs` and `vocabulary`. `AirSpecReferencesTest` owns the Air spec
-references.
+site runs these checks and its own checks. Then it runs the script tests of the site and of the kernel. Air runs `specRefs` once for each OpenSpec root and once for its `plain-1` roots, and it does not run `vocabulary`.
 
 The doc harvest runs the decision, diagram, prose, and vocabulary checks too. It takes them from a check run of
 `scripts/checkRun.ts`, which runs each check at most once. The check of the build site gives its run to the harvest,
@@ -192,7 +191,9 @@ kernel holds the protocol, and the gate of each site calls its `runGate`:
 
 - The first stdout line is the sentinel, `docs-gate 1`. The gate prints it before any check module loads.
 - Exit 0: the docs are valid. The records follow the sentinel, one per line, with tab-separated fields.
-- Exit 3: a check failed. The report follows the sentinel, and no record follows.
+- Exit 3: a check failed. The report follows the sentinel, and no record follows. A gate that runs each check of its
+  site throws `GateChecksFailed` instead. Its lines follow the sentinel: the records that it could make and the result
+  of each check.
 - Exit 4: the gate could not finish, such as an OpenSpec CLI that gives no report. The report follows the sentinel.
 - Any other result, or no sentinel: an infrastructure failure, not a check failure.
 

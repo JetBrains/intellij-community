@@ -209,18 +209,6 @@ fn the_stub_of_a_shard_without_tests_is_recognized() {
     }
 }
 
-#[test]
-fn the_shard_plan_digest_is_read_from_the_root() {
-    let digest = |xml: &str| shard_plan_digest(xml);
-    assert_eq!(
-        digest(r#"<?xml version="1.0"?><testsuites shardPlan="0123abcd"><testsuite name="A" tests="1"/></testsuites>"#).as_deref(),
-        Some("0123abcd")
-    );
-    assert_eq!(digest(r#"<testsuites><testsuite name="A" tests="1"/></testsuites>"#), None);
-    assert_eq!(digest(r#"<testsuite name="A" shardPlan="x"/>"#), None);
-    assert_eq!(digest(r#"<testsuites shardPlan="0123"#), None, "an unterminated root");
-}
-
 // A wrapper that reported 0 and no wrapper at all are different facts, and the second is the common one.
 #[test]
 fn the_wrapper_exit_code_is_absent_until_a_wrapper_reports_one() {

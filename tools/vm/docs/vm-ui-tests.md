@@ -409,9 +409,9 @@ route exists. No lane time is measured for this route.
 
 The runtime descriptor of the lanes names everything a run needs, and its runfiles carry it. The lane test of each
 lane, such as `//plugins/air/tests/integration/ui:ui_lane_test`, runs the descriptor
-`//plugins/air/tests/integration/ui:ui_daemon` on the host, through the `lane-run` verb of the guest agent. The IDE arrives as an already-assembled distribution: `//plugins/air/tests/integration/ide:idea_air_lane_dist_linux` on
-the default guest, and `//plugins/air/tests/integration/ide:idea_air_lane_dist` on a macOS one. The field `dist.config`
-of the descriptor names the file of that distribution's `_ide_config` companion target, not the distribution itself.
+`//plugins/air/tests/integration/ui:ui_daemon` on the host, through the `lane-run` verb of the guest agent. The IDE arrives as an already-assembled distribution: `//build:idea_dist_linux_guest` on
+the default guest, and `//build:idea_dist` on a macOS one. The field `dist.config`
+of the descriptor names the config file of that distribution, not the distribution itself.
 The field `ide.flagsFile` names the IDE flags file. The guest agent reads both from these fields. Of the static flags,
 it reads only `-Dair.trace.recorder`, `-Dair.flow.trace=off`, `-Dair.flow.trace.screen=on` and
 `-Dair.test.<name>.runtime`. The IDE runs on `jbr/` of the distribution, the production JBR, and gets JCEF from the
@@ -485,25 +485,28 @@ context. A run that is not finished refuses the remount as `daemon_remount_ide_r
 
 ### The JetBrains Light lane
 
-The lane `ui-light` runs JetBrains Light, not IDEA. Its suites check the frame model of Air in a workspace host frame of
-JetBrains Light. Use it for a change of `plugins/air/frontend/session/unifiedIde/`,
+The lane `ui-light` runs JetBrains Light, not IDEA. JetBrains Light is the main product of the Air UI lanes: every suite
+that needs no part of IDEA runs here. The lanes `ui` and `gui-chat` keep the suites that need IDEA, such as Kotlin, the
+AI Assistant, the Database plugin, the start-up budget of IDEA, or the attached folders of the Agent Sessions window. Some suites check the
+frame model of Air in a workspace host frame of JetBrains Light. Use the lane for a change of
+`plugins/air/frontend/session/unifiedIde/`,
 `plugins/air/frontend/session/toolwindow.unifiedIde/` or `platform/unified/workspace/`. The suite `light-accio` checks
 Go to File and Find in Files of the accio plugin against the accio of the guest, so use the lane for a change of
 `platform/unified/accio-plugin/` too. `vm.cmd suites` maps these paths to its suites.
 
 The lane has two descriptors of its own: `//plugins/air/tests/integration/ui:ui_daemon_linux_guest_light` on the
 default guest and `:ui_daemon_light` on a macOS guest. They name the distribution
-`//plugins/air/tests/integration/ide:light_air_lane_dist_linux` and `:light_air_lane_dist`. JetBrains Light does not
-bundle the performance plugin, which the bridge needs for its robot. So the IDE context gets that plugin beside the
-bridge. The distribution holds the accio plugin, which JetBrains Light publishes and does not bundle. The descriptors
+`//build:jetbrains_light_dist_linux_guest` and `//build:jetbrains_light_dist`. JetBrains Light does not bundle the
+performance plugin, which the bridge needs for its robot, the MCP server plugin, or the accio plugin, which JetBrains
+Light publishes. So the IDE context gets these three plugins beside the bridge. The descriptors
 declare the accio that `community/tools/accio.cmd` pins as a CLI runtime, so the guest puts it on the PATH of the IDE.
 The lane document turns the registry key `ijlight.workspace.enabled` on, so the driven project opens as a member of a
 workspace host frame. It also sets `ijlight.accio.test.any.mode`, the test switch that keeps the accio plugin on in the
 product mode `monolith` of the lane IDE.
 
 One build names one distribution. So a run that reaches `ui-light` and another lane is refused with
-`light_lane_beside_other_lanes`. Run the selection twice, once with `--lane ui-light`. The lane test is `manual`, so
-neither a wildcard build nor the TeamCity UI job assembles the JetBrains Light distribution.
+`light_lane_beside_other_lanes`. Run the selection twice, once with `--lane ui-light`. The TeamCity build type
+`AirPluginUiLightTests` runs the lane, and the build type of the lane `ui` leaves it out.
 
 ### Guest-local writable state
 
@@ -1195,7 +1198,7 @@ under cargo's own feature resolution, the reference gates, and one live command:
 ./bazel.cmd test @community//tools/vm/... //plugins/air/tests/integration/vm-contract/... @community//tools/bt/...
 ./bazel.cmd build @community//tools/vm:vm-guest-agent-linux-arm64 @community//tools/vm:air-trace-record-linux-arm64
 (cd community/tools/vm && cargo test)
-./community/tools/bt.cmd //plugins/air:air-plugin-tests_test --filter com.intellij.air.plugin.AirSpecReferencesTest
+(cd plugins/air/docs && bun scripts/gate.ts)
 (cd plugins/air/docs && pnpm run check)
 ./community/tools/vm.cmd status
 ```

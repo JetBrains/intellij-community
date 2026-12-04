@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 use super::{split_name, summary_of, write_report};
+use crate::classes::Classes;
 use crate::event::{Event, Outcome, TestResult};
 use crate::report::Report;
 
@@ -9,6 +10,10 @@ fn report_of(results: Vec<TestResult>) -> String {
 }
 
 fn report_with_class(results: Vec<TestResult>, class: Option<&str>) -> String {
+    report_with_classes(results, &Classes::new(class.map(str::to_owned), vec![]))
+}
+
+fn report_with_classes(results: Vec<TestResult>, classes: &Classes) -> String {
     let mut report = Report::new("//a/b:c".to_owned());
     report.record(Event::SuiteStarted {
         test_count: results.len(),
@@ -18,7 +23,7 @@ fn report_with_class(results: Vec<TestResult>, class: Option<&str>) -> String {
     }
 
     let mut written = Vec::new();
-    write_report(&report, 0.5, class, &mut written).expect("the report");
+    write_report(&report, 0.5, classes, &mut written).expect("the report");
     String::from_utf8(written).expect("valid UTF-8")
 }
 
@@ -69,6 +74,78 @@ fn names_every_case_by_the_class_of_the_report() {
         written.contains(r#"<testcase classname="com.example.ModelTest" name="rootCase" time="0.125">"#),
         "{written}"
     );
+}
+
+/// One target runs the tests of two JUnit classes. Each class gets its own suite, so TeamCity names a test
+/// `<class>.<case>` and `bt` judges the time of each class. A test of no module keeps the suite of the target.
+#[test]
+fn writes_one_suite_for_each_class_of_a_module() {
+    let classes = Classes::new(
+        None,
+        vec![
+            ("hop".to_owned(), "com.example.HopTest".to_owned()),
+            ("bundle".to_owned(), "com.example.BundleTest".to_owned()),
+        ],
+    );
+
+    let written = report_with_classes(
+        vec![
+            result("hop::noHopSumsAContext", Outcome::Passed),
+            result("bundle::everyKeyExists", Outcome::Failed),
+            result("hop::tests::scan_reads_code", Outcome::Passed),
+            result("root_case", Outcome::Passed),
+        ],
+        &classes,
+    );
+
+    let expected = r#"<testsuites tests="4" failures="1" errors="0" skipped="0" time="0.500">
+  <testsuite name="com.example.HopTest" tests="2" failures="0" errors="0" skipped="0" time="0.250">
+    <testcase classname="com.example.HopTest" name="noHopSumsAContext" time="0.125"/>
+    <testcase classname="com.example.HopTest" name="scan_reads_code" time="0.125"/>
+  </testsuite>
+  <testsuite name="com.example.BundleTest" tests="1" failures="1" errors="0" skipped="0" time="0.125">
+    <testcase classname="com.example.BundleTest" name="everyKeyExists" time="0.125">
+      <failure message="the test failed"/>
+    </testcase>
+  </testsuite>
+  <testsuite name="//a/b:c" tests="1" failures="0" errors="0" skipped="0" time="0.125">
+    <testcase classname="crate" name="root_case" time="0.125"/>
+  </testsuite>
+</testsuites>
+"#;
+    assert!(written.ends_with(expected), "{written}");
+}
+
+/// The tests of a class run in parallel and wait for one shared setup, so the time of the class is the span of its
+/// tests: here 1 s, while the sum of the times of its tests is 0.25 s.
+#[test]
+fn gives_the_suite_of_a_class_the_span_of_its_tests() {
+    let classes = Classes::new(None, vec![("hop".to_owned(), "com.example.HopTest".to_owned())]);
+    let mut report = Report::new("//a/b:c".to_owned());
+    report.record_at(Event::SuiteStarted { test_count: 2 }, 0.0);
+    report.record_at(Event::TestStarted { name: "hop::a".to_owned() }, 0.5);
+    report.record_at(Event::TestStarted { name: "hop::b".to_owned() }, 0.5);
+    report.record_at(Event::TestFinished(result("hop::a", Outcome::Passed)), 1.0);
+    report.record_at(Event::TestFinished(result("hop::b", Outcome::Passed)), 1.5);
+
+    let mut written = Vec::new();
+    write_report(&report, 2.0, &classes, &mut written).expect("the report");
+    let written = String::from_utf8(written).expect("valid UTF-8");
+
+    assert!(
+        written.contains(r#"<testsuite name="com.example.HopTest" tests="2" failures="0" errors="0" skipped="0" time="1.000">"#),
+        "{written}"
+    );
+}
+
+/// A run of no test still writes the suite of the target.
+#[test]
+fn writes_the_suite_of_the_target_for_a_run_of_no_test() {
+    let classes = Classes::new(None, vec![("hop".to_owned(), "com.example.HopTest".to_owned())]);
+
+    let written = report_with_classes(vec![], &classes);
+
+    assert!(written.contains(r#"<testsuite name="//a/b:c" tests="0""#), "{written}");
 }
 
 #[test]

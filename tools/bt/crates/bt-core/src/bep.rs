@@ -56,33 +56,9 @@ pub struct BepSummary {
     /// Distinguishes an empty file from a file that was never written. Both mean the results are not usable, and
     /// neither may be read as green.
     pub saw_any_event: bool,
-    /// The analysis phase of bazel, from `buildMetrics.timingMetrics`, summed over the invocations of a run. Zero when
+    /// The analysis phase of bazel, from `buildMetrics.timingMetrics`. Zero when
     /// bazel reports none, such as when the analysis and the execution overlap.
     pub analysis_ms: u64,
-}
-
-impl BepSummary {
-    /// Adds the events of another invocation of the same run, which tested other targets.
-    ///
-    /// The run saw events only when each invocation did, and it succeeded only when each one did: an invocation that
-    /// wrote nothing must not hide behind the events of the other.
-    pub fn merge(&mut self, other: Self) {
-        self.attempts.extend(other.attempts);
-        self.targets.extend(other.targets);
-        self.failed_to_build.extend(other.failed_to_build);
-        self.completed_targets += other.completed_targets;
-        self.aborted.extend(other.aborted);
-        for error in other.abort_causes {
-            push_once(&mut self.abort_causes, error);
-        }
-        self.action_stderr.extend(other.action_stderr);
-        self.overall_success = match (self.overall_success, other.overall_success) {
-            (Some(first), Some(second)) => Some(first && second),
-            _ => None,
-        };
-        self.saw_any_event &= other.saw_any_event;
-        self.analysis_ms += other.analysis_ms;
-    }
 }
 
 /// A `file://` URI as a path in the platform's own dialect; anything else is left alone.

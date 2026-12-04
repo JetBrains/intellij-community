@@ -7,13 +7,20 @@
 //     is relative to the folder of the spec, or to the repository root in an OpenSpec root. An entry with `*` or `?`
 //     is a glob.
 //   - test-link: each `[@test]` link of a spec names an existing file, on the same base as a target.
+//   - test-name: each test name in parentheses after a `[@test]` path is a test that the file declares (testNames.ts).
 //   - link, anchor: each relative `.md` link of a spec or a prose doc names an existing file, and its `#anchor` names
 //     a heading of that file by its GitHub slug.
+//   - proposal: a section whose heading ends with ` (Proposed)` holds no `[@test]` line, and a spec names it in quotes
+//     only with the mark (specProposals.ts). The rule reads each spec of the config, and no delta.
+//   - backlink: each `// @spec <path>` line of a Kotlin or Java file under `sourceRoots` names an existing file, by its
+//     path from the repository root. A config without `sourceRoots` reads no source.
 // The style rules apply when `specs.style` is `plain-1`, to each spec that declares `style: plain-1`:
-//   - sentence: a sentence has at most 25 words. The words of ASD-STE100 for a descriptive sentence.
-//   - requirement: a list item under `## Requirements` has at most 20 words in each sentence.
+//   - sentence: a sentence has at most 25 words. The words of ASD-STE100 for a descriptive sentence. The prose check
+//     splits and counts the same way (sentences.ts): a code span is one word, and a link target is no word.
+//   - requirement: a list item under `## Requirements` has at most 20 words in each sentence, unless
+//     `specs.requirementBudget` is false.
 //   - section: each `##` heading is one of `specs.templateSections`, when the site gives them.
-//   - style: each spec under the first spec root declares `style: plain-1`.
+//   - style: each spec of a suffix root declares `style: plain-1`.
 // The OpenSpec rules apply to each spec of an OpenSpec root (`specs.openspec`), with the style `openspec-1`:
 //   - style: the spec declares `style: openspec-1`.
 //   - sentence: as for `plain-1`.
@@ -36,12 +43,16 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { contentDir, isMainModule, openspecArchiveDesigns, openspecDeltaFiles, posixRelative, repoRoot, runCheck, specFiles, walkFiles } from './paths.ts'
+import { contentDir, isMainModule, openspecArchiveDesigns, openspecDeltaFiles, posixRelative, repoRoot, runCheck, SPEC_SKIP_DIRS, specFiles, walkFiles } from './paths.ts'
+import { countWords, type LinedText, normalize, splitSentences } from './sentences.ts'
+import { readSourceFile } from './sourceCache.ts'
+import { proposalFindings } from './specProposals.ts'
 import type { SiteConfig } from './siteConfig.ts'
 import { OPENSPEC_SPEC_FILE, requirementGroup } from './sourcePaths.ts'
+import { declaresTest, testLinkNames } from './testNames.ts'
 
-/** The part of the site config that the check reads. */
-export type SpecRefsConfig = Pick<SiteConfig, 'contentRoot' | 'docs' | 'specs'>
+/** The part of the site config that the check reads. The backlink rule reads the sources of `sourceRoots`, when it is given. */
+export type SpecRefsConfig = Pick<SiteConfig, 'contentRoot' | 'docs' | 'specs'> & Partial<Pick<SiteConfig, 'sourceRoots'>>
 
 /** The style version of a spec that the style rules check. See `community/.ai/spec/SPEC_GUIDE.md`. */
 export const PLAIN_STYLE = 'plain-1'
@@ -75,7 +86,7 @@ export interface SpecRefs {
   linkTargets: string[]
 }
 
-/** One sentence of a spec, with the line that its block starts on. */
+/** One sentence of a spec, with the line of its first character. The text has each code span compacted and each link target removed. */
 export interface SpecSentence {
   line: number
   text: string
@@ -84,17 +95,17 @@ export interface SpecSentence {
 
 const TEST_LINK = /\[@test]\s*\(?([^\s)]+)\)?/g
 
+/** A `// @spec <path>` backlink of a source line: group 1 is the path from the repository root. */
+const BACKLINK = /^[ \t]*\/\/\s*@spec\s+(\S+)/gm
+
+/** The extensions of the sources whose backlinks the check reads. */
+const BACKLINK_SOURCES: readonly string[] = ['.kt', '.java']
+
 /** A relative markdown link to a `.md` file, or a same-document anchor: group 1 is the path, group 2 the anchor. */
 const MARKDOWN_LINK = /]\(([^)#\s]*\.md)?(?:#([^)\s]*))?\)/g
 
 /** A table header separator such as `|---|---|`. */
 const TABLE_RULE = /^\|?[\s:|-]+\|?$/
-
-/**
- * A sentence boundary: terminal punctuation, whitespace, then the start of a new sentence. The opening character keeps
- * `e.g.` and `0.131.0` from splitting a sentence into false short ones.
- */
-const SENTENCE_BREAK = /(?<=[.!?])\s+(?=[A-Z[(`])/
 
 const LIST_MARKER = /^(?:[-*+]|\d+\.)\s+/
 
@@ -220,16 +231,13 @@ export interface SentencePlace {
   isTableCell: boolean
 }
 
-function sentence(line: number, text: string): SpecSentence {
-  return { line, text, wordCount: text.split(/[ \t]/).filter(word => word.trim().length > 0).length }
-}
-
 /**
- * The sentences of a spec that `accept` takes, with the line that the containing block starts on.
+ * The sentences of a spec that `accept` takes, each with the line of its first character.
  *
  * Skips what a word budget cannot judge: the frontmatter, fenced code, headings, and `[@test]` inventory lines. Each
  * cell of a table row is its own block. Soft-wrapped lines join back into one block first, because a markdown sentence
- * wraps across lines, and a count per line measures the wrapping, not the prose.
+ * wraps across lines, and a count per line measures the wrapping, not the prose. Then the prose check splits and
+ * counts the block (sentences.ts).
  */
 export function sentencesOf(text: string, accept: (section: string, isListItem: boolean, place: SentencePlace) => boolean): SpecSentence[] {
   const all = lines(text)
@@ -237,8 +245,7 @@ export function sentencesOf(text: string, accept: (section: string, isListItem: 
   let index = end < 0 ? 0 : end + 1
 
   const sentences: SpecSentence[] = []
-  let block = ''
-  let blockLine = 0
+  let block: LinedText = { text: '', lines: [] }
   let blockIsListItem = false
   let blockPlace: SentencePlace = { inRequirementText: false, isTableCell: false }
   let section = ''
@@ -246,29 +253,27 @@ export function sentencesOf(text: string, accept: (section: string, isListItem: 
   let inFence = false
 
   const flush = (): void => {
-    const joined = block.trim()
-    block = ''
-    if (joined.length === 0 || !accept(section, blockIsListItem, blockPlace)) {
+    const joined = block
+    block = { text: '', lines: [] }
+    if (joined.text.trim().length === 0 || !accept(section, blockIsListItem, blockPlace)) {
       return
     }
-    for (const part of joined.split(SENTENCE_BREAK)) {
-      const trimmed = part.trim()
-      if (trimmed.length > 0) {
-        sentences.push(sentence(blockLine, trimmed))
-      }
+    for (const { text: sentenceText, line } of splitSentences(normalize(joined))) {
+      sentences.push({ line, text: sentenceText, wordCount: countWords(sentenceText) })
     }
   }
 
   const append = (lineNumber: number, content: string, isListItem: boolean, isTableCell: boolean = false): void => {
-    if (block.length === 0) {
-      blockLine = lineNumber
+    if (block.text.length === 0) {
       blockIsListItem = isListItem
       blockPlace = { inRequirementText, isTableCell }
     }
     else {
-      block += ' '
+      block.text += ' '
+      block.lines.push(lineNumber)
     }
-    block += content
+    block.text += content
+    block.lines.push(...Array.from({ length: content.length }, () => lineNumber))
   }
 
   for (; index < all.length; index++) {
@@ -608,6 +613,17 @@ export function specRefFindings(config: SpecRefsConfig, root: string = repoRoot)
           findings.push(`${path(file)}:${lineAt(source, match.index)}: test-link: [@test] '${link}' matches no existing file`)
         }
       }
+      const names = testLinkNames(source, match.index + match[0].length)
+      const target = resolve(base, link)
+      // a path that names no file, or a glob, has the test-link finding or names no test
+      if (names.length === 0 || !existsSync(target) || !statSync(target).isFile()) {
+        continue
+      }
+      for (const name of names) {
+        if (!declaresTest(target, text(target), name)) {
+          findings.push(`${path(file)}:${lineAt(source, match.index)}: test-name: [@test] '${link}' names '${name}', which that file declares nowhere; rename the link, or write the test`)
+        }
+      }
     }
   }
 
@@ -627,7 +643,7 @@ export function specRefFindings(config: SpecRefsConfig, root: string = repoRoot)
   const openspecSections = config.specs.openspec === undefined ? null : new Set(config.specs.openspec.templateSections)
   const plain = config.specs.style === PLAIN_STYLE
   const sections = config.specs.templateSections === null ? null : new Set(config.specs.templateSections)
-  const firstRoot = join(root, config.specs.roots[0] ?? '')
+  const requirementBudget = config.specs.requirementBudget ?? true
   for (const { file, rootPaths } of files) {
     const source = text(file)
     // a path of a spec of an OpenSpec root is from the repository root, because the archive moves the text of a delta
@@ -663,14 +679,11 @@ export function specRefFindings(config: SpecRefsConfig, root: string = repoRoot)
     if (!plain) {
       continue
     }
-    const style = frontmatterStyle(source)
-    if (style !== PLAIN_STYLE) {
-      if (file.startsWith(firstRoot + sep)) {
-        findings.push(`${path(file)}:1: style: a spec under ${config.specs.roots[0]} declares 'style: ${PLAIN_STYLE}'; see community/.ai/spec/SPEC_GUIDE.md 'Writing Style'`)
-      }
+    if (frontmatterStyle(source) !== PLAIN_STYLE) {
+      findings.push(`${path(file)}:1: style: a spec of a suffix root declares 'style: ${PLAIN_STYLE}'; see community/.ai/spec/SPEC_GUIDE.md 'Writing Style'`)
       continue
     }
-    sentenceBudget(file, source, requirementSentences(source))
+    sentenceBudget(file, source, requirementBudget ? requirementSentences(source) : [])
     if (sections !== null) {
       let inFence = false
       for (const [index, line] of lines(source).entries()) {
@@ -700,8 +713,29 @@ export function specRefFindings(config: SpecRefsConfig, root: string = repoRoot)
     }
   }
 
+  findings.push(...proposalFindings(files.map(({ file }) => ({ path: path(file), text: text(file) }))))
+
   for (const file of proseDocs) {
     markdownLinks(file)
+  }
+
+  const sourceSkips = new Set([...SPEC_SKIP_DIRS, ...config.docs.skipDirs])
+  for (const sourceRoot of config.sourceRoots ?? []) {
+    walkFiles(join(root, sourceRoot), entry => sourceSkips.has(entry) || entry.startsWith('.'), (file) => {
+      if (!BACKLINK_SOURCES.some(extension => file.endsWith(extension))) {
+        return
+      }
+      // the shared cache: the harvest of a site reads the same sources again
+      const source = readSourceFile(file)
+      if (!source.includes('@spec')) {
+        return
+      }
+      for (const match of source.matchAll(BACKLINK)) {
+        if (!existsSync(join(root, match[1]))) {
+          findings.push(`${path(file)}:${lineAt(source, match.index)}: backlink: '// @spec ${match[1]}' names no existing spec; fix the path, or delete the backlink`)
+        }
+      }
+    })
   }
 
   const specs = files.map(({ file, id }) => ({ id, path: path(file) }))

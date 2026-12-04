@@ -140,8 +140,9 @@ const TRACE_READ: Duration = Duration::from_secs(10);
 /// How many lines of a reset failure a skip reason and a failure carry.
 const CARRIED_FAILURE_LINES: usize = 20;
 /// The directory of the Codex daemons in the system directory of the IDE. It holds the ledger [`CODEX_LEDGER_FILE`] and
-/// the record `<id>.json` of each daemon. `CodexAppServerManager` and `FileCodexAppServerLedgerStore` of the Codex
-/// provider own the layout.
+/// the record `<id>.json` of each daemon that an earlier build of the IDE spawned. The current build writes no record of
+/// its own launches: its cleanup at each start, `FileCodexAppServerLedgerStore.retireAll` of the Codex provider, keeps
+/// only the records whose processes resist, so the attachment shows those.
 const CODEX_DAEMONS_DIR: &str = "air/codex-app-server/generations";
 /// The Codex daemon ledger in [`CODEX_DAEMONS_DIR`].
 const CODEX_LEDGER_FILE: &str = "ledger.json";
