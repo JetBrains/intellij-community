@@ -1,10 +1,15 @@
-// Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.util;
 
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.util.PsiFormatUtil;
 import com.intellij.psi.util.PsiFormatUtilBase;
 
+/**
+ * @deprecated It extends the obsolete {@link PsiElementListCellRenderer}, which reads PSI on the EDT.
+ * Use {@link com.intellij.codeInsight.navigation.PsiTargetNavigator} instead.
+ */
+@Deprecated(forRemoval = true)
 public class MethodCellRenderer extends DelegatingPsiElementCellRenderer<PsiMethod> {
 
   public MethodCellRenderer(boolean showMethodNames) {
