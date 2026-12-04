@@ -6,14 +6,17 @@ class GradleCompatibilityState() : IdeVersionedDataState() {
   var compatibility by list<VersionMapping>()
   var supportedJavaVersions by list<String>()
   var supportedGradleVersions by list<String>()
+  var vulnerableGradleVersions by list<String>()
 
   constructor(
     compatibility: List<VersionMapping>,
     supportedJavaVersions: List<String>,
-    supportedGradleVersions: List<String>
+    supportedGradleVersions: List<String>,
+    vulnerableGradleVersions: List<String> = emptyList(),
   ) : this() {
     this.compatibility.addAll(compatibility)
     this.supportedJavaVersions.addAll(supportedJavaVersions)
     this.supportedGradleVersions.addAll(supportedGradleVersions)
+    this.vulnerableGradleVersions.addAll(vulnerableGradleVersions)
   }
 }
