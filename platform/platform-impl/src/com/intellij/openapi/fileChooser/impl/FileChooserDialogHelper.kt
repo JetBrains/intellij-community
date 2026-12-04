@@ -2,12 +2,14 @@
 package com.intellij.openapi.fileChooser.impl
 
 import com.intellij.core.CoreFileTypeRegistry
+import com.intellij.ide.IdeBundle
 import com.intellij.ide.highlighter.ArchiveFileType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.impl.LaterInvocator
-import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
+import com.intellij.openapi.fileChooser.PathValidationException
 import com.intellij.openapi.fileTypes.FileTypeRegistry
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
@@ -21,10 +23,13 @@ import com.intellij.openapi.vfs.local.CoreLocalFileSystem
 import com.intellij.platform.ide.progress.ModalTaskOwner
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.ui.UIBundle
+import com.intellij.util.ThrowableConsumer
 import com.intellij.util.UriUtil
 import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
 import com.jetbrains.JBRFileDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.awt.Component
 import java.awt.FileDialog
 import java.awt.KeyboardFocusManager
@@ -160,7 +165,27 @@ internal class FileChooserDialogHelper(private val descriptor: FileChooserDescri
       else null
     }
     catch (e: Exception) {
-      Logger.getInstance(FileChooserDialogHelper::class.java).warn(e)
+      thisLogger().warn(e)
       null
     }
+
+  fun validatePaths(
+    paths: List<Path>,
+    validator: ThrowableConsumer<List<Path>, Exception>,
+    parent: Component?,
+    title: @NlsContexts.DialogTitle String,
+  ): Boolean {
+    val owner = if (parent != null) ModalTaskOwner.component(parent) else ModalTaskOwner.guess()
+    try {
+      runWithModalProgressBlocking(owner, IdeBundle.message("universal.file.chooser.progress.validating.files")) {
+        withContext(Dispatchers.IO) { validator.consume(paths) }
+      }
+      return true
+    }
+    catch (e: PathValidationException) {
+      thisLogger().debug("the validator rejected $paths: ${e.message}")
+      Messages.showErrorDialog(parent, e.message, title)
+      return false
+    }
+  }
 }

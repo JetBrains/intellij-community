@@ -15,7 +15,7 @@ interface NioFileChooserDialog {
    *
    * @param toSelect the paths to select when the dialogue opens.
    * @param preferLastOverToSelect when `true`, the dialogue selects the last chosen path instead of [toSelect].
-   * @return the paths that the user chose, or an empty list if the user cancelled the dialogue.
+   * @return the paths that the user chose, or an empty list if the user canceled the dialogue.
    */
   fun choose(vararg toSelect: Path, preferLastOverToSelect: Boolean = false): List<Path>
 

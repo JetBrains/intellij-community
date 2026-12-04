@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileChooser.impl;
 
 import com.intellij.internal.statistic.eventLog.EventLogGroup;
@@ -28,7 +28,8 @@ public class FileChooserUsageCollector extends CounterUsagesCollector {
   private static final BooleanEventField FILE_FILTER = EventFields.Boolean("file_filter");
   private static final BooleanEventField NON_LOCAL_FILES = EventFields.Boolean("non_local_files");
   private static final VarargEventId CHOOSER_SHOWN = GROUP.registerVarargEvent(
-    "chooser_shown", TYPE, FORCED, JAR_CONTENTS, NON_LOCAL_ROOTS, EXT_FILTER, FILE_FILTER, NON_LOCAL_FILES);
+    "chooser_shown", TYPE, FORCED, JAR_CONTENTS, NON_LOCAL_ROOTS, EXT_FILTER, FILE_FILTER, NON_LOCAL_FILES
+  );
 
   private enum Type {NATIVE, CLASSIC, NEW, OTHER}
 
@@ -38,6 +39,10 @@ public class FileChooserUsageCollector extends CounterUsagesCollector {
   }
 
   public static void log(FileChooserDialog chooser, FileChooserDescriptor descriptor, VirtualFile[] files) {
+    log(chooser, descriptor, ContainerUtil.exists(files, file -> !file.isInLocalFileSystem()));
+  }
+
+  public static void log(FileChooserDialog chooser, FileChooserDescriptor descriptor, boolean nonLocalFiles) {
     var filter = requireNonNullElse(descriptor.getUserData(FileChooserDescriptor.FILTER_TYPE), "");
     CHOOSER_SHOWN.log(
       TYPE.with(chooserType(chooser)),
@@ -46,7 +51,7 @@ public class FileChooserUsageCollector extends CounterUsagesCollector {
       NON_LOCAL_ROOTS.with(ContainerUtil.exists(descriptor.getRoots(), root -> !root.isInLocalFileSystem())),
       EXT_FILTER.with(filter.indexOf('e') != 0),
       FILE_FILTER.with(filter.indexOf('f') != 0),
-      NON_LOCAL_FILES.with(ContainerUtil.exists(files, file -> !file.isInLocalFileSystem()))
+      NON_LOCAL_FILES.with(nonLocalFiles)
     );
   }
 
