@@ -33,6 +33,7 @@ import org.jetbrains.intellij.build.impl.plugins.buildBlockMap
 import org.jetbrains.intellij.build.impl.plugins.buildKeymapPlugins
 import org.jetbrains.intellij.build.impl.plugins.getPluginId
 import org.jetbrains.intellij.build.impl.plugins.readPluginVersion
+import org.jetbrains.intellij.build.impl.plugins.validatePublishedPlugin
 import org.jetbrains.intellij.build.impl.plugins.writeCustomPluginRepositories
 import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
 import org.jetbrains.intellij.build.impl.productInfo.productInfoJsonWithBuiltinModules
@@ -835,7 +836,7 @@ private fun writeGroupZips(
 
 /**
  * Moves [zip] of the published plugin of [row] to its place of the build of the scripts, with its block map and hash when
- * the build compresses the zips, and returns its repository entry.
+ * the build compresses the zips, validates it as `buildNonBundledPlugins` does, and returns its repository entry.
  */
 private fun placePublishedPlugin(zip: Path, row: PluginIndexRow, json: Lazy<JSON>, context: BuildContext): PluginRepositorySpec {
   val pluginXml = readPluginXmlOfPluginZip(zip = zip, directory = row.directory)
@@ -846,6 +847,9 @@ private fun placePublishedPlugin(zip: Path, row: PluginIndexRow, json: Lazy<JSON
   Files.move(zip, target)
   if (context.options.compressZipFiles) {
     buildBlockMap(target, json.value)
+  }
+  if (!context.isStepSkipped(BuildOptions.VALIDATE_PLUGINS_TO_BE_PUBLISHED)) {
+    validatePublishedPlugin(file = target, mainModule = row.module, context = context)
   }
   return PluginRepositorySpec(pluginZip = target, pluginXml = pluginXml)
 }

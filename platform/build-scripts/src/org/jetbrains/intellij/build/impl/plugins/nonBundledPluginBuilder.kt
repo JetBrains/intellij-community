@@ -223,15 +223,8 @@ private fun buildNonBundledPlugins(
           json = json,
         )
 
-        if (isPluginValidationEnabled && pluginBuildResult.mainModule != "intellij.air.plugin") {
-          spanBuilder("plugin validation").use { span ->
-            if (Files.notExists(destFile)) {
-              span.addEvent("doesn't exist, skipped", Attributes.of(AttributeKey.stringKey("path"), destFile.invariantSeparatorsPathString))
-            }
-            else {
-              validatePlugin(file = destFile, span = span, context = context)
-            }
-          }
+        if (isPluginValidationEnabled) {
+          validatePublishedPlugin(file = destFile, mainModule = pluginBuildResult.mainModule, context = context)
         }
       }
 
@@ -446,6 +439,25 @@ internal fun buildBlockMap(file: Path, json: JSON) {
   Files.newInputStream(file).use { input ->
     Files.newOutputStream(hashFile, *W_CREATE_NEW.toTypedArray()).use { output ->
       json.write(FileHash(input, algorithm), output)
+    }
+  }
+}
+
+/**
+ * Validates the archive [file] of the published plugin of [mainModule] with the plugin structure checks and
+ * [org.jetbrains.intellij.build.ProductProperties.validatePlugin], and reports each problem as a build problem. The Air
+ * plugin is not validated. A missing archive is skipped.
+ */
+internal fun validatePublishedPlugin(file: Path, mainModule: String, context: BuildContext) {
+  if (mainModule == "intellij.air.plugin") {
+    return
+  }
+  spanBuilder("plugin validation").use { span ->
+    if (Files.notExists(file)) {
+      span.addEvent("doesn't exist, skipped", Attributes.of(AttributeKey.stringKey("path"), file.invariantSeparatorsPathString))
+    }
+    else {
+      validatePlugin(file = file, span = span, context = context)
     }
   }
 }
