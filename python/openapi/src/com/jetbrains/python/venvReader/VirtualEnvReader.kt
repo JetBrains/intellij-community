@@ -302,6 +302,9 @@ class VirtualEnvReader private constructor(
     catch (_: NoSuchFileException) {
       return null
     }
+    catch (_: AccessDeniedException) {
+      return null
+    }
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   private fun resolveDirFromEnvOrElseGetDirInHomePath(eel: EelApi?, env: String, dirName: String): Path {
