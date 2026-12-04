@@ -148,7 +148,7 @@ class PMarkerDirectRoot private constructor(
     var result = root
     val inserted = HashSet<SnapshotMarkerReference<*>>()
     for (entry in entries) {
-      require(inserted.add(entry.handle)) { "The marker already exists" }
+      require(inserted.add(entry.handle)) { "The marker $entry already exists" }
       result = editor.insert(result, entry)
     }
     editor.finish(result, resolutionUpdate = insertionResolutionUpdate())
@@ -171,7 +171,7 @@ class PMarkerDirectRoot private constructor(
 
   internal fun checkNewHandle(handle: SnapshotMarkerReference<*>) {
     val existing = state(handle)
-    require(existing == null || existing is PMarkerValidNode && !isValid(handle)) { "The marker already exists" }
+    require(existing == null || existing is PMarkerValidNode && !isValid(handle)) { "The marker $existing already exists" }
     assert(!isRemoved(handle)) { "The marker handle must not be reused" }
   }
 
@@ -187,7 +187,7 @@ class PMarkerDirectRoot private constructor(
   /** Replaces valid point markers. Large batches rebuild the ordered tree in one version. */
   internal fun restorePointEntries(entries: List<MarkerEntry>): PMarkerDirectRoot = keepingRootAlive {
     if (entries.isEmpty()) return@keepingRootAlive this
-    require(entries.all { it.nodeStart >= 0 && it.nodeStart == it.nodeEnd && it.measure == 0 }) { "The marker must be a point" }
+    require(entries.all { it.nodeStart >= 0 && it.nodeStart == it.nodeEnd && it.measure == 0 }) { "The marker must be a point: $entries" }
     val height = root?.height ?: 0
     if (entries.size < 16 || entries.size.toLong() * height < (1L shl height)) {
       val editor = Editor()
@@ -497,7 +497,7 @@ class PMarkerDirectRoot private constructor(
     tastePreference: Int,
     processor: MarkerDeltaProcessor,
   ): Boolean {
-    require(startOffset in 0..endOffset) { "The query range is invalid" }
+    assertQueryRange(startOffset, endOffset)
     return processOverlaps(root, 0, startOffset, endOffset, tastePreference and 0xFF) { entry, delta ->
       cacheResolution(entry, delta)
       processor.process(entry, delta)
@@ -506,7 +506,7 @@ class PMarkerDirectRoot private constructor(
 
   override fun overlappingIterator(startOffset: Int, endOffset: Int, tastePreference: Int): Iterator<MarkerEntry> {
     if (root == null) {
-      require(startOffset in 0..endOffset) { "The query range is invalid" }
+      assertQueryRange(startOffset, endOffset)
       return emptyList<MarkerEntry>().iterator()
     }
     return OverlappingIterator(this, startOffset, endOffset, tastePreference)
@@ -543,7 +543,9 @@ class PMarkerDirectRoot private constructor(
     private var nextShift: Int = 0
 
     init {
-      if (directRoot != null) require(startOffset in 0..endOffset) { "The query range is invalid" }
+      if (directRoot != null) {
+        assertQueryRange(startOffset, endOffset)
+      }
       val tree = directRoot?.root
       nodes = if (tree == null) EMPTY_NODES else arrayOfNulls(tree.height)
       shifts = if (tree == null) EMPTY_SHIFTS else IntArray(tree.height)
@@ -808,7 +810,7 @@ class PMarkerDirectRoot private constructor(
      * The caller rejects duplicate handles within a batch.
      */
     fun insert(root: PMarkerNode?, entry: MarkerEntry): PMarkerNode {
-      require(entry.nodeStart >= 0 && entry.nodeEnd >= entry.nodeStart) { "The marker range is invalid" }
+      assertQueryRange(entry.nodeStart, entry.nodeEnd)
       checkNewHandle(entry.handle)
       return insertNode(root, entry)
     }
@@ -1128,6 +1130,9 @@ class PMarkerDirectRoot private constructor(
         entries.add(node.entry.shifted(delta))
       }
       if (nodeStart <= end) collectContained(node.right, childDelta, start, end, entries)
+    }
+    private fun assertQueryRange(startOffset: Int, endOffset: Int) {
+      require(startOffset in 0..endOffset) { "The query range is invalid: ($startOffset, $endOffset)" }
     }
   }
 }
