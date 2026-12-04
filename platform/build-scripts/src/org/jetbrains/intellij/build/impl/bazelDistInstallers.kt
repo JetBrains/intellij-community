@@ -28,6 +28,8 @@ import org.jetbrains.intellij.build.StagedPluginScrambleRequest
 import org.jetbrains.intellij.build.buildSearchableOptions
 import org.jetbrains.intellij.build.classPath.PluginBuildResult
 import org.jetbrains.intellij.build.collectStagedHomeJars
+import org.jetbrains.intellij.build.dev.LayoutAssetOwner
+import org.jetbrains.intellij.build.dev.LayoutAssetSpec
 import org.jetbrains.intellij.build.executeStep
 import org.jetbrains.intellij.build.impl.plugins.buildBlockMap
 import org.jetbrains.intellij.build.impl.plugins.buildKeymapPlugins
@@ -754,6 +756,7 @@ private fun sha256(file: Path): String {
  * group into a directory of its own. A plugin with its own scrambling, such as Python, and with signing a plugin with native
  * binaries, must hold the changed files in its zip. So the build unpacks the zip of each such plugin, changes the unpacked
  * plugin, and the tool writes the zips of the group again with the changed files, see [preparePublishedPluginReplacements].
+ * The files of a resource generator that the distribution leaves out go into the zip too, see [generateOmittedPluginResources].
  *
  * Each zip gets the name `<plugin directory>-<plugin version>.zip`. It goes into the auto-uploading directory for a plugin of
  * `build/plugins-autoupload.txt`, else into the custom repository. The keymap plugins, the block maps and the hashes, and
@@ -817,7 +820,8 @@ private fun writeGroupZips(
   Files.createDirectories(groupDir)
   Files.writeString(groupIndex, rows.joinToString(separator = "") { "${it.module}\t${it.directory}\t${it.label}\n" })
   val firstZips = groupDir.resolve("zips")
-  runPluginRepository(inputs = inputs, index = groupIndex, out = firstZips, replacements = emptyMap(), context = context)
+  runPluginRepository(inputs = inputs, index = groupIndex, out = firstZips, replacements = emptyMap(), additions = emptyMap(), context = context)
+  val additions = generateOmittedPluginResources(context = context, rows = rows, generatedDir = groupDir.resolve("generated"))
   val replacements = preparePublishedPluginReplacements(
     context = context,
     rows = rows,
@@ -826,12 +830,44 @@ private fun writeGroupZips(
     hostHome = hostHome,
     platformLayout = platformLayout,
   )
-  if (replacements.isEmpty()) {
+  if (replacements.isEmpty() && additions.isEmpty()) {
     return firstZips
   }
   val changedZips = groupDir.resolve("changed-zips")
-  runPluginRepository(inputs = inputs, index = groupIndex, out = changedZips, replacements = replacements, context = context)
+  runPluginRepository(inputs = inputs, index = groupIndex, out = changedZips, replacements = replacements, additions = additions, context = context)
   return changedZips
+}
+
+/**
+ * Runs the resource generators of each published plugin of [rows] that the distribution leaves out
+ * ([LayoutAssetSpec.omitted]), and returns the directory of the generated files by the plugin directory name. The zip of the
+ * plugin gets these files in addition to its pool.
+ *
+ * Such a generator runs in the build of the scripts while it lays out the plugin: the sources jar of the Go plugin, and the
+ * pre-built shared index of the JavaScript plugin. Each generator checks its own build step, as in that build.
+ */
+private fun generateOmittedPluginResources(context: BuildContext, rows: List<PluginIndexRow>, generatedDir: Path): Map<String, Path> {
+  val layouts = getPluginLayoutsByJpsModuleNames(modules = rows.map { it.module }, productLayout = context.productProperties.productLayout, toPublish = true)
+    .associateBy { it.mainModule }
+  val result = LinkedHashMap<String, Path>()
+  for (row in rows) {
+    val generators = layouts.get(row.module)?.resourceGenerators?.filter { it is LayoutAssetOwner && it.layoutAssetSpec.omitted } ?: continue
+    if (generators.isEmpty()) {
+      continue
+    }
+    val dir = generatedDir.resolve(row.directory)
+    NioFiles.deleteRecursively(dir)
+    Files.createDirectories(dir)
+    spanBuilder("generate the omitted resources of a published plugin").setAttribute("plugin", row.module).use {
+      for (generator in generators) {
+        generator(dir, context)
+      }
+    }
+    if (Files.walk(dir).use { stream -> stream.anyMatch { Files.isRegularFile(it) } }) {
+      result.put(row.directory, dir)
+    }
+  }
+  return result
 }
 
 /**
@@ -1022,6 +1058,7 @@ private fun runPluginRepository(
   index: Path,
   out: Path,
   replacements: Map<String, Path>,
+  additions: Map<String, Path>,
   context: BuildContext,
 ) {
   runProcess(
@@ -1032,7 +1069,7 @@ private fun runPluginRepository(
       "--root=${checkNotNull(inputs.pluginRoot)}",
       "--build-number=${context.buildNumber}",
       "--out=$out",
-    ) + replacements.map { (directory, dir) -> "--replace=$directory=$dir" },
+    ) + replacements.map { (directory, dir) -> "--replace=$directory=$dir" } + additions.map { (directory, dir) -> "--add=$directory=$dir" },
     inheritOut = true,
   )
 }
