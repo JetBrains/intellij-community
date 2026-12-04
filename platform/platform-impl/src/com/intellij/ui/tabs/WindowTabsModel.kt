@@ -43,6 +43,19 @@ internal class WindowTabsModel<T : Any> {
   }
 
   /**
+   * Adds [item] at [index] of the list. When [index] is after the end of the list, [item] goes to the end.
+   * The item is not in the tab group.
+   */
+  fun add(item: T, index: Int) {
+    items.add(index.coerceIn(0, items.size), item)
+  }
+
+  /**
+   * Returns the index of [item] in the list of all items, or `-1` when the list does not contain [item].
+   */
+  fun indexOf(item: T): Int = items.indexOf(item)
+
+  /**
    * Puts [item] in the tab group.
    * Returns `false` when the list does not contain [item], or when [item] is already in the group.
    */

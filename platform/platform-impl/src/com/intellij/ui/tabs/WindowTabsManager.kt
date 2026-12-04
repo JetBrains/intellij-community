@@ -44,6 +44,8 @@ private const val CLOSE_MARKER = "TABS_CLOSE_MARKER"
 internal object WindowTabsManager : ProjectTabsHandler {
   private val model = WindowTabsModel<WindowEntry>()
 
+  private var reusedSlot: ReusedSlot? = null
+
   /**
    * Is `true` when the `ide.project.with.tabs.enabled` registry key is on.
    * The value does not change until the IDE restarts.
@@ -70,13 +72,20 @@ internal object WindowTabsManager : ProjectTabsHandler {
    * The frame gets a tab in the group only when it gets its project in [setProject].
    * The cancellation of [coroutineScope] removes the frame and its tab.
    * When the frame comes again for the next project, this removes the entry of the previous project first.
+   * Then the frame gets the position of the previous entry.
    */
   fun addFrame(frame: IdeFrameImpl, coroutineScope: CoroutineScope) {
     val tabsContainer = frame.rootPane.getClientProperty(WINDOW_TABS_CONTAINER) as? JPanel ?: return
     findEntry(frame)?.let { removeFrame(it) }
 
     val entry = WindowEntry(frame, tabsContainer, Disposer.newDisposable("WindowTabsEntry"))
-    model.add(entry)
+    val reusedIndex = takeReusedIndex(frame)
+    if (reusedIndex == -1) {
+      model.add(entry)
+    }
+    else {
+      model.add(entry, reusedIndex)
+    }
 
     installListeners(entry)
     if (frame.isVisible) {
@@ -366,11 +375,13 @@ internal object WindowTabsManager : ProjectTabsHandler {
     if (!model.contains(entry)) {
       return
     }
-    val next = model.remove(entry)
-
     val frame = entry.frame
     // The frame has a different root pane when WindowManagerImpl keeps it on the screen for the next project.
     val reused = frame.rootPane.getClientProperty(WINDOW_TABS_CONTAINER) !== entry.tabsContainer
+    if (reused && frame.isDisplayable) {
+      saveReusedSlot(frame, model.indexOf(entry))
+    }
+    val next = model.remove(entry)
 
     val untabbedFrames = ArrayList<IdeFrameImpl>()
     if (removeFromFrame(entry, null)) {
@@ -391,6 +402,37 @@ internal object WindowTabsManager : ProjectTabsHandler {
     for (each in untabbedFrames) {
       setTabbingPresentation(each, false)
     }
+  }
+
+  /**
+   * Keeps [index] for [frame] until [frame] comes again in [addFrame].
+   * The slot goes away when [frame] closes, for example, when no project takes the frame.
+   */
+  private fun saveReusedSlot(frame: IdeFrameImpl, index: Int) {
+    clearReusedSlot()
+    val listener = object : WindowAdapter() {
+      override fun windowClosed(e: WindowEvent) = clearReusedSlot()
+    }
+    frame.addWindowListener(listener)
+    reusedSlot = ReusedSlot(frame, index, listener)
+  }
+
+  /**
+   * Returns the index that [saveReusedSlot] keeps for [frame], or `-1` when it keeps no index for [frame].
+   */
+  private fun takeReusedIndex(frame: IdeFrameImpl): Int {
+    val slot = reusedSlot
+    if (slot == null || slot.frame !== frame) {
+      return -1
+    }
+    clearReusedSlot()
+    return slot.index
+  }
+
+  private fun clearReusedSlot() {
+    val slot = reusedSlot ?: return
+    reusedSlot = null
+    slot.frame.removeWindowListener(slot.listener)
   }
 
   private fun moveFrameToIndex(frame: IdeFrameImpl, index: Int) {
@@ -470,6 +512,11 @@ internal object WindowTabsManager : ProjectTabsHandler {
    * [tabsContainer] is the container of the tab bar in the root pane that [frame] has when it gets the entry.
    */
   private class WindowEntry(val frame: IdeFrameImpl, val tabsContainer: JPanel, val disposable: Disposable)
+
+  /**
+   * [index] is the position of [frame] in the list of frames before WindowManagerImpl keeps [frame] for the next project.
+   */
+  private class ReusedSlot(val frame: IdeFrameImpl, val index: Int, val listener: WindowAdapter)
 
   /**
    * Implements the project tabs with the group of [WindowTabsManager].

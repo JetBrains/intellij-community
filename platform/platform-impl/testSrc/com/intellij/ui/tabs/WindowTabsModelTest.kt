@@ -26,6 +26,32 @@ class WindowTabsModelTest {
   }
 
   @Test
+  fun `an item that comes again keeps its position`() {
+    val model = model("a", "b", "c")
+    model.select("a")
+
+    val index = model.indexOf("a")
+    model.remove("a")
+    model.add("a2", index)
+    model.join("a2")
+
+    assertThat(index).isEqualTo(0)
+    assertThat(model.getItems()).containsExactly("a2", "b", "c")
+    assertThat(model.getGroupItems()).containsExactly("a2", "b", "c")
+  }
+
+  @Test
+  fun `an add after the end of the list puts the item at the end`() {
+    val model = model("a", "b")
+
+    model.add("c", 5)
+    model.add("x", -1)
+
+    assertThat(model.getItems()).containsExactly("x", "a", "b", "c")
+    assertThat(model.indexOf("unknown")).isEqualTo(-1)
+  }
+
+  @Test
   fun `an item joins the tab group only once`() {
     val model = model("a", group = emptyList())
 
