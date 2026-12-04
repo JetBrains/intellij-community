@@ -147,22 +147,22 @@ public abstract class ConcurrentFactoryMap<K,V> implements ConcurrentMap<K,V> {
   }
 
   @Override
-  public V putIfAbsent(@NotNull K key, V value) {
+  public V putIfAbsent(K key, V value) {
     return nullize(myMap.putIfAbsent(notNull(key), notNull(value)));
   }
 
   @Override
-  public boolean remove(@NotNull Object key, Object value) {
+  public boolean remove(Object key, Object value) {
     return myMap.remove(ConcurrentFactoryMap.<K>notNull(key), ConcurrentFactoryMap.<V>notNull(value));
   }
 
   @Override
-  public boolean replace(@NotNull K key, @NotNull V oldValue, @NotNull V newValue) {
+  public boolean replace(K key, V oldValue, V newValue) {
     return myMap.replace(notNull(key), notNull(oldValue), notNull(newValue));
   }
 
   @Override
-  public V replace(@NotNull K key, @NotNull V value) {
+  public V replace(K key, V value) {
     return nullize(myMap.replace(notNull(key), notNull(value)));
   }
 
