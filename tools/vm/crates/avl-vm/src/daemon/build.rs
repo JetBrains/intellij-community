@@ -13,7 +13,7 @@ use avl_host_sys::Ctx;
 use avl_host_sys::runfiles::{GuestRunfilesTree, GuestTreeInputs, HostRunfiles};
 use avl_junit::performance;
 use avl_report::digest::{self, FileDigestCache, PathDigest, ProductIdentityInput};
-use avl_wire::daemon::{LABEL, LIGHT_LABEL, LIGHT_LANE, LINUX_GUEST_LABEL, LINUX_GUEST_LIGHT_LABEL, LINUX_GUEST_LIVE_LABEL};
+use avl_wire::daemon::{LABEL, LIGHT_LABEL, LINUX_GUEST_LABEL, LINUX_GUEST_LIGHT_LABEL, LINUX_GUEST_LIVE_LABEL, runs_light};
 use avl_wire::progress::{Event, Phase};
 use avl_wire::report::Tree;
 use avl_wire::runtime::{self, RuntimeDescriptor, RuntimeFile};
@@ -43,15 +43,20 @@ pub(crate) enum DaemonTarget {
     Lanes,
     /// A run that holds the live lane. Only a Linux guest runs it, and a run refuses it on a macOS guest before the build.
     LiveLane,
-    /// A run that holds [`LIGHT_LANE`]. Its IDE is JetBrains Light, so a run refuses this lane beside another lane.
+    /// A run that holds a lane that [`runs_light`]. Its IDE is JetBrains Light, so a run refuses this lane beside another
+    /// lane.
     LightLane,
 }
 
 impl DaemonTarget {
-    /// The target that a selection of `lane` builds: [`DaemonTarget::LightLane`] for [`LIGHT_LANE`], else the one of the
-    /// lanes. The live lane is decided apart, from its lane document.
+    /// The target that a selection of `lane` builds: [`DaemonTarget::LightLane`] for a lane that [`runs_light`], else the
+    /// one of the lanes. The live lane is decided apart, from its lane document.
     pub(crate) fn of_lane(lane: Option<&str>) -> Self {
-        if lane == Some(LIGHT_LANE) { Self::LightLane } else { Self::Lanes }
+        if lane.is_some_and(runs_light) {
+            Self::LightLane
+        } else {
+            Self::Lanes
+        }
     }
 }
 

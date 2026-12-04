@@ -3,6 +3,7 @@ use std::fs;
 use avl_host_testkit::git::FAKE_HEAD;
 use avl_host_testkit::refusal;
 use avl_report::digest::FileDigestCache;
+use avl_wire::daemon::LIGHT_LANE;
 use avl_wire::runtime::RuntimeFile;
 use pretty_assertions::assert_eq;
 
@@ -442,10 +443,12 @@ fn each_guest_builds_its_own_daemon_target() {
     assert_eq!(daemon_label(GuestOs::Linux, DaemonTarget::LightLane), LINUX_GUEST_LIGHT_LABEL);
 }
 
-/// Only the light lane builds the descriptor of JetBrains Light. A selection of no lane builds the one of the lanes.
+/// Only the light lane and the performance lane build the descriptor of JetBrains Light. A selection of no lane builds the
+/// one of the lanes.
 #[test]
-fn only_the_light_lane_builds_the_light_descriptor() {
+fn only_the_light_lane_and_the_performance_lane_build_the_light_descriptor() {
     assert_eq!(DaemonTarget::of_lane(Some(LIGHT_LANE)), DaemonTarget::LightLane);
+    assert_eq!(DaemonTarget::of_lane(Some(avl_wire::daemon::PERF_LANE)), DaemonTarget::LightLane);
     assert_eq!(DaemonTarget::of_lane(Some("ui")), DaemonTarget::Lanes);
     assert_eq!(DaemonTarget::of_lane(None), DaemonTarget::Lanes);
 }
