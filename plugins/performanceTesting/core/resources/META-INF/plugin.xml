@@ -84,6 +84,7 @@
     <module name="intellij.performanceTesting.frontend.baseline"/>
     <module name="intellij.performanceTesting.lsp"/>
     <module name="intellij.performanceTesting.problemsView"/>
+    <module name="intellij.performanceTesting.projectView"/>
     <module name="intellij.performanceTesting.structureView"/>
     <module name="intellij.performanceTesting.todo"/>
     <module name="intellij.performanceTesting.backend"/>
@@ -135,6 +136,7 @@
     <extensionPoint interface="com.jetbrains.performancePlugin.RunCallbackHandler" name="runCallbackHandler" dynamic="false"/>
     <extensionPoint interface="com.jetbrains.performancePlugin.profilers.SnapshotOpener" name="snapshotOpener" dynamic="true"/>
     <extensionPoint interface="com.jetbrains.performancePlugin.profilers.Profiler" name="profiler" dynamic="true"/>
+    <extensionPoint interface="com.jetbrains.performancePlugin.commands.SplitProjectViewSupport" name="splitProjectViewSupport" dynamic="true"/>
   </extensionPoints>
 
   <extensions defaultExtensionNs="com.intellij">

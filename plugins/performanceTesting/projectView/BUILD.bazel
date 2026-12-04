@@ -1,0 +1,47 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.performanceTesting.projectView` start
+content_module_jar(module = ":projectView")
+### auto-generated section `dev intellij.performanceTesting.projectView` end
+
+### auto-generated section `build intellij.performanceTesting.projectView` start
+jvm_library(
+    name = "projectView",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.performanceTesting.projectView",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//plugins/performanceTesting/core:performanceTesting",
+        "//platform/core-api:core",
+        "//platform/platform-api:ide",
+        "//platform/lang-impl",
+        "//platform/projectView/shared:projectView",
+        "//platform/platform-impl/rpc",
+        "//platform/project/shared:project",
+        "//fleet/rpc",
+    ],
+)
+### auto-generated section `build intellij.performanceTesting.projectView` end
+
+### auto-generated section `iml intellij.performanceTesting.projectView` start
+jps_module(
+    name = "intellij.performanceTesting.projectView",
+    descriptors = ["resources/intellij.performanceTesting.projectView.xml"],
+    target = "projectView",
+)
+### auto-generated section `iml intellij.performanceTesting.projectView` end

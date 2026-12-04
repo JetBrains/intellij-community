@@ -1933,6 +1933,7 @@ plugins/performanceTesting/frontend intellij.performanceTesting.frontend
 plugins/performanceTesting/frontend-baseline intellij.performanceTesting.frontend.baseline
 plugins/performanceTesting/lsp intellij.performanceTesting.lsp
 plugins/performanceTesting/problemsView intellij.performanceTesting.problemsView
+plugins/performanceTesting/projectView intellij.performanceTesting.projectView
 plugins/performanceTesting/rdct intellij.performanceTesting.rdct
 plugins/performanceTesting/remote-driver intellij.performanceTesting.remoteDriver
 plugins/performanceTesting/remote-driver.compose intellij.performanceTesting.remoteDriver.compose
