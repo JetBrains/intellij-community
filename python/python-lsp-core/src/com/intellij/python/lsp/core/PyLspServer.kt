@@ -14,7 +14,6 @@ import org.eclipse.lsp4j.DocumentSymbol
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.Range
-import org.eclipse.lsp4j.ReferenceParams
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.TextDocumentPositionParams
 import org.eclipse.lsp4j.TypeHierarchyItem
@@ -81,7 +80,6 @@ interface PyLspServer : Lsp4jServer {
   data class OverrideCodeLensTarget(val uri: String, val range: Range, val name: @NlsSafe String)
 }
 
-/** Receives the messages of a Python language server that are not standard LSP. The server sends these messages to the IDE. */
 class PyLspServerCallbacks(handler: LspServerNotificationsHandler, private val project: Project) : Lsp4jClient(handler) {
   @JsonNotification("pyrefly/overrideCodeLens/refresh")
   fun overrideCodeLensRefresh(@Suppress("unused") params: Any?) {
@@ -89,31 +87,6 @@ class PyLspServerCallbacks(handler: LspServerNotificationsHandler, private val p
     project.service<PyLspOverrideCodeLensTracker>().incModificationCount()
     DaemonCodeAnalyzer.getInstance(project).restart("The language server refreshed the override code lens")
   }
-
-  /**
-   * The server does not send this request. This declaration sets the result type of `textDocument/references` to
-   * [ReferenceLocation], so that lsp4j keeps the reference kinds. The platform reads the client declarations after the server
-   * declarations. Thus, this declaration replaces the standard declaration. The server interface cannot declare the request
-   * again, because lsp4j does not accept two declarations of one request in one interface.
-   */
-  @JsonRequest("textDocument/references")
-  fun referencesWithKinds(@Suppress("unused") params: ReferenceParams): CompletableFuture<List<ReferenceLocation>> =
-    CompletableFuture.failedFuture(UnsupportedOperationException("The IDE does not answer textDocument/references"))
-
-  /**
-   * A location of `textDocument/references` with the kind of the reference. The server adds the kind when the initialization
-   * options contain `referenceKinds`.
-   */
-  class ReferenceLocation : Location() {
-    /** The value is null when the server does not know the access. */
-    var access: Access? = null
-
-    var isImport: Boolean = false
-  }
-
-  /** lsp4j reads an enum constant by its name. Thus, the names are the same as the values that the server sends. */
-  @Suppress("EnumEntryName")
-  enum class Access { read, write, readWrite }
 }
 
 /** A cached answer of [PyLspServer.overrideCodeLens] is valid only for one count of refresh notifications. */

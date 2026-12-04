@@ -76,7 +76,7 @@ class PyreflyLspClientDescriptor(
   override val lspCustomization: PyLspToolCustomization = object : PyLspToolCustomization(toolConfig, pyTool, project, ::isActive) {
     override val foldingRangeCustomizer: LspFoldingRangeCustomizer = LspFoldingRangeDisabled
 
-    // In LSP Mode, Find Usages of `PyLspFindUsages` replaces the platform feature, because its usages keep the reference kinds.
+    // `PyLspFindUsages` replaces the platform Find Usages, whose usages have no access and no usage type.
     override val findReferencesCustomizer: LspFindReferencesCustomizer =
       if (runsBundledPyrefly) LspFindReferencesDisabled else super.findReferencesCustomizer
 
@@ -158,7 +158,6 @@ class PyreflyLspClientDescriptor(
       put("analysis", buildPyreflyAnalysisSettings())
       if (runsBundledPyrefly) {
         put("intellijExtensions", true)
-        put("referenceKinds", true)
       }
     }
   }
