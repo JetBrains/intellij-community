@@ -55,6 +55,10 @@
                        displayType="BALLOON"
                        bundle="messages.LspBundle"
                        key="notification.group.lsp.message"/>
+    <notificationGroup id="LSP window/showMessageRequest"
+                       displayType="STICKY_BALLOON"
+                       bundle="messages.LspBundle"
+                       key="notification.group.lsp.message.request"/>
 
     <projectService serviceInterface="com.intellij.platform.lsp.api.LspClientManager"
                     serviceImplementation="com.intellij.platform.lsp.impl.LspClientManagerImpl"/>

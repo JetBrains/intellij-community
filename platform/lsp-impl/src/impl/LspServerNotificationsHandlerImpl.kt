@@ -5,6 +5,7 @@ import com.intellij.codeInsight.folding.CodeFoldingManager
 import com.intellij.execution.process.AnsiEscapeDecoder
 import com.intellij.execution.process.ProcessOutputTypes
 import com.intellij.ide.BrowserUtil
+import com.intellij.notification.Notification
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.actionSystem.AnAction
@@ -82,11 +83,11 @@ internal class LspServerNotificationsHandlerImpl(private val lspClient: LspClien
   private val progressJobs = ConcurrentHashMap<String, Job>()
 
   /**
-   * The responses to the `window/showMessageRequest` requests that the user has not answered yet.
+   * The responses to the `window/showMessageRequest` requests that the user has not answered yet, with their notifications.
    * The Notifications tool window can keep a notification for a long time. Through the response, lsp4j holds the old client.
    * So [releasePendingMessageRequests] clears these references when the client stops.
    */
-  private val pendingMessageRequests: MutableSet<AtomicReference<CompletableFuture<MessageActionItem>?>> = ConcurrentHashMap.newKeySet()
+  private val pendingMessageRequests = ConcurrentHashMap<AtomicReference<CompletableFuture<MessageActionItem>?>, Notification>()
 
   private val ansiDecoder = AnsiEscapeDecoder()
 
@@ -376,10 +377,15 @@ internal class LspServerNotificationsHandlerImpl(private val lspClient: LspClien
     progressJobs.clear()
   }
 
-  /** Drops the responses to the unanswered `window/showMessageRequest` requests. The server is gone and cannot get them. */
+  /**
+   * Drops the responses to the unanswered `window/showMessageRequest` requests, and then expires their notifications.
+   * The server is gone and cannot get the responses. The expiry removes each request from [pendingMessageRequests].
+   */
   internal fun releasePendingMessageRequests() {
-    pendingMessageRequests.forEach { it.set(null) }
-    pendingMessageRequests.clear()
+    pendingMessageRequests.forEach { (response, notification) ->
+      response.set(null)
+      notification.expire()
+    }
   }
 
   override fun refreshSemanticTokens(): CompletableFuture<Void> {
@@ -423,7 +429,35 @@ internal class LspServerNotificationsHandlerImpl(private val lspClient: LspClien
 
     lspClient.logInfo("window/showMessageRequest: ${params.message}: ${params.actions?.joinToString { it.title }}")
     serviceViewConsole()?.printShowMessage(params.type, "${params.message}: ${params.actions?.joinToString { it.title }}")
-    return doNotify(params.message, getNotificationType(params), SHOW_MESSAGE_NOTIFICATION_GROUP, params.actions)
+
+    val result = CompletableFuture<MessageActionItem>()
+    // The notification uses only local values. A reference to this handler would keep the old client.
+    val pendingResult = AtomicReference<CompletableFuture<MessageActionItem>?>(result)
+    val pendingRequests = pendingMessageRequests
+    val actions = params.actions.orEmpty().map { actionItem ->
+      @Suppress("HardCodedStringLiteral")
+      val actionLabel: @NlsSafe String = actionItem.title
+      object : AnAction(actionLabel) {
+        override fun actionPerformed(e: AnActionEvent) {
+          pendingResult.getAndSet(null)?.complete(actionItem)
+        }
+      }
+    }
+    val notification = createNotification(params.message, getNotificationType(params), SHOW_MESSAGE_REQUEST_NOTIFICATION_GROUP, actions)
+    notification.whenExpired {
+      pendingRequests.remove(pendingResult)
+      pendingResult.getAndSet(null)?.complete(null)
+    }
+    pendingRequests[pendingResult] = notification
+    // releasePendingMessageRequests() could have run before the put and missed this request
+    if (lspClient.state == LspServerState.ShutdownNormally || lspClient.state == LspServerState.ShutdownUnexpectedly) {
+      releasePendingMessageRequests()
+      return result
+    }
+    // The answer of the user and a `$/cancelRequest` from the server both complete the result
+    result.whenComplete { _, _ -> notification.expire() }
+    notification.notify(project)
+    return result
   }
 
   override fun showMessage(params: MessageParams) {
@@ -431,7 +465,7 @@ internal class LspServerNotificationsHandlerImpl(private val lspClient: LspClien
 
     lspClient.logInfo("window/showMessage: ${params.message}")
     serviceViewConsole()?.printShowMessage(params.type, params.message)
-    doNotify(params.message, getNotificationType(params), SHOW_MESSAGE_NOTIFICATION_GROUP)
+    createNotification(params.message, getNotificationType(params), SHOW_MESSAGE_NOTIFICATION_GROUP).notify(project)
   }
 
   override fun logMessage(params: MessageParams) {
@@ -457,14 +491,12 @@ internal class LspServerNotificationsHandlerImpl(private val lspClient: LspClien
     MessageType.Info, MessageType.Log, MessageType.Debug -> NotificationType.INFORMATION
   }
 
-  private fun doNotify(
+  private fun createNotification(
     @NlsSafe message: String,
     type: NotificationType,
     notificationGroup: String,
-    actionItems: List<MessageActionItem>? = null,
-  ): CompletableFuture<MessageActionItem> {
-    val result = CompletableFuture<MessageActionItem>()
-
+    actions: List<AnAction> = emptyList(),
+  ): Notification {
     var cleanedMessage = ""
     // STDOUT - is the most appropriate option as we are processing notification messages (which are typically like stdout).
     ansiDecoder.escapeText(message, ProcessOutputTypes.STDOUT) { text, _ ->
@@ -472,38 +504,14 @@ internal class LspServerNotificationsHandlerImpl(private val lspClient: LspClien
     }
 
     val presentableMessage: @NlsSafe String = "${lspClient.descriptor.presentableName}: $cleanedMessage"
-    // The actions use only local values. A reference to this handler would keep the old client.
-    val pendingResult = AtomicReference<CompletableFuture<MessageActionItem>?>(result)
-    val pendingRequests = pendingMessageRequests
-    if (!actionItems.isNullOrEmpty()) {
-      pendingRequests.add(pendingResult)
-      // releasePendingMessageRequests() could have run before the add and missed this request
-      if (lspClient.state == LspServerState.ShutdownNormally || lspClient.state == LspServerState.ShutdownUnexpectedly) {
-        releasePendingMessageRequests()
-      }
-    }
-    NotificationGroupManager.getInstance()
+    val notification = NotificationGroupManager.getInstance()
       .getNotificationGroup(notificationGroup)
       .createNotification(presentableMessage, type)
-      .also { notification ->
-        actionItems?.forEach { actionItem ->
-          @Suppress("HardCodedStringLiteral")
-          val actionLabel: @NlsSafe String = actionItem.title
-          notification.addAction(object : AnAction(actionLabel) {
-            override fun actionPerformed(e: AnActionEvent) {
-              notification.expire()
-              pendingRequests.remove(pendingResult)
-              pendingResult.getAndSet(null)?.complete(actionItem)
-            }
-          })
-        }
-        if (lspClient.descriptor.offerServerLogInNotifications && (type == NotificationType.ERROR || type == NotificationType.WARNING)) {
-          notification.addAction(ShowLspServerLogAction(lspClient))
-        }
-      }
-      .notify(project)
-
-    return result
+      .addActions(actions)
+    if (lspClient.descriptor.offerServerLogInNotifications && (type == NotificationType.ERROR || type == NotificationType.WARNING)) {
+      notification.addAction(ShowLspServerLogAction(lspClient))
+    }
+    return notification
   }
 
   companion object {
@@ -512,5 +520,11 @@ internal class LspServerNotificationsHandlerImpl(private val lspClient: LspClien
      * The value of this string must be equal to the `notificationGroup` id in the `intellij.platform.lsp.xml` file.
      */
     const val SHOW_MESSAGE_NOTIFICATION_GROUP = "LSP window/showMessage"
+
+    /**
+     * The server waits for the answer, so the balloon of a request is sticky.
+     * The value of this string must be equal to the `notificationGroup` id in the `intellij.platform.lsp.impl.xml` file.
+     */
+    private const val SHOW_MESSAGE_REQUEST_NOTIFICATION_GROUP = "LSP window/showMessageRequest"
   }
 }

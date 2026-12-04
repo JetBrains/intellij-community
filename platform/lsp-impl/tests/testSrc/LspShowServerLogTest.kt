@@ -69,7 +69,7 @@ internal class LspShowServerLogTest {
       serverSession.sendNotification(serverSession.SHOW_MESSAGE) { MessageParams(MessageType.Error, "error-marker") }
       serverSession.sendNotification(serverSession.SHOW_MESSAGE) { MessageParams(MessageType.Warning, "warning-marker") }
       serverSession.sendNotification(serverSession.SHOW_MESSAGE) { MessageParams(MessageType.Info, "info-marker") }
-      // Nobody picks an action of the notification, so the request never gets an answer.
+      // Nobody picks an action of the notification, so the request waits until the test cancels it.
       val showMessageRequest = launch(start = CoroutineStart.UNDISPATCHED) {
         serverSession.sendRequest(serverSession.SHOW_MESSAGE_REQUEST) {
           ShowMessageRequestParams(listOf(MessageActionItem("Retry"))).apply {
