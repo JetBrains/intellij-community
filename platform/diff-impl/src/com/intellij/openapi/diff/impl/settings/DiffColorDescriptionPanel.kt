@@ -15,13 +15,11 @@ import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.util.EventDispatcher
 import com.intellij.util.ui.JBUI
-import java.awt.BorderLayout
 import java.awt.event.ActionEvent
 import javax.swing.JComponent
 import javax.swing.JPanel
 
-internal class DiffColorDescriptionPanel(private val options: ColorAndFontOptions) : JPanel(BorderLayout()),
-                                                                                     OptionsPanelImpl.ColorDescriptionPanel {
+internal class DiffColorDescriptionPanel(private val options: ColorAndFontOptions) : OptionsPanelImpl.ColorDescriptionPanel {
   private val dispatcher = EventDispatcher.create(OptionsPanelImpl.ColorDescriptionPanel.Listener::class.java)
 
   private lateinit var backgroundColorPanel: ColorPanel
@@ -29,23 +27,23 @@ internal class DiffColorDescriptionPanel(private val options: ColorAndFontOption
   private lateinit var stripeMarkColorPanel: ColorPanel
   private lateinit var inheritIgnoredCheckBox: JBCheckBox
 
-  init {
-    val panel = panel {
-      row(DiffBundle.message("merge.color.options.background.color.label")) {
-        backgroundColorPanel = cell(ColorPanel()).component
-      }
-      row(DiffBundle.message("merge.color.options.ignored.color.label")) {
-        ignoredColorPanel = cell(ColorPanel()).component
-      }
-      row(ApplicationBundle.message("checkbox.color.error.stripe.mark")) {
-        stripeMarkColorPanel = cell(ColorPanel()).component
-      }
-      row {
-        inheritIgnoredCheckBox = checkBox(DiffBundle.message("option.inherit.ignored.color")).component
-      }
+  private val mainPanel: JPanel = panel {
+    row(DiffBundle.message("merge.color.options.background.color.label")) {
+      backgroundColorPanel = cell(ColorPanel()).component
     }
-    panel.border = JBUI.Borders.empty(0, 10, 10, 10)
-    add(panel, BorderLayout.CENTER)
+    row(DiffBundle.message("merge.color.options.ignored.color.label")) {
+      ignoredColorPanel = cell(ColorPanel()).component
+    }
+    row(ApplicationBundle.message("checkbox.color.error.stripe.mark")) {
+      stripeMarkColorPanel = cell(ColorPanel()).component
+    }
+    row {
+      inheritIgnoredCheckBox = checkBox(DiffBundle.message("option.inherit.ignored.color")).component
+    }
+  }
+
+  init {
+    mainPanel.border = JBUI.Borders.empty(0, 10, 10, 10)
 
     backgroundColorPanel.addActionListener(::onSettingsChanged)
     ignoredColorPanel.addActionListener(::onSettingsChanged)
@@ -67,7 +65,7 @@ internal class DiffColorDescriptionPanel(private val options: ColorAndFontOption
     }
   }
 
-  override fun getPanel(): JComponent = this
+  override fun getPanel(): JComponent = mainPanel
 
   private fun onSettingsChanged(e: ActionEvent) {
     dispatcher.multicaster.onSettingsChanged(e)
