@@ -24,6 +24,7 @@ import com.intellij.openapi.application.ApplicationBundle
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.command.undo.UndoUtil
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.fileChooser.FileChooserFactory
 import com.intellij.openapi.fileChooser.FileSaverDescriptor
@@ -399,25 +400,28 @@ private fun createChildFile(targetDir: VirtualFile, name: String, extensionWithD
 }
 
 /**
- * Writes the text of the Home [file] to [targetFile].
+ * Writes the content of the Home [file] to [targetFile].
+ * The text of the document of [file] goes to the document of [targetFile], and that document is saved.
+ * Three cases copy the file on disk instead, see [copyFile]:
+ * - [file] has no document.
+ * - The document of [file] is a preview of a large file.
+ * - [targetFile] has no writable document. A binary file format is an example.
+ *
  * Returns false when the document of [targetFile] stays unsaved. For an I/O error of that save, the platform shows its own dialog.
- * Throws an [IOException] when the copy to a target with no writable document fails.
+ * Throws an [IOException] when the copy on disk fails.
  */
 @Throws(IOException::class)
 private fun writeFile(manager: FileDocumentManager, file: VirtualFile, targetFile: VirtualFile): Boolean {
-  val source = manager.getDocument(file)!!
-  val target = manager.getDocument(targetFile)
+  val source = manager.getDocument(file)
+  if (source == null || manager.isPartialPreviewOfALargeFile(source)) {
+    // The copy needs no document of the target, so it does not load one.
+    copyFile(manager, file, source, targetFile, manager.getCachedDocument(targetFile))
+    return true
+  }
 
+  val target = manager.getDocument(targetFile)
   if (target == null || !target.isWritable) {
-    // binary file format
-    // The copy reads the file on disk, so the text of the editor goes to disk first.
-    manager.saveDocument(source)
-    if (manager.isDocumentUnsaved(source)) {
-      throw IOException("Cannot write the text of ${file.path} to disk before its copy to ${targetFile.path}")
-    }
-    FileUtil.copy(file.toNioPath().toFile(), targetFile.toNioPath().toFile())
-    // The copy does not go through the VFS.
-    VfsUtil.markDirtyAndRefresh(false, false, false, targetFile)
+    copyFile(manager, file, source, targetFile, target)
   }
   else {
     targetFile.refresh(false, false)
@@ -433,6 +437,28 @@ private fun writeFile(manager: FileDocumentManager, file: VirtualFile, targetFil
     TrustedProjects.setProjectTrusted(locatedProject, true)
   }
   return true
+}
+
+/**
+ * Copies the Home [file] on disk to [targetFile].
+ * [source] is the document of [file], and [target] is the document of [targetFile]. Each is `null` when the file has none.
+ * The unsaved text of [source] goes to disk first. The unsaved text of [target] is lost: the user replaces that file.
+ */
+@Throws(IOException::class)
+private fun copyFile(manager: FileDocumentManager, file: VirtualFile, source: Document?, targetFile: VirtualFile, target: Document?) {
+  if (source != null) {
+    manager.saveDocument(source)
+    if (manager.isDocumentUnsaved(source)) {
+      throw IOException("Cannot write the text of ${file.path} to disk before its copy to ${targetFile.path}")
+    }
+  }
+  FileUtil.copy(file.toNioPath().toFile(), targetFile.toNioPath().toFile())
+  // The copy does not go through the VFS.
+  VfsUtil.markDirtyAndRefresh(false, false, false, targetFile)
+  // The refresh reloads only a document with no unsaved text.
+  if (target != null && manager.isDocumentUnsaved(target)) {
+    manager.reloadFromDisk(target)
+  }
 }
 
 /**

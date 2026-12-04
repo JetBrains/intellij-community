@@ -45,6 +45,7 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileWrapper
+import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
@@ -71,14 +72,21 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.awt.Component
+import java.nio.ByteBuffer
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.SwingConstants
 import kotlin.io.path.createDirectories
+import kotlin.io.path.fileSize
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
+import kotlin.io.path.outputStream
 import kotlin.io.path.readText
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+
+private const val LARGE_TEXT_TAIL = "the last line of the large file\n"
 
 /**
  * Checks the Home files of the welcome project: the modified marker on the tab, the Save File action of the tab menu,
@@ -613,6 +621,69 @@ internal class WelcomeFilesCloseTest {
     createdFiles.add(openedTarget.await())
     waitUntil("The Home file is not deleted", timeout = 5.seconds) { !file.isValid }
     assertEquals("text of the user", withContext(Dispatchers.IO) { target.readText() })
+  }
+
+  @Test
+  fun `project close with save copies the whole content of a large file`(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+    markAsWelcomeProject(project, disposable)
+    val file = createWelcomeFile()
+    openAndAwaitMarker(file)
+    val size = withContext(Dispatchers.IO) {
+      val size = writeLargeText(file.toNioPath())
+      VfsUtil.markDirtyAndRefresh(false, false, false, file)
+      size
+    }
+    withContext(Dispatchers.EDT) {
+      val documentManager = FileDocumentManager.getInstance()
+      val document = checkNotNull(documentManager.getDocument(file))
+      assertTrue(documentManager.isPartialPreviewOfALargeFile(document), "The document holds only a preview of the file")
+    }
+    TestDialogManager.setTestDialog(TestDialog.OK, disposable)
+    val target = tempDirFixture.get().resolve("large.txt")
+    replaceSaveDialog(target) {}
+
+    try {
+      // The project manager calls the close handlers under the write-intent lock, so the test does the same.
+      val canClose = withContext(Dispatchers.EDT) {
+        ProjectManagerEx.getInstanceEx().canClose(project)
+      }
+
+      assertTrue(canClose)
+      withContext(Dispatchers.IO) {
+        assertEquals(size, target.fileSize())
+        assertEquals(LARGE_TEXT_TAIL, readTail(target, LARGE_TEXT_TAIL.length))
+      }
+      waitUntil("The Home file is not deleted", timeout = 5.seconds) { !file.isValid }
+    }
+    finally {
+      withContext(Dispatchers.IO) { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target) }?.let { createdFiles.add(it) }
+    }
+  }
+
+  /**
+   * Writes a text to [path] that is larger than the limit of the content loading. The last line is [LARGE_TEXT_TAIL].
+   * Returns the size of the file.
+   */
+  private fun writeLargeText(path: Path): Long {
+    val line = "The text of one line of a large file.\n"
+    val chunk = line.repeat(1024 * 1024 / line.length).toByteArray(Charsets.US_ASCII)
+    path.outputStream().use { output ->
+      repeat(FileSizeLimit.getDefaultContentLoadLimit() / chunk.size + 1) { output.write(chunk) }
+      output.write(LARGE_TEXT_TAIL.toByteArray(Charsets.US_ASCII))
+    }
+    return path.fileSize()
+  }
+
+  /** The last [length] bytes of the file of [path]. */
+  private fun readTail(path: Path, length: Int): String {
+    return Files.newByteChannel(path).use { channel ->
+      val buffer = ByteBuffer.allocate(length)
+      channel.position(channel.size() - length)
+      while (buffer.hasRemaining() && channel.read(buffer) >= 0) {
+        // The channel can give fewer bytes than the buffer has space for.
+      }
+      String(buffer.array(), 0, buffer.position(), Charsets.US_ASCII)
+    }
   }
 
   private suspend fun createWelcomeFile(): VirtualFile {
