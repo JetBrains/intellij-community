@@ -52,7 +52,7 @@ open class BeControlComponentBase(
     return UiRobot(driver, searchService, searchContext, RobotProvider(driver))
   }
 
-  private fun getFrontendRef(): Ref = (frontendComponent as RefWrapper).getRef()
+  protected fun getFrontendRef(): Ref = (frontendComponent as RefWrapper).getRef()
   private fun getBackendRef(): Ref = (backendComponent as RefWrapper).getRef()
 
   protected fun <T : UiComponent> onFrontend(type: KClass<T>, locator: QueryBuilder.() -> String): T {

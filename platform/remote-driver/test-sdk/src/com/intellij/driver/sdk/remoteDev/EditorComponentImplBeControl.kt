@@ -17,8 +17,19 @@ class EditorComponentImplBeControl(
   frontendComponent: Component,
   backendComponent: Component,
 ) : BeControlComponentBase(driver, frontendComponent, backendComponent), EditorComponentImpl {
+  /**
+   * The frontend editor of this control.
+   *
+   * The frontend component is the editor itself for a console, or it holds the editor as a child.
+   */
   private val frontendEditorComponentImpl: EditorComponentImpl by lazy {
-    driver.cast(onFrontend { byClass("EditorComponentImpl") }.component, EditorComponentImpl::class)
+    val frontendEditor = if (getFrontendRef().className() == EDITOR_COMPONENT_CLASS) {
+      frontendComponent
+    }
+    else {
+      onFrontend { byJavaClass(EDITOR_COMPONENT_CLASS) }.component
+    }
+    driver.cast(frontendEditor, EditorComponentImpl::class)
   }
 
   override fun getEditor(): Editor {
@@ -27,3 +38,5 @@ class EditorComponentImplBeControl(
 
   override fun isEditable() = frontendEditorComponentImpl.isEditable()
 }
+
+private const val EDITOR_COMPONENT_CLASS = "com.intellij.openapi.editor.impl.EditorComponentImpl"
