@@ -44,6 +44,7 @@ jvm_library(
         "//platform/vcs-log/api:vcs-log",
         "//platform/vcs-log/impl",
         "//platform/vcs-api/shared",
+        "//platform/vcs-log/impl/shared",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.log.impl.bookmarks` end

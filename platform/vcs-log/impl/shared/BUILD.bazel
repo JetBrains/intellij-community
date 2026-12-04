@@ -27,6 +27,7 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//platform/util",
+        "//platform/core-api:core",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.log.impl.shared` end

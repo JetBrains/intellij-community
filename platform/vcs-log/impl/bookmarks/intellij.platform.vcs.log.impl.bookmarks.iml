@@ -45,5 +45,6 @@
     <orderEntry type="module" module-name="intellij.platform.vcs.log" />
     <orderEntry type="module" module-name="intellij.platform.vcs.log.impl" />
     <orderEntry type="module" module-name="intellij.platform.vcs.shared" />
+    <orderEntry type="module" module-name="intellij.platform.vcs.log.impl.shared" />
   </component>
 </module>

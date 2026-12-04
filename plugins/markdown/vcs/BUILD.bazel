@@ -42,6 +42,7 @@ jvm_library(
         "//platform/vcs-api:vcs",
         "//platform/vcs-impl",
         "//platform/progress/shared:ide-progress",
+        "//platform/vcs-log/impl/shared",
     ],
 )
 ### auto-generated section `build intellij.markdown.vcs` end

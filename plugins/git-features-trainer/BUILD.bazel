@@ -58,6 +58,7 @@ jvm_library(
         "//platform/dvcs-impl/shared",
         "//platform/vcs-impl/shared",
         "//platform/util:util-ui",
+        "//platform/vcs-log/impl/shared",
     ],
 )
 ### auto-generated section `build intellij.vcs.git.featuresTrainer` end

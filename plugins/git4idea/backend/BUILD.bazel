@@ -106,6 +106,7 @@ jvm_library(
         "//platform/eel-nioFs",
         "//platform/searchEverywhere/shared:searchEverywhere",
         "//platform/scopes",
+        "//platform/vcs-log/impl/shared",
     ],
 )
 ### auto-generated section `build intellij.vcs.git.backend` end

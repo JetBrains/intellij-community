@@ -43,6 +43,7 @@
     <module name="intellij.platform.vcs.log"/>
     <module name="intellij.platform.vcs.log.graph"/>
     <module name="intellij.platform.vcs.log.graph.impl"/>
+    <module name="intellij.platform.vcs.log.impl.shared"/>
   </dependencies>
   <!-- endregion -->
 

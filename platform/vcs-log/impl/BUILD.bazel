@@ -87,6 +87,7 @@ jvm_library(
         "//platform/util/storages",
         "//platform/vcs-impl/shared",
         "//platform/util:util-ui",
+        "//platform/vcs-log/impl/shared",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.log.impl` end
