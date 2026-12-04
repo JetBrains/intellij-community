@@ -7,7 +7,10 @@ use super::*;
 /// A JUnit document plans the scenario whose case failed; a case that names no scenario is the suite failing
 /// around them and plans all of them; a green document plans every case it holds.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn a_junit_document_plans_what_failed() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -75,7 +78,10 @@ fn failed_report(document: &SuiteDocument, scenario: &str, traces: Vec<TraceArch
 /// A `vm.cmd` envelope plans its failures, and names the bundles of the traces archive its report names. Found
 /// wherever the report sits: a red run's `error.details`, after the NDJSON progress `--stream` writes.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn a_report_envelope_plans_its_failures_and_names_its_traces() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -150,7 +156,10 @@ fn a_report_envelope_plans_its_failures_and_names_its_traces() {
 /// A bundle is opened, not re-recorded: it plans no scenario and no command, and is named with its manifest's
 /// identity whether it is a directory, a zip, or one of its files dropped.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn a_bundle_is_opened_and_plans_nothing() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);

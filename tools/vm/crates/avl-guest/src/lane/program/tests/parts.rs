@@ -76,8 +76,15 @@ fn an_authored_part_passes_its_scope_unread() {
         json!({"type": "action/authored-step", "part": "first", "scenario": "commit", "scope": scope, "suite": "workflow-git",
             "timeoutMs": 300_000, "values": {}})
     );
-    let span = ran.trace.iter().find(|line| line.starts_with(r#"{"op":"span""#) && line.contains("[action] authored-step")).unwrap();
-    assert!(span.contains("authored-step(part=first,scenario=commit,suite=workflow-git,timeoutMs=300000)"), "{span}");
+    let span = ran
+        .trace
+        .iter()
+        .find(|line| line.starts_with(r#"{"op":"span""#) && line.contains("[action] authored-step"))
+        .unwrap();
+    assert!(
+        span.contains("authored-step(part=first,scenario=commit,suite=workflow-git,timeoutMs=300000)"),
+        "{span}"
+    );
     assert!(!span.contains("stepBudgetMs"), "{span}");
 }
 

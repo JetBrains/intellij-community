@@ -169,7 +169,10 @@ data class AirFlowActionAuthoredStep(val suite: String, val key: String) : AirUi
             .to_owned(),
         ),
         (SUITES.to_owned(), suites(&["PresetSuite"])),
-        (PRESET_SUITE.to_owned(), suite_object("PresetSuite", "manage-launch-preset", &["manage-launch-preset/scenario/part"])),
+        (
+            PRESET_SUITE.to_owned(),
+            suite_object("PresetSuite", "manage-launch-preset", &["manage-launch-preset/scenario/part"]),
+        ),
     ];
     for (path, text) in files {
         tree.insert(path, text);

@@ -459,10 +459,7 @@ pub(crate) enum Parsed {
     /// Boxed: the options of the largest command are many times the size of the other two variants.
     Invocation(Box<Invocation>),
     /// `--help` before the command, or a command's own `--help`.
-    Help {
-        form: Form,
-        text: String,
-    },
+    Help { form: Form, text: String },
     /// A refusal from the parse itself. `command` is `None` when the refusal came before a command was chosen.
     Refused {
         form: Form,

@@ -32,7 +32,10 @@ fn live_lane_document(input: &str, source: &str) -> String {
 /// class of the live lane with no host run. Asked of every committed suite, so a document the reader misreads is found
 /// by name.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn every_committed_class_plans_its_suites_scenarios() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -87,7 +90,10 @@ fn host_line(class: &str) -> String {
 /// the guest the user chose, and every other lane runs on the default Linux pool. No line names a runner, because the
 /// lane daemon runs every lane.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn a_vm_line_is_one_self_leased_run_on_the_lanes_guest() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -248,7 +254,10 @@ fn the_vm_line_pipes_the_login_that_the_lane_document_names() {
 /// A scenario name, a suite id, a step id and a check id each reach the scenarios that carry them, and a class
 /// that runs more scenarios than were asked for says so, because `run` cannot select one of them.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn a_program_id_reaches_the_scenarios_that_run_it() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);

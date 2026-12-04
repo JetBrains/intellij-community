@@ -19,7 +19,10 @@ fn plan_listing(repo: &Path, list_files: impl Fn(&Path, &str) -> Result<Vec<Stri
 /// A source path is joined the way `vm.cmd suites` joins it, and its answer is taken whole: every scenario of every
 /// suite it reaches, its unmapped reasons verbatim, and one `run --changed` per lane with one flag per path.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn a_source_path_is_joined_as_vm_suites_joins_it() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -74,7 +77,10 @@ fn a_source_path_is_joined_as_vm_suites_joins_it() {
 /// A path with no tag reaches the suites whose routes walk its module, which is `bt`'s coarse relation, and those
 /// are the documents whose `modules` name it.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn an_untagged_path_reaches_the_suites_that_walk_its_module() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -105,7 +111,10 @@ fn an_untagged_path_reaches_the_suites_that_walk_its_module() {
 /// A bare file name is looked up among the checkout's tracked files, and a dropped file's bytes pick among several
 /// of that name.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn a_file_name_is_looked_up_in_the_checkout() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);

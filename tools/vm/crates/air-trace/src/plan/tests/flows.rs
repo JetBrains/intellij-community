@@ -7,7 +7,10 @@ use super::*;
 /// A name that is nothing the planner knows is unmapped with a reason, and the CLI says so with its own exit code
 /// rather than with an empty success.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn an_unknown_name_is_unmapped_and_the_cli_exits_three() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -29,7 +32,10 @@ fn an_unknown_name_is_unmapped_and_the_cli_exits_three() {
 /// A flow reaches every scenario that tells it or walks one of its steps, and every scenario of a suite whose story
 /// flows implement it - whether it is named by its id or by its flow text, dropped or on disk.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn every_flow_reaches_the_scenarios_that_walk_or_implement_it() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -62,7 +68,10 @@ fn every_flow_reaches_the_scenarios_that_walk_or_implement_it() {
 /// A flow with a text and no scenario is still a flow, and says why it plans nothing rather than being read as an
 /// unknown name.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn a_flow_with_no_scenario_says_so() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -78,7 +87,10 @@ fn a_flow_with_no_scenario_says_so() {
 
 /// A dropped suite document plans its own scenarios, as it reads, in its own lane.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn a_dropped_profile_plans_its_own_scenarios() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);

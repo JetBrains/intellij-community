@@ -218,7 +218,10 @@ fn a_part_that_names_no_part_of_its_suite_is_refused() {
 fn a_json_argument_takes_any_value_and_stays_out_of_the_label() {
     let mut program = authored(&json!([part("seed", &[], &[])]));
     let step = program.vocabulary.actions.get_mut("authored-step").unwrap();
-    step.params.insert("scope".to_owned(), serde_json::from_value(json!({"type": "json", "optional": false})).unwrap());
+    step.params.insert(
+        "scope".to_owned(),
+        serde_json::from_value(json!({"type": "json", "optional": false})).unwrap(),
+    );
     let scope = json!({"flags": ["air.acp.v2.enabled"], "agents": [{"key": "agent", "responsePrefix": null}], "stepBudgetMs": 180_000});
     let instruction = &mut program.profiles[0].program[0];
     instruction.args.insert("scope".to_owned(), scope.clone());
@@ -226,7 +229,10 @@ fn a_json_argument_takes_any_value_and_stays_out_of_the_label() {
 
     let instruction = &program.profiles[0].program[0];
     assert_eq!(instruction.args["scope"], scope);
-    assert_eq!(instruction.label(), "authored-step(part=seed,scenario=scenario,suite=authored,timeoutMs=1000)");
+    assert_eq!(
+        instruction.label(),
+        "authored-step(part=seed,scenario=scenario,suite=authored,timeoutMs=1000)"
+    );
 }
 
 /// An instruction whose arguments are all objects or arrays is labelled by its id alone.

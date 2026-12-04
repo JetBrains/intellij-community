@@ -6,7 +6,10 @@ use super::*;
 
 /// The CLI answers JSON with `--json` and text otherwise, and reads standard input for `-`.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn the_cli_answers_json_text_and_standard_input() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);
@@ -55,7 +58,10 @@ fn the_cli_answers_json_text_and_standard_input() {
 /// does. Here the golden bundle is zipped the way Bazel zips a test's outputs, under a root given with `--root`; the
 /// default roots stay out, so the suite reads nothing of the machine it runs on.
 #[test]
-#[cfg_attr(windows, ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)")]
+#[cfg_attr(
+    windows,
+    ignore = "the Windows CI host cannot fetch the jar of the suite documents (plan community/tools/vm/docs/a-windows-host-runs-the-controller-natively-plan.md)"
+)]
 fn the_cli_lists_the_bundles_already_on_disk_for_its_scenarios() {
     let documents = documents_or_skip!();
     let repo = fixture_repo(&documents);

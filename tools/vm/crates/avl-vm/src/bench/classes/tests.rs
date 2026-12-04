@@ -421,8 +421,16 @@ fn the_kinds_count_the_classes_of_each_module_of_the_median_run() {
     let rows = json["kinds"]["rows"].as_array().expect("rows");
     assert_eq!(rows.len(), report.by_module.len());
     for (row, module) in rows.iter().zip(&report.by_module) {
-        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a class count is a small whole number")]
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a class count is a small whole number"
+        )]
         let median = module.classes as u64;
-        assert_eq!(row["classes"].as_u64(), Some(median), "one run, so the count equals the median: {row}");
+        assert_eq!(
+            row["classes"].as_u64(),
+            Some(median),
+            "one run, so the count equals the median: {row}"
+        );
     }
 }
