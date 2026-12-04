@@ -32,8 +32,14 @@ internal object ModPlanRenameLanguages {
     else -> isSupported(element.language)
   }
 
-  /** @return the first file that [edits] change, create, move or delete, and that the ModPlan rename does not support; null if none */
-  fun firstUnsupportedFile(edits: List<ModPlanEdit>): VirtualFile? {
+  /**
+   * @param checkedFiles the files and directories that need no check: the ones of the subjects, as the engine gives a subject an owner only
+   * if [isSupported] accepts it, see [ModPlanRenameRefactoring.ownerOf]
+   * @return the first file that [edits] change, create, move or delete, and that the ModPlan rename does not support; null if none. Each
+   * file is checked once.
+   */
+  fun firstUnsupportedFile(edits: List<ModPlanEdit>, checkedFiles: Set<VirtualFile>): VirtualFile? {
+    val seenFiles = HashSet(checkedFiles)
     for (edit in edits) {
       val files: List<VirtualFile?> = when (edit) {
         is ModPlanEdit.Update -> edit.pointers.map { it.virtualFile }
@@ -53,7 +59,7 @@ internal object ModPlanRenameLanguages {
         is ModPlanEdit.CreateDirectory -> emptyList()
         is ModPlanEdit.Navigate -> emptyList()
       }
-      files.firstOrNull { it != null && !isSupported(it) }?.let { return it }
+      files.firstOrNull { it != null && seenFiles.add(it) && !isSupported(it) }?.let { return it }
     }
     return null
   }

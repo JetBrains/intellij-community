@@ -12,6 +12,7 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.pom.PomTargetPsiElement
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiNamedElement
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiFileRange
@@ -250,7 +251,8 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       }
     }
     // A provider can edit a file of a language that the ModPlan rename does not support, such as an import of a Go file.
-    if (ModPlanRenameLanguages.firstUnsupportedFile(edits) != null) {
+    val filesOfSubjects = renamed.keys.mapNotNullTo(HashSet()) { (it as? PsiFileSystemItem)?.virtualFile }
+    if (ModPlanRenameLanguages.firstUnsupportedFile(edits, filesOfSubjects) != null) {
       return ModPlan.RefusedPlan(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, renamed.keys.first(), null)
     }
     val elements = renamed.keys.toList()
