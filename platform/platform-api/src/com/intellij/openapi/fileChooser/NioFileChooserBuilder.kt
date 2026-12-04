@@ -153,8 +153,7 @@ class NioFileChooserBuilder {
   @JvmOverloads
   fun chooseFiles(project: Project?, toSelect: Path?, parent: Component? = null): List<Path> {
     val factory = FileChooserFactory.getInstance()
-    val chooser = factory.createNativeNioFileChooser(descriptor, project, parent)
-                  ?: factory.createNioFileChooser(descriptor, project, parent)
+    val chooser = factory.createNioFileChooser(descriptor, project, parent)
     pathValidator?.let { chooser.setPathValidator(it) }
     return if (toSelect != null) chooser.choose(toSelect) else chooser.choose()
   }

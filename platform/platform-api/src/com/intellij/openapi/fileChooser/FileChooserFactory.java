@@ -44,19 +44,6 @@ public abstract class FileChooserFactory {
     throw new UnsupportedOperationException("NioFileChooser is not available");
   }
 
-  /// Creates a native file chooser that returns the chosen files as [java.nio.file.Path] values.
-  ///
-  /// Returns `null` when the native file chooser is not available for the descriptor and the project.
-  /// The default implementation returns `null`.
-  @ApiStatus.Experimental
-  public @Nullable NioFileChooserDialog createNativeNioFileChooser(
-    @NotNull FileChooserDescriptor descriptor,
-    @Nullable Project project,
-    @Nullable Component parent
-  ) {
-    return null;
-  }
-
   /// Creates Save File dialog.
   ///
   /// @param descriptor dialog descriptor
