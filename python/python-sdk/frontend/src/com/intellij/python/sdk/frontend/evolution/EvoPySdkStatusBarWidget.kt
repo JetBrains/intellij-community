@@ -375,15 +375,16 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
  *   does not borrow an unrelated interpreter.
  * - A file in no module, and no file at all ([path] is `null`), get the main `PyProject`. A scratch or a file from
  *   outside the project still shows the interpreter, and it can be switched (PY-90708). In IDEA, the main `PyProject`
- *   exists only when the project root is Python.
+ *   exists only when the project root is Python. A file in an excluded root is in no module too.
  *
  * The backend states the same rule in `EvoPyProjectModel.Snapshot.forFile`, which every backend surface reads. Change
  * the two together: a surface that answers on its own rule names an interpreter another surface does not (PY-90174).
  *
  * The frontend has no module model in a JetBrains Client and in JetBrains Light (PY-94235). So the content roots that
  * the backend sent decide which module holds a file: [EvoPyProjectDto.contentRoots] for a `PyProject`, and
- * [EvoPyStructureDto.otherModuleRoots] for a module without one. The **longest** root that holds the file wins, as in
- * the module model, where a nested content root belongs to the module that declares it.
+ * [EvoPyStructureDto.otherModuleRoots] for a module without one, and [EvoPyStructureDto.excludedRoots] for no module.
+ * The **longest** root that holds the file wins, as in the module model, where a nested content root belongs to the
+ * module that declares it.
  *
  * Matching is on whole path segments, so `/home/me/uvtools` is not held by `/home/me/uv`. Both sides spell a path
  * system-independently (forward slashes, no trailing one), so this is plain string work: no VFS, no path parsing.
@@ -395,13 +396,25 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 fun pyProjectForFile(structure: EvoPyStructureDto, path: @NonNls String?): EvoPyProjectDto? {
   val main = structure.projects.firstOrNull { it.isMain }
   path ?: return main
-  val pyRoots = structure.projects.asSequence().flatMap { dto -> (dto.contentRoots.asSequence() + dto.key).map { it to dto } }
-  val otherRoots = structure.otherModuleRoots.asSequence().map { it to null }
-  val (_, owner) = (pyRoots + otherRoots)
+  val excluded = structure.excludedRoots.asSequence().map { it to RootOwner.NoModule }
+  val pyRoots = structure.projects.asSequence().flatMap { dto -> (dto.contentRoots.asSequence() + dto.key).map { it to RootOwner.Python(dto) } }
+  val otherRoots = structure.otherModuleRoots.asSequence().map { it to RootOwner.OtherModule }
+  val (_, owner) = (excluded + pyRoots + otherRoots)
                      .filter { (root, _) -> path == root || path.startsWith("$root/") }
                      .maxByOrNull { (root, _) -> root.length }
                    ?: return main
-  return owner
+  return when (owner) {
+    is RootOwner.Python -> owner.dto
+    RootOwner.OtherModule -> null
+    RootOwner.NoModule -> main
+  }
+}
+
+/** What a root that the backend sent stands for, see [pyProjectForFile]. */
+private sealed interface RootOwner {
+  data class Python(val dto: EvoPyProjectDto) : RootOwner
+  data object OtherModule : RootOwner
+  data object NoModule : RootOwner
 }
 
 /**

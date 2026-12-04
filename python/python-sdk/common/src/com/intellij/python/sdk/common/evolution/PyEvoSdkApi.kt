@@ -352,6 +352,13 @@ data class EvoPyStructureDto(
    */
   val otherModuleRoots: List<@NonNls String> = emptyList(),
   /**
+   * The excluded roots of every module, in system-independent form.
+   *
+   * A file in an excluded root is in no module, so the backend gives it the main `PyProject`. The frontend reads these
+   * roots to give the same answer.
+   */
+  val excludedRoots: List<@NonNls String> = emptyList(),
+  /**
    * The number of the generation in this flow. It grows with each generation, also when [projects] stay equal.
    *
    * A frontend keeps the answers it asked for one generation, and asks again for the next one.

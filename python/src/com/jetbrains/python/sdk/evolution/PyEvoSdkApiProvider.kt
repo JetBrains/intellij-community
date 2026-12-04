@@ -29,8 +29,6 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.module.ModuleManager
-import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.toNioPathOrNull
@@ -514,20 +512,10 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     val project = projectId.findProjectOrNull() ?: return flowOf(EvoPyStructureDto(emptyList()))
     return EvoPyProjectModel.getInstance(project).snapshotFlow().withIndex().map { (generation, snapshot) ->
       readAction {
-        EvoPyStructureDto(snapshot.toDtos(), otherModuleRoots = snapshot.otherModuleRoots(project), generation = generation.toLong())
+        EvoPyStructureDto(snapshot.toDtos(), snapshot.otherModuleRoots(), snapshot.excludedRoots(), generation.toLong())
       }
     }
   }
-
-  /**
-   * The content roots of the modules of [project] that hold no `PyProject` of this generation.
-   *
-   * Under a read action, because the modules and their content roots are project-model state.
-   */
-  private fun EvoPyProjectModel.Snapshot.otherModuleRoots(project: Project): List<String> =
-    ModuleManager.getInstance(project).modules
-      .filter { !it.isDisposed && forModule(it) == null }
-      .flatMap { module -> ModuleRootManager.getInstance(module).contentRoots.map { root -> root.path } }
 
   /**
    * The wire view of one generation, in project-model order.

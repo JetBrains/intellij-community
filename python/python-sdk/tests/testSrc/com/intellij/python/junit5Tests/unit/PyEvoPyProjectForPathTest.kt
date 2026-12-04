@@ -14,8 +14,12 @@ import org.junit.jupiter.api.Test
  * module model to ask. Until PY-94235 the rule lived inline in the widget and no test could reach it.
  */
 class PyEvoPyProjectForPathTest {
-  private fun pyProjectForPath(dtos: List<EvoPyProjectDto>, path: String?, otherModuleRoots: List<String> = emptyList()): EvoPyProjectDto? =
-    pyProjectForFile(EvoPyStructureDto(dtos, otherModuleRoots), path)
+  private fun pyProjectForPath(
+    dtos: List<EvoPyProjectDto>,
+    path: String?,
+    otherModuleRoots: List<String> = emptyList(),
+    excludedRoots: List<String> = emptyList(),
+  ): EvoPyProjectDto? = pyProjectForFile(EvoPyStructureDto(dtos, otherModuleRoots, excludedRoots), path)
 
   private fun dto(key: String, vararg contentRoots: String, isMain: Boolean = false): EvoPyProjectDto =
     EvoPyProjectDto(key = key, name = key.substringAfterLast('/'), isMain = isMain, contentRoots = contentRoots.toList())
@@ -99,6 +103,26 @@ class PyEvoPyProjectForPathTest {
   fun pythonInsideJava() {
     val nested = dto("/home/me/java/py", "/home/me/java/py")
     assertEquals(nested, pyProjectForPath(listOf(root, nested), "/home/me/java/py/app.py", otherModuleRoots = listOf("/home/me/java")))
+  }
+
+  @Test
+  @DisplayName("a file in an excluded root of a member is in no module, so it gets the main project")
+  fun excludedInMember() {
+    assertEquals(root, pyProjectForPath(all, "/home/me/mono/uv/.venv/lib/site.py", excludedRoots = listOf("/home/me/mono/uv/.venv")))
+  }
+
+  @Test
+  @DisplayName("a file in an excluded root of a Java module gets the main project")
+  fun excludedInJava() {
+    assertEquals(root, pyProjectForPath(all, "/home/me/mono/java/build/gen.py",
+                                        otherModuleRoots = listOf("/home/me/mono/java"), excludedRoots = listOf("/home/me/mono/java/build")))
+  }
+
+  @Test
+  @DisplayName("a content root nested in an excluded root belongs to its module")
+  fun moduleInsideExcluded() {
+    val nested = dto("/home/me/mono/out/py", "/home/me/mono/out/py")
+    assertEquals(nested, pyProjectForPath(all + nested, "/home/me/mono/out/py/app.py", excludedRoots = listOf("/home/me/mono/out")))
   }
 
   @Test
