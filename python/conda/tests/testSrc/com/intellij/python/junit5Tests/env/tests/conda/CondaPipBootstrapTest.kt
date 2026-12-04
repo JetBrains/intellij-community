@@ -1,14 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.env.tests.conda
 
-import com.intellij.python.sdk.backend.removeTestInterpreterFromOpenProjects
-import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.python.community.junit5Tests.framework.conda.CondaEnv
 import com.intellij.python.community.junit5Tests.framework.conda.PyEnvTestCaseWithConda
 import com.intellij.python.junit5Tests.framework.winLockedFile.deleteCheckLocking
+import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.removeTestInterpreterFromOpenProjects
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jetbrains.python.allure.Components
@@ -82,9 +82,7 @@ internal class CondaPipBootstrapTest {
                  "yandex-book-api").assertSuccess("pip show yandex-book-api")
         assertTrue(manager.listInstalledPackages().any { it.name == PyPackageNames.PIP }, "pip is not bootstrapped")
       }finally {
-        if (SystemInfo.isWindows) {
-          deleteCheckLocking(tempDir)
-        }
+        deleteCheckLocking(tempDir)
       }
     }
 

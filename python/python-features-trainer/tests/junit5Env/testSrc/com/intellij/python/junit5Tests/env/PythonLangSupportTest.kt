@@ -1,11 +1,8 @@
 package com.intellij.python.junit5Tests.env
 
-import com.intellij.python.sdk.backend.removeTestInterpreterFromOpenProjects
-import com.intellij.python.sdk.backend.binaryPathString
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
-import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.python.community.services.internal.impl.VanillaPythonWithPythonInfoImpl
 import com.intellij.python.community.services.systemPython.SystemPythonService
 import com.intellij.python.community.services.systemPython.createVenvFromSystemPython
@@ -13,6 +10,8 @@ import com.intellij.python.featuresTrainer.ift.PythonLangSupport
 import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase
 import com.intellij.python.junit5Tests.framework.env.PythonBinaryPath
 import com.intellij.python.junit5Tests.framework.winLockedFile.deleteCheckLocking
+import com.intellij.python.sdk.backend.binaryPathString
+import com.intellij.python.sdk.backend.removeTestInterpreterFromOpenProjects
 import com.intellij.python.test.env.common.PredefinedPyEnvironments
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.jetbrains.python.PythonBinary
@@ -35,7 +34,7 @@ import java.nio.file.Path
 import kotlin.time.Duration.Companion.minutes
 
 @PyEnvTestCase(PredefinedPyEnvironments.VANILLA_3_14)
-class PythonLangSupportTest {
+internal class PythonLangSupportTest {
   companion object {
     @JvmStatic
     @TempDir
@@ -93,11 +92,7 @@ class PythonLangSupportTest {
       withContext(Dispatchers.EDT) {
         ProjectManager.getInstance().closeAndDispose(project)
       }
-      withContext(Dispatchers.IO) {
-        if (SystemInfoRt.isWindows) {
-          deleteCheckLocking(learningProjectsPath) // drop dir if some leaked python project keeps it
-        }
-      }
+      deleteCheckLocking(learningProjectsPath) // drop dir if some leaked python project keeps it
     }
   }
 }

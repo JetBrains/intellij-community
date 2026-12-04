@@ -4,23 +4,21 @@ import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.python.junit5Tests.framework.winLockedFile.FileLockedException
 import com.intellij.python.junit5Tests.framework.winLockedFile.getProcessLockedPath
+import com.intellij.testFramework.junit5.fixture.deleteRecursivelyWithRetries
 import com.intellij.util.system.WindowsProcessInfo
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.ExperimentalPathApi
-import kotlin.io.path.deleteRecursively
 import kotlin.io.path.isDirectory
 import kotlin.jvm.optionals.getOrNull
 
 
 private val fileLogger = fileLogger()
 
-@OptIn(ExperimentalPathApi::class)
 @Throws(IOException::class, FileLockedException::class)
 internal fun deleteCheckLockingImpl(path: Path, vararg processesToKill: Regex) {
   try {
-    path.deleteRecursively()
+    deleteRecursivelyWithRetries(path)
   }
   catch (e: IOException) {
     if (!SystemInfoRt.isWindows) {

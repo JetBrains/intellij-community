@@ -1,9 +1,6 @@
 package com.intellij.python.test.env.core
 
 import com.intellij.openapi.diagnostic.Logger
-import com.intellij.openapi.util.SystemInfo
-import com.intellij.platform.eel.isWindows
-import com.intellij.platform.eel.provider.localEel
 import com.intellij.python.junit5Tests.framework.winLockedFile.deleteCheckLocking
 import com.intellij.util.io.Decompressor
 import com.intellij.util.system.LowLevelLocalMachineAccess
@@ -201,16 +198,12 @@ suspend fun <S, E> useExtractionWithRetries(
  *
  * @throws IOException if this function cannot delete the completion marker.
  */
-@OptIn(ExperimentalPathApi::class)
 @Throws(IOException::class)
 private suspend fun invalidateExtraction(target: Path, logger: Logger): Unit = withContext(Dispatchers.IO) {
   Files.deleteIfExists(target.resolve(COMPLETION_MARKER_NAME))
   logger.info("Deleting broken extraction at: $target")
   try {
-    if (localEel.platform.isWindows) {
-      deleteCheckLocking(target)
-    }
-    target.deleteRecursively()
+    deleteCheckLocking(target)
   }
   catch (e: IOException) {
     logger.warn("Failed to fully delete $target, the next extraction will clean it up", e)

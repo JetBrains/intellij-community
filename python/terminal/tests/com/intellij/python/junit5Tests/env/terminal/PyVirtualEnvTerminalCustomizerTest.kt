@@ -90,9 +90,7 @@ internal class PyVirtualEnvTerminalCustomizerTest {
       val pyProject = pyProjectFixture.get()
       pyProject.setPythonInterpreter(null).getOrThrow()
       PythonInterpreterRegistry.getInstance(projectFixture.get()).remove(interpreter)
-      if (OS.CURRENT == OS.Windows) {
-        deleteCheckLocking(Path.of(interpreter.binaryPathString))
-      }
+      deleteCheckLocking(Path.of(interpreter.binaryPathString))
     }
   }
 
@@ -194,10 +192,8 @@ internal class PyVirtualEnvTerminalCustomizerTest {
       process.exitCode.await()
     }
     finally {
-      if (OS.CURRENT == OS.Windows) {
-        deleteCheckLocking(tempDirFixture.get())
-        deleteCheckLocking(venvPath)
-      }
+      deleteCheckLocking(tempDirFixture.get())
+      deleteCheckLocking(venvPath)
       process.kill()
       process.exitCode.await()
     }
