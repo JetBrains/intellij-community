@@ -30,9 +30,9 @@ AI_GUIDE_EDITION=ULTIMATE  ./bazel.cmd run //.ai:render-guides
 - `AGENTS.md`
 - `community/AGENTS.md` (generated in ultimate workspace)
 - `opencode.json` (from `.mcp.json`)
-- Skill stubs: copies of the community skills in `.agents/skills/*`, and copies of the community skills and the ultimate-only skills in `.claude/skills/*`
+- Skill stubs: copies of the community skills in `.agents/skills/*`
 - Tool-permission rules (ultimate only): the `permissions` arrays of `.claude/settings.json` and all of `.codex/rules/default.rules`, both from `tool-permissions.json`
-- `linguist-generated` lines for the outputs it writes whole, so a review folds them: a marked block at the end of `.gitattributes` and `community/.gitattributes`, and a `.gitattributes` in each skill stub tree (`.agents/skills`, `.claude/skills`) with a line per stub directory. Git matches each path against every pattern above it, so the stub lines stay in their tree, where they cost nothing for the rest of the monorepo. `.claude/settings.json` gets no line: the renderer rewrites only its permission arrays, and its hand-written keys must stay visible in a review.
+- `linguist-generated` lines for the outputs it writes whole, so a review folds them: a marked block at the end of `.gitattributes` and `community/.gitattributes`, and a `.gitattributes` in the skill stub tree `.agents/skills` with a line per stub directory. Git matches each path against every pattern above it, so the stub lines stay in their tree, where they cost nothing for the rest of the monorepo. `.claude/settings.json` gets no line: the renderer rewrites only its permission arrays, and its hand-written keys must stay visible in a review.
 
 ## High-level render pipeline
 
@@ -87,7 +87,7 @@ The renderer has two skill sources for all generated skill outputs:
 2. Ultimate-only source skills: manual (non-generated) `.agents/skills/*/SKILL.md`
 
 Codex, OpenCode and Junie read `.agents/skills/` directly, so the renderer writes no skill tree for them.
-`community/.claude/skills` is a symbolic link to `community/.agents/skills`, so Claude Code reads the community sources there.
+`.claude/skills` is a symbolic link to `.agents/skills`, and `community/.claude/skills` is a symbolic link to `community/.agents/skills`, so Claude Code reads the same skill trees.
 Junie reads the root `AGENTS.md` when `.junie/AGENTS.md` does not exist, so the renderer writes no Junie guide.
 
 Generated stubs are recognized by marker:
@@ -125,13 +125,7 @@ Once less than 10% of the budget remains, the renderer also warns. Treat that as
 PASS 1 (community source skills)
 --------------------------------
 community/.agents/skills/<name>/SKILL.md
-   |--> .agents/skills/<name>/SKILL.md
-   '--> .claude/skills/<name>/SKILL.md
-
-PASS 2 (ultimate-only manual skills)
-------------------------------------
-.agents/skills/<name>/SKILL.md   [manual, non-generated]
-    '--> .claude/skills/<name>/SKILL.md   [ULTIMATE only]
+   '--> .agents/skills/<name>/SKILL.md
 
 Cleanup
 -------
@@ -152,10 +146,9 @@ Accepted values: `COMMUNITY`, `ULTIMATE`.
 Edition impact:
 
 - `ULTIMATE`
-  - pass-2 runs (ultimate-only skills can generate `.claude/skills/*` stubs)
+  - `.agents/skills/INDEX.md` and the description budget include the ultimate-only skills
 - `COMMUNITY`
-  - pass-2 is skipped
-  - stale generated ultimate-only stubs are pruned from `.claude/skills/`
+  - `.agents/skills/INDEX.md` and the description budget include only the community skills
 
 ## Template model
 
