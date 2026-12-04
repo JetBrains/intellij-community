@@ -143,7 +143,9 @@ pub(crate) fn is_versioned_module_info(name: &str) -> bool {
   `DT_TESTDATA_DIR`, and the run-time `CARGO_MANIFEST_DIR` under cargo. The rules_rust process wrapper refuses
   `env!("CARGO_MANIFEST_DIR")`. A file that `include_str!` reads is `compile_data` of the crate.
 - Never edit a golden by hand. Regenerate it with the update path of its test.
-- The Windows check is the `clippy-windows-*` targets of the workspace and the cross-target cargo clippy below.
+- The `clippy-windows-*` targets of the workspace lint the libraries and the binaries, not the test code. After a change
+  of code under `cfg(unix)` or `cfg(windows)`, the tests included, also run the cross-target cargo clippy below. Its
+  `--all-targets` lints the tests.
 
 ## 9. Docs
 
