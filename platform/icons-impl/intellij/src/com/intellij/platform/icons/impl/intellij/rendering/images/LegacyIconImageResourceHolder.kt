@@ -4,24 +4,34 @@ package com.intellij.platform.icons.impl.intellij.rendering.images
 import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.util.findIconUsingNewImplementation
 import com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
-import com.intellij.platform.icons.impl.rendering.PaintedSize
 import com.intellij.platform.icons.impl.rendering.SizeVariantCache
 import com.intellij.platform.icons.impl.rendering.SizeVariants
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
+import com.intellij.platform.icons.rendering.PaintedSize
 import com.intellij.util.SVGLoader
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.ImageModifiers
 import com.intellij.platform.icons.swing.toAwtColor
+import com.intellij.ui.DeferredIcon
 import com.intellij.ui.RetrievableIcon
 import com.intellij.ui.icons.CachedImageIcon
+import com.intellij.ui.icons.CompositeIcon
+import com.intellij.ui.icons.IconWrapperWithToolTip
+import com.intellij.ui.icons.IconWrapperWithToolTipComposite
 import com.intellij.ui.icons.LoadIconParameters
 import com.intellij.ui.icons.RgbImageFilterSupplier
 import com.intellij.ui.icons.toStrokeIcon
+import com.intellij.ui.scale.DerivedScaleType
 import com.intellij.ui.scale.ScaleContext
 import com.intellij.ui.scale.ScaleType
 import com.intellij.ui.svg.colorPatchedIcon
+import com.intellij.util.ui.EDT
+import com.intellij.util.ui.ImageUtil
 import java.awt.Component
 import java.awt.Image
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.awt.image.ImageFilter
 import java.awt.image.RGBImageFilter
 import javax.swing.Icon
 
@@ -36,8 +46,8 @@ internal class LegacyIconImageResourceHolder(
   private var variants: Pair<String, SizeVariantCache<CachedImageIcon>>? = null
 
   /**
-   * The size of the legacy icon, see [legacySize]. For a `CachedImageIcon`, also one that a `RetrievableIcon` gives, it
-   * is the design size, without the IDE zoom: the renderer applies the zoom, see `SwingIcon`. Another icon gives its
+   * The size of the legacy icon, see [legacySize]. For a `CachedImageIcon`, also one in a transparent wrapper, it is the
+   * design size, without the IDE zoom: the renderer applies the zoom, see `SwingIcon`. Another icon gives its
    * logical size.
    */
   override fun getExpectedDimensions(imageModifiers: ImageModifiers?): Dimensions {
@@ -47,7 +57,8 @@ internal class LegacyIconImageResourceHolder(
 
   override fun getImage(scale: ScaleContext, painted: PaintedSize?, imageModifiers: ImageModifiers?, component: Component?): Image? {
     val params = imageModifiers.toLoadParameters()
-    val (source, sourceScale) = painted?.let { sizeVariant(scale, it, imageModifiers.sizeVariantPolicy()) } ?: (backingLegacyIcon to withOwnScale(scale))
+    val cached = backingLegacyIcon.cachedImageIcon() ?: return rasterize(scale, params, imageModifiers, component)
+    val (source, sourceScale) = painted?.let { sizeVariant(scale, it, imageModifiers.sizeVariantPolicy()) } ?: (cached to withOwnScale(scale))
     val icon = patched(source, params, imageModifiers)
     val filtered = if (params.filters.isNotEmpty()) {
         IconLoader.filterIcon(icon = icon, filterSupplier = object : RgbImageFilterSupplier {
@@ -56,6 +67,41 @@ internal class LegacyIconImageResourceHolder(
     } else icon
     // pass the component on, as Swing would when painting the icon directly: some icons fail without one
     return IconLoader.toImage(filtered, sourceScale, component)
+  }
+
+  /**
+   * The image of a legacy icon that is no `CachedImageIcon`, such as a `LayeredIcon`, a `TextIcon` or a custom Swing
+   * icon, at the pixel scale of [scale]. The icon paints itself in a graphics with that scale, into an image of the
+   * device pixels that the renderer draws, see [devicePixels]. So the renderer does not stretch the image. A
+   * `CachedImageIcon` in the icon reads the scale of the graphics and rasterizes its SVG sharply, and a text paints
+   * sharply too. The icon is not scaled with `ScalableIcon.scale`: some icons change in place, and some lose their state,
+   * such as an evaluated deferred icon. The color filters apply to the image, because a filtered icon ignores the scale of
+   * the graphics.
+   */
+  private fun rasterize(scale: ScaleContext, params: LoadIconParameters, imageModifiers: ImageModifiers?, component: Component?): Image? {
+    val icon = patched(backingLegacyIcon.unwrapTransparent(), params, imageModifiers)
+    val iconWidth = icon.iconWidth
+    val iconHeight = icon.iconHeight
+    if (iconWidth <= 0 || iconHeight <= 0) return null
+    val pixScale = scale.getScale(DerivedScaleType.PIX_SCALE)
+    val width = devicePixels(iconWidth, pixScale)
+    val height = devicePixels(iconHeight, pixScale)
+    @Suppress("UndesirableClassUsage")
+    val image = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+    val g = image.createGraphics()
+    try {
+      if (width != iconWidth || height != iconHeight) {
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        g.scale(width.toDouble() / iconWidth, height.toDouble() / iconHeight)
+      }
+      // pass the component on, as Swing would when painting the icon directly: some icons fail without one
+      icon.paintIcon(component, g, 0, 0)
+    }
+    finally {
+      g.dispose()
+    }
+    if (params.filters.isEmpty()) return image
+    return ImageUtil.toBufferedImage(params.filters.fold<ImageFilter, Image>(image) { filtered, filter -> ImageUtil.filter(filtered, filter) })
   }
 
   /**
@@ -103,9 +149,72 @@ private fun findVariant(path: String, classLoader: ClassLoader, width: Int, heig
   return found.takeIf { design.iconWidth == width && design.iconHeight == height }
 }
 
-/** The `CachedImageIcon` that this icon is, or that it gives as a `RetrievableIcon`; `null` for another icon. */
-internal fun Icon.cachedImageIcon(): CachedImageIcon? =
-  this as? CachedImageIcon ?: (this as? RetrievableIcon)?.retrieveIcon() as? CachedImageIcon
+/**
+ * The `CachedImageIcon` that this icon is, or that it paints through transparent wrappers, see [unwrapTransparent];
+ * `null` for another icon.
+ */
+internal fun Icon.cachedImageIcon(): CachedImageIcon? = unwrapTransparent() as? CachedImageIcon
+
+/**
+ * The icon that this icon paints without a visual change, see [transparentWrappers]. It is this icon if it is no
+ * transparent wrapper.
+ */
+internal fun Icon.unwrapTransparent(): Icon = transparentWrappers().last()
+
+/**
+ * This icon and each icon that it paints through a transparent wrapper, from the outside to the inside. A transparent
+ * wrapper paints its icon without a visual change:
+ * - a `DeferredIcon` that is done, read on the EDT only, as `LayeredIcon` reads it;
+ * - an `IconWrapperWithToolTip` or an `IconWrapperWithToolTipComposite`, which adds a tooltip only;
+ * - a complex `RetrievableIcon`, such as a `LazyIcon`.
+ *
+ * The walk stops at another icon, also at a `RetrievableIcon` that changes the look of its icon, such as a `SizedIcon` or
+ * the icon of `IconLoader.getTransparentIcon`. It stops after [MAX_UNWRAP_DEPTH] wrappers.
+ */
+internal fun Icon.transparentWrappers(): Sequence<Icon> = sequence {
+  var icon: Icon = this@transparentWrappers
+  yield(icon)
+  repeat(MAX_UNWRAP_DEPTH) {
+    icon = icon.transparentlyWrapped() ?: return@sequence
+    yield(icon)
+  }
+}
+
+/** The icon that this transparent wrapper paints, or `null` if this icon is no transparent wrapper. */
+private fun Icon.transparentlyWrapped(): Icon? = when (this) {
+  is DeferredIcon -> if (this is RetrievableIcon && EDT.isCurrentThreadEdt() && isDone) retrieveIcon() else null
+  is IconWrapperWithToolTip -> retrieveIcon()
+  is IconWrapperWithToolTipComposite -> retrieveIcon()
+  is RetrievableIcon -> if (isComplex) retrieveIcon() else null
+  else -> null
+}
+
+private const val MAX_UNWRAP_DEPTH = 10
+
+/**
+ * The deferred icons that this icon paints and that are not done. The walk goes through the transparent wrappers, see
+ * [transparentWrappers], and into the icons of a `CompositeIcon`, such as a `LayeredIcon` or a `RowIcon`. A composite
+ * reads its size again when a deferred icon in it is done, so its size can change.
+ *
+ * Off the EDT, the walk cannot go into the result of a deferred icon that is done, so the list could miss icons. Then
+ * this function returns `null`, and the caller must walk again on the EDT.
+ */
+internal fun Icon.pendingDeferredIcons(): List<DeferredIcon>? {
+  if (!EDT.isCurrentThreadEdt()) return null
+  val result = ArrayList<DeferredIcon>()
+  collectPendingDeferredIcons(this, result, depth = 0)
+  return result
+}
+
+private fun collectPendingDeferredIcons(icon: Icon, result: MutableList<DeferredIcon>, depth: Int) {
+  if (depth > MAX_UNWRAP_DEPTH) return
+  when (val inner = icon.unwrapTransparent()) {
+    is DeferredIcon -> if (!inner.isDone) result.add(inner)
+    is CompositeIcon -> for (i in 0 until inner.iconCount) {
+      inner.getIcon(i)?.let { collectPendingDeferredIcons(it, result, depth + 1) }
+    }
+  }
+}
 
 /**
  * The size of a legacy icon. For a `CachedImageIcon` (see [cachedImageIcon]), it is the design size, read at the unit
@@ -127,14 +236,14 @@ internal fun legacySize(icon: Icon): LegacySize {
 
 /**
  * [source] with the SVG patcher of [params]. A `CachedImageIcon` takes the patcher itself. A legacy composite, such as a
- * `RowIcon`, a `LayeredIcon` or a `LazyIcon`, is patched in each `CachedImageIcon` in it, as the legacy `toStrokeIcon` and
- * `colorPatchedIcon` do. A `RetrievableIcon` is patched in the icon it retrieves.
+ * `RowIcon`, a `LayeredIcon` or a `SizedIcon`, is patched in each `CachedImageIcon` in it, as the legacy `toStrokeIcon`
+ * and `colorPatchedIcon` do. A transparent wrapper is patched in the icon it paints, see [unwrapTransparent].
  */
 private fun patched(source: Icon, params: LoadIconParameters, imageModifiers: ImageModifiers?): Icon {
   val svgPatcher = params.colorPatcher ?: return source
   // the global palette alone: the legacy icon applies it itself
   if (svgPatcher === SVGLoader.colorPatcherProvider) return source
-  val target = if (source !is CachedImageIcon && source is RetrievableIcon) source.retrieveIcon() else source
+  val target = source.unwrapTransparent()
   if (target is CachedImageIcon) {
     return target.createWithPatcher(svgPatcher, isDark = params.isDark, useStroke = params.isStroke)
   }
@@ -145,4 +254,3 @@ private fun patched(source: Icon, params: LoadIconParameters, imageModifiers: Im
 /** This icon at the unit scale with the object scale [objScale]: its design size times [objScale]. */
 private fun CachedImageIcon.unitScaled(objScale: Double): Icon =
   scale(ScaleContext.of(arrayOf(ScaleType.OBJ_SCALE.of(objScale), ScaleType.USR_SCALE.of(1.0), ScaleType.SYS_SCALE.of(1.0))))
-

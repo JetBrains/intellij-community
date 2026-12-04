@@ -2,11 +2,14 @@ package org.jetbrains.jewel.bridge
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ProvidedValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.FontRasterizationSettings
 import androidx.compose.ui.text.FontSmoothing
@@ -49,6 +52,7 @@ import java.awt.Insets
 import javax.swing.UIManager
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.jewel.foundation.ExperimentalJewelApi
+import org.jetbrains.jewel.ui.icon.LocalIconZoom
 
 private val logger = Logger.getInstance("JewelBridge")
 
@@ -494,9 +498,20 @@ internal operator fun TextUnit.plus(delta: Float): TextUnit =
         else -> this
     }
 
-internal fun scaleDensityWithIdeScale(sourceDensity: Density): Density {
-    val ideaScale = UISettingsUtils.getInstance().currentIdeScale
-    val density = sourceDensity.density * ideaScale
+/**
+ * The density of the composition with the IDE zoom [ideScale], and that zoom in [LocalIconZoom]. An icon of the icon
+ * pipeline takes the zoom out of the density again. So a legacy Swing icon, whose logical size contains the zoom, does
+ * not get the zoom two times.
+ */
+@Composable
+internal fun ideScaleLocals(ideScale: Float): Array<ProvidedValue<*>> =
+    arrayOf(
+        LocalDensity provides scaleDensityWithIdeScale(LocalDensity.current, ideScale),
+        LocalIconZoom provides LocalIconZoom.current * ideScale,
+    )
+
+private fun scaleDensityWithIdeScale(sourceDensity: Density, ideScale: Float): Density {
+    val density = sourceDensity.density * ideScale
 
     return Density(density, sourceDensity.fontScale)
 }

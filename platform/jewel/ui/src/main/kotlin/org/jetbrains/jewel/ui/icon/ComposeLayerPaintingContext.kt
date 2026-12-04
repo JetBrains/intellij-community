@@ -16,7 +16,9 @@ import com.intellij.platform.icons.design.Color
 import com.intellij.platform.icons.design.px
 import com.intellij.platform.icons.filters.ColorFilter
 import com.intellij.platform.icons.impl.rendering.DefaultScalingContext
+import com.intellij.platform.icons.impl.rendering.SizeVariants
 import com.intellij.platform.icons.impl.rendering.nested
+import com.intellij.platform.icons.impl.rendering.zoom
 import com.intellij.platform.icons.rendering.BitmapImageResource
 import com.intellij.platform.icons.rendering.DrawMode
 import com.intellij.platform.icons.rendering.ImageResource
@@ -197,7 +199,17 @@ public class ComposeLayerPaintingContext(
         val realWidth = width ?: image.width
         val realHeight = height ?: image.height
         if (realWidth == null || realHeight == null) return
-        val scaledImage = image.composeBitmap(scaling.displayDensity, fitArea(realWidth.px, realHeight.px))
+        // the exact logical size selects a size variant, as in Swing: the device pixels alone can miss it
+        val imageWidth = image.width
+        val imageHeight = image.height
+        val painted =
+            if (imageWidth != null && imageHeight != null) {
+                SizeVariants.paintedSize(imageWidth, imageHeight, realWidth, realHeight, scaling)
+            } else {
+                null
+            }
+        val scaledImage =
+            image.composeBitmap(scaling.displayDensity, fitArea(realWidth.px, realHeight.px), painted, scaling.zoom)
         drawComposeImage(scaledImage, x, y, width, height, srcX, srcY, srcWidth, srcHeight, alpha, colorFilter)
     }
 
