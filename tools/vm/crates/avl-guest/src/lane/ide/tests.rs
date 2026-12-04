@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tempfile::TempDir;
@@ -344,4 +344,19 @@ fn the_ready_record_names_the_launch_the_pid_and_the_wait() {
         (4242, "restart-1-mvic2833", "air-ui-lane", 6949)
     );
     assert!(crate::clock::parse_stamp(&record.timestamp).is_some(), "{}", record.timestamp);
+}
+
+/// Only the FUSE mounts under the context are released, and an escaped space of the mount table is a space.
+#[test]
+fn the_fuse_mounts_under_the_context_are_the_ones_to_release() {
+    let mounts = "\
+portal /ctx/home/.cache/doc fuse.portal rw,nosuid,nodev,relatime 0 0
+portal /other/home/.cache/doc fuse.portal rw 0 0
+/dev/root /ctx ext4 rw 0 0
+sshfs /ctx/home/with\\040space fuse rw 0 0
+";
+    assert_eq!(
+        fuse_mounts_under(mounts, Path::new("/ctx")),
+        vec![PathBuf::from("/ctx/home/.cache/doc"), PathBuf::from("/ctx/home/with space")],
+    );
 }

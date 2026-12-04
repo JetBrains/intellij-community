@@ -962,6 +962,7 @@ impl IdeOwner {
                 records.emit(exited(held, &state));
             }
         }
+        release_fuse_mounts(held.context(), records);
         // The supervisor of the run ended with it, and this process is its parent, so it reaps it now.
         supervisor::reap_ended();
         Ok(())
@@ -971,6 +972,70 @@ impl IdeOwner {
     pub(crate) fn close_services(&mut self) {
         self.services = None;
     }
+}
+
+/// Unmounts each FUSE mount that the ended IDE left in its context `root`, and notes it.
+///
+/// JetBrains Light starts the document portal of the desktop through D-Bus. Without `XDG_RUNTIME_DIR`, the portal
+/// mounts a FUSE file system at `.cache/doc` of the home of the context, and the mount outlives the IDE. The context is
+/// inside the output tree of the Bazel test, so the next Bazel command of the build fails on the dead mount when it
+/// prepares its symlink forest. A lazy unmount frees the path at once. Only Linux has such mounts.
+fn release_fuse_mounts(root: &Path, records: &mut Records<'_>) {
+    let Ok(mounts) = fs::read_to_string("/proc/self/mounts") else {
+        return;
+    };
+    for mount in fuse_mounts_under(&mounts, root) {
+        let released = ["fusermount3", "fusermount"].iter().any(|tool| {
+            std::process::Command::new(tool)
+                .args(["-u", "-z"])
+                .arg(&mount)
+                .status()
+                .is_ok_and(|status| status.success())
+        });
+        let outcome = if released { "unmounted" } else { "could not unmount" };
+        records.note(format!(
+            "{outcome} the FUSE mount {} that the IDE left in its context",
+            mount.display()
+        ));
+    }
+}
+
+/// The FUSE mount points at or under `root` in `mounts`, the text of `/proc/self/mounts`. The table escapes a space, a
+/// tab, a line break and a backslash of a path as an octal sequence such as `\040`.
+pub(crate) fn fuse_mounts_under(mounts: &str, root: &Path) -> Vec<PathBuf> {
+    mounts
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split(' ');
+            let _source = fields.next()?;
+            let point = PathBuf::from(unescape_mount_field(fields.next()?));
+            let kind = fields.next()?;
+            (kind == "fuse" || kind.starts_with("fuse.")).then_some(point)
+        })
+        .filter(|point| point.starts_with(root))
+        .collect()
+}
+
+fn unescape_mount_field(field: &str) -> String {
+    let bytes = field.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        let octal = bytes
+            .get(index + 1..index + 4)
+            .filter(|digits| digits.iter().all(|digit| (b'0'..=b'7').contains(digit)));
+        match (bytes[index], octal) {
+            (b'\\', Some(digits)) => {
+                out.push(digits.iter().fold(0u8, |value, digit| value * 8 + (digit - b'0')));
+                index += 4;
+            }
+            (byte, _) => {
+                out.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// The request of a fresh context of `key`. The IDE of the lane disables the plugins of the lane `document`. A bare IDE
