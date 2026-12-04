@@ -1,5 +1,10 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.jps.build.launcher` start
+content_module_jar(module = ":build-launcher")
+### auto-generated section `dev intellij.platform.jps.build.launcher` end
 
 ### auto-generated section `build intellij.platform.jps.build.launcher` start
 jvm_library(
@@ -14,6 +19,10 @@ jvm_library(
     ),
     kotlinc_opts = "@community//:k11",
     module_name = "intellij.platform.jps.build.launcher",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
     visibility = ["//visibility:public"],
     deps = ["//libraries/jetbrains/annotations"],
 )
@@ -22,7 +31,7 @@ jvm_library(
 ### auto-generated section `iml intellij.platform.jps.build.launcher` start
 jps_module(
     name = "intellij.platform.jps.build.launcher",
-    resources = False,
+    descriptors = ["resources/intellij.platform.jps.build.launcher.xml"],
     target = "build-launcher",
 )
 ### auto-generated section `iml intellij.platform.jps.build.launcher` end

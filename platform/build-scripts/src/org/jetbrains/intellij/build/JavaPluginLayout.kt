@@ -19,8 +19,6 @@ object JavaPluginLayout {
 
   private fun javaPlugin(addition: ((PluginLayout.PluginLayoutSpec) -> Unit)? = null): PluginLayout {
     return PluginLayout.plugin(mainModuleName = MAIN_MODULE_NAME, auto = true) { spec ->
-      spec.withModule("intellij.platform.jps.build.launcher", "jps-launcher.jar")
-
       spec.withProjectLibrary("Eclipse", "ecj")
 
       spec.withModuleLibrary("debugger-memory-agent", "intellij.java.debugger.memory.agent", "")
