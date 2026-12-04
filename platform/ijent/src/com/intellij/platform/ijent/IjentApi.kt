@@ -13,6 +13,7 @@ import com.intellij.platform.ijent.fs.IjentExecWindowsApi
 import com.intellij.platform.ijent.fs.IjentFileSystemApi
 import com.intellij.platform.ijent.fs.IjentFileSystemPosixApi
 import com.intellij.platform.ijent.fs.IjentFileSystemWindowsApi
+import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
 import java.util.UUID
 
@@ -86,6 +87,10 @@ sealed interface IjentApi : EelApi, AutoCloseable {
   /** Sends a side-effect-free request containing [data] and returns IJent's response. */
   @ApiStatus.Internal
   suspend fun testRequest(data: String = ""): String
+
+  /** Opens a bidirectional stream on collection and returns one echo for each request in order. */
+  @ApiStatus.Internal
+  fun testStream(requests: Flow<String>): Flow<String>
 
   @ApiStatus.Internal
   fun addGrpcChannel(input: EelReceiveChannel, output: EelSendChannel)

@@ -49,6 +49,7 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.assertj.core.api.Assertions.assertThat
@@ -589,6 +590,8 @@ private class MockIjentApi(private val adapter: GeneralCommandLine, val rootUser
   override suspend fun waitUntilExit(): Unit = Unit
 
   override suspend fun testRequest(data: String): String = data
+
+  override fun testStream(requests: Flow<String>): Flow<String> = requests
 
   override val exec: IjentExecPosixApi get() = MockIjentExecApi(adapter, rootUser)
 
