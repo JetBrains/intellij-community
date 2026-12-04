@@ -66,8 +66,8 @@ private typealias RenameChain = ModPlanChain<ModPlanFinalStep<ModPlan>>
  *
  * A question that is answered in the request is not asked, so a caller that asked with its own UI, such as the legacy rename dialog, puts
  * its answers in the options, and a headless caller is asked nothing. As in the legacy rename, what is renamed is computed once in a run; a
- * run that starts again computes it again. The request does not change: only what is renamed so far, [ElementsForRename], goes from one
- * step to the next.
+ * run that starts again computes it again. The request does not change: only what is renamed so far with the owners, [RenamedSubjects],
+ * goes from one step to the next. The engine finds the owner of a subject once, when the subject joins the run.
  */
 @Service(Service.Level.APP)
 class ModPlanRenameRefactoring : ModPlanRefactoring {
@@ -111,14 +111,19 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       val targetElement = target.element()
                           ?: return@andThen chainEndingWithRefusedPlan(afterRequested, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
       // The owner may rename an element of another provider instead, such as a base method in another language.
-      val targetOwner = ownerOf(target)
+      val targetOwner = (if (target === subject) owner else ownerOf(target))
                         ?: return@andThen chainEndingWithRefusedPlan(afterRequested, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
       val questions = ModPlanRenameUtil.renameQuestions(targetElement, targetOwner.searchStorage(target))
-      afterRequested.askAll(questions) { afterQuestions -> renameTarget(afterQuestions, subject, substitution) }
+      afterRequested.askAll(questions) { afterQuestions -> renameTarget(afterQuestions, subject, substitution, targetOwner) }
     }
   }
 
-  private fun renameTarget(afterQuestions: ModPlanChainBuilder, subject: SymbolPointer, substitution: Substitution): RenameChain {
+  private fun renameTarget(
+    afterQuestions: ModPlanChainBuilder,
+    subject: SymbolPointer,
+    substitution: Substitution,
+    targetOwner: ModPlanRenameProvider,
+  ): RenameChain {
     val target = substitution.target
     if (target.element() == null) {
       return chainEndingWithRefusedPlan(afterQuestions, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
@@ -135,9 +140,9 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     }
     val elements = ElementsForRename.of(target, substitution.newName).plus(additionalRenames)
     val searches = ModPlanRenameSearches()
-    return prepareSubject(afterQuestions, target, elements)
+    return prepareSubject(afterQuestions, target, RenamedSubjects.of(elements, target, targetOwner))
       .andThen { afterPrepare, prepared -> addRelatedRenames(afterPrepare, prepared, searches) }
-      .andThen { afterRenamers, allElements -> searchAndCreatePlan(afterRenamers, allElements, searches) }
+      .andThen { afterRenamers, allSubjects -> searchAndCreatePlan(afterRenamers, allSubjects, searches) }
   }
 
   private fun unchangedPlan(
@@ -166,11 +171,12 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
   }
 
   /**
-   * Ends with the final step that searches every subject of [elements] and creates the plan from the usages. The searches run in the
-   * final step, after every question. A subject that is gone, read-only or has no owner refuses the run. The first subject is the
+   * Ends with the final step that searches every subject of [renamedSubjects] and creates the plan from the usages. The searches run in
+   * the final step, after every question. A subject that is gone, read-only or has no owner refuses the run. The first subject is the
    * target. A subject of [searches] is not searched again: it gets the usages of its search.
    */
-  private fun searchAndCreatePlan(chainBuilder: ModPlanChainBuilder, elements: ElementsForRename, searches: ModPlanRenameSearches): RenameChain {
+  private fun searchAndCreatePlan(chainBuilder: ModPlanChainBuilder, renamedSubjects: RenamedSubjects, searches: ModPlanRenameSearches): RenameChain {
+    val elements = renamedSubjects.elements
     val subjects = elements.subjects()
     if (subjects.isEmpty()) {
       return chainBuilder.passValue(ModPlanFinalStep { ELEMENT_GONE_PLAN })
@@ -182,7 +188,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       if (element == null || ModPlanRefactoring.isInReadOnlyContainer(element)) {
         return chainEndingWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
       }
-      val owner = ownerOf(subject)
+      val owner = renamedSubjects.ownerOf(subject)
                   ?: return chainEndingWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
       owners.add(subject to owner)
     }

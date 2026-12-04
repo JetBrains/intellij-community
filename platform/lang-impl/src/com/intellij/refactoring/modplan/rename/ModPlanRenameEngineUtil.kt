@@ -72,6 +72,41 @@ internal class ModPlanRenameSearches {
 }
 
 /**
+ * What the run renames so far, with the owner of each subject, see [ModPlanRenameRefactoring.ownerOf]. The engine finds the owner of a
+ * subject once, when the subject joins the run, as the safe delete passes its owners. A subject with no owner has null, and the final
+ * step refuses the run as not supported. It holds pointers and providers, no PSI, so a chain continuation can keep it.
+ */
+internal class RenamedSubjects private constructor(
+  val elements: ElementsForRename,
+  private val owners: Map<SymbolPointer, ModPlanRenameProvider?>,
+) {
+  /** @return the owner of [subject], a subject of [elements]; null if it has none */
+  fun ownerOf(subject: SymbolPointer): ModPlanRenameProvider? = owners[subject]
+
+  /** @return [newElements], which hold the subjects of [elements], with the owners of these subjects and of each new one */
+  @RequiresReadLock
+  fun withElements(newElements: ElementsForRename): RenamedSubjects {
+    val newOwners = IdentityHashMap(owners)
+    for (subject in newElements.subjects()) {
+      if (!newOwners.containsKey(subject)) {
+        newOwners[subject] = ModPlanRenameRefactoring.ownerOf(subject)
+      }
+    }
+    return RenamedSubjects(newElements, newOwners)
+  }
+
+  companion object {
+    /** @return [elements] with [owner] as the owner of [target], and the owner of each other subject */
+    @RequiresReadLock
+    fun of(elements: ElementsForRename, target: SymbolPointer, owner: ModPlanRenameProvider): RenamedSubjects {
+      val owners = IdentityHashMap<SymbolPointer, ModPlanRenameProvider?>()
+      owners[target] = owner
+      return RenamedSubjects(ElementsForRename.EMPTY, owners).withElements(elements)
+    }
+  }
+}
+
+/**
  * The refusal of the target before its analysis: one of a library; the general reasons of the legacy rename, such as an element out of
  * the project; a name that the language does not accept.
  */
@@ -112,7 +147,7 @@ internal fun refusalOfNamesBeforeWrite(renamed: Map<PsiElement, String>): ModPla
 }
 
 /**
- * Asks what the renamers of every subject of [elements] rename, then adds the chosen elements and prepares them, as the legacy rename
+ * Asks what the renamers of every subject of [renamedSubjects] rename, then adds the chosen elements and prepares them, as the legacy rename
  * adds the elements of its renamers after their dialogs. It asks one question for each renamer that has something to rename.
  *
  * A renamer gets the usages of its subject, so the search of each subject that a factory is applicable to runs here, before the
@@ -123,12 +158,12 @@ internal fun refusalOfNamesBeforeWrite(renamed: Map<PsiElement, String>): ModPla
  */
 internal fun addRelatedRenames(
   chainBuilder: ModPlanChainBuilder,
-  elements: ElementsForRename,
+  renamedSubjects: RenamedSubjects,
   searches: ModPlanRenameSearches,
-): ModPlanChain<ElementsForRename> {
+): ModPlanChain<RenamedSubjects> {
   val request = chainBuilder.request
-  val renamers = renamersOf(request, elements, searches)
-  if (renamers.isEmpty()) return chainBuilder.passValue(elements)
+  val renamers = renamersOf(request, renamedSubjects, searches)
+  if (renamers.isEmpty()) return chainBuilder.passValue(renamedSubjects)
   val questionsToAsk = renamers.filter { it.renamer.hasAnythingToRename() }.mapIndexed { index, renamerOfFactory ->
     val renamer = renamerOfFactory.renamer
     val factoryId = renamerOfFactory.factoryId
@@ -138,19 +173,19 @@ internal fun addRelatedRenames(
       keys[element]?.let { key -> renamer.getNewName(element)?.let { suggestedRename(key, element, it) } }
     }
     RelatedRenamesQuestion(factoryId, elementKeys, renamer.dialogDescription, suggestedRenames, renamer.isSelectedByDefault) { currentValues ->
-      renamersOf(ModPlanChain.withOptionValues(request, currentValues), elements, searches)
+      renamersOf(ModPlanChain.withOptionValues(request, currentValues), renamedSubjects, searches)
         .filter { it.renamer.hasAnythingToRename() }.getOrNull(index)?.renamer
     }
   }
   return chainBuilder.askAll(questionsToAsk) { afterQuestions ->
     val answeredRequest = afterQuestions.request
-    val chosenRenames = elementsThatRenamersRenameWithChoice(answeredRequest, renamersOf(answeredRequest, elements, searches))
-    searchAndPrepareChosenRenames(afterQuestions, elements, chosenRenames, searches)
+    val chosenRenames = elementsThatRenamersRenameWithChoice(answeredRequest, renamersOf(answeredRequest, renamedSubjects, searches))
+    searchAndPrepareChosenRenames(afterQuestions, renamedSubjects, chosenRenames, searches)
   }
 }
 
 /**
- * Searches each element of [chosenRenames], then adds the ones that stay to [elements] and prepares them. An element with a
+ * Searches each element of [chosenRenames], then adds the ones that stay to [renamedSubjects] and prepares them. An element with a
  * [CollisionKind.UNRESOLVABLE] usage keeps its name and is not prepared, as in `AutomaticRenamer.findUsages`. The rest is renamed.
  * Nothing shows the element that is left out. A chosen element with no owner stays with no search, as the legacy rename renames it,
  * and the final step refuses the run as not supported. Only a chosen element is prepared: in the legacy rename an element that
@@ -161,17 +196,17 @@ internal fun addRelatedRenames(
  */
 private fun searchAndPrepareChosenRenames(
   chainBuilder: ModPlanChainBuilder,
-  elements: ElementsForRename,
+  renamedSubjects: RenamedSubjects,
   chosenRenames: ElementsForRename,
   searches: ModPlanRenameSearches,
-): ModPlanChain<ElementsForRename> {
+): ModPlanChain<RenamedSubjects> {
   val request = chainBuilder.request
-  val elementsWithChosen = elements.plus(chosenRenames)
+  val withChosen = renamedSubjects.withElements(renamedSubjects.elements.plus(chosenRenames))
   val searchedSubjects = ArrayList<SymbolPointer>()
   var keptRenames = chosenRenames
   for (subject in chosenRenames.subjects()) {
-    val owner = ModPlanRenameRefactoring.ownerOf(subject) ?: continue
-    if (searches.usagesOf(subject, owner, elementsWithChosen, request).any { it.collisionKind() == CollisionKind.UNRESOLVABLE }) {
+    val owner = withChosen.ownerOf(subject) ?: continue
+    if (searches.usagesOf(subject, owner, withChosen.elements, request).any { it.collisionKind() == CollisionKind.UNRESOLVABLE }) {
       keptRenames = keptRenames.without(subject)
     }
     else {
@@ -179,31 +214,27 @@ private fun searchAndPrepareChosenRenames(
     }
   }
   if (searchedSubjects.isNotEmpty()) searches.keepOnly(searchedSubjects)
-  return keptRenames.subjects().fold(chainBuilder.passValue(elements.plus(keptRenames))) { chain, subject ->
+  return keptRenames.subjects().fold(chainBuilder.passValue(withChosen.withElements(renamedSubjects.elements.plus(keptRenames)))) { chain, subject ->
     chain.andThen { afterPrevious, current -> prepareSubject(afterPrevious, subject, current) }
   }
 }
 
 /**
- * @return the owner of [subject], then every other provider, as `allForElement` gives the legacy processors. A provider that does not
- * add to the rename of [subject] passes, see [ModPlanRenameProvider.prepare]
+ * Adds what every provider of [subject] renames with it to [renamedSubjects], as the legacy rename lets every processor of an element
+ * add to the rename, see [ModPlanRenameProvider.prepare]. The owner of [subject] goes first, then every other provider, as
+ * `allForElement` gives the legacy processors. A provider that does not add to the rename of [subject] passes. A subject with no owner
+ * is not prepared. The new name of [subject] is the one in [renamedSubjects]. The engine finds the owner of each element that is added.
  */
-private fun providersOf(subject: SymbolPointer): List<ModPlanRenameProvider> {
-  val owner = ModPlanRenameRefactoring.ownerOf(subject) ?: return emptyList()
-  return listOf(owner) + ModPlanRenameProvider.EP_NAME.extensionList.filter { it !== owner }
-}
-
-/**
- * Adds what every provider of [subject] renames with it to [elements], as the legacy rename lets every processor of an element add to
- * the rename, see [ModPlanRenameProvider.prepare]. The new name of [subject] is the one in [elements].
- */
-internal fun prepareSubject(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, elements: ElementsForRename): ModPlanChain<ElementsForRename> =
-  providersOf(subject).fold(chainBuilder.passValue(elements)) { chain, provider ->
+internal fun prepareSubject(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, renamedSubjects: RenamedSubjects): ModPlanChain<RenamedSubjects> {
+  val owner = renamedSubjects.ownerOf(subject) ?: return chainBuilder.passValue(renamedSubjects)
+  val providers = listOf(owner) + ModPlanRenameProvider.EP_NAME.extensionList.filter { it !== owner }
+  return providers.fold(chainBuilder.passValue(renamedSubjects.elements)) { chain, provider ->
     chain.andThen { afterProvider, prepared ->
       if (prepared.newNameOf(subject) == null) return@andThen afterProvider.passValue(prepared)
       provider.prepare(afterProvider, subject, prepared)
     }
-  }
+  }.andThen { afterProviders, prepared -> afterProviders.passValue(renamedSubjects.withElements(prepared)) }
+}
 
 /**
  * A renamer with the [AutomaticRenamerFactory.getOptionId] of the factory that made it: the lines of
@@ -222,24 +253,25 @@ private fun factoriesOf(request: ModPlanRequest): List<AutomaticRenamerFactory> 
 }
 
 /**
- * @return the renamers of every subject of [elementsForRename] that a factory of [request] is applicable to and that has an owner, see
+ * @return the renamers of every subject of [renamedSubjects] that a factory of [request] is applicable to and that has an owner, see
  * [ModPlanRenameProvider.renamers]. The owner gets one factory at a time, so that each renamer keeps the id of its factory. A renamer gets
  * the usages of its subject from [searches]. As in the legacy rename, one with only synthetic elements to rename is not asked about, but
- * it renames them. A renamer does not suggest an element that [elementsForRename] renames already, such as an accessor that the preparation
+ * it renames them. A renamer does not suggest an element that [renamedSubjects] renames already, such as an accessor that the preparation
  * of a field adds: a question about it would change nothing.
  */
 private fun renamersOf(
   request: ModPlanRequest,
-  elementsForRename: ElementsForRename,
+  renamedSubjects: RenamedSubjects,
   searches: ModPlanRenameSearches,
 ): List<RenamerOfFactory> {
   val factories = factoriesOf(request)
   if (factories.isEmpty()) return emptyList()
+  val elementsForRename = renamedSubjects.elements
   val renamed = elementsForRename.elements() ?: emptyMap()
   val subjectsOfRenamers = elementsForRename.subjects().filter { subject ->
     val element = subject.element()
     element != null && factories.any { it.isApplicable(element) }
-  }.mapNotNull { subject -> ModPlanRenameRefactoring.ownerOf(subject)?.let { owner -> subject to owner } }
+  }.mapNotNull { subject -> renamedSubjects.ownerOf(subject)?.let { owner -> subject to owner } }
   // Every subject is searched before the first renamer is made.
   val usagesOfSubjects = subjectsOfRenamers.map { [subject, owner] -> searches.usagesOf(subject, owner, elementsForRename, request) }
   return subjectsOfRenamers.flatMapIndexed { index, [subject, owner] ->

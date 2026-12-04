@@ -563,6 +563,24 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(other.virtualFile, refused.location?.virtualFile)
   }
 
+  /** The engine finds the owner of an element once, when the element joins the run, and the final step reads it. */
+  fun testElementWithNoOwnerThatThePreparationAddsIsNotSupportedBeforeTheSearch() {
+    val file = myFixture.configureByText("a.txt", "a")
+    val other = myFixture.addFileToProject("b.txt", "b")
+    var ownerQuestionsOfOther = 0
+    install(applicable = { element ->
+      if (element == other) ownerQuestionsOfOther++
+      element == file
+    }, alsoRenamed = { if (it == file) listOf(other) else emptyList() })
+
+    val refused = plan(file) as ModPlan.RefusedPlan
+
+    assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, refused.reason)
+    assertEquals(other.virtualFile, refused.location?.virtualFile)
+    assertEquals(listOf("substitute a.txt readByProvider=false", "prepare a.txt to renamed.txt"), log)
+    assertEquals(1, ownerQuestionsOfOther)
+  }
+
   fun testEditsAreInTheOrderOfTheSubjects() {
     val file = myFixture.configureByText("a.txt", "a")
     val other = myFixture.addFileToProject("b.txt", "b")
