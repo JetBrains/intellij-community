@@ -44,6 +44,8 @@ val communityPluginValidationOptions: PluginValidationOptions = PluginValidation
     "com.intellij.jetbrains.client",
     "com.intellij.modules.appcode.ide",
     "com.intellij.modules.rustrover",
+    // The Python plugin of the Ultimate part; the community Python plugins are incompatible with it.
+    "Pythonid",
   ),
   componentImplementationClassesToIgnore = setOf(
     "com.intellij.designer.DesignerToolWindowManager",

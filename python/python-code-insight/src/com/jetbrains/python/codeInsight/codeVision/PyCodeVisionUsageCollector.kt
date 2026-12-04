@@ -10,7 +10,7 @@ import com.jetbrains.python.psi.PyClass
 import com.jetbrains.python.psi.PyFunction
 
 internal object PyCodeVisionUsageCollector : CounterUsagesCollector() {
-  private val GROUP = EventLogGroup("python.code.vision", 1)
+  private val GROUP = EventLogGroup("python.code.vision", 2)
 
   private const val CLASS_LOCATION = "class"
   private const val FUNCTION_LOCATION = "function"

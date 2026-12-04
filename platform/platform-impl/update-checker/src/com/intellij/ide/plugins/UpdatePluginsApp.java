@@ -85,7 +85,6 @@ final class UpdatePluginsApp implements ApplicationStarter {
       return;
     }
 
-    hotfixInstallDependency(pluginsToUpdate, "Pythonid", "PythonCore");
     hotfixInstallDependency(pluginsToUpdate, "intellij.jupyter", "intellij.jupyter.basic");
     hotfixInstallDependency(pluginsToUpdate, "R4Intellij", "intellij.jupyter.basic");
     hotfixInstallDependency(pluginsToUpdate, "com.intellij.bigdatatools.core", "intellij.bigdatatools.coreUi");

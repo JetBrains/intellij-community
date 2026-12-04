@@ -22,7 +22,7 @@ object PyNamespacePackagesStatisticsCollector : CounterUsagesCollector() {
     namespacePackagesEditedViaProjectStructure.log()
   }
 
-  private val GROUP = EventLogGroup("python.namespace.packages.events", 1)
+  private val GROUP = EventLogGroup("python.namespace.packages.events", 2)
 
   private val namespacePackageCreatedEvent = GROUP.registerEvent("namespace.package.created")
   private val toggleMarkingAsNamespacePackageEvent = GROUP.registerEvent("namespace.package.mark.or.unmark", EventFields.Boolean("is_mark"))

@@ -30,6 +30,9 @@ The Python plug-in provides smart editing for Python scripts. The feature set of
     <!-- endregion -->
   </dependencies>
 
+  <!-- Pythonid holds all content modules of this plugin: when both are present, only Pythonid loads -->
+  <incompatible-with>Pythonid</incompatible-with>
+
   <content namespace="jetbrains">
     <module name="intellij.python.technology" loading="optional"/>
     <!--<module name="intellij.grid.charts.impl"/>-->

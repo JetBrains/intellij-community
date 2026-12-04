@@ -12,7 +12,7 @@ import org.jetbrains.annotations.ApiStatus
 @ApiStatus.Internal
 internal object PyDataViewerCollector : CounterUsagesCollector() {
 
-  private val GROUP = EventLogGroup("python.dataview", 5)
+  private val GROUP = EventLogGroup("python.dataview", 6)
 
   /* Fields */
   private val DATA_TYPE_FIELD = EventFields.Enum<DataType>("type")

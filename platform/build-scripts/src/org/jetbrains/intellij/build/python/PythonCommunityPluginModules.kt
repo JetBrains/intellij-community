@@ -70,29 +70,37 @@ object PythonCommunityPluginModules {
     return PluginLayout.pluginAutoWithCustomDirName(mainModuleName, name) { spec ->
       spec.withModules(modules)
       if (mainModuleName == MAIN_MODULE_NAME) {
-        spec.withResourceTree(
-          moduleName = "intellij.python.helpers",
-          resourcePath = "",
-          relativeOutputPath = HELPERS_PLUGIN_DIR,
-          // The attach binaries come from their own archive, see withBundledPydevdNativeDeps.
-          excludedFiles = listOf("setup.py", "conftest.py") + PYTHON_ATTACH_BINARY_NAMES,
-          excludedDirectories = listOf("tests", ".idea", "pydev/pydev_test*"),
-        )
-        for (path in EXECUTABLE_HELPERS) {
-          spec.withExecutable("$HELPERS_PLUGIN_DIR/$path")
-        }
-        spec.withResourceTree(
-          moduleName = "intellij.python.bundledPyiStubs",
-          resourcePath = "",
-          relativeOutputPath = "bundledPyiStubs",
-        )
-        spec.withDistSourceTree(pydevSourceTree)
+        withPythonCoreTrees(spec)
       }
 
       // required for "Python Console" in PythonCore plugin
-      @Suppress("SpellCheckingInspection")
       body(spec)
     }
+  }
+
+  /**
+   * Adds the trees that the modules of `PythonCore` read from the plugin directory: the helpers, the bundled stubs and
+   * [pydevSourceTree]. A distribution directory takes one set of exclusions, so each plugin that holds these modules
+   * calls this function.
+   */
+  fun withPythonCoreTrees(spec: PluginLayout.PluginLayoutSpec) {
+    spec.withResourceTree(
+      moduleName = "intellij.python.helpers",
+      resourcePath = "",
+      relativeOutputPath = HELPERS_PLUGIN_DIR,
+      // The attach binaries come from their own archive, see withBundledPydevdNativeDeps.
+      excludedFiles = listOf("setup.py", "conftest.py") + PYTHON_ATTACH_BINARY_NAMES,
+      excludedDirectories = listOf("tests", ".idea", "pydev/pydev_test*"),
+    )
+    for (path in EXECUTABLE_HELPERS) {
+      spec.withExecutable("$HELPERS_PLUGIN_DIR/$path")
+    }
+    spec.withResourceTree(
+      moduleName = "intellij.python.bundledPyiStubs",
+      resourcePath = "",
+      relativeOutputPath = "bundledPyiStubs",
+    )
+    spec.withDistSourceTree(pydevSourceTree)
   }
 
   fun getPluginBuildNumber(): String = System.getProperty("build.number", "SNAPSHOT")

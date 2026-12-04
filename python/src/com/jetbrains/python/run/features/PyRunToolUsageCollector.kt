@@ -17,7 +17,7 @@ import com.jetbrains.fus.reporting.api.ValidationResultType
  */
 internal object PyRunToolUsageCollector : CounterUsagesCollector() {
   // 2: `script_mode` added to `run.used`.
-  private val GROUP = EventLogGroup("python.run.tool", 2)
+  private val GROUP = EventLogGroup("python.run.tool", 3)
 
   private val TOOL_ID = EventFields.StringValidatedByCustomRule("run_tool_id", PyRunToolIdValidator::class.java)
   private val SCRIPT_MODE = EventFields.Boolean("script_mode")

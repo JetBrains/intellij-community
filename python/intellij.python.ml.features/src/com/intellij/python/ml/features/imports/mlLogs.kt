@@ -11,7 +11,7 @@ import kotlin.random.Random
 
 
 internal object PyCharmImportsRankingLogs : CounterUsagesCollector() {
-  private val GROUP = EventLogGroup("pycharm.quickfix.imports", 8, "ML")
+  private val GROUP = EventLogGroup("pycharm.quickfix.imports", 9, "ML")
   val mlLogger = MLTreeLogger.withOneEvent(
     eventName = "pycharm_import_statements_ranking",
     logsEventRegister = IntelliJFusEventRegister(GROUP),

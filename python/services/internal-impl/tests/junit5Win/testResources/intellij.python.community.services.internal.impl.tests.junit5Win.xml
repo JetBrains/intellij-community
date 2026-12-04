@@ -5,6 +5,11 @@
     <module name="intellij.libraries.junit6"/>
     <module name="intellij.libraries.kotlinx.coroutines.core"/>
     <module name="intellij.platform.testFramework.junit5"/>
+    <module name="intellij.python.community"/>
+    <module name="intellij.python.community.junit5Tests.testFramework"/>
+    <module name="intellij.python.community.services.internal.impl"/>
+    <module name="intellij.python.community.services.shared"/>
+    <module name="intellij.python.parser"/>
   </dependencies>
   <!-- endregion -->
 </idea-plugin>

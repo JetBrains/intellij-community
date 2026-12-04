@@ -1,10 +1,10 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.sdk.add.collector
 
-import com.intellij.python.sdk.backend.languageLevel
 import com.intellij.internal.statistic.eventLog.EventLogGroup
 import com.intellij.internal.statistic.service.fus.collectors.CounterUsagesCollector
 import com.intellij.python.sdk.backend.PythonInterpreter
+import com.intellij.python.sdk.backend.languageLevel
 import com.jetbrains.python.statistics.EXECUTION_TYPE
 import com.jetbrains.python.statistics.INTERPRETER_TYPE
 import com.jetbrains.python.statistics.InterpreterTarget
@@ -19,7 +19,7 @@ internal object PythonNewInterpreterAddedCollector : CounterUsagesCollector() {
 
   override fun getGroup(): EventLogGroup = GROUP
 
-  private val GROUP = EventLogGroup("python.new.interpreter.added", 6)
+  private val GROUP = EventLogGroup("python.new.interpreter.added", 7)
   private val INTERPRETER_ADDED_EVENT = GROUP.registerVarargEvent("interpreted.added",
                                                                   INTERPRETER_TYPE,
                                                                   EXECUTION_TYPE,

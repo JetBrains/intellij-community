@@ -8,7 +8,7 @@ import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.getPythonInfo
 
 object PyreflyUsageCollector : CounterUsagesCollector() {
-  private val GROUP = EventLogGroup("python.pyrefly.type.inference", 11)
+  private val GROUP = EventLogGroup("python.pyrefly.type.inference", 12)
   private val SUCCESS = EventFields.Boolean("success")
   private val PYTHON_VERSION = EventFields.Version
   private val MEMORY_RSS_MB = EventFields.Long("rss_mb", "Resident set size of the Pyrefly server process in megabytes")

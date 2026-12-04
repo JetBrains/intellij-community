@@ -166,7 +166,7 @@ class PyDebuggerConfigurable(private val myProject: Project) : SearchableConfigu
    * `runBlockingCancellable`, which is forbidden on the EDT, and this panel is built on the EDT.
    */
   private fun isDebugpyAvailable(): Boolean {
-    if (!isPythonDapPluginInstalledAndEnabled()) return false
+    if (!isPythonDapModuleEnabled()) return false
     val interpreter = getEffectiveInterpreter(myProject) ?: return true
     return isDebugpyAvailable(interpreter)
   }

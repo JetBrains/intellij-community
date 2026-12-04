@@ -1,11 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.statistics
 
-import com.intellij.python.pyproject.model.evolution.pythonInterpreters
 import com.intellij.internal.statistic.beans.MetricEvent
 import com.intellij.internal.statistic.eventLog.EventLogGroup
 import com.intellij.internal.statistic.service.fus.collectors.ProjectUsagesCollector
 import com.intellij.openapi.project.Project
+import com.intellij.python.pyproject.model.evolution.pythonInterpreters
 
 /**
  * Reports sdk usages: version, dialect and remote/local
@@ -22,6 +22,6 @@ internal class PyInterpreterUsagesCollector : ProjectUsagesCollector() {
 
   override fun getGroup(): EventLogGroup = GROUP
 
-  private val GROUP = EventLogGroup("python.sdks", 6)
+  private val GROUP = EventLogGroup("python.sdks", 7)
   private val PYTHON_SDK_USED = registerPythonSpecificEvent(GROUP, "python_sdk_used")
 }

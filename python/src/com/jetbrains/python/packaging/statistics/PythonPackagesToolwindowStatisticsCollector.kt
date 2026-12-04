@@ -17,7 +17,7 @@ object PythonPackagesToolwindowStatisticsCollector : CounterUsagesCollector() {
   // (ToolWindowEventLogGroup): `shown`/`activated`/`hidden` events with `id="Python Packages"` and
   // an `Anchor` `Location` field. This collector only tracks PPTW-specific interactions the
   // platform does not see.
-  private val GROUP = EventLogGroup("python.packages.toolwindow", 2)
+  private val GROUP = EventLogGroup("python.packages.toolwindow", 3)
 
   internal val installPackageEvent: EventId = GROUP.registerEvent("installed")
   internal val uninstallPackageEvent: EventId = GROUP.registerEvent("uninstalled")

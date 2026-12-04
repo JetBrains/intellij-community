@@ -14,7 +14,7 @@ import com.jetbrains.python.inspections.PyCompatibilityInspection
 private const val INSPECTION_SHORT_NAME = "PyCompatibilityInspection"
 
 internal class PyCompatibilityInspectionCollector : ProjectUsagesCollector() {
-  private val GROUP = EventLogGroup("python.inspection.compatibility", 1)
+  private val GROUP = EventLogGroup("python.inspection.compatibility", 2)
   private val PYTHON_VERSION = GROUP.registerEvent("python.versions", EventFields.StringListValidatedByRegexp("versions", "version"))
 
   override fun getGroup(): EventLogGroup = GROUP

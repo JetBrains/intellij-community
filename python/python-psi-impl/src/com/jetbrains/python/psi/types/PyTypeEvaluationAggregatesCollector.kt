@@ -46,7 +46,7 @@ class PyTypeEvaluationAggregatesCollector : ApplicationUsagesCollector() {
   }
 
   companion object {
-    private val GROUP = EventLogGroup("python.type.evaluation.aggregates", 2)
+    private val GROUP = EventLogGroup("python.type.evaluation.aggregates", 3)
 
     private const val PYCHARM_TYPE_ENGINE = "pycharm"
     private val TYPE_ENGINE_FIELD = EventFields.String("type_engine", listOf(PYCHARM_TYPE_ENGINE))

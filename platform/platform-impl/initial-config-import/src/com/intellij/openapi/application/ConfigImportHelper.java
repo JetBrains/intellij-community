@@ -23,6 +23,7 @@ import com.intellij.ide.plugins.PluginMainDescriptor;
 import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.ide.plugins.PluginVersionIsSuperseded;
 import com.intellij.ide.plugins.PluginsDiscoveryResult;
+import com.intellij.ide.plugins.PluginsSourceContext;
 import com.intellij.ide.plugins.marketplace.IdeCompatibleUpdate;
 import com.intellij.ide.plugins.marketplace.MarketplaceRequests;
 import com.intellij.ide.startup.StartupActionScriptManager;
@@ -1017,7 +1018,8 @@ public final class ConfigImportHelper {
     var pluginsToDisable = new ArrayList<PluginId>();
 
     var brokenPluginVersions = fetchBrokenPluginsFromMarketplace(options, newConfigDir);
-    if (!collectPluginsToMigrate(oldPluginsDir, options, brokenPluginVersions, pluginsToMigrate, pluginsToDownload)) {
+    var currentProduct = new CurrentProductPlugins(new HashSet<>(), new HashSet<>());
+    if (!collectPluginsToMigrate(oldPluginsDir, options, brokenPluginVersions, pluginsToMigrate, pluginsToDownload, currentProduct)) {
       log.info("Error loading list of plugins from the old dir, migrating the entire plugin directory");
       NioFiles.copyRecursively(oldPluginsDir, newPluginsDir);
       return;
@@ -1042,7 +1044,9 @@ public final class ConfigImportHelper {
     }
 
     if (!isUnitTestMode) {
-      migrateGlobalPlugins(newConfigDir, oldConfigDir, pluginsToMigrate, pluginsToDownload, pluginsToDisable, options.log);
+      migrateGlobalPlugins(
+        newConfigDir, oldConfigDir, pluginsToMigrate, pluginsToDownload, pluginsToDisable, currentProduct, options.log
+      );
     }
 
     var filter = pendingUpdates.isEmpty() ? Predicates.<IdeaPluginDescriptor>alwaysFalse() : (Predicate<IdeaPluginDescriptor>)descriptor -> {
@@ -1079,6 +1083,23 @@ public final class ConfigImportHelper {
     @NotNull List<IdeaPluginDescriptor> pluginsToMigrate,
     @NotNull List<IdeaPluginDescriptor> pluginsToDownload
   ) {
+    return collectPluginsToMigrate(oldPluginsDir, options, brokenPluginVersions, pluginsToMigrate, pluginsToDownload, null);
+  }
+
+  /// The plugin aliases of the core plugin and the IDs of the bundled plugins of the current product.
+  private record CurrentProductPlugins(Set<String> aliases, Set<String> bundledPluginIds) { }
+
+  /// Same as the other overload; also adds the plugins of the current product to `currentProduct`.
+  /// The core plugin and the bundled plugins come from the current IDE, not from the old one: the core plugin is loaded with the
+  /// class loader of this process, and the bundled plugins come from the bundled plugin directory of this IDE in production.
+  private static boolean collectPluginsToMigrate(
+    Path oldPluginsDir,
+    ConfigImportOptions options,
+    @Nullable Map<PluginId, Set<String>> brokenPluginVersions,
+    List<IdeaPluginDescriptor> pluginsToMigrate,
+    List<IdeaPluginDescriptor> pluginsToDownload,
+    @Nullable CurrentProductPlugins currentProduct
+  ) {
     @Nullable PluginsDiscoveryResult oldIdePlugins = null;
     try {
       /* FIXME
@@ -1100,6 +1121,21 @@ public final class ConfigImportHelper {
     }
 
     if (oldIdePlugins != null) {
+      if (currentProduct != null) {
+        for (var pluginList : oldIdePlugins.getPluginLists()) {
+          var isProduct = pluginList.getSource() == PluginsSourceContext.Product.INSTANCE;
+          for (var plugin : pluginList.getPlugins()) {
+            if (isProduct) {
+              for (var alias : plugin.getPluginAliases()) {
+                currentProduct.aliases().add(alias.getIdString());
+              }
+            }
+            else if (plugin.isBundled()) {
+              currentProduct.bundledPluginIds().add(plugin.getPluginId().getIdString());
+            }
+          }
+        }
+      }
       var initContext = PluginInitContextFactory.Companion.getInstance().createMockContextWithOverrides(
         options.compatibleBuildNumber, Collections.emptySet(), Collections.emptySet(), brokenPluginVersions
       );
@@ -1170,17 +1206,19 @@ public final class ConfigImportHelper {
     new com.intellij.openapi.application.migrations.RustMigration262().migratePlugins(options);
     new com.intellij.openapi.application.migrations.AIAssistantMigration263().migratePlugins(options);
     new com.intellij.openapi.application.migrations.NativeBuildToolsMigration271().migratePlugins(options);
+    new com.intellij.openapi.application.migrations.PythonMigration271().migratePlugins(options);
   }
 
   private static void migrateGlobalPlugins(
     Path newConfigDir, Path oldConfigDir,
     List<IdeaPluginDescriptor> toMigrate, List<IdeaPluginDescriptor> toDownload, List<PluginId> toDisable,
-    Logger log
+    CurrentProductPlugins currentProduct, Logger log
   ) {
     var currentProductVersion = PluginManagerCore.getBuildNumber().asStringWithoutProductCode();
     var previousVersion = parseVersionFromConfig(oldConfigDir);
     var options = new PluginMigrationOptions(
-      previousVersion, currentProductVersion, newConfigDir, oldConfigDir, toMigrate, toDownload, toDisable, log, false
+      previousVersion, currentProductVersion, newConfigDir, oldConfigDir, toMigrate, toDownload, toDisable, log, false,
+      currentProduct.aliases(), currentProduct.bundledPluginIds()
     );
     performMigrations(options);
     var downloadIds = toDownload.stream()
@@ -1226,7 +1264,9 @@ public final class ConfigImportHelper {
     var toDownload = new ArrayList<IdeaPluginDescriptor>();
     var toDisable = new ArrayList<PluginId>();
     var options = new PluginMigrationOptions(
-      parseVersionFromConfig(oldConfigDir), currentProductVersion, newConfigDir, oldConfigDir, toMigrate, toDownload, toDisable, log, dryRun
+      parseVersionFromConfig(oldConfigDir), currentProductVersion, newConfigDir, oldConfigDir, toMigrate, toDownload, toDisable, log,
+      dryRun,
+      getLoadedProductAliases(), getLoadedBundledPluginIds()
     );
     performMigrations(options);
     if (!toDownload.isEmpty()) {
@@ -1243,6 +1283,23 @@ public final class ConfigImportHelper {
       }
     }
     return new PluginMigrationResult(toMigrate, toDisable);
+  }
+
+  /// The plugin aliases of the core plugin of this process, or an empty set when the plugins are not loaded yet.
+  private static Set<String> getLoadedProductAliases() {
+    var corePlugin = PluginManagerCore.findPlugin(PluginManagerCore.CORE_ID);
+    if (corePlugin == null) return Set.of();
+    return corePlugin.getPluginAliases().stream().map(PluginId::getIdString).collect(Collectors.toSet());
+  }
+
+  /// The IDs of the bundled plugins of this process, or an empty set when the plugins are not loaded yet.
+  private static Set<String> getLoadedBundledPluginIds() {
+    var pluginSet = PluginManagerCore.getPluginSetOrNull();
+    if (pluginSet == null) return Set.of();
+    return pluginSet.allPlugins.stream()
+      .filter(IdeaPluginDescriptor::isBundled)
+      .map(plugin -> plugin.getPluginId().getIdString())
+      .collect(Collectors.toSet());
   }
 
   private static void partitionNonBundled(

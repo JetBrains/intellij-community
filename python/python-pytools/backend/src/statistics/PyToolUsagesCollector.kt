@@ -50,7 +50,7 @@ class PyToolUsagesCollector : CounterUsagesCollector() {
 
 }
 
-private val GROUP = EventLogGroup("python.lsp", 8)
+private val GROUP = EventLogGroup("python.lsp", 9)
 
 /**
  * UI place from which a Python-tool action (install / upgrade / configuration change) was

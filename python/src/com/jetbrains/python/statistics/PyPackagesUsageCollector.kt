@@ -12,7 +12,7 @@ internal class PyPackagesUsageCollector : CounterUsagesCollector() {
 
   @Suppress("CompanionObjectInExtension")
   companion object {
-    private val GROUP = EventLogGroup("py.packages.features", 5)
+    private val GROUP = EventLogGroup("py.packages.features", 6)
 
     val installAllEvent: EventId1<Int> = GROUP.registerEvent("install.all.missed.quickfix", EventFields.Count)
 

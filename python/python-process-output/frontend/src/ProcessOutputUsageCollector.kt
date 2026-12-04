@@ -22,7 +22,7 @@ internal fun interface ProcessOutputUsageCollector {
 }
 
 internal object ProcessOutputUsageCollectorImpl : CounterUsagesCollector(), ProcessOutputUsageCollector {
-  private val GROUP: EventLogGroup = EventLogGroup("pycharm.processOutputToolWindow", 5)
+  private val GROUP: EventLogGroup = EventLogGroup("pycharm.processOutputToolWindow", 6)
 
   private val TOGGLED_FIELD = EventFields.Boolean("enabled")
   private val TOGGLED_TREE_FILTER =

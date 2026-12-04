@@ -11,14 +11,14 @@ import com.intellij.openapi.vfs.findPsiFile
 import com.intellij.psi.PsiFile
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.ProjectScope
-import com.intellij.python.pytools.common.FusId
 import com.intellij.python.pyproject.PY_PROJECT_TOML
 import com.intellij.python.pyproject.PY_PROJECT_TOML_BUILD_SYSTEM
 import com.intellij.python.pyproject.PY_PROJECT_TOML_DEPENDENCY_GROUPS
 import com.intellij.python.pyproject.PY_PROJECT_TOML_TOOL_PREFIX
 import com.intellij.python.pyproject.model.evolution.EvoPyProjectModel
-import com.jetbrains.python.packaging.PyPackageName
+import com.intellij.python.pytools.common.FusId
 import com.intellij.python.requirements.parser.PyRequirementParser
+import com.jetbrains.python.packaging.PyPackageName
 import org.jetbrains.annotations.ApiStatus
 import org.toml.lang.psi.TomlArray
 import org.toml.lang.psi.TomlKeyValue
@@ -61,7 +61,7 @@ internal val TRACKED_DEPENDENCY_GROUPS = listOf(
 )
 internal const val DEPENDENCY_GROUP_OTHER = "other"
 
-private val GROUP = EventLogGroup("python.toml.stats", 9)
+private val GROUP = EventLogGroup("python.toml.stats", 10)
 private val PACKAGE_NAME_FIELD = EventFields.StringValidatedByDictionary("name", "python_packages.ndjson")
 private val CHECKBOX_VALUE = EventFields.Boolean("checked")
 

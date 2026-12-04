@@ -15,6 +15,10 @@
     <plugin id="PythonCore"/>
   </dependencies>
   <!-- endregion -->
+
+  <!-- Pythonid holds all content modules of this plugin: when both are present, only Pythonid loads -->
+  <incompatible-with>Pythonid</incompatible-with>
+
   <content namespace="jetbrains">
     <module name="intellij.python.pixi.common" loading="required"/>
     <module name="intellij.python.pixi.backend" required-if-available="intellij.platform.backend"/>

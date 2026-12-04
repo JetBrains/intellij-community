@@ -6,9 +6,9 @@ import com.intellij.internal.statistic.eventLog.events.EventFields
 import com.intellij.internal.statistic.eventLog.events.EventPair
 import com.intellij.internal.statistic.service.fus.collectors.CounterUsagesCollector
 import com.intellij.openapi.project.Project
+import com.intellij.python.sdk.common.EvoRowAction
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
-import com.intellij.python.sdk.common.EvoRowAction
 
 /**
  * Usage statistics for the Evo Python interpreter widget — the status-bar widget and its popup.
@@ -25,7 +25,7 @@ import com.intellij.python.sdk.common.EvoRowAction
  */
 @ApiStatus.Internal
 object PyEvoWidgetCollector : CounterUsagesCollector() {
-  private val GROUP = EventLogGroup("python.sdk.widget", 3)
+  private val GROUP = EventLogGroup("python.sdk.widget", 4)
 
   override fun getGroup(): EventLogGroup = GROUP
 
