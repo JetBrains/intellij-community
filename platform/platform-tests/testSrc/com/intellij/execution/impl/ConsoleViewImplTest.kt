@@ -61,6 +61,7 @@ import com.intellij.util.Consumer
 import com.intellij.util.LineSeparator
 import com.intellij.util.TimeoutUtil
 import com.intellij.util.concurrency.ThreadingAssertions
+import com.intellij.util.ui.EDT
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
@@ -79,6 +80,7 @@ import java.awt.font.TextHitInfo
 import java.io.ByteArrayOutputStream
 import java.text.AttributedString
 import java.util.Arrays
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -1251,8 +1253,90 @@ class ConsoleViewImplTest {
         .toSet())
   }
 
+  @Test
+  fun testFoldingIsPreparedOffEdtBeforeScheduledFlush(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
+    val folding = PreparingConsoleFolding(CountDownLatch(0))
+    recreateConsoleWithFolding(folding)
+
+    console.print("0 BAR a\n1 FOO a\n2 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
+    console.waitAllRequests()
+
+    assertEquals(listOf(false), folding.preparationsOnEdt)
+    assertFalse(folding.isAskedBeforePreparation)
+    assertEquals(1 to 1, assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual().lines)
+  }
+
+  @Test
+  fun testTextPrintedDuringFoldingPreparationIsFlushedAfterIt(): Unit = timeoutRunBlocking(TEST_TIMEOUT, context = Dispatchers.EDT) {
+    val preparationGate = CountDownLatch(1)
+    val folding = PreparingConsoleFolding(preparationGate)
+    try {
+      recreateConsoleWithFolding(folding)
+
+      console.print("old\n", ConsoleViewContentType.NORMAL_OUTPUT)
+      console.clear()
+      console.print("0 BAR a\n1 FOO a\n2 BAR a\n", ConsoleViewContentType.NORMAL_OUTPUT)
+      TimeoutUtil.sleep(LONGER_THAN_FLUSH_DELAY_MS)
+      UIUtil.dispatchAllInvocationEvents()
+
+      assertText("")
+    }
+    finally {
+      preparationGate.countDown()
+    }
+    console.waitAllRequests()
+
+    assertFalse(folding.isAskedBeforePreparation)
+    assertText("0 BAR a\n1 FOO a\n2 BAR a\n")
+    assertEquals(1 to 1, assertThat(consoleEditor.foldingModel.allFoldRegions).singleElement().actual().lines)
+  }
+
+  /**
+   * Replaces [console] with a new console that sees [folding] from its creation on.
+   * It waits for the folding preparation of the old console first, so that only the new console prepares [folding].
+   */
+  private fun recreateConsoleWithFolding(folding: ConsoleFolding) {
+    console.waitAllRequests()
+    ApplicationManager.getApplication().registerExtension(ConsoleFolding.EP_NAME, folding, testRootDisposable)
+    Disposer.dispose(console)
+    console = createConsole()
+  }
+
   private fun registerFoldingExtension(consoleFolding: FakeConsoleFolding) {
     ApplicationManager.getApplication().registerExtension(ConsoleFolding.EP_NAME, consoleFolding, console)
+  }
+
+  /** Folds the lines with `FOO`, and blocks each call of [prepareInBackground] until [preparationGate] opens. */
+  private class PreparingConsoleFolding(private val preparationGate: CountDownLatch) : FakeConsoleFolding("FOO", false) {
+    /** Holds one element for each call of [prepareInBackground]: `true` when the call ran on the EDT. */
+    val preparationsOnEdt: MutableList<Boolean> = CopyOnWriteArrayList()
+
+    @Volatile
+    private var isPrepared = false
+
+    @Volatile
+    var isAskedBeforePreparation: Boolean = false
+      private set
+
+    override fun prepareInBackground() {
+      preparationsOnEdt.add(EDT.isCurrentThreadEdt())
+      preparationGate.await(30, TimeUnit.SECONDS)
+      isPrepared = true
+    }
+
+    override fun isEnabledForConsole(consoleView: ConsoleView): Boolean {
+      checkPrepared()
+      return super.isEnabledForConsole(consoleView)
+    }
+
+    override fun shouldFoldLine(project: Project, line: String): Boolean {
+      checkPrepared()
+      return super.shouldFoldLine(project, line)
+    }
+
+    private fun checkPrepared() {
+      if (!isPrepared) isAskedBeforePreparation = true
+    }
   }
 
   private abstract class FakeConsoleFolding(private val marker: String, private val attachedToThePreviousLine: Boolean, private val nestingPriority: Int = 0) : ConsoleFolding() {
@@ -1445,6 +1529,9 @@ class ConsoleViewImplTest {
     private val projectFixture = projectFixture(openAfterCreation = true)
 
     private val TEST_TIMEOUT = 2.minutes
+
+    /** Exceeds the default of `ConsoleViewImpl.DEFAULT_FLUSH_DELAY`, which the `console.flush.delay.ms` property sets. */
+    private const val LONGER_THAN_FLUSH_DELAY_MS = 500L
 
     @JvmStatic
     fun createConsole(usePredefinedMessageFilter: Boolean, project: Project): ConsoleViewImpl {
