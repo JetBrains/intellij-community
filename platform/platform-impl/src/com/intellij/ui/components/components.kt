@@ -23,7 +23,6 @@ import com.intellij.openapi.util.NlsContexts.Checkbox
 import com.intellij.openapi.util.NlsContexts.DialogMessage
 import com.intellij.openapi.util.NlsContexts.DialogTitle
 import com.intellij.openapi.util.NlsContexts.Label
-import com.intellij.openapi.util.NlsContexts.RadioButton
 import com.intellij.openapi.util.NlsContexts.Tooltip
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.DocumentAdapter
@@ -44,7 +43,6 @@ import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
 import javax.swing.JPasswordField
-import javax.swing.JRadioButton
 import javax.swing.JTextField
 import javax.swing.event.DocumentEvent
 import javax.swing.text.BadLocationException
@@ -95,10 +93,6 @@ private fun createLabelInt(
   }
   return label
 }
-
-@ApiStatus.Internal
-@Deprecated("Use Kotlin UI DSL")
-fun RadioButton(@RadioButton text: String): JRadioButton = JRadioButton(BundleBase.replaceMnemonicAmpersand(text))
 
 @ApiStatus.Internal
 @Deprecated("Use Kotlin UI DSL")
