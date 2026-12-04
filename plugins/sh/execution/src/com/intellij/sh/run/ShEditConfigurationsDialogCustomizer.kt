@@ -2,7 +2,6 @@
 package com.intellij.sh.run
 
 import com.intellij.execution.impl.EditConfigurationsDialogCustomizer
-import com.intellij.openapi.extensions.ExtensionNotApplicableException
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.sh.ShBundle
 import javax.swing.Action
@@ -16,11 +15,8 @@ import javax.swing.Action
  * The extension is available only when [ShLightRunConfigurationEditor.isEnabled] returns `true`.
  */
 internal class ShEditConfigurationsDialogCustomizer : EditConfigurationsDialogCustomizer {
-  init {
-    if (!ShLightRunConfigurationEditor.isEnabled()) {
-      throw ExtensionNotApplicableException.create()
-    }
-  }
+
+  override fun isAvailable(): Boolean = ShLightRunConfigurationEditor.isEnabled()
 
   override fun getTitle(): String = ShBundle.message("sh.run.light.dialog.title")
 

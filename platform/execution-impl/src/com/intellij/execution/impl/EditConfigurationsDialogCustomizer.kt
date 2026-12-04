@@ -15,11 +15,20 @@ interface EditConfigurationsDialogCustomizer {
       ExtensionPointName("com.intellij.execution.editConfigurationsDialogCustomizer")
 
     /**
-     * Returns the first extension, or `null` when no extension is available.
+     * Returns the first available extension, or `null` when no extension is available.
+     *
+     * The method checks [isAvailable] at each call, because the platform keeps the extension instances.
      */
     @JvmStatic
-    fun getInstance(): EditConfigurationsDialogCustomizer? = EP_NAME.extensionList.firstOrNull()
+    fun getInstance(): EditConfigurationsDialogCustomizer? = EP_NAME.extensionList.firstOrNull { it.isAvailable() }
   }
+
+  /**
+   * Tells if the extension customizes the dialog now.
+   *
+   * The result can change while the IDE runs, for example when the product mode changes.
+   */
+  fun isAvailable(): Boolean = true
 
   /**
    * Returns the title of the dialog.
