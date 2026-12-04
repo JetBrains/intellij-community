@@ -7,9 +7,13 @@ import com.intellij.openapi.project.BaseProjectDirectories
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.io.OSAgnosticPathUtil
 import com.intellij.openapi.vfs.newvfs.ManagingFS
+import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiElementResolveResult
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiReference
+import com.intellij.psi.ResolveResult
 import com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReference
 import com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReferenceSet
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownLinkDestination
@@ -76,6 +80,19 @@ private class MarkdownFileReference(referenceSet: FileReferenceSet, range: TextR
 
   override fun handleElementRename(newElementName: String): PsiElement =
     super.handleElementRename(ReferenceUtil.escapeParentheses(newElementName))
+
+  /** A name that holds a literal percent sign resolves when the decoded name finds no file. */
+  override fun innerResolve(caseSensitive: Boolean, containingFile: PsiFile): Array<ResolveResult> {
+    val results = super.innerResolve(caseSensitive, containingFile)
+    if (results.isNotEmpty() || '%' !in text) return results
+    val name = ReferenceUtil.removeBackslashEscapes(text)
+    return contexts.asSequence()
+      .filterIsInstance<PsiDirectory>()
+      .mapNotNull { it.findFile(name) ?: it.findSubdirectory(name) }
+      .map { PsiElementResolveResult(getOriginalFile(it)) }
+      .toList()
+      .toTypedArray()
+  }
 
   override fun resolve(): PsiFileSystemItem? {
     if (!isImage) return super.resolve()

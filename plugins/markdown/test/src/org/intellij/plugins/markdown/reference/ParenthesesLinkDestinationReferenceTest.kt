@@ -7,6 +7,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
 import com.intellij.psi.PsiFileSystemItem
+import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtilCore
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -15,6 +16,7 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.plugins.markdown.lang.psi.impl.MarkdownLinkDestination
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -124,6 +126,54 @@ class ParenthesesLinkDestinationReferenceTest {
       }
     }
     assertLinkResolvesTo("image(1).png")
+  }
+
+  @Test
+  fun `test encoded spaces and an escaped unpaired parenthesis resolve and rename`() {
+    val target = createFile("ebooks/BPF Performance Tools (Addison- - Gregg, Brendan.epub")
+    val link = "[BPF Performance](ebooks/BPF%20Performance%20Tools%20\\(Addison-%20-%20Gregg,%20Brendan.epub)"
+    myFixture.configureByText("document.md", link)
+    assertLinkResolvesTo("ebooks/BPF Performance Tools (Addison- - Gregg, Brendan.epub")
+    timeoutRunBlocking {
+      withContext(Dispatchers.EDT) {
+        myFixture.renameElement(target, "BPF Performance Tools (Addison- - Gregg, Brendan 2.epub", false, false)
+        myFixture.checkResult("[BPF Performance](ebooks/BPF%20Performance%20Tools%20\\(Addison-%20-%20Gregg,%20Brendan%202.epub)")
+      }
+    }
+    assertLinkResolvesTo("ebooks/BPF Performance Tools (Addison- - Gregg, Brendan 2.epub")
+  }
+
+  @Test
+  fun `test a name with a literal percent sign resolves and renames`() {
+    val target = createFile("ebooks/BPF%20Performance%20Tools%20(Addison-%20-%20Gregg,%20Brendan.epub")
+    val link = "[BPF Performance](ebooks/BPF%20Performance%20Tools%20\\(Addison-%20-%20Gregg,%20Brendan.epub)"
+    myFixture.enableInspections(MarkdownUnresolvedFileReferenceInspection::class.java)
+    myFixture.configureByText("document.md", link)
+    myFixture.checkHighlighting()
+    assertLinkResolvesTo("ebooks/BPF%20Performance%20Tools%20(Addison-%20-%20Gregg,%20Brendan.epub")
+    timeoutRunBlocking {
+      val usages = readAction { ReferencesSearch.search(target).findAll() }
+      assertTrue(usages.any { it.element.containingFile == myFixture.file })
+      withContext(Dispatchers.EDT) {
+        myFixture.renameElement(target, "BPF%20Brendan.epub", false, false)
+        myFixture.checkResult("[BPF Performance](ebooks/BPF%2520Brendan.epub)")
+      }
+    }
+    assertLinkResolvesTo("ebooks/BPF%20Brendan.epub")
+  }
+
+  @Test
+  fun `test the decoded name wins over a literal percent sign`() {
+    createFile("a b.txt")
+    createFile("a%20b.txt")
+    myFixture.configureByText("document.md", "[text](a%20b.txt)")
+    assertLinkResolvesTo("a b.txt")
+    timeoutRunBlocking {
+      readAction {
+        val destination = PsiTreeUtil.findChildOfType(myFixture.file, MarkdownLinkDestination::class.java)!!
+        assertFalse(destination.references.any { it.isReferenceTo(createdFile("a%20b.txt")) })
+      }
+    }
   }
 
   private fun createFile(path: String, text: String = ""): PsiFileSystemItem = myFixture.addFileToProject(path, text)
