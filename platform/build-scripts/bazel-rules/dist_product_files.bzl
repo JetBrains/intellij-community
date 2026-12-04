@@ -197,27 +197,43 @@ def _windows_launcher_args(ctx, args, inputs, outputs):
     """Adds the Windows launchers to the action, or writes the declared launchers empty on another platform.
 
     A distribution of another OS places no launcher of these outputs, so no build reads the empty files. The icon of the
-    launchers is the Windows icon of the home, which `home_icons` names.
+    launchers of the product is the Windows icon of the home, which `home_icons` names. The launchers of the embedded
+    frontend take the application info, the product code and the icon of the frontend.
     """
     launchers = [
-        ("gui", ctx.outputs.windows_gui_launcher_out, ctx.file.windows_gui_launcher),
-        ("console", ctx.outputs.windows_console_launcher_out, ctx.file.windows_console_launcher),
+        ("windows-gui", ctx.outputs.windows_gui_launcher_out, ctx.file.windows_gui_launcher),
+        ("windows-console", ctx.outputs.windows_console_launcher_out, ctx.file.windows_console_launcher),
     ]
-    if not any([template for _, _, template in launchers]):
-        for _, out, _ in launchers:
+    frontend_launchers = [
+        ("frontend-windows-gui", ctx.outputs.frontend_windows_gui_launcher_out, ctx.file.frontend_windows_gui_launcher),
+        ("frontend-windows-console", ctx.outputs.frontend_windows_console_launcher_out, ctx.file.frontend_windows_console_launcher),
+    ]
+    if not any([template for _, _, template in launchers + frontend_launchers]):
+        for _, out, _ in launchers + frontend_launchers:
             if out:
                 ctx.actions.write(out, "")
         return
-    for kind, out, template in launchers:
+    for option, out, template in launchers + frontend_launchers:
         if (out == None) != (template == None):
-            fail("%s: windows_%s_launcher and windows_%s_launcher_out go together" % (ctx.label, kind, kind))
+            fail("%s: the template and the output of the %s launcher go together" % (ctx.label, option))
         if template:
-            args.add("--windows-%s-launcher=%s" % (kind, template.path))
-            args.add("--windows-%s-launcher-out=%s" % (kind, out.path))
+            args.add("--%s-launcher=%s" % (option, template.path))
+            args.add("--%s-launcher-out=%s" % (option, out.path))
             inputs.append(template)
             outputs.append(out)
     args.add("--windows-resource-header=" + ctx.file.windows_resource_header.path)
     inputs.append(ctx.file.windows_resource_header)
+    if any([template for _, _, template in frontend_launchers]):
+        icons = [ctx.file.frontend_windows_launcher_icon, ctx.file.frontend_windows_launcher_eap_icon]
+        if not ctx.file.frontend_application_info or not ctx.attr.frontend_product_code or None in icons:
+            fail("%s: a frontend launcher needs frontend_application_info, frontend_product_code and both frontend icons" % ctx.label)
+        args.add("--frontend-application-info=" + ctx.file.frontend_application_info.path)
+        args.add_all(ctx.attr.frontend_replacements, format_each = "--frontend-replacement=%s")
+        args.add("--frontend-product-code=" + ctx.attr.frontend_product_code)
+        args.add("--frontend-windows-icon=" + icons[0].path)
+        args.add("--frontend-windows-eap-icon=" + icons[1].path)
+        inputs.append(ctx.file.frontend_application_info)
+        inputs.extend(icons)
 
 def _dist_product_files_impl(ctx):
     outputs = [ctx.outputs.build_txt, ctx.outputs.idea_properties_out, ctx.outputs.vmoptions, ctx.outputs.product_info]
@@ -323,7 +339,9 @@ dist_product_files = rule(
     A product with a Windows launcher also gets its GUI launcher, its console launcher, or both. On Windows the action
     patches the launcher of the launcher archive with the names, the version and the Windows icon of the home, as
     `WindowsDistributionBuilder.buildWinLauncher` does. The year of the copyright is the year of the build date.
-    A language server has no icon of the home, and its launchers keep the icon of the archive.
+    A language server has no icon of the home, and its launchers keep the icon of the archive. A product with an embedded
+    frontend also gets the launchers of the frontend, as `copyFilesForOsDistribution` writes them with the build context
+    of the frontend.
     """,
     implementation = _dist_product_files_impl,
     attrs = {
@@ -424,6 +442,30 @@ dist_product_files = rule(
             doc = "The console launcher of the launcher archive. Set it on Windows for a product with `windows_console_launcher_out`.",
         ),
         "windows_console_launcher_out": attr.output(doc = "The patched console launcher, `bin/<base>.exe`."),
+        "frontend_windows_gui_launcher": attr.label(
+            allow_single_file = [".exe"],
+            doc = "The GUI launcher of the launcher archive for the embedded frontend. Set it on Windows with `frontend_windows_gui_launcher_out`.",
+        ),
+        "frontend_windows_gui_launcher_out": attr.output(doc = "The patched GUI launcher of the embedded frontend, `bin/<frontend base>64.exe`."),
+        "frontend_windows_console_launcher": attr.label(
+            allow_single_file = [".exe"],
+            doc = "The console launcher of the launcher archive for the embedded frontend. Set it on Windows with `frontend_windows_console_launcher_out`.",
+        ),
+        "frontend_windows_console_launcher_out": attr.output(doc = "The patched console launcher of the embedded frontend, `bin/<frontend base>.exe`."),
+        "frontend_application_info": attr.label(
+            allow_single_file = [".xml"],
+            doc = "The application info source of the embedded frontend. The application info of the product is its host.",
+        ),
+        "frontend_replacements": attr.string_list(doc = "`ProductProperties.appInfoXmlReplacements` of the embedded frontend as `KEY=VALUE`."),
+        "frontend_product_code": attr.string(doc = "The product code of the embedded frontend, such as `JBC`."),
+        "frontend_windows_launcher_icon": attr.label(
+            allow_single_file = [".ico"],
+            doc = "The icon of the launchers of the embedded frontend in a release build.",
+        ),
+        "frontend_windows_launcher_eap_icon": attr.label(
+            allow_single_file = [".ico"],
+            doc = "The icon of the launchers of the embedded frontend in an EAP build.",
+        ),
         "windows_resource_header": attr.label(
             allow_single_file = True,
             default = Label("@community//native/XPlatLauncher:resources/windows/resource.h"),

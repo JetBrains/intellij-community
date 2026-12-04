@@ -95,6 +95,40 @@ struct Options {
     windows_launchers: Vec<(windows::LauncherKind, PathBuf, PathBuf)>,
     /// `resource.h` of the native launcher, which names the icon resource. It goes with the launchers.
     windows_resource_header: Option<PathBuf>,
+    /// The Windows launchers of the embedded frontend, which the host home holds beside its own.
+    frontend_launchers: Option<FrontendLaunchers>,
+}
+
+/// The Windows launchers of the embedded frontend of a product, as `WindowsDistributionBuilder.copyFilesForOsDistribution`
+/// writes them with the build context of the frontend.
+struct FrontendLaunchers {
+    /// The application info source of the frontend. The application info of the product is its host.
+    application_info: PathBuf,
+    /// `ProductProperties.appInfoXmlReplacements` of the frontend, in their order.
+    replacements: Vec<Replacement>,
+    /// The product code of the frontend, such as `JBC`.
+    product_code: String,
+    /// The kind, the template of the launcher archive and the output file of each launcher.
+    launchers: Vec<(windows::LauncherKind, PathBuf, PathBuf)>,
+    /// The `.ico` file of the launchers of a release build.
+    icon: PathBuf,
+    /// The `.ico` file of the launchers of an EAP build.
+    eap_icon: PathBuf,
+}
+
+/// Reads the `<template>`/`<out>` option pairs of the GUI and the console launcher, with the option prefix `prefix`.
+fn take_launchers(options: &mut cli::Options, prefix: &str) -> anyhow::Result<Vec<(windows::LauncherKind, PathBuf, PathBuf)>> {
+    let mut launchers = Vec::new();
+    for (kind, name) in [(windows::LauncherKind::Gui, "gui"), (windows::LauncherKind::Console, "console")] {
+        let template_option = format!("--{prefix}{name}-launcher");
+        let out_option = format!("--{prefix}{name}-launcher-out");
+        match (take_path(options, &template_option)?, take_path(options, &out_option)?) {
+            (Some(template), Some(out)) => launchers.push((kind, template, out)),
+            (None, None) => {}
+            _ => anyhow::bail!("{template_option} and {out_option} go together"),
+        }
+    }
+    Ok(launchers)
 }
 
 /// Reads an optional option that must not be empty.
@@ -205,24 +239,35 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
             "--third-party-libraries, --third-party-libraries-html-out and --third-party-libraries-json-out go together and must not be empty"
         ),
     };
-    let mut windows_launchers = Vec::new();
-    for (kind, template_option, out_option) in [
-        (windows::LauncherKind::Gui, "--windows-gui-launcher", "--windows-gui-launcher-out"),
-        (
-            windows::LauncherKind::Console,
-            "--windows-console-launcher",
-            "--windows-console-launcher-out",
-        ),
-    ] {
-        match (take_path(&mut options, template_option)?, take_path(&mut options, out_option)?) {
-            (Some(template), Some(out)) => windows_launchers.push((kind, template, out)),
-            (None, None) => {}
-            _ => anyhow::bail!("{template_option} and {out_option} go together"),
-        }
-    }
+    let windows_launchers = take_launchers(&mut options, "windows-")?;
     let windows_resource_header = take_path(&mut options, "--windows-resource-header")?;
+    let frontend_launcher_list = take_launchers(&mut options, "frontend-windows-")?;
+    let frontend_application_info = take_path(&mut options, "--frontend-application-info")?;
+    let frontend_replacements = Replacement::parse_all(&options.take_all("--frontend-replacement")?)?;
+    let frontend_product_code = options.take("--frontend-product-code")?;
+    let frontend_icon = take_path(&mut options, "--frontend-windows-icon")?;
+    let frontend_eap_icon = take_path(&mut options, "--frontend-windows-eap-icon")?;
     options.finish()?;
-    if windows_launchers.is_empty() != windows_resource_header.is_none() {
+    let frontend_launchers = match (frontend_application_info, frontend_product_code, frontend_icon, frontend_eap_icon) {
+        (Some(application_info), Some(product_code), Some(icon), Some(eap_icon))
+            if !frontend_launcher_list.is_empty() && !product_code.is_empty() =>
+        {
+            Some(FrontendLaunchers {
+                application_info,
+                replacements: frontend_replacements,
+                product_code,
+                launchers: frontend_launcher_list,
+                icon,
+                eap_icon,
+            })
+        }
+        (None, None, None, None) if frontend_launcher_list.is_empty() && frontend_replacements.is_empty() => None,
+        _ => anyhow::bail!(
+            "a frontend Windows launcher, --frontend-application-info, --frontend-product-code, --frontend-windows-icon and \
+             --frontend-windows-eap-icon go together"
+        ),
+    };
+    if (windows_launchers.is_empty() && frontend_launchers.is_none()) != windows_resource_header.is_none() {
         anyhow::bail!("--windows-resource-header goes with a Windows launcher");
     }
     if home_files_out.is_none() && !(home_files.is_empty() && templates.is_empty() && home_icons.is_empty() && home_eap_icons.is_empty()) {
@@ -277,6 +322,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         third_party_libraries,
         windows_launchers,
         windows_resource_header,
+        frontend_launchers,
     })
 }
 
@@ -456,7 +502,7 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         };
         write_home_files(options, &facts, directory).with_context(|| options.model.display().to_string())?;
     }
-    if !options.windows_launchers.is_empty() {
+    if !options.windows_launchers.is_empty() || options.frontend_launchers.is_some() {
         if target.os != render::OS_WINDOWS {
             anyhow::bail!(
                 "a Windows launcher is requested, but {} is not a Windows platform",
@@ -470,8 +516,70 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
             build_date_seconds: options.build_date_seconds,
         };
         write_windows_launchers(options, &launcher_product, &model).with_context(|| options.model.display().to_string())?;
+        if let Some(frontend) = &options.frontend_launchers {
+            write_frontend_launchers(options, frontend, &build_number).with_context(|| frontend.application_info.display().to_string())?;
+        }
     }
     Ok(())
+}
+
+/// The identifier of the launcher icon, `IDI_WINLAUNCHER` of the resource header.
+fn launcher_icon_id(options: &Options) -> anyhow::Result<u32> {
+    let header = options
+        .windows_resource_header
+        .as_deref()
+        .expect("the parser pairs the header with a launcher");
+    windows::icon_id(&read_text(header)?).with_context(|| header.display().to_string())
+}
+
+/// Patches each of `launchers` for `product` with the icon `icon`, and writes it.
+fn patch_windows_launchers(
+    launchers: &[(windows::LauncherKind, PathBuf, PathBuf)],
+    product: &windows::LauncherProduct<'_>,
+    icon: Option<(&[u8], u32)>,
+) -> anyhow::Result<()> {
+    for (kind, template, out) in launchers {
+        let file_name = out
+            .file_name()
+            .and_then(|name| name.to_str())
+            .with_context(|| format!("the launcher output {} has no file name", out.display()))?;
+        let strings = windows::launcher_strings(product, *kind, file_name)?;
+        let template_bytes = std::fs::read(template).with_context(|| format!("cannot read {}", template.display()))?;
+        let launcher = windows::patch_launcher(&template_bytes, &strings, icon)
+            .with_context(|| format!("cannot patch the launcher {}", template.display()))?;
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
+        }
+        std::fs::write(out, launcher).with_context(|| format!("cannot write {}", out.display()))?;
+    }
+    Ok(())
+}
+
+/// Writes the Windows launchers of the embedded frontend.
+///
+/// The build context of the frontend reads the application info of the frontend with the overrides of the product, its
+/// host, as the product files of a frontend product do. The frontend takes its product code and the icon of the variant
+/// of its EAP flag, `locateIcoFileForWindowsLauncher` of a frontend product.
+fn write_frontend_launchers(options: &Options, frontend: &FrontendLaunchers, build_number: &str) -> anyhow::Result<()> {
+    let application_info = ApplicationInfo::load(
+        &frontend.application_info,
+        &frontend.replacements,
+        Some(&options.application_info),
+        options.build_date_seconds,
+    )?;
+    let icon = if application_info.is_eap {
+        &frontend.eap_icon
+    } else {
+        &frontend.icon
+    };
+    let icon = std::fs::read(icon).with_context(|| format!("cannot read {}", icon.display()))?;
+    let product = windows::LauncherProduct {
+        application_info: &application_info,
+        product_code: &frontend.product_code,
+        build_number,
+        build_date_seconds: options.build_date_seconds,
+    };
+    patch_windows_launchers(&frontend.launchers, &product, Some((&icon, launcher_icon_id(options)?)))
 }
 
 /// Writes each Windows launcher of `options` for `product`.
@@ -480,11 +588,10 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
 /// `locateIcoFileForWindowsLauncher` gives one file for both. A language server has no icon of the home, and its launchers
 /// keep the icon of the template. Any other product needs the icon.
 fn write_windows_launchers(options: &Options, product: &windows::LauncherProduct<'_>, model: &model::LaunchModel) -> anyhow::Result<()> {
-    let header = options
-        .windows_resource_header
-        .as_deref()
-        .expect("the parser pairs the header with a launcher");
-    let icon_id = windows::icon_id(&read_text(header)?).with_context(|| header.display().to_string())?;
+    if options.windows_launchers.is_empty() {
+        return Ok(());
+    }
+    let icon_id = launcher_icon_id(options)?;
     let icon_path = format!("bin/{}.ico", model.base_file_name);
     let icons = if product.application_info.is_eap {
         &options.home_eap_icons
@@ -496,21 +603,7 @@ fn write_windows_launchers(options: &Options, product: &windows::LauncherProduct
         None if model.language_server => None,
         None => anyhow::bail!("the Windows launchers need the home icon {icon_path}, which the home icons do not name"),
     };
-    for (kind, template, out) in &options.windows_launchers {
-        let file_name = out
-            .file_name()
-            .and_then(|name| name.to_str())
-            .with_context(|| format!("the launcher output {} has no file name", out.display()))?;
-        let strings = windows::launcher_strings(product, *kind, file_name)?;
-        let template_bytes = std::fs::read(template).with_context(|| format!("cannot read {}", template.display()))?;
-        let launcher = windows::patch_launcher(&template_bytes, &strings, icon.as_deref().map(|icon| (icon, icon_id)))
-            .with_context(|| format!("cannot patch the launcher {}", template.display()))?;
-        if let Some(parent) = out.parent() {
-            std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
-        }
-        std::fs::write(out, launcher).with_context(|| format!("cannot write {}", out.display()))?;
-    }
-    Ok(())
+    patch_windows_launchers(&options.windows_launchers, product, icon.as_deref().map(|icon| (icon, icon_id)))
 }
 
 /// Renders the scripts, the readme and the template files of the home, picks each icon by the EAP flag, checks that they

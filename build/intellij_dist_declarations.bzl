@@ -274,7 +274,21 @@ def _windows_launchers(launcher):
         launchers.append(struct(kind = "console", archive_file = "xplat-launcher-win-con.exe", path = "bin/%s.exe" % base))
     return launchers
 
-def _launcher_files(launcher, platform, windows_launcher_sources):
+def _embedded_frontend_launchers(tables, plan):
+    """The Windows launchers of the embedded frontend of `plan`, as `struct(product, plan, launchers)`, or `None`.
+
+    `WindowsDistributionBuilder.copyFilesForOsDistribution` writes the launchers of the embedded frontend into the home
+    of the product, with the build context of the frontend. `launchers` holds the `_windows_launchers` entries of the
+    frontend. The plan names the frontend of a product with the runtime module repository, which every installer
+    product has.
+    """
+    frontend = getattr(plan, "embedded_frontend", "")
+    if not frontend:
+        return None
+    frontend_plan = _plan(tables, frontend)
+    return struct(product = frontend, plan = frontend_plan, launchers = _windows_launchers(frontend_plan.launch.launcher))
+
+def _launcher_files(launcher, platform, windows_launcher_sources, frontend_launchers = []):
     """The native launcher files of one host platform, as `struct(source, path, executable)` entries.
 
     `launcher` is the `launch.launcher` struct of a plan. It states the base file name, the language server flag and the
@@ -283,8 +297,9 @@ def _launcher_files(launcher, platform, windows_launcher_sources):
     - `LinuxDistributionBuilder.addNativeLauncher` places `bin/<base>`.
     - `MacDistributionBuilder.layoutMacApp` places `MacOS/<base>`, and `layoutMacCli` places `bin/<base>` for a language
       server.
-    - `WindowsDistributionBuilder.buildWinLauncher` writes the launchers of `_windows_launchers`. The product files action
-      patches them, and `windows_launcher_sources` maps the path of each one to the output of that action.
+    - `WindowsDistributionBuilder.buildWinLauncher` writes the launchers of `_windows_launchers`, and those of
+      `frontend_launchers` for the embedded frontend. The product files action patches them, and
+      `windows_launcher_sources` maps the path of each one to the output of that action.
 
     Every platform also gets the launcher license at `license/launcher-third-party-libraries.html`. The launchers of
     Linux and macOS are the archive bytes as they are.
@@ -297,7 +312,7 @@ def _launcher_files(launcher, platform, windows_launcher_sources):
     base = launcher.base_file_name
     launchers = []
     if parts.os == "windows":
-        for windows_launcher in _windows_launchers(launcher):
+        for windows_launcher in _windows_launchers(launcher) + frontend_launchers:
             launchers.append((windows_launcher_sources[windows_launcher.path], windows_launcher.path))
     else:
         launchers.append((directory + "xplat-launcher", _posix_launcher(launcher, parts.os)))
@@ -685,15 +700,27 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         # icon of the launchers is the Windows icon of the home, `bin/<base>.ico` of `icons`.
         windows_launchers = {entry.kind: entry for entry in _windows_launchers(plan.launch.launcher)}
 
-        def windows_template(kind):
-            entry = windows_launchers.get(kind)
+        def windows_template(kind, launchers = windows_launchers):
+            entry = launchers.get(kind)
             if entry == None:
                 return None
             return per_platform(lambda platform: _launcher_archive_directory(platform) + entry.archive_file if platform_parts(platform).os == "windows" else None)
 
-        def windows_out(kind):
-            entry = windows_launchers.get(kind)
+        def windows_out(kind, launchers = windows_launchers):
+            entry = launchers.get(kind)
             return "%s/%s" % (files, entry.path) if entry else None
+
+        # The launchers of the embedded frontend take its application info, its product code and its Windows icon.
+        frontend = _embedded_frontend_launchers(tables, plan)
+        frontend_launchers = {entry.kind: entry for entry in frontend.launchers} if frontend else {}
+        frontend_icon = None
+        frontend_info = None
+        if frontend_launchers:
+            frontend_icon_path = "bin/%s.ico" % frontend.plan.launch.launcher.base_file_name
+            frontend_icon = getattr(frontend.plan.launch, "icons", {}).get("windows", {}).get(frontend_icon_path)
+            if frontend_icon == None:
+                fail("%s: the plan of the embedded frontend %s names no Windows icon %s" % (product, frontend.product, frontend_icon_path))
+            frontend_info = tables.application_infos[frontend.product]
 
         application_info = tables.application_infos[product]
         dist_product_files(
@@ -725,6 +752,15 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             windows_gui_launcher_out = windows_out("gui"),
             windows_console_launcher = windows_template("console"),
             windows_console_launcher_out = windows_out("console"),
+            frontend_windows_gui_launcher = windows_template("gui", frontend_launchers),
+            frontend_windows_gui_launcher_out = windows_out("gui", frontend_launchers),
+            frontend_windows_console_launcher = windows_template("console", frontend_launchers),
+            frontend_windows_console_launcher_out = windows_out("console", frontend_launchers),
+            frontend_application_info = frontend_info.source if frontend_info else None,
+            frontend_replacements = getattr(frontend_info, "replacements", []) if frontend_info else [],
+            frontend_product_code = frontend.plan.launch.product_code if frontend_info else "",
+            frontend_windows_launcher_icon = frontend_icon.release if frontend_icon else None,
+            frontend_windows_launcher_eap_icon = frontend_icon.eap if frontend_icon else None,
         )
 
         def placed(platform):
@@ -783,13 +819,15 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         # dicts, one per executable bit. The path is the key, so one source can go to two paths. The bundled runtime goes
         # in as an unpacked archive, and the rule refuses a runtime file at the path of an explicit asset.
         # The product files action patches the Windows launchers, see `product_files_component`.
+        frontend = _embedded_frontend_launchers(tables, plan)
+        frontend_launchers = frontend.launchers if frontend else []
         windows_launcher_sources = {
             entry.path: ":%s_product_files/%s" % (name, entry.path)
-            for entry in _windows_launchers(plan.launch.launcher)
+            for entry in _windows_launchers(plan.launch.launcher) + frontend_launchers
         }
 
         def platform_files(platform):
-            launchers = _launcher_files(plan.launch.launcher, platform, windows_launcher_sources)
+            launchers = _launcher_files(plan.launch.launcher, platform, windows_launcher_sources, frontend_launchers)
             entries = getattr(plan, "platform_assets", {}).get(platform, []) + launchers
             paths = {}
             for entry in entries:

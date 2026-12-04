@@ -568,3 +568,85 @@ fn the_tool_writes_the_windows_launchers() {
         (2, "ERROR: --windows-gui-launcher and --windows-gui-launcher-out go together\n")
     );
 }
+
+/// The launchers of the embedded frontend take the application info of the frontend with the overrides of the product,
+/// the product code of the frontend and the icon of the variant of its EAP flag.
+#[test]
+fn the_tool_writes_the_launchers_of_the_embedded_frontend() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = |name: &str| dir.path().join(name).display().to_string();
+    std::fs::write(path("empty"), "").unwrap();
+    let launcher_dir = testdata("windows-launcher");
+    let mut args = vec![
+        format!("--model={}", testdata("model.json").display()),
+        "--platform=windows_x64".to_owned(),
+        format!("--application-info={}", testdata("application-info/idea.xml").display()),
+        format!("--build-number={}", testdata("build.txt").display()),
+        "--build-date-seconds=1767225600".to_owned(),
+        format!("--opened-packages={}", path("empty")),
+        format!("--idea-properties={}", path("empty")),
+        format!("--common-vmoptions={}", path("empty")),
+        format!("--build-txt-out={}", path("build.txt")),
+        format!("--idea-properties-out={}", path("idea.properties")),
+        format!("--vmoptions-out={}", path("vmoptions")),
+        format!("--product-info-out={}", path("product-info.json")),
+        format!("--core-classpath-jar-names={}", testdata("core-classpath.txt").display()),
+        format!("--windows-resource-header={}", launcher_dir.join("resource.h").display()),
+    ];
+    let frontend = [
+        format!("--frontend-windows-gui-launcher={}", launcher_dir.join("template.exe").display()),
+        format!("--frontend-windows-gui-launcher-out={}", path("bin/jetbrains_client64.exe")),
+        format!("--frontend-application-info={}", testdata("application-info/client.xml").display()),
+        "--frontend-product-code=JBC".to_owned(),
+        format!("--frontend-windows-icon={}", path("empty")),
+        format!("--frontend-windows-eap-icon={}", launcher_dir.join("product.ico").display()),
+    ];
+    let mut complete = args.clone();
+    complete.extend(frontend.iter().cloned());
+    let result = testkit::run_tool(run, &complete);
+    assert_eq!((result.code, result.errors.as_str()), (0, ""));
+
+    let host = application_info("idea.xml");
+    let client = ApplicationInfo::load(
+        &testdata("application-info/client.xml"),
+        &[],
+        Some(&testdata("application-info/idea.xml")),
+        1_767_225_600,
+    )
+    .unwrap();
+    assert_eq!(
+        client.product_name_with_edition(),
+        host.full_product_name,
+        "the host names the frontend"
+    );
+    let product = LauncherProduct {
+        application_info: &client,
+        product_code: "JBC",
+        build_number: "263.SNAPSHOT",
+        build_date_seconds: 1_767_225_600,
+    };
+    let strings = launcher_strings(&product, LauncherKind::Gui, "jetbrains_client64.exe").unwrap();
+    assert_eq!(strings[3], ("ProductVersion", "263.0.0.0-JBC".to_owned()));
+    let expected = patch_launcher(
+        &read_bytes(launcher_dir.join("template.exe")),
+        &strings,
+        Some((&read_bytes(launcher_dir.join("product.ico")), ICON_ID)),
+    )
+    .unwrap();
+    assert!(
+        read_bytes(path("bin/jetbrains_client64.exe")) == expected,
+        "the EAP icon and the strings of the frontend"
+    );
+
+    args.push(frontend[0].clone());
+    args.push(frontend[1].clone());
+    let result = testkit::run_tool(run, &args);
+    assert_eq!(
+        (result.code, result.errors.as_str()),
+        (
+            2,
+            "ERROR: a frontend Windows launcher, --frontend-application-info, --frontend-product-code, --frontend-windows-icon and \
+             --frontend-windows-eap-icon go together\n"
+        )
+    );
+}
