@@ -398,9 +398,9 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
         if (element is SyntheticPropertyWrapper) return true
+        if (element !is PsiMethod || !element.language.`is`(JavaLanguage.INSTANCE)) return false
         val processor = RenamePsiElementProcessor.forElement(element)
-        return element.language.`is`(JavaLanguage.INSTANCE) &&
-               (processor is KotlinAwareJavaGetterRenameProcessor || processor is KotlinAwareJavaSetterRenameProcessor)
+        return processor is KotlinAwareJavaGetterRenameProcessor || processor is KotlinAwareJavaSetterRenameProcessor
     }
 
     /** The processor that the legacy rename gives [element] to: the getter processor or the setter processor. */

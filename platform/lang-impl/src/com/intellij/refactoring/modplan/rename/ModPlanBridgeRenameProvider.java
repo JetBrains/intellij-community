@@ -93,7 +93,7 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
   @Override
   public boolean isOwner(@NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
-    return element != null && RenamePsiElementProcessor.forElement(element).getClass() == myProcessor.getClass();
+    return element != null && ModPlanRenameUtil.isGivenToProcessor(element, myProcessor);
   }
 
   /** Refuses an element whose metadata writes its name. */

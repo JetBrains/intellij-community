@@ -26,6 +26,7 @@ import com.intellij.refactoring.modplan.ModPlanQuestion;
 import com.intellij.refactoring.rename.BindablePsiReference;
 import com.intellij.refactoring.rename.FragmentaryPsiReference;
 import com.intellij.refactoring.rename.RenameProcessor;
+import com.intellij.refactoring.rename.RenamePsiElementProcessor;
 import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo;
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory;
 import com.intellij.refactoring.util.TextOccurrencesUtil;
@@ -311,6 +312,19 @@ public final class ModPlanRenameUtil {
     if (references.size() <= 1) return references.size() - 1;
     int index = ContainerUtil.indexOfIdentity(references, reference);
     return index >= 0 ? index : ContainerUtil.indexOf(references, other -> other.getClass() == reference.getClass());
+  }
+
+  /**
+   * @return whether {@code RenamePsiElementProcessor.forElement} gives {@code element} to a processor of the class of {@code processor}.
+   * It asks {@code processor} first, so the provider of another processor runs no scan of the processors. In dumb mode a processor that is
+   * not dumb-aware is not asked, as {@code forElement} does not ask it either.
+   */
+  @RequiresReadLock
+  public static boolean isGivenToProcessor(@NotNull PsiElement element, @NotNull RenamePsiElementProcessor processor) {
+    if (DumbService.getInstance(element.getProject()).isUsableInCurrentContext(processor) && !processor.canProcessElement(element)) {
+      return false;
+    }
+    return RenamePsiElementProcessor.forElement(element).getClass() == processor.getClass();
   }
 
   /**

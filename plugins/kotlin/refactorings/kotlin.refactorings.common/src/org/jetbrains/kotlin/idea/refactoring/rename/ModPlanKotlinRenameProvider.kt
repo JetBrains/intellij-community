@@ -87,7 +87,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
     /** The legacy rename gives [subject] to the processor. */
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
-        return isAcceptedByProcessor(element) && RenamePsiElementProcessor.forElement(element).javaClass == processor.javaClass
+        return ModPlanRenameUtil.isGivenToProcessor(element, processor)
     }
 
     /** The usages in another language, which a [ForeignUsagesRenameProcessor] renames, need the legacy rename. */
@@ -464,6 +464,11 @@ class ModPlanKotlinLightOriginRenameProvider : ModPlanRenameProvider {
 class ModPlanKotlinPlainRenameProvider : ModPlanKotlinRenameProvider<RenamePsiElementProcessor>(RenamePsiElementProcessor.DEFAULT) {
     override fun isAcceptedByProcessor(element: PsiElement): Boolean {
         return element.language == KotlinLanguage.INSTANCE && element.isPhysical && element is PsiNamedElement && element !is PsiFileSystemItem
+    }
+
+    override fun isOwner(subject: SymbolPointer): Boolean {
+        val element = subject.element() ?: return false
+        return isAcceptedByProcessor(element) && super.isOwner(subject)
     }
 }
 
