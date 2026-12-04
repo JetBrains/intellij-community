@@ -15,6 +15,7 @@ object GradleCompatibilityDataParser : IdeVersionedDataParser<GradleCompatibilit
     val supportedJavaVersionsArr = data["supportedJavaVersions"]?.asSafeJsonArray ?: return null
     val supportedGradleVersionsArr = data["supportedGradleVersions"]?.asSafeJsonArray ?: return null
     val compatibilityArr = data["compatibility"]?.asSafeJsonArray ?: return null
+    val vulnerableGradleVersionsArr = data["vulnerableGradleVersions"]?.asSafeJsonArray ?: return null
 
     val supportedJavaVersions = supportedJavaVersionsArr.parseVersions()
     val supportedGradleVersions = supportedGradleVersionsArr.parseVersions()
@@ -26,7 +27,8 @@ object GradleCompatibilityDataParser : IdeVersionedDataParser<GradleCompatibilit
         versionMapping.gradleVersionInfo = obj["gradle"]?.asSafeString ?: return@mapNotNull null
         versionMapping
       }
+    val vulnerableGradleVersions = vulnerableGradleVersionsArr.parseVersions()
 
-    return GradleCompatibilityState(versionMappings, supportedJavaVersions, supportedGradleVersions)
+    return GradleCompatibilityState(versionMappings, supportedJavaVersions, supportedGradleVersions, vulnerableGradleVersions)
   }
 }

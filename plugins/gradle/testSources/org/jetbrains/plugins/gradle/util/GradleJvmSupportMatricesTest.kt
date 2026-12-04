@@ -19,6 +19,7 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
     private const val FUTURE_JAVA_VERSION = 100
     private const val BUNDLED_GRADLE_VERSION = "9.6.0"
     private const val LATEST_GRADLE_VERSION = "9.9.3"
+    private const val LATEST_GRADLE_MAJOR_VERSION = 9
 
     private val IDE_VERSION_PATTERN = """"ideVersion"\s*:\s*"([^"-]+)""".toRegex()
 
@@ -34,7 +35,7 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
   }
 
   fun `test latest gradle version`() {
-    assertEquals(LATEST_GRADLE_VERSION, GradleJvmSupportMatrix.getAllSupportedGradleVersionsByIdea().last().version)
+    assertEquals(LATEST_GRADLE_VERSION, GradleJvmSupportMatrix.getSuggestedGradleVersions().last().version)
   }
 
   fun `test suggesting latest minor gradle version`() {
@@ -192,8 +193,43 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
   }
 
   private fun assertNoVulnerableGradleVersionSuggestions(ideVersion: String) {
+    for (gradleVersion in GradleJvmSupportMatrix.getSuggestedGradleVersions()) {
+      assertNonVulnerable(gradleVersion, ideVersion) {
+        "getSuggestedGradleVersions()"
+      }
+    }
+    assertNonVulnerable(GradleJvmSupportMatrix.suggestOldestSupportedGradleVersionByIdea(), ideVersion) {
+      "suggestOldestSupportedGradleVersionByIdea()"
+    }
+    assertNonVulnerable(GradleJvmSupportMatrix.suggestLatestSupportedGradleVersionByIdea(), ideVersion) {
+      "suggestLatestSupportedGradleVersionByIdea()"
+    }
+    assertNonVulnerable(GradleJvmSupportMatrix.suggestOldestNonDeprecatedGradleVersionByIdea(), ideVersion) {
+      "suggestOldestNonDeprecatedGradleVersionByIdea()"
+    }
     assertNonVulnerable(GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea(), ideVersion) {
       "suggestRecommendedGradleVersionByIdea()"
+    }
+    for (major in 0..LATEST_GRADLE_MAJOR_VERSION) {
+      assertNonVulnerable(GradleJvmSupportMatrix.suggestLatestMinorGradleVersion(major), ideVersion) {
+        "suggestLatestMinorGradleVersion($major)"
+      }
+    }
+    for (javaVersion in GradleJvmSupportMatrix.getAllSupportedJavaVersionsByIdea()) {
+      for (gradleVersion in GradleJvmSupportMatrix.getSupportedGradleVersions(javaVersion)) {
+        assertNonVulnerable(gradleVersion, ideVersion) {
+          "getSupportedGradleVersions($javaVersion)"
+        }
+      }
+      assertNonVulnerable(GradleJvmSupportMatrix.suggestOldestSupportedGradleVersion(javaVersion), ideVersion) {
+        "suggestOldestSupportedGradleVersion($javaVersion)"
+      }
+      assertNonVulnerable(GradleJvmSupportMatrix.suggestLatestSupportedGradleVersion(javaVersion), ideVersion) {
+        "suggestLatestSupportedGradleVersion($javaVersion)"
+      }
+      assertNonVulnerable(suggestGradleVersion { withJavaVersionFilter(javaVersion) }, ideVersion) {
+        "suggestGradleVersion { withJavaVersionFilter($javaVersion) }"
+      }
     }
   }
 
@@ -247,17 +283,17 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
     assertEquals("6.0.1", suggestOldestSupportedGradleVersion(13))
     assertEquals("6.3", suggestOldestSupportedGradleVersion(14))
     assertEquals("6.7.1", suggestOldestSupportedGradleVersion(15))
-    assertEquals("7.0.2", suggestOldestSupportedGradleVersion(16))
-    assertEquals("7.2", suggestOldestSupportedGradleVersion(17))
-    assertEquals("7.5.1", suggestOldestSupportedGradleVersion(18))
-    assertEquals("7.6.6", suggestOldestSupportedGradleVersion(19))
-    assertEquals("8.3", suggestOldestSupportedGradleVersion(20))
-    assertEquals("8.5", suggestOldestSupportedGradleVersion(21))
-    assertEquals("8.8", suggestOldestSupportedGradleVersion(22))
-    assertEquals("8.10.2", suggestOldestSupportedGradleVersion(23))
+    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(16))
+    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(17))
+    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(18))
+    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(19))
+    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(20))
+    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(21))
+    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(22))
+    assertEquals("8.14.8", suggestOldestSupportedGradleVersion(23))
     assertEquals("8.14.8", suggestOldestSupportedGradleVersion(24))
-    assertEquals("9.1.0", suggestOldestSupportedGradleVersion(25))
-    assertEquals("9.4.1", suggestOldestSupportedGradleVersion(26))
+    assertEquals("9.9.3", suggestOldestSupportedGradleVersion(25))
+    assertEquals("9.9.3", suggestOldestSupportedGradleVersion(26))
 
     assertEquals(null, suggestOldestSupportedGradleVersion(FUTURE_JAVA_VERSION))
   }
