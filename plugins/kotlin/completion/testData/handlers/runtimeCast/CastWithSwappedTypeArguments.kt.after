@@ -1,0 +1,1 @@
+(s as Swap<Int, String>).pick(<caret>)

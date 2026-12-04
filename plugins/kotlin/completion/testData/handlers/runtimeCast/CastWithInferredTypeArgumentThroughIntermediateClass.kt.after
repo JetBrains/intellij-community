@@ -1,0 +1,1 @@
+(b as Leaf<String>).leaf(<caret>)
