@@ -6,6 +6,7 @@ import com.intellij.ide.actions.ShowSettingsUtilImpl
 import com.intellij.ide.plugins.PluginManagementPolicy
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.ide.util.RunOnceUtil
+import com.intellij.idea.AppMode
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationType
@@ -23,22 +24,29 @@ import org.jetbrains.annotations.VisibleForTesting
 import java.awt.BorderLayout
 import javax.swing.JPanel
 
-private const val PLUGIN_AUTO_UPDATE_ENABLER_REGISTRY_PROPERTY: String = "plugin.auto.update.enabler.enabled"
+private const val PLUGIN_AUTO_UPDATE_ENABLER_IN_MONOLITH_REGISTRY_PROPERTY: String = "plugin.auto.update.enabler.enabled.in.monolith"
 private const val PLUGIN_AUTO_UPDATE_CHECKED_PROPERTY: String = "plugin.auto.update.checked.for.plugin.update.source"
 private const val NOTIFY_ONCE_AFTER_PLUGIN_INSTALLATION_PROPERTY = "plugin.auto.update.notify.once.after.plugin.installation"
 private const val SHOW_BANNER_ONCE_AFTER_PROPERTY = "plugin.auto.update.show.banner.once"
 
-internal object PluginAutoUpdateEnabler {
+internal object PluginAutoUpdateMonolithEnabler {
   fun enablePluginAutoUpdateIfNeeded() {
-    if (!Registry.`is`(PLUGIN_AUTO_UPDATE_ENABLER_REGISTRY_PROPERTY, false)) return
+    if (!AppMode.isMonolith()) return
+    if (!Registry.`is`(PLUGIN_AUTO_UPDATE_ENABLER_IN_MONOLITH_REGISTRY_PROPERTY, false)) return
     if (!PluginManagementPolicy.getInstance().isPluginAutoUpdateAllowed()) return
     if (!PluginUpdateSourceService.isPluginUpdateFilteredAgainstPluginUpdateSource()) return
-    RunOnceUtil.runOnceForApp(PLUGIN_AUTO_UPDATE_CHECKED_PROPERTY) {
-      if (!UpdateSettings.getInstance().isPluginsAutoUpdateEnabled) {
-        UpdateSettings.getInstance().isPluginsAutoUpdateEnabled = true
-        service<PluginAutoUpdateService>().onSettingsChanged()
-        Feature.entries.forEach { it.enable() }
-      }
+    val settings = UpdateSettings.getInstance().state
+    val enabledLocally = synchronized(this) {
+      val alreadyEnabled = settings.isPluginsAutoUpdateEnabled
+      RunOnceUtil.runOnceForApp(PLUGIN_AUTO_UPDATE_CHECKED_PROPERTY) {
+        if (!alreadyEnabled) {
+          settings.isPluginsAutoUpdateEnabledAutomaticallyInMonolith = true
+          Feature.entries.forEach { it.enable() }
+        }
+      } && !alreadyEnabled
+    }
+    if (enabledLocally) {
+      service<PluginAutoUpdateService>().onSettingsChanged()
     }
   }
 
@@ -63,6 +71,7 @@ internal object PluginAutoUpdateEnabler {
   }
 
   fun notifyAboutEnabledAutoUpdateIfNeeded(project: Project?): Boolean {
+    if (!AppMode.isMonolith()) return false
     return onceWithFeatureAndAutoUpdate(Feature.Notification) {
       val notification = UpdateCheckerFacade.getInstance().getNotificationGroupForPluginUpdateResults()
         .createNotification(IdeBundle.message("updates.plugins.autoupdate.enabled.notification.title"),
@@ -88,6 +97,7 @@ internal object PluginAutoUpdateEnabler {
   }
 
   fun createBannerIfNeeded(): JPanel? {
+    if (!AppMode.isMonolith()) return null
     return onceWithFeatureAndAutoUpdate(Feature.Banner) {
       val htmlChunk = HtmlChunk.fragment(
         HtmlChunk.text(IdeBundle.message("updates.plugins.autoupdate.enabled.notification.title")).bold(),
@@ -115,6 +125,6 @@ internal object PluginAutoUpdateEnabler {
 
   @TestOnly
   internal fun enablePluginAutoUpdateEnabler(disposable: Disposable) {
-    Registry.get(PLUGIN_AUTO_UPDATE_ENABLER_REGISTRY_PROPERTY).setValue(true, disposable)
+    Registry.get(PLUGIN_AUTO_UPDATE_ENABLER_IN_MONOLITH_REGISTRY_PROPERTY).setValue(true, disposable)
   }
 }
