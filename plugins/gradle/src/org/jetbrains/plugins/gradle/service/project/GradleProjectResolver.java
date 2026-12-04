@@ -214,7 +214,10 @@ public final class GradleProjectResolver implements ExternalSystemProjectResolve
       }
 
       if (resolverContext.getReporter().hasFailures()) {
-        throw new ExternalSystemPartialResolutionException(projectDataNode);
+        var partialProjectData = projectDataNode != null && !findAll(projectDataNode, ProjectKeys.MODULE).isEmpty()
+                                 ? projectDataNode
+                                 : null;
+        throw new ExternalSystemPartialResolutionException(partialProjectData);
       }
 
       return projectDataNode;
