@@ -82,10 +82,49 @@ internal class MigrationBackgroundTest {
   }
 
   @Test
-  fun `a content file with an oversized PNG background is not valid`() {
+  fun `a content file with an oversized PNG background keeps the content without the background`() {
     val picture = png(1300, 100)
     val file = dir.resolve("migration-redirect.json")
     writeMigrationRedirectContent(content(MigrationImageData(picture, picture)), file)
+    val read = readMigrationRedirectContent(file)
+    assertThat(read).isNotNull
+    assertThat(read?.background).isNull()
+  }
+
+  @Test
+  fun `a content file with a broken background keeps the content without the background`() {
+    val broken = "not a picture".toByteArray()
+    val file = dir.resolve("migration-redirect.json")
+    writeMigrationRedirectContent(content(MigrationImageData(svg, broken)), file)
+    val read = readMigrationRedirectContent(file)
+    assertThat(read).isNotNull
+    assertThat(read?.texts?.title).isEqualTo("Heading")
+    assertThat(read?.background).isNull()
+  }
+
+  @Test
+  fun `a content file with a broken logo is not valid`() {
+    val broken = MigrationImageData(svg, "not a picture".toByteArray())
+    val file = dir.resolve("migration-redirect.json")
+    writeMigrationRedirectContent(MigrationRedirectContent(MigrationRedirectTexts("Title", "Heading", "Body", "Go"), broken, logo, null), file)
     assertThat(readMigrationRedirectContent(file)).isNull()
   }
+
+  @Test
+  fun `a background over the limit is dropped`() {
+    val picture = png(1201, 1201)
+    assertThat(checkedMigrationBackground(MigrationImageData(picture, picture), "test")).isNull()
+  }
+
+  @Test
+  fun `a background with one bad variant is dropped`() {
+    assertThat(checkedMigrationBackground(MigrationImageData(png(10, 10), "not a picture".toByteArray()), "test")).isNull()
+  }
+
+  @Test
+  fun `a valid background is kept`() {
+    val picture = MigrationImageData(png(1200, 1200), svg)
+    assertThat(checkedMigrationBackground(picture, "test")).isSameAs(picture)
+  }
+
 }
