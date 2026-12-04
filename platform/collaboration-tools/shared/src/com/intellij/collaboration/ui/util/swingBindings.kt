@@ -540,13 +540,6 @@ fun <T> ComboBoxModel<T>.bindSelectedItemIn(scope: CoroutineScope, flow: StateFl
 
 @ApiStatus.Internal
 @RequiresEdt
-fun <T> StateFlow<Iterable<T>>.toComboBoxModelIn(cs: CoroutineScope): ComboBoxModel<T> =
-  MutableCollectionComboBoxModel(mutableListOf<T>()).also { model ->
-    model.bindChangesIn(cs, this.changesFlow())
-  }
-
-@ApiStatus.Internal
-@RequiresEdt
 fun <T> StateFlow<Iterable<T>>.toListModelIn(cs: CoroutineScope): ListModel<T> =
   CollectionListModel(mutableListOf<T>()).also { model ->
     model.bindChangesIn(cs, this.changesFlow())

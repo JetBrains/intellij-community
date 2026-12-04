@@ -5,13 +5,12 @@ import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil.asObservableIn
 import com.intellij.collaboration.ui.util.DialogWrapperAsync
+import com.intellij.collaboration.ui.util.bindIn
 import com.intellij.collaboration.ui.util.bindSelectedIn
-import com.intellij.collaboration.ui.util.bindSelectedItemIn
 import com.intellij.collaboration.ui.util.bindTextIn
 import com.intellij.collaboration.ui.util.bindValidationOnApplyIn
 import com.intellij.collaboration.ui.util.iconAction
-import com.intellij.collaboration.ui.util.toComboBoxModelIn
-import com.intellij.collaboration.util.getOrNull
+import com.intellij.collaboration.ui.util.selectedItem
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
@@ -19,6 +18,7 @@ import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.ComboboxSpeedSearch
+import com.intellij.ui.MutableCollectionComboBoxModel
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.LabelPosition
 import com.intellij.ui.dsl.builder.actionButton
@@ -32,9 +32,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.gitlab.api.dto.GitLabGroupDTO
 import org.jetbrains.plugins.gitlab.api.dto.GitLabNamespaceDTO
+import org.jetbrains.plugins.gitlab.api.dto.WithGitLabNamespace
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginSource
 import org.jetbrains.plugins.gitlab.authentication.GitLabLoginUtil
 import org.jetbrains.plugins.gitlab.authentication.LoginResult
+import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
 import javax.swing.JComponent
 import javax.swing.JLabel
@@ -57,15 +59,14 @@ internal object GitLabShareProjectDialogComponentFactory {
         onApply { result = vm.state }
 
         row {
-          comboBox(vm.accounts.toComboBoxModelIn(cs), renderer = { _, value, _, _, _ ->
+          val accountsModel = MutableCollectionComboBoxModel<GitLabAccount>()
+          accountsModel.bindIn(cs, vm.accountSelection, vm::selectAccount)
+          comboBox(accountsModel, renderer = { _, value, _, _, _ ->
             if (value == null) return@comboBox JLabel(GitLabBundle.message("share.dialog.account.none"))
             else JLabel("${value.server.toURI().host} - ${value.name}")
           })
             .label(GitLabBundle.message("share.dialog.account.label"), LabelPosition.TOP)
-            .applyToComponent {
-              model.bindSelectedItemIn(cs, vm.account.valueFlow) { vm.account.value = it }
-            }
-            .bindValidationOnApplyIn(cs, vm.account)
+            .bindValidationOnApplyIn(cs, vm.accountValidation)
             .align(AlignX.FILL).resizableColumn()
 
           link(GitLabBundle.message("share.dialog.account.addButton")) { event ->
@@ -73,7 +74,9 @@ internal object GitLabShareProjectDialogComponentFactory {
               project,
               event.source as? JComponent,
               loginSource = GitLabLoginSource.SHARE,
-              uniqueAccountPredicate = { server, username -> vm.accounts.value.none { it.server == server && it.name == username } }
+              uniqueAccountPredicate = { server, username ->
+                vm.accountSelection.value.items.none { it.server == server && it.name == username }
+              }
             ).asSafely<LoginResult.Success>()?.also { (account, credentials) ->
               vm.updateAccount(account, credentials)
             }
@@ -84,14 +87,16 @@ internal object GitLabShareProjectDialogComponentFactory {
           icon(AllIcons.General.Warning)
 
           link(GitLabBundle.message("share.dialog.tokenExpired.label")) { event ->
-            val account = vm.account.value ?: return@link
+            val account = vm.accountSelection.value.selectedItem ?: return@link
             GitLabLoginUtil.reLogIn(
               project,
               event.source as? JComponent,
               account,
               null,
               GitLabLoginSource.SHARE,
-              uniqueAccountPredicate = { server, username -> vm.accounts.value.none { it.server == server && it.name == username } }
+              uniqueAccountPredicate = { server, username ->
+                vm.accountSelection.value.items.none { it.server == server && it.name == username }
+              }
             ).asSafely<LoginResult.Success>()?.also { (account, credentials) ->
               vm.updateAccount(account, credentials)
             }
@@ -100,7 +105,9 @@ internal object GitLabShareProjectDialogComponentFactory {
 
         panel {
           row {
-            comboBox(vm.namespaces.mapState { it.getOrNull() ?: listOf() }.toComboBoxModelIn(cs), renderer = { _, value, _, _, _ ->
+            val namespacesModel = MutableCollectionComboBoxModel<WithGitLabNamespace>()
+            namespacesModel.bindIn(cs, vm.namespaceSelection, vm::selectNamespace)
+            comboBox(namespacesModel, renderer = { _, value, _, _, _ ->
               when (value) {
                 // User namespace
                 is GitLabNamespaceDTO -> JLabel(GitLabBundle.message("share.dialog.namespace.personal", value.fullName))
@@ -108,10 +115,7 @@ internal object GitLabShareProjectDialogComponentFactory {
                 else -> JLabel(GitLabBundle.message("share.dialog.namespace.none"))
               }
             }).label(GitLabBundle.message("share.dialog.namespace.label"), LabelPosition.TOP)
-              .applyToComponent {
-                model.bindSelectedItemIn(cs, vm.namespace.valueFlow) { vm.namespace.value = it }
-              }
-              .bindValidationOnApplyIn(cs, vm.namespace)
+              .bindValidationOnApplyIn(cs, vm.namespaceValidation)
               .align(AlignX.FILL).resizableColumn()
               .applyToComponent {
                 ComboboxSpeedSearch.installSpeedSearch(this) { it.fullName }

@@ -3,9 +3,11 @@ package com.intellij.vcs.gitlab.git.ui
 
 import com.intellij.collaboration.api.HttpStatusErrorException
 import com.intellij.collaboration.async.combineState
+import com.intellij.collaboration.async.combineStates
 import com.intellij.collaboration.async.launchNow
 import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.async.withInitial
+import com.intellij.collaboration.ui.util.ListWithSelection
 import com.intellij.collaboration.ui.util.ValidationBinding
 import com.intellij.collaboration.ui.util.validationBinding
 import com.intellij.collaboration.util.ComputedResult
@@ -62,7 +64,7 @@ internal class GitLabShareProjectDialogViewModel(
   private val cs = parentCs.childScope(javaClass.name, Dispatchers.Default)
 
   private val accountManager: GitLabAccountManager = service<GitLabAccountManager>()
-  val accounts: StateFlow<Set<GitLabAccount>> = accountManager.accountsState
+  private val accounts: StateFlow<Set<GitLabAccount>> = accountManager.accountsState
 
   private val existingRemotes = gitRemotesStateIn(project, cs, started = SharingStarted.Eagerly)
     .mapState { remotes -> remotes.map { it.remote.name }.toSet() }
@@ -208,17 +210,34 @@ internal class GitLabShareProjectDialogViewModel(
   //endregion
 
   //region: validated bindable properties
-  val account: ValidationBinding<GitLabAccount?> = _account.validationBinding(accountValidationError)
-  val namespace: ValidationBinding<@NlsSafe WithGitLabNamespace?> = _namespace.validationBinding(namespaceValidationError)
+  val accountValidation: ValidationBinding<GitLabAccount?> = _account.validationBinding(accountValidationError)
+  val namespaceValidation: ValidationBinding<WithGitLabNamespace?> = _namespace.validationBinding(namespaceValidationError)
 
   val repositoryName: ValidationBinding<@NlsSafe String> = _repositoryName.validationBinding(repositoryNameValidationError)
   val remoteName: ValidationBinding<@NlsSafe String> = _remoteName.validationBinding(remoteNameValidationError)
   //endregion
 
+  /**
+   * The accounts and the selected account.
+   * When the accounts do not have the account of [selectAccount], the first account is selected.
+   */
+  val accountSelection: StateFlow<ListWithSelection<GitLabAccount>> = combineStates(accounts, _account) { accounts, account ->
+    ListWithSelection.simple(accounts.toList(), account)
+  }
+
+  /**
+   * The loaded namespaces and the selected namespace.
+   * The list is empty while the namespaces load and after they fail to load.
+   */
+  val namespaceSelection: StateFlow<ListWithSelection<WithGitLabNamespace>> =
+    combineStates(namespaces, _namespace) { namespaces, namespace ->
+      ListWithSelection.simple(namespaces.getOrNull().orEmpty(), namespace)
+    }
+
   init {
     cs.launchNow {
       namespaces.collect { namespacesResult ->
-        val namespaces = namespacesResult.getOrNull() ?: return@collect
+        val namespaces = namespacesResult.getOrNull().orEmpty()
         if (_namespace.value == null || _namespace.value !in namespaces) {
           _namespace.value = namespaces.firstOrNull()
         }
@@ -237,12 +256,26 @@ internal class GitLabShareProjectDialogViewModel(
   val state
     get() = GitLabShareProjectDialogResult(
       api.value!!,
-      namespace.value!!,
+      _namespace.value!!,
       repositoryName.value,
       remoteName.value,
       isPrivate.value,
       description.value,
     )
+
+  /**
+   * Selects [account] when the accounts have it.
+   */
+  fun selectAccount(account: GitLabAccount) {
+    _account.value = account
+  }
+
+  /**
+   * Selects [namespace] when the loaded namespaces have it.
+   */
+  fun selectNamespace(namespace: WithGitLabNamespace) {
+    _namespace.value = namespace
+  }
 
   fun updateAccount(account: GitLabAccount, credentials: GitLabCredentials) {
     cs.launchNow {
