@@ -32,6 +32,12 @@ fun createExtraButton(icon: Icon, active: Boolean): JComponent {
   return panel
 }
 
+/**
+ * The index of the inline button under the pointer in the selected row of the popup list [list], or `null` when the
+ * pointer is on no button. The popup repaints [list] when this index changes.
+ */
+fun activeInlineButtonIndex(list: JList<*>): Int? = (list as? ListPopupImpl.ListWithInlineButtons)?.selectedButtonIndex
+
 fun calcButtonIndex(list: JList<*>, buttonsCount: Int, point: Point): Int? {
   val index = list.selectedIndex
   val bounds = list.getCellBounds(index, index) ?: return null

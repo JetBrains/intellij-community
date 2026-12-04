@@ -28,7 +28,7 @@ internal interface PopupInlineActionsSupport {
 
 
   fun hasExtraButtons(element: Any?): Boolean = calcExtraButtonsCount(element) > 0
-  fun getActiveButtonIndex(list: JList<*>): Int? = (list as? ListPopupImpl.ListWithInlineButtons)?.selectedButtonIndex
+  fun getActiveButtonIndex(list: JList<*>): Int? = activeInlineButtonIndex(list)
 }
 
 internal fun createSupport(popup: ListPopupImpl): PopupInlineActionsSupport {

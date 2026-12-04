@@ -221,12 +221,30 @@ open class ProjectToolbarWidgetAction : ExpandableComboAction(), DumbAware {
    */
   protected open fun projectIcon(project: Project): Icon? = ProjectWindowCustomizerService.getInstance().getProjectIcon(project)
 
+  /**
+   * The renderers of the rows of one popup: the function gives the renderer of the rows of an action, or `null` for a row
+   * of the platform. `null` keeps the platform look for each row. A product whose popup lists its own rows gives them its
+   * own look here. The popup puts the section title above such a row, as above each other row.
+   *
+   * Each popup calls this once, so a renderer lives as long as its popup and takes the UI settings of the moment.
+   *
+   * The inline buttons of the row keep the behavior of the platform: the popup finds the button under the pointer in the
+   * right end of the row, so the renderer draws its buttons there.
+   */
+  protected open fun createPopupRowRenderers(): ((AnAction) -> ListCellRenderer<PopupFactoryImpl.ActionItem>?)? = null
+
   private fun createPopup(project: Project, step: ListPopupStep<PopupFactoryImpl.ActionItem>): ListPopup {
     val widgetRenderer = ProjectWidgetRenderer()
+    val popupRowRenderer = createPopupRowRenderers()
     val renderer = Function<ListCellRenderer<Any>, ListCellRenderer<out Any>> { base ->
       ListCellRenderer<PopupFactoryImpl.ActionItem> { list, value, index, isSelected, cellHasFocus ->
         val action = (value as PopupFactoryImpl.ActionItem).action
-        if (action is ProjectToolbarWidgetPresentable) {
+        val rowRenderer = popupRowRenderer?.invoke(action)
+        if (rowRenderer != null) {
+          val row = rowRenderer.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus) as JComponent
+          withSeparatorAbove(row, getPopupSeparator(list, value), hideLine = index == 0)
+        }
+        else if (action is ProjectToolbarWidgetPresentable) {
           widgetRenderer.getListCellRendererComponent(
             list = list,
             value = value,
@@ -420,16 +438,7 @@ private class ProjectWidgetRenderer : ListCellRenderer<PopupFactoryImpl.ActionIt
     isSelected: Boolean,
     cellHasFocus: Boolean,
   ): Component {
-    return createRecentProjectPane(value as PopupFactoryImpl.ActionItem, isSelected, getSeparator(list, value), index == 0)
-  }
-
-  private fun getSeparator(list: JList<out PopupFactoryImpl.ActionItem>?, value: PopupFactoryImpl.ActionItem?): ListSeparator? {
-    val model = list?.model as? ListPopupModel<*> ?: return null
-    val hasSeparator = model.isSeparatorAboveOf(value)
-    if (!hasSeparator) {
-      return null
-    }
-    return ListSeparator(model.getCaptionAboveOf(value))
+    return createRecentProjectPane(value as PopupFactoryImpl.ActionItem, isSelected, getPopupSeparator(list, value), index == 0)
   }
 
   private fun createRecentProjectPane(value: PopupFactoryImpl.ActionItem, isSelected: Boolean, separator: ListSeparator?, hideLine: Boolean): JComponent {
@@ -544,20 +553,35 @@ private class ProjectWidgetRenderer : ListCellRenderer<PopupFactoryImpl.ActionIt
     AccessibleContextUtil.setCombinedName(result, nameLbl, " - ", providerPathLbl, " - ", projectPathLbl)
     AccessibleContextUtil.setCombinedDescription(result, nameLbl, " - ", providerPathLbl, " - ", projectPathLbl)
 
-    if (separator == null) {
-      return result
-    }
-
-    val res = NonOpaquePanel(BorderLayout())
-    res.border = JBUI.Borders.empty()
-    res.add(createSeparator(separator, hideLine), BorderLayout.NORTH)
-    res.add(result, BorderLayout.CENTER)
-
-    AccessibleContextUtil.setName(res, result)
-    AccessibleContextUtil.setDescription(res, result)
-
-    return res
+    return withSeparatorAbove(result, separator, hideLine)
   }
+}
+
+/** The separator that the popup model of [list] has above [value], or `null` when it has none. */
+private fun getPopupSeparator(list: JList<out PopupFactoryImpl.ActionItem>?, value: PopupFactoryImpl.ActionItem?): ListSeparator? {
+  val model = list?.model as? ListPopupModel<*> ?: return null
+  val hasSeparator = model.isSeparatorAboveOf(value)
+  if (!hasSeparator) {
+    return null
+  }
+  return ListSeparator(model.getCaptionAboveOf(value))
+}
+
+/** [row] with [separator] above it, or [row] itself when there is no separator. [hideLine] hides the line of the separator. */
+private fun withSeparatorAbove(row: JComponent, separator: ListSeparator?, hideLine: Boolean): JComponent {
+  if (separator == null) {
+    return row
+  }
+
+  val res = NonOpaquePanel(BorderLayout())
+  res.border = JBUI.Borders.empty()
+  res.add(createSeparator(separator, hideLine), BorderLayout.NORTH)
+  res.add(row, BorderLayout.CENTER)
+
+  AccessibleContextUtil.setName(res, row)
+  AccessibleContextUtil.setDescription(res, row)
+
+  return res
 }
 
 private fun createSeparator(separator: ListSeparator, hideLine: Boolean): JComponent {
