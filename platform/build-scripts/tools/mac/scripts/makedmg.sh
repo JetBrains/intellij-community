@@ -74,7 +74,15 @@ retry "Waiting for $MOUNT_POINT unmounted" 10 [ ! -d "$MOUNT_POINT" ]
 
 # mount this image
 log "Mounting unpacked r/w disk image..."
-device=$(hdiutil attach -readwrite -noverify -noautoopen -mountpoint "$MOUNT_POINT" "$TEMP_DMG" | grep '^/dev/' | awk 'NR==1{print $1}')
+attach_output=$(hdiutil attach -readwrite -noverify -noautoopen -mountpoint "$MOUNT_POINT" "$TEMP_DMG")
+device=$(printf '%s\n' "$attach_output" | grep '^/dev/' | awk 'NR==1{print $1}')
+slice_device=$(printf '%s\n' "$attach_output" | awk '$2 == "Apple_HFS" { print $1; exit }')
+if [ -z "$slice_device" ]; then
+  log "No Apple_HFS slice found in hdiutil attach output"
+  exit 1
+fi
+# fsck_hfs operates on the raw node of the HFS+ slice, not the partition map.
+raw_slice_device="${slice_device/#\/dev\/disk/\/dev\/rdisk}"
 log "Mounted as $device"
 sleep 10
 find "$MOUNT_POINT" -maxdepth 1
@@ -119,8 +127,19 @@ if [ "$CHECK_LAUNCHER_INTEGRITY" = "true" ]; then
   fi
 fi
 
+sync --file-system "$MOUNT_POINT"
+retry "Unmounting disk" 3 diskutil unmount "$MOUNT_POINT"
+
+if ! fsck_hfs -n "$raw_slice_device"; then
+  log "Repairing HFS+ volume on $raw_slice_device"
+  fsck_hfs -fy "$raw_slice_device"
+  if ! fsck_hfs -n "$raw_slice_device"; then
+    log "HFS+ volume on $raw_slice_device is still corrupt after repair"
+    exit 1
+  fi
+fi
+
 function detach_disk() {
-  sync --file-system "$MOUNT_POINT"
   hdiutil detach "$device"
 }
 
