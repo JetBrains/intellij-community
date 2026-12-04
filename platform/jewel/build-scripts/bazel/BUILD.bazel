@@ -347,6 +347,7 @@ kt_jvm_test(
     associates = [":jewel-bazel-scripts-utils"],
     test_class = "org.jetbrains.jewel.scripts.bazel.JewelBazelScriptsUtilsTest",
     deps = [
+        ":bazel-test-utils",
         "@lib//:junit4",
         "@lib//:kotlin-stdlib",
         "@lib//:libraries-kotlinx-coroutines-test-kotlinx-coroutines-test",
@@ -561,6 +562,38 @@ kt_jvm_test(
     ],
 )
 
+METALAVA_SIGNATURES_TEST_DEPS = [
+    ":bazel-test-utils",
+    ":jewel-bazel-scripts-utils",
+    "@lib//:junit4",
+    "@lib//:kotlin-stdlib",
+    "@rules_kotlin//kotlin/compiler:kotlin-test",
+]
+
+kt_jvm_test(
+    name = "metalavaModulesTest",
+    srcs = ["src/test/kotlin/org/jetbrains/jewel/scripts/bazel/MetalavaModulesTest.kt"],
+    associates = [":metalava-signatures"],
+    test_class = "org.jetbrains.jewel.scripts.bazel.MetalavaModulesTest",
+    deps = METALAVA_SIGNATURES_TEST_DEPS,
+)
+
+kt_jvm_test(
+    name = "metalavaApiDumpPatchTest",
+    srcs = ["src/test/kotlin/org/jetbrains/jewel/scripts/bazel/MetalavaApiDumpPatchTest.kt"],
+    associates = [":metalava-signatures"],
+    test_class = "org.jetbrains.jewel.scripts.bazel.MetalavaApiDumpPatchTest",
+    deps = METALAVA_SIGNATURES_TEST_DEPS,
+)
+
+kt_jvm_test(
+    name = "metalavaSignaturesTest",
+    srcs = ["src/test/kotlin/org/jetbrains/jewel/scripts/bazel/MetalavaSignaturesTest.kt"],
+    associates = [":metalava-signatures"],
+    test_class = "org.jetbrains.jewel.scripts.bazel.MetalavaSignaturesTest",
+    deps = METALAVA_SIGNATURES_TEST_DEPS,
+)
+
 jvm_library(
     name = "detekt-plugin-test-runner-lib",
     testonly = True,
@@ -702,3 +735,47 @@ java_binary(
 )
 
 # TODO: create other handy variations of the detekt script? lintThenDetekt or others?
+
+# Run this on CLI like: bazel run //platform/jewel/build-scripts/bazel:metalava -- help issues
+#
+# Metalava runs in its own JVM. Its closure pins its own Clikt and Kotlin stdlib, so it must not share a
+# classpath with the other scripts of this package. The last flag stops the JDK warning about the
+# sun.misc.Unsafe calls of the IntelliJ core inside Metalava.
+java_binary(
+    name = "metalava",
+    jvm_flags = [
+        "-Djava.awt.headless=true",
+        "-Dapple.awt.UIElement=true",
+        "--sun-misc-unsafe-memory-access=allow",
+    ],
+    main_class = "com.android.tools.metalava.Driver",
+    runtime_deps = ["@jewel_metalava_maven//:com_android_tools_metalava_metalava"],
+)
+
+jvm_library(
+    name = "metalava-signatures",
+    srcs = [
+        "src/main/kotlin/org/jetbrains/jewel/scripts/bazel/MetalavaApiDumpPatch.kt",
+        "src/main/kotlin/org/jetbrains/jewel/scripts/bazel/MetalavaModules.kt",
+        "src/main/kotlin/org/jetbrains/jewel/scripts/bazel/MetalavaSignatures.kt",
+    ],
+    deps = [
+        ":clikt-dependencies",
+        ":clikt-utils",
+        ":jewel-bazel-scripts-utils",
+        "//platform/bazel-runfiles",
+        "@lib//:kotlin-stdlib",
+    ],
+)
+
+# Run this on CLI like: bazel run //platform/jewel/build-scripts/bazel:metalavaSignatures -- validate
+#
+# The runner starts the :metalava launcher as a separate process for each module and API surface: once for
+# `update`, and twice for `validate`, which writes the dump and then checks it.
+java_binary(
+    name = "metalavaSignatures",
+    data = [":metalava"],
+    jvm_flags = ["-Djewel.metalava.launcher=$(rlocationpath :metalava)"],
+    main_class = "org.jetbrains.jewel.scripts.bazel.MetalavaSignaturesKt",
+    runtime_deps = [":metalava-signatures"],
+)

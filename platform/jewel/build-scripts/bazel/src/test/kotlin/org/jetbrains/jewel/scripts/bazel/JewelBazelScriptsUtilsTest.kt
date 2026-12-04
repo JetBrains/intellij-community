@@ -1,6 +1,8 @@
 package org.jetbrains.jewel.scripts.bazel
 
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ForkJoinPool
 import kotlin.system.measureTimeMillis
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -152,5 +154,103 @@ class JewelBazelScriptsUtilsTest {
     @Test
     fun `tokenizeCommand throws on an unterminated double quote`() {
         assertFailsWith<IllegalStateException> { tokenizeCommand("echo \"unterminated") }
+    }
+
+    @Test
+    fun `parseBazelOutputRoots reads both directories in any order and ignores other lines`() {
+        val roots =
+            parseBazelOutputRoots(
+                """
+                INFO: Invocation ID: 7d05ffb1
+                execution_root: /cache/bazel/execroot/_main
+                output_base: /cache/bazel
+                """
+                    .trimIndent()
+            )
+
+        assertEquals("/cache/bazel", roots.outputBase)
+        assertEquals("/cache/bazel/execroot/_main", roots.executionRoot)
+    }
+
+    @Test
+    fun `BazelOutputRoots resolves a fetched dependency under the output base`() {
+        val roots = BazelOutputRoots(outputBase = "/cache/bazel", executionRoot = "/cache/bazel/execroot/_main")
+
+        assertEquals("/cache/bazel/external/lib+/file/a.jar", roots.resolve("external/lib+/file/a.jar"))
+    }
+
+    @Test
+    fun `BazelOutputRoots resolves a generated file under the execution root`() {
+        val roots = BazelOutputRoots(outputBase = "/cache/bazel", executionRoot = "/cache/bazel/execroot/_main")
+
+        assertEquals(
+            "/cache/bazel/execroot/_main/bazel-out/jvm-fastbuild/bin/platform/jewel/ui/ui.abi.jar",
+            roots.resolve("bazel-out/jvm-fastbuild/bin/platform/jewel/ui/ui.abi.jar"),
+        )
+    }
+
+    @Test(timeout = 20_000)
+    fun `DefaultProcessRunner reads a large error output while the common pool is busy`() {
+        Assume.assumeFalse(System.getProperty("os.name").startsWith("Windows", ignoreCase = true))
+
+        // Each worker of the common pool waits, as it does when it reads the output of another process.
+        val release = CountDownLatch(1)
+        val pool = ForkJoinPool.commonPool()
+        repeat(pool.parallelism.coerceAtLeast(1)) { pool.execute { release.await() } }
+
+        try {
+            // 200,000 characters do not fit in the pipe of the error stream, so the process waits for a reader.
+            val command = listOf("sh", "-c", "head -c 200000 /dev/zero | tr '\\0' 'e' >&2; echo done")
+
+            val output = DefaultProcessRunner.run(command, File("."))
+
+            assertEquals(0, output.exitCode)
+            assertEquals("done\n", output.stdout)
+            assertEquals(200_000, output.stderr.length)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    private fun workspaceWithFakeBazel(exitCode: Int): File {
+        val workspace = createSafeTempDir("fake-bazel-workspace").resolve("workspace-${System.nanoTime()}")
+        workspace.mkdirs()
+        workspace.resolve("bazel.cmd").apply {
+            writeText("#!/bin/sh\necho \"the result of $1\"\necho \"the progress of $1\" >&2\nexit $exitCode\n")
+            setExecutable(true)
+        }
+        return workspace
+    }
+
+    @Test
+    fun `a Bazel command returns the output stream without the progress of the error stream`() {
+        Assume.assumeFalse(System.getProperty("os.name").startsWith("Windows", ignoreCase = true))
+        val bazel = bazelCommandOf(workspaceWithFakeBazel(exitCode = 0))
+
+        assertEquals("the result of query\n", bazel("query", "//platform/jewel/..."))
+        assertEquals("the result of build\n", bazel("build", "//platform/jewel/ui"))
+    }
+
+    @Test
+    fun `a failed quiet Bazel command reports its error stream`() {
+        Assume.assumeFalse(System.getProperty("os.name").startsWith("Windows", ignoreCase = true))
+        val bazel = bazelCommandOf(workspaceWithFakeBazel(exitCode = 7))
+
+        val error = assertFailsWith<IllegalStateException> { bazel("query", "//platform/jewel/...") }
+
+        assertEquals(
+            "The Bazel command 'query //platform/jewel/...' failed with exit code 7:\nthe progress of query",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `a failed Bazel build reports only the exit code, because its progress went to the terminal`() {
+        Assume.assumeFalse(System.getProperty("os.name").startsWith("Windows", ignoreCase = true))
+        val bazel = bazelCommandOf(workspaceWithFakeBazel(exitCode = 1))
+
+        val error = assertFailsWith<IllegalStateException> { bazel("build", "//platform/jewel/ui") }
+
+        assertEquals("The Bazel command 'build //platform/jewel/ui' failed with exit code 1.", error.message)
     }
 }

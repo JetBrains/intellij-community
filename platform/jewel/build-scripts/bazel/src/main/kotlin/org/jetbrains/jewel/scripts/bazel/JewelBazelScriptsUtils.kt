@@ -3,8 +3,11 @@
 package org.jetbrains.jewel.scripts.bazel
 
 import java.io.File
+import java.io.IOException
+import java.util.Properties
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +56,19 @@ fun getJewelRoot(): File? = File(getBuildWorkspaceDirectory(), "platform/jewel")
 fun resolvePath(path: String): File {
     val file = File(path)
     return if (file.isAbsolute) file else File(getBuildWorkspaceDirectory(), path)
+}
+
+/**
+ * Reads the Jewel API version, `jewel.release.version`, from the `gradle.properties` file of [jewelDir].
+ *
+ * @return The version, or `null` when the file or the property is missing or blank.
+ */
+fun readJewelReleaseVersion(jewelDir: File): String? {
+    val propertiesFile = File(jewelDir, "gradle.properties")
+    if (!propertiesFile.isFile) return null
+
+    val properties = Properties().apply { propertiesFile.inputStream().use { load(it) } }
+    return properties.getProperty("jewel.release.version")?.trim()?.takeIf { it.isNotBlank() }
 }
 
 val isWindows: Boolean = "windows" in System.getProperty("os.name").lowercase()
@@ -416,4 +432,105 @@ fun String.asLink(url: String): String {
     if (!doesTerminalSupportHyperlinks()) return this
     val bell = '\u0007' // Bell character (acts as separator)
     return "$CONTROL_CODE]8;;$url$bell$this$CONTROL_CODE]8;;$bell"
+}
+
+/** The result of one finished process: its exit code and its two output streams. */
+class ProcessOutput(val exitCode: Int, val stdout: String, val stderr: String)
+
+/**
+ * Starts a process and waits for it. Throws [IOException] when the executable does not start.
+ *
+ * It differs from [CommandRunner] in three ways. It takes the arguments as a list, so an argument with a space or a
+ * quote needs no escape. It keeps the two output streams separate. It has no timeout.
+ */
+fun interface ProcessRunner {
+    fun run(command: List<String>, workingDir: File): ProcessOutput
+}
+
+/**
+ * A [ProcessRunner] that keeps the two output streams separate. It reads the error stream on a thread of its own and
+ * the output stream on the calling thread, so a large output on one stream cannot block the other. The reader does
+ * not come from a shared thread pool: callers start many processes at the same time, and a pool that is busy with
+ * other readers would leave the error stream without a reader.
+ */
+object DefaultProcessRunner : ProcessRunner {
+    override fun run(command: List<String>, workingDir: File): ProcessOutput {
+        val process = ProcessBuilder(command).directory(workingDir).start()
+        var stderr = ""
+        val stderrReader = thread(isDaemon = true) { stderr = process.errorStream.bufferedReader().readText() }
+        val stdout = process.inputStream.bufferedReader().readText()
+        stderrReader.join()
+        return ProcessOutput(process.waitFor(), stdout, stderr)
+    }
+}
+
+/** The key of the `JavaInfo` provider in the `providers(target)` dictionary of `bazel cquery --output=starlark`. */
+const val JAVA_INFO_KEY: String = "@@rules_java+//java/private:java_info.bzl%JavaInfo"
+
+/** Runs one Bazel command, such as `query` or `build`, and returns its standard output. */
+fun interface BazelCommand {
+    operator fun invoke(vararg args: String): String
+}
+
+/**
+ * Returns a [BazelCommand] that runs the `bazel.cmd` wrapper of [workspaceDir]. It fails when Bazel exits with an
+ * error.
+ *
+ * A `build` command can take minutes, so its progress goes to the terminal. The other commands are quiet, and the
+ * failure message holds their error stream.
+ */
+fun bazelCommandOf(workspaceDir: File): BazelCommand {
+    val bazelCmd = File(workspaceDir, "bazel.cmd").absolutePath
+    return BazelCommand { args -> runBazelCommand(bazelCmd, workspaceDir, *args) }
+}
+
+/**
+ * Runs [bazelCmd] with [args] in [workspaceDir] and returns its standard output. Fails when the exit code is not 0.
+ *
+ * Bazel writes its progress (`INFO:`, `Loading:`, `Analyzing:`) to the standard error stream and the result to the
+ * standard output stream. The two streams must stay separate, or the progress corrupts the result.
+ */
+private fun runBazelCommand(bazelCmd: String, workspaceDir: File, vararg args: String): String {
+    val command = listOf(bazelCmd, *args)
+    val output =
+        if (args.firstOrNull() == "build") {
+            val process =
+                ProcessBuilder(command).directory(workspaceDir).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+            val stdout = process.inputStream.bufferedReader().readText()
+            ProcessOutput(process.waitFor(), stdout, stderr = "")
+        } else {
+            DefaultProcessRunner.run(command, workspaceDir)
+        }
+    check(output.exitCode == 0) {
+        val details = if (output.stderr.isBlank()) "." else ":\n${output.stderr.trimEnd()}"
+        "The Bazel command '${args.joinToString(" ")}' failed with exit code ${output.exitCode}$details"
+    }
+    return output.stdout
+}
+
+/**
+ * The two directories that hold the files of a path that Bazel prints.
+ *
+ * An `external/...` path is a fetched dependency. It is under [outputBase]. The execution root has an `external/`
+ * directory too, but it links only the repositories of the last build. A `bazel-out/...` path is a generated file.
+ * It is under [executionRoot].
+ */
+class BazelOutputRoots(val outputBase: String, val executionRoot: String) {
+    fun resolve(path: String): String =
+        if (path.startsWith("external/")) "$outputBase/$path" else "$executionRoot/$path"
+}
+
+/** Reads the [BazelOutputRoots] of the workspace from `bazel info`. */
+fun readBazelOutputRoots(bazel: BazelCommand): BazelOutputRoots =
+    parseBazelOutputRoots(bazel("info", "output_base", "execution_root"))
+
+internal fun parseBazelOutputRoots(bazelInfoOutput: String): BazelOutputRoots {
+    val infoByKey =
+        bazelInfoOutput
+            .lineSequence()
+            .mapNotNull { line ->
+                line.indexOf(": ").takeIf { it != -1 }?.let { line.substring(0, it) to line.substring(it + 2) }
+            }
+            .toMap()
+    return BazelOutputRoots(infoByKey.getValue("output_base"), infoByKey.getValue("execution_root"))
 }

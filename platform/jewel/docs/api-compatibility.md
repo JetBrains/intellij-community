@@ -183,3 +183,39 @@ All deprecation messages should point to the latest available non-deprecated API
 
 If the failure is not an API dump change, but a Metalava finding that should be suppressed instead, update the matching
 baseline file.
+
+## Run the checks with Bazel
+
+The same commands run without Gradle. Run them from the repository root:
+
+```shell
+./bazel.cmd run //platform/jewel/build-scripts/bazel:metalavaSignatures -- validate
+./bazel.cmd run //platform/jewel/build-scripts/bazel:metalavaSignatures -- update
+./bazel.cmd run //platform/jewel/build-scripts/bazel:metalavaSignatures -- clean-baselines
+```
+
+The commands take the options of the script: `--module`, `--stable-only`, `--experimental-only`, `--release` and, for
+`validate`, `--update-baseline`. The `--module` option also takes a directory, for example `markdown/core`. The
+`--force` option has no Bazel equivalent, because Bazel always builds what changed.
+
+The `validate` and `update` commands start several Metalava processes at the same time. The `--jobs` option sets how
+many. The default is 4, or the number of processors when the machine has fewer.
+
+The Bazel runner gives Metalava the same options as the Gradle tasks. The classpath comes from Bazel, so the library
+versions on it can differ from the Gradle ones. The runner writes the current dump and the patch to the same
+`build/reports/metalava/` directory of the module.
+
+To run Metalava itself, for example to list the issues that a baseline can hold:
+
+```shell
+./bazel.cmd run //platform/jewel/build-scripts/bazel:metalava -- help issues
+```
+
+Bazel downloads the Metalava jars that the lock file [`metalava_maven_install.json`](../metalava_maven_install.json)
+lists. The Metalava version is in [`jewel_deps.MODULE.bazel`](../jewel_deps.MODULE.bazel). Keep it equal to the
+version in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml). After a version change, regenerate the lock
+file on Linux or macOS:
+
+```shell
+./bazel.cmd run @@rules_jvm_external++maven+unpinned_jewel_metalava_maven//:pin
+```
