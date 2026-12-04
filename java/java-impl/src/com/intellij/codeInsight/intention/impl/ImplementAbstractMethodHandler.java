@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package com.intellij.codeInsight.intention.impl;
 
@@ -6,7 +6,6 @@ import com.intellij.codeInsight.CodeInsightBundle;
 import com.intellij.codeInsight.FileModificationService;
 import com.intellij.codeInsight.generation.OverrideImplementUtil;
 import com.intellij.ide.util.PsiClassRenderingInfo;
-import com.intellij.ide.util.PsiElementListCellRenderer;
 import com.intellij.ide.util.PsiElementRenderingInfo;
 import com.intellij.java.JavaBundle;
 import com.intellij.openapi.application.ApplicationManager;
@@ -17,12 +16,11 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
-import com.intellij.openapi.ui.popup.IPopupChooserBuilder;
-import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.platform.backend.presentation.TargetPresentation;
 import com.intellij.pom.java.JavaFeature;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocumentManager;
@@ -39,9 +37,12 @@ import com.intellij.psi.util.PsiFormatUtilBase;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.psi.util.TypeConversionUtil;
-import com.intellij.util.ArrayUtil;
+import com.intellij.ui.list.TargetPopup;
 import com.intellij.util.IncorrectOperationException;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.ListSelectionModel;
 import java.util.ArrayList;
@@ -53,6 +54,23 @@ import java.util.Set;
 
 public class ImplementAbstractMethodHandler {
   private static final Logger LOG = Logger.getInstance(ImplementAbstractMethodHandler.class);
+
+  /**
+   * Renders a class, or an enum constant without an initializing class.
+   */
+  private static final PsiElementRenderingInfo<PsiElement> TARGET_RENDERING_INFO = new PsiElementRenderingInfo<>() {
+    @Override
+    public @NotNull String getPresentableText(@NotNull PsiElement element) {
+      return element instanceof PsiClass psiClass ? PsiClassRenderingInfo.INSTANCE.getPresentableText(psiClass)
+                                                  : ((PsiEnumConstant)element).getName();
+    }
+
+    @Override
+    public @Nullable String getContainerText(@NotNull PsiElement element) {
+      return element instanceof PsiClass ? PsiClassRenderingInfo.getContainerTextStatic(element)
+                                         : ((PsiEnumConstant)element).getContainingClass().getQualifiedName();
+    }
+  };
 
   private final Project myProject;
   private final Editor myEditor;
@@ -68,37 +86,18 @@ public class ImplementAbstractMethodHandler {
     PsiDocumentManager.getInstance(myProject).commitAllDocuments();
 
     Ref<@Nls String> problemDetected = new Ref<>();
-    final PsiElement[][] result = new PsiElement[1][];
+    Ref<List<TargetRow>> result = new Ref<>();
     ProgressManager.getInstance().runProcessWithProgressSynchronously(() -> ReadAction.runBlocking(() -> {
       final PsiClass psiClass = myMethod.getContainingClass();
       if (!psiClass.isValid()) return;
-      if (!psiClass.isEnum()) {
-        result[0] = getClassImplementations(psiClass, problemDetected);
-      }
-      else {
-        final List<PsiElement> enumConstants = new ArrayList<>();
-        for (PsiField field : psiClass.getFields()) {
-          if (field instanceof PsiEnumConstant) {
-            final PsiEnumConstantInitializer initializingClass = ((PsiEnumConstant)field).getInitializingClass();
-            if (initializingClass != null) {
-              PsiMethod method = initializingClass.findMethodBySignature(myMethod, true);
-              if (method == null || !method.getContainingClass().equals(initializingClass)) {
-                enumConstants.add(initializingClass);
-              }
-            }
-            else {
-              enumConstants.add(field);
-            }
-          }
-        }
-        result[0] = PsiUtilCore.toPsiElementArray(enumConstants);
-      }
+      PsiElement[] targets = psiClass.isEnum() ? getEnumConstantImplementations(psiClass) : getClassImplementations(psiClass, problemDetected);
+      result.set(createRows(targets));
     }), JavaBundle.message("intention.implement.abstract.method.searching.for.descendants.progress"), true, myProject);
 
-    PsiElement[] elements = result[0];
-    if (elements == null) return;
+    List<TargetRow> rows = result.get();
+    if (rows == null) return;
 
-    if (elements.length == 0) {
+    if (rows.isEmpty()) {
       Messages.showMessageDialog(myProject,
                                  problemDetected.isNull() ? JavaBundle.message("intention.implement.abstract.method.error.no.classes.message") : problemDetected.get(),
                                  JavaBundle.message("intention.implement.abstract.method.error.no.classes.title"),
@@ -106,26 +105,21 @@ public class ImplementAbstractMethodHandler {
       return;
     }
 
-    if (elements.length == 1) {
-      implementInClass(new Object[]{elements[0]});
+    if (rows.size() == 1) {
+      implementInClass(new Object[]{rows.getFirst().target()});
       return;
     }
 
-    final MyPsiElementListCellRenderer elementListCellRenderer = new MyPsiElementListCellRenderer();
-    elementListCellRenderer.sort(elements);
-    final IPopupChooserBuilder<PsiElement> builder = JBPopupFactory.getInstance()
-      .createPopupChooserBuilder(List.of(elements))
+    TargetPopup.buildTargetPopupWithMultiSelect(rows, TargetRow::presentation, row -> true)
       .setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION)
-      .setRenderer(elementListCellRenderer)
-      .setTitle(CodeInsightBundle.message("intention.implement.abstract.method.class.chooser.title")).
-                                                                     setItemsChosenCallback((selectedValues) -> {
-          if (!selectedValues.isEmpty()) {
-            implementInClass(ArrayUtil.toObjectArray(selectedValues));
-          }
-        })
-      .withHintUpdateSupply();
-    elementListCellRenderer.installSpeedSearch(builder);
-    builder.createPopup().showInBestPositionFor(myEditor);
+      .setTitle(CodeInsightBundle.message("intention.implement.abstract.method.class.chooser.title"))
+      .setItemsChosenCallback(chosenRows -> {
+        if (!chosenRows.isEmpty()) {
+          implementInClass(ContainerUtil.map2Array(chosenRows, Object.class, TargetRow::target));
+        }
+      })
+      .createPopup()
+      .showInBestPositionFor(myEditor);
   }
 
   public void implementInClass(final Object[] selection) {
@@ -161,6 +155,25 @@ public class ImplementAbstractMethodHandler {
     }, JavaBundle.message("intention.implement.abstract.method.command.name"), null);
   }
 
+  private PsiElement @NotNull [] getEnumConstantImplementations(@NotNull PsiClass psiClass) {
+    final List<PsiElement> enumConstants = new ArrayList<>();
+    for (PsiField field : psiClass.getFields()) {
+      if (field instanceof PsiEnumConstant) {
+        final PsiEnumConstantInitializer initializingClass = ((PsiEnumConstant)field).getInitializingClass();
+        if (initializingClass != null) {
+          PsiMethod method = initializingClass.findMethodBySignature(myMethod, true);
+          if (method == null || !method.getContainingClass().equals(initializingClass)) {
+            enumConstants.add(initializingClass);
+          }
+        }
+        else {
+          enumConstants.add(field);
+        }
+      }
+    }
+    return PsiUtilCore.toPsiElementArray(enumConstants);
+  }
+
   private PsiClass[] getClassImplementations(final PsiClass psiClass, Ref<@Nls String> problemDetected) {
     ArrayList<PsiClass> list = new ArrayList<>();
     Set<String> classNamesWithPotentialImplementations = new LinkedHashSet<>();
@@ -188,31 +201,25 @@ public class ImplementAbstractMethodHandler {
     return list.toArray(PsiClass.EMPTY_ARRAY);
   }
 
-  private static class MyPsiElementListCellRenderer extends PsiElementListCellRenderer<PsiElement> {
-    private final PsiElementRenderingInfo<PsiClass> myInfo = PsiClassRenderingInfo.INSTANCE;
+  /**
+   * Sorts the targets: the enum constants first, then the classes.
+   */
+  private static @NotNull List<TargetRow> createRows(PsiElement @NotNull [] targets) {
+    Comparator<PsiClass> classComparator = PsiElementRenderingInfo.getComparator(PsiClassRenderingInfo.INSTANCE);
+    Arrays.sort(targets, (o1, o2) -> {
+      if (o1 instanceof PsiEnumConstant c1 && o2 instanceof PsiEnumConstant c2) {
+        return c1.getName().compareTo(c2.getName());
+      }
+      if (o1 instanceof PsiEnumConstant) return -1;
+      if (o2 instanceof PsiEnumConstant) return 1;
+      return classComparator.compare((PsiClass)o1, (PsiClass)o2);
+    });
+    return ContainerUtil.map(targets, target -> new TargetRow(target, PsiElementRenderingInfo.targetPresentation(target, TARGET_RENDERING_INFO)));
+  }
 
-    void sort(PsiElement[] result) {
-      final Comparator<PsiClass> comparator = PsiElementRenderingInfo.getComparator(myInfo);
-      Arrays.sort(result, (o1, o2) -> {
-        if (o1 instanceof PsiEnumConstant && o2 instanceof PsiEnumConstant) {
-          return ((PsiEnumConstant)o1).getName().compareTo(((PsiEnumConstant)o2).getName());
-        }
-        if (o1 instanceof PsiEnumConstant) return -1;
-        if (o2 instanceof PsiEnumConstant) return 1;
-        return comparator.compare((PsiClass)o1, (PsiClass)o2);
-      });
-    }
-
-    @Override
-    public String getElementText(PsiElement element) {
-      return element instanceof PsiClass ? myInfo.getPresentableText((PsiClass)element)
-                                         : ((PsiEnumConstant)element).getName();
-    }
-
-    @Override
-    protected String getContainerText(PsiElement element, String name) {
-      return element instanceof PsiClass ? PsiClassRenderingInfo.getContainerTextStatic(element)
-                                         : ((PsiEnumConstant)element).getContainingClass().getQualifiedName();
-    }
+  /**
+   * @param target a {@link PsiClass} or a {@link PsiEnumConstant}
+   */
+  private record TargetRow(@NotNull PsiElement target, @NotNull TargetPresentation presentation) {
   }
 }
