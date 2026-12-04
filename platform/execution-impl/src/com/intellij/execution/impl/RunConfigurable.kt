@@ -1447,6 +1447,7 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
     }
 
     override fun actionPerformed(e: AnActionEvent) {
+      val selectedPaths = tree.selectionPaths
       for (folderNode in getFoldersToSort()) {
         val children = ArrayList<DefaultMutableTreeNode>()
         for (i in 0 until folderNode.childCount) {
@@ -1458,6 +1459,7 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
         }
         treeModel.nodeStructureChanged(folderNode)
       }
+      tree.selectionPaths = selectedPaths
     }
 
     override fun update(e: AnActionEvent) {
@@ -1466,17 +1468,22 @@ open class RunConfigurable constructor(protected val project: Project) : Configu
 
     /**
      * The selected type nodes and folders.
-     * Without them, the list of the only type sorts each type parent, because each type parent is a type node, see [onlyType].
+     * The list of the only type has no type node to select, see [onlyType]. So a selected configuration gives its parent.
+     * Without a selected node, the list of the only type sorts each type parent, because each type parent is a type node.
      */
     private fun getFoldersToSort(): List<DefaultMutableTreeNode> {
-      val folders = selectedNodes.filter {
-        val kind = getKind(it)
-        kind == CONFIGURATION_TYPE || kind == FOLDER
+      val selectedNodes = selectedNodes
+      if (selectedNodes.isEmpty()) {
+        return typeParents().filter { getKind(it) == CONFIGURATION_TYPE && it.childCount > 0 }
       }
-      if (folders.isNotEmpty()) {
-        return folders
-      }
-      return typeParents().filter { getKind(it) == CONFIGURATION_TYPE && it.childCount > 0 }
+      return selectedNodes.mapNotNull { node ->
+        val kind = getKind(node)
+        when {
+          kind == CONFIGURATION_TYPE || kind == FOLDER -> node
+          kind.isConfiguration && onlyType != null -> node.parent as? DefaultMutableTreeNode
+          else -> null
+        }
+      }.distinct()
     }
 
     override fun getActionUpdateThread() = ActionUpdateThread.EDT

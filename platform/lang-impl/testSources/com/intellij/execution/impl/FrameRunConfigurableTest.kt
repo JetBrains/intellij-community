@@ -545,6 +545,46 @@ internal class FrameRunConfigurableTest {
     }
   }
 
+  @Test
+  fun `with the only type, Sort for a selected configuration sorts only its own list`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    addEditableConfiguration(owner, "owner-z").folderName = "tools"
+    addEditableConfiguration(owner, "owner-a").folderName = "tools"
+    addEditableConfiguration(guest, "guest-z")
+    addEditableConfiguration(guest, "guest-a")
+    // without an order of its own, a run manager sorts the configurations by name
+    for (project in listOf(owner, guest)) {
+      RunManagerImpl.getInstanceImpl(project).setOrder(compareByDescending { it.name })
+    }
+    showOnlyType(EditableConfigurationType)
+
+    withConfigurable(owner) { configurable ->
+      val selected = edt {
+        val node = configurationNode(configurable, "owner", "owner-z")
+        select(configurable, node)
+        node
+      }
+      repeat(2) {
+        val (isEnabled, selection) = edt {
+          performSort(configurable) to configurable.tree.lastSelectedPathComponent
+        }
+        assertThat(isEnabled).describedAs("Sort for a selected configuration").isTrue()
+        assertThat(selection).describedAs("the selected configuration after Sort").isSameAs(selected)
+      }
+      val (ownerOrder, guestOrder) = edt {
+        val ownerOrder = configurationNames(folderNode(configurable, "owner", "tools"))
+        val guestOrder = configurationNames(directory(configurable, "guest"))
+        configurable.apply()
+        ownerOrder to guestOrder
+      }
+
+      assertThat(guestOrder).describedAs("the list of another run project").containsExactly("guest-z", "guest-a")
+      assertThat(RunManager.getInstance(guest).allSettings.map { it.name }).containsExactly("guest-z", "guest-a")
+      assertThat(ownerOrder).describedAs("the folder of the selected configuration").containsExactly("owner-a", "owner-z")
+    }
+  }
+
   /** Makes the dialog show only the configurations of [type], as the Shell Script customizer of JetBrains Light does. */
   private fun showOnlyType(type: ConfigurationType) {
     val customizer = object : EditConfigurationsDialogCustomizer {
@@ -590,9 +630,18 @@ internal class FrameRunConfigurableTest {
 
   /** Performs New Folder of the toolbar of [configurable] when the action is enabled, and tells if it is enabled. */
   private fun performNewFolder(configurable: RunConfigurable): Boolean {
+    return performToolbarAction(configurable, ExecutionBundle.message("run.configuration.create.folder.text"))
+  }
+
+  /** Performs Sort of the toolbar of [configurable] when the action is enabled, and tells if it is enabled. */
+  private fun performSort(configurable: RunConfigurable): Boolean {
+    return performToolbarAction(configurable, ExecutionBundle.message("run.configuration.sort.folder.text"))
+  }
+
+  /** Performs the action with the text [text] of the toolbar of [configurable] when the action is enabled, and tells if it is enabled. */
+  private fun performToolbarAction(configurable: RunConfigurable, text: String): Boolean {
     val panel = ComponentUtil.findUltimateParent(configurable.tree) as JComponent
     val toolbar = checkNotNull(UIUtil.findComponentOfType(panel, CommonActionsPanel::class.java)) { "No toolbar" }.toolbar
-    val text = ExecutionBundle.message("run.configuration.create.folder.text")
     val action = (toolbar.actionGroup as DefaultActionGroup).childActionsOrStubs.single { it.templateText == text }
     val event = AnActionEvent.createEvent(action, DataContext.EMPTY_CONTEXT, null, "", ActionUiKind.NONE, null)
     action.update(event)
