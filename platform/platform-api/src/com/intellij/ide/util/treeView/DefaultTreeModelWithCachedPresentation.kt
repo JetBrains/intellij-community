@@ -90,7 +90,7 @@ class DefaultTreeModelWithCachedPresentation : TreeModel, CachedTreePresentation
   }
 
   override fun isLeaf(node: Any): Boolean {
-    // An expanded cached node can have no cached children, so its child count can't tell if it's a leaf.
+    // A cached node takes the leaf state from the presentation, not from its children.
     val cachedNode = (node as? DefaultMutableTreeNode)?.userObject as? CachedTreePresentationNode
     return cachedNode?.isLeaf ?: delegate.isLeaf(node)
   }
@@ -390,14 +390,14 @@ class DefaultTreeModelWithCachedPresentation : TreeModel, CachedTreePresentation
     /**
      * Creates a node for the [cachedObject] with its cached descendants.
      *
-     * A collapsed node that is not a leaf has no cached children, so it gets a loading node to show when it's expanded.
-     * An expanded node without cached children gets no loading node, because it most likely has no children at all.
+     * A node that is not a leaf and has no cached children gets a loading node, also if it's expanded.
+     * Its children are unknown until the real node comes.
      * The loading node is not counted as a cached node, and it is removed together with its cached parent.
      */
     private fun createCachedNode(cachedObject: Any): DefaultMutableTreeNode {
       val node = DefaultMutableTreeNode(cachedObject)
       applyCachedChildPresentations(node)
-      if (node.childCount == 0 && !cachedPresentation.isLeaf(cachedObject) && !cachedPresentation.isExpanded(cachedObject)) {
+      if (node.childCount == 0 && !cachedPresentation.isLeaf(cachedObject)) {
         node.add(LoadingNode())
       }
       return node

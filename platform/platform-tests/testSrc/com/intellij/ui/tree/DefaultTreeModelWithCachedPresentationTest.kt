@@ -935,6 +935,7 @@ internal class DefaultTreeModelWithCachedPresentationTest {
     assertModel("""
       |root
       | *directory
+      |  ...
       | *file
       """.trimMargin())
     assertThat(sut.isLeaf(node("root/directory"))).`as`("an expanded cached non-leaf without cached children").isFalse()
@@ -944,7 +945,7 @@ internal class DefaultTreeModelWithCachedPresentationTest {
   }
 
   @Test
-  fun `a collapsed cached non-leaf gets a loading node`() {
+  fun `a cached non-leaf without cached children gets a loading node`() {
     sut.setRoot(parse("root"))
     applyPresentation(cachedPresentationData("root", children = listOf(
       cachedPresentationData("collapsed"),
@@ -957,6 +958,7 @@ internal class DefaultTreeModelWithCachedPresentationTest {
       | *collapsed
       |  ...
       | *expanded
+      |  ...
       | *file
       """.trimMargin())
     loadChildren("root", "collapsed", "expanded", "file")
@@ -968,6 +970,18 @@ internal class DefaultTreeModelWithCachedPresentationTest {
       """.trimMargin())
     assertThat(loadedNodes()).`as`("loaded nodes, the loading node is not a cached node").isEqualTo(3)
   }
+
+  @Test
+  fun `a late presentation keeps the loading node of a real node`() = latePresentationTest(
+    cachedPresentationData("a", isExpanded = true),
+  )
+
+  @Test
+  fun `a late presentation keeps the loading node of a real node instead of its cached children`() = latePresentationTest(
+    cachedPresentationData("a", children = listOf(
+      cachedPresentationData("a1", isLeaf = true),
+    )),
+  )
 
   @Test
   fun `load children with the loader`() {
@@ -1068,6 +1082,26 @@ internal class DefaultTreeModelWithCachedPresentationTest {
       assertThat(expandedPaths()).`as`("the real nodes").containsExactly("root", "root/a")
     }
 
+    @Test
+    fun `an expanded cached node without children shows a loading node until the real node comes`() = runInEdtAndWait(false) {
+      createTree("root")
+      tree.cachedPresentation = cachedPresentationData("root", children = listOf(
+        cachedPresentationData("a", isExpanded = true),
+      )).createTree()
+      assertModel("""
+        |root
+        | *a
+        |  ...
+        """.trimMargin())
+      val loadingNode = node("root/a").getChildAt(0)
+      assertThat(tree.isVisible(path("root/a").pathByAddingChild(loadingNode))).`as`("the loading node").isTrue()
+      loadChildren("root", "a")
+      assertModel("""
+        |root
+        | a
+        """.trimMargin())
+    }
+
     private fun createTree(initialState: String) {
       sut.setRoot(parse(initialState))
       tree = Tree(sut)
@@ -1143,6 +1177,28 @@ internal class DefaultTreeModelWithCachedPresentationTest {
     is DefaultTreeModelUserObject -> userObject.text
     is CachedTreePresentationNode -> userObject.data.presentation.text
     else -> throw IllegalArgumentException("Unknown user object type: $userObject")
+  }
+
+  /**
+   * Applies a presentation of [cachedChild] when the real node `a` already shows its own loading node.
+   * The model must stay the same, because the presentation changes only the cached nodes.
+   */
+  private fun latePresentationTest(cachedChild: CachedTreePresentationData) {
+    sut.setRoot(parse("""
+      |root
+      | a
+      """.trimMargin()))
+    sut.insertChild(node("root/a"), 0, LoadingNode())
+    eventCount = 0
+    applyPresentation(cachedPresentationData("root", children = listOf(cachedChild)).createTree())
+    val loadedNodes = trackLoadedNodes()
+    assertModel("""
+      |root
+      | a
+      |  ...
+      """.trimMargin())
+    assertThat(eventCount).`as`("model events").isZero()
+    assertThat(loadedNodes()).`as`("loaded nodes, the presentation is done at once").isEqualTo(0)
   }
 
   @Suppress("UnnecessaryVariable") // Variables are used to make the code self-documented!
