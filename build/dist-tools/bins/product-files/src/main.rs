@@ -489,6 +489,7 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
             product: &product,
             target,
             vm_options: &files.vm_options,
+            frontend_vm_options: files.frontend_vm_options.as_deref(),
             opened_packages: &opened_packages,
         };
         write_home_files(options, &facts, directory).with_context(|| options.model.display().to_string())?;

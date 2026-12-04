@@ -950,9 +950,35 @@ fn render_home(model: &LaunchModel, platform: &str, templates: &HashMap<String, 
         product: &product,
         target,
         vm_options: "-Xms128m\n-Xmx2048m\n",
+        frontend_vm_options: Some("-Xms128m\n-Xmx1500m\n"),
         opened_packages: &opened,
     };
     render_home_files(&facts, templates)
+}
+
+/// The IDEA fixture with an embedded frontend: the frontend JVM arguments, the `thinClient` command and the base file
+/// name of the frontend, as the launch model of a product with an embedded frontend states them.
+fn frontend_model() -> Value {
+    let mut model: Value = serde_json::from_str(&read_text(testdata(IDEA.model))).unwrap();
+    model["frontendJvmArguments"] = serde_json::json!({
+        "jnaNativeDir": "plugins/jna/lib/jna",
+        "runtimeModuleRepository": true,
+        "rootModule": "intellij.platform.frontend.split",
+        "productMode": "frontend",
+        "platformPrefix": "JetBrainsClient",
+        "additional": ["-Dide.no.platform.update=true"],
+        "splash": true,
+    });
+    model["customCommands"] = serde_json::json!([{
+        "commands": ["thinClient", "thinClient-headless"],
+        "vmOptionsFilePath": {"Linux": "bin/jetbrains_client64.vmoptions"},
+        "bootClassPathJarNames": ["platform-loader.jar"],
+        "jvmArguments": "frontend",
+        "mainClass": "com.intellij.platform.runtime.loader.IntellijLoader",
+        "envVarBaseName": "JETBRAINS_CLIENT",
+    }]);
+    model["frontendBaseFileName"] = serde_json::json!("jetbrains_client");
+    model
 }
 
 #[test]
@@ -1007,6 +1033,62 @@ fn the_scripts_of_linux_follow_the_templates() {
     assert!(!readme.executable);
     assert!(readme.text.contains("~/.config/JetBrains/IntelliJIdea2026.3."), "{}", readme.text);
     assert!(!launcher.contains('\r') && !readme.text.contains('\r'));
+}
+
+#[test]
+fn the_embedded_frontend_gets_its_own_linux_script() {
+    let model = parse_launch_model(frontend_model().to_string().as_bytes()).unwrap();
+    let files = render_home(&model, "linux_x64", &script_templates()).unwrap();
+    assert_eq!(
+        files.keys().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "Install-Linux-tar.txt",
+            "bin/format.sh",
+            "bin/idea.sh",
+            "bin/inspect.sh",
+            "bin/jetbrains_client.sh",
+            "bin/ltedit.sh"
+        ]
+    );
+    let script = &files["bin/jetbrains_client.sh"];
+    assert!(script.executable);
+    let text = &script.text;
+    for part in [
+        "# IntelliJ IDEA startup script.\n",
+        "if [ -n \"$JETBRAINS_CLIENT_JDK\" ] && [ -x \"$JETBRAINS_CLIENT_JDK/bin/java\" ]; then\n",
+        "\"${CONFIG_HOME}/JetBrains/IntelliJIdea2026.3/jetbrains_client.jdk\"",
+        "VM_OPTIONS_FILE=\"${IDE_BIN_HOME}/jetbrains_client64.vmoptions\"",
+        "\nCLASS_PATH=\"$IDE_HOME/lib/platform-loader.jar\"\n\n",
+        "\"-XX:ErrorFile=$HOME/java_error_in_jetbrains_client_%p.log\"",
+        "-Didea.paths.selector=IntelliJIdea2026.3",
+        "-Dintellij.platform.root.module=intellij.platform.frontend.split -Dintellij.platform.product.mode=frontend \
+         -Didea.platform.prefix=JetBrainsClient -Dide.no.platform.update=true -Dsplash=true",
+        "\n  com.intellij.platform.runtime.loader.IntellijLoader \\\n  \"$@\"\n",
+    ] {
+        assert!(text.contains(part), "{part}\n{text}");
+    }
+    assert!(!text.contains("IDEA_") && !text.contains("idea64"), "{text}");
+
+    for platform in ["darwin_aarch64", "windows_x64"] {
+        let files = render_home(&model, platform, &script_templates()).unwrap();
+        assert!(!files.keys().any(|key| key.contains("jetbrains_client")), "{platform}");
+    }
+}
+
+#[test]
+fn the_linux_script_of_the_frontend_needs_the_thin_client_command() {
+    let mut model = frontend_model();
+    model["customCommands"][0]["commands"] = serde_json::json!(["ijLight"]);
+    let error = render_home(
+        &parse_launch_model(model.to_string().as_bytes()).unwrap(),
+        "linux_x64",
+        &script_templates(),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "the model states frontendBaseFileName, but no thinClient command"
+    );
 }
 
 #[test]

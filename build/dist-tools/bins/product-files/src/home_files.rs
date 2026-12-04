@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{Context, bail};
 
-use crate::model::{TemplateFile, TemplateValue};
+use crate::model::{CustomCommand, JvmArguments, JvmArgumentsRef, TemplateFile, TemplateValue};
 use crate::render::{
     LaunchNames, OS_LINUX, OS_MAC, OS_WINDOWS, Platform, Product, additional_jvm_arguments, data_directory_name, launch_boot_class_path,
 };
@@ -29,6 +29,8 @@ pub(crate) const LINUX_README: &str = "linux/Install-Linux-tar.txt";
 pub(crate) const WINDOWS_LAUNCHER_TEMPLATE: &str = "win/scripts/executable-template.bat";
 /// The scripts that start the launcher with a command, in each OS directory of the templates.
 const SCRIPT_NAMES: [&str; 3] = ["format", "inspect", "ltedit"];
+/// The custom command that the Linux script of the embedded frontend starts.
+const FRONTEND_COMMAND: &str = "thinClient";
 
 /// The key of a script template of `os`, such as `mac/scripts/format.sh`.
 pub(crate) fn script_template(os: &str, name: &str) -> String {
@@ -96,6 +98,8 @@ pub(crate) struct HomeFacts<'a> {
     pub target: Platform,
     /// The text of the main vmoptions file of the OS.
     pub vm_options: &'a str,
+    /// The text of the vmoptions file of the embedded frontend, or `None` for a product without one.
+    pub frontend_vm_options: Option<&'a str>,
     pub opened_packages: &'a [String],
 }
 
@@ -113,31 +117,48 @@ impl HomeFacts<'_> {
         })
     }
 
-    /// The first `-Xmx` line of the vmoptions file, without surrounding whitespace.
+    /// The first `-Xmx` line of the main vmoptions file, without surrounding whitespace.
     fn default_xmx(&self) -> anyhow::Result<String> {
-        match self.vm_options.lines().find(|line| line.starts_with("-Xmx")) {
-            Some(line) => Ok(line.trim().to_owned()),
-            None => bail!("the vmoptions file of {} has no -Xmx line", self.target.os),
-        }
+        first_xmx(self.vm_options).with_context(|| format!("the vmoptions file of {} has no -Xmx line", self.target.os))
     }
 
-    /// The JVM arguments of the launch as a script states them: an argument with a path macro in quotes.
-    fn script_jvm_arguments(&self) -> String {
+    /// The JVM arguments `jvm` as a script states them: an argument with a path macro in quotes.
+    fn script_jvm_arguments(&self, jvm: &JvmArguments) -> String {
         let data_directory_name = data_directory_name(self.product);
         let names = LaunchNames {
             vendor_name: &self.product.application_info.short_company_name,
             data_directory_name: &data_directory_name,
         };
-        additional_jvm_arguments(
-            &self.product.model.launch.jvm_arguments,
-            &names,
-            self.target,
-            self.opened_packages,
-            false,
-            true,
-        )
-        .join(" ")
+        additional_jvm_arguments(jvm, &names, self.target, self.opened_packages, false, true).join(" ")
     }
+}
+
+/// The first `-Xmx` line of the vmoptions text `vm_options`, without surrounding whitespace.
+fn first_xmx(vm_options: &str) -> Option<String> {
+    vm_options
+        .lines()
+        .find(|line| line.starts_with("-Xmx"))
+        .map(|line| line.trim().to_owned())
+}
+
+/// The command and the JVM arguments that the Linux script of the embedded frontend starts: the [`FRONTEND_COMMAND`]
+/// of the model, which renders the frontend JVM arguments.
+fn frontend_launch<'a>(facts: &'a HomeFacts<'_>) -> anyhow::Result<(&'a CustomCommand, &'a JvmArguments)> {
+    let model = facts.product.model;
+    let Some(command) = model
+        .custom_commands
+        .iter()
+        .find(|command| command.commands.iter().any(|name| name == FRONTEND_COMMAND))
+    else {
+        bail!("the model states frontendBaseFileName, but no {FRONTEND_COMMAND} command");
+    };
+    if command.jvm_arguments != Some(JvmArgumentsRef::Frontend) {
+        bail!("the {FRONTEND_COMMAND} command does not render the frontend JVM arguments");
+    }
+    let Some(jvm) = &model.frontend_jvm_arguments else {
+        bail!("the {FRONTEND_COMMAND} command names the frontend JVM arguments, but the model states no frontendJvmArguments");
+    };
+    Ok((command, jvm))
 }
 
 /// Renders the scripts, the readme and the template files of one product for one OS, keyed by their path in the home.
@@ -169,36 +190,70 @@ pub(crate) fn render_home_files(facts: &HomeFacts<'_>, templates: &HashMap<Strin
         OS_LINUX => {
             let script_name = format!("{base}.sh");
             // LinuxDistributionBuilder.copyScript: the line ends become LF before the replacement.
-            let render = |key: &str, extra: &[(&str, &str)]| -> anyhow::Result<String> {
-                let mut values: Vec<(&str, &str)> = vec![
-                    ("product_full", full_name),
-                    ("product_uc", &model.env_var_base_name),
-                    ("product_vendor", vendor),
-                    ("product_code", &model.product_code),
-                    ("script_name", &script_name),
-                ];
-                values.extend_from_slice(extra);
-                substitute(&template(key)?.replace('\r', ""), "__", &values, false, key)
+            let render = |key: &str, values: &[(&str, &str)]| -> anyhow::Result<String> {
+                substitute(&template(key)?.replace('\r', ""), "__", values, false, key)
             };
+            let product_values = [
+                ("product_full", full_name),
+                ("product_uc", model.env_var_base_name.as_str()),
+                ("product_vendor", vendor),
+                ("product_code", model.product_code.as_str()),
+                ("script_name", script_name.as_str()),
+            ];
             for name in SCRIPT_NAMES {
-                let (file_name, text) = rename_inspect(name, inspect, render(&script_template(OS_LINUX, name), &[])?);
+                let (file_name, text) = rename_inspect(name, inspect, render(&script_template(OS_LINUX, name), &product_values)?);
                 add(format!("bin/{file_name}.sh"), text, true)?;
             }
             let class_path = linux_class_path(&launch_boot_class_path(facts.product)?)?;
             let xmx = facts.default_xmx()?;
-            let jvm_arguments = facts.script_jvm_arguments();
-            let text = render(
-                LINUX_LAUNCHER_TEMPLATE,
-                &[
-                    ("vm_options", base),
-                    ("system_selector", &system_selector),
-                    ("ide_jvm_args", &jvm_arguments),
-                    ("ide_default_xmx", &xmx),
-                    ("class_path", &class_path),
-                    ("main_class_name", &model.launch.main_class),
-                ],
-            )?;
+            let jvm_arguments = facts.script_jvm_arguments(&model.launch.jvm_arguments);
+            let launcher_values = [
+                ("vm_options", base),
+                ("system_selector", system_selector.as_str()),
+                ("ide_jvm_args", jvm_arguments.as_str()),
+                ("ide_default_xmx", xmx.as_str()),
+                ("class_path", class_path.as_str()),
+                ("main_class_name", model.launch.main_class.as_str()),
+            ];
+            let text = render(LINUX_LAUNCHER_TEMPLATE, &[&product_values[..], &launcher_values[..]].concat())?;
             add(format!("bin/{script_name}"), text, true)?;
+            if let Some(frontend) = &model.frontend_base_file_name {
+                // LinuxDistributionBuilder.copyFilesForOsDistribution: generateLauncherScript over the context of the
+                // embedded frontend. That context has the full name, the vendor and the system selector of the product.
+                // The template states no product code, so the frontend script gets none.
+                let (command, jvm) = frontend_launch(facts)?;
+                let Some(env_var_base_name) = &command.env_var_base_name else {
+                    bail!("the {FRONTEND_COMMAND} command states no envVarBaseName");
+                };
+                let Some(main_class) = &command.main_class else {
+                    bail!("the {FRONTEND_COMMAND} command states no mainClass");
+                };
+                let Some(frontend_vm_options) = facts.frontend_vm_options else {
+                    bail!("the model states frontendBaseFileName, but the tool has no frontend vmoptions file");
+                };
+                let xmx = first_xmx(frontend_vm_options)
+                    .with_context(|| format!("the frontend vmoptions file of {} has no -Xmx line", facts.target.os))?;
+                let frontend_script_name = format!("{frontend}.sh");
+                let class_path = linux_class_path(&command.boot_class_path_jar_names)?;
+                let jvm_arguments = facts.script_jvm_arguments(jvm);
+                let values = [
+                    ("product_full", full_name),
+                    ("product_uc", env_var_base_name.as_str()),
+                    ("product_vendor", vendor),
+                    ("script_name", frontend_script_name.as_str()),
+                    ("vm_options", frontend.as_str()),
+                    ("system_selector", system_selector.as_str()),
+                    ("ide_jvm_args", jvm_arguments.as_str()),
+                    ("ide_default_xmx", xmx.as_str()),
+                    ("class_path", class_path.as_str()),
+                    ("main_class_name", main_class.as_str()),
+                ];
+                add(
+                    format!("bin/{frontend_script_name}"),
+                    render(LINUX_LAUNCHER_TEMPLATE, &values)?,
+                    true,
+                )?;
+            }
             if !model.language_server {
                 // LinuxDistributionBuilder.generateReadme
                 let values = [
@@ -232,7 +287,7 @@ pub(crate) fn render_home_files(facts: &HomeFacts<'_>, templates: &HashMap<Strin
                 .iter()
                 .map(|jar| format!("\nECHO|SET /P=\"\"%IDE_HOME:\\=/%/lib/{jar}\";\" >> \"%ARG_FILE%\""))
                 .collect();
-            let jvm_arguments = facts.script_jvm_arguments();
+            let jvm_arguments = facts.script_jvm_arguments(&model.launch.jvm_arguments);
             let values = [
                 ("product_full", full_name),
                 ("product_uc", model.env_var_base_name.as_str()),

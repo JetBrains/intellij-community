@@ -41,6 +41,8 @@ pub(crate) struct LaunchModel {
     pub vm_options: VmOptions,
     /// The vmoptions file of the embedded frontend, with the parts of `vm_options`. The `thinClient` command names it.
     pub frontend_vm_options: Option<VmOptions>,
+    /// The base file name of the embedded frontend. On Linux the frontend gets the launcher script `bin/<name>.sh`.
+    pub frontend_base_file_name: Option<String>,
     pub idea_properties: IdeaProperties,
     /// The facts of `Info.plist` of the macOS app. A product without a macOS app and a language server state none.
     pub mac_bundle: Option<MacBundle>,
