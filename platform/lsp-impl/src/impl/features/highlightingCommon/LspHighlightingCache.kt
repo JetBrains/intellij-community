@@ -83,6 +83,19 @@ internal abstract class LspHighlightingCache<T>(protected val project: Project) 
     }
   }
 
+  /**
+   * Pulls the results of [file] unless the cache has them for the current document, for a feature whose editor pass
+   * may not ask the cache again. The response goes through [onResponseReceived], like the response of a pass.
+   */
+  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
+  internal fun schedulePull(file: VirtualFile) {
+    // Most features of most clients are off, and they don't need the coroutine
+    if (!isSupportedForFile(file)) return
+    LspCoroutineScopeService.getInstance(project).cs.launch {
+      readAction { getHighlightings(file) }
+    }
+  }
+
   private fun scheduleHighlightingsUpdate(file: VirtualFile) {
     LspCoroutineScopeService.getInstance(project).cs.launch {
       val docModStamp = settleRequestStamp(file) ?: return@launch // no document => nothing to highlight

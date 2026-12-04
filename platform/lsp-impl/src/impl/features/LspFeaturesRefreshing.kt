@@ -9,6 +9,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.features.codeLens.LSP_CODE_VISION_PROVIDER_ID
 import com.intellij.platform.lsp.impl.features.highlighting.LspHighlightingApplier
+import com.intellij.platform.lsp.impl.features.inlayCommon.LspInlayApplier
 import com.intellij.psi.PsiManager
 import com.intellij.util.application
 import com.intellij.xml.breadcrumbs.BreadcrumbsXmlWrapper
@@ -21,6 +22,10 @@ internal object LspFeaturesRefreshing {
     // In the pull model the client is responsible for the initial pull of a just-opened file.
     // A pull-only server (no publishDiagnostics) would otherwise stay silent until the first daemon pass.
     LspHighlightingApplier.getInstance(client.project).scheduleHighlightingRefresh(file)
+    // The daemon may have run its inlay and line marker passes before the client opened the file. The passes found no client then,
+    // and they don't run again until the PSI changes.
+    LspInlayApplier.getInstance(client.project).scheduleRefresh(file)
+    client.highlightingCacheRegistry.inheritanceMarkersCache.schedulePull(file)
     refreshBreadcrumbs()
   }
 

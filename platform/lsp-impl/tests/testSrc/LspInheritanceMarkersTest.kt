@@ -170,6 +170,34 @@ internal class LspInheritanceMarkersTest {
     }
 
     @Test
+    fun `markers are pulled without a highlighting pass when the file opens before the server runs`() = timeoutRunBlocking {
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("beforeServer.txt", "interface I { fun m() }").virtualFile
+      val fileUri by lazy { serverSession.fileUri(virtualFile) }
+
+      serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL, { it.textDocument.uri == fileUri }) {
+        val member = methodSymbol("m", selectionRange = range(0, 18, 0, 19))
+        listOf(Either.forRight(classSymbol("I", SymbolKind.Interface, range(0, 10, 0, 11), member)))
+      }
+      serverSession.expectRequest(serverSession.IMPLEMENTATION, { it.position == Position(0, 18) }) {
+        Either.forLeft(listOf(Location(fileUri, range(0, 0, 0, 1))))
+      }
+      serverSession.expectRequest(serverSession.PREPARE_TYPE_HIERARCHY, { it.position == Position(0, 10) }) {
+        listOf(typeHierarchyItem("I", fileUri, range(0, 10, 0, 11)))
+      }
+      serverSession.expectRequest(serverSession.TYPE_HIERARCHY_SUBTYPES) {
+        listOf(typeHierarchyItem("Impl", fileUri, range(0, 14, 0, 15)))
+      }
+
+      openFile(serverSession, virtualFile)
+      serverSession.awaitExpected()
+
+      waitUntilAssertSucceeds(message = "The gutter markers are not shown") {
+        assertEquals(listOf("Has implementations", "Has implementations"), gutterTooltips())
+      }
+    }
+
+    @Test
     fun `empty results produce no markers`() = timeoutRunBlocking {
       val serverSession = fakeLspIntegration.unstartedServerSession()
       val virtualFile = codeInsightFixture.addFileToProject("markers3.txt", "interface I { fun m() }").virtualFile

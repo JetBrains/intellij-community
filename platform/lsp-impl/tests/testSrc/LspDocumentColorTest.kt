@@ -2,6 +2,7 @@ package com.intellij.platform.lsp
 
 import com.intellij.codeInsight.hints.InlayDumpUtil
 import com.intellij.codeInsight.hints.presentation.PresentationRenderer
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.writeCommandAction
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.vfs.VirtualFile
@@ -16,7 +17,9 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.Color
 import org.eclipse.lsp4j.ColorInformation
 import org.eclipse.lsp4j.Position
@@ -84,6 +87,21 @@ internal class LspDocumentColorTest {
       }
 
       codeInsightFixture.doHighlighting()
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `colors show without a highlighting pass when the file opens before the server runs`(): Unit = timeoutRunBlocking {
+      val sourceText = "color: red"
+      val (_, serverSession) = openFileWithColors(sourceText) {
+        listOf(ColorInformation(Range(Position(0, 7), Position(0, 10)), Color(1.0, 0.0, 0.0, 1.0)))
+      }
+
+      waitUntilAssertSucceeds(message = "Inlays don't match expected") {
+        withContext(Dispatchers.EDT) {
+          assertEquals("color: /*<# <image> #>*/red", dumpInlays(sourceText).trim())
+        }
+      }
       serverSession.awaitExpected()
     }
   }

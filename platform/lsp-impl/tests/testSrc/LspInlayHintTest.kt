@@ -132,6 +132,21 @@ internal class LspInlayHintTest {
     }
 
     @Test
+    fun `hints show without a highlighting pass when the file opens before the server runs`(): Unit = timeoutRunBlocking {
+      val sourceText = "hello world"
+      val (_, serverSession) = openFileWithInlayHints(fakeLspIntegration, sourceText) {
+        listOf(InlayHint(Position(0, 5), Either.forLeft(": String")))
+      }
+
+      waitUntilAssertSucceeds(message = "Inlays don't match expected") {
+        withContext(Dispatchers.EDT) {
+          assertEquals("hello/*<# : String #>*/ world", dumpInlays(sourceText).trim())
+        }
+      }
+      serverSession.awaitExpected()
+    }
+
+    @Test
     fun `multiple inlay hints request`(): Unit = timeoutRunBlocking {
       (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
 
@@ -758,8 +773,10 @@ internal class LspInlayHintTest {
       serverSession.expectRequest(serverSession.INLAY_HINT_RESOLVE) { hint ->
         hint.apply { label.right.single().location = Location(targetUri, Range(Position(1, 0), Position(1, 0))) }
       }
+      val openedTargetHints = serverSession.expectRequest(serverSession.INLAY_HINT, { it.textDocument.uri == targetUri }) { emptyList() }
       interactWithLabel(0)
       checkNavigation(7, targetFile)
+      openedTargetHints.await()
       awaitLspJobs()
       val targetDocument = withContext(Dispatchers.EDT) {
         FileEditorManager.getInstance(project).selectedTextEditor!!.document

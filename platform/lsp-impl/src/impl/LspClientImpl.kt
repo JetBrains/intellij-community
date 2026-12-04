@@ -285,7 +285,6 @@ class LspClientImpl internal constructor(
         }
         documentSyncManager.openForOpenedOrUnsavedFiles()
         LspFeaturesRefreshing.refreshBreadcrumbs()
-        forEachOpenedFile { LspInlayApplier.getInstance(project).scheduleRefresh(it) }
         LspFeaturesRefreshing.refreshCodeLenses(project)
       }
       catch (e: Exception) {
