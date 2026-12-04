@@ -264,7 +264,7 @@ open class OpenFileAction : AnAction(), DumbAware, LightEditCompatible, ActionRe
     }
 
     if (project == null || project.isDefault) {
-      PlatformProjectOpenProcessor.createTempProjectAndOpenFileAsync(file, OpenProjectTask { projectToClose = project })
+      openFileWithoutProject(virtualFile, project)
     }
     else {
       NonProjectFileWritingAccessProvider.allowWriting(listOf(virtualFile))
@@ -277,6 +277,16 @@ open class OpenFileAction : AnAction(), DumbAware, LightEditCompatible, ActionRe
         navigateToFile(project, virtualFile, line = -1, column = -1, options = NavigationOptions.requestFocus())
       }
     }
+  }
+
+  /**
+   * Opens [virtualFile] as a file when the action has no project of the user. [project] is `null` or the default project.
+   * [doOpenFile] calls this for a file that is no project file, and for a project file that the user opens as a file.
+   * The default makes a temporary project for the file.
+   */
+  @ApiStatus.Internal
+  protected open suspend fun openFileWithoutProject(virtualFile: VirtualFile, project: Project?) {
+    PlatformProjectOpenProcessor.createTempProjectAndOpenFileAsync(virtualFile.toNioPath(), OpenProjectTask { projectToClose = project })
   }
 
   private fun isFileEqualToProjectFile(file: Path, project: Project): Boolean {
