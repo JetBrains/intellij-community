@@ -19,8 +19,6 @@ import com.intellij.openapi.fileChooser.ex.LocalFsFinder;
 import com.intellij.openapi.options.advanced.AdvancedSettings;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.SystemInfo;
-import com.intellij.openapi.util.registry.Registry;
-import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.platform.eel.EelDescriptorWithoutNativeFileChooserSupport;
 import com.intellij.platform.eel.provider.EelProviderUtil;
 import com.intellij.util.containers.ContainerUtil;
@@ -42,7 +40,6 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
   ) {
     var universal = getUniversalFactory(project);
     return canUseNativeDialog(descriptor, project) ? new NativeFileChooserDialogImpl(descriptor, parent, project) :
-           useNewChooser(descriptor) ? new NewFileChooserDialogImpl(descriptor, parent, project) :
            universal != null ? universal.createFileChooser(project, parent, descriptor) :
            parent != null ? new FileChooserDialogImpl(descriptor, parent, project) :
            new FileChooserDialogImpl(descriptor, project);
@@ -57,7 +54,6 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
   ) {
     var universal = getUniversalFactory(project);
     return canUseNativeDialog(descriptor, project) ? new NativeFileChooserDialogImpl(descriptor, parent, project) :
-           useNewChooser(descriptor) ? new NewFileChooserDialogImpl(descriptor, parent, project) :
            universal != null ? universal.createPathChooser(project, parent, descriptor) :
            parent != null ? new FileChooserDialogImpl(descriptor, parent, project) :
            new FileChooserDialogImpl(descriptor, project);
@@ -137,9 +133,5 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
       (ApplicationManager.getApplication() == null || AdvancedSettings.getBoolean("ide.ui.native.file.chooser")) &&
       !(project != null && EelProviderUtil.getEelDescriptor(project) instanceof EelDescriptorWithoutNativeFileChooserSupport)
     );
-  }
-
-  private static boolean useNewChooser(FileChooserDescriptor descriptor) {
-    return Registry.is("ide.ui.new.file.chooser") && ContainerUtil.and(descriptor.getRoots(), VirtualFile::isInLocalFileSystem);
   }
 }

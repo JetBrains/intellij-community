@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileChooser.actions;
 
 import com.intellij.execution.configurations.GeneralCommandLine;
@@ -8,7 +8,6 @@ import com.intellij.execution.util.ExecUtil;
 import com.intellij.ide.lightEdit.LightEditCompatible;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.fileChooser.FileChooserPanel;
 import com.intellij.openapi.fileChooser.FileSystemTree;
 import com.intellij.openapi.util.NullableLazyValue;
 import com.intellij.openapi.vfs.DiskQueryRelay;
@@ -39,11 +38,6 @@ final class GotoDesktopDirAction extends FileChooserAction implements LightEditC
     return Files.isDirectory(path) ? path : null;
   }
 
-  private final DiskQueryRelay<Object, Path> myDirectoryPathComputation = new DiskQueryRelay<>(
-    (ignored) -> findDesktopDirectoryPath(),
-    ProcessIOExecutorService.INSTANCE
-  );
-
   private final DiskQueryRelay<Object, VirtualFile> myVfsDirectoryComputation = new DiskQueryRelay<>(
     (ignored) -> {
       var path = findDesktopDirectoryPath();
@@ -52,27 +46,9 @@ final class GotoDesktopDirAction extends FileChooserAction implements LightEditC
     ProcessIOExecutorService.INSTANCE
   );
 
-  private final NullableLazyValue<Path> myDesktopPath = lazyNullable(() -> {
-    return myDirectoryPathComputation.accessDiskWithCheckCanceled(NO_ARGS);
-  });
-
   private final NullableLazyValue<VirtualFile> myDesktopDirectory = lazyNullable(() -> {
     return myVfsDirectoryComputation.accessDiskWithCheckCanceled(NO_ARGS);
   });
-
-  @Override
-  protected void update(@NotNull FileChooserPanel panel, @NotNull AnActionEvent e) {
-    var path = myDesktopPath.getValue();
-    e.getPresentation().setEnabled(path != null);
-  }
-
-  @Override
-  protected void actionPerformed(@NotNull FileChooserPanel panel, @NotNull AnActionEvent e) {
-    var path = myDesktopPath.getValue();
-    if (path != null) {
-      panel.load(path);
-    }
-  }
 
   @Override
   protected void update(@NotNull FileSystemTree tree, @NotNull AnActionEvent e) {

@@ -3266,9 +3266,7 @@ f:com.intellij.openapi.fileChooser.actions.FileDeleteAction
 - <init>(java.lang.String,java.lang.String,javax.swing.Icon):V
 c:com.intellij.openapi.fileChooser.actions.NewFolderAction
 - <init>(java.lang.String,java.lang.String,javax.swing.Icon):V
-- p:actionPerformed(com.intellij.openapi.fileChooser.FileChooserPanel,com.intellij.openapi.actionSystem.AnActionEvent):V
 - p:actionPerformed(com.intellij.openapi.fileChooser.FileSystemTree,com.intellij.openapi.actionSystem.AnActionEvent):V
-- p:update(com.intellij.openapi.fileChooser.FileChooserPanel,com.intellij.openapi.actionSystem.AnActionEvent):V
 - p:update(com.intellij.openapi.fileChooser.FileSystemTree,com.intellij.openapi.actionSystem.AnActionEvent):V
 f:com.intellij.openapi.fileChooser.actions.VirtualFileDeleteProvider
 - canDeleteElement(com.intellij.openapi.actionSystem.DataContext):Z
