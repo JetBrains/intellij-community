@@ -215,14 +215,18 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
     fun forModule(module: Module): EvoPyProject? = byModule[module]?.takeUnless { module.isDisposed }
 
     /**
-     * The content roots of the modules that hold no `PyProject` of this generation, in system-independent form.
+     * The content roots and the source roots of the modules that hold no `PyProject` of this generation, in
+     * system-independent form. A source root inside an excluded root still belongs to its module.
      *
      * A frontend without a module model reads them to apply the rule of [forFile]: a file in such a module gets `null`.
      */
     @RequiresReadLock
     fun otherModuleRoots(): List<String> {
       val pythonModules = byModule.keys.mapTo(HashSet()) { it.name }
-      return moduleEntities().filter { it.name !in pythonModules }.flatMap { module -> module.contentRoots.map { it.url.url } }.map(VfsUtilCore::urlToPath)
+      return moduleEntities().filter { it.name !in pythonModules }
+        .flatMap { module -> module.contentRoots.flatMap { root -> listOf(root.url.url) + root.sourceRoots.map { it.url.url } } }
+        .map(VfsUtilCore::urlToPath)
+        .distinct()
     }
 
     /**

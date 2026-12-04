@@ -344,7 +344,7 @@ data class EvoPyStructureDto(
   /** Every `PyProject` of the generation. */
   val projects: List<EvoPyProjectDto>,
   /**
-   * The content roots of the modules that hold no `PyProject`, in system-independent form.
+   * The content roots and the source roots of the modules that hold no `PyProject`, in system-independent form.
    *
    * A frontend with no module model of its own reads them to find a file in a non-Python module. The backend gives such
    * a file no `PyProject`, see `EvoPyProjectModel.Snapshot.forFile`, and the frontend must give the same answer
@@ -413,7 +413,8 @@ data class EvoPyProjectDto(
    */
   val toolsEnabled: Boolean = true,
   /**
-   * Every content root of the module this `PyProject` resides on, in system-independent form, [key] among them.
+   * Every content root and every source root of the module this `PyProject` resides on, in system-independent form, [key]
+   * among them. A source root counts, because a source root inside an excluded root still belongs to the module.
    *
    * Stated here because a frontend with no module model of its own cannot read it, and it is how such a frontend
    * answers "which `PyProject` holds this file" — see `pyProjectForPath` (PY-94235). Defaults to empty, which is

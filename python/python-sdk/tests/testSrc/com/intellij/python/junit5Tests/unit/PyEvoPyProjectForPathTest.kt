@@ -126,6 +126,14 @@ class PyEvoPyProjectForPathTest {
   }
 
   @Test
+  @DisplayName("a source root inside an excluded root belongs to its module")
+  fun sourceRootInsideExcluded() {
+    val member = dto("/home/me/mono/uv", "/home/me/mono/uv", "/home/me/mono/uv/out/generated")
+    assertEquals(member, pyProjectForPath(listOf(root, member), "/home/me/mono/uv/out/generated/a.py",
+                                          excludedRoots = listOf("/home/me/mono/uv/out")))
+  }
+
+  @Test
   @DisplayName("a Java module nested in a Python project wins for its own files")
   fun javaInsidePython() {
     assertNull(pyProjectForPath(all, "/home/me/mono/uv/java/Main.java", otherModuleRoots = listOf("/home/me/mono/uv/java")))
