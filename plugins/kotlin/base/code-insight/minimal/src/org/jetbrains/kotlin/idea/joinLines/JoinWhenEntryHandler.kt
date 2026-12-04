@@ -37,12 +37,10 @@ class JoinWhenEntryHandler : JoinRawLinesHandlerDelegate {
 
         val nextEntry = entry.getNextSiblingIgnoringWhitespaceAndComments() as? KtWhenEntry ?: return JoinLinesHandlerDelegate.CANNOT_JOIN
 
-        if (nextEntry.isElse) return JoinLinesHandlerDelegate.CANNOT_JOIN
-
         if (element is PsiWhiteSpace && element.text.contains('\n') && element.noKtWhenEntryTillNewLine(false))
             return JoinLinesHandlerDelegate.CANNOT_JOIN
 
-        if (entry.hasComments() || nextEntry.hasComments() || !nextEntry.hasSameExpression(entry)) {
+        if (nextEntry.isElse || entry.hasComments() || nextEntry.hasComments() || !nextEntry.hasSameExpression(entry)) {
             return joinWithSemicolon(document,
                                      prevSiblingIgnoringWhitespace ?: entry,
                                      nextSiblingIgnoringWhitespace ?: nextEntry)

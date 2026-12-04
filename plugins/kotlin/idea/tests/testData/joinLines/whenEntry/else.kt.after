@@ -5,6 +5,6 @@ object Another : Foo()
 
 fun test(foo: Foo) {
     when (foo) {
-        Another -> TODO()else -> TODO()
+        Another -> TODO(); else -> TODO()
     }
 }

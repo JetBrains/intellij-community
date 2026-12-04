@@ -660,6 +660,11 @@ public abstract class KotlinFirJoinLinesTestGenerated extends AbstractKotlinFirJ
             runTest("../../idea/tests/testData/joinLines/whenEntry/notSameExpression.kt");
         }
 
+        @TestMetadata("selectionWithElse.kt")
+        public void testSelectionWithElse() throws Exception {
+            runTest("../../idea/tests/testData/joinLines/whenEntry/selectionWithElse.kt");
+        }
+
         @TestMetadata("simple.kt")
         public void testSimple() throws Exception {
             runTest("../../idea/tests/testData/joinLines/whenEntry/simple.kt");
