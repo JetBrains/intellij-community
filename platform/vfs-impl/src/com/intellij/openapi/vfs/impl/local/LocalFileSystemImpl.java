@@ -3,9 +3,6 @@ package com.intellij.openapi.vfs.impl.local;
 
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.progress.ProcessCanceledException;
-import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.Ref;
@@ -112,7 +109,7 @@ public class LocalFileSystemImpl
           var application = ApplicationManager.getApplication();
           try {
             if (application != null && !application.isDisposed()) {
-              storeRefreshStatusToFilesInNBRA();
+              storeRefreshStatusToFiles();
             }
           }
           catch (Throwable e) {
@@ -150,36 +147,14 @@ public class LocalFileSystemImpl
     }
   }
 
-  /// Logically the same as [storeRefreshStatusToFiles], but wraps [markDirtyPaths] in NBRA which gives retryability
-  /// on cancellation, and WA priority -- so it shouldn't freeze
-  private void storeRefreshStatusToFilesInNBRA() {
-    if (!myWatcher.isOperational()) {
-      return;
-    }
-    // Capture dirty paths once: getDirtyPaths() clears the watcher queue, so we must not call it again on retry.
-    var dirtyPaths = myWatcher.getDirtyPaths();
-    if (dirtyPaths.isEmpty()) {
-      return;
-    }
-    try {
-      markDirtyPaths(dirtyPaths);
-    }
-    catch (@SuppressWarnings("IncorrectCancellationExceptionHandling") ProcessCanceledException ignore) {
-      // The file system is being disposed; the still-dirty paths will be re-detected by the watcher on next start
-    }
-  }
-
   private void markDirtyPaths(@NotNull FileWatcher.DirtyPaths dirtyPaths) {
-    //TODO RC: this method is sometimes called without RA => it makes some VFS intermediate states visible -- e.g.
-    //         the state there file is already marked as removed, but is not yet removed from it's parent.children
-    //         list => causes FileDeletedException during path resolution.
-    //         We should either:
-    //         a) wrap _all_ the calls in RA -- carries an additional overhead
-    //         b) or deal with intermediate states without failing: e.g., FileNavigator.retryUpToN() is an attempt
-    //            in that direction, and it works, at least partially: most (but not all) of the reports in Diogen
-    //            now are from _successful_ retries, i.e. the issue was hidden from the client. But .retryUpToN()
-    //            is still not 100% a solution.
-    //         I'm yet undecided which approach is the optimal choice...
+    //This method is sometimes called without RA, which is generally prohibited, because there is no consistency
+    // guarantee about VFS state that is visible that way. But internally we know _some_ of such accesses are
+    // benign -- kind of 'benign races'.
+    // Specifically, iterating file-tree without RA is 'safe' in a sense that you see (potentially) partially
+    // consistent picture -- but at least there should be no errors. As for partially consistent picture: it
+    // seems, it is OK here: 1) if a file is removed from VFS while we're iterating -> it doesn't need
+    // .dirty flag 2) if a file is added to VFS behind us -- its state is actualized by whoever has added it
 
     markPathsDirty(dirtyPaths.dirtyPaths);
     markFlatDirsDirty(dirtyPaths.dirtyDirectories);
@@ -189,8 +164,6 @@ public class LocalFileSystemImpl
   private boolean markPathsDirty(Iterable<String> dirtyPaths) {
     var marked = false;
     for (var dirtyPath : dirtyPaths) {
-      ProgressManager.checkCanceled();
-
       var file = findFileByPathIfCached(dirtyPath);
       if (file instanceof NewVirtualFile nvf) {
         nvf.markDirty();
@@ -203,8 +176,6 @@ public class LocalFileSystemImpl
   private boolean markFlatDirsDirty(Iterable<String> dirtyPaths) {
     var marked = false;
     for (var dirtyPath : dirtyPaths) {
-      ProgressManager.checkCanceled();
-
       var exactOrParent = findCachedFileByPath(this, dirtyPath);
       NewVirtualFile exactMatchCached = exactOrParent.first;
       NewVirtualFile firstCachedParent = exactOrParent.second;
@@ -226,8 +197,6 @@ public class LocalFileSystemImpl
   private boolean markRecursiveDirsDirty(Iterable<String> dirtyPaths) {
     var marked = false;
     for (var dirtyPath : dirtyPaths) {
-      ProgressManager.checkCanceled();
-
       var exactOrParent = findCachedFileByPath(this, dirtyPath);
       NewVirtualFile exactMatchCached = exactOrParent.first;
       NewVirtualFile firstCachedParent = exactOrParent.second;
