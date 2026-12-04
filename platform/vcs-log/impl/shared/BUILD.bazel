@@ -28,6 +28,13 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//platform/util",
         "//platform/core-api:core",
+        "//platform/util:util-ui",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/ide-core",
+        "//platform/platform-api:ide",
+        "//libraries/fastutil",
+        "//platform/core-ui",
+        "//platform/vcs-impl/shared",
     ],
 )
 ### auto-generated section `build intellij.platform.vcs.log.impl.shared` end

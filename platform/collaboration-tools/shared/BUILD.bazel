@@ -67,6 +67,7 @@ jvm_library(
         "//platform/vcs-log/impl",
         "//platform/vcs-api/shared",
         "//libraries/jsoup",
+        "//platform/vcs-log/impl/shared",
     ],
 )
 ### auto-generated section `build intellij.platform.collaborationTools.shared` end
