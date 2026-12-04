@@ -37,8 +37,9 @@ public class ProjectJdkImpl extends UserDataHolderBase implements SdkBridge, Sdk
     Disposer.register((Disposable)VirtualFilePointerManager.getInstance(), this);
   }
 
+  /** The modificator wrapper shares the delegate of its SDK and does not own it, so it stays out of the Disposer tree. */
   private ProjectJdkImpl(SdkBridge delegate, SdkModificator modificator) {
-    this(delegate);
+    this.delegate = delegate;
     this.modificator = modificator;
   }
 
