@@ -28,7 +28,12 @@ class ProductInfoWithBuiltinModulesTest {
     val withModules = productInfo(builtinModules = builtinModules)
 
     assertThat(withoutModules).doesNotContain("bundledPlugins", "\"layout\"")
-    assertThat(productInfoJsonWithBuiltinModules(withoutModules, builtinModules)).isEqualTo(withModules)
+    val result = productInfoJsonWithBuiltinModules(withoutModules, builtinModules)
+    assertThat(result).isEqualTo(withModules)
+    // the generator writes no final newline and no empty class path of a plugin alias
+    assertThat(result).doesNotEndWith("\n").doesNotContain("\"classPath\": []")
+    assertThat(result.indexOf("\"flavors\"")).isLessThan(result.indexOf("\"layout\""))
+    assertThat(result.indexOf("\"customProperties\"")).isLessThan(result.indexOf("\"bundledPlugins\""))
     // a second write replaces the keys
     assertThat(productInfoJsonWithBuiltinModules(withModules, builtinModules)).isEqualTo(withModules)
   }
@@ -70,7 +75,7 @@ private fun productInfo(builtinModules: BuiltinModulesFileData?): String {
     bundledPlugins = builtinModules?.plugins ?: emptyList(),
     modules = builtinModules?.layout?.filter { it.kind == ProductInfoLayoutItemKind.pluginAlias }?.map { it.name } ?: emptyList(),
     fileExtensions = builtinModules?.fileExtensions ?: emptyList(),
-    flavors = listOf(ProductFlavorData("light")),
+    flavors = listOf(ProductFlavorData("minimal")),
     layout = builtinModules?.layout ?: emptyList(),
   )
   return jsonEncoder.encodeToString(ProductInfoData.serializer(), data)
