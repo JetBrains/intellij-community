@@ -96,6 +96,12 @@ internal class Lsp4jServerConnectorSocket(private val lspClient: LspClientImpl) 
     !socket.isClosed &&
     if (socketInfo.startProcess) processHandler.isStartNotified && !processHandler.isProcessTerminated else true
 
+  override fun waitForProcessTermination(timeoutMs: Long): Boolean {
+    if (!::processHandler.isInitialized) return true
+    processHandler.waitFor(timeoutMs)
+    return !processHandler.process.isAlive
+  }
+
   override fun disconnect() {
     if (::socket.isInitialized && !socket.isClosed)
       IOUtil.closeSafe(thisLogger(), socket) // outputStream and inputStream are automatically closed with socket
