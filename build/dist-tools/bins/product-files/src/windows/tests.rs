@@ -5,6 +5,7 @@ use testkit::{read_bytes, read_text, require_error, testdata};
 
 use super::{LauncherKind, LauncherProduct, icon_id, launcher_strings, patch_launcher, product_version, version_number};
 use crate::run;
+use crate::tests::{IDEA, ToolRun};
 
 /// Set it to rewrite `template.exe` and `product.ico` of `testdata/windows-launcher` from [`template`] and [`icon_file`].
 ///
@@ -450,8 +451,8 @@ fn the_patch_refuses_what_the_generator_would_break() {
 /// home in the variant of the EAP flag, and only a language server goes without it.
 #[test]
 fn the_tool_writes_the_windows_launchers() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = |name: &str| dir.path().join(name).display().to_string();
+    let tool = ToolRun::new();
+    let path = |name: &str| tool.out(name);
     std::fs::write(path("empty"), "").unwrap();
     // A model without the batch scripts, so the home files are the icon alone.
     let mut model: serde_json::Value = serde_json::from_str(&read_text(testdata("model.json"))).unwrap();
@@ -461,21 +462,9 @@ fn the_tool_writes_the_windows_launchers() {
     std::fs::write(path("server-model.json"), model.to_string()).unwrap();
     let launcher_dir = testdata("windows-launcher");
     let base = |platform: &str, model: &str| {
-        vec![
-            format!("--model={}", path(model)),
-            format!("--platform={platform}"),
-            format!("--application-info={}", testdata("application-info/idea.xml").display()),
-            format!("--build-number={}", testdata("build.txt").display()),
-            "--build-date-seconds=1767225600".to_owned(),
-            format!("--opened-packages={}", path("empty")),
-            format!("--idea-properties={}", path("empty")),
-            format!("--common-vmoptions={}", path("empty")),
-            format!("--build-txt-out={}", path("build.txt")),
-            format!("--idea-properties-out={}", path("idea.properties")),
-            format!("--vmoptions-out={}", path("vmoptions")),
-            format!("--product-info-out={}", path("product-info.json")),
-            format!("--core-classpath-jar-names={}", testdata("core-classpath.txt").display()),
-        ]
+        let mut args = tool.args_with(&path(model), platform, "", "", "");
+        args.extend(IDEA.inputs());
+        args
     };
     let header = format!("--windows-resource-header={}", launcher_dir.join("resource.h").display());
     let launchers = [
@@ -573,26 +562,13 @@ fn the_tool_writes_the_windows_launchers() {
 /// the product code of the frontend and the icon of the variant of its EAP flag.
 #[test]
 fn the_tool_writes_the_launchers_of_the_embedded_frontend() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = |name: &str| dir.path().join(name).display().to_string();
+    let tool = ToolRun::new();
+    let path = |name: &str| tool.out(name);
     std::fs::write(path("empty"), "").unwrap();
     let launcher_dir = testdata("windows-launcher");
-    let mut args = vec![
-        format!("--model={}", testdata("model.json").display()),
-        "--platform=windows_x64".to_owned(),
-        format!("--application-info={}", testdata("application-info/idea.xml").display()),
-        format!("--build-number={}", testdata("build.txt").display()),
-        "--build-date-seconds=1767225600".to_owned(),
-        format!("--opened-packages={}", path("empty")),
-        format!("--idea-properties={}", path("empty")),
-        format!("--common-vmoptions={}", path("empty")),
-        format!("--build-txt-out={}", path("build.txt")),
-        format!("--idea-properties-out={}", path("idea.properties")),
-        format!("--vmoptions-out={}", path("vmoptions")),
-        format!("--product-info-out={}", path("product-info.json")),
-        format!("--core-classpath-jar-names={}", testdata("core-classpath.txt").display()),
-        format!("--windows-resource-header={}", launcher_dir.join("resource.h").display()),
-    ];
+    let mut args = tool.args_with(&testdata("model.json").display().to_string(), "windows_x64", "", "", "");
+    args.extend(IDEA.inputs());
+    args.push(format!("--windows-resource-header={}", launcher_dir.join("resource.h").display()));
     let frontend = [
         format!("--frontend-windows-gui-launcher={}", launcher_dir.join("template.exe").display()),
         format!("--frontend-windows-gui-launcher-out={}", path("bin/jetbrains_client64.exe")),

@@ -14,7 +14,7 @@ mod spec;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::OsString;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context, bail};
@@ -71,25 +71,9 @@ fn write_tree(options: &Options) -> anyhow::Result<()> {
     let executables: HashSet<&str> = spec.executables.iter().map(String::as_str).collect();
     for (path, bytes) in &files {
         let target = options.out.join(path);
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
-        }
-        std::fs::write(&target, bytes).with_context(|| format!("cannot write {}", target.display()))?;
-        set_mode(&target, executables.contains(path.as_str()))?;
+        fscopy::write_with_parents(&target, bytes)?;
+        fscopy::set_distribution_file_mode(&target, executables.contains(path.as_str()), None)?;
     }
-    Ok(())
-}
-
-#[cfg(unix)]
-fn set_mode(path: &Path, executable: bool) -> anyhow::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
-    let mode = if executable { 0o755 } else { 0o644 };
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
-        .with_context(|| format!("cannot set the mode of {}", path.display()))
-}
-
-#[cfg(not(unix))]
-fn set_mode(_path: &Path, _executable: bool) -> anyhow::Result<()> {
     Ok(())
 }
 

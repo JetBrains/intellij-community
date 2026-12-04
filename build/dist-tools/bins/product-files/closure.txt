@@ -2,6 +2,7 @@ anyhow
 appinfo
 cli
 equivalent
+fscopy
 hashbrown
 indexmap
 itoa

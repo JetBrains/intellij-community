@@ -26,6 +26,7 @@ clones on ReFS and a Dev Drive.
 | `copy_with_attributes(&Path, &Path)` | Java `Files.copy(COPY_ATTRIBUTES)` for a regular file: the clone keeps the permission bits, then the function sets the modification time. Refuses a directory, every other file type, and a mode with a setuid, setgid or sticky bit, with `InvalidInput`. The composer copies only regular files. |
 | `copy_with_mode(&Path, &Path, executable: bool, mode: Option<u32>)` | Clones, then sets `mode & 0o777`, or 0755 or 0644 from `executable`. On Windows it sets only the read-only attribute from the owner write bit. |
 | `replace_with_copy(&Path, &Path)` | Replaces an existing regular file (a reserved output) with a clone of the source. Fails with `NotFound` when the destination does not exist. The caller sets the mode after. |
+| `write_with_parents(&Path, &[u8])` | Creates the missing parent directories, then writes the bytes. Replaces an existing file. An error names the directory or the file. |
 | `set_distribution_file_mode(&Path, executable: bool, mode: Option<u32>)` | Sets `mode & 0o777`, or 0755 or 0644 from `executable`. Does nothing on Windows. |
 | `conventional_mode(executable: bool) -> u32` | 0o755 or 0o644. |
 | `set_mode(&Path, mode: u32)` | Sets the permission bits. On Windows it sets only the read-only attribute from the owner write bit, and it reads the attributes of the path itself, not of a link target. An error names the path. |

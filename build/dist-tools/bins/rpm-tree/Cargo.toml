@@ -10,6 +10,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+fscopy.workspace = true
 anyhow.workspace = true
 cli.workspace = true
 lzma-rust2.workspace = true

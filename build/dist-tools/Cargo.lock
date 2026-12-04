@@ -792,6 +792,7 @@ dependencies = [
  "anyhow",
  "appinfo",
  "cli",
+ "fscopy",
  "serde",
  "serde_json",
  "tempfile",
@@ -900,6 +901,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "cli",
+ "fscopy",
  "lzma-rust2",
  "serde",
  "serde_json",

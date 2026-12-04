@@ -98,6 +98,16 @@ pub fn replace_with_copy(source: &Path, destination: &Path) -> io::Result<()> {
     clone_or_copy(source, destination)
 }
 
+/// Writes `bytes` to `path` and creates the missing parent directories first.
+///
+/// The function replaces an existing file. An error names the directory or the file.
+pub fn write_with_parents(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|error| with_path(&error, parent))?;
+    }
+    fs::write(path, bytes).map_err(|error| with_path(&error, path))
+}
+
 /// Sets the declared permission bits of a distribution file or directory.
 ///
 /// The mode is `mode & 0o777`, or [`conventional_mode`] of `executable` when `mode` is `None`.

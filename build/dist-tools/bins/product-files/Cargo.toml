@@ -10,6 +10,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+fscopy.workspace = true
 appinfo.workspace = true
 serde.workspace = true
 serde_json.workspace = true

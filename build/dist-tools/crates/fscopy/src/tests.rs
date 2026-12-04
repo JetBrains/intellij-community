@@ -254,6 +254,20 @@ fn replace_with_copy_replaces_a_reserved_file_only() {
     assert!(child.is_dir());
 }
 
+#[test]
+fn write_with_parents_creates_the_directories_replaces_a_file_and_names_the_failed_path() {
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("a/b/file.txt");
+    write_with_parents(&file, b"first").unwrap();
+    write_with_parents(&file, b"second").unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "second");
+
+    let blocker = directory.path().join("blocker");
+    write_file(&blocker, "");
+    let error = write_with_parents(&blocker.join("file.txt"), b"").unwrap_err();
+    assert!(error.to_string().starts_with(&blocker.display().to_string()), "{error}");
+}
+
 #[cfg(unix)]
 #[test]
 fn set_distribution_file_mode_uses_the_exact_mode_or_the_executable_flag() {

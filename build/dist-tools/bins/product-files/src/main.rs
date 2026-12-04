@@ -484,10 +484,7 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         std::fs::write(path, content).with_context(|| format!("cannot write {}", path.display()))?;
     }
     for (path, content) in &mac_bundle {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
-        }
-        std::fs::write(path, content).with_context(|| format!("cannot write {}", path.display()))?;
+        fscopy::write_with_parents(path, content.as_ref())?;
     }
     for (path, source) in &mac_icons {
         let bytes = std::fs::read(source).with_context(|| format!("cannot read {}", source.display()))?;
@@ -550,10 +547,7 @@ fn patch_windows_launchers(
         let template_bytes = std::fs::read(template).with_context(|| format!("cannot read {}", template.display()))?;
         let launcher = windows::patch_launcher(&template_bytes, &strings, icon)
             .with_context(|| format!("cannot patch the launcher {}", template.display()))?;
-        if let Some(parent) = out.parent() {
-            std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
-        }
-        std::fs::write(out, launcher).with_context(|| format!("cannot write {}", out.display()))?;
+        fscopy::write_with_parents(out, &launcher)?;
     }
     Ok(())
 }
@@ -634,21 +628,12 @@ fn write_home_files(options: &Options, facts: &home_files::HomeFacts<'_>, direct
     if found != declared {
         anyhow::bail!("the home files are {found:?}, but the rule declares {declared:?}");
     }
-    let write = |path: &str, bytes: &[u8]| -> anyhow::Result<()> {
-        let target = directory.join(path);
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
-        }
-        std::fs::write(&target, bytes).with_context(|| format!("cannot write {}", target.display()))
-    };
     for (path, file) in &rendered {
-        write(path, file.text.as_bytes())?;
+        fscopy::write_with_parents(&directory.join(path), file.text.as_bytes())?;
     }
     for (path, source) in icons {
-        write(
-            path,
-            &std::fs::read(source).with_context(|| format!("cannot read {}", source.display()))?,
-        )?;
+        let bytes = std::fs::read(source).with_context(|| format!("cannot read {}", source.display()))?;
+        fscopy::write_with_parents(&directory.join(path), &bytes)?;
     }
     Ok(())
 }
