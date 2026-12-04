@@ -561,7 +561,6 @@
 
     <applicationService serviceImplementation="com.intellij.codeInsight.completion.command.configuration.ApplicationCommandCompletionService"/>
     <applicationSettings service="com.intellij.codeInsight.completion.command.configuration.ApplicationCommandCompletionService"/>
-    <postStartupActivity implementation="com.intellij.codeInsight.completion.command.configuration.CommandCompletionSettingsPreloader"/>
     <applicationService serviceInterface="com.intellij.ide.actions.searcheverywhere.NonIndexableProductBehaviorService"
                         serviceImplementation="com.intellij.ide.actions.searcheverywhere.DefaultNonIndexableProductBehaviorService"
                         open="true"/>

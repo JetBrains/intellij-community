@@ -10,9 +10,6 @@ import com.intellij.openapi.components.SettingsCategory
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
-import com.intellij.openapi.components.serviceAsync
-import com.intellij.openapi.project.Project
-import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.util.PlatformUtils
 import org.jetbrains.annotations.ApiStatus
@@ -58,16 +55,6 @@ internal class ApplicationCommandCompletionService : PersistentStateComponent<Ap
 
   fun readOnlyEnabled(): Boolean {
     return myState.myReadOnlyEnabled
-  }
-}
-
-/**
- * Loads [ApplicationCommandCompletionService] off the EDT, so the first lookup does not read `CommandCompletion.xml` on the EDT.
- * It should be quite fast
- */
-internal class CommandCompletionSettingsPreloader : ProjectActivity {
-  override suspend fun execute(project: Project) {
-    serviceAsync<ApplicationCommandCompletionService>()
   }
 }
 
