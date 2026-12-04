@@ -68,7 +68,7 @@ class EditorFactoryImpl(private val coroutineScope: CoroutineScope) : EditorFact
   private val editorEventMulticaster: EditorEventMulticasterImpl = EditorEventMulticasterImpl()
   private val editorFactoryEventDispatcher: EventDispatcher<EditorFactoryListener?> = EventDispatcher.create(EditorFactoryListener::class.java)
   private val classPreparation = coroutineScope.async(
-    context = Dispatchers.Default + CoroutineName("editor classes preparation"),
+    context = Dispatchers.IO + CoroutineName("editor classes preparation"),
     start = CoroutineStart.LAZY,
   ) {
     try {
