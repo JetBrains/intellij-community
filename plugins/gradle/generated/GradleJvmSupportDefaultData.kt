@@ -21,6 +21,9 @@ internal val DEFAULT_DATA = GradleCompatibilityState(
     "8.0.2", "8.1.1", "8.2.1", "8.3", "8.4", "8.5", "8.6", "8.7", "8.8", "8.9", "8.10.2", "8.11.1", "8.12.1", "8.13", "8.14.8",
     "9.0.0", "9.1.0", "9.2.1", "9.3.1", "9.4.1", "9.5.1", "9.6.1", "9.7.1", "9.8.2", "9.9.3"
   ),
+  vulnerableGradleVersions = listOf(
+    "7.0-8.14.7", "9.0.0-9.9.1"
+  ),
   compatibility = listOf(
     VersionMapping(java = "6-8", gradle = "INF-5.0"),
     VersionMapping(java = "8-9", gradle = "INF-9.0.0"),

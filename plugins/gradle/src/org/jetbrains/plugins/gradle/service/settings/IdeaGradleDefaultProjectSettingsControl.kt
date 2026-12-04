@@ -127,7 +127,7 @@ internal class IdeaGradleDefaultProjectSettingsControl : GradleSettingsControl()
 
   private fun setCurrentDefaultProjectSettings(settings: GradleDefaultProjectSettings) {
     distributionType = DistributionTypeItem.valueOf(settings.distributionType)
-    gradleVersions = GradleJvmSupportMatrix.getAllSupportedGradleVersionsByIdea().map { it.version }
+    gradleVersions = GradleJvmSupportMatrix.getSuggestedGradleVersions().map { it.version }
     autoSelectGradleVersion = settings.gradleVersion == null
     when (distributionType) {
       WRAPPER -> when (autoSelectGradleVersion) {
