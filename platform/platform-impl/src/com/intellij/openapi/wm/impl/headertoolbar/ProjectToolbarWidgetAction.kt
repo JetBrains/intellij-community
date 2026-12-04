@@ -233,6 +233,15 @@ open class ProjectToolbarWidgetAction : ExpandableComboAction(), DumbAware {
    */
   protected open fun createPopupRowRenderers(): ((AnAction) -> ListCellRenderer<PopupFactoryImpl.ActionItem>?)? = null
 
+  /**
+   * The filter that gives the speed search of the popup the text of each item. The filter of the platform gives a project
+   * row its name and its paths, and each other item its text.
+   *
+   * A product whose popup lists its own rows gives them their search text here, and asks the filter of the platform for
+   * each other item.
+   */
+  protected open fun createSpeedSearchFilter(): SpeedSearchFilter<PopupFactoryImpl.ActionItem> = ProjectWidgetSpeedsearchFilter()
+
   private fun createPopup(project: Project, step: ListPopupStep<PopupFactoryImpl.ActionItem>): ListPopup {
     val widgetRenderer = ProjectWidgetRenderer()
     val popupRowRenderer = createPopupRowRenderers()
@@ -342,7 +351,7 @@ open class ProjectToolbarWidgetAction : ExpandableComboAction(), DumbAware {
     val presentationFactory = PresentationFactory()
     val asyncDataContext: DataContext = Utils.createAsyncDataContext(context)
     val options = ActionPopupOptions.showDisabled()
-      .withSpeedSearchFilter(ProjectWidgetSpeedsearchFilter())
+      .withSpeedSearchFilter(createSpeedSearchFilter())
     return ActionPopupStep.createActionsStep(
       null,
       actionGroup,
@@ -423,16 +432,9 @@ private class WidgetPositionListeners(private val widget: ToolbarComboButton, pr
   }
 }
 
-/**
- * The text that the speed search of the project widget popup matches. A project row matches by its name and its paths.
- * Each other item matches by its text and by the synonyms of its action, as the default filter of `ActionPopupStep` does.
- */
 private class ProjectWidgetSpeedsearchFilter : SpeedSearchFilter<PopupFactoryImpl.ActionItem> {
   override fun getIndexedString(value: PopupFactoryImpl.ActionItem): String {
-    val action = value.action
-    if (action !is ProjectToolbarWidgetPresentable) {
-      return (listOf(value.text) + action.synonyms.map { it.get() }).joinToString(" ")
-    }
+    val action = value.action as? ProjectToolbarWidgetPresentable ?: return value.text
     return action.projectNameToDisplay + " " + action.projectPathToDisplay.orEmpty() + " " + action.providerPathToDisplay.orEmpty()
   }
 }
