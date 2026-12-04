@@ -2,33 +2,48 @@ package com.intellij.java.injection;
 
 import com.intellij.codeInsight.daemon.LightDaemonAnalyzerFixture;
 import com.intellij.codeInsight.daemon.LineMarkerInfo;
+import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerImpl;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType;
 import com.intellij.codeInsight.daemon.impl.LineMarkersPass;
+import com.intellij.codeInsight.daemon.impl.TestDaemonCodeAnalyzerImpl;
 import com.intellij.codeInsight.daemon.impl.actions.ShowErrorDescriptionAction;
 import com.intellij.codeInsight.daemon.impl.analysis.XmlUnresolvedReferenceInspection;
 import com.intellij.codeInspection.deadCode.UnusedDeclarationInspection;
 import com.intellij.injected.editor.EditorWindow;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lang.injection.InjectedLanguageManager;
+import com.intellij.lang.injection.MultiHostInjector;
+import com.intellij.lang.injection.MultiHostRegistrar;
+import com.intellij.lang.properties.PropertiesLanguage;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.FoldRegion;
+import com.intellij.openapi.editor.impl.EditorImpl;
 import com.intellij.openapi.util.ProperTextRange;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.psi.PsiDocumentManager;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiLanguageInjectionHost;
+import com.intellij.psi.PsiLiteralExpression;
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageUtil;
+import com.intellij.psi.impl.source.tree.injected.InjectionBackgroundSuppressor;
+import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.ExpectedHighlightingData;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
+import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.TimeoutUtil;
+import com.intellij.util.containers.ContainerUtil;
+import kotlin.Unit;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -37,8 +52,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static com.intellij.java.injection.InjectedLanguageFixtureKt.injectedLanguageFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
@@ -46,7 +66,9 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaT
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @TestApplication
 @ExtendWith(InjectedLanguageInvariantsExtension.class)
@@ -289,5 +311,146 @@ public class JavaInjectedLanguageHighlightingTest {
     LightJavaCodeInsightTestFixture myFixture = getFixture();
     assertFalse(myFixture.getEditor() instanceof EditorWindow);
     ReadAction.runBlocking(() -> assertNotNull(InjectedLanguageUtil.findInjectedPsiNoCommit(myFixture.getFile(), myFixture.getEditor().getCaretModel().getOffset())));
+  }
+
+  @Test
+  public void testInjectedFragmentsHighlightedIncrementallyAsSoonAsTheyAvailable/*Stress*/() {
+    if (Runtime.getRuntime().availableProcessors() <= 4) {
+      // background range marker update requires additional threads, so it may be slow when not enough cores
+      return;
+    }
+    injectToLiteral();
+    int N = 50;
+    // create many injected fragments (with slight delay during injector),
+    // check that delay in appearing corresponding RangeHighlighter is not far from the injector delay
+    // to make sure injected fragments are not processed in batch, but handed to myHighlightProcessor as soon as possible
+    @Language("JAVA")
+    String s = "class C {\n" +
+               "  { String s = \"/=1/\";}\n".repeat(N) +
+               "}";
+    LightDaemonAnalyzerFixture daemon = daemonFixture.get();
+    daemon.configureFromFileText("x.java", s);
+    LightJavaCodeInsightTestFixture myFixture = daemon.getFixture();
+    EdtTestUtil.runInEdtAndWait(() -> ((EditorImpl)myFixture.getEditor()).getScrollPane().getViewport().setSize(1000, 1000));
+
+    daemon.type("*");
+    daemon.backspace();
+    CodeInsightTestFixtureImpl.ensureIndexesUpToDate(myFixture.getProject());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      PsiDocumentManager.getInstance(myFixture.getProject()).commitAllDocuments();
+      AtomicLong prevErrorStamp = new AtomicLong(System.currentTimeMillis());
+      List<HighlightInfo> allErrors = Collections.synchronizedList(new ArrayList<>());
+      new TestDaemonCodeAnalyzerImpl(myFixture.getProject()).waitForDaemonToFinish(myFixture.getFile(), () -> {
+        List<HighlightInfo> errors = DaemonCodeAnalyzerImpl.getHighlights(myFixture.getEditor().getDocument(), HighlightSeverity.ERROR, myFixture.getProject());
+        if (!errors.equals(allErrors)) {
+          allErrors.clear();
+          allErrors.addAll(errors);
+          int expectedDelay = errors.stream()
+            .mapToInt(e -> Integer.parseInt(e.getText())) // text='1' -> 1
+            .max().getAsInt() * 1000;
+          long now = System.currentTimeMillis();
+          long actualDelay = Math.abs(now - prevErrorStamp.get());
+          if (actualDelay > expectedDelay * 2L) {
+            fail("Incremental highlighting doesn't work. Expected injected error to be (incrementally) generated in "+expectedDelay+"ms, but arrived after "+actualDelay+"ms delay instead: "+errors);
+          }
+          prevErrorStamp.set(now);
+        }
+      });
+      allErrors.sort(Comparator.comparingInt(HighlightInfo::getActualStartOffset));
+      assertEquals(N, allErrors.size());
+    });
+  }
+
+  private void injectToLiteral() {
+    LightJavaCodeInsightTestFixture myFixture = getFixture();
+    InjectedLanguageManager.getInstance(myFixture.getProject()).registerMultiHostInjector(new MultiHostInjector() {
+      @Override
+      public void getLanguagesToInject(@NotNull MultiHostRegistrar registrar, @NotNull PsiElement context) {
+        String text = context.getText();
+        int start = text.indexOf('/');
+        int end = text.indexOf('/', start + 1);
+        if (text.startsWith("\"") && text.endsWith("\"") && start != -1 && end != -1) {
+          TimeoutUtil.sleep(Integer.parseInt(text.substring(start + 2, end)) * 1000L);
+          TextRange rangeInsideHost = new TextRange(start + 1, end);
+          registrar.startInjecting(PropertiesLanguage.INSTANCE)
+            .addPlace("", "", (PsiLanguageInjectionHost)context, rangeInsideHost)
+            .doneInjecting();
+        }
+      }
+
+      @Override
+      @NotNull
+      public List<? extends Class<? extends PsiElement>> elementsToInjectIn() {
+        return Collections.singletonList(PsiLiteralExpression.class);
+      }
+    }, myFixture.getTestRootDisposable());
+  }
+
+  @Test
+  public void testSuppressInjectionBackgroundViaUserData() {
+    // Inject Properties into every non-empty Java string literal, and use the literal's content
+    // to opt the host in/out of the injection background:
+    //   "k1=v1" — no user data, default behaviour (background visible)
+    //   "k2=v2" — SUPPRESS_INJECTION_BACKGROUND = Unit (background suppressed)
+    LightJavaCodeInsightTestFixture myFixture = getFixture();
+    InjectedLanguageManager.getInstance(myFixture.getProject()).registerMultiHostInjector(new MultiHostInjector() {
+      @Override
+      public void getLanguagesToInject(@NotNull MultiHostRegistrar registrar, @NotNull PsiElement context) {
+        String text = context.getText();
+        if (text.length() <= 2 || !text.startsWith("\"") || !text.endsWith("\"")) {
+          return;
+        }
+
+        PsiLanguageInjectionHost host = (PsiLanguageInjectionHost)context;
+        if (text.contains("k2=")) {
+          host.putUserData(InjectionBackgroundSuppressor.SUPPRESS_INJECTION_BACKGROUND, Unit.INSTANCE);
+        }
+        registrar.startInjecting(PropertiesLanguage.INSTANCE)
+          .addPlace("", "", host, new TextRange(1, text.length() - 1))
+          .doneInjecting();
+      }
+
+      @Override
+      @NotNull
+      public List<? extends Class<? extends PsiElement>> elementsToInjectIn() {
+        return Collections.singletonList(PsiLiteralExpression.class);
+      }
+    }, myFixture.getTestRootDisposable());
+
+    @Language("JAVA")
+    String text = """
+      class S {
+        String visible       = "k1=v1";
+        String suppressed    = "k2=v2";
+      }""";
+    daemonFixture.get().configureFromFileText("a.java", text);
+
+    List<PsiLiteralExpression> literals =
+      ReadAction.computeBlocking(() -> new ArrayList<>(PsiTreeUtil.findChildrenOfType(myFixture.getFile(), PsiLiteralExpression.class)));
+    assertEquals(2, literals.size(), literals::toString);
+    PsiLiteralExpression visibleHost = literals.get(0);
+    PsiLiteralExpression suppressedHost = literals.get(1);
+
+    List<HighlightInfo> backgrounds = daemonFixture.get().doHighlighting().stream()
+      .filter(info -> info.type == HighlightInfoType.INJECTED_LANGUAGE_BACKGROUND)
+      .collect(Collectors.toCollection(ArrayList::new));
+
+    ReadAction.runBlocking(() -> {
+      HighlightInfo overVisible = ContainerUtil.find(
+        backgrounds, h -> visibleHost.getTextRange().contains(new TextRange(h.startOffset, h.endOffset)));
+      HighlightInfo overSuppressed = ContainerUtil.find(
+        backgrounds, h -> suppressedHost.getTextRange().contains(new TextRange(h.startOffset, h.endOffset)));
+
+      assertNotNull(overVisible, "expected an INJECTED_LANGUAGE_BACKGROUND highlight over the non-suppressed literal");
+      assertNotNull(overSuppressed,
+                    "expected an INJECTED_LANGUAGE_BACKGROUND highlight over the suppressed literal too — only its colors should be skipped");
+
+      // The non-suppressed host gets builder.textAttributes(attributesKey) applied — forcedTextAttributesKey is set.
+      assertNotNull(overVisible.forcedTextAttributesKey, "non-suppressed host should have visible injection-background attributes");
+      // For the suppressed host, isHighlightInjectionBackground returns false, the textAttributes(...) call is skipped,
+      // and forcedTextAttributesKey stays null — the highlight is emitted (so the tooltip / hit-testing still work)
+      // but contributes no visible color.
+      assertNull(overSuppressed.forcedTextAttributesKey, "suppressed host should not carry forced injection-background attributes");
+    });
   }
 }
