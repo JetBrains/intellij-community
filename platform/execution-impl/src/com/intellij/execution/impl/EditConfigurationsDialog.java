@@ -152,9 +152,7 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
         if (selected == null || myExecutor == null) {
           return;
         }
-        ExecutorRegistryImpl.RunnerHelper.run(projectOf(selected.getSettings()), selected.getConfiguration(), selected.getSettings(),
-                                              Objects.requireNonNull(myDataContext), myExecutor);
-        doOKAction();
+        applyAndRun(selected.getSettings(), myExecutor);
       }
     };
 
@@ -276,8 +274,7 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
 
       @Override
       public void actionPerformed(@NotNull AnActionEvent e) {
-        run(projectOf(selected), selected, Objects.requireNonNull(myDataContext));
-        doOKAction();
+        applyAndRun(selected, executor);
       }
 
       @Override
@@ -285,6 +282,18 @@ public class EditConfigurationsDialog extends SingleConfigurableEditor {
         return selected;
       }
     };
+  }
+
+  /**
+   * Applies the changes and closes the dialog as OK does, and then starts {@code settings} with {@code executor}.
+   * When the apply fails, the dialog stays open and starts nothing.
+   */
+  private void applyAndRun(@NotNull RunnerAndConfigurationSettings settings, @NotNull Executor executor) {
+    DataContext dataContext = Objects.requireNonNull(myDataContext);
+    doOKAction();
+    if (isOK()) {
+      ExecutorRegistryImpl.RunnerHelper.run(projectOf(settings), settings.getConfiguration(), settings, dataContext, executor);
+    }
   }
 
   /** Tells if the dialog has no Run button, and OK starts the selected configuration with {@link #myExecutor}. */

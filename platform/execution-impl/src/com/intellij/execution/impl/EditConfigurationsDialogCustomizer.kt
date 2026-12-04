@@ -39,7 +39,8 @@ interface EditConfigurationsDialogCustomizer {
    * Returns the button actions of the dialog in their order.
    *
    * [actions] holds the default button actions of the dialog. [okAction] is one of them.
-   * [runAction] starts the selected configuration, and [actions] does not hold it.
+   * [runAction] applies the changes and closes the dialog as [okAction] does, and then it starts the selected configuration.
+   * [actions] does not hold [runAction].
    *
    * The dialog calls the method only when it has a data context. Without the data context, the dialog has no Run button,
    * and it keeps its default button actions.

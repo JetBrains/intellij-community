@@ -2,6 +2,7 @@
 package com.intellij.execution.impl
 
 import com.intellij.execution.ExecutionBundle
+import com.intellij.execution.ExecutionManager
 import com.intellij.execution.Executor
 import com.intellij.execution.RunManager
 import com.intellij.execution.RunnerAndConfigurationSettings
@@ -29,6 +30,7 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.ex.ActionUtil
+import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.options.SettingsEditor
@@ -36,12 +38,17 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.OptionAction
+import com.intellij.openapi.ui.TestDialog
+import com.intellij.openapi.ui.TestDialogManager
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
 import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
 import com.intellij.openapi.wm.ex.ProjectFrameCapability
 import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
 import com.intellij.openapi.wm.impl.IdeFrameGuests
+import com.intellij.platform.util.coroutines.childScope
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -49,6 +56,7 @@ import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.testFramework.replaceService
 import com.intellij.ui.CommonActionsPanel
 import com.intellij.ui.ComponentUtil
 import com.intellij.ui.RowsDnDSupport.RefinedDropSupport.Position.ABOVE
@@ -58,8 +66,11 @@ import com.intellij.ui.components.JBOptionButton
 import com.intellij.util.ui.EmptyIcon
 import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.tree.TreeUtil
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
@@ -352,6 +363,51 @@ internal class FrameRunConfigurableTest {
   }
 
   @Test
+  fun `the Run button starts the configuration after the apply`(): Unit = timeoutRunBlocking {
+    val alone = openOwner("alone")
+    addEditableConfiguration(alone, "alone-app")
+
+    val starts = withRecordedStarts(alone) {
+      withDialog({ RunButtonDialog(alone) }) { dialog ->
+        val isOk = edt {
+          rename(dialog.configurable, "alone-app", "renamed")
+          dialog.runButton.doClick(0)
+          dialog.isOK
+        }
+
+        assertThat(isOk).describedAs("the dialog is closed with OK").isTrue()
+      }
+    }
+
+    assertThat(starts).describedAs("the names of the started configurations").containsExactly("renamed")
+  }
+
+  @Test
+  fun `the Run button starts nothing when the apply fails`(): Unit = timeoutRunBlocking {
+    val alone = openOwner("alone")
+    addEditableConfiguration(alone, "alone-app")
+    addEditableConfiguration(alone, "alone-tool")
+    val messages = ArrayList<String>()
+    TestDialogManager.setTestDialog(TestDialog { message -> messages.add(message); Messages.OK }, disposable)
+
+    val starts = withRecordedStarts(alone) {
+      withDialog({ RunButtonDialog(alone) }) { dialog ->
+        val isOk = edt {
+          // the apply fails for two configurations of one type with the same name
+          rename(dialog.configurable, "alone-tool", "alone-app")
+          dialog.runButton.doClick(0)
+          dialog.isOK
+        }
+
+        assertThat(isOk).describedAs("the dialog is closed with OK").isFalse()
+      }
+    }
+
+    assertThat(messages).describedAs("the error messages of the apply").hasSize(1)
+    assertThat(starts).describedAs("the names of the started configurations").isEmpty()
+  }
+
+  @Test
   fun `OK of the dialog for one executor is enabled only for a selected configuration`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
@@ -546,6 +602,31 @@ internal class FrameRunConfigurableTest {
     return event.presentation.isEnabled
   }
 
+  /** Selects the configuration with the name [name] in the dialog, and types [newName] in its name field. */
+  private fun rename(configurable: RunConfigurable, name: String, newName: String) {
+    select(configurable, configurationNodes(configurable.root).single { configurationName(it) == name })
+    checkNotNull(configurable.selectedConfiguration) { "No selected configuration" }.nameText = newName
+  }
+
+  /**
+   * Runs [action] with [StartRecordingExecutionManager] as the execution manager of [project].
+   * Gives the names of the configurations that [action] starts.
+   */
+  private suspend fun withRecordedStarts(project: Project, action: suspend () -> Unit): List<String> = coroutineScope {
+    val managerScope = childScope("StartRecordingExecutionManager")
+    val serviceDisposable = Disposer.newDisposable()
+    try {
+      val manager = StartRecordingExecutionManager(project, managerScope)
+      project.replaceService(ExecutionManager::class.java, manager, serviceDisposable)
+      action()
+      manager.starts
+    }
+    finally {
+      Disposer.dispose(serviceDisposable)
+      managerScope.cancel()
+    }
+  }
+
   /** Runs [action] with the dialog that [create] gives, and disposes the dialog after it. */
   private suspend fun <D : EditConfigurationsDialog> withDialog(create: () -> D, action: suspend (D) -> Unit) {
     val dialog = edt { create() }
@@ -673,7 +754,7 @@ internal class FrameRunConfigurableTest {
 private class RunButtonDialog(project: Project) : EditConfigurationsDialog(
   project,
   // the dialog shows the Run button only with a data context
-  DataContext { dataId -> if (CommonDataKeys.PROJECT.`is`(dataId)) project else null },
+  SimpleDataContext.getProjectContext(project),
 ) {
   lateinit var runButton: JBOptionButton
     private set
@@ -715,6 +796,16 @@ private class OneExecutorDialog(project: Project) : EditConfigurationsDialog(pro
 
 private val CUSTOMIZER_EP_NAME: ExtensionPointName<EditConfigurationsDialogCustomizer> =
   ExtensionPointName("com.intellij.execution.editConfigurationsDialogCustomizer")
+
+/** The execution manager that records the names of the configurations to start, and starts nothing. */
+private class StartRecordingExecutionManager(project: Project, coroutineScope: CoroutineScope) :
+  ExecutionManagerImpl(project, coroutineScope) {
+  val starts: MutableList<String> = ArrayList()
+
+  override fun restartRunProfile(environment: ExecutionEnvironment) {
+    starts.add(checkNotNull(environment.runnerAndConfigurationSettings) { "No settings in $environment" }.name)
+  }
+}
 
 /** The text, the icon and the option texts of the Run button. */
 private data class RunButtonState(val text: String, val icon: Icon?, val options: List<String?>)
