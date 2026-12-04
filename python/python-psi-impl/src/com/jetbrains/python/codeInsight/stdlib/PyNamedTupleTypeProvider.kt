@@ -24,6 +24,7 @@ import com.jetbrains.python.psi.PyTargetExpression
 import com.jetbrains.python.psi.PyUtil
 import com.jetbrains.python.psi.PyWithAncestors
 import com.jetbrains.python.psi.impl.PyCallExpressionNavigator
+import com.jetbrains.python.psi.impl.PyPsiUtils
 import com.jetbrains.python.psi.impl.StubAwareComputation
 import com.jetbrains.python.psi.impl.stubs.PyNamedTupleStubImpl
 import com.jetbrains.python.psi.resolve.PyResolveContext
@@ -290,7 +291,9 @@ internal fun getNamedTupleTypeForClass(cls: PyClass, context: TypeEvalContext): 
   val isDirectInheritor = isTypingNamedTupleDirectInheritor(cls, context)
   val namedTupleBase =
     if (isDirectInheritor) null
-    else cls.getSuperClassTypes(context).filterIsInstance<PyNamedTupleType>().firstOrNull() ?: return null
+    else cls.getSuperClassTypes(context).filterIsInstance<PyNamedTupleType>().firstOrNull()
+         ?: getNamedTupleBaseFromStub(cls, context)
+         ?: return null
 
   if (cls.findInitOrNew(false, context) != null) return null
 
@@ -302,6 +305,20 @@ internal fun getNamedTupleTypeForClass(cls: PyClass, context: TypeEvalContext): 
   else {
     PyNamedTupleType(cls, name, LinkedHashMap(namedTupleBase!!.fields), true, true, cls)
   }
+}
+
+/**
+ * Without the AST, [PyClass.getSuperClassTypes] skips a call in the bases of a class, so the named tuple that the call creates
+ * comes from the text of the bases that the class stub keeps.
+ */
+private fun getNamedTupleBaseFromStub(cls: PyClass, context: TypeEvalContext): PyNamedTupleType? {
+  if (context.maySwitchToAST(cls)) return null
+  val stub = cls.stub
+  if (stub != null && stub.superClassesText.none { '(' in it }) return null
+  return PyTypingTypeProvider.getSuperClassExpressions(cls)
+    .asSequence()
+    .mapNotNull { PyPsiUtils.flattenParens(it) as? PyCallExpression }
+    .firstNotNullOfOrNull { getNamedTupleTypeFromStub(cls, PyNamedTupleStubImpl.create(it), context) }
 }
 
 private fun getNamedTupleTypeFromStub(targetOrCall: PsiElement, stub: PyNamedTupleStub?, context: TypeEvalContext): PyNamedTupleType? {

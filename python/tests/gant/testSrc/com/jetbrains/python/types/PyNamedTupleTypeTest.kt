@@ -35,6 +35,62 @@ class PyNamedTupleTypeTest : PyCodeInsightTestCase() {
       #└ TYPE Unknown
       """.trimIndent())
 
+    @TestFor(issues = ["PY-94682"])
+    @Test
+    fun `collections namedtuple inheritor from another file takes its fields`() = test("""
+      from defs import Info
+      Info(network_info=None, files=None)
+      Info(None, None)
+      Info(network_info=None, other=None) # WARNING Unexpected argument
+      #                                 └ WARNING Parameter 'files' unfilled
+      """.trimIndent(), "defs.py" to """
+      import collections
+      class Info(collections.namedtuple('Info', ['network_info', 'files'])):
+          pass
+      """.trimIndent())
+
+    @TestFor(issues = ["PY-94682"])
+    @Test
+    fun `typing NamedTuple functional inheritor from another file takes its fields`() = test("""
+      from defs import Info
+      from pathlib import Path
+      Info(network_info=1, files=Path())
+      expr = Info(1, Path()).files
+      #└ TYPE Path
+      """.trimIndent(), "defs.py" to """
+      from pathlib import Path
+      from typing import NamedTuple
+      class Info(NamedTuple('Info', [('network_info', int), ('files', Path)])):
+          pass
+      """.trimIndent())
+
+    @TestFor(issues = ["PY-94682"])
+    @Test
+    fun `parenthesized collections namedtuple inheritor from another file takes its fields`() = test("""
+      from defs import Info
+      Info(x=1)
+      """.trimIndent(), "defs.py" to """
+      from collections import namedtuple
+      class Info((namedtuple("Info", "x"))):
+          pass
+      """.trimIndent())
+
+    @TestFor(issues = ["PY-94682"])
+    @Test
+    fun `call of a function that shadows namedtuple in the bases creates no named tuple`() = test("""
+      from collections import *
+
+      def namedtuple(name, fields):
+          class Plain:
+              def __init__(self): ...
+          return Plain
+
+      class Info(namedtuple("Info", "x")):
+          pass
+
+      Info(x=1) # WARNING Unexpected argument
+      """.trimIndent())
+
     @Test
     fun `collections namedtuple target field`() = test("""
       from collections import namedtuple
