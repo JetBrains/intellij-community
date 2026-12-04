@@ -4,6 +4,7 @@ use anyhow::bail;
 use appinfo::{ApplicationInfo, linux_frame_class};
 use serde::Serialize;
 
+use crate::builtin_modules::{BuiltinModules, LayoutItem};
 use crate::model::{
     BUILD_DATE_TOKEN, BUILD_NUMBER_TOKEN, CustomCommand, IdeaProperties, JvmArguments, JvmArgumentsRef, LaunchModel, VmOptions,
 };
@@ -64,6 +65,8 @@ pub(crate) struct Product<'a> {
     pub git_revision: Option<&'a str>,
     /// The artifacts URL of the build, without a final `/`. The plugin repository of a product is below it.
     pub plugin_repository_artifacts_url: Option<&'a str>,
+    /// The lists that the IDE command `listBundledPlugins` reports. `product-info.json` states them.
+    pub builtin_modules: Option<&'a BuiltinModules>,
 }
 
 /// `CustomPropertyNames.GIT_REVISION`.
@@ -407,10 +410,11 @@ pub(crate) struct LaunchNames<'a> {
     pub data_directory_name: &'a str,
 }
 
-/// `ProductInfoData` of `ProductInfoGenerator.kt` for a launch that bundles a runtime, with no built-in modules.
+/// `ProductInfoData` of `ProductInfoGenerator.kt` for a launch that bundles a runtime.
 ///
 /// The fields keep the declaration order of the Kotlin class. A field that kotlinx leaves out at its default value
-/// skips serialization at that value.
+/// skips serialization at that value. `productInfoJsonWithBuiltinModules` also leaves out an empty list of the built-in
+/// modules.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ProductInfo<'a> {
@@ -430,8 +434,21 @@ struct ProductInfo<'a> {
     launch: [Launch<'a>; 1],
     #[serde(skip_serializing_if = "Vec::is_empty")]
     custom_properties: Vec<CustomProperty<'a>>,
+    #[serde(skip_serializing_if = "is_empty")]
+    bundled_plugins: &'a [String],
+    /// `builtinPluginAliases`: the Kotlin class calls the plugin aliases `modules`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    modules: Vec<&'a str>,
+    #[serde(skip_serializing_if = "is_empty")]
+    file_extensions: &'a [String],
     #[serde(skip_serializing_if = "Vec::is_empty")]
     flavors: Vec<Flavor<'a>>,
+    #[serde(skip_serializing_if = "is_empty")]
+    layout: &'a [LayoutItem],
+}
+
+const fn is_empty<T>(items: &&[T]) -> bool {
+    items.is_empty()
 }
 
 #[derive(Serialize)]
@@ -489,6 +506,8 @@ struct Flavor<'a> {
 ///
 /// The names, the version, the build number, the icon, the vendor, the release date and the window class come from
 /// the application info and `build.txt`, as `ProductInfoGenerator.kt` takes them from `appInfo` and the build context.
+/// The lists of the built-in modules come from the file of `listBundledPlugins`, as `productInfoJsonWithBuiltinModules`
+/// merges them.
 ///
 /// `serde_json::to_string_pretty` indents by two spaces and escapes as kotlinx does: the quote, the backslash and the
 /// control characters, with lowercase hex digits.
@@ -562,7 +581,11 @@ fn render_product_info(product: &Product<'_>, target: Platform, opened_packages:
                 value: &property.value,
             }))
             .collect(),
+        bundled_plugins: product.builtin_modules.map_or(&[], |modules| &modules.plugins),
+        modules: product.builtin_modules.map_or_else(Vec::new, BuiltinModules::plugin_aliases),
+        file_extensions: product.builtin_modules.map_or(&[], |modules| &modules.file_extensions),
         flavors: model.flavors.iter().map(|id| Flavor { id }).collect(),
+        layout: product.builtin_modules.map_or(&[], |modules| &modules.layout),
     };
     Ok(serde_json::to_string_pretty(&info)?)
 }

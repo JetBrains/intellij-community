@@ -14,6 +14,7 @@
 //! of the build scripts write, byte for byte. `DistProductLaunchModelTest` checks that for every split product and
 //! every host platform.
 
+mod builtin_modules;
 mod home_files;
 mod licenses;
 mod mac;
@@ -100,6 +101,9 @@ struct Options {
     /// The base file name of the embedded frontend, from the plan of the frontend. The Linux home then holds the launcher
     /// script `bin/<name>.sh` of the frontend. It needs `home_files_out`.
     frontend_base_file_name: Option<String>,
+    /// The file that the IDE command `listBundledPlugins` writes. `product-info.json` then states its lists, see
+    /// [`builtin_modules`].
+    builtin_modules: Option<PathBuf>,
 }
 
 /// The Windows launchers of the embedded frontend of a product, as `WindowsDistributionBuilder.copyFilesForOsDistribution`
@@ -173,10 +177,9 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
 /// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision`,
-/// `--plugin-repository-artifacts-url`, `--runtime-module-repository` and the three `--third-party-libraries` options is
-/// required, and the first missing one fails in
-/// this order. A request can state `--replacement` and `--mac-bundle-template` more than once.
-/// A replacement is `KEY=VALUE`.
+/// `--plugin-repository-artifacts-url`, `--runtime-module-repository`, `--builtin-modules` and the three
+/// `--third-party-libraries` options is required, and the first missing one fails in this order. A request can state
+/// `--replacement` and `--mac-bundle-template` more than once. A replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
     let mut options = cli::parse(args)?;
     let model = options.require("--model")?.into();
@@ -251,6 +254,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let frontend_icon = take_path(&mut options, "--frontend-windows-icon")?;
     let frontend_eap_icon = take_path(&mut options, "--frontend-windows-eap-icon")?;
     let frontend_base_file_name = options.take("--frontend-base-file-name")?;
+    let builtin_modules = take_path(&mut options, "--builtin-modules")?;
     options.finish()?;
     let frontend_launchers = match (frontend_application_info, frontend_product_code, frontend_icon, frontend_eap_icon) {
         (Some(application_info), Some(product_code), Some(icon), Some(eap_icon))
@@ -333,6 +337,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         windows_resource_header,
         frontend_launchers,
         frontend_base_file_name,
+        builtin_modules,
     })
 }
 
@@ -405,6 +410,13 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
             options.model.display()
         ),
     };
+    let builtin_modules = match &options.builtin_modules {
+        Some(file) => {
+            let text = std::fs::read(file).with_context(|| format!("cannot read {}", file.display()))?;
+            Some(builtin_modules::parse_builtin_modules(&text).with_context(|| file.display().to_string())?)
+        }
+        None => None,
+    };
     let product = render::Product {
         model: &model,
         application_info: &application_info,
@@ -413,6 +425,7 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         core_class_path: core_class_path.as_deref(),
         git_revision: options.git_revision.as_deref(),
         plugin_repository_artifacts_url: options.plugin_repository_artifacts_url.as_deref(),
+        builtin_modules: builtin_modules.as_ref(),
     };
     let files = render::render_launch_files(&product, target, &opened_packages, &idea_properties, &common_vm_options)
         .with_context(|| options.model.display().to_string())?;

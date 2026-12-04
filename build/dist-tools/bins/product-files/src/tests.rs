@@ -117,6 +117,7 @@ impl Fixture {
                 .then_some(core_class_path.as_slice()),
             git_revision: None,
             plugin_repository_artifacts_url: None,
+            builtin_modules: None,
         };
         render_launch_files(&product, parse_platform(platform)?, opened, idea_properties, common)
     }
@@ -189,7 +190,7 @@ fn the_tool_writes_the_four_files() {
 /// An installer build passes the commit hash and the artifacts URL of its TeamCity build. `product-info.json` states the
 /// first 13 characters of the hash as the first custom property. The vmoptions file states the plugin repository of the
 /// product code below the artifacts URL, after the product lines. The distribution of an installer platform composes the
-/// runtime module repository, and the launch names it.
+/// runtime module repository, and the launch names it. `product-info.json` states the lists of `listBundledPlugins`.
 #[test]
 fn the_tool_writes_the_values_of_an_installer_build() {
     let tool = ToolRun::new();
@@ -205,6 +206,13 @@ fn the_tool_writes_the_values_of_an_installer_build() {
         format!("--third-party-libraries={}", testdata("third-party-libraries/table.json").display()),
         format!("--third-party-libraries-html-out={}", tool.out("third-party-libraries.html")),
         format!("--third-party-libraries-json-out={}", tool.out("third-party-libraries.json")),
+        format!(
+            "--builtin-modules={}",
+            tool.write(
+                "builtin-modules.json",
+                r#"{"layout": [{"name": "a", "kind": "pluginAlias"}], "plugins": ["p"], "fileExtensions": ["*.x"]}"#
+            )
+        ),
     ]);
     args.extend(IDEA.inputs());
     let result = run_tool(&args);
@@ -248,6 +256,15 @@ fn the_tool_writes_the_values_of_an_installer_build() {
         json_strings(&info, "/launch/0/additionalJvmArguments")
             .contains(&"-Dintellij.platform.runtime.repository.path=$IDE_HOME/modules/module-descriptors.dat".to_owned()),
         "{info}"
+    );
+    assert_eq!(
+        (&info["bundledPlugins"], &info["modules"], &info["fileExtensions"], &info["layout"]),
+        (
+            &serde_json::json!(["p"]),
+            &serde_json::json!(["a"]),
+            &serde_json::json!(["*.x"]),
+            &serde_json::json!([{"name": "a", "kind": "pluginAlias"}])
+        )
     );
 
     // A product without `prepareCustomPluginRepositoryForPublishedPlugins` gets no repository line.

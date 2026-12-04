@@ -56,6 +56,7 @@ fn render_home_with_frontend(
         core_class_path: Some(core_class_path.as_slice()),
         git_revision: None,
         plugin_repository_artifacts_url: None,
+        builtin_modules: None,
     };
     let target = parse_platform(platform)?;
     let opened = opened_packages("--add-opens=java.base/java.lang=ALL-UNNAMED\n", target.os)?;

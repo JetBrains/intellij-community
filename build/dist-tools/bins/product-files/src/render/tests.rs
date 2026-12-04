@@ -6,6 +6,7 @@ use serde_json::Value;
 use testkit::{read_text, testdata};
 
 use super::*;
+use crate::builtin_modules::parse_builtin_modules;
 use crate::model::{JvmArguments, JvmArgumentsRef, LaunchModel, VmOptions, parse_launch_model};
 use crate::tests::{EAP_BLOCK, EAP_LINE, Fixture, IDEA, SERVER, json_strings, mac_idea_properties, strings, test_model};
 
@@ -211,6 +212,110 @@ fn product_info_matches_the_recorded_bytes_on_every_platform() {
     }
 }
 
+/// Renders `product-info.json` of the IDEA model on Linux, with a custom property, a flavor and `builtin_modules`.
+fn product_info_with(builtin_modules: Option<&str>) -> String {
+    let mut model: Value = serde_json::from_str(&read_text(testdata(IDEA.model))).unwrap();
+    model["customProperties"] = serde_json::json!([{"key": "k", "value": "v"}]);
+    model["flavors"] = serde_json::json!(["minimal"]);
+    let model = parse_launch_model(model.to_string().as_bytes()).unwrap();
+    let builtin_modules = builtin_modules.map(|text| parse_builtin_modules(text.as_bytes()).unwrap());
+    let application_info = IDEA.read_application_info();
+    let core_class_path = crate::tests::test_core_class_path();
+    let product = Product {
+        model: &model,
+        application_info: &application_info,
+        build_number: "263.SNAPSHOT",
+        build_date: "202601010000",
+        core_class_path: Some(&core_class_path),
+        git_revision: None,
+        plugin_repository_artifacts_url: None,
+        builtin_modules: builtin_modules.as_ref(),
+    };
+    render_product_info(&product, parse_platform("linux_x64").unwrap(), &[]).unwrap()
+}
+
+/// `productInfoJsonWithBuiltinModules` puts `bundledPlugins`, `modules` and `fileExtensions` after `customProperties`
+/// and before `flavors`, and `layout` last. `modules` names the plugin aliases of the layout. A layout item without a
+/// class path states none.
+#[test]
+fn product_info_states_the_builtin_modules_at_the_kotlin_positions() {
+    let builtin_modules = r#"{
+      "layout": [
+        {"name": "com.intellij", "kind": "plugin", "classPath": ["lib/app.jar", "lib/util.jar"]},
+        {"name": "com.intellij.modules.platform", "kind": "pluginAlias"},
+        {"name": "intellij.platform.vcs", "kind": "productModuleV2", "classPath": ["lib/modules/vcs.jar"]},
+        {"name": "com.intellij.modules.lang", "kind": "pluginAlias"},
+        {"name": "intellij.git", "kind": "moduleV2", "classPath": []}
+      ],
+      "plugins": ["com.intellij", "Git4Idea"],
+      "fileExtensions": ["*.java", "*.kt"]
+    }"#;
+    let lists = r#",
+  "bundledPlugins": [
+    "com.intellij",
+    "Git4Idea"
+  ],
+  "modules": [
+    "com.intellij.modules.platform",
+    "com.intellij.modules.lang"
+  ],
+  "fileExtensions": [
+    "*.java",
+    "*.kt"
+  ]"#;
+    let layout = r#",
+  "layout": [
+    {
+      "name": "com.intellij",
+      "kind": "plugin",
+      "classPath": [
+        "lib/app.jar",
+        "lib/util.jar"
+      ]
+    },
+    {
+      "name": "com.intellij.modules.platform",
+      "kind": "pluginAlias"
+    },
+    {
+      "name": "intellij.platform.vcs",
+      "kind": "productModuleV2",
+      "classPath": [
+        "lib/modules/vcs.jar"
+      ]
+    },
+    {
+      "name": "com.intellij.modules.lang",
+      "kind": "pluginAlias"
+    },
+    {
+      "name": "intellij.git",
+      "kind": "moduleV2"
+    }
+  ]"#;
+    let without = product_info_with(None);
+    let flavors = without.find(",\n  \"flavors\": ").expect("the model states a flavor");
+    assert!(without[..flavors].contains("\n  \"customProperties\": "), "{without}");
+    let end = without.strip_suffix("\n}").expect("the object ends the text");
+    let expected = format!("{}{lists}{}{layout}\n}}", &without[..flavors], &end[flavors..]);
+    assert_eq!(product_info_with(Some(builtin_modules)), expected);
+}
+
+/// `productInfoJsonWithBuiltinModules` writes no key for an empty list.
+#[test]
+fn product_info_leaves_out_an_empty_list_of_the_builtin_modules() {
+    let without = product_info_with(None);
+    for text in ["{}", r#"{"layout": [], "plugins": [], "fileExtensions": []}"#] {
+        assert_eq!(product_info_with(Some(text)), without, "{text}");
+    }
+    let info = product_info_with(Some(r#"{"layout": [{"name": "com.intellij", "kind": "plugin"}], "plugins": []}"#));
+    let end = without.strip_suffix("\n}").unwrap();
+    assert_eq!(
+        info,
+        format!("{end},\n  \"layout\": [\n    {{\n      \"name\": \"com.intellij\",\n      \"kind\": \"plugin\"\n    }}\n  ]\n}}")
+    );
+}
+
 #[test]
 fn full_model_renders_the_other_three_files() {
     // The server is a release build and a language server, so it gets no EAP line and no fatal error block.
@@ -315,6 +420,7 @@ fn launch_boot_class_path_follows_the_production_order() {
             core_class_path: core,
             git_revision: None,
             plugin_repository_artifacts_url: None,
+            builtin_modules: None,
         }
     }
     let mut model = test_model(IDEA.model);

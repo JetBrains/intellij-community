@@ -276,6 +276,9 @@ def _dist_product_files_impl(ctx):
         outputs.extend(licenses)
     elif licenses != [None, None]:
         fail("%s: third_party_libraries_html and third_party_libraries_json need third_party_libraries" % ctx.label)
+    if ctx.file.builtin_modules:
+        args.add("--builtin-modules=" + ctx.file.builtin_modules.path)
+        inputs.append(ctx.file.builtin_modules)
     plugin_repository_artifacts_url = ctx.attr._plugin_repository_artifacts_url[BuildSettingInfo].value
     if plugin_repository_artifacts_url:
         args.add("--plugin-repository-artifacts-url=" + plugin_repository_artifacts_url)
@@ -328,6 +331,9 @@ dist_product_files = rule(
 
     A classic-loader launch also reads the core classpath of the platform payload, as a file that the rule writes at
     analysis. The tool renders the `bootClassPathJarNames` of the launch from it, as production does.
+
+    With `builtin_modules`, the action also reads the file of the IDE command `listBundledPlugins`. `product-info.json`
+    then states `bundledPlugins`, `modules`, `fileExtensions` and `layout` from it, as production merges them.
 
     The rule also writes the home files of the build scripts: the scripts of `bin`, `Install-Linux-tar.txt`, the template
     files of the launch model and the icons of the home. `home_files` declares them for each OS token, and the action
@@ -396,6 +402,11 @@ dist_product_files = rule(
             allow_single_file = [".json"],
             doc = "The table of the third-party libraries that the plan generator writes for an installer product. It is " +
                   "`license/third-party-libraries.json`, and the tool renders `license/third-party-libraries.html` from it.",
+        ),
+        "builtin_modules": attr.label(
+            allow_single_file = [".json"],
+            doc = "The file that the IDE command `listBundledPlugins` writes. The tool writes its plugins, plugin aliases, " +
+                  "file extensions and layout into `product-info.json`.",
         ),
         "third_party_libraries_html": attr.output(doc = "`license/third-party-libraries.html`. Set it with `third_party_libraries`."),
         "third_party_libraries_json": attr.output(doc = "`license/third-party-libraries.json`. Set it with `third_party_libraries`."),
