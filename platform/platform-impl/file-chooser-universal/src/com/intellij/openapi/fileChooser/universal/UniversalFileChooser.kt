@@ -192,7 +192,7 @@ object UniversalFileChooser {
 
     override fun getDimensionServiceKey(): String? = if (persistLocation) "UniversalFileChooserDialog" else null
 
-    override fun choose(project: Project?, vararg toSelect: VirtualFile?): Array<out VirtualFile?> {
+    override fun choose(project: Project?, vararg toSelect: VirtualFile?): Array<out VirtualFile> {
       val explicit = toSelect.firstOrNull()?.let { toNioPathForPreselect(it) }
       val chosen = chooseWithValidation(explicit) ?: return emptyArray()
       return chosen.toArray(VirtualFile.EMPTY_ARRAY)

@@ -12,7 +12,6 @@ import com.intellij.openapi.fileChooser.FileSaverDescriptor;
 import com.intellij.openapi.fileChooser.FileSaverDialog;
 import com.intellij.openapi.fileChooser.FileTextField;
 import com.intellij.openapi.fileChooser.NioFileChooserDialog;
-import com.intellij.openapi.fileChooser.PathChooserDialog;
 import com.intellij.openapi.fileChooser.ex.FileChooserDialogImpl;
 import com.intellij.openapi.fileChooser.ex.FileSaverDialogImpl;
 import com.intellij.openapi.fileChooser.ex.FileTextFieldImpl;
@@ -41,9 +40,8 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
     @Nullable Project project,
     @Nullable Component parent
   ) {
-    var chooser = createNativePathChooserIfEnabled(descriptor, project, parent);
     var universal = getUniversalFactory(project);
-    return chooser != null ? (FileChooserDialog)chooser :
+    return canUseNativeDialog(descriptor, project) ? new NativeFileChooserDialogImpl(descriptor, parent, project) :
            useNewChooser(descriptor) ? new NewFileChooserDialogImpl(descriptor, parent, project) :
            universal != null ? universal.createFileChooser(project, parent, descriptor) :
            parent != null ? new FileChooserDialogImpl(descriptor, parent, project) :
@@ -51,14 +49,14 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
   }
 
   @Override
-  public @NotNull PathChooserDialog createPathChooser(
+  @SuppressWarnings({"removal", "UnnecessaryFullyQualifiedName"})
+  public com.intellij.openapi.fileChooser.@NotNull PathChooserDialog createPathChooser(
     @NotNull FileChooserDescriptor descriptor,
     @Nullable Project project,
     @Nullable Component parent
   ) {
-    var chooser = createNativePathChooserIfEnabled(descriptor, project, parent);
     var universal = getUniversalFactory(project);
-    return chooser != null ? chooser :
+    return canUseNativeDialog(descriptor, project) ? new NativeFileChooserDialogImpl(descriptor, parent, project) :
            useNewChooser(descriptor) ? new NewFileChooserDialogImpl(descriptor, parent, project) :
            universal != null ? universal.createPathChooser(project, parent, descriptor) :
            parent != null ? new FileChooserDialogImpl(descriptor, parent, project) :
@@ -125,7 +123,10 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
     return factory != null && factory.canUseIn(project) ? factory : null;
   }
 
-  static @Nullable PathChooserDialog createNativePathChooserIfEnabled(
+  /// @deprecated use [#createFileChooser] instead.
+  @Deprecated(forRemoval = true)
+  @SuppressWarnings({"removal", "UnnecessaryFullyQualifiedName"})
+  static com.intellij.openapi.fileChooser.@Nullable PathChooserDialog createNativePathChooserIfEnabled(
     @NotNull FileChooserDescriptor descriptor,
     @Nullable Project project,
     @Nullable Component parent

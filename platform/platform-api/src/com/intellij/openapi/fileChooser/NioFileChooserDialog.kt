@@ -9,6 +9,7 @@ import java.nio.file.Path
  * A file chooser dialogue that works with [Path] instead of [com.intellij.openapi.vfs.VirtualFile].
  */
 @ApiStatus.Experimental
+@ApiStatus.NonExtendable
 interface NioFileChooserDialog {
   /**
    * Shows the dialogue and lets the user choose one or more files.

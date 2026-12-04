@@ -2306,9 +2306,10 @@ com.intellij.openapi.fileChooser.FileChooser$FileChooserConsumer
 - com.intellij.util.Consumer
 - a:cancelled():V
 com.intellij.openapi.fileChooser.FileChooserDialog
+- sf:PREFER_LAST_OVER_EXPLICIT:com.intellij.openapi.actionSystem.DataKey
 - sf:PREFER_LAST_OVER_TO_SELECT:com.intellij.openapi.actionSystem.DataKey
 - a:choose(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile[]):com.intellij.openapi.vfs.VirtualFile[]
-a:com.intellij.openapi.fileChooser.FileChooserFactory
+Fa:com.intellij.openapi.fileChooser.FileChooserFactory
 - <init>():V
 - a:createFileChooser(com.intellij.openapi.fileChooser.FileChooserDescriptor,com.intellij.openapi.project.Project,java.awt.Component):com.intellij.openapi.fileChooser.FileChooserDialog
 - createFileTextField(com.intellij.openapi.fileChooser.FileChooserDescriptor,com.intellij.openapi.Disposable):com.intellij.openapi.fileChooser.FileTextField

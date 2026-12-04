@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileChooser;
 
 import com.intellij.openapi.Disposable;
@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import javax.swing.JTextField;
 import java.awt.Component;
 
+@ApiStatus.NonExtendable
 public abstract class FileChooserFactory {
   public static FileChooserFactory getInstance() {
     return ApplicationManager.getApplication().getService(FileChooserFactory.class);
@@ -22,17 +23,18 @@ public abstract class FileChooserFactory {
     @Nullable Component parent
   );
 
+  /// @deprecated use [#createFileChooser] instead.
+  @Deprecated(forRemoval = true)
+  @SuppressWarnings("removal")
   public abstract @NotNull PathChooserDialog createPathChooser(
     @NotNull FileChooserDescriptor descriptor,
     @Nullable Project project,
     @Nullable Component parent
   );
 
-  /**
-   * Creates a file chooser that returns the chosen files as {@link java.nio.file.Path} values.
-   * <p>
-   * The default implementation throws {@link UnsupportedOperationException}
-   */
+  /// Creates a file chooser that returns the chosen files as [java.nio.file.Path] values.
+  ///
+  /// The default implementation throws [UnsupportedOperationException]
   @ApiStatus.Experimental
   public @NotNull NioFileChooserDialog createNioFileChooser(
     @NotNull FileChooserDescriptor descriptor,
@@ -42,12 +44,10 @@ public abstract class FileChooserFactory {
     throw new UnsupportedOperationException("NioFileChooser is not available");
   }
 
-  /**
-   * Creates a native file chooser that returns the chosen files as {@link java.nio.file.Path} values.
-   * <p>
-   * Returns {@code null} when the native file chooser is not available for the descriptor and the project.
-   * The default implementation returns {@code null}.
-   */
+  /// Creates a native file chooser that returns the chosen files as [java.nio.file.Path] values.
+  ///
+  /// Returns `null` when the native file chooser is not available for the descriptor and the project.
+  /// The default implementation returns `null`.
   @ApiStatus.Experimental
   public @Nullable NioFileChooserDialog createNativeNioFileChooser(
     @NotNull FileChooserDescriptor descriptor,
@@ -57,13 +57,11 @@ public abstract class FileChooserFactory {
     return null;
   }
 
-  /**
-   * Creates Save File dialog.
-   *
-   * @param descriptor dialog descriptor
-   * @param project    chooser options
-   * @return Save File dialog
-   */
+  /// Creates Save File dialog.
+  ///
+  /// @param descriptor dialog descriptor
+  /// @param project    chooser options
+  /// @return Save File dialog
   public abstract @NotNull FileSaverDialog createSaveFileDialog(@NotNull FileSaverDescriptor descriptor, @Nullable Project project);
 
   public abstract @NotNull FileSaverDialog createSaveFileDialog(@NotNull FileSaverDescriptor descriptor, @NotNull Component parent);
@@ -74,14 +72,12 @@ public abstract class FileChooserFactory {
     return createFileTextField(descriptor, true, parent);
   }
 
-  /**
-   * Adds a path completion listener to a given text field.
-   *
-   * @param field      input field to add completion to
-   * @param descriptor chooser options
-   * @param showHidden include hidden files in completion variants
-   * @param parent     when {@code null}, will be registered with {@link com.intellij.openapi.actionSystem.PlatformDataKeys#UI_DISPOSABLE}
-   */
+  /// Adds a path completion listener to a given text field.
+  ///
+  /// @param field      input field to add completion to
+  /// @param descriptor chooser options
+  /// @param showHidden include hidden files in completion variants
+  /// @param parent     when `null`, will be registered with [com.intellij.openapi.actionSystem.PlatformDataKeys#UI_DISPOSABLE]
   public abstract void installFileCompletion(
     @NotNull JTextField field,
     @NotNull FileChooserDescriptor descriptor,

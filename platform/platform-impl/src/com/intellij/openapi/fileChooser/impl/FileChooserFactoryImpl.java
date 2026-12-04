@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileChooser.impl;
 
 import com.intellij.openapi.Disposable;
@@ -12,7 +12,6 @@ import com.intellij.openapi.fileChooser.FileSaverDescriptor;
 import com.intellij.openapi.fileChooser.FileSaverDialog;
 import com.intellij.openapi.fileChooser.FileTextField;
 import com.intellij.openapi.fileChooser.NioFileChooserDialog;
-import com.intellij.openapi.fileChooser.PathChooserDialog;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -35,7 +34,12 @@ public class FileChooserFactoryImpl extends FileChooserFactory {
   }
 
   @Override
-  public @NotNull PathChooserDialog createPathChooser(@NotNull FileChooserDescriptor descriptor, @Nullable Project project, @Nullable Component parent) {
+  @SuppressWarnings({"removal", "UnnecessaryFullyQualifiedName"})
+  public com.intellij.openapi.fileChooser.@NotNull PathChooserDialog createPathChooser(
+    @NotNull FileChooserDescriptor descriptor,
+    @Nullable Project project,
+    @Nullable Component parent
+  ) {
     return getService().createPathChooser(descriptor, project, parent);
   }
 
@@ -83,7 +87,10 @@ public class FileChooserFactoryImpl extends FileChooserFactory {
     return getService().createSaveFileDialog(descriptor, parent);
   }
 
-  public static PathChooserDialog createNativePathChooserIfEnabled(
+  /// @deprecated use [#createFileChooser] instead.
+  @Deprecated(forRemoval = true)
+  @SuppressWarnings({"removal", "UnnecessaryFullyQualifiedName"})
+  public static com.intellij.openapi.fileChooser.PathChooserDialog createNativePathChooserIfEnabled(
     @NotNull FileChooserDescriptor descriptor,
     @Nullable Project project,
     @Nullable Component parent
