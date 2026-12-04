@@ -498,6 +498,42 @@ fn natives_mode_writes_an_executable_on_every_host() {
     assert_eq!(tree.file_mode("libpty.so"), 0o644);
 }
 
+/// `unpackNativeLibraries` keeps the async-profiler agents of every platform, because the profiler copies the agent of
+/// a remote target to that machine. So the tree of each platform holds all of them, with the async-profiler layout.
+#[test]
+fn natives_mode_keeps_the_async_profiler_agents_of_every_platform() {
+    for variant in ["linux_x64", "darwin_aarch64", "windows_aarch64"] {
+        let scratch = Scratch::new();
+        let profiler = write_zip_jar(
+            &scratch,
+            "async-profiler-4.6-0.jar",
+            &[
+                entry("one/profiler/AsyncProfiler.class", "class"),
+                entry("binaries/linux/libasyncProfiler.so", "linux"),
+                entry("binaries/linux-aarch64/libasyncProfiler.so", "linux-aarch64"),
+                entry("binaries/macos/libasyncProfiler.dylib", "macos"),
+                entry("binaries/windows/libasyncProfiler.dll", "windows"),
+                entry("binaries/windows-aarch64/libasyncProfiler.dll", "windows-aarch64"),
+            ],
+        );
+        let native = native_spec(&scratch, variant, "async-profiler");
+        pack(&scratch, spec("out.jar", Some(native.clone()), vec![library(&profiler)]));
+        let mut names: Vec<String> = tree_files(tree_of(&native)).into_keys().collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "aarch64/libasyncProfiler.dll",
+                "aarch64/libasyncProfiler.so",
+                "amd64/libasyncProfiler.dll",
+                "amd64/libasyncProfiler.so",
+                "libasyncProfiler.dylib",
+            ],
+            "{variant}"
+        );
+    }
+}
+
 #[test]
 fn natives_mode_refuses_what_would_leave_a_native_in_the_jar() {
     let scratch = Scratch::new();

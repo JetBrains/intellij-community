@@ -307,6 +307,7 @@ fn select_takes_the_entries_of_one_platform() {
         let want = Match {
             path_with_prefix: path_with_prefix.into(),
             path: path.into(),
+            family,
             arch,
         };
         assert_eq!(matches, std::slice::from_ref(&want), "{variant}");

@@ -251,13 +251,18 @@ pub fn is_executable(family: Option<Family>, file_name: &str) -> bool {
     family != Some(Family::Windows) && !file_name.contains('.')
 }
 
-/// One selected entry: its full name, the name after the common prefix, and its architecture.
+/// One selected entry: its full name, the name after the common prefix, its OS family and its architecture.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Match {
     pub path_with_prefix: String,
     pub path: String,
+    pub family: Family,
     pub arch: Arch,
 }
+
+/// The library whose agents a plugin keeps for every platform. `unpackNativeLibraries` of `nativeLib.kt` sets no
+/// target for it, because the profiler copies the agent of a remote target to that machine.
+pub const ALL_PLATFORMS_LIB: &str = "async-profiler";
 
 impl Match {
     /// The last path component of the entry.
@@ -272,6 +277,16 @@ impl Match {
 /// `NativeFilesMatcher` for one target platform. All native entries must share one path prefix before their family
 /// token. The function skips an entry of another family, of an architecture that does not fit, or of no architecture.
 pub fn select<S: AsRef<str>>(entries: &[S], family: Family, arch: Arch) -> Result<Vec<Match>> {
+    select_for(entries, Some((family, arch)))
+}
+
+/// `NativeFilesMatcher` without a target: the entries of every family and architecture. It skips only an entry of no
+/// family or of no architecture.
+pub fn select_all<S: AsRef<str>>(entries: &[S]) -> Result<Vec<Match>> {
+    select_for(entries, None)
+}
+
+fn select_for<S: AsRef<str>>(entries: &[S], target: Option<(Family, Arch)>) -> Result<Vec<Match>> {
     let mut matches = Vec::new();
     let mut prefix: Option<&str> = None;
     for entry in entries {
@@ -288,19 +303,20 @@ pub fn select<S: AsRef<str>>(entries: &[S], family: Family, arch: Arch) -> Resul
             bail!("all native runtimes should have common path prefix; {entry:?} does not match {prefix:?}");
         }
         prefix = Some(entry_prefix);
-        if entry_family != family {
+        if target.is_some_and(|(family, _)| entry_family != family) {
             continue;
         }
         let entry_path = &entry[entry_prefix.len()..];
         let Some(entry_arch) = determine_arch(entry_family, entry_path) else {
             continue;
         };
-        if !entry_arch.compatible_with(arch) {
+        if target.is_some_and(|(_, arch)| !entry_arch.compatible_with(arch)) {
             continue;
         }
         matches.push(Match {
             path_with_prefix: entry.to_string(),
             path: entry_path.to_string(),
+            family: entry_family,
             arch: entry_arch,
         });
     }

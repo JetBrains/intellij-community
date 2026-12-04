@@ -44,7 +44,8 @@ pub struct NativeTree {
 
 impl NativeTree {
     /// The mode of a file in the tree. The modes are the ones `JarPackager` sets: 0755 for a POSIX file without an
-    /// extension, which runs directly, and 0644 for all other files.
+    /// extension, which runs directly, and 0644 for all other files. Every agent of `ALL_PLATFORMS_LIB` has an extension,
+    /// so the family of the tree gives the mode of an agent of another family too.
     pub fn file_mode(&self, file_name: &str) -> u32 {
         if nativelib::is_executable(Some(self.family), file_name) {
             0o755
@@ -180,7 +181,13 @@ impl MergeSpec {
         let source_path = self.sources[natives.index].path().display();
         let names: Vec<&str> = natives.entries.iter().map(|entry| entry.name).collect();
         let by_name: HashMap<&str, Entry<'_>> = natives.entries.iter().map(|entry| (entry.name, *entry)).collect();
-        let matches = nativelib::select(&names, tree.family, tree.arch).with_context(|| source_path.to_string())?;
+        // The agents of `ALL_PLATFORMS_LIB` go into the tree of every platform, as `unpackNativeLibraries` keeps them.
+        let matches = if lib_name == nativelib::ALL_PLATFORMS_LIB {
+            nativelib::select_all(&names)
+        } else {
+            nativelib::select(&names, tree.family, tree.arch)
+        }
+        .with_context(|| source_path.to_string())?;
         // Every check runs before the first write, so a refused selection leaves the tree as it was: empty.
         let mut claimed: HashMap<String, &str> = HashMap::with_capacity(matches.len());
         let mut planned = Vec::with_capacity(matches.len());
