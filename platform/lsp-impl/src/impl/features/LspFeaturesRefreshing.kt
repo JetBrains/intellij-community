@@ -6,12 +6,24 @@ import com.intellij.openapi.application.runInEdt
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.features.codeLens.LSP_CODE_VISION_PROVIDER_ID
+import com.intellij.platform.lsp.impl.features.highlighting.LspHighlightingApplier
 import com.intellij.psi.PsiManager
 import com.intellij.util.application
 import com.intellij.xml.breadcrumbs.BreadcrumbsXmlWrapper
 
 internal object LspFeaturesRefreshing {
+  /**
+   * Refreshes the features of [file] right after the client sent `didOpen` for it.
+   */
+  internal fun refreshAfterDidOpen(client: LspClientImpl, file: VirtualFile) {
+    // In the pull model the client is responsible for the initial pull of a just-opened file.
+    // A pull-only server (no publishDiagnostics) would otherwise stay silent until the first daemon pass.
+    LspHighlightingApplier.getInstance(client.project).scheduleHighlightingRefresh(file)
+    refreshBreadcrumbs()
+  }
+
   internal fun refreshBreadcrumbs() {
     application.messageBus.syncPublisher(BreadcrumbsXmlWrapper.FORCE_RELOAD_BREADCRUMBS).run()
   }

@@ -14,16 +14,14 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspServerState
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
-import com.intellij.platform.lsp.impl.features.highlighting.LspHighlightingApplier
+import com.intellij.platform.lsp.impl.features.LspFeaturesRefreshing
 import com.intellij.platform.lsp.impl.getDidSaveOptions
 import com.intellij.platform.lsp.impl.textDocumentSyncKind
-import com.intellij.util.application
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.util.concurrency.annotations.RequiresWriteLock
-import com.intellij.xml.breadcrumbs.BreadcrumbsXmlWrapper
 import kotlinx.coroutines.launch
 import org.eclipse.lsp4j.DidCloseTextDocumentParams
 import org.eclipse.lsp4j.TextDocumentSyncKind
@@ -103,10 +101,7 @@ internal class LspDocumentSyncManager(private val client: LspClientImpl) {
       client.documentMapping.getAdapterForFile(file).sendDidOpen(client, file, document)
 
       client.notifyFileOpened(file)
-      // In the pull model the client is responsible for the initial pull of a just-opened file.
-      // A pull-only server (no publishDiagnostics) would otherwise stay silent until the first daemon pass.
-      LspHighlightingApplier.getInstance(client.project).scheduleHighlightingRefresh(file)
-      application.messageBus.syncPublisher(BreadcrumbsXmlWrapper.FORCE_RELOAD_BREADCRUMBS).run()
+      LspFeaturesRefreshing.refreshAfterDidOpen(client, file)
     }
     else {
       client.logError("open() cannot be called for already opened files. Ignoring: $file")
