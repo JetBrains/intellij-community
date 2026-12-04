@@ -30,6 +30,9 @@ private val INSPECTION_WIDGET_ACTION_PROVIDER_EP =
 private val EDITOR_ACTION_HANDLER_EP =
   ExtensionPointName<EditorActionHandlerBean>("com.intellij.editorActionHandler")
 
+// Declared in intellij.platform.lang.impl, so an application without it has no such point
+private val LOOKUP_CUSTOMIZER_EP = ExtensionPointName<Any>("com.intellij.lookup.customizer")
+
 /**
  * The warm-up class list of the editor implementation.
  * [com.intellij.ide.startup.impl.preloadStartupUiClasses] also loads it, so the startup UI list leaves these classes out.
@@ -40,10 +43,11 @@ internal val EDITOR_CLASSES: WarmUpClassList by lazy {
 
 /**
  * Loads the classes and the bundles that the EDT otherwise loads when it creates the first editor.
- * It also loads the editor action handler classes, which the first key event in the editor otherwise loads.
+ * It also loads the editor action handler classes, which the first key event in the editor otherwise loads,
+ * and creates the lookup customizers, which the first lookup otherwise creates on the EDT.
  * The initialize section runs first and alone, because the EDT initializes the same classes when it creates an editor,
  * and a second initialization order can reach a class initialization deadlock.
- * The other steps only load classes or read files, so they run in parallel.
+ * The other steps only load classes, read files or create extensions, so they run in parallel.
  */
 @RequiresBackgroundThread
 internal suspend fun warmUpEditorClasses(listenerPoint: ExtensionPointName<EditorFactoryListener>) {
@@ -59,6 +63,20 @@ internal suspend fun warmUpEditorClasses(listenerPoint: ExtensionPointName<Edito
         bean.implementationClass
       }
     }
+    launch { warmUpLookupCustomizers() }
+  }
+}
+
+/**
+ * Creates the lookup customizers, so a customizer reads its settings here and not on the EDT at the first lookup.
+ */
+private fun warmUpLookupCustomizers() {
+  try {
+    LOOKUP_CUSTOMIZER_EP.extensionsIfPointIsRegistered
+  }
+  catch (e: Throwable) {
+    rethrowControlFlowException(e)
+    LOG.warn("Cannot create the lookup customizers", e)
   }
 }
 

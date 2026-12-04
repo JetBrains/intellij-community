@@ -476,6 +476,11 @@ internal class CommandCompletionCharFilter : CharFilter() {
  * to insert additional flags.
  */
 internal class CommandCompletionLookupCustomizer : LookupCustomizer {
+  init {
+    // The editor warm-up creates the customizers off the EDT, so the settings are read there
+    ApplicationCommandCompletionService.getInstance()
+  }
+
   override fun customizeLookup(lookupImpl: LookupImpl) {
     if (!ApplicationCommandCompletionService.getInstance().commandCompletionEnabled()) return
     val project = lookupImpl.project

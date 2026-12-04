@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.impl.EditorFactoryImpl
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.PluginId
+import com.intellij.openapi.extensions.impl.ExtensionPointImpl
 import com.intellij.openapi.wm.impl.ClassInitializationGraph
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
@@ -61,6 +62,19 @@ internal class EditorWarmUpTest {
     warmUpEditorClasses(ExtensionPointName("com.intellij.editorFactoryListener"))
 
     assertThat(pluginLoader.requestedClassNames).contains(MISSING_CLASS_NAME, handlerClassName)
+  }
+
+  /**
+   * A lookup customizer can read its settings when it is created. Without the warm-up, the first lookup creates it on the EDT.
+   */
+  @Test
+  fun `the warm-up creates the lookup customizers`(): Unit = timeoutRunBlocking {
+    val customizerPoint = ExtensionPointName<Any>("com.intellij.lookup.customizer").point as ExtensionPointImpl<Any>
+    customizerPoint.dropInstances()
+
+    warmUpEditorClasses(ExtensionPointName("com.intellij.editorFactoryListener"))
+
+    assertThat(customizerPoint.sortedAdapters).isNotEmpty().allMatch { it.isInstanceCreated }
   }
 }
 
