@@ -25,42 +25,40 @@ public class GroovyCompletion40Test {
   }
 
   @Test
-  public void test_basic() {
+  public void testBasic() {
     completion.get().doBasicTest("""
-                  def x = sw<caret>
-                  """, """
-                  def x = switch (<caret>)
-                  """);
+                                   def x = sw<caret>
+                                   """, """
+                                   def x = switch (<caret>)
+                                   """);
   }
 
   @Test
-  public void test_case_inside_switch_expression() {
+  public void testCaseInsideSwitchExpression() {
     completion.get().doBasicTest("""
-                  def x = switch (10) {
-                    ca<caret>
-                  }
-                  """, """
-                  def x = switch (10) {
-                    case <caret>
-                  }
-                  """);
+                                   def x = switch (10) {
+                                     ca<caret>
+                                   }
+                                   """, """
+                                   def x = switch (10) {
+                                     case <caret>
+                                   }
+                                   """);
   }
 
   @Test
-  public void test_in_switch_block() {
+  public void testInSwitchBlock() {
     completion.get().doBasicTest("""
-                  
-                  def x = switch (10) {
-                    case 10 -> {
-                      yie<caret>
-                    }
-                  }""", """
-                  
-                  def x = switch (10) {
-                    case 10 -> {
-                      yield <caret>
-                    }
-                  }""");
+                                   def x = switch (10) {
+                                     case 10 -> {
+                                       yie<caret>
+                                     }
+                                   }""", """
+                                   def x = switch (10) {
+                                     case 10 -> {
+                                       yield <caret>
+                                     }
+                                   }""");
   }
 
 }
