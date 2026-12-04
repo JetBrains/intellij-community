@@ -58,6 +58,15 @@ import org.jetbrains.annotations.NotNull
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.Dispatchers
+import com.intellij.python.sdk.common.evolution.requestEvoPyProjects
+import com.intellij.platform.project.projectId
 
 @Subsystems.Interpreters
 @Layers.Functional
@@ -114,6 +123,45 @@ internal class PySdkPathsTest {
 
     checkRoots(sdk, module, listOf(moduleRoot), emptyList())
     assertThat(getPathsToTransfer(sdk)).doesNotContain(moduleRoot)
+  }
+
+  /**
+   * A recreated environment on another Python gets new roots but no new snapshot. The interpreter widget asks the
+   * current interpreter again only for a new number of the structure, so a change of the roots must give one (PY-94587).
+   */
+  @Test
+  fun aChangeOfTheInterpreterRootsGivesTheStructureANewNumber() {
+    val (module, moduleRoot) = createModule()
+    mockPythonPluginDisposable()
+    val sdk = PythonMockSdk.create().also {
+      it.associateWith(moduleRoot)
+      module.setPythonSdkForTests(it)
+    }
+    updateSdkPaths(sdk)
+    val added = StandardFileSystems.local().refreshAndFindFileByPath(FileUtil.createTempDirectory("added", "path", false).absolutePath)!!
+      .also { deleteOnTearDown(it) }
+
+    runBlockingMaybeCancellable {
+      val numbers = Channel<Long>(Channel.UNLIMITED)
+      val collector = launch(Dispatchers.Default) { requestEvoPyProjects(project.projectId()).collect { numbers.send(it.generation) } }
+      try {
+        // A late snapshot of the setup would give a new number without a change of the roots. So the test waits until the
+        // flow is quiet, and takes its last number.
+        var before = withTimeout(30.seconds) { numbers.receive() }
+        while (true) before = withTimeoutOrNull(2.seconds) { numbers.receive() } ?: break
+        // Only the roots change: the paths that the user added are no part of the structure.
+        withContext(Dispatchers.Default) { setAddedPaths(sdk, setOf(added)) }
+        val after = withTimeout(30.seconds) {
+          var number = numbers.receive()
+          while (number <= before) number = numbers.receive()
+          number
+        }
+        assertThat(after).isGreaterThan(before)
+      }
+      finally {
+        collector.cancel()
+      }
+    }
   }
 
   @Test

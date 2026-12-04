@@ -48,7 +48,8 @@ private val LOG: Logger = fileLogger()
 interface PyEvoSdkApi : RemoteApi<Unit> {
   /**
    * Every `PyProject` in the project, re-emitted with each generation of the backend structure (a module added or
-   * removed, a Python facet gained or lost, a content root moved, an interpreter changed). See [EvoPyStructureDto].
+   * removed, a Python facet gained or lost, a content root moved, an interpreter changed) and with each change of the
+   * roots of an interpreter. See [EvoPyStructureDto.generation].
    *
    * This is the frontend's whole model of the project's Python structure: which keys exist (so it never asks about
    * one that does not), which is the [EvoPyProjectDto.isMain] one (so a file belonging to no module still has an
@@ -344,9 +345,11 @@ data class EvoPyStructureDto(
   /** Every `PyProject` of the generation. */
   val projects: List<EvoPyProjectDto>,
   /**
-   * The number of the generation in this flow. It grows with each generation, also when [projects] stay equal.
+   * The number of this value. It grows with each generation of the structure and with each change of the roots of an
+   * interpreter, also when [projects] stay equal. The backend counts for all its flows together, so a new subscription,
+   * such as after a reconnect, never repeats a number.
    *
-   * A frontend keeps the answers it asked for one generation, and asks again for the next one.
+   * A frontend keeps the answers it asked for one number, and asks again for the next one.
    */
   val generation: Long = 0,
 )

@@ -127,6 +127,7 @@ jvm_library(
         "//libraries/kotlinx/coroutines/test",
         "//python/python-sdk/backend",
         "//python/python-sdk/common",
+        "//platform/project/shared:project",
         "//libraries/gson",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//commandInterface",

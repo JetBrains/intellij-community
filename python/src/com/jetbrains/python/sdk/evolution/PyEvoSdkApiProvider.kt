@@ -58,6 +58,7 @@ import com.intellij.python.pytools.backend.performToolInstallation
 import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
+import com.intellij.python.sdk.backend.PythonInterpreterRoots
 import com.intellij.python.sdk.backend.PythonInterpreterUpdater
 import com.intellij.python.sdk.backend.asItem
 import com.intellij.python.sdk.backend.detectPythonEnvironment
@@ -154,7 +155,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.withIndex
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -163,6 +164,7 @@ import org.jetbrains.annotations.Nls
 import java.nio.file.Path
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.io.path.pathString
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTimedValue
@@ -508,12 +510,18 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
   private val slowCacheDuration: kotlin.time.Duration
     get() = PyEvoRegistry.slowToolCacheSeconds.seconds
 
+  /** The number of the last value of [pyProjects], for all projects and subscriptions, see [EvoPyStructureDto.generation]. */
+  private val structureGenerations = AtomicLong()
+
   override suspend fun pyProjects(projectId: ProjectId): Flow<EvoPyStructureDto> {
     val project = projectId.findProjectOrNull() ?: return flowOf(EvoPyStructureDto(emptyList()))
-    return EvoPyProjectModel.getInstance(project).snapshotFlow().withIndex().map { (generation, snapshot) ->
-      readAction {
-        EvoPyStructureDto(snapshot.toDtos(), generation.toLong())
-      }
+    // A recreated environment on another Python gets new roots, and so a new version, but no new snapshot: the roots of an
+    // interpreter are not a part of the structure. So a change of the roots also gives a new number, and the frontend asks
+    // the current interpreter again. A change of any interpreter of the project counts, because the reads that follow are
+    // cheap. A change of the facts that keeps the roots, such as a new patch version, gives no new number (PY-92971).
+    val snapshots = EvoPyProjectModel.getInstance(project).snapshotFlow()
+    return combine(snapshots, PythonInterpreterRoots.getInstance(project).changes) { snapshot, _ -> snapshot }.map { snapshot ->
+      readAction { EvoPyStructureDto(snapshot.toDtos(), structureGenerations.incrementAndGet()) }
     }
   }
 
