@@ -23,6 +23,7 @@ import com.intellij.platform.eel.convertToJVMProcess
 import com.intellij.platform.eel.getShell
 import com.intellij.platform.eel.impl.local.getShellFromPasswdRecords
 import com.intellij.platform.eel.isPosix
+import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.localEel
 import com.intellij.platform.eel.provider.utils.sendWholeText
@@ -61,10 +62,13 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
+import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.nio.file.Path
 import java.util.concurrent.LinkedBlockingQueue
 import kotlin.coroutines.CoroutineContext
+import kotlin.io.path.writeText
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.time.Duration.Companion.milliseconds
@@ -403,6 +407,33 @@ class EelLocalExecApiTest {
         val continuation = queuedContinuations.poll() ?: break
         runCatching { continuation.run() }
       }
+    }
+  }
+
+  @Test
+  fun `test executable with extension goes before the name without extension on Windows`(
+    @TempDir dir: Path,
+  ): Unit = timeoutRunBlocking(1.minutes) {
+    assumeTrue(SystemInfoRt.isWindows, "The PATHEXT lookup exists on Windows only")
+    dir.resolve("tool").writeText("")
+    dir.resolve("tool.exe").writeText("")
+
+    fun List<EelPath>.fileNames(): List<String> = map { it.fileName.lowercase() }
+
+    mockkStatic(PathEnvironmentVariableUtil::class)
+    try {
+      coEvery { PathEnvironmentVariableUtil.getWindowsExecutableFileExtensions() }.returns(listOf(".com", ".exe", ".bat", ".cmd"))
+      coEvery { PathEnvironmentVariableUtil.getPathVariableValue() }.returns(dir.toString())
+
+      assertEquals(listOf("tool.exe", "tool"), localEel.exec.findExeFilesInPath(dir.resolve("tool").toString()).fileNames())
+      assertEquals("tool.exe", localEel.exec.where(dir.resolve("tool").toString())?.fileName?.lowercase())
+      assertEquals("tool.exe", localEel.exec.findExeFilesInPath(dir.resolve("tool.exe").toString()).fileNames().first())
+
+      assertEquals(listOf("tool.exe", "tool"), localEel.exec.findExeFilesInPath("tool").fileNames())
+      assertEquals("tool.exe", localEel.exec.findExeFilesInPath("tool.exe").fileNames().first())
+    }
+    finally {
+      unmockkStatic(PathEnvironmentVariableUtil::class)
     }
   }
 

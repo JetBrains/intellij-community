@@ -641,20 +641,13 @@ private suspend fun findExeFilesInPath(binaryName: String, logger: Logger): List
       emptyList()
     }
     else {
-      val pathsToProbe = mutableListOf(absolutePath)
-      if (SystemInfo.isWindows) {
-        pathsToProbe.addAll(PathEnvironmentVariableUtil.getWindowsExecutableFileExtensions().map { ext -> Path(binaryName + ext) })
-      }
-      pathsToProbe.filter { exeFile -> exeFile.canBeExecuted() }
+      executableCandidateNames(binaryName).map { Path(it) }.filter { exeFile -> exeFile.canBeExecuted() }
     }
   }
   else {
     val pathEnvVarValue = PathEnvironmentVariableUtil.getPathVariableValue()
     val pathDirs = pathEnvVarValue?.let { getPathDirs(pathEnvVarValue) }?.mapNotNull { toPath(it, logger) }.orEmpty()
-    val names = mutableListOf(binaryName)
-    if (SystemInfo.isWindows) {
-      names.addAll(PathEnvironmentVariableUtil.getWindowsExecutableFileExtensions().map { ext -> binaryName + ext })
-    }
+    val names = executableCandidateNames(binaryName)
     mutableListOf<Path>().also { collector ->
       for (dir in pathDirs) {
         if (dir.isAbsolute && dir.isDirectory()) {
@@ -669,6 +662,23 @@ private suspend fun findExeFilesInPath(binaryName: String, logger: Logger): List
     }
   }
   return@withContext result.map { EelPath.parse(it.absolutePathString(), LocalEelDescriptor) }
+}
+
+/**
+ * Returns the file names to probe for [binaryName], in the order of preference.
+ * On Windows, a name without an executable extension comes after the names with the `PATHEXT` extensions.
+ * In all other cases, the name comes first.
+ */
+private fun executableCandidateNames(binaryName: String): List<String> {
+  if (!SystemInfo.isWindows) return listOf(binaryName)
+  val extensions = PathEnvironmentVariableUtil.getWindowsExecutableFileExtensions()
+  val withExtensions = extensions.map { ext -> binaryName + ext }
+  return if (extensions.any { ext -> binaryName.endsWith(ext, ignoreCase = true) }) {
+    listOf(binaryName) + withExtensions
+  }
+  else {
+    withExtensions + binaryName
+  }
 }
 
 /**
