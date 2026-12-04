@@ -125,7 +125,11 @@ fn a_request_the_bridge_cannot_state_is_refused() {
         ("a module name with a slash", &slash, "is not a module name"),
         ("an option of the plugin mode", &unknown, "unknown option: --embed-content-modules"),
         ("no layout", &no_layout, "--layout is required"),
-        ("the removed skip flag", &removed_flag, "unknown option: --skip-unbound-optional-modules"),
+        (
+            "the removed skip flag",
+            &removed_flag,
+            "unknown option: --skip-unbound-optional-modules",
+        ),
     ] {
         let values: Vec<&str> = request.iter().map(String::as_str).collect();
         require_refused_request(name, &values, parse, want);
@@ -503,7 +507,10 @@ fn a_failed_run_writes_no_output() {
                     "vagrant.jar",
                     &[
                         ("META-INF/plugin.xml", PLUGIN_XML),
-                        ("META-INF/extra.xml", &EXTRA_XML.replace(r#"loading="required""#, r#"loading="lazy""#)),
+                        (
+                            "META-INF/extra.xml",
+                            &EXTRA_XML.replace(r#"loading="required""#, r#"loading="lazy""#),
+                        ),
                     ],
                 );
             },
