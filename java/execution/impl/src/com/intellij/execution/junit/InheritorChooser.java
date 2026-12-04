@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.execution.junit;
 
 import com.intellij.execution.ExecutionBundle;
@@ -6,7 +6,8 @@ import com.intellij.execution.Location;
 import com.intellij.execution.actions.ConfigurationContext;
 import com.intellij.execution.junit2.PsiMemberParameterizedLocation;
 import com.intellij.execution.junit2.info.MethodLocation;
-import com.intellij.ide.util.PsiClassListCellRenderer;
+import com.intellij.ide.util.PsiClassRenderingInfo;
+import com.intellij.ide.util.PsiElementRenderingInfo;
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.compiler.JavaCompilerBundle;
@@ -14,8 +15,8 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.TextEditor;
 import com.intellij.openapi.progress.ProgressManager;
-import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.util.Condition;
+import com.intellij.platform.backend.presentation.TargetPresentation;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiClassOwner;
 import com.intellij.psi.PsiDocumentManager;
@@ -24,13 +25,14 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.search.searches.ClassInheritorsSearch;
 import com.intellij.psi.util.PsiClassUtil;
-import com.intellij.ui.ColoredListCellRenderer;
-import com.intellij.util.ArrayUtil;
+import com.intellij.ui.list.TargetPopup;
+import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.JBUI;
+import org.jetbrains.annotations.NotNull;
 
-import javax.swing.JList;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -73,8 +75,10 @@ public class InheritorChooser {
       }
 
       final List<PsiClass> classes = new ArrayList<>();
+      final List<Row> rows = new ArrayList<>();
       if (!ProgressManager.getInstance().runProcessWithProgressSynchronously(() -> {
         collectClasses(containingClass, classes, new HashSet<>());
+        rows.addAll(ReadAction.compute(() -> createRows(classes)));
       }, ExecutionBundle.message("search.for.0.inheritors", containingClass.getQualifiedName()), true, containingClass.getProject())) {
         return true;
       }
@@ -97,41 +101,14 @@ public class InheritorChooser {
           }
         }
       }
-      final int numberOfInheritors = classes.size();
-      final PsiClassListCellRenderer renderer = new PsiClassListCellRenderer() {
-        @Override
-        protected boolean customizeNonPsiElementLeftRenderer(ColoredListCellRenderer renderer,
-                                                             JList list,
-                                                             Object value,
-                                                             int index,
-                                                             boolean selected,
-                                                             boolean hasFocus) {
-          if (value == null) {
-            renderer.append(JavaCompilerBundle.message("all.inheritors", numberOfInheritors));
-            return true;
-          }
-          return super.customizeNonPsiElementLeftRenderer(renderer, list, value, index, selected, hasFocus);
-        }
-      };
-      classes.sort(renderer.getComparator());
-
-      //suggest to run all inherited tests
-      classes.addFirst(null);
       String locationName = psiMethod != null ? psiMethod.getName() : containingClass.getName();
-      JBPopupFactory.getInstance()
-        .createPopupChooserBuilder(classes)
-        .setRenderer(renderer)
+      TargetPopup.buildTargetPopupWithMultiSelect(rows, Row::presentation, row -> true)
         .setTitle(ExecutionBundle.message("test.cases.choosing.popup.title", locationName))
-        .setAutoselectOnMouseMove(false)
-        .setNamerForFiltering(it -> it == null ? "" : it.getName())
         .setMovable(true)
         .setResizable(false)
         .setRequestFocus(true)
         .setMinSize(JBUI.size(270, 55))
-        .setItemsChosenCallback((values) -> {
-          if (values.isEmpty()) return;
-          chooseAndPerform(values.toArray(), psiMethod, context, performRunnable, classes);
-        })
+        .setItemsChosenCallback(chosenRows -> chooseAndPerform(chosenRows, psiMethod, context, performRunnable, classes))
         .createPopup()
         .show(getBestPopupPosition(context.getDataContext()));
       return true;
@@ -166,35 +143,42 @@ public class InheritorChooser {
     }
   }
 
-  private void chooseAndPerform(Object[] values,
+  private static @NotNull List<Row> createRows(@NotNull List<PsiClass> classes) {
+    classes.sort(PsiElementRenderingInfo.getComparator(PsiClassRenderingInfo.INSTANCE));
+    List<Row> rows = new ArrayList<>();
+    String allInheritorsText = JavaCompilerBundle.message("all.inheritors", classes.size());
+    rows.add(new AllInheritorsRow(TargetPresentation.builder(allInheritorsText).presentation()));
+    for (PsiClass aClass : classes) {
+      rows.add(new InheritorRow(aClass, PsiElementRenderingInfo.targetPresentation(aClass, PsiClassRenderingInfo.INSTANCE)));
+    }
+    return rows;
+  }
+
+  private void chooseAndPerform(Collection<? extends Row> chosenRows,
                                 PsiMethod psiMethod,
                                 ConfigurationContext context,
                                 Runnable performRunnable,
                                 List<PsiClass> classes) {
-    classes.remove(null);
-    if (values.length == 1) {
-      final Object value = values[0];
-      if (value instanceof PsiClass) {
-        runForClass((PsiClass)value, psiMethod, context, performRunnable);
-      }
-      else {
-        runForClasses(classes, psiMethod, context, performRunnable);
-      }
+    if (chosenRows.isEmpty()) return;
+    if (ContainerUtil.exists(chosenRows, AllInheritorsRow.class::isInstance)) {
+      runForClasses(classes, psiMethod, context, performRunnable);
       return;
     }
-    if (ArrayUtil.contains(null, values)) {
-      runForClasses(classes, psiMethod, context, performRunnable);
+    List<PsiClass> selectedClasses = ContainerUtil.map(ContainerUtil.filterIsInstance(chosenRows, InheritorRow.class), InheritorRow::inheritor);
+    if (selectedClasses.size() == 1) {
+      runForClass(selectedClasses.getFirst(), psiMethod, context, performRunnable);
     }
     else {
-      final List<PsiClass> selectedClasses = new ArrayList<>();
-      for (Object value : values) {
-        if (value instanceof PsiClass) {
-          selectedClasses.add((PsiClass)value);
-        }
-      }
       runForClasses(selectedClasses, psiMethod, context, performRunnable);
     }
   }
+
+  private sealed interface Row permits AllInheritorsRow, InheritorRow {
+    @NotNull TargetPresentation presentation();
+  }
+
+  private record AllInheritorsRow(@NotNull TargetPresentation presentation) implements Row {}
+  private record InheritorRow(@NotNull PsiClass inheritor, @NotNull TargetPresentation presentation) implements Row {}
 
   public static void chooseAbstractClassInheritors(final ConfigurationContext context,
                                                    final PsiClass psiClass,
