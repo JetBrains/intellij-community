@@ -410,6 +410,49 @@ _sibling_vm_options_test = analysistest.make(
     config_settings = {_TRACE_SPANS: False},
 )
 
+def _fake_tree_impl(ctx):
+    tree = ctx.actions.declare_directory(ctx.label.name)
+    _empty_tree(ctx, tree)
+    return [DefaultInfo(files = depset([tree]))]
+
+_fake_tree = rule(
+    implementation = _fake_tree_impl,
+    attrs = {"_zipper": _ZIPPER},
+)
+
+def _replacements_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    actions = analysistest.target_actions(env)
+    file = ctx.file.replacement
+    tree = ctx.file.tree
+
+    # The composer reads the replacement file and tree, so a change of them composes the export again.
+    composes = [action for action in actions if action.mnemonic == "IntellijDistCompose"]
+    asserts.equals(env, 1, len(composes), "one action composes the export")
+    if composes:
+        inputs = composes[0].inputs.to_list()
+        asserts.true(env, file in inputs, "the composer reads the replacement file")
+        asserts.true(env, tree in inputs, "the composer reads the replacement tree")
+
+    # The spec names the destination of the file below the home and the place of each file and tree.
+    specs = [action for action in actions if [output for output in action.outputs.to_list() if output.basename.endswith(".composition.json")]]
+    asserts.equals(env, 1, len(specs), "one action writes the composition spec")
+    if specs:
+        spec = json.decode(specs[0].content)
+        asserts.equals(env, [{"destination": ctx.attr.destination, "source": file.path}], spec["replacements"])
+        asserts.equals(env, [tree.path], spec["replacementTrees"])
+    return analysistest.end(env)
+
+_replacements_test = analysistest.make(
+    _replacements_test_impl,
+    attrs = {
+        "destination": attr.string(mandatory = True, doc = "The destination of the replacement file below the home."),
+        "replacement": attr.label(mandatory = True, allow_single_file = True, doc = "The replacement file."),
+        "tree": attr.label(mandatory = True, allow_single_file = True, doc = "The replacement tree."),
+    },
+    config_settings = {_TRACE_SPANS: False},
+)
+
 def _packed_component_test_impl(ctx):
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
@@ -1010,6 +1053,48 @@ def dist_content_test_suite(name):
             local_launch = local_launch,
             sibling_vm_options = lines,
             output_base = output_base,
+            tags = ["manual"],
+        )
+        tests.append(refused + "_test")
+        _expected_failure_test(name = tests[-1], target_under_test = ":" + refused, expected_message = expected_message)
+
+    # The replacement files and trees of an export, and the replacements that the rule refuses.
+    replacement_tree = name + "_replacement_tree"
+    _fake_tree(name = replacement_tree, tags = ["manual"])
+    replaced = name + "_replaced_distribution"
+    intellij_components_dist(
+        name = replaced,
+        composer = ":" + fixture,
+        components = [":" + component for component in production],
+        platform_prefix = "idea",
+        expect_components = production,
+        replacement_files = {"lib/a.txt": ":" + fixture + ".data"},
+        replacement_trees = [":" + replacement_tree],
+        tags = ["manual"],
+    )
+    tests.append(replaced + "_test")
+    _replacements_test(
+        name = tests[-1],
+        target_under_test = ":" + replaced,
+        destination = "lib/a.txt",
+        replacement = ":" + fixture + ".data",
+        tree = ":" + replacement_tree,
+    )
+    for suffix, local_launch, files, trees, expected_message in [
+        ("local_launch", True, {"lib/a.txt": ":" + fixture + ".data"}, [], "a local launch copies no component file, so it takes no replacement"),
+        ("two_files", False, {"lib/a.txt": ":" + production[0]}, [], "the replacement of 'lib/a.txt' must be exactly one file"),
+        ("file_tree", False, {}, [":" + fixture + ".data"], "must give exactly one directory"),
+    ]:
+        refused = "%s_replacement_%s" % (name, suffix)
+        intellij_components_dist(
+            name = refused,
+            composer = ":" + fixture,
+            components = [":" + component for component in production],
+            platform_prefix = "idea",
+            expect_components = production,
+            local_launch = local_launch,
+            replacement_files = files,
+            replacement_trees = trees,
             tags = ["manual"],
         )
         tests.append(refused + "_test")
