@@ -24,3 +24,4 @@ f:com.intellij.openapi.fileChooser.universal.FileBrowser
 - f:getProject():com.intellij.openapi.project.Project
 - f:getSelectedFiles():java.util.List
 - setPathValidator(com.intellij.util.ThrowableConsumer):V
+- show():V

@@ -12,13 +12,17 @@ import com.intellij.openapi.fileChooser.FileChooserDialog;
 import com.intellij.openapi.fileChooser.ex.FileChooserDialogImpl;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.containers.ContainerUtil;
+import com.intellij.util.io.PlatformNioHelper;
 import org.jetbrains.annotations.ApiStatus;
+
+import java.nio.file.Path;
+import java.util.List;
 
 import static java.util.Objects.requireNonNullElse;
 
 @ApiStatus.Internal
 public class FileChooserUsageCollector extends CounterUsagesCollector {
-  private static final EventLogGroup GROUP = new EventLogGroup("ui.file.chooser", 4);
+  private static final EventLogGroup GROUP = new EventLogGroup("ui.file.chooser", 5);
 
   private static final EnumEventField<Type> TYPE = EventFields.Enum("type", Type.class);
   private static final BooleanEventField FORCED = EventFields.Boolean("forced");
@@ -31,7 +35,7 @@ public class FileChooserUsageCollector extends CounterUsagesCollector {
     "chooser_shown", TYPE, FORCED, JAR_CONTENTS, NON_LOCAL_ROOTS, EXT_FILTER, FILE_FILTER, NON_LOCAL_FILES
   );
 
-  private enum Type {NATIVE, CLASSIC, NEW, OTHER}
+  private enum Type {NATIVE, UNIVERSAL, CLASSIC, OTHER}
 
   @Override
   public EventLogGroup getGroup() {
@@ -40,6 +44,10 @@ public class FileChooserUsageCollector extends CounterUsagesCollector {
 
   public static void log(FileChooserDialog chooser, FileChooserDescriptor descriptor, VirtualFile[] files) {
     log(chooser, descriptor, ContainerUtil.exists(files, file -> !file.isInLocalFileSystem()));
+  }
+
+  public static void log(FileChooserDialog chooser, FileChooserDescriptor descriptor, List<Path> paths) {
+    log(chooser, descriptor, ContainerUtil.exists(paths, path -> !PlatformNioHelper.isLocalPath(path)));
   }
 
   public static void log(FileChooserDialog chooser, FileChooserDescriptor descriptor, boolean nonLocalFiles) {
@@ -56,9 +64,11 @@ public class FileChooserUsageCollector extends CounterUsagesCollector {
   }
 
   private static Type chooserType(FileChooserDialog chooser) {
-    return chooser instanceof NativeFileChooserDialogImpl ? Type.NATIVE :
-           chooser instanceof NewFileChooserDialogImpl ? Type.NEW :
-           chooser instanceof FileChooserDialogImpl ? Type.CLASSIC :
-           Type.OTHER;
+    return (
+      chooser instanceof NativeFileChooserDialogImpl ? Type.NATIVE :
+      chooser.getClass().getName().contains("UniversalFileChooser") ? Type.UNIVERSAL :
+      chooser instanceof FileChooserDialogImpl ? Type.CLASSIC :
+      Type.OTHER
+    );
   }
 }

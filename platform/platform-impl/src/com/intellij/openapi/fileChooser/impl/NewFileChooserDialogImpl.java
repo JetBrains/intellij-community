@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileChooser.impl;
 
 import com.intellij.ide.dnd.FileCopyPasteUtil;
@@ -60,7 +60,6 @@ final class NewFileChooserDialogImpl extends DialogWrapper implements FileChoose
     if (myProject == null) myProject = project;
     myPanel.load(FileChooserUtil.getInitialPath(myDescriptor, myProject, toSelect.length > 0 ? toSelect[0] : null));
     show();
-    FileChooserUsageCollector.log(this, myDescriptor, myChosenFiles);
     return myChosenFiles;
   }
 
@@ -68,12 +67,11 @@ final class NewFileChooserDialogImpl extends DialogWrapper implements FileChoose
   public void choose(@Nullable VirtualFile toSelect, @SuppressWarnings("UsagesOfObsoleteApi") @NotNull Consumer<? super List<VirtualFile>> callback) {
     myPanel.load(FileChooserUtil.getInitialPath(myDescriptor, myProject, toSelect));
     show();
-    FileChooserUsageCollector.log(this, myDescriptor, myChosenFiles);
     if (myChosenFiles.length != 0) {
       callback.consume(List.of(myChosenFiles));
     }
-    else if (callback instanceof FileChooser.FileChooserConsumer) {
-      ((FileChooser.FileChooserConsumer)callback).cancelled();
+    else if (callback instanceof FileChooser.FileChooserConsumer consumer) {
+      consumer.cancelled();
     }
   }
 
@@ -170,7 +168,7 @@ final class NewFileChooserDialogImpl extends DialogWrapper implements FileChoose
       e.acceptDrop(DnDConstants.ACTION_COPY);
       var paths = FileCopyPasteUtil.getFiles(e.getTransferable());
       if (paths != null && !paths.isEmpty()) {
-        myPanel.load(paths.get(0));
+        myPanel.load(paths.getFirst());
         e.dropComplete(true);
       }
       else {
