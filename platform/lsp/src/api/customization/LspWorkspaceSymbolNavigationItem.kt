@@ -24,6 +24,16 @@ data class LspWorkspaceSymbolNavigationItem(
 
   override fun getName(): String = workspaceSymbol.name
 
+  /**
+   * The dot-joined container and symbol name, from the `containerName` of the `workspace/symbol` response.
+   * The name alone when the server sends no container.
+   */
+  val qualifiedName: String
+    get() {
+      val containerName = workspaceSymbol.containerName
+      return if (containerName.isNullOrEmpty()) name else "$containerName.$name"
+    }
+
   override fun getPresentation(): ItemPresentation {
     val symbolKindCustomizer = lspClient.descriptor.lspCustomization.symbolKindCustomizer
     val icon: Icon? = symbolKindCustomizer.getIcon(workspaceSymbol.kind)

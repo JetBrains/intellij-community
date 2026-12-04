@@ -2,12 +2,14 @@
 package com.intellij.platform.lsp.impl.features.workspaceSymbol
 
 import com.intellij.navigation.ChooseByNameContributorEx2
+import com.intellij.navigation.GotoClassContributor
 import com.intellij.navigation.NavigationItem
 import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspIntegrationProvider
+import com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolNavigationItem
 import com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolSupport
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
@@ -22,7 +24,15 @@ import kotlinx.coroutines.awaitAll
 import org.eclipse.lsp4j.SymbolKind
 import org.eclipse.lsp4j.WorkspaceSymbol
 
-internal abstract class LspWorkspaceSymbolContributor : ChooseByNameContributorEx2, DumbAware {
+internal abstract class LspWorkspaceSymbolContributor : ChooseByNameContributorEx2, GotoClassContributor, DumbAware {
+
+  /**
+   * The Go to Class and Go to Symbol models build the full name of an item from this answer.
+   * A `null` for a foreign item lets the contributor of that item answer.
+   */
+  override fun getQualifiedName(item: NavigationItem): String? = (item as? LspWorkspaceSymbolNavigationItem)?.qualifiedName
+
+  override fun getQualifiedNameSeparator(): String = "."
 
   /**
    * True while a client starts or runs, or an integration can still start one, see

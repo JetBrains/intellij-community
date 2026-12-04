@@ -337,6 +337,49 @@ internal class LspWorkspaceSymbolTest {
     private val fakeLspIntegration by workspaceSymbolIntegrationFixture()
 
     @Test
+    fun `the model builds the full name from the container name`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("full_name.txt", "").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      serverSession.expectRequest(serverSession.WORKSPACE_SYMBOL, { it.query == "Bar" }) {
+        Either.forRight(listOf(
+          WorkspaceSymbol().apply {
+            name = "Bar"
+            kind = SymbolKind.Class
+            containerName = "com.foo"
+            location = Either.forLeft(Location(fileUri, Range(Position(0, 0), Position(0, 3))))
+          },
+          WorkspaceSymbol().apply {
+            name = "Bar"
+            kind = SymbolKind.Class
+            location = Either.forLeft(Location(fileUri, Range(Position(1, 0), Position(1, 3))))
+          }
+        ))
+      }
+
+      val model = GotoClassModel2(project)
+      val popup = withContext(Dispatchers.EDT) {
+        ChooseByNamePopup.createPopup(project, model, null as PsiElement?, "")
+      }
+
+      try {
+        val results = withContext(Dispatchers.EDT) {
+          popup.calcPopupElements("Bar", false)
+        }
+
+        serverSession.awaitExpected()
+        assertEquals(2, results.size)
+        assertEquals(listOf("Bar", "com.foo.Bar"), results.mapNotNull { model.getFullName(it) }.sorted())
+      }
+      finally {
+        withContext(Dispatchers.EDT) {
+          popup.close(false)
+        }
+      }
+    }
+
+    @Test
     fun `LSP server returns multiple class symbols from different files`() = timeoutRunBlocking {
       val virtualFile = codeInsightFixture.configureByText("trigger.txt", "").virtualFile
       val file1 = codeInsightFixture.addFileToProject("model.txt", "").virtualFile

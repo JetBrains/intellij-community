@@ -517,6 +517,7 @@ f:com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolNavigationItem
 - equals(java.lang.Object):Z
 - getName():java.lang.String
 - getPresentation():com.intellij.navigation.ItemPresentation
+- f:getQualifiedName():java.lang.String
 - hashCode():I
 - navigate(Z):V
 c:com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolSupport
