@@ -78,6 +78,9 @@ jvm_library(
         "//platform/observable",
         "//platform/diff-impl",
         "//platform/credential-store",
+        "//platform/core-impl",
+        "//platform/ide-core-impl",
+        "//libraries/miglayout-swing",
     ],
 )
 ### auto-generated section `build intellij.vcs.gitlab.shared` end
