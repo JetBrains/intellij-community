@@ -47,6 +47,20 @@ internal class WindowsProcessInfoTest {
       process.waitFor()
     }
   }
+
+  @Test
+  fun `reports the parent pid without reading the PEB`() {
+    val path = systemCmdExecutable()
+    val process = ProcessBuilder(path.pathString).start()
+    try {
+      assertThat(WindowsProcessInfo.getParentId(process.pid()).getOrThrow())
+        .isEqualTo(ProcessHandle.current().pid())
+    }
+    finally {
+      process.destroyForcibly()
+      process.waitFor()
+    }
+  }
 }
 
 /** The system `cmd.exe`. A running process holds its own image open, which [WindowsFileLocksTest] needs. */

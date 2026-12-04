@@ -12,7 +12,11 @@ import com.intellij.platform.eel.SafeDeferred
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.util.system.WindowsProcessInfo
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import kotlin.jvm.optionals.getOrNull
@@ -35,9 +39,9 @@ internal class LocalEelProcessInfo(
 internal object LocalEelPosixProcessManagementApi : EelProcessManagementPosixApi {
   override val descriptor: EelDescriptor = LocalEelDescriptor
 
-  override suspend fun listProcesses(): List<EelProcessInfo> = localListProcesses(null)
+  override suspend fun listProcesses(): List<EelProcessInfo> = localListProcesses(null, null)
 
-  override suspend fun processInfo(pid: Long): EelProcessInfo? = localProcessInfo(pid, null)
+  override suspend fun processInfo(pid: Long): EelProcessInfo? = localProcessInfo(pid, null, null)
 
   override suspend fun terminate(pid: Long): Boolean {
     val handle = ProcessHandle.of(pid).orElse(null) ?: return false
@@ -55,63 +59,89 @@ internal object LocalEelWindowsProcessManagementApi : EelProcessManagementWindow
 
   override suspend fun listProcesses(): List<EelProcessInfo> =
     withContext(Dispatchers.IO) {
-      localListProcesses { getWindowsArgsAndPpid(it) }
+      localListProcesses(::getWindowsParentId, ::windowsArgumentsDeferred)
     }
 
   override suspend fun processInfo(pid: Long): EelProcessInfo? =
     withContext(Dispatchers.IO) {
-      localProcessInfo(pid, getWindowsArgsAndPpid(pid))
+      localProcessInfo(pid, ::getWindowsParentId, ::windowsArgumentsDeferred)
     }
 
   override suspend fun kill(pid: Long): Boolean = localKill(pid)
 }
 
-private fun localListProcesses(argAndPPidObtaner: ((pid: Long) -> ArgsAndPPid?)?): List<LocalEelProcessInfo> =
-  ProcessHandle.allProcesses().toList().map { it.toEelProcessInfo(argAndPPidObtaner?.invoke(it.pid())) }
+private fun localListProcesses(
+  parentIdFallback: ((pid: Long) -> Long?)?,
+  lazyArguments: ((pid: Long) -> SafeDeferred<List<String>>)?,
+): List<LocalEelProcessInfo> =
+  ProcessHandle.allProcesses().toList().map { it.toEelProcessInfo(parentIdFallback, lazyArguments) }
 
-private fun localProcessInfo(pid: Long, argumentsAndPPid: ArgsAndPPid?): LocalEelProcessInfo? =
-  ProcessHandle.of(pid).map { it.toEelProcessInfo(argumentsAndPPid) }.orElse(null)
+private fun localProcessInfo(
+  pid: Long,
+  parentIdFallback: ((pid: Long) -> Long?)?,
+  lazyArguments: ((pid: Long) -> SafeDeferred<List<String>>)?,
+): LocalEelProcessInfo? =
+  ProcessHandle.of(pid).map { it.toEelProcessInfo(parentIdFallback, lazyArguments) }.orElse(null)
 
 private fun localKill(pid: Long): Boolean {
   val handle = ProcessHandle.of(pid).orElse(null) ?: return false
   return handle.destroyForcibly()
 }
 
-private fun ProcessHandle.toEelProcessInfo(argumentsAndPPid: ArgsAndPPid?): LocalEelProcessInfo {
+private fun ProcessHandle.toEelProcessInfo(
+  parentIdFallback: ((pid: Long) -> Long?)?,
+  lazyArguments: ((pid: Long) -> SafeDeferred<List<String>>)?,
+): LocalEelProcessInfo {
   val info = info()
-  // `info()` already fetches the arguments together with everything else, so there is nothing to defer for the local machine.
-  val arguments = info.arguments().getOrNull()?.asList() ?: emptyList()
+  val processPid = pid()
+  val arguments = lazyArguments?.invoke(processPid) ?: run {
+    // On POSIX, `info()` already fetches the arguments together with everything else.
+    SafeDeferred(CompletableDeferred(info.arguments().getOrNull()?.asList() ?: emptyList()))
+  }
   return LocalEelProcessInfo(
-    pid = LocalPid(pid()),
-    parentPid = (parent().getOrNull()?.pid() ?: argumentsAndPPid?.parentId)?.let { ppid -> LocalPid(ppid) },
+    pid = LocalPid(processPid),
+    parentPid = (parent().getOrNull()?.pid() ?: parentIdFallback?.invoke(processPid))?.let(::LocalPid),
     executable = info.command().getOrNull(),
-    arguments = SafeDeferred(CompletableDeferred(argumentsAndPPid?.args ?: arguments)),
+    arguments = arguments,
     startInstant = info.startInstant().getOrNull(),
     user = info.user().getOrNull(),
   )
 }
 
-private class ArgsAndPPid(val args: List<String>, val parentId: Long?)
+/**
+ * Defers the Windows native PEB read until the caller awaits [EelProcessInfo.arguments].
+ *
+ * Uses [GlobalScope] so unawaited lazy deferreds are not retained as children of an application scope.
+ */
+@OptIn(DelicateCoroutinesApi::class)
+private fun windowsArgumentsDeferred(pid: Long): SafeDeferred<List<String>> =
+  SafeDeferred(GlobalScope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
+    getWindowsArgs(pid)
+  })
 
 /**
- * Adds the data that `java.lang.ProcessHandle` misses on Windows: the parent pid and the arguments.
- * Win32 has no public API for them, so the JVM reports neither. See IJPL-255154 and JDK-8263139.
+ * Reads the process arguments that `java.lang.ProcessHandle` omits on Windows (see IJPL-255154 and JDK-8263139).
  *
- *
- * The native API cannot read a protected process, a service, or a process of another user. The caller must still see
- * such a process in the list, because [LocalEelWindowsProcessManagementApi.kill] can still kill it.
- *
- * @return this info with the native data, or this info unchanged when the native API cannot read the process.
+ * The native API cannot read a protected process, a service, or a process of another user. Such a process
+ * returns an empty list, matching [EelProcessInfo.arguments].
  */
-private fun getWindowsArgsAndPpid(pid: Long): ArgsAndPPid? {
+private fun getWindowsArgs(pid: Long): List<String> {
   val nativeInfo = WindowsProcessInfo.get(pid).getOrElse { err ->
     LOG.debug(err) { "Cannot read the process $pid with the native API" }
-    return null
+    return emptyList()
   }
   // The first element of an argument vector is the executable, so drop it: `EelProcessInfo.arguments` holds the
   // arguments alone, as `ProcessHandle.Info.arguments()` does on POSIX.
-  val nativeArguments = nativeInfo.arguments.drop(1)
-  return ArgsAndPPid(args = nativeArguments, parentId = nativeInfo.parentId)
+  return nativeInfo.arguments.drop(1)
 }
+
+/**
+ * Reads only the parent PID when `ProcessHandle.parent()` is empty on Windows, without reading the remote PEB.
+ */
+private fun getWindowsParentId(pid: Long): Long? =
+  WindowsProcessInfo.getParentId(pid).getOrElse { err ->
+    LOG.debug(err) { "Cannot read the parent pid of process $pid with the native API" }
+    null
+  }
 
 private val LOG = logger<LocalEelProcessInfo>()

@@ -85,6 +85,38 @@ data class WindowsProcessInfo private constructor(
         }
       }
     }
+
+    /**
+     * Reads the parent PID of the process [pid] through `ProcessBasicInformation`, without reading its `PEB`.
+     * The reader needs only `PROCESS_QUERY_LIMITED_INFORMATION`.
+     *
+     * @return the parent PID, or a failure that names the call and its error code
+     */
+    @ApiStatus.Internal
+    fun getParentId(pid: Long): Result<Long> {
+      assert(SystemInfoRt.isWindows) { "Do not call on **nix" }
+
+      Arena.ofConfined().use { arena ->
+        val callState = arena.allocate(WindowsKernel32.CALL_STATE)
+        val process = WindowsKernel32.openProcess(callState, WindowsKernel32.PROCESS_QUERY_LIMITED_INFORMATION, pid)
+        if (process.address() == 0L) {
+          return winFailure("OpenProcess failed for the PID $pid", WindowsKernel32.lastError(callState))
+        }
+
+        try {
+          val basic = arena.allocate(WindowsNtDll.PROCESS_BASIC_INFORMATION)
+          val status = WindowsNtDll.queryInformationProcess(
+            process, WindowsNtDll.PROCESS_BASIC_INFORMATION_CLASS, basic, basic.byteSize().toInt())
+          if (status != 0) {
+            return winFailure("NtQueryInformationProcess failed for the PID $pid", status)
+          }
+          return Result.success(basic.get(JAVA_LONG, WindowsNtDll.INHERITED_FROM_UNIQUE_PROCESS_ID))
+        }
+        finally {
+          WindowsKernel32.closeHandle(process)
+        }
+      }
+    }
   }
 }
 
