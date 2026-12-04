@@ -10,6 +10,8 @@ import com.intellij.ui.scale.ScaleContext
 import com.intellij.ui.scale.ScaleType
 import com.intellij.ui.svg.getSvgDocumentSize
 import com.intellij.ui.svg.renderSvgWithSize
+import com.intellij.util.concurrency.AppExecutorUtil
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.ui.ImageUtil
 import com.intellij.util.ui.JBFont
 import com.intellij.util.ui.JBImageIcon
@@ -17,6 +19,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import org.jetbrains.annotations.ApiStatus
 import java.awt.Dimension
+import java.awt.EventQueue
 import java.awt.Font
 import javax.swing.Box
 import javax.swing.BoxLayout
@@ -196,7 +199,7 @@ fun isMigrationPng(data: ByteArray): Boolean =
 
 /**
  * Throws when [data] is neither a PNG nor an SVG that can be drawn. A background picture may be either.
- * A PNG is checked by its header only: the pixels are decoded once, at the first paint, by [MigrationBackground].
+ * A PNG is checked by its header only: [MigrationBackground] decodes the pixels once for each theme.
  */
 @ApiStatus.Internal
 fun checkMigrationBackground(data: ByteArray) {
@@ -254,28 +257,42 @@ fun readMigrationPngSize(data: ByteArray): Dimension {
  *
  * A PNG must be exported at 2x: [PNG_DENSITY] pixels are one point of the window, so a 1000x878 file takes 500x439 points.
  * A PNG at 1x looks blurry on a HiDPI screen. One unit of an SVG is one point.
+ *
+ * The picture of each theme is rendered once, on a pooled thread. The first paint of a theme starts it and draws nothing.
+ * When the picture is ready, the component of that paint is painted again.
  */
 @ApiStatus.Internal
 class MigrationBackground(private val image: MigrationImageData, private val isDark: () -> Boolean) {
-  private var cached: Icon? = null
-  private var cachedDark: Boolean? = null
+  /** Only the EDT uses it. A theme maps to `null` while its picture is rendered, or when the picture cannot be drawn. */
+  private val icons = HashMap<Boolean, Icon?>()
 
+  @RequiresEdt
   fun paint(c: java.awt.Component, g: java.awt.Graphics, windowWidth: Int, @Suppress("UNUSED_PARAMETER") windowHeight: Int) {
     val dark = isDark()
-    if (cachedDark != dark) {
-      cachedDark = dark
-      cached = try {
-        createIcon(if (dark) image.dark else image.light, dark)
-      }
-      catch (e: Exception) {
-        logger<MigrationBackground>().warn("the migration background picture cannot be drawn", e)
-        null
+    if (dark !in icons) {
+      icons[dark] = null
+      val data = if (dark) image.dark else image.light
+      AppExecutorUtil.getAppExecutorService().execute {
+        val icon = try {
+          createIcon(data)
+        }
+        catch (e: Exception) {
+          rethrowControlFlowException(e)
+          logger<MigrationBackground>().warn("the migration background picture cannot be drawn", e)
+          null
+        }
+        if (icon != null) {
+          EventQueue.invokeLater {
+            icons[dark] = icon
+            c.repaint()
+          }
+        }
       }
     }
-    cached?.let { it.paintIcon(c, g, windowWidth - it.iconWidth, 0) }
+    icons[dark]?.let { it.paintIcon(c, g, windowWidth - it.iconWidth, 0) }
   }
 
-  private fun createIcon(data: ByteArray, dark: Boolean): Icon {
+  private fun createIcon(data: ByteArray): Icon {
     val scale = JBUI.scale(1f)
     if (!isMigrationPng(data)) {
       val size = getSvgDocumentSize(data)
