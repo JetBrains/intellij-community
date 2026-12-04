@@ -6,7 +6,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.jewel.bridge.BridgeMessageResourceResolver
@@ -15,11 +14,12 @@ import org.jetbrains.jewel.bridge.BridgePlatformCursorController
 import org.jetbrains.jewel.bridge.BridgeTypography
 import org.jetbrains.jewel.bridge.BridgeUriHandler
 import org.jetbrains.jewel.bridge.SwingBridgeReader
+import org.jetbrains.jewel.bridge.SwingBridgeReader.BridgeThemeData
 import org.jetbrains.jewel.bridge.clipboard.JewelBridgeClipboard
 import org.jetbrains.jewel.bridge.icon.BridgeNewUiChecker
+import org.jetbrains.jewel.bridge.ideScaleLocals
 import org.jetbrains.jewel.bridge.menuShortcut.BridgeMenuItemShortcutHintProvider
 import org.jetbrains.jewel.bridge.menuShortcut.BridgeMenuItemShortcutProvider
-import org.jetbrains.jewel.bridge.scaleDensityWithIdeScale
 import org.jetbrains.jewel.foundation.ExperimentalJewelApi
 import org.jetbrains.jewel.foundation.theme.LocalForcedIconVariant
 import org.jetbrains.jewel.ui.ComponentStyling
@@ -46,7 +46,15 @@ private val bridgeThemeReader by lazy { SwingBridgeReader() }
 @Composable
 public fun SwingBridgeTheme(content: @Composable () -> Unit) {
     val themeData by bridgeThemeReader.currentBridgeThemeData.collectAsState()
+    SwingBridgeTheme(themeData, content)
+}
 
+/**
+ * [SwingBridgeTheme] with the snapshot [themeData] of the IDE theme. The density and the icon zoom take the IDE zoom of
+ * the snapshot, so a change of the zoom alone recomposes them.
+ */
+@Composable
+internal fun SwingBridgeTheme(themeData: BridgeThemeData, content: @Composable () -> Unit) {
     BaseJewelTheme(
         themeData.themeDefinition,
         ComponentStyling.with(themeData.componentStyling),
@@ -58,7 +66,7 @@ public fun SwingBridgeTheme(content: @Composable () -> Unit) {
                     BridgePainterHintsProvider(themeData.themeDefinition.isDark)
                 },
             LocalNewUiChecker provides BridgeNewUiChecker,
-            LocalDensity provides scaleDensityWithIdeScale(LocalDensity.current),
+            *ideScaleLocals(themeData.ideScale),
             LocalClipboard provides remember { JewelBridgeClipboard() },
             LocalMenuItemShortcutProvider provides BridgeMenuItemShortcutProvider,
             LocalMenuItemShortcutHintProvider provides BridgeMenuItemShortcutHintProvider,

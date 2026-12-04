@@ -9,6 +9,7 @@ import com.intellij.platform.icons.rendering.BitmapImageResource
 import com.intellij.platform.icons.rendering.Bounds
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.ImageModifiers
+import com.intellij.platform.icons.rendering.PaintedSize
 import com.intellij.platform.icons.rendering.RescalableImageResource
 import com.intellij.platform.icons.rendering.lowlevel.GPUImageResourceHolder
 import com.intellij.platform.icons.scale.IconScale
@@ -86,13 +87,27 @@ internal fun BitmapImageResource.composeBitmap(): ImageBitmap {
         ?: composeBitmapWithoutCaching().second
 }
 
-internal fun RescalableImageResource.composeBitmap(density: Float, scale: IconScale): ImageBitmapView {
+/**
+ * The bitmap of this image at [density] with [scale]. [painted] is the exact logical size that the image is painted at,
+ * if the caller knows it, see [RescalableImageResource.scale]. [zoom] is the IDE zoom of the paint. The image can
+ * select another size variant at another zoom, also at the same device pixels and the same [painted].
+ *
+ * The bitmap is cached in this image. A renderer whose pixels change, such as the renderer of a deferred icon that gets
+ * done, gives a new image, so the new image is rasterized. An update of the icon alone keeps the bitmap, so the static
+ * layers of an animated icon are not rasterized again on each frame.
+ */
+internal fun RescalableImageResource.composeBitmap(
+    density: Float,
+    scale: IconScale,
+    painted: PaintedSize? = null,
+    zoom: Float = 1f,
+): ImageBitmapView {
     val cache = (this as? GPUImageResourceHolder)
     val cached = cache?.getOrGenerateBitmap(SingleBitmapCache::class) { SingleBitmapCache() }
     if (cached != null) {
-        return cached.getOrPut(this, density, scale)
+        return cached.getOrPut(this, density, scale, BitmapKey(painted, zoom))
     } else {
-        return scale(density, scale).composeBitmap().toView()
+        return scale(density, scale, painted).composeBitmap().toView()
     }
 }
 
@@ -100,25 +115,43 @@ internal fun ImageBitmap.toView(): ImageBitmapView = ImageBitmapView(this, Dimen
 
 internal class ImageBitmapView(val imageBitmap: ImageBitmap, val size: Dimensions)
 
+/** The values of a paint, other than the device pixels, that can change the pixels of an image. */
+private data class BitmapKey(val painted: PaintedSize?, val zoom: Float)
+
+/**
+ * The last bitmap of an image. A paint at the same device pixels and the same [BitmapKey] reuses it. The pixels are
+ * compared by their width and height, because a [Bounds] is never equal to a [Dimensions] of the bitmap.
+ */
 private class SingleBitmapCache {
     private var lastBitmap: CachedBitmap? = null
 
-    private class CachedBitmap(val dimensions: Bounds, var composeBitmap: ImageBitmapView, val bitmap: Bitmap)
+    /** [dimensions] are the pixels of [bitmap]. An image of the same or a smaller size can use it again. */
+    private class CachedBitmap(
+        val dimensions: Bounds,
+        var composeBitmap: ImageBitmapView,
+        val bitmap: Bitmap,
+        var key: BitmapKey,
+    )
 
-    fun getOrPut(image: RescalableImageResource, density: Float, scale: IconScale): ImageBitmapView {
+    fun getOrPut(image: RescalableImageResource, density: Float, scale: IconScale, key: BitmapKey): ImageBitmapView {
         val last = lastBitmap
         val expectedDimensions = image.calculateExpectedDimensions(density, scale)
         if (last == null) {
-            return createNewBitmap(image, density, scale, expectedDimensions)
+            return createNewBitmap(image, density, scale, key)
         } else {
-            if (last.composeBitmap.size == expectedDimensions) {
+            val size = last.composeBitmap.size
+            if (size.width == expectedDimensions.width && size.height == expectedDimensions.height && last.key == key) {
                 return last.composeBitmap
             } else if (last.dimensions.canFit(expectedDimensions)) {
-                last.bitmap.setPixelsFrom(image.scale(density, scale))
+                val scaled = image.scale(density, scale, key.painted)
+                // an empty image is not cached, so the next paint rasterizes the image again
+                if (scaled.width == 0 || scaled.height == 0) return scaled.composeBitmap().toView()
+                last.bitmap.setPixelsFrom(scaled)
                 last.composeBitmap = last.composeBitmap.adjustTo(expectedDimensions)
+                last.key = key
                 return last.composeBitmap
             } else {
-                return createNewBitmap(image, density, scale, expectedDimensions)
+                return createNewBitmap(image, density, scale, key)
             }
         }
     }
@@ -127,10 +160,11 @@ private class SingleBitmapCache {
         image: RescalableImageResource,
         density: Float,
         imageScale: IconScale,
-        dimensions: Bounds,
+        key: BitmapKey,
     ): ImageBitmapView {
-        val (skia, compose) = image.scale(density, imageScale).composeBitmapWithoutCaching()
-        val new = CachedBitmap(dimensions, compose.toView(), skia)
+        val (skia, compose) = image.scale(density, imageScale, key.painted).composeBitmapWithoutCaching()
+        // the pixels of the bitmap, not the expected ones: an empty image gives a bitmap of 0x0 pixels
+        val new = CachedBitmap(Bounds(0, 0, skia.width, skia.height), compose.toView(), skia, key)
         lastBitmap = new
         return new.composeBitmap
     }
@@ -150,10 +184,14 @@ private fun Bitmap.setPixelsFrom(image: BitmapImageResource) {
     val pixels = ByteArray(width * height * bytesPerPixel)
     val prefetchedPixels = image.getRGBPixels()
 
+    // the bitmap can be larger than the image, see SingleBitmapCache: its pixels outside the image stay transparent
+    val imageWidth = image.width
+    val imageHeight = image.height
     var k = 0
     for (y in 0 until height) {
         for (x in 0 until width) {
-            val argb = image.readPrefetchedPixel(prefetchedPixels, x, y) ?: 0
+            val argb =
+                if (x < imageWidth && y < imageHeight) image.readPrefetchedPixel(prefetchedPixels, x, y) ?: 0 else 0
             val a = (argb shr 24) and 0xff
             val r = (argb shr 16) and 0xff
             val g = (argb shr 8) and 0xff

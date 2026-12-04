@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.icons.impl.intellij
 
+import com.intellij.openapi.application.UI
 import com.intellij.openapi.util.IconLoader
 import com.intellij.platform.icons.imageIconDescriptor
 import com.intellij.platform.icons.impl.DefaultLayeredIconDescriptor
@@ -9,10 +10,14 @@ import com.intellij.platform.icons.impl.layers.SwingIconLayer
 import com.intellij.platform.icons.modifiers.IconModifier
 import com.intellij.platform.icons.scale.factor
 import com.intellij.platform.icons.swing.createSwingIcon
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.icons.CachedImageIcon
+import com.intellij.ui.icons.IconWrapperWithToolTipComposite
 import com.intellij.ui.scale.JBUIScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -97,6 +102,21 @@ class SizeVariantTest {
     val native = paint(bridged(legacy))
     assertEquals(Rectangle(8, 8, 16, 16), native.content)
     assertEquals(RED, native.centerColor)
+  }
+
+  /**
+   * `IconUtil.tooltipOnlyIfComposite` wraps an icon in an `IconWrapperWithToolTipComposite`, which adds a tooltip only. So
+   * a bridged legacy icon in it renders the variant too.
+   */
+  @Test
+  fun `bridged legacy icon in a composite tooltip wrapper renders the variant`(): Unit = timeoutRunBlocking {
+    val legacy = IconLoader.findIcon(TEST, classLoader) as CachedImageIcon
+    val icon = bridged(IconWrapperWithToolTipComposite(legacy)).scale(1.25f)
+
+    val result = withContext(Dispatchers.UI) { paint(icon) }
+
+    assertEquals(Rectangle(2, 2, 36, 36), result.content)
+    assertEquals(BLUE, result.centerColor)
   }
 
   @Test

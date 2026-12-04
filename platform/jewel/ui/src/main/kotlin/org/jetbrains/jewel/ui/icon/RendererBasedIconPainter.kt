@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.jewel.ui.icon
 
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -19,33 +21,50 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.invalidateMeasurement
 import androidx.compose.ui.unit.Constraints
+import com.intellij.platform.icons.impl.rendering.ResolvedScalingContext
 import com.intellij.platform.icons.impl.rendering.resolve
 import com.intellij.platform.icons.rendering.IconRenderer
 import com.intellij.platform.icons.rendering.MutableIconUpdateFlow
 import com.intellij.platform.icons.scale.IconScale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.jewel.foundation.InternalJewelApi
 
+/**
+ * The zoom that `LocalDensity` contains. The IntelliJ bridge multiplies the density by the IDE zoom and provides that
+ * zoom here. An icon of the icon pipeline then renders at the density without the zoom, with the zoom as the scale of
+ * its context, as a Swing icon does. So a size in logical pixels that already contains the zoom, such as the size of a
+ * legacy Swing icon, does not get the zoom two times. Without a zoom in the density, the value is 1.
+ */
+@InternalJewelApi
+@get:ApiStatus.Internal
+public val LocalIconZoom: ProvidableCompositionLocal<Float> = staticCompositionLocalOf { 1f }
+
+/** Renders [renderer] at [density]. The density contains [zoom], see [LocalIconZoom]. */
 internal fun Modifier.iconRender(
     renderer: IconRenderer,
     density: Float,
     scale: IconScale? = null,
     updateFlow: MutableIconUpdateFlow,
-): Modifier = this then IconRenderNodeElement(renderer, density, scale, updateFlow)
+    zoom: Float = 1f,
+): Modifier = this then IconRenderNodeElement(renderer, density, scale, updateFlow, zoom)
 
 private data class IconRenderNodeElement(
     val renderer: IconRenderer,
     val density: Float,
     val scale: IconScale?,
     val updateFlow: MutableIconUpdateFlow,
+    val zoom: Float,
 ) : ModifierNodeElement<IconRenderNode>() {
-    override fun create() = IconRenderNode(renderer, density, scale, updateFlow)
+    override fun create() = IconRenderNode(renderer, density, scale, updateFlow, zoom)
 
     override fun update(node: IconRenderNode) {
         node.renderer = renderer
         node.density = density
         node.scale = scale
         node.updateFlow = updateFlow
+        node.zoom = zoom
     }
 }
 
@@ -54,6 +73,7 @@ private class IconRenderNode(
     var density: Float,
     var scale: IconScale?,
     var updateFlow: MutableIconUpdateFlow,
+    var zoom: Float,
 ) : Modifier.Node(), DrawModifierNode, LayoutModifierNode {
 
     private var job: Job? = null
@@ -76,6 +96,13 @@ private class IconRenderNode(
         job = null
     }
 
+    /**
+     * The scaling of the icon. The density contains [zoom], so the renderer gets the density without it and the zoom as
+     * its context scale, as a Swing renderer does. A zoom that is not positive counts as 1.
+     */
+    private fun resolveScaling(): ResolvedScalingContext =
+        if (zoom > 0f && zoom != 1f) renderer.resolve(density / zoom, scale, zoom) else renderer.resolve(density, scale)
+
     private var layerPaint: Paint? = null
 
     private fun obtainPaint(): Paint {
@@ -89,7 +116,7 @@ private class IconRenderNode(
 
     /** Draws the icon clipped to its size, as the image of a Swing icon clips it. A fill centers its content. */
     override fun ContentDrawScope.draw() {
-        val resolvedScaling = renderer.resolve(density, scale)
+        val resolvedScaling = resolveScaling()
         val paintingContext =
             ComposeLayerPaintingContext(
                 this,
@@ -106,7 +133,7 @@ private class IconRenderNode(
     }
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
-        val expected = renderer.resolve(density, scale).finalDimensions
+        val expected = resolveScaling().finalDimensions
         val wrappedConstraints =
             Constraints(
                 minWidth = expected.width,

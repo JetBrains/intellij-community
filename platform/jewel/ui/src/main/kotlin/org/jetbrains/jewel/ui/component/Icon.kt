@@ -38,6 +38,7 @@ import org.jetbrains.jewel.foundation.modifier.thenIf
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.foundation.theme.LocalForcedIconVariant
 import org.jetbrains.jewel.ui.icon.IconKey
+import org.jetbrains.jewel.ui.icon.LocalIconZoom
 import org.jetbrains.jewel.ui.icon.createIconRenderingContext
 import org.jetbrains.jewel.ui.icon.iconRender
 import org.jetbrains.jewel.ui.icon.newUiChecker
@@ -136,7 +137,7 @@ public fun Icon(
     Box(
         modifier
             .toolingGraphicsLayer()
-            .iconRender(renderer, LocalDensity.current.density, scale, updateFlow)
+            .iconRender(renderer, LocalDensity.current.density, scale, updateFlow, LocalIconZoom.current)
             .then(semantics)
     )
 }
