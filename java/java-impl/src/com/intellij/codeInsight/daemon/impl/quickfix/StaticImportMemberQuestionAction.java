@@ -1,27 +1,22 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.daemon.impl.quickfix;
 
-import com.intellij.codeInsight.FileModificationService;
-import com.intellij.codeInsight.daemon.QuickFixBundle;
 import com.intellij.codeInsight.daemon.impl.actions.AddImportAction;
 import com.intellij.codeInsight.hint.QuestionAction;
-import com.intellij.codeInsight.intention.impl.AddSingleMemberStaticImportAction;
-import com.intellij.ide.util.PsiClassRenderingInfo;
-import com.intellij.ide.util.PsiElementListCellRenderer;
+import com.intellij.ide.util.PsiElementRenderingInfo;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.ui.popup.JBPopup;
-import com.intellij.openapi.ui.popup.JBPopupFactory;
+import com.intellij.openapi.ui.popup.ListPopupStepEx;
 import com.intellij.openapi.ui.popup.PopupStep;
 import com.intellij.openapi.ui.popup.util.BaseListPopupStep;
 import com.intellij.openapi.util.NlsContexts;
-import com.intellij.openapi.util.NlsSafe;
+import com.intellij.platform.backend.presentation.TargetPresentation;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiClassOwner;
 import com.intellij.psi.PsiDocCommentOwner;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
@@ -29,18 +24,24 @@ import com.intellij.psi.PsiMember;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.presentation.java.ClassPresentationUtil;
 import com.intellij.psi.util.PsiUtil;
-import com.intellij.ui.popup.list.GroupedItemsListRenderer;
+import com.intellij.ui.popup.list.ListPopupImpl;
+import com.intellij.ui.popup.list.PopupListElementRenderer;
+import com.intellij.util.concurrency.AppExecutorUtil;
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
+import com.intellij.util.concurrency.annotations.RequiresReadLock;
+import com.intellij.util.containers.ContainerUtil;
+import com.intellij.util.ui.StatusText;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.Icon;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
+import javax.swing.JList;
 import javax.swing.ListCellRenderer;
-import java.awt.BorderLayout;
-import java.awt.Component;
+import java.awt.font.TextAttribute;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
 abstract class StaticImportMemberQuestionAction<T extends PsiMember> implements QuestionAction {
   private static final Logger LOG = Logger.getInstance(StaticImportMemberQuestionAction.class);
@@ -97,100 +98,151 @@ abstract class StaticImportMemberQuestionAction<T extends PsiMember> implements 
       doImport(myCandidates.getFirst());
       return;
     }
-    BaseListPopupStep<T> step =
-      new BaseListPopupStep<>(getPopupTitle(), myCandidates) {
-
-        @Override
-        public boolean isAutoSelectionEnabled() {
-          return false;
-        }
-
-        @Override
-        public boolean isSpeedSearchEnabled() {
-          return true;
-        }
-
-        @Override
-        public PopupStep<?> onChosen(T selectedValue, boolean finalChoice) {
-          if (selectedValue == null) {
-            return FINAL_CHOICE;
-          }
-
-          if (finalChoice) {
-            return doFinalStep(() -> {
-              PsiDocumentManager.getInstance(project).commitAllDocuments();
-              if (selectedValue.isValid()) {
-                doImport(selectedValue);
-              }
-            });
-          }
-
-          return AddImportAction.getExcludesStep(project, PsiUtil.getMemberQualifiedName(selectedValue));
-        }
-
-        @Override
-        public boolean hasSubstep(T selectedValue) {
-          return true;
-        }
-
-        @Override
-        public @NotNull String getTextFor(T value) {
-          return getElementPresentableName(value);
-        }
-
-        @Override
-        public Icon getIconFor(T aValue) {
-          return ReadAction.compute(() -> aValue.getIcon(0));
-        }
-      };
-
-    JBPopup popup = JBPopupFactory.getInstance().createListPopup(project, step, superRenderer -> {
-      GroupedItemsListRenderer<T> rightArrow = (GroupedItemsListRenderer<T>)superRenderer;
-      StaticMemberRenderer psiRenderer = new StaticMemberRenderer();
-      return (ListCellRenderer<T>)(list, value, index, isSelected, cellHasFocus) -> {
-        JPanel panel = new JPanel(new BorderLayout());
-        Component psiRendererComponent = psiRenderer.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-        rightArrow.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-        JLabel arrowLabel = rightArrow.getNextStepLabel();
-        arrowLabel.setBackground(psiRendererComponent.getBackground());
-        panel.setBackground(psiRendererComponent.getBackground());
-        panel.add(psiRendererComponent, BorderLayout.CENTER);
-        panel.add(arrowLabel, BorderLayout.EAST);
-        return panel;
-      };
-    });
-    popup.showInBestPositionFor(editor);
+    ReadAction.nonBlocking(() -> ContainerUtil.map(myCandidates, member -> Candidate.create(member)))
+      .expireWhen(editor::isDisposed)
+      .finishOnUiThread(ModalityState.defaultModalityState(), candidates -> showPopup(editor, project, candidates))
+      .submit(AppExecutorUtil.getAppExecutorService());
   }
 
-  private static final class StaticMemberRenderer extends PsiElementListCellRenderer<PsiMember> {
-    @Override
-    public @NotNull String getElementText(PsiMember element) {
-      return getElementPresentableName(element);
-    }
-
-    @Override
-    public String getContainerText(PsiMember element, String name) {
-      return PsiClassRenderingInfo.getContainerTextStatic(element);
-    }
-
-    @Override
-    protected @Nullable TextAttributes getNavigationItemAttributes(Object value) {
-      TextAttributes attrs = super.getNavigationItemAttributes(value);
-      if (value instanceof PsiDocCommentOwner && !((PsiDocCommentOwner)value).isDeprecated()) {
-        PsiClass psiClass = ((PsiMember)value).getContainingClass();
-        if (psiClass != null && psiClass.isDeprecated()) {
-          return TextAttributes.merge(attrs, super.getNavigationItemAttributes(psiClass));
-        }
+  private void showPopup(@NotNull Editor editor, @NotNull Project project, @NotNull List<Candidate<T>> candidates) {
+    CandidateStep<T> step = new CandidateStep<>(getPopupTitle(), candidates, project, this::doImport);
+    new ListPopupImpl(project, step) {
+      @Override
+      protected ListCellRenderer<?> getListElementRenderer() {
+        return new CandidateRenderer(this);
       }
-      return attrs;
+    }.showInBestPositionFor(editor);
+  }
+
+  /**
+   * Shows a candidate as the class and member name, with the package as the secondary text.
+   * A candidate is final and has a substep, as in the intention popup.
+   * Enter imports the candidate, and the "more" button opens the step that excludes its name from the auto-import.
+   */
+  private static final class CandidateStep<T extends PsiMember> extends BaseListPopupStep<Candidate<T>>
+    implements ListPopupStepEx<Candidate<T>> {
+    private final @NotNull Project myProject;
+    private final @NotNull Consumer<? super T> myOnChosen;
+
+    CandidateStep(@NotNull @NlsContexts.PopupTitle String title,
+                  @NotNull List<Candidate<T>> candidates,
+                  @NotNull Project project,
+                  @NotNull Consumer<? super T> onChosen) {
+      super(title, candidates);
+      myProject = project;
+      myOnChosen = onChosen;
+    }
+
+    @Override
+    public boolean isAutoSelectionEnabled() {
+      return false;
+    }
+
+    @Override
+    public boolean isSpeedSearchEnabled() {
+      return true;
+    }
+
+    @Override
+    public PopupStep<?> onChosen(Candidate<T> selectedValue, boolean finalChoice) {
+      if (finalChoice) {
+        return doFinalStep(() -> {
+          PsiDocumentManager.getInstance(myProject).commitAllDocuments();
+          if (selectedValue.member().isValid()) {
+            myOnChosen.accept(selectedValue.member());
+          }
+        });
+      }
+      return AddImportAction.getExcludesStep(myProject, selectedValue.qualifiedName());
+    }
+
+    @Override
+    public boolean hasSubstep(Candidate<T> selectedValue) {
+      return true;
+    }
+
+    @Override
+    public boolean isFinal(Candidate<T> value) {
+      return true;
+    }
+
+    @Override
+    public @NotNull String getTextFor(Candidate<T> value) {
+      return value.presentation().getPresentableText();
+    }
+
+    @Override
+    public Icon getIconFor(Candidate<T> value) {
+      return value.presentation().getIcon();
+    }
+
+    @Override
+    public @Nullable String getSecondaryTextFor(Candidate<T> value) {
+      return value.presentation().getContainerText();
+    }
+
+    @Override
+    public @Nullable String getTooltipTextFor(Candidate<T> value) {
+      return value.presentation().getLocationText();
+    }
+
+    @Override
+    public void setEmptyText(@NotNull StatusText emptyText) {
     }
   }
 
-  private static @NlsSafe @NotNull String getElementPresentableName(@NotNull PsiMember element) {
-    return ReadAction.compute(() -> {
-      PsiClass aClass = element.getContainingClass();
-      LOG.assertTrue(aClass != null);
-      return ClassPresentationUtil.getNameForClass(aClass, false) + "." + element.getName();
-    });
+  /**
+   * Strikes out the text of a deprecated candidate. The renderer reuses one label for all rows, so it sets the font for each row.
+   */
+  private static final class CandidateRenderer extends PopupListElementRenderer<Object> {
+    CandidateRenderer(@NotNull ListPopupImpl popup) {
+      super(popup);
+    }
+
+    @Override
+    protected void customizeComponent(JList<?> list, Object value, boolean isSelected) {
+      super.customizeComponent(list, value, isSelected);
+      boolean deprecated = value instanceof Candidate<?> candidate && candidate.deprecated();
+      myTextLabel.setFont(myTextLabel.getFont().deriveFont(Map.of(TextAttribute.STRIKETHROUGH, deprecated)));
+    }
+  }
+
+  /**
+   * Holds the data of a popup row, which the popup computes in the background.
+   *
+   * @param qualifiedName the name that the excludes step of the row suggests to exclude from the auto-import
+   */
+  private record Candidate<T extends PsiMember>(@NotNull T member,
+                                                @Nullable String qualifiedName,
+                                                @NotNull TargetPresentation presentation,
+                                                boolean deprecated) {
+    private static final PsiElementRenderingInfo<PsiMember> RENDERING_INFO = new PsiElementRenderingInfo<>() {
+      @Override
+      public @NotNull String getPresentableText(@NotNull PsiMember element) {
+        PsiClass aClass = element.getContainingClass();
+        LOG.assertTrue(aClass != null);
+        return ClassPresentationUtil.getNameForClass(aClass, false) + "." + element.getName();
+      }
+
+      @Override
+      public @Nullable String getContainerText(@NotNull PsiMember element) {
+        return element.getContainingFile() instanceof PsiClassOwner owner && !owner.getPackageName().isEmpty()
+               ? owner.getPackageName()
+               : null;
+      }
+    };
+
+    /**
+     * A member of a deprecated class is deprecated too, also when the member has no deprecation of its own.
+     */
+    @RequiresReadLock
+    @RequiresBackgroundThread
+    static <T extends PsiMember> @NotNull Candidate<T> create(@NotNull T member) {
+      PsiClass containingClass = member.getContainingClass();
+      boolean deprecated = member instanceof PsiDocCommentOwner owner && owner.isDeprecated() ||
+                           containingClass != null && containingClass.isDeprecated();
+      return new Candidate<>(member, PsiUtil.getMemberQualifiedName(member),
+                             PsiElementRenderingInfo.targetPresentation(member, RENDERING_INFO), deprecated);
+    }
   }
 }
