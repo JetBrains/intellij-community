@@ -8,7 +8,6 @@ import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isDependencyRes
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isGroovy5Supported
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isIsolatedProjectsSupported
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isJavaConventionsBlockSupported
-import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isKotlinSupported
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isTopLevelJavaConventionsSupported
 import org.jetbrains.plugins.gradle.frameworkSupport.buildscript.isVersionCatalogsSupported
 import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix.Companion.OLDEST_NON_DEPRECATED_GRADLE_VERSION_STRING
@@ -27,7 +26,6 @@ const val TYPESAFE_PROJECT_ACCESSORS_SUPPORTED_VERSIONS = "7.0+"
 const val BUILD_SRC_AS_INCLUDED_BUILD_SUPPORTED_VERSIONS = "8.0+"
 const val GRADLE_CLASSPATH_ENHANCEMENT_POSSIBLE = "<9.7"
 
-const val KOTLIN_SUPPORTED_VERSIONS = "5.6.2+"
 const val KOTLIN_DSL_DELEGATING_PROPERTY_SUPPORTED_VERSIONS = "<9.6.0"
 const val KOTLIN_DSL_BASE_SCRIPTS_MODEL_IMPORT_SUPPORTED_VERSIONS = "9.2+"
 const val KOTLIN_DSL_BASE_SCRIPTS_MODEL_IMPORT_UNSUPPORTED_VERSIONS = "<9.2"
@@ -66,15 +64,6 @@ fun assertThatGroovy5IsSupported(gradleVersion: GradleVersion) {
     """
       Gradle ${gradleVersion.version} doesn't support Groovy 5.
       Please, use @TargetVersions(GROOVY_5_SUPPORTED_VERSIONS) annotation to ignore this version.
-    """.trimIndent()
-  }
-}
-
-fun assertThatKotlinIsSupported(gradleVersion: GradleVersion) {
-  Assertions.assertTrue(isKotlinSupported(gradleVersion)) {
-    """
-      Gradle ${gradleVersion.version} doesn't support Kotlin.
-      Please, use @TargetVersions(KOTLIN_SUPPORTED_VERSIONS) annotation to ignore this version.
     """.trimIndent()
   }
 }

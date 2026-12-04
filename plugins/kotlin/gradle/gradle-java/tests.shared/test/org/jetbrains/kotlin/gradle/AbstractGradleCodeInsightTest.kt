@@ -2,7 +2,6 @@
 package org.jetbrains.kotlin.gradle
 
 import com.intellij.gradle.testFramework.GradleTestFixtureBuilder
-import com.intellij.gradle.testFramework.util.assertThatKotlinIsSupported
 import com.intellij.gradle.testFramework.util.withBuildFile
 import com.intellij.gradle.testFramework.util.withSettingsFile
 import com.intellij.openapi.Disposable
@@ -57,8 +56,6 @@ abstract class AbstractGradleCodeInsightTest : AbstractKotlinGradleCodeInsightBa
         get() = runReadAction { getFile(mainTestDataFile.path).getPsiFile(project) }
 
     override fun setUp() {
-        assertThatKotlinIsSupported(gradleVersion)
-
         super.setUp()
 
         loadTestDataFiles()

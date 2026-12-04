@@ -3,7 +3,6 @@ package org.jetbrains.kotlin.gradle
 
 import com.intellij.gradle.testFramework.GradleCodeInsightBaseTestCase
 import com.intellij.gradle.testFramework.GradleTestFixtureBuilder
-import com.intellij.gradle.testFramework.util.assertThatKotlinIsSupported
 import com.intellij.gradle.testFramework.util.withBuildFile
 import com.intellij.gradle.testFramework.util.withSettingsFile
 import com.intellij.testFramework.common.runAll
@@ -14,7 +13,6 @@ import org.jetbrains.plugins.gradle.frameworkSupport.GradleDsl
 abstract class AbstractKotlinGradleCodeInsightBaseTest: GradleCodeInsightBaseTestCase() {
 
     override fun setUp() {
-        assertThatKotlinIsSupported(gradleVersion)
         super.setUp()
     }
 

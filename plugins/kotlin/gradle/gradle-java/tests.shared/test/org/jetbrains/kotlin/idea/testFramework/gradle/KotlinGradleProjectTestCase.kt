@@ -3,7 +3,6 @@ package org.jetbrains.kotlin.idea.testFramework.gradle
 
 import com.intellij.gradle.testFramework.GradleProjectTestCase
 import com.intellij.gradle.testFramework.GradleTestFixtureBuilder
-import com.intellij.gradle.testFramework.util.assertThatKotlinIsSupported
 import com.intellij.gradle.testFramework.util.withBuildFile
 import com.intellij.gradle.testFramework.util.withSettingsFile
 import com.intellij.testFramework.RunAll
@@ -21,7 +20,6 @@ abstract class KotlinGradleProjectTestCase : GradleProjectTestCase() {
     }
 
     fun testKotlinProject(gradleVersion: GradleVersion, test: () -> Unit) {
-        assertThatKotlinIsSupported(gradleVersion)
         test(gradleVersion, KOTLIN_PROJECT, test)
     }
 

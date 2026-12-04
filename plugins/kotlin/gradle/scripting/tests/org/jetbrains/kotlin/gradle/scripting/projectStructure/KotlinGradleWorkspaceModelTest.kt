@@ -4,7 +4,6 @@ package org.jetbrains.kotlin.gradle.scripting.projectStructure
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
 import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.fixtures.application.GradleProjectTestApplication
-import com.intellij.gradle.testFramework.util.KOTLIN_SUPPORTED_VERSIONS
 import com.intellij.gradle.toolingExtension.util.GradleVersionUtil
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.testFramework.assertion.collectionAssertion.CollectionAssertions.assertEqualsUnordered
@@ -20,7 +19,6 @@ import org.junit.jupiter.params.ParameterizedClass
 @GradleProjectTestApplication
 @ParameterizedClass
 @AllGradleVersionsSource
-@TargetVersions(KOTLIN_SUPPORTED_VERSIONS)
 class KotlinGradleWorkspaceModelTest(private val _gradleVersion: GradleVersion) : KotlinGradleProjectTestCase() {
 
     @Test

@@ -2,7 +2,6 @@
 package org.jetbrains.kotlin.idea.testFramework.gradle
 
 import com.intellij.gradle.testFramework.GradleCodeInsightTestCase
-import com.intellij.gradle.testFramework.util.assertThatKotlinIsSupported
 import com.intellij.testFramework.RunAll
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.idea.framework.KotlinSdkType
@@ -18,7 +17,6 @@ abstract class KotlinGradleCodeInsightTestCase : GradleCodeInsightTestCase() {
     }
 
     fun testKotlinProject(gradleVersion: GradleVersion, test: () -> Unit) {
-        assertThatKotlinIsSupported(gradleVersion)
         test(gradleVersion, KOTLIN_PROJECT, test)
     }
 }
