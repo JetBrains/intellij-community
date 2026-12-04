@@ -314,7 +314,7 @@ fn launch_boot_class_path_follows_the_production_order() {
             build_date: "202601010000",
             core_class_path: core,
             git_revision: None,
-            built_in_plugin_repository_url: None,
+            plugin_repository_artifacts_url: None,
         }
     }
     let mut model = test_model(IDEA.model);

@@ -112,6 +112,11 @@ data class ProductLaunchModel(
    * names the plugin repository of the build, see `customPluginRepositoryOptions` of `VmOptionsGenerator.kt`.
    */
   @JvmField val customPluginRepository: Boolean = true,
+  /**
+   * The product code of the embedded frontend when its layout prepares the custom plugin repository, or `null`. In an
+   * installer build the vmoptions file of the frontend names the repository of this code, as the frontend context does.
+   */
+  @JvmField val frontendPluginRepositoryProductCode: String? = null,
 )
 
 /**
@@ -470,6 +475,9 @@ fun computeProductLaunchModel(
     windowsBatchLaunchers = windowsBatchLaunchers,
     templateFiles = templateFiles,
     customPluginRepository = properties.productLayout.prepareCustomPluginRepositoryForPublishedPlugins,
+    frontendPluginRepositoryProductCode = embeddedFrontend
+      ?.takeIf { it.properties.productLayout.prepareCustomPluginRepositoryForPublishedPlugins }
+      ?.applicationInfo?.productCode,
   )
 }
 

@@ -57,6 +57,9 @@ pub(crate) struct LaunchModel {
     /// repository of the build in the vmoptions file.
     #[serde(default = "default_true")]
     pub custom_plugin_repository: bool,
+    /// The product code of the embedded frontend when it prepares the custom plugin repository, see
+    /// `custom_plugin_repository`. The vmoptions file of the frontend names the repository of this code.
+    pub frontend_plugin_repository_product_code: Option<String>,
 }
 
 fn default_inspect_command_name() -> String {

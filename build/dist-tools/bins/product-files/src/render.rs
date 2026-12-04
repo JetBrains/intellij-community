@@ -62,8 +62,8 @@ pub(crate) struct Product<'a> {
     pub core_class_path: Option<&'a [String]>,
     /// The short hash of the source commit. `generateGitRevisionProperty` writes it as the first custom property.
     pub git_revision: Option<&'a str>,
-    /// The URLs of the plugin repository of the build, as the value of [`BUILT_IN_PLUGIN_REPOSITORY_PROPERTY`].
-    pub built_in_plugin_repository_url: Option<&'a str>,
+    /// The artifacts URL of the build, without a final `/`. The plugin repository of a product is below it.
+    pub plugin_repository_artifacts_url: Option<&'a str>,
 }
 
 /// `CustomPropertyNames.GIT_REVISION`.
@@ -88,16 +88,12 @@ pub(crate) fn render_launch_files(
 ) -> anyhow::Result<LaunchFiles> {
     let model = product.model;
     let is_eap = product.application_info.is_eap;
-    // `customPluginRepositoryOptions` of the product context. The frontend context has its own repository, which the
-    // distribution does not state, so the frontend vmoptions file gets no line.
-    let plugin_repository_vm_options: Vec<String> = product
-        .built_in_plugin_repository_url
-        .map(|url| format!("-D{BUILT_IN_PLUGIN_REPOSITORY_PROPERTY}={url}"))
-        .into_iter()
-        .collect();
+    // `customPluginRepositoryOptions` of the product context.
+    let product_code = model.custom_plugin_repository.then_some(model.product_code.as_str());
+    let product_repository_lines = plugin_repository_vm_options(product.plugin_repository_artifacts_url, product_code);
     let vm_options = render_vm_options(
         &model.vm_options,
-        &plugin_repository_vm_options,
+        &product_repository_lines,
         target,
         common_vm_options_file,
         is_eap,
@@ -106,7 +102,18 @@ pub(crate) fn render_launch_files(
     // The production writer reads the EAP flag of the frontend context. The plan generator checks that it is the flag
     // of the product. The generator also refuses a frontend that is a language server, so the headless rule is off.
     let frontend_vm_options = match &model.frontend_vm_options {
-        Some(parts) => Some(render_vm_options(parts, &[], target, common_vm_options_file, is_eap, false)?),
+        // `customPluginRepositoryOptions` of the frontend context, whose product code names its own repository.
+        Some(parts) => Some(render_vm_options(
+            parts,
+            &plugin_repository_vm_options(
+                product.plugin_repository_artifacts_url,
+                model.frontend_plugin_repository_product_code.as_deref(),
+            ),
+            target,
+            common_vm_options_file,
+            is_eap,
+            false,
+        )?),
         None => None,
     };
     let product_info = render_product_info(product, target, &opened_packages(opened_packages_file, target.os)?)?;
@@ -127,6 +134,21 @@ pub(crate) fn render_launch_files(
         frontend_vm_options,
         product_info,
     })
+}
+
+/// The line of `customPluginRepositoryOptions` of `VmOptionsGenerator.kt`: the `plugins.xml` of `<productCode>-plugins`
+/// (`BuildContext.nonBundledPlugins`) and of its `auto-uploading` directory (`nonBundledPluginsToBePublished`), below the
+/// artifacts URL of the build. A build without the URL and a product without a repository get no line.
+fn plugin_repository_vm_options(artifacts_url: Option<&str>, product_code: Option<&str>) -> Vec<String> {
+    match (artifacts_url, product_code) {
+        (Some(url), Some(code)) => {
+            let directory = format!("{url}/{code}-plugins");
+            vec![format!(
+                "-D{BUILT_IN_PLUGIN_REPOSITORY_PROPERTY}={directory}/plugins.xml,{directory}/auto-uploading/plugins.xml"
+            )]
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// `generateVmOptions` of `VmOptionsGenerator.kt` for one OS: the memory lines, the common lines, the product lines of

@@ -361,16 +361,6 @@ fn short_git_revision(value: &str) -> anyhow::Result<String> {
     Ok(value[..13].to_owned())
 }
 
-/// The value of `-Dintellij.plugins.custom.built.in.repository.url`, as `customPluginRepositoryOptions` of
-/// `VmOptionsGenerator.kt` gives it: the `plugins.xml` of `<productCode>-plugins` (`BuildContext.nonBundledPlugins`) and
-/// of its `auto-uploading` directory (`nonBundledPluginsToBePublished`). A product without
-/// `prepareCustomPluginRepositoryForPublishedPlugins` gets none.
-fn built_in_plugin_repository_url(model: &model::LaunchModel, artifacts_url: Option<&str>) -> Option<String> {
-    let artifacts_url = artifacts_url.filter(|_| model.custom_plugin_repository)?;
-    let directory = format!("{artifacts_url}/{}-plugins", model.product_code);
-    Some(format!("{directory}/plugins.xml,{directory}/auto-uploading/plugins.xml"))
-}
-
 fn render_to_files(options: &Options) -> anyhow::Result<()> {
     let model_text = std::fs::read(&options.model).with_context(|| format!("cannot read {}", options.model.display()))?;
     let mut model = model::parse_launch_model(&model_text).with_context(|| options.model.display().to_string())?;
@@ -379,7 +369,6 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         // without the repository.
         model.launch.jvm_arguments.runtime_module_repository = true;
     }
-    let built_in_plugin_repository_url = built_in_plugin_repository_url(&model, options.plugin_repository_artifacts_url.as_deref());
     let target = render::parse_platform(&options.platform)?;
     let application_info = ApplicationInfo::load(
         &options.application_info,
@@ -413,7 +402,7 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         build_date: &build_date,
         core_class_path: core_class_path.as_deref(),
         git_revision: options.git_revision.as_deref(),
-        built_in_plugin_repository_url: built_in_plugin_repository_url.as_deref(),
+        plugin_repository_artifacts_url: options.plugin_repository_artifacts_url.as_deref(),
     };
     let files = render::render_launch_files(&product, target, &opened_packages, &idea_properties, &common_vm_options)
         .with_context(|| options.model.display().to_string())?;
@@ -469,7 +458,9 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
     // `createBuildThirdPartyLibraryListJob`: the table is the JSON of the installer, and the HTML renders its entries.
     let licenses = match &options.third_party_libraries {
         Some(libraries) => {
-            let json = read_text(&libraries.table)?;
+            // `generateJson` ends the table with `]` and no line end. An editor or a patch of a personal build can add a final
+            // line feed to the checked-in table, and the installer must not get it.
+            let json = read_text(&libraries.table)?.trim_end().to_owned();
             let html = licenses::render_html(&json).with_context(|| libraries.table.display().to_string())?;
             Some((libraries, json, html))
         }

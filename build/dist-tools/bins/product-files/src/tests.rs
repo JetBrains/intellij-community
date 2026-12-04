@@ -119,7 +119,7 @@ impl Fixture {
                 .is_none()
                 .then_some(core_class_path.as_slice()),
             git_revision: None,
-            built_in_plugin_repository_url: None,
+            plugin_repository_artifacts_url: None,
         };
         render_launch_files(&product, parse_platform(platform)?, opened, idea_properties, common)
     }
@@ -247,6 +247,22 @@ fn the_tool_writes_the_values_of_an_installer_build() {
         std::fs::read_to_string(out("third-party-libraries.json")).unwrap(),
         read_text(testdata("third-party-libraries/table.json"))
     );
+    // A final line feed of the checked-in table does not reach the installer, which has none.
+    let table = write(
+        "table.json",
+        &format!("{}\n", read_text(testdata("third-party-libraries/table.json"))),
+    );
+    let mut with_line_feed = args.clone();
+    let index = with_line_feed
+        .iter()
+        .position(|arg| arg.starts_with("--third-party-libraries="))
+        .unwrap();
+    with_line_feed[index] = format!("--third-party-libraries={table}");
+    assert_eq!(run_tool(&with_line_feed).code, 0);
+    assert_eq!(
+        std::fs::read_to_string(out("third-party-libraries.json")).unwrap(),
+        read_text(testdata("third-party-libraries/table.json"))
+    );
     assert_eq!(
         std::fs::read_to_string(out("third-party-libraries.html")).unwrap(),
         read_text(testdata("third-party-libraries/table.html"))
@@ -326,6 +342,24 @@ fn the_tool_writes_the_frontend_vmoptions_file_when_the_model_states_it() {
         std::fs::read_to_string(tool.out("frontend.vmoptions")).unwrap(),
         format!("-Xmx1024m\n{EAP_LINE}\n-Dx=frontend\n")
     );
+
+    // An installer build names the repository of the frontend product code in the frontend file, as the frontend
+    // context does, and the repository of the product in the product file.
+    model["frontendPluginRepositoryProductCode"] = Value::from("JBC");
+    let repository_model = tool.write("repository-model.json", &model.to_string());
+    let artifacts = "--plugin-repository-artifacts-url=https://example.com/1:id".to_owned();
+    let result = run_tool(&args_of(&repository_model, &[frontend_out.clone(), artifacts]));
+    assert_eq!(result.code, 0, "{}", result.errors);
+    let line = |code: &str| {
+        format!(
+            "-Dintellij.plugins.custom.built.in.repository.url=https://example.com/1:id/{code}-plugins/plugins.xml,https://example.com/1:id/{code}-plugins/auto-uploading/plugins.xml"
+        )
+    };
+    assert_eq!(
+        std::fs::read_to_string(tool.out("frontend.vmoptions")).unwrap(),
+        format!("-Xmx1024m\n{EAP_LINE}\n{}\n-Dx=frontend\n", line("JBC"))
+    );
+    assert!(std::fs::read_to_string(tool.out("out.vmoptions")).unwrap().contains(&line("IU")));
 
     for (model, extra, want) in [
         (
@@ -908,7 +942,7 @@ fn render_home(model: &LaunchModel, platform: &str, templates: &HashMap<String, 
         build_date: &build_date,
         core_class_path: Some(core_class_path.as_slice()),
         git_revision: None,
-        built_in_plugin_repository_url: None,
+        plugin_repository_artifacts_url: None,
     };
     let target = parse_platform(platform)?;
     let opened = opened_packages("--add-opens=java.base/java.lang=ALL-UNNAMED\n", target.os)?;
