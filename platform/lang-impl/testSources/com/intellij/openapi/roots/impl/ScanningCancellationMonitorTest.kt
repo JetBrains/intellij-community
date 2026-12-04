@@ -73,9 +73,20 @@ class ScanningCancellationMonitorTest {
 
     val stalled = report.entries.single()
     assertEquals(ScanningStallKind.NOT_CANCELED, stalled.kind)
-    assertTrue(wrapper.isCanceled, "the monitor must cancel the indicator it reported")
+    assertCanceledByMonitor(wrapper)
     // exercises the formatting, including dumping the stack of a thread that was never started
     assertTrue(report.details().contains("NOT_CANCELED"), report.details())
+  }
+
+  @Test
+  fun `a cancel that follows a slow report is still awaited`() {
+    val wrapper = sensitiveWrapper()
+    registerStuckReadAction(wrapper)
+
+    val report = awaitReport(afterReport = { Thread.sleep(SLOW_REPORT_MS) })
+
+    assertEquals(ScanningStallKind.NOT_CANCELED, report.entries.single().kind)
+    assertCanceledByMonitor(wrapper)
   }
 
   @Test
@@ -248,7 +259,18 @@ class ScanningCancellationMonitorTest {
   }
 
   private fun monitor(reports: CompletableFuture<ScanningStallReport>, graceMs: () -> Long): ScanningCancellationMonitor =
-    ScanningCancellationMonitor(monitorScope, tracker, { reports.complete(it) }, graceMs)
+    monitor(reports, afterReport = {}, graceMs)
+
+  private fun monitor(
+    reports: CompletableFuture<ScanningStallReport>,
+    afterReport: () -> Unit,
+    graceMs: () -> Long,
+  ): ScanningCancellationMonitor =
+    ScanningCancellationMonitor(monitorScope, tracker, { reports.complete(it); afterReport() }, graceMs)
+
+  private fun assertCanceledByMonitor(indicator: SensitiveProgressWrapper) {
+    assertTrue(indicator.isCanceled, "the monitor must cancel the indicator it reported")
+  }
 
   private fun gatedGrace(): GatedGrace = GatedGrace().also { gates.add(it) }
 
@@ -267,9 +289,9 @@ class ScanningCancellationMonitorTest {
   }
 
   /** Checks immediately, since every negative case here is arranged so that the grace period cannot mask it. */
-  private fun awaitReport(): ScanningStallReport {
+  private fun awaitReport(afterReport: () -> Unit = {}): ScanningStallReport {
     val reports = CompletableFuture<ScanningStallReport>()
-    monitor(reports) { 0 }.beforeWriteActionStart(javaClass)
+    monitor(reports, afterReport) { 0 }.beforeWriteActionStart(javaClass)
     return reports.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
   }
 
@@ -287,6 +309,9 @@ class ScanningCancellationMonitorTest {
      */
     private const val QUIET_MS = 500L
     private const val LONG_GRACE_MS = 60_000L
+
+    /** How long a reporter that is slow, like one taking a thread dump, keeps the monitor from repairing what it reported. */
+    private const val SLOW_REPORT_MS = 200L
   }
 
   /**
