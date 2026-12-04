@@ -330,8 +330,7 @@ public final class ExternalSystemJdkUtil {
       return effectiveJdk;
     }
 
-    var jdkType = ExternalSystemJdkProvider.getInstance().getJavaSdkType();
-    var uniqueJdkName = SdkConfigurationUtil.createUniqueSdkName(jdk.getName(), sdkTable.getSdksOfType(jdkType));
+    var uniqueJdkName = SdkConfigurationUtil.createUniqueSdkName(jdk.getName(), sdkTable.getSdksOfType(jdk.getSdkType()));
     if (!uniqueJdkName.equals(jdk.getName())) {
       var modificator = jdk.getSdkModificator();
       modificator.setName(uniqueJdkName);
