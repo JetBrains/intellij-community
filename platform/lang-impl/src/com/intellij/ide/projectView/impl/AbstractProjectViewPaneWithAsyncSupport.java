@@ -39,6 +39,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -175,7 +176,16 @@ public abstract class AbstractProjectViewPaneWithAsyncSupport extends AbstractPr
     TreeUIHelper.getInstance().installTreeSpeedSearch(myTree);
 
     myTree.addKeyListener(new PsiCopyPasteManager.EscapeHandler());
-    CustomizationUtil.installPopupHandler(myTree, IdeActions.GROUP_PROJECT_VIEW_POPUP, ActionPlaces.PROJECT_VIEW_POPUP);
+    installPopupHandler(myTree);
+  }
+
+  /**
+   * Installs the handler that shows the context menu of {@code tree}. A pane overrides it to show another menu for a
+   * part of its tree.
+   */
+  @ApiStatus.Internal
+  protected void installPopupHandler(@NotNull JTree tree) {
+    CustomizationUtil.installPopupHandler(tree, IdeActions.GROUP_PROJECT_VIEW_POPUP, ActionPlaces.PROJECT_VIEW_POPUP);
   }
 
   protected void onSelectionChanged() {
