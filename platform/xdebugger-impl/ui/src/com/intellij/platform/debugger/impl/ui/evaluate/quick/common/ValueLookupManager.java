@@ -31,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.lang.ref.WeakReference;
 
 import static com.intellij.platform.debugger.impl.ui.actions.CustomQuickEvaluateActionProviderKt.getEnabledCustomQuickEvaluateActionHandler;
 
@@ -38,6 +39,7 @@ import static com.intellij.platform.debugger.impl.ui.actions.CustomQuickEvaluate
 public class ValueLookupManager implements EditorMouseMotionListener, EditorMouseListener {
   private final Project myProject;
   private final Alarm myAlarm;
+  private WeakReference<Editor> myLastRequestEditor = new WeakReference<>(null);
   private HintRequest myHintRequest = null;
   private AbstractValueHint myCurrentHint = null;
   private QuickEvaluateHandler myXQuickEvaluateHandler;
@@ -59,7 +61,15 @@ public class ValueLookupManager implements EditorMouseMotionListener, EditorMous
 
   @Override
   public void mouseExited(@NotNull EditorMouseEvent e) {
-    cancelAll();
+    if (myLastRequestEditor.refersTo(e.getEditor())) {
+      cancelAll();
+    }
+  }
+
+  private void rememberRequestEditor(@NotNull Editor editor) {
+    if (!myLastRequestEditor.refersTo(editor)) {
+      myLastRequestEditor = new WeakReference<>(editor);
+    }
   }
 
   private void cancelAll() {
@@ -128,6 +138,7 @@ public class ValueLookupManager implements EditorMouseMotionListener, EditorMous
     cancelAll();
     if (type == ValueHintType.MOUSE_OVER_HINT) {
       if (Registry.is(DataViewsConfigurableUi.DEBUGGER_VALUE_TOOLTIP_AUTO_SHOW_KEY)) {
+        rememberRequestEditor(editor);
         myAlarm.addRequest(() -> {
           if (area.equals(editor.getScrollingModel().getVisibleArea())) {
             showHint(handler, editor, point, e, type);
@@ -182,17 +193,20 @@ public class ValueLookupManager implements EditorMouseMotionListener, EditorMous
     try {
       QuickEvaluateHandler.CancellableHint cancellableHint = handler.createValueHintAsync(myProject, editor, point, type);
       HintRequest hintRequest = new HintRequest(cancellableHint, type);
+      rememberRequestEditor(editor);
       myHintRequest = hintRequest;
-      cancellableHint.hintPromise().onSuccess(hint -> {
-        if (myHintRequest == hintRequest) { // clear request if it has not changed
-          myHintRequest = null;
+      cancellableHint.hintPromise().onSuccess(hint -> UIUtil.invokeLaterIfNeeded(() -> {
+        if (myHintRequest != hintRequest) {
+          return;
+        }
+        myHintRequest = null;
+        if (myProject.isDisposed() || editor.isDisposed()) {
+          return;
         }
         if (hint == null) {
           if (event != null) {
-            UIUtil.invokeLaterIfNeeded(() -> {
-              hideHint();
-              EditorMouseHoverPopupManager.getInstance().showInfoTooltip(event);
-            });
+            hideHint();
+            EditorMouseHoverPopupManager.getInstance().showInfoTooltip(event);
           }
           return;
         }
@@ -202,17 +216,15 @@ public class ValueLookupManager implements EditorMouseMotionListener, EditorMous
         if (event != null) {
           hint.setEditorMouseEvent(event);
         }
-        UIUtil.invokeLaterIfNeeded(() -> {
-          hideHint();
+        hideHint();
 
-          myCurrentHint = hint;
-          myCurrentHint.invokeHint(() -> {
-            if (myCurrentHint == hint) {
-              myCurrentHint = null;
-            }
-          });
+        myCurrentHint = hint;
+        hint.invokeHint(() -> {
+          if (myCurrentHint == hint) {
+            myCurrentHint = null;
+          }
         });
-      });
+      }));
     }
     catch (IndexNotReadyException ignored) {
     }
