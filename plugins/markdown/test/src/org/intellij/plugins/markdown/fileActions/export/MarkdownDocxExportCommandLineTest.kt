@@ -12,6 +12,9 @@ import com.intellij.testFramework.junit5.fixture.psiFileFixture
 import com.intellij.testFramework.junit5.fixture.sourceRootFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import kotlin.io.path.createFile
 
 @TestApplication
 internal class MarkdownDocxExportCommandLineTest {
@@ -34,11 +37,11 @@ internal class MarkdownDocxExportCommandLineTest {
   }
 
   @Test
-  fun `an existing reference document is passed to pandoc`() {
-    val refFile = mdFile.parent.toNioPath().resolve("README.docx").toFile().apply { writeText("") }
+  fun `an existing reference document is passed to pandoc`(@TempDir tempDir: Path) {
+    val refFile = tempDir.resolve("README.docx").createFile()
 
-    val commandLine = createMdToDocxCommandLine("pandoc", mdFile, "/out/README.docx", refFile.path)
+    val commandLine = createMdToDocxCommandLine("pandoc", mdFile, "/out/README.docx", refFile.toString())
 
-    assertThat(commandLine.parametersList.list).endsWith("--reference-doc=${refFile.path}")
+    assertThat(commandLine.parametersList.list).endsWith("--reference-doc=$refFile")
   }
 }
