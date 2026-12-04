@@ -5,6 +5,7 @@ import com.intellij.groovy.testFramework.GroovyAssertions.assertType
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import com.intellij.testFramework.junit5.TestApplication
+import org.intellij.lang.annotations.Language
 import org.jetbrains.plugins.groovy.GroovyProjectDescriptors
 import org.jetbrains.plugins.groovy.lang.psi.api.statements.expressions.GrExpression
 import org.jetbrains.plugins.groovy.lightGroovyFixture
@@ -28,15 +29,17 @@ class GroovyTypeInferenceTest {
 
   @Test
   fun testAsyncGenerator() {
-    testType("""async {
-        for(int i = 0; i < 10; i++) {
-           yield return i
-        }
-      }""",
-      "java.lang.Iterable<java.lang.Integer>")
+    testType("async { for(int i = 0; i < 10; i++) { yield return i } }",
+             "java.lang.Iterable<java.lang.Integer>")
   }
 
-  private fun testType(code: String, type: String) {
+  @Test
+  fun testNotAsyncGenerator() {
+    testType("def outer = <caret>async { for (i in 0..<2) { def g = async { yield return i } } }",
+             "groovy.concurrent.Awaitable<java.lang.Void>")
+  }
+
+  private fun testType(@Language("Groovy") code: String, @Language("Groovy") type: String) {
     myFixture.configureByText("A.groovy", code)
     runReadActionBlocking { assertType(type, (myFixture.file.findElementAt(myFixture.caretOffset)!!.parent as GrExpression).type) }
   }

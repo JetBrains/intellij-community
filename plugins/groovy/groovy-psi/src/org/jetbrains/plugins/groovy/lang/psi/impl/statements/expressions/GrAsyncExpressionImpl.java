@@ -52,6 +52,7 @@ public final class GrAsyncExpressionImpl extends GrExpressionImpl implements GrA
       PsiType returnType = body.getReturnType();
       if (PsiTypes.voidType().equals(returnType)) {
         for (GrYieldReturnStatement statement : PsiTreeUtil.findChildrenOfType(body, GrYieldReturnStatement.class)) {
+          if (this != PsiTreeUtil.getParentOfType(statement, GrAsyncExpression.class)) continue;
           GrExpression value = statement.getValue();
           if (value != null) {
             return TypesUtil.createGenericType("java.lang.Iterable", this, value.getType());
