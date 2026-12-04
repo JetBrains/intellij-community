@@ -621,7 +621,7 @@ class GradleOutputParsersMessagesImportingTest : GradleOutputParsersMessagesImpo
   }
 
   @Test
-  @TargetVersions("6.0+", "<9.0.0")
+  @TargetVersions("<9.0.0")
   @TargetJavaVersion(value = "<17", reason = "JUnit 6 requires Java 17 or newer")
   @TestFor(issues = ["IDEA-380461"])
   fun `test unresolved dependencies errors on Sync due to outdated Gradle JVM`() {

@@ -105,7 +105,6 @@ public class GradleCompositeImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("6.0+")
   public void testIncludedBuildWithBuildSrc() throws Exception {
     createSettingsFile("""
                          rootProject.name='adhoc'
@@ -434,8 +433,6 @@ public class GradleCompositeImportingTest extends GradleImportingTestCase {
 
 
   @Test
-  // todo should this be fixed for Gradle versions [3.1, 4.9)?
-  @TargetVersions("4.9+")
   public void testTransitiveSourceSetDependenciesAreImported() throws Exception {
     createSettingsFile("rootProject.name = \"project-b\"\n" +
                        "includeBuild 'project-a'");
@@ -714,7 +711,6 @@ public class GradleCompositeImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("4.10+") // https://docs.gradle.org/4.10/release-notes.html#nested-included-builds
   public void testNestedCompositeBuilds() throws Exception {
     createSettingsFile("rootProject.name = 'root'\n" +
                        "includeBuild('A')");

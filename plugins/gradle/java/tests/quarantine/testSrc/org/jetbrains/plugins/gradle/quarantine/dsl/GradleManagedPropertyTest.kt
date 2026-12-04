@@ -4,7 +4,6 @@ package org.jetbrains.plugins.gradle.quarantine.dsl
 import com.intellij.gradle.testFramework.GradleCodeInsightTestCase
 import com.intellij.gradle.testFramework.GradleTestFixtureBuilder
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
-import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.util.withBuildFile
 import com.intellij.gradle.testFramework.util.withSettingsFile
 import com.intellij.psi.CommonClassNames.JAVA_LANG_STRING
@@ -19,7 +18,6 @@ import org.junit.jupiter.params.ParameterizedTest
 class GradleManagedPropertyTest : GradleCodeInsightTestCase() {
 
   @ParameterizedTest
-  @TargetVersions("6.0+")
   @AllGradleVersionsSource("""
       "<caret>myExt"                                : pkg.MyExtension,
       "myExt.<caret>stringProperty"                 : $GRADLE_API_PROVIDER_PROPERTY<$JAVA_LANG_STRING>,
@@ -39,7 +37,6 @@ class GradleManagedPropertyTest : GradleCodeInsightTestCase() {
   }
 
   @ParameterizedTest
-  @TargetVersions("6.0+")
   @AllGradleVersionsSource
   fun highlighting(gradleVersion: GradleVersion) {
     test(gradleVersion, FIXTURE_BUILDER) {

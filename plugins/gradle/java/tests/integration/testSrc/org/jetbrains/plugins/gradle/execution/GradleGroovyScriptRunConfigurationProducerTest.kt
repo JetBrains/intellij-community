@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.execution
 
-import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.util.createBuildFile
 import org.junit.Test
 
@@ -50,7 +49,6 @@ class GradleGroovyScriptRunConfigurationProducerTest : GradleGroovyScriptRunConf
   }
 
   @Test
-  @TargetVersions("4.9+")
   fun `test tasks registering`() {
     val declaredWithMethods = listOf(
       DeclarationWithMethod(methodCall = "tasks.register", taskName = "nameTasksRegister"),
@@ -80,7 +78,6 @@ class GradleGroovyScriptRunConfigurationProducerTest : GradleGroovyScriptRunConf
   }
 
   @Test
-  @TargetVersions("5.0+")
   fun `test tasks named`() {
     val declaredWithMethods = listOf(
       DeclarationWithMethod(methodCall = "tasks.named", taskName = "taskForNamed"),

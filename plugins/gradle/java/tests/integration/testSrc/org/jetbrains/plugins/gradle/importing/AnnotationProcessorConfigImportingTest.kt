@@ -150,7 +150,6 @@ class AnnotationProcessorConfigImportingTest: GradleImportingTestCase() {
   }
 
   @Test
-  @TargetVersions("5.2+")
   fun `test annotation processor output folders imported properly`() {
 
     // default location for processor output when building by IDEA
@@ -355,7 +354,6 @@ class AnnotationProcessorConfigImportingTest: GradleImportingTestCase() {
   }
 
   @Test
-  @TargetVersions("5.2+")
   fun `test annotation processor profiles of non gradle projects are not removed`() {
     val nonGradleModule = runInEdtAndGet {
       ApplicationManager.getApplication().runWriteAction(Computable {
@@ -379,7 +377,6 @@ class AnnotationProcessorConfigImportingTest: GradleImportingTestCase() {
   }
 
   @Test
-  @TargetVersions("5.6+")
   fun `test annotation processor generated sources for java-test-fixtures`() {
     val annotationProcessor = "build/generated/sources/annotationProcessor"
 

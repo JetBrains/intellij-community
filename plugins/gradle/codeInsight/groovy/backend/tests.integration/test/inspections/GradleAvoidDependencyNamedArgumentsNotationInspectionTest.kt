@@ -5,7 +5,6 @@ import com.intellij.gradle.codeInsight.backend.inspections.declarations.GradleAv
 import com.intellij.gradle.testFramework.GradleCodeInsightTestCase
 import com.intellij.gradle.testFramework.GradleTestFixtureBuilder
 import com.intellij.gradle.testFramework.annotations.AllGradleVersionsSource
-import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.util.withBuildFile
 import com.intellij.testFramework.runInEdtAndWait
 import org.assertj.core.api.Assertions.assertThat
@@ -974,7 +973,6 @@ class GradleAvoidDependencyNamedArgumentsNotationInspectionTest : GradleCodeInsi
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions("5.0+", reason = "Platform scope is supported since Gradle 5.0")
   fun testPlatformCall(gradleVersion: GradleVersion) {
     runTest(gradleVersion) {
       testHighlighting(
@@ -1002,7 +1000,6 @@ class GradleAvoidDependencyNamedArgumentsNotationInspectionTest : GradleCodeInsi
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions("5.0+", reason = "EnforcedPlatform scope is supported since Gradle 5.0")
   fun testEnforcedPlatformCall(gradleVersion: GradleVersion) {
     runTest(gradleVersion) {
       testHighlighting(
@@ -1030,7 +1027,6 @@ class GradleAvoidDependencyNamedArgumentsNotationInspectionTest : GradleCodeInsi
 
   @ParameterizedTest
   @AllGradleVersionsSource
-  @TargetVersions("5.6+", reason = "TestFixtures scope is supported since Gradle 5.6")
   fun testTestFixturesCall(gradleVersion: GradleVersion) {
     runTest(gradleVersion) {
       testHighlighting(

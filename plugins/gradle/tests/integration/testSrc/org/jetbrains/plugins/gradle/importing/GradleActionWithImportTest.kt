@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.use
 import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertBuildViewTree
@@ -15,7 +14,6 @@ import kotlin.io.path.invariantSeparatorsPathString
 class GradleActionWithImportTest : GradleActionWithImportTestCase() {
 
   @Test
-  @TargetVersions("4.8+")
   fun `test start tasks can be set by model builder and run on import`() {
     Disposer.newDisposable().use { disposable ->
       addProjectResolverExtension(TestProjectResolverExtension::class.java, disposable) {

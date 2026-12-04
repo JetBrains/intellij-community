@@ -234,7 +234,6 @@ class GradleDebuggingIntegrationTest : GradleDebuggingIntegrationTestCase() {
   }
 
   @Test
-  @TargetVersions("4.9+")
   fun `test tasks configuration avoidance during debug`() {
     createPrintArgsClass()
     val projectArgsFile = createArgsFile()

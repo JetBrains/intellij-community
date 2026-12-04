@@ -198,7 +198,6 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("5.6+")
   public void testBaseJavaProjectHasNoWarnings() throws Exception {
     createDefaultDirs();
     createProjectSubFile("gradle.properties", "org.gradle.warning.mode=fail");
@@ -364,7 +363,6 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("4.7+")
   public void testResourceFoldersWithIdeaPluginInNonJavaProject() throws Exception {
     createProjectSubDirs("python/src", "python/test", "python/resources");
 
@@ -397,7 +395,6 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("4.7+")
   public void testResourceFoldersWithIdeaPlugin() throws Exception {
     createProjectSubDirs("src/main/java",
                          "src/main/src2",
@@ -468,7 +465,6 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("4.7+")
   public void testSourceFoldersTypeAfterReimport() throws Exception {
     createProjectSubDirs("src/main/java",
                          "src/main/resources",
@@ -1271,7 +1267,6 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("5.6+")
   public void testJvmTestFixturesImportedInDelegatedMode() throws Exception {
     getCurrentExternalProjectSettings().setDelegatedBuild(true);
 
@@ -1320,7 +1315,6 @@ public class GradleFoldersImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("5.6+")
   public void testJvmTestFixturesImportedInNonDelegatedMode() throws Exception {
     getCurrentExternalProjectSettings().setDelegatedBuild(false);
 

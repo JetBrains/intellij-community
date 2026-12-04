@@ -5,7 +5,6 @@ import com.intellij.compiler.CompilerConfiguration;
 import com.intellij.compiler.CompilerConfigurationImpl;
 import com.intellij.compiler.CompilerWorkspaceConfiguration;
 import com.intellij.compiler.impl.javaCompiler.javac.JavacConfiguration;
-import com.intellij.gradle.testFramework.annotations.TargetVersions;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.packaging.artifacts.Artifact;
 import com.intellij.packaging.artifacts.ArtifactManager;
@@ -23,7 +22,6 @@ import java.util.List;
  */
 public class GradleJavaSettingsImportingTest extends GradleSettingsImportingTestCase {
   @Test
-  @TargetVersions("4.7+") // The idea ext plugin is only compatible with Gradle 4.7+
   public void testCompilerConfigurationSettingsImport() throws Exception {
 
     importProject(
@@ -69,7 +67,6 @@ public class GradleJavaSettingsImportingTest extends GradleSettingsImportingTest
   }
 
   @Test
-  @TargetVersions("5.0+")
   public void testArtifactsSettingsImport() throws Exception {
     importProject(
       withGradleIdeaExtPlugin(
@@ -94,7 +91,6 @@ public class GradleJavaSettingsImportingTest extends GradleSettingsImportingTest
 
 
   @Test
-  @TargetVersions("4.7+") // The idea ext plugin is only compatible with Gradle 4.7+
   public void testArtifactsReferenceImport() throws Exception {
     importProject(
       createBuildScriptBuilder()
@@ -128,7 +124,6 @@ public class GradleJavaSettingsImportingTest extends GradleSettingsImportingTest
   }
 
   @Test
-  @TargetVersions("4.7+") // The idea ext plugin is only compatible with Gradle 4.7+
   public void testModuleReferenceImport() throws Exception {
     importProject(
       createBuildScriptBuilder()

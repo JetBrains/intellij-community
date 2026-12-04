@@ -69,7 +69,6 @@ public class GradleApplicationEnvironmentProviderTest extends GradleApplicationE
   }
 
   @Test
-  @TargetVersions("4.7+") // The idea ext plugin is only compatible with Gradle 4.7+
   public void testApplicationRunConfigurationSettingsImport() throws Exception {
     PlatformTestUtil.getOrCreateProjectBaseDir(getMyProject());
     @Language("Java")
@@ -299,7 +298,6 @@ public class GradleApplicationEnvironmentProviderTest extends GradleApplicationE
   }
 
   @Test
-  @TargetVersions("4.7+") // The idea ext plugin is only compatible with Gradle 4.7+
   public void testRunApplicationInnerStaticClass() throws Exception {
     PlatformTestUtil.getOrCreateProjectBaseDir(getMyProject());
     @Language("Java")

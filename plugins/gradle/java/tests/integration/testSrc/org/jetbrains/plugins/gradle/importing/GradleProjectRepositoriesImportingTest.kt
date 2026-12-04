@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
 import com.intellij.gradle.testFramework.util.createBuildFile
 import com.intellij.openapi.externalSystem.model.project.repository.FileRepositoryData
@@ -53,7 +52,6 @@ class GradleProjectRepositoriesImportingTest : GradleImportingTestCase() {
   }
 
   @Test
-  @TargetVersions("5.6+")
   fun testUrlProjectRepositoriesWithoutUrlAreRecognised() {
     createBuildFile {
       withJavaPlugin()

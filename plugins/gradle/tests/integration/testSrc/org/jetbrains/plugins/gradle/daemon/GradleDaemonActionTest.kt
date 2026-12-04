@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.daemon
 
-import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.importing.GradleImportingTestCase
 import com.intellij.gradle.testFramework.util.importProject
 import com.intellij.gradle.toolingExtension.util.GradleVersionUtil
@@ -28,13 +27,11 @@ class GradleDaemonActionTest : GradleImportingTestCase() {
   }
 
   @Test
-  @TargetVersions("6.0+") // The Gradle Daemon below version 6.0 is unstable and causes test fluctuations
   fun `test get daemon status`() {
     runDaemon()
   }
 
   @Test
-  @TargetVersions("6.0+") // The Gradle Daemon below version 6.0 is unstable and causes test fluctuations
   fun `test stop gradle daemon`() {
     runDaemon()
     stopDaemons(gradleUserHomesToCheck)
@@ -50,7 +47,6 @@ class GradleDaemonActionTest : GradleImportingTestCase() {
   }
 
   @Test
-  @TargetVersions("6.0+") // The Gradle Daemon below version 6.0 is unstable and causes test fluctuations
   fun `test stop gradle daemon when idle`() {
     runDaemon()
     gracefulStopDaemons(gradleUserHomesToCheck)

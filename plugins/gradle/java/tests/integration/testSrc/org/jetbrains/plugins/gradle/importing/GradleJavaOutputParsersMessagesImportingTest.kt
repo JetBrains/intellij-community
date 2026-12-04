@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gradle.importing
 
-import com.intellij.gradle.testFramework.annotations.TargetVersions
 import com.intellij.gradle.testFramework.util.createBuildFile
 import com.intellij.gradle.testFramework.util.importProject
 import com.intellij.platform.testFramework.assertion.BuildViewAssertions.assertBuildViewNode
@@ -125,7 +124,6 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
   }
 
   @Test
-  @TargetVersions("5.0+")
   fun `test unresolved dependencies errors on Build without repositories`() {
     createProjectSources()
     importProject {
@@ -171,7 +169,6 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
   }
 
   @Test
-  @TargetVersions("5.0+")
   fun `test unresolved dependencies errors on Build in offline mode`() {
     GradleSettings.getInstance(myProject).isOfflineWork = true
     createProjectSources()
@@ -222,7 +219,6 @@ class GradleJavaOutputParsersMessagesImportingTest : GradleOutputParsersMessages
   }
 
   @Test
-  @TargetVersions("5.0+")
   fun `test unresolved dependencies errors on Build`() {
     createProjectSources()
     importProject {

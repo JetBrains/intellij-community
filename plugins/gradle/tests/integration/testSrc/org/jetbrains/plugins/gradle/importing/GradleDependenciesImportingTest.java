@@ -955,7 +955,6 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("5.6+")
   public void testCustomSourceSetOnTestFixtureDependency() throws Exception {
     createSettingsFile(including("common", "consumer"));
     createProjectSubFile("common/build.gradle", createBuildScriptBuilder()
@@ -1104,7 +1103,6 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
 
 
   @Test
-  @TargetVersions("5.0+")
   public void testProjectDependencyOnShadowedArtifacts() throws Exception {
     String shadowVersion = isGradleAtLeast("8.0") ? "8.1.1" : "5.2.0";
     createSettingsFile(including("moduleA", "moduleB"));
@@ -2213,7 +2211,6 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
   }
 
   @Test
-  @TargetVersions("4.6+")
   public void testAnnotationProcessorDependencies() throws Exception {
     var lombok = "org.projectlombok:lombok:1.16.2";
     importProject(script(it -> {
@@ -2227,7 +2224,6 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
   }
 
   @Test // https://youtrack.jetbrains.com/issue/IDEA-223152
-  @TargetVersions("5.3+")
   public void testTransformedProjectDependency() throws Exception {
     createSettingsFile(including("lib-1", "lib-2"));
     createProjectSubDirs("lib-1", "lib-2");
