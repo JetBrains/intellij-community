@@ -4,6 +4,9 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.ui.icons.icon
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
+import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.util.Disposer
@@ -154,7 +157,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     var fetched: Fetched? = null
     val structures = flow { emitAll(requestEvoPyProjects(projectId)) }.map { Structure(it) }
     return combine(structures, lockFlow(project), files, opens) { structure, lock, file, opens ->
-      structure.forFile(file)?.let { Found(Shown(project, structure, it, null, null, lock.configuring), lock.revision, opens) }
+      forFile(project, structure, file)?.let { Found(Shown(project, structure, it, null, null, lock.configuring), lock.revision, opens) }
     }.distinctUntilChanged().transformLatest { found ->
       found ?: return@transformLatest emit(null)
       val next = found.shown
@@ -217,7 +220,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     val targetProject = targetProject() ?: return WidgetState.HIDDEN
     request.value = Request(targetProject, file)
     val shown = shown.value?.takeIf { it.project === targetProject } ?: return WidgetState.HIDDEN
-    val target = shown.structure.forFile(file) ?: return WidgetState.HIDDEN
+    val target = forFile(shown.project, shown.structure, file) ?: return WidgetState.HIDDEN
     val configuring = shown.configuring
     val data = shown.data?.takeIf { shown.structure.dataKeyOf(target) == shown.structure.dataKeyOf(shown.target) }
 
@@ -272,7 +275,7 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
     if (session?.isActive == true) return null
     val shown = shown.value?.takeUnless { it.configuring } ?: return null
     if (shown.project !== targetProject()) return null
-    if (shown.structure.forFile(getSelectedFile())?.key != shown.target.key) return null
+    if (forFile(shown.project, shown.structure, getSelectedFile())?.key != shown.target.key) return null
     session = scope.launch(Dispatchers.EDT) {
       try {
         openPopup(shown, context)
@@ -364,58 +367,65 @@ private class EvoPySdkStatusBarWidget(project: Project, scope: CoroutineScope) :
 
   override fun ID(): String = ID
 
+  /**
+   * The `PyProject` the widget speaks for: the one owning [file], falling back to the project's own.
+   *
+   * A file that belongs to a module speaks for that module's `PyProject` and for nothing else — so in a mixed project a
+   * Java file leaves the widget hidden rather than borrowing an unrelated interpreter.
+   *
+   * The fallback covers a file that belongs to no module — one dragged in from outside the project, a scratch — and the
+   * case of no file being focused at all. Without it the widget vanished until a module's file was focused again, and
+   * the interpreter could be neither seen nor switched (PY-90708). It applies whenever the project *is* a Python
+   * project, i.e. whenever a `PyProject` is rooted at the project's base dir: in PyCharm that is always (a plain Python
+   * module is kept at the project root even with no `pyproject.toml` declaring one), and in IDEA exactly when the
+   * project root really is Python — which is what the widget used to approximate with a PyCharm-only check.
+   *
+   * The backend states the same rule in `EvoPyProjectModel.Snapshot.forFile`, which every backend surface reads.
+   * This copy exists because the frontend holds [EvoPyProjectDto] and not `EvoPyProject`. Change the two together: a
+   * surface that answers on its own rule names an interpreter another surface does not (PY-90174).
+   *
+   * Which module a file belongs to is asked of the module model first, so where there is one it stays the authority
+   * and a file it owns by nobody still takes the fallback. A JetBrains Client and JetBrains Light have no module model,
+   * their silence is no answer, and the question goes to the content roots the backend sent — [pyProjectForPath], which
+   * states that rule and is where a unit test reaches it (PY-94235).
+   */
+  private fun forFile(project: Project, structure: Structure, file: VirtualFile?): EvoPyProjectDto? {
+    file ?: return structure.main
+    findModule(project, file)?.let { return structure.of(it) }
+    return structure.ofPath(file.path) ?: structure.main
+  }
+
+  private fun findModule(project: Project, file: VirtualFile): Module? =
+    ModuleManager.getInstance(project).modules.firstOrNull { it.moduleContentScope.contains(file) }
+
   override fun createInstance(project: Project): StatusBarWidget = EvoPySdkStatusBarWidget(project, scope)
 }
 
 /**
- * The `PyProject` that the widget speaks for when the file at [path] is open, or `null` when the widget stays hidden.
+ * The `PyProject` of [dtos] whose module holds the file at [path], or `null` when none does.
  *
- * - A file in the module of a `PyProject` gets that `PyProject`.
- * - A file in a module without a `PyProject` gets `null`. In a mixed project, a Java file leaves the widget hidden and
- *   does not borrow an unrelated interpreter.
- * - A file in no module, and no file at all ([path] is `null`), get the main `PyProject`. A scratch or a file from
- *   outside the project still shows the interpreter, and it can be switched (PY-90708). In IDEA, the main `PyProject`
- *   exists only when the project root is Python. A file in an excluded root is in no module too.
+ * The frontend's stand-in for `ProjectFileIndex.getModuleForFile` where there is no module model to ask: a file
+ * belongs to the module whose content root holds it, and the backend states those roots on
+ * [EvoPyProjectDto.contentRoots]. A JetBrains Client is such a frontend — the modules are the backend's — and
+ * asking its empty module model sent every file to the fallback, so the widget spoke for the project root whatever
+ * was open and a multi-module project showed "No interpreter" in Remote Development (PY-94235).
  *
- * The backend states the same rule in `EvoPyProjectModel.Snapshot.forFile`, which every backend surface reads. Change
- * the two together: a surface that answers on its own rule names an interpreter another surface does not (PY-90174).
- *
- * The frontend has no module model in a JetBrains Client and in JetBrains Light (PY-94235). So the content roots that
- * the backend sent decide which module holds a file: [EvoPyProjectDto.contentRoots] for a `PyProject`, and
- * [EvoPyStructureDto.otherModuleRoots] for a module without one, and [EvoPyStructureDto.excludedRoots] for no module.
- * The **longest** root that holds the file wins, as in the module model, where a nested content root belongs to the
- * module that declares it.
+ * The **longest** matching root wins, so a project nested in another is answered with itself and not with the one it
+ * sits in — which is what the module model does too, a nested content root belonging to the module that declares it.
  *
  * Matching is on whole path segments, so `/home/me/uvtools` is not held by `/home/me/uv`. Both sides spell a path
- * system-independently (forward slashes, no trailing one), so this is plain string work: no VFS, no path parsing.
+ * system-independently (forward slashes, no trailing one), so this is plain string work — no VFS, no path parsing.
  *
  * [EvoPyProjectDto.key] is a content root of its own module, so a DTO from a backend that does not state the roots
  * yet still matches files under its base dir.
  */
 @ApiStatus.Internal
-fun pyProjectForFile(structure: EvoPyStructureDto, path: @NonNls String?): EvoPyProjectDto? {
-  val main = structure.projects.firstOrNull { it.isMain }
-  path ?: return main
-  val excluded = structure.excludedRoots.asSequence().map { it to RootOwner.NoModule }
-  val pyRoots = structure.projects.asSequence().flatMap { dto -> (dto.contentRoots.asSequence() + dto.key).map { it to RootOwner.Python(dto) } }
-  val otherRoots = structure.otherModuleRoots.asSequence().map { it to RootOwner.OtherModule }
-  val (_, owner) = (excluded + pyRoots + otherRoots)
-                     .filter { (root, _) -> path == root || path.startsWith("$root/") }
-                     .maxByOrNull { (root, _) -> root.length }
-                   ?: return main
-  return when (owner) {
-    is RootOwner.Python -> owner.dto
-    RootOwner.OtherModule -> null
-    RootOwner.NoModule -> main
-  }
-}
-
-/** What a root that the backend sent stands for, see [pyProjectForFile]. */
-private sealed interface RootOwner {
-  data class Python(val dto: EvoPyProjectDto) : RootOwner
-  data object OtherModule : RootOwner
-  data object NoModule : RootOwner
-}
+fun pyProjectForPath(dtos: List<EvoPyProjectDto>, path: @NonNls String): EvoPyProjectDto? =
+  dtos.asSequence()
+    .flatMap { dto -> (dto.contentRoots.asSequence() + dto.key).map { it to dto } }
+    .filter { (root, _) -> path == root || path.startsWith("$root/") }
+    .maxByOrNull { (root, _) -> root.length }
+    ?.second
 
 /**
  * The project's Python structure, as the backend pushes it: every `PyProject` that exists, which one is the project's
@@ -427,8 +437,17 @@ private class Structure(private val dto: EvoPyStructureDto) {
   /** The generation of the backend structure, see [EvoPyStructureDto.generation]. */
   val generation: Long get() = dto.generation
 
-  /** The `PyProject` the widget speaks for when [file] is open, see [pyProjectForFile]. */
-  fun forFile(file: VirtualFile?): EvoPyProjectDto? = pyProjectForFile(dto, file?.path)
+  /** The `PyProject` rooted at the project's own base dir; `null` when the project root is not a Python one. */
+  val main: EvoPyProjectDto? = dto.projects.firstOrNull { it.isMain }
+
+  /** The `PyProject` whose roots hold [path], by the content roots the backend sent, see [pyProjectForPath]. */
+  fun ofPath(path: @NonNls String): EvoPyProjectDto? = pyProjectForPath(dto.projects, path)
+
+  /**
+   * The `PyProject` that resides on [module], by its content roots: the key of a `PyProject` is a content root of its
+   * module. `null` for a module without a `PyProject`, such as a Java module.
+   */
+  fun of(module: Module): EvoPyProjectDto? = ModuleRootManager.getInstance(module).contentRoots.firstNotNullOfOrNull { byKey[it.path] }
 
   /** Display name of the workspace [target] takes part in, or `null` when it is standalone. */
   fun workspaceRootName(target: EvoPyProjectDto): String? = target.workspaceRootKey?.let { byKey[it] }?.name

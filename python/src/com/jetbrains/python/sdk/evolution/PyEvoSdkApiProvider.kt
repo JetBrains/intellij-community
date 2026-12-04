@@ -112,7 +112,6 @@ import com.jetbrains.python.packaging.PyVersionSpecifiers
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.contentRoots
-import com.jetbrains.python.project.sourceRoots
 import com.jetbrains.python.project.eelDescriptor
 import com.jetbrains.python.project.name
 import com.jetbrains.python.project.project
@@ -513,7 +512,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
     val project = projectId.findProjectOrNull() ?: return flowOf(EvoPyStructureDto(emptyList()))
     return EvoPyProjectModel.getInstance(project).snapshotFlow().withIndex().map { (generation, snapshot) ->
       readAction {
-        EvoPyStructureDto(snapshot.toDtos(), snapshot.otherModuleRoots(), snapshot.excludedRoots(), generation.toLong())
+        EvoPyStructureDto(snapshot.toDtos(), generation.toLong())
       }
     }
   }
@@ -543,8 +542,7 @@ private object PyEvoSdkApiImpl : PyEvoSdkApi {
         // A frontend with no module model of its own matches the open file against these (PY-94235). A generation
         // can outlive a module. A project whose module is gone states no roots and is matched by its key alone — the
         // same rejection `Snapshot.forModule` makes.
-        // The source roots too: a source root inside an excluded root still belongs to the module.
-        contentRoots = (member.pyProject.contentRoots + member.pyProject.sourceRoots()).map { root -> root.path }.distinct(),
+        contentRoots = member.pyProject.contentRoots.map { root -> root.path },
       )
     }
   }

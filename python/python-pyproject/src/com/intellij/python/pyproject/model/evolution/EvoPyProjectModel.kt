@@ -16,7 +16,6 @@ import com.intellij.openapi.fileEditor.FileEditorManagerListener.FILE_EDITOR_MAN
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
-import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.util.coroutines.flow.zipWithNext
@@ -213,33 +212,6 @@ class EvoPyProjectModel(private val project: Project, scope: CoroutineScope) {
 
     /** The entry of this generation whose `PyProject` resides on [module], or `null`. A disposed module is rejected. */
     fun forModule(module: Module): EvoPyProject? = byModule[module]?.takeUnless { module.isDisposed }
-
-    /**
-     * The content roots and the source roots of the modules that hold no `PyProject` of this generation, in
-     * system-independent form. A source root inside an excluded root still belongs to its module.
-     *
-     * A frontend without a module model reads them to apply the rule of [forFile]: a file in such a module gets `null`.
-     */
-    @RequiresReadLock
-    fun otherModuleRoots(): List<String> {
-      val pythonModules = byModule.keys.mapTo(HashSet()) { it.name }
-      return moduleEntities().filter { it.name !in pythonModules }
-        .flatMap { module -> module.contentRoots.flatMap { root -> listOf(root.url.url) + root.sourceRoots.map { it.url.url } } }
-        .map(VfsUtilCore::urlToPath)
-        .distinct()
-    }
-
-    /**
-     * The excluded roots of every module, in system-independent form.
-     *
-     * A frontend without a module model reads them to apply the rule of [forFile]: a file in an excluded root is in no
-     * module, so it gets [main].
-     */
-    @RequiresReadLock
-    fun excludedRoots(): List<String> =
-      moduleEntities().flatMap { module -> module.contentRoots.flatMap { root -> root.excludedUrls.map { it.url.url } } }.map(VfsUtilCore::urlToPath)
-
-    private fun moduleEntities(): List<ModuleEntity> = WorkspaceModel.getInstance(project).currentSnapshot.entities<ModuleEntity>().toList()
 
     /** The workspace of this generation that has [evoPyProject] as a member, or `null` when no workspace has it. */
     fun workspaceOf(evoPyProject: EvoPyProject): EvoWorkspace? =
