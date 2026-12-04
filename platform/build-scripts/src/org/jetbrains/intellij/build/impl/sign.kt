@@ -226,6 +226,34 @@ internal fun signNativesInJar(jar: Path, signMac: Boolean, signWindows: Boolean,
   return true
 }
 
+/**
+ * Signs the native binaries of the plugin directory [dir]: with [signMac], each unsigned Mach-O file and each unsigned Mach-O
+ * entry of a jar; with [signWindows], each `.exe` and `.dll` file and entry of a jar. Returns `true` when a file changed.
+ */
+internal fun signNativesInDirectory(dir: Path, signMac: Boolean, signWindows: Boolean, context: BuildContext): Boolean {
+  val inputs = collectMacSigningInputs(dir)
+  val macFiles = if (signMac) inputs.binaries.filter { !isSigned(it) } else emptyList()
+  val windowsFiles = if (signWindows) {
+    Files.walk(dir).use { stream -> stream.filter { Files.isRegularFile(it) && isWindowsBinaryName(it.fileName.toString()) }.sorted().toList() }
+  }
+  else {
+    emptyList()
+  }
+  if (macFiles.isNotEmpty()) {
+    signMacBinaries(macFiles, context, checkPermissions = false)
+  }
+  if (windowsFiles.isNotEmpty()) {
+    context.signFiles(windowsFiles, WINDOWS_REPLACING_SIGN_OPTIONS)
+  }
+  var changed = macFiles.isNotEmpty() || windowsFiles.isNotEmpty()
+  for (jar in inputs.archives) {
+    if (jar.fileName.toString().endsWith(".jar") && signNativesInJar(jar = jar, signMac = signMac, signWindows = signWindows, context = context)) {
+      changed = true
+    }
+  }
+  return changed
+}
+
 /** Writes the entry [name] with [data] into a temporary file that keeps the extension of the entry, for a sign tool. */
 private fun writeEntryToTempFile(name: String, data: java.nio.ByteBuffer, context: BuildContext): Path {
   val fileName = name.substringAfterLast('/')

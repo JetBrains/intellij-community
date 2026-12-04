@@ -238,8 +238,28 @@ class BazelDistInstallersTest {
     assertThat(rows.map { listOf(it.module, it.directory, it.label) })
       .containsExactly(listOf("intellij.python.plugin", "python", "//build:light_update_from_sources_plugin_intellij.python.plugin"))
 
+    index.writeText("intellij.nativeDebug.plugin\tnativeDebug\t//build:pool_darwin_aarch64\tdarwin_aarch64\n")
+    assertThat(readPluginIndex(index).map { listOf(it.directory, it.platform) }).containsExactly(listOf("nativeDebug", "darwin_aarch64"))
+
     index.writeText("intellij.python.plugin\tpython\n")
-    assertThatThrownBy { readPluginIndex(index) }.hasMessageContaining("has 2 fields, not 3")
+    assertThatThrownBy { readPluginIndex(index) }.hasMessageContaining("has 2 fields, not 3 or 4")
+  }
+
+  @Test
+  fun `the descriptor of a plugin zip comes from its main jar`(@TempDir tempDir: Path) {
+    val mainJar = writeJar(tempDir.resolve("jars/go.jar"), "META-INF/plugin.xml" to "<idea-plugin><version>271.1.0</version></idea-plugin>")
+    val otherJar = writeJar(tempDir.resolve("jars/other.jar"), "a/A.class" to "a")
+    val moduleJar = writeJar(tempDir.resolve("jars/module.jar"), "META-INF/plugin.xml" to "<idea-plugin/>")
+    val zip = tempDir.resolve("go.zip")
+    ZipOutputStream(Files.newOutputStream(zip)).use { out ->
+      for ((name, file) in listOf("go/lib/go.jar" to mainJar, "go/lib/other.jar" to otherJar, "go/lib/modules/module.jar" to moduleJar)) {
+        out.putNextEntry(ZipEntry(name))
+        out.write(Files.readAllBytes(file))
+        out.closeEntry()
+      }
+    }
+
+    assertThat(readPluginXmlOfPluginZip(zip = zip, directory = "go").decodeToString()).contains("<version>271.1.0</version>")
   }
 
   private fun searchableOptionSet(baseDir: Path): SearchableOptionSetDescriptor {

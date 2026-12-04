@@ -3,8 +3,8 @@ package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.NioFiles
-import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItem
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
+import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItem
 import com.intellij.platform.buildScripts.concurrency.taskScope
 import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials
 import com.intellij.platform.buildScripts.searchableOptionsInjector.SearchableOptionsEntry
@@ -29,15 +29,19 @@ import org.jetbrains.intellij.build.buildSearchableOptions
 import org.jetbrains.intellij.build.classPath.PluginBuildResult
 import org.jetbrains.intellij.build.collectStagedHomeJars
 import org.jetbrains.intellij.build.executeStep
+import org.jetbrains.intellij.build.impl.plugins.buildBlockMap
+import org.jetbrains.intellij.build.impl.plugins.buildKeymapPlugins
 import org.jetbrains.intellij.build.impl.plugins.getPluginId
+import org.jetbrains.intellij.build.impl.plugins.readPluginVersion
+import org.jetbrains.intellij.build.impl.plugins.writeCustomPluginRepositories
+import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
+import org.jetbrains.intellij.build.impl.productInfo.productInfoJsonWithBuiltinModules
+import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ContentReport
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.LibraryFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleOutputEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ProjectedContentReport
-import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
-import org.jetbrains.intellij.build.impl.productInfo.productInfoJsonWithBuiltinModules
-import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.projectStructureMapping.projectContentReport
 import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
 import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
@@ -47,11 +51,12 @@ import org.jetbrains.intellij.build.productRunner.createDistributionHomeProductR
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.block
 import org.jetbrains.intellij.build.telemetry.use
+import tools.jackson.jr.ob.JSON
 import java.nio.channels.FileChannel
 import java.nio.file.FileSystemException
 import java.nio.file.FileVisitResult
-import java.nio.file.LinkOption
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption
@@ -741,18 +746,20 @@ private fun sha256(file: Path): String {
 }
 
 /**
- * Writes the zip of each published plugin and the plugin repository with `dist plugin-repository`, from the pools of the
- * plugin index of [inputs].
+ * Writes the zip of each published plugin with `dist plugin-repository`, from the pools of the installer plugin index of
+ * [inputs], and lays them out as the build of the scripts does in `buildNonBundledPlugins`.
  *
- * A plugin with its own scrambling, such as Python, must hold the scrambled jars in its zip. So the tool first writes the
- * repository into a temporary directory. The build unpacks the zip of each such plugin, scrambles the unpacked plugin, and
- * the tool writes the repository again with the scrambled files in place of the files of the pool. The same tool writes
- * both, so the zips and `plugins.xml` keep one producer. The custom repository holds every plugin of the index. The
- * auto-uploading directory holds the plugins of `build/plugins-autoupload.txt`.
+ * The index has a group of plugins for every platform and one group for all platforms. The tool writes the zips of each
+ * group into a directory of its own. A plugin with its own scrambling, such as Python, and with signing a plugin with native
+ * binaries, must hold the changed files in its zip. So the build unpacks the zip of each such plugin, changes the unpacked
+ * plugin, and the tool writes the zips of the group again with the changed files, see [preparePublishedPluginReplacements].
+ *
+ * Each zip gets the name `<plugin directory>-<plugin version>.zip`. It goes into the auto-uploading directory for a plugin of
+ * `build/plugins-autoupload.txt`, else into the custom repository. The keymap plugins, the block maps and the hashes, and
+ * the `plugins.xml` files come from the code of the build of the scripts.
  */
 private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstallerInputs, hostHome: StagedHome?, platformLayout: PlatformLayout) {
   val index = inputs.pluginIndex ?: return
-  val root = checkNotNull(inputs.pluginRoot)
   context.executeStep(spanBuilder("build published plugins from the Bazel pools"), BuildOptions.NON_BUNDLED_PLUGINS_STEP) {
     if (context.isStepSkipped(BuildOptions.ARCHIVE_PLUGINS)) {
       Span.current().addEvent("skip the plugin archives, because the step '${BuildOptions.ARCHIVE_PLUGINS}' is skipped")
@@ -760,110 +767,232 @@ private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstal
     }
 
     val rows = readPluginIndex(index)
-    val replacements = scramblePublishedPlugins(context = context, inputs = inputs, rows = rows, hostHome = hostHome, platformLayout = platformLayout)
-
-    val repositoryDir = context.nonBundledPlugins
-    NioFiles.deleteRecursively(repositoryDir)
-    runPluginRepository(inputs = inputs, index = index, root = root, out = repositoryDir, replacements = replacements, context = context)
-
-    val autoUploadRows = rows.filter { context.pluginAutoPublishList.testMainModule(it.module) }
-    if (autoUploadRows.isNotEmpty()) {
-      val autoUploadIndex = context.paths.tempDir.resolve("auto-uploading-plugin-index.tsv")
-      Files.createDirectories(autoUploadIndex.parent)
-      Files.writeString(autoUploadIndex, autoUploadRows.joinToString(separator = "") { "${it.module}\t${it.directory}\t${it.label}\n" })
-      runPluginRepository(
-        inputs = inputs,
-        index = autoUploadIndex,
-        root = root,
-        out = context.nonBundledPluginsToBePublished,
-        replacements = replacements.filterKeys { directory -> autoUploadRows.any { it.directory == directory } },
+    val stageDir = context.paths.tempDir.resolve("published-plugins")
+    NioFiles.deleteRecursively(stageDir)
+    NioFiles.deleteRecursively(context.nonBundledPlugins)
+    val json = lazy { JSON.std.without(JSON.Feature.USE_FIELDS) }
+    val specs = ArrayList<PluginRepositorySpec>()
+    // the group of all platforms comes first: a scramble classpath plugin of a published plugin is in it
+    val groups = rows.groupBy { it.platform }.toSortedMap()
+    for ((platform, groupRows) in groups) {
+      val groupDir = stageDir.resolve(platform.ifEmpty { "all" })
+      val zipDir = writeGroupZips(
         context = context,
+        inputs = inputs,
+        rows = groupRows,
+        groupDir = groupDir,
+        hostHome = hostHome,
+        platformLayout = platformLayout,
       )
-    }
-    for (file in Files.newDirectoryStream(repositoryDir).use { it.toList() }) {
-      if (Files.isRegularFile(file)) {
-        context.notifyArtifactBuilt(file)
+      for (row in groupRows) {
+        specs.add(placePublishedPlugin(zip = zipDir.resolve("${row.directory}.zip"), row = row, json = json, context = context))
       }
     }
-  }
-}
 
-/** One line of the plugin index of the pools: `<main module>\t<plugin directory>\t<pool label>`. */
-internal class PluginIndexRow(@JvmField val module: String, @JvmField val directory: String, @JvmField val label: String)
-
-internal fun readPluginIndex(index: Path): List<PluginIndexRow> {
-  return Files.readAllLines(index).filter { it.isNotEmpty() }.map { line ->
-    val fields = line.split('\t')
-    check(fields.size == 3) { "The line '$line' of the plugin index $index has ${fields.size} fields, not 3" }
-    PluginIndexRow(module = fields[0], directory = fields[1], label = fields[2])
+    if (!context.isStepSkipped(BuildOptions.KEYMAP_PLUGINS_STEP)) {
+      for ((pluginZip, pluginXml) in buildKeymapPlugins(targetDir = context.nonBundledPluginsToBePublished, context = context)) {
+        specs.add(PluginRepositorySpec(pluginZip = pluginZip, pluginXml = pluginXml))
+      }
+    }
+    if (context.productProperties.productLayout.prepareCustomPluginRepositoryForPublishedPlugins) {
+      writeCustomPluginRepositories(pluginSpecs = specs, context = context)
+    }
   }
 }
 
 /**
- * Scrambles each published plugin with [PluginLayout.pathsToScramble] and returns its unpacked directory by the plugin
- * directory name. The result is empty when the build skips scrambling.
+ * Writes the zips of one group of [rows] into a directory below [groupDir] and returns that directory. The zips hold the
+ * changes of [preparePublishedPluginReplacements].
  */
-private fun scramblePublishedPlugins(
+private fun writeGroupZips(
   context: BuildContext,
   inputs: BazelDistInstallerInputs,
   rows: List<PluginIndexRow>,
+  groupDir: Path,
+  hostHome: StagedHome?,
+  platformLayout: PlatformLayout,
+): Path {
+  val groupIndex = groupDir.resolve("plugin-index.tsv")
+  Files.createDirectories(groupDir)
+  Files.writeString(groupIndex, rows.joinToString(separator = "") { "${it.module}\t${it.directory}\t${it.label}\n" })
+  val firstZips = groupDir.resolve("zips")
+  runPluginRepository(inputs = inputs, index = groupIndex, out = firstZips, replacements = emptyMap(), context = context)
+  val replacements = preparePublishedPluginReplacements(
+    context = context,
+    rows = rows,
+    zipDir = firstZips,
+    unpackDir = groupDir.resolve("unpacked"),
+    hostHome = hostHome,
+    platformLayout = platformLayout,
+  )
+  if (replacements.isEmpty()) {
+    return firstZips
+  }
+  val changedZips = groupDir.resolve("changed-zips")
+  runPluginRepository(inputs = inputs, index = groupIndex, out = changedZips, replacements = replacements, context = context)
+  return changedZips
+}
+
+/**
+ * Moves [zip] of the published plugin of [row] to its place of the build of the scripts, with its block map and hash when
+ * the build compresses the zips, and returns its repository entry.
+ */
+private fun placePublishedPlugin(zip: Path, row: PluginIndexRow, json: Lazy<JSON>, context: BuildContext): PluginRepositorySpec {
+  val pluginXml = readPluginXmlOfPluginZip(zip = zip, directory = row.directory)
+  val version = checkNotNull(readPluginVersion(pluginXml)) { "The plugin ${row.module} states no version in $zip" }
+  val targetDir = if (context.pluginAutoPublishList.testMainModule(row.module)) context.nonBundledPluginsToBePublished else context.nonBundledPlugins
+  val target = targetDir.resolve("${row.directory}-$version.zip")
+  Files.createDirectories(targetDir)
+  Files.move(zip, target)
+  if (context.options.compressZipFiles) {
+    buildBlockMap(target, json.value)
+  }
+  return PluginRepositorySpec(pluginZip = target, pluginXml = pluginXml)
+}
+
+/** The bytes of `META-INF/plugin.xml` of the main jar of the plugin zip [zip]: the jar directly in `<directory>/lib/` that holds it. */
+internal fun readPluginXmlOfPluginZip(zip: Path, directory: String): ByteArray {
+  val found = ArrayList<ByteArray>()
+  readZipFile(zip) { name, dataSupplier ->
+    if (name.startsWith("$directory/lib/") && name.endsWith(".jar") && name.count { it == '/' } == 2) {
+      val data = dataSupplier()
+      val bytes = ByteArray(data.remaining()).also { data.get(it) }
+      java.util.zip.ZipInputStream(bytes.inputStream()).use { input ->
+        while (true) {
+          val entry = input.nextEntry ?: break
+          if (entry.name == "META-INF/plugin.xml") {
+            found.add(input.readAllBytes())
+            break
+          }
+        }
+      }
+    }
+    ZipEntryProcessorResult.CONTINUE
+  }
+  check(found.size == 1) { "The plugin zip $zip has ${found.size} main jars with META-INF/plugin.xml in $directory/lib, not one" }
+  return found.single()
+}
+
+/**
+ * One line of the installer plugin index: `<main module>\t<plugin directory>\t<pool label>\t<platform>`. [platform] is
+ * empty for a pool of all platforms. A line of three fields is a pool of all platforms.
+ */
+internal class PluginIndexRow(@JvmField val module: String, @JvmField val directory: String, @JvmField val label: String, @JvmField val platform: String = "")
+
+internal fun readPluginIndex(index: Path): List<PluginIndexRow> {
+  return Files.readAllLines(index).filter { it.isNotEmpty() }.map { line ->
+    val fields = line.split('\t')
+    check(fields.size == 3 || fields.size == 4) { "The line '$line' of the plugin index $index has ${fields.size} fields, not 3 or 4" }
+    PluginIndexRow(module = fields[0], directory = fields[1], label = fields[2], platform = fields.getOrElse(3) { "" })
+  }
+}
+
+/**
+ * Unpacks the zips of [zipDir] of each plugin of [rows] that the build changes, changes the unpacked plugin, and returns
+ * its directory by the plugin directory name.
+ *
+ * A plugin with [PluginLayout.pathsToScramble] is scrambled with the scrambled home of this host on the classpath. Then the
+ * native binaries of each plugin with one are signed, as the build of the scripts signs the files of a plugin when it
+ * packs it. The result is empty when the build neither scrambles nor signs a plugin of [rows].
+ */
+private fun preparePublishedPluginReplacements(
+  context: BuildContext,
+  rows: List<PluginIndexRow>,
+  zipDir: Path,
+  unpackDir: Path,
   hostHome: StagedHome?,
   platformLayout: PlatformLayout,
 ): Map<String, Path> {
-  val scrambleTool = context.proprietaryBuildTools.scrambleTool
-  if (scrambleTool == null || context.isStepSkipped(BuildOptions.SCRAMBLING_STEP)) {
-    return emptyMap()
-  }
-
   val productLayout = context.productProperties.productLayout
   val layouts = getPluginLayoutsByJpsModuleNames(modules = rows.map { it.module }, productLayout = productLayout, toPublish = true).associateBy { it.mainModule }
-  val rowsToScramble = rows.filter { layouts.get(it.module)?.pathsToScramble?.isNotEmpty() == true }
-  if (rowsToScramble.isEmpty()) {
+  val scrambleTool = context.proprietaryBuildTools.scrambleTool
+  val rowsToScramble = if (scrambleTool == null || context.isStepSkipped(BuildOptions.SCRAMBLING_STEP)) {
+    emptyList()
+  }
+  else {
+    rows.filter { layouts.get(it.module)?.pathsToScramble?.isNotEmpty() == true }
+  }
+  val signMac = context.isMacCodeSignEnabled
+  val signWindows = !context.isStepSkipped(BuildOptions.WIN_SIGN_STEP) &&
+                    context.proprietaryBuildTools.signTool.signNativeFileMode != SignNativeFileMode.DISABLED
+  val rowsToSign = if (signMac || signWindows) rows.filter { hasNativeBinaryInPluginZip(zipDir.resolve("${it.directory}.zip")) } else emptyList()
+  if (rowsToScramble.isEmpty() && rowsToSign.isEmpty()) {
     return emptyMap()
   }
-  checkNotNull(hostHome) { "A published plugin is scrambled with the home of this host, and the build stages no such home" }
 
-  val unscrambledDir = context.paths.tempDir.resolve("plugin-repository-unscrambled")
-  val treeDir = context.paths.tempDir.resolve("published-plugin-dirs")
-  NioFiles.deleteRecursively(unscrambledDir)
-  NioFiles.deleteRecursively(treeDir)
-  runPluginRepository(inputs = inputs, index = checkNotNull(inputs.pluginIndex), root = checkNotNull(inputs.pluginRoot), out = unscrambledDir, replacements = emptyMap(), context = context)
-
-  val bundledLayouts = getPluginLayoutsByJpsModuleNames(modules = context.getBundledPluginModules(), productLayout = productLayout).associateBy { it.mainModule }
+  NioFiles.deleteRecursively(unpackDir)
   val unpacked = HashMap<String, Path>()
   fun unpackedPlugin(row: PluginIndexRow): Path = unpacked.computeIfAbsent(row.directory) { directory ->
-    unpackZip(unscrambledDir.resolve("$directory.zip"), treeDir)
-    treeDir.resolve(directory).also { check(Files.isDirectory(it)) { "The zip $directory.zip holds no directory $directory" } }
+    unpackZip(zipDir.resolve("$directory.zip"), unpackDir)
+    unpackDir.resolve(directory).also { check(Files.isDirectory(it)) { "The zip $directory.zip holds no directory $directory" } }
   }
 
   val result = LinkedHashMap<String, Path>()
-  for (row in rowsToScramble) {
-    val layout = layouts.getValue(row.module)
-    val classpathPlugins = layout.scrambleClasspathPlugins.map { entry ->
-      val bundled = bundledLayouts.get(entry.pluginMainModuleName)
-      if (bundled != null) {
-        StagedPlugin(layout = bundled, dir = hostHome.home.resolve(PLUGINS_DIRECTORY).resolve(bundled.directoryName))
-      }
-      else {
-        val classpathRow = checkNotNull(rows.firstOrNull { it.module == entry.pluginMainModuleName }) {
-          "The plugin ${row.module} scrambles with the classpath plugin ${entry.pluginMainModuleName}, which is neither bundled nor published"
+  if (rowsToScramble.isNotEmpty()) {
+    checkNotNull(scrambleTool)
+    checkNotNull(hostHome) { "A published plugin is scrambled with the home of this host, and the build stages no such home" }
+    val bundledLayouts = getPluginLayoutsByJpsModuleNames(modules = context.getBundledPluginModules(), productLayout = productLayout).associateBy { it.mainModule }
+    for (row in rowsToScramble) {
+      val layout = layouts.getValue(row.module)
+      val classpathPlugins = layout.scrambleClasspathPlugins.map { entry ->
+        val bundled = bundledLayouts.get(entry.pluginMainModuleName)
+        if (bundled != null) {
+          StagedPlugin(layout = bundled, dir = hostHome.home.resolve(PLUGINS_DIRECTORY).resolve(bundled.directoryName))
         }
-        StagedPlugin(layout = layouts.getValue(classpathRow.module), dir = unpackedPlugin(classpathRow))
+        else {
+          val classpathRow = checkNotNull(rows.firstOrNull { it.module == entry.pluginMainModuleName }) {
+            "The plugin ${row.module} scrambles with the classpath plugin ${entry.pluginMainModuleName}, which is neither bundled nor published"
+          }
+          StagedPlugin(layout = layouts.getValue(classpathRow.module), dir = unpackedPlugin(classpathRow))
+        }
       }
+      val pluginDir = unpackedPlugin(row)
+      scrambleTool.scrambleStagedPlugin(
+        request = StagedPluginScrambleRequest(
+          plugin = StagedPlugin(layout = layout, dir = pluginDir),
+          home = hostHome.home,
+          classpathPlugins = classpathPlugins,
+          platformLayout = platformLayout,
+        ),
+        context = context,
+      )
+      result.put(row.directory, pluginDir)
     }
+  }
+  for (row in rowsToSign) {
     val pluginDir = unpackedPlugin(row)
-    scrambleTool.scrambleStagedPlugin(
-      request = StagedPluginScrambleRequest(
-        plugin = StagedPlugin(layout = layout, dir = pluginDir),
-        home = hostHome.home,
-        classpathPlugins = classpathPlugins,
-        platformLayout = platformLayout,
-      ),
-      context = context,
-    )
-    result.put(row.directory, pluginDir)
+    if (signNativesInDirectory(dir = pluginDir, signMac = signMac, signWindows = signWindows, context = context)) {
+      result.put(row.directory, pluginDir)
+    }
   }
   return result
+}
+
+/** Returns `true` when the plugin zip [zip] holds a native binary: a file, or an entry of a jar, that [signNativesInJar] signs. */
+private fun hasNativeBinaryInPluginZip(zip: Path): Boolean {
+  var found = false
+  readZipFile(zip) { name, dataSupplier ->
+    if (isMacLibrary(name) || name.endsWith(".exe") || name.endsWith(".dll") || (name.endsWith(".jar") && jarBytesHaveNativeEntry(dataSupplier()))) {
+      found = true
+      ZipEntryProcessorResult.STOP
+    }
+    else {
+      ZipEntryProcessorResult.CONTINUE
+    }
+  }
+  return found
+}
+
+private fun jarBytesHaveNativeEntry(data: java.nio.ByteBuffer): Boolean {
+  val bytes = ByteArray(data.remaining()).also { data.get(it) }
+  java.util.zip.ZipInputStream(bytes.inputStream()).use { input ->
+    while (true) {
+      val name = input.nextEntry?.name ?: return false
+      if (isMacLibrary(name) || name.endsWith(".exe") || name.endsWith(".dll")) {
+        return true
+      }
+    }
+  }
 }
 
 /** Writes each file of [zip] into [targetDir], at the entry name. */
@@ -887,7 +1016,6 @@ private fun unpackZip(zip: Path, targetDir: Path) {
 private fun runPluginRepository(
   inputs: BazelDistInstallerInputs,
   index: Path,
-  root: Path,
   out: Path,
   replacements: Map<String, Path>,
   context: BuildContext,
@@ -897,7 +1025,7 @@ private fun runPluginRepository(
       inputs.distTool.toString(),
       "plugin-repository",
       "--index=$index",
-      "--root=$root",
+      "--root=${checkNotNull(inputs.pluginRoot)}",
       "--build-number=${context.buildNumber}",
       "--out=$out",
     ) + replacements.map { (directory, dir) -> "--replace=$directory=$dir" },
