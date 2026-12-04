@@ -2182,15 +2182,6 @@ public class AbstractPopup implements JBPopup, ScreenAreaConsumer, AlignedPopup,
   }
 
   private PopupComponentFactory.PopupType getMostSuitablePopupType() {
-    boolean forceDialog = myMayBeParent || SystemInfo.isMac && !(myOwner instanceof IdeFrame) && myOwner.isShowing();
-    if (LoadingState.COMPONENTS_LOADED.isOccurred() && Registry.is("allow.dialog.based.popups")) {
-      boolean noFocus = !myFocusable || !myRequestFocus;
-      boolean cannotBeDialog = noFocus; // && SystemInfo.isXWindow
-
-      if (!cannotBeDialog && (isPersistent() || forceDialog)) {
-        return PopupComponentFactory.PopupType.DIALOG;
-      }
-    }
     if (myForcedHeavyweight || myResizable) {
       return PopupComponentFactory.PopupType.HEAVYWEIGHT;
     }
