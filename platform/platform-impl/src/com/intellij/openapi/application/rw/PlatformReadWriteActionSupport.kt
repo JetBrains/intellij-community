@@ -7,6 +7,7 @@ import com.intellij.concurrency.ConcurrentCollectionFactory
 import com.intellij.concurrency.installThreadContext
 import com.intellij.diagnostic.ThreadDumper
 import com.intellij.ide.lightEdit.LightEdit
+import com.intellij.openapi.application.AccessToken
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.AsyncExecutionService
 import com.intellij.openapi.application.EDT
@@ -364,13 +365,20 @@ class PlatformReadWriteActionSupport : ReadWriteActionSupport {
     signalWriteActionNeedsToBeRetried(publishedBackgroundWriteActionJobs)
   }
 
-  fun signalSuspendedEdtWriteActionNeedsToBeRetried() {
+  /**
+   * Makes the pending EDT write actions retry, and denies new ones until the returned token is closed.
+   * Only the token releases the denial, so a caller can never release a denial that it did not take.
+   * A second close of the token does nothing.
+   */
+  fun denySuspendedEdtWriteActions(): AccessToken {
     shouldAbortPendingActions.incrementAndGet()
     signalWriteActionNeedsToBeRetried(publishedEdtWriteActionJobs)
-  }
-
-  fun signalSuspendedEdtWriteActionCanProceed() {
-    shouldAbortPendingActions.decrementAndGet()
+    val released = AtomicBoolean()
+    return AccessToken.create {
+      if (released.compareAndSet(false, true)) {
+        shouldAbortPendingActions.decrementAndGet()
+      }
+    }
   }
 
   private val publishedBackgroundWriteActionJobs: MutableSet<Job> = ConcurrentCollectionFactory.createConcurrentSet()

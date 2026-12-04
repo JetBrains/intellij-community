@@ -1114,8 +1114,7 @@ object Utils {
     }
     val potemkin = PotemkinOverlayProgress(contextComponent)
     ourInUpdateSessionForInputEventEDTLoop = true
-    val rwService = application.service<ReadWriteActionSupport>() as? PlatformReadWriteActionSupport
-    rwService?.signalSuspendedEdtWriteActionNeedsToBeRetried()
+    val suspendedWriteActions = (application.service<ReadWriteActionSupport>() as? PlatformReadWriteActionSupport)?.denySuspendedEdtWriteActions()
     try {
       potemkin.start()
       return runBlockingForActionExpand(CoroutineName("runWithInputEventEdtDispatcher") +
@@ -1139,7 +1138,7 @@ object Utils {
       }
     }
     finally {
-      rwService?.signalSuspendedEdtWriteActionCanProceed()
+      suspendedWriteActions?.close()
       ourInUpdateSessionForInputEventEDTLoop = false
       ourCurrentInputEventProcessingJobFlow.value = null
       potemkin.stop()
