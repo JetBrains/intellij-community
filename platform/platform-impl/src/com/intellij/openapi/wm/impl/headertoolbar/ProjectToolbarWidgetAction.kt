@@ -423,9 +423,16 @@ private class WidgetPositionListeners(private val widget: ToolbarComboButton, pr
   }
 }
 
+/**
+ * The text that the speed search of the project widget popup matches. A project row matches by its name and its paths.
+ * Each other item matches by its text and by the synonyms of its action, as the default filter of `ActionPopupStep` does.
+ */
 private class ProjectWidgetSpeedsearchFilter : SpeedSearchFilter<PopupFactoryImpl.ActionItem> {
   override fun getIndexedString(value: PopupFactoryImpl.ActionItem): String {
-    val action = value.action as? ProjectToolbarWidgetPresentable ?: return value.text
+    val action = value.action
+    if (action !is ProjectToolbarWidgetPresentable) {
+      return (listOf(value.text) + action.synonyms.map { it.get() }).joinToString(" ")
+    }
     return action.projectNameToDisplay + " " + action.projectPathToDisplay.orEmpty() + " " + action.providerPathToDisplay.orEmpty()
   }
 }
