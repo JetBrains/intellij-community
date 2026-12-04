@@ -36,8 +36,6 @@ abstract class KotlinPluginBuilder(val kind: KotlinPluginKind = System.getProper
       "intellij.libraries.kotlinc.kotlin.scripting.compiler.impl",
       "intellij.libraries.kotlinc.kotlin.scripting.dependencies",
       "intellij.libraries.kotlinc.kotlin.scripting.jvm",
-      "intellij.libraries.kotlinc.low.level.api.fir",
-      "intellij.libraries.kotlinc.symbol.light.classes",
       "intellij.libraries.kotlinc.allopen.compiler.plugin",
       "intellij.libraries.kotlinc.noarg.compiler.plugin",
       "intellij.libraries.kotlinc.sam.with.receiver.compiler.plugin",

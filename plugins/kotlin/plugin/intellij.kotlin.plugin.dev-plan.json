@@ -1096,6 +1096,26 @@
             }
         },
         {
+            "destination": "lib/main-kts/kotlin-main-kts.jar",
+            "recipe": {
+                "sources": [
+                    {
+                        "input": "intellij.libraries.kotlinc.kotlin.main.kts",
+                        "kind": "module",
+                        "filter": "module-v1"
+                    },
+                    {
+                        "input": "@lib//:libraries-kotlinc-kotlin-main-kts-kotlinc-kotlin-main-kts",
+                        "kind": "library",
+                        "filter": "library-v1"
+                    }
+                ],
+                "writer": {
+                    "mergeEntities": true
+                }
+            }
+        },
+        {
             "destination": "lib/kotlin-plugin.jar",
             "recipe": {
                 "sources": [
@@ -1110,16 +1130,6 @@
                     },
                     {
                         "input": "intellij.kotlin.plugin",
-                        "kind": "module",
-                        "filter": "module-v1"
-                    },
-                    {
-                        "input": "intellij.libraries.kotlinc.low.level.api.fir",
-                        "kind": "module",
-                        "filter": "module-v1"
-                    },
-                    {
-                        "input": "intellij.libraries.kotlinc.symbol.light.classes",
                         "kind": "module",
                         "filter": "module-v1"
                     },
@@ -1140,56 +1150,6 @@
                     },
                     {
                         "input": "@lib//:kotlinc-kotlin-gradle-statistics",
-                        "kind": "library",
-                        "filter": "library-v1"
-                    }
-                ],
-                "writer": {
-                    "mergeEntities": true
-                }
-            }
-        },
-        {
-            "destination": "lib/kotlinc.low-level-api-fir.jar",
-            "recipe": {
-                "sources": [
-                    {
-                        "input": "@lib//:libraries-kotlinc-low-level-api-fir-kotlinc-low-level-api-fir",
-                        "kind": "library",
-                        "filter": "library-v1"
-                    }
-                ],
-                "writer": {
-                    "mergeEntities": true
-                }
-            }
-        },
-        {
-            "destination": "lib/kotlinc.symbol-light-classes.jar",
-            "recipe": {
-                "sources": [
-                    {
-                        "input": "@lib//:libraries-kotlinc-symbol-light-classes-kotlinc-symbol-light-classes",
-                        "kind": "library",
-                        "filter": "library-v1"
-                    }
-                ],
-                "writer": {
-                    "mergeEntities": true
-                }
-            }
-        },
-        {
-            "destination": "lib/main-kts/kotlin-main-kts.jar",
-            "recipe": {
-                "sources": [
-                    {
-                        "input": "intellij.libraries.kotlinc.kotlin.main.kts",
-                        "kind": "module",
-                        "filter": "module-v1"
-                    },
-                    {
-                        "input": "@lib//:libraries-kotlinc-kotlin-main-kts-kotlinc-kotlin-main-kts",
                         "kind": "library",
                         "filter": "library-v1"
                     }

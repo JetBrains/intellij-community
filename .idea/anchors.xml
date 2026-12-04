@@ -4,9 +4,6 @@
     <option name="moduleNameToAnchorName">
       <map>
         <entry key="kotlinc.allopen-compiler-plugin" value="kotlin.util.compiler-classpath" />
-        <entry key="kotlinc.analysis-api" value="kotlin.util.compiler-classpath" />
-        <entry key="kotlinc.analysis-api-k2" value="kotlin.util.compiler-classpath" />
-        <entry key="kotlinc.analysis-api-platform-interface" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.assignment-compiler-plugin" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.compose-compiler-plugin" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.incremental-compilation-impl-tests" value="kotlin.util.compiler-classpath" />
@@ -26,9 +23,6 @@
         <entry key="kotlinc.kotlin-build-tools-api-jps" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.kotlin-build-tools-cri-impl" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.kotlin-build-tools-impl" value="kotlin.util.compiler-classpath" />
-        <entry key="kotlinc.kotlin-compiler-common" value="kotlin.util.compiler-classpath" />
-        <entry key="kotlinc.kotlin-compiler-fir" value="kotlin.util.compiler-classpath" />
-        <entry key="kotlinc.kotlin-compiler-ir" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.kotlin-compiler-tests" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.kotlin-daemon-client" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.kotlin-dataframe-compiler-plugin" value="kotlin.util.compiler-classpath" />
@@ -47,12 +41,10 @@
         <entry key="kotlinc.kotlin-swift-export" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.kotlinx-serialization-compiler-plugin" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.lombok-compiler-plugin" value="kotlin.util.compiler-classpath" />
-        <entry key="kotlinc.low-level-api-fir" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.noarg-compiler-plugin" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.parcelize-compiler-plugin" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.sam-with-receiver-compiler-plugin" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.scripting-compiler-plugin" value="kotlin.util.compiler-classpath" />
-        <entry key="kotlinc.symbol-light-classes" value="kotlin.util.compiler-classpath" />
       </map>
     </option>
   </component>

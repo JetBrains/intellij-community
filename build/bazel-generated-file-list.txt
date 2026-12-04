@@ -586,9 +586,6 @@ libraries/kotlin/test-assertions-core-jvm intellij.libraries.kotlinTestAssertion
 libraries/kotlin/test-junit intellij.libraries.kotlin.test.junit
 libraries/kotlin/tooling-core intellij.libraries.kotlin.tooling.core
 libraries/kotlinc/allopen-compiler-plugin intellij.libraries.kotlinc.allopen.compiler.plugin
-libraries/kotlinc/analysis-api intellij.libraries.kotlinc.analysis.api
-libraries/kotlinc/analysis-api-k2 intellij.libraries.kotlinc.analysis.api.k2
-libraries/kotlinc/analysis-api-platform-interface intellij.libraries.kotlinc.analysis.api.platform.interface
 libraries/kotlinc/assignment-compiler-plugin intellij.libraries.kotlinc.assignment.compiler.plugin
 libraries/kotlinc/compose-compiler-plugin intellij.libraries.kotlinc.compose.compiler.plugin
 libraries/kotlinc/js-plain-objects-compiler-plugin intellij.libraries.kotlinc.js.plain.objects.compiler.plugin
@@ -602,9 +599,6 @@ libraries/kotlinc/kotlin-analysis-api-surface intellij.libraries.kotlinc.kotlin.
 libraries/kotlinc/kotlin-analysis-api-syntax-implementation intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation
 libraries/kotlinc/kotlin-analysis-api-syntax-surface intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface
 libraries/kotlinc/kotlin-build-common intellij.libraries.kotlinc.kotlin.build.common
-libraries/kotlinc/kotlin-compiler-common intellij.libraries.kotlinc.kotlin.compiler.common
-libraries/kotlinc/kotlin-compiler-fir intellij.libraries.kotlinc.kotlin.compiler.fir
-libraries/kotlinc/kotlin-compiler-ir intellij.libraries.kotlinc.kotlin.compiler.ir
 libraries/kotlinc/kotlin-daemon-client intellij.libraries.kotlinc.kotlin.daemon.client
 libraries/kotlinc/kotlin-dataframe-compiler-plugin intellij.libraries.kotlinc.kotlin.dataframe.compiler.plugin
 libraries/kotlinc/kotlin-main-kts intellij.libraries.kotlinc.kotlin.main.kts
@@ -615,12 +609,10 @@ libraries/kotlinc/kotlin-scripting-dependencies intellij.libraries.kotlinc.kotli
 libraries/kotlinc/kotlin-scripting-jvm intellij.libraries.kotlinc.kotlin.scripting.jvm
 libraries/kotlinc/kotlinx-serialization-compiler-plugin intellij.libraries.kotlinc.kotlinx.serialization.compiler.plugin
 libraries/kotlinc/lombok-compiler-plugin intellij.libraries.kotlinc.lombok.compiler.plugin
-libraries/kotlinc/low-level-api-fir intellij.libraries.kotlinc.low.level.api.fir
 libraries/kotlinc/noarg-compiler-plugin intellij.libraries.kotlinc.noarg.compiler.plugin
 libraries/kotlinc/parcelize-compiler-plugin intellij.libraries.kotlinc.parcelize.compiler.plugin
 libraries/kotlinc/sam-with-receiver-compiler-plugin intellij.libraries.kotlinc.sam.with.receiver.compiler.plugin
 libraries/kotlinc/scripting-compiler-plugin intellij.libraries.kotlinc.scripting.compiler.plugin
-libraries/kotlinc/symbol-light-classes intellij.libraries.kotlinc.symbol.light.classes
 libraries/kotlinx/bcv intellij.libraries.kotlinx.bcv
 libraries/kotlinx/collections-immutable intellij.libraries.kotlinx.collections.immutable
 libraries/kotlinx/coroutines/core intellij.libraries.kotlinx.coroutines.core
