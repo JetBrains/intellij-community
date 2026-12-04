@@ -38,6 +38,7 @@ import com.intellij.psi.stubs.PsiFileStubImpl
 import com.intellij.psi.stubs.StringStubIndexExtension
 import com.intellij.psi.stubs.StubElement
 import com.intellij.psi.stubs.StubIndex
+import com.intellij.psi.stubs.StubIndexExtension
 import com.intellij.psi.stubs.StubIndexKey
 import com.intellij.psi.stubs.StubInputStream
 import com.intellij.psi.stubs.StubOutputStream
@@ -133,7 +134,6 @@ class StubIndexNewExtensionRebuildTest {
           Disposer.register(disposable, loadExtensionWithText(providerText))
         }
 
-        NewTestStringStubIndexExtension.extensionRegistered = true
         withContext(Dispatchers.EDT) {
           val text = "<stubIndex implementation=\"${NewTestStringStubIndexExtension::class.java.name}\"/>"
           Disposer.register(disposable, loadExtensionWithText(text))
@@ -255,12 +255,11 @@ object TestWordElementType : IStubElementType<TestWordStub, TestWordPsiElement>(
     TestWordStub(parentStub, dataStream.readNameString())
 
   override fun indexStub(stub: TestWordStub, sink: IndexSink) {
-    // Mirrors a real plugin update: the "old" indexStub() (extensionRegistered == false) doesn't know
-    // about the new key at all, so it must not call sink.occurrence() for it - only the "new" version
-    // (after the extension is actually registered) does. Without this gate, indexing the file for the
-    // first time (before registration) fails with "Can't find stub index extension for key ...".
+    // Mirrors a real plugin update: the "old" indexStub() doesn't know about the new key at all, so it
+    // must not call sink.occurrence() for it - only the "new" version does, while the extension is
+    // registered. The teardown unloads the extension and can index the file again.
     val name = stub.name
-    if (name != null && NewTestStringStubIndexExtension.extensionRegistered) {
+    if (name != null && NewTestStringStubIndexExtension.isRegistered()) {
       sink.occurrence(NewTestStringStubIndexExtension.KEY, name)
     }
   }
@@ -321,9 +320,7 @@ internal class NewTestStringStubIndexExtension : StringStubIndexExtension<TestWo
     val KEY: StubIndexKey<String, TestWordPsiElement> =
       StubIndexKey.createIndexKey("StubIndexNewExtensionRebuildTest.word_${Random.nextInt()}")
 
-    // Flips to true only once the extension is actually registered - see indexStub()'s comment.
-    @Volatile
-    var extensionRegistered: Boolean = false
+    fun isRegistered(): Boolean = StubIndexExtension.EP_NAME.findFirstSafe { it.key == KEY } != null
   }
 
   override fun getKey(): StubIndexKey<String, TestWordPsiElement> = KEY
