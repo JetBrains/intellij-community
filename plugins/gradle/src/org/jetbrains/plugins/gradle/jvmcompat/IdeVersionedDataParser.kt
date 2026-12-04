@@ -4,6 +4,7 @@ package org.jetbrains.plugins.gradle.jvmcompat
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.util.text.VersionComparatorUtil
+import org.jetbrains.annotations.TestOnly
 import org.jetbrains.plugins.gradle.util.Ranges
 import org.jetbrains.plugins.gradle.util.range
 import java.io.StringReader
@@ -57,6 +58,15 @@ abstract class IdeVersionedDataParser<T : IdeVersionedDataState> {
     return null
   }
 
+  @TestOnly
+  fun parseAllVersionedJson(json: String): List<T> {
+    val element = JsonParser.parseReader(StringReader(json))
+    if (!element.isJsonArray) return emptyList()
+    return element.asJsonArray
+      .mapNotNull { entry -> entry.takeIf { it.isJsonObject }?.asJsonObject }
+      .filter { obj -> obj["ideVersion"]?.isJsonPrimitive == true }
+      .mapNotNull { obj -> parseJson(obj) }
+  }
 
    abstract fun parseJson(data: JsonObject): T?
 }
