@@ -103,6 +103,10 @@ fun createPlatformLayout(context: BuildContext): PlatformLayout {
 
 /**
  * Derives the platform layout from product declarations and source descriptors. This does not execute patches or read compiled output.
+ *
+ * The layout calls [markModuleForScrambling] with each product module and whether the product embeds it. The answer
+ * tells whether the platform ZKM run scrambles the module. The default answer is "no", and the layout writes nothing
+ * to the product properties.
  */
 fun createPlatformLayout(
   productProperties: ProductProperties,
@@ -111,6 +115,7 @@ fun createPlatformLayout(
   useModularLoader: Boolean = false,
   isEmbeddedFrontendEnabled: Boolean = productProperties.embeddedFrontendRootModule != null,
   bundledPluginModules: List<String> = getBundledPluginModules(productProperties, outputProvider),
+  markModuleForScrambling: (moduleName: String, isEmbedded: Boolean) -> Boolean = { _, _ -> false },
 ): PlatformLayout {
   return createPlatformLayout(
     productProperties = productProperties,
@@ -122,7 +127,7 @@ fun createPlatformLayout(
     bundledPluginModules = bundledPluginModules,
     sourceOnly = true,
     embedContentModuleDescriptors = false,
-    markModuleForScrambling = { _, _ -> false },
+    markModuleForScrambling = markModuleForScrambling,
   )
 }
 
