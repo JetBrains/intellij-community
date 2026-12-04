@@ -606,8 +606,9 @@ class EditorMappingTest {
 
     editorImpl.isPurePaintingMode = true
     try {
+      assertEquals(2, editorImpl.visibleLineCount)
       assertEquals(10, editorImpl.visualLineStartOffset(1))
-      assertEquals(10, editorImpl.visualLineStartOffset(2))
+      assertEquals(editor.document.textLength, editorImpl.visualLineStartOffset(2))
     } finally {
       editorImpl.isPurePaintingMode = false
     }

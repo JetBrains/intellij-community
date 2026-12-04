@@ -152,6 +152,7 @@ internal class SnapshotInlayStorage(
   fun hasBlock(): Boolean = has(0, document.textLength, BLOCK_FLAVOR)
 
   fun processBlock(startOffset: Int, endOffset: Int, processor: Processor<in BlockInlay<*>>): Boolean {
+    if (endOffset < startOffset) return true
     val root = rootStore.root(snapshotForQueries()) ?: return true
     return root.processRangeMarkersOverlappingWith(startOffset, endOffset, BLOCK_FLAVOR) { entry, _ ->
       val marker = entry.marker as? BlockInlay<*> ?: return@processRangeMarkersOverlappingWith true
@@ -221,6 +222,7 @@ internal class SnapshotInlayStorage(
   }
 
   private fun has(startOffset: Int, endOffset: Int, flavor: Int): Boolean {
+    if (endOffset < startOffset) return false
     val root = rootStore.root(snapshotForQueries()) ?: return false
     var found = false
     root.processRangeMarkersOverlappingWith(startOffset, endOffset, flavor) { _, _ ->
@@ -240,6 +242,7 @@ internal class SnapshotInlayStorage(
     flavor: Int,
     convert: (SnapshotInlayMarker<*>) -> T?,
   ): List<T> {
+    if (endOffset < startOffset) return emptyList()
     val snapshot = snapshotForQueries()
     val root = rootStore.root(snapshot) ?: return emptyList()
     val markers = ArrayList<SnapshotInlayMarker<*>>()

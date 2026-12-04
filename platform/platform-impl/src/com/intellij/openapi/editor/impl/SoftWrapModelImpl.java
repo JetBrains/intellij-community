@@ -322,6 +322,9 @@ public final class SoftWrapModelImpl extends InlayModel.SimpleAdapter
   @ApiStatus.Internal
   public int getSoftWrapsIntroducedLinesNumber() {
     prepareToMapping();
+    if (!isSoftWrappingEnabled() && !editor.getCustomWrapModel().hasWraps()) {
+      return 0;
+    }
     return storage.getSoftWraps().size(); // Assuming that soft wrap has single line feed all the time
   }
 

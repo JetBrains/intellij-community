@@ -11,6 +11,7 @@ import com.intellij.openapi.editor.ex.DocumentPatch
 import com.intellij.openapi.editor.impl.marker.PMarkerResolution
 import com.intellij.openapi.editor.impl.marker.SnapshotRangeMarkerImpl
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.UsePMarkerImplementation
@@ -203,6 +204,46 @@ class SnapshotInlayModelTest {
     assertThat(state.isOnlyVisualLineResult).isTrue()
     assertThat(state.isShownWhenFolded).isTrue()
     assertThat(state.priority).isEqualTo(7)
+  }
+
+  @Test
+  fun `pure painting keeps block inlays on the last visual line`(): Unit = timeoutRunBlocking {
+    val (lineCount, inlays, lastInlay) = withEditor("a long line ".repeat(8) + "\n") { editor ->
+      val model = editor.inlayModel
+      val endOffset = editor.document.textLength
+      val lastInlay = model.addBlockElement(endOffset, false, false, 0, renderer)
+      assertThat(EditorTestUtil.configureSoftWraps(editor, 10)).isTrue()
+
+      editor.setPurePaintingMode(true)
+      try {
+        val lastLine = editor.offsetToVisualLine(endOffset)
+        Triple(editor.visibleLineCount, model.getBlockElementsForVisualLine(lastLine, false), lastInlay)
+      }
+      finally {
+        editor.setPurePaintingMode(false)
+      }
+    }
+
+    assertThat(lineCount).isEqualTo(2)
+    assertThat(inlays).containsExactly(lastInlay)
+  }
+
+  @Test
+  fun `inverted ranges contain no inlays`(): Unit = timeoutRunBlocking {
+    val (inlays, hasInlineInlays) = withEditor("") { editor ->
+      val model = editor.inlayModel
+      model.addInlineElement(0, false, renderer)
+      model.addBlockElement(0, false, false, 0, renderer)
+      model.addAfterLineEndElement(0, false, renderer)
+
+      val inlays = model.getInlineElementsInRange(0, -1) +
+                   model.getBlockElementsInRange(0, -1) +
+                   model.getAfterLineEndElementsInRange(0, -1)
+      inlays to model.hasInlineElementsInRange(0, -1)
+    }
+
+    assertThat(inlays).isEmpty()
+    assertThat(hasInlineInlays).isFalse()
   }
 
   @Test
