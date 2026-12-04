@@ -16,7 +16,7 @@ import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.resolution.symbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
-import org.jetbrains.kotlin.cfg.UnreachableCode
+import org.jetbrains.kotlin.diagnostics.UnreachableCodePsiHelper
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinKtDiagnosticBasedInspectionBase
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
@@ -66,7 +66,7 @@ class KotlinUnreachableCodeInspection : KotlinKtDiagnosticBasedInspectionBase<Kt
         if (element.hasReachableConsumer(reachable)) return null
 
         val unreachableTextRanges =
-            UnreachableCode
+            UnreachableCodePsiHelper
                 .getUnreachableTextRanges(element, reachable, unreachable)
                 .ifEmpty { return null }
 
