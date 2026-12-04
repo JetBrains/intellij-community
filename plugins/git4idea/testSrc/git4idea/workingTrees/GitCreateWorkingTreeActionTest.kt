@@ -5,15 +5,18 @@ import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.CustomizedDataContext
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.vcs.git.actions.GitSingleRefActions
+import git4idea.GitLocalBranch
 import git4idea.GitReference
 import git4idea.i18n.GitBundle
 import git4idea.test.GitSingleRepoContext
 import git4idea.test.gitSingleRepoContextFixture
+import git4idea.ui.branch.GitBranchActionWrapper
 import git4idea.workingTrees.actions.GitCreateWorkingTreeAction
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -50,6 +53,20 @@ internal class GitCreateWorkingTreeActionTest {
     assertThat(event.presentation.isEnabledAndVisible).isTrue()
     assertThat(event.presentation.text).isEqualTo(GitBundle.message("action.Git.CreateNewWorkingTree.from.branch.text", branch.name))
     assertThat(event.presentation.getClientProperty(ActionUtil.SECONDARY_ICON)).isNull()
+  }
+
+  @Test
+  fun `test action gets the branch of the branch submenu wrapper`(): Unit = with(context) {
+    val branch = GitLocalBranch("feature")
+    val wrapped = GitBranchActionWrapper.wrapActions(arrayOf(GitCreateWorkingTreeAction()), null, branch, repo, listOf(repo)).single()
+    // the wrapper adds its snapshot only to a context of the platform kind, not to a plain lambda context
+    val ctx = CustomizedDataContext.withSnapshot(DataContext.EMPTY_CONTEXT) { sink -> sink[CommonDataKeys.PROJECT] = project }
+    val event = AnActionEvent.createEvent(wrapped, ctx, null, ActionPlaces.UNKNOWN, ActionUiKind.NONE, null)
+    wrapped.update(event)
+    assertThat(event.presentation.isEnabledAndVisible).isTrue()
+    assertThat(event.presentation.text)
+      .describedAs("The branch submenu of the Git Log must pass its branch to the action")
+      .isEqualTo(GitBundle.message("action.Git.CreateNewWorkingTree.from.branch.text", branch.name))
   }
 }
 
