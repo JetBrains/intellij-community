@@ -70,7 +70,6 @@ internal class TerminalBracketedPasteTest {
       val input = TerminalInput(
         terminalSessionDeferred = CompletableDeferred(session),
         sessionModel = sessionModel,
-        startupFusInfo = null,
         coroutineScope = scope,
         encodingManager = TerminalKeyEncodingManager(sessionModel),
       )

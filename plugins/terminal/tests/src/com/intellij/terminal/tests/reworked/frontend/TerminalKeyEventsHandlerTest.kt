@@ -479,7 +479,6 @@ internal class TerminalKeyEventsHandlerTest : BasePlatformTestCase() {
       terminalInput = TerminalInput(
         terminalSessionDeferred = sessionDeferred,
         sessionModel = sessionModel,
-        startupFusInfo = null,
         coroutineScope = scope,
         encodingManager = TerminalKeyEncodingManager(sessionModel),
       ),
