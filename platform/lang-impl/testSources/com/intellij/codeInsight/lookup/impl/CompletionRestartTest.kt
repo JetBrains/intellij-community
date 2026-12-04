@@ -90,7 +90,7 @@ internal class CompletionRestartTest {
   @Test
   fun `test completion restarts if user presses RightArrow if items are being computed`() =
     timeoutRunBlocking<Unit>(context = Dispatchers.Default) {
-      launch {
+      val completion = launch {
         complete(CompletionType.BASIC, 1)
       }
 
@@ -101,6 +101,8 @@ internal class CompletionRestartTest {
         }
       }
 
+      // The phase is NoCompletion until the completion starts on the EDT.
+      completion.join()
       waitForCompletionToFinish()
 
       val lookup = requireNotNull(LookupManager.getInstance(project).activeLookup)
