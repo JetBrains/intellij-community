@@ -1484,3 +1484,16 @@ diff --git a/kconfig/package.json b/kconfig/package.json
  				],
  				"configuration": "./language-configuration.json"
  			}
+diff --git a/kotlin/package.json b/kotlin/package.json
+--- a/kotlin/package.json
++++ b/kotlin/package.json
+@@ -82,7 +82,8 @@
+           "kotlin"
+         ],
+         "extensions": [
+-          ".kt"
++          ".kt",
++          ".kts"
+         ],
+         "configuration": "./syntaxes/language-configuration-kotlin.json"
+       }
