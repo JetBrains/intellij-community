@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -99,6 +100,40 @@ class BazelDistInstallersTest {
       assertThat(readEntry(jar, "a/A.class")).isEqualTo("class")
     }
     assertThat(Files.list(tempDir.resolve("temp")).use { it.toList() }).isEmpty()
+  }
+
+  @Test
+  fun `provided files replace the files of a home directory and keep their modes`(@TempDir tempDir: Path) {
+    val provided = tempDir.resolve("provided").createDirectories()
+    provided.resolve("ijent-linux").writeText("new linux")
+    provided.resolve("ijent-windows.exe").writeText("new windows")
+    val linux = tempDir.resolve("linux")
+    linux.resolve("lib/ijent").createDirectories().resolve("ijent-linux").writeText("old linux")
+    Files.setPosixFilePermissions(linux.resolve("lib/ijent/ijent-linux"), PosixFilePermissions.fromString("rwxr-xr-x"))
+    val windows = tempDir.resolve("windows")
+    windows.resolve("lib/ijent").createDirectories().resolve("ijent-windows.exe").writeText("old windows")
+    val withoutDir = tempDir.resolve("other").createDirectories()
+
+    writeStagedHomeData(
+      homes = listOf(linux, windows, withoutDir),
+      data = listOf(StagedHomeData.DirectoryFiles(relativeDir = "lib/ijent", sourceDir = provided)),
+      tempDir = tempDir.resolve("temp"),
+    )
+
+    assertThat(linux.resolve("lib/ijent/ijent-linux")).hasContent("new linux")
+    assertThat(Files.getPosixFilePermissions(linux.resolve("lib/ijent/ijent-linux"))).isEqualTo(PosixFilePermissions.fromString("rwxr-xr-x"))
+    assertThat(linux.resolve("lib/ijent/ijent-windows.exe")).doesNotExist()
+    assertThat(windows.resolve("lib/ijent/ijent-windows.exe")).hasContent("new windows")
+    assertThat(withoutDir.resolve("lib")).doesNotExist()
+
+    windows.resolve("lib/ijent/ijent-unknown").writeText("unknown")
+    assertThatThrownBy {
+      writeStagedHomeData(
+        homes = listOf(windows),
+        data = listOf(StagedHomeData.DirectoryFiles(relativeDir = "lib/ijent", sourceDir = provided)),
+        tempDir = tempDir.resolve("temp"),
+      )
+    }.hasMessageContaining("has no file ijent-unknown")
   }
 
   @Test

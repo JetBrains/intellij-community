@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
+import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItem
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
@@ -49,6 +50,7 @@ import org.jetbrains.intellij.build.telemetry.use
 import java.nio.channels.FileChannel
 import java.nio.file.FileSystemException
 import java.nio.file.FileVisitResult
+import java.nio.file.LinkOption
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
@@ -130,6 +132,13 @@ sealed interface StagedHomeData {
 
   /** The entry [entryName] of the jar [jarRelativePath] of the home with [content]. The entry replaces an entry of the same name. */
   class JarEntry(@JvmField val jarRelativePath: String, @JvmField val entryName: String, @JvmField val content: ByteArray) : StagedHomeData
+
+  /**
+   * The files of [sourceDir] in place of the files of the directory [relativeDir] of the home. Each regular file of that
+   * directory takes the bytes of the file of the same name in [sourceDir], which must exist, and keeps its mode. A home
+   * without the directory gets nothing, because the set of files differs per platform.
+   */
+  class DirectoryFiles(@JvmField val relativeDir: String, @JvmField val sourceDir: Path) : StagedHomeData
 }
 
 /**
@@ -230,7 +239,7 @@ private class StagedHome(@JvmField val export: BazelDistExport, @JvmField val di
 fun buildDistributionsFromBazelDist(
   context: BuildContext,
   inputs: BazelDistInstallerInputs = readBazelDistInstallerInputs(),
-  additionalHomeData: () -> List<StagedHomeData> = { emptyList() },
+  additionalHomeData: (BuildContext) -> List<StagedHomeData> = { emptyList() },
 ): ProjectedContentReport = block("build distributions from Bazel dist") {
   val problems = planOnlyPackagingProblems(context)
   check(problems.isEmpty()) {
@@ -250,7 +259,7 @@ fun buildDistributionsFromBazelDist(
   val homes = stageHomes(inputs, context)
   val hostHome = homes.firstOrNull { it.os == OsFamily.currentOs && it.arch == JvmArchitecture.currentJvmArch }
   val homeData = spanBuilder("fetch the data of the installer step").use {
-    listOfNotNull(fetchBrokenPluginsData(context)) + additionalHomeData()
+    listOfNotNull(fetchBrokenPluginsData(context)) + additionalHomeData(context)
   }
   writeStagedHomeData(homes = homes.map { it.home }, data = homeData, tempDir = context.paths.tempDir)
 
@@ -359,6 +368,7 @@ internal fun writeStagedHomeData(homes: List<Path>, data: List<StagedHomeData>, 
               Files.createDirectories(file.parent)
               Files.write(file, item.content)
             }
+            is StagedHomeData.DirectoryFiles -> replaceDirectoryFiles(dir = home.resolve(item.relativeDir), sourceDir = item.sourceDir)
             is StagedHomeData.JarEntry -> {
               val jar = home.resolve(item.jarRelativePath)
               check(Files.isRegularFile(jar)) { "The home $home has no jar ${item.jarRelativePath}" }
@@ -373,6 +383,22 @@ internal fun writeStagedHomeData(homes: List<Path>, data: List<StagedHomeData>, 
       for (file in entryFiles.values) {
         Files.deleteIfExists(file)
       }
+    }
+  }
+}
+
+private fun replaceDirectoryFiles(dir: Path, sourceDir: Path) {
+  if (!Files.isDirectory(dir)) {
+    return
+  }
+  val files = Files.newDirectoryStream(dir).use { stream -> stream.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }.sorted() }
+  for (file in files) {
+    val source = sourceDir.resolve(file.fileName.toString())
+    check(Files.isRegularFile(source)) { "The directory $sourceDir has no file ${file.fileName} for $file" }
+    val permissions = if (SystemInfoRt.isUnix) Files.getPosixFilePermissions(file) else null
+    Files.copy(source, file, StandardCopyOption.REPLACE_EXISTING)
+    if (permissions != null) {
+      Files.setPosixFilePermissions(file, permissions)
     }
   }
 }
