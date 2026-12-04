@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui.mac.screenmenu;
 
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -16,6 +17,7 @@ public final class MenuBar extends Menu {
   private static long[] ourLastMenuBarPeers;
 
   private @Nullable Window myFrame;
+  private final boolean myFrameless;
   private final WindowListener myListener = new WindowAdapter() {
     @Override
     public void windowActivated(WindowEvent e) {
@@ -24,7 +26,18 @@ public final class MenuBar extends Menu {
   };
 
   public MenuBar(@Nullable String title, @NotNull JFrame frame) {
+    this(title, frame, false);
+  }
+
+  /**
+   * @param frameless {@code true} for a menu bar whose frame never shows.
+   *                  Such a menu bar installs its items into the system menu while its frame is not active.
+   *                  A frame that becomes active later installs the items of its own menu bar in their place.
+   */
+  @ApiStatus.Internal
+  public MenuBar(@Nullable String title, @NotNull JFrame frame, boolean frameless) {
     super(title);
+    myFrameless = frameless;
     setFrame(frame);
   }
 
@@ -50,7 +63,7 @@ public final class MenuBar extends Menu {
   /** @noinspection NonPrivateFieldAccessedInSynchronizedContext, AssignmentToStaticFieldFromInstanceMethod */
   @Override
   synchronized void refillImpl(boolean onAppKit) {
-    if (myCachedPeers != null && myFrame != null && myFrame.isActive()) {
+    if (myCachedPeers != null && myFrame != null && (myFrameless || myFrame.isActive())) {
       ourLastMenuBarPeers = myCachedPeers;
       nativeRefill(0, myCachedPeers, onAppKit);
     }
