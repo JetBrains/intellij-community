@@ -12,13 +12,13 @@ import com.intellij.platform.icons.impl.intellij.rendering.images.LegacyIconImag
 import com.intellij.platform.icons.impl.intellij.rendering.images.SwingImageResourceHolder
 import com.intellij.platform.icons.impl.layers.SwingIconLayer
 import com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
-import com.intellij.platform.icons.impl.rendering.PaintedSize
 import com.intellij.platform.icons.impl.rendering.SizeVariantCache
 import com.intellij.platform.icons.impl.rendering.SizeVariants
 import com.intellij.platform.icons.modifiers.IconModifier
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
 import com.intellij.platform.icons.rendering.IconRendererManager
 import com.intellij.platform.icons.rendering.ImageModifiers
+import com.intellij.platform.icons.rendering.PaintedSize
 import com.intellij.platform.icons.scale.factor
 import com.intellij.platform.icons.swing.createSwingIcon
 import com.intellij.testFramework.junit5.TestApplication

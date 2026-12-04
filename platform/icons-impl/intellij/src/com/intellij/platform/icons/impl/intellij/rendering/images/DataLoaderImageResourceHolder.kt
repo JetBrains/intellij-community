@@ -1,12 +1,12 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.icons.impl.intellij.rendering.images
 
-import com.intellij.platform.icons.impl.rendering.PaintedSize
 import com.intellij.platform.icons.impl.rendering.SizeVariantCache
 import com.intellij.platform.icons.impl.rendering.SizeVariants
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.ImageModifiers
+import com.intellij.platform.icons.rendering.PaintedSize
 import com.intellij.ui.icons.ImageDataLoader
 import com.intellij.ui.icons.findIconLoaderByPath
 import com.intellij.ui.scale.ScaleContext

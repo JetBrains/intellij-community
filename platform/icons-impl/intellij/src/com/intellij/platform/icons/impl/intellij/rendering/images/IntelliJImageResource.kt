@@ -2,11 +2,11 @@
 package com.intellij.platform.icons.impl.intellij.rendering.images
 
 import com.intellij.platform.icons.impl.rendering.CachedGPUImageResourceHolder
-import com.intellij.platform.icons.impl.rendering.PaintedSize
 import com.intellij.platform.icons.rendering.BitmapImageResource
 import com.intellij.platform.icons.rendering.Bounds
 import com.intellij.platform.icons.rendering.EmptyBitmapImageResource
 import com.intellij.platform.icons.rendering.ImageModifiers
+import com.intellij.platform.icons.rendering.PaintedSize
 import com.intellij.platform.icons.rendering.RescalableImageResource
 import com.intellij.platform.icons.scale.IconScale
 import com.intellij.ui.JreHiDpiUtil
@@ -15,6 +15,7 @@ import com.intellij.ui.scale.ScaleContext
 import com.intellij.ui.scale.ScaleType
 import com.intellij.util.JBHiDPIScaledImage
 import java.awt.Component
+import kotlin.math.roundToInt
 
 internal class IntelliJImageResource(
   private val holder: SwingImageResourceHolder,
@@ -22,7 +23,8 @@ internal class IntelliJImageResource(
 ): RescalableImageResource, CachedGPUImageResourceHolder() {
   private val expectedDimensions by lazy { holder.getExpectedDimensions(imageModifiers) }
 
-  override fun scale(density: Float, scale: IconScale): BitmapImageResource = scale(density, scale, component = null)
+  override fun scale(density: Float, scale: IconScale, painted: PaintedSize?): BitmapImageResource =
+    scale(density, scale, component = null, painted = painted)
 
   /**
    * [scale] for painting in [component], see [SwingImageResourceHolder.getImage]. [painted] is the exact logical size the
@@ -47,11 +49,18 @@ internal class IntelliJImageResource(
     return AwtImageResource(awtImage)
   }
 
+  /** The device pixels of the image. They are rounded as the layout rounds them, see [devicePixels]. */
   override fun calculateExpectedDimensions(density: Float, scale: IconScale): Bounds {
-    val ijScale = scale.toFactor(density, width, height)
-    return Bounds(0, 0, width = (width * ijScale).toInt(), height = (height * ijScale).toInt())
+    val ijScale = scale.toFactor(density, width, height).toDouble()
+    return Bounds(0, 0, width = devicePixels(width, ijScale), height = devicePixels(height, ijScale))
   }
 
   override val width: Int by lazy { expectedDimensions.width }
   override val height: Int by lazy { expectedDimensions.height }
 }
+
+/**
+ * The device pixels of [size] logical pixels at the pixel scale [scale]. The layout of an icon rounds a fractional pixel
+ * to the nearest pixel, so the image of an icon has the size that the layout draws. A size that is not positive gives 0.
+ */
+internal fun devicePixels(size: Int, scale: Double): Int = if (size <= 0) 0 else (size * scale).roundToInt().coerceAtLeast(1)

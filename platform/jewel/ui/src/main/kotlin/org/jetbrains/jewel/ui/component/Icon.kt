@@ -38,6 +38,7 @@ import com.intellij.platform.icons.scale.IconScale
 import org.jetbrains.jewel.foundation.modifier.thenIf
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.icon.IconKey
+import org.jetbrains.jewel.ui.icon.LocalIconZoom
 import org.jetbrains.jewel.ui.icon.iconRender
 import org.jetbrains.jewel.ui.icon.newUiChecker
 import org.jetbrains.jewel.ui.painter.PainterHint
@@ -138,7 +139,7 @@ public fun Icon(
     Box(
         modifier
             .toolingGraphicsLayer()
-            .iconRender(renderer, LocalDensity.current.density, scale, updateFlow)
+            .iconRender(renderer, LocalDensity.current.density, scale, updateFlow, LocalIconZoom.current)
             .then(semantics)
     )
 }

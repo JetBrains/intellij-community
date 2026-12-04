@@ -74,6 +74,17 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
+    fun `a size variant is chosen at the IDE zoom of the context`() {
+        val resource =
+            ComposeImageResourceProvider().loadImage(location("icons/search.svg"), DefaultImageModifiers())
+                as ComposePainterImageResource
+        // the factor 1.25 at the zoom 1.5 and the density 2: 16 * 1.25 = 20 design pixels, 60 device pixels
+        val scaling = DefaultScalingContext(2f, 1.25f * 1.5f, iconScale = 1.25f, zoom = 1.5f)
+
+        assertEquals(Size(20f, 20f), resource.painterFor(60, 60, scaling).intrinsicSize)
+    }
+
+    @Test
     fun `a dark size variant reads its own dark file`() {
         val resolved = location("icons/search@20x20.svg").resolveOrBase(DefaultImageModifiers(isDark = true))
 

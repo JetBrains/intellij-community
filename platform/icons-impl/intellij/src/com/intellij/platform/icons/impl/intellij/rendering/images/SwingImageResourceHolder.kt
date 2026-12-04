@@ -2,12 +2,12 @@
 package com.intellij.platform.icons.impl.intellij.rendering.images
 
 import com.intellij.platform.icons.impl.intellij.rendering.IntelliJImageModifiers
+import com.intellij.platform.icons.rendering.PaintedSize
 import com.intellij.util.SVGLoader
 import com.intellij.platform.icons.impl.intellij.rendering.toAwtFilter
 import com.intellij.platform.icons.impl.intellij.rendering.toIJPatcher
 import com.intellij.platform.icons.impl.patchers.DefaultSvgPatcher
 import com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
-import com.intellij.platform.icons.impl.rendering.PaintedSize
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.ImageModifiers
