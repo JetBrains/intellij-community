@@ -18,6 +18,8 @@ import git4idea.changes.GitTextFilePatchWithHistory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import org.jetbrains.annotations.ApiStatus
+import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
@@ -58,6 +60,27 @@ interface GitLabMergeRequestDiffReviewViewModel {
   fun cancelNewDiscussion(lineLocation: DiffLineLocation)
 
   fun markViewed()
+
+  companion object {
+    @ApiStatus.Internal
+    @VisibleForTesting
+    fun create(
+      project: Project,
+      parentCs: CoroutineScope,
+      mergeRequest: GitLabMergeRequest,
+      localRepository: GitLabLocalRepository,
+      parsedChanges: GitBranchComparisonResult,
+      diffData: GitTextFilePatchWithHistory,
+      change: RefComparisonChange,
+      diffVm: GitLabMergeRequestDiffViewModel,
+      discussionsContainer: GitLabMergeRequestDiscussionsViewModels,
+      discussionsViewOption: StateFlow<DiscussionsViewOption>,
+      avatarIconsProvider: IconsProvider<GitLabUserDTO>,
+      imageLoader: GitLabImageLoader,
+    ): GitLabMergeRequestDiffReviewViewModel =
+      GitLabMergeRequestDiffReviewViewModelImpl(project, parentCs, mergeRequest, localRepository, parsedChanges, diffData, change, diffVm,
+                                                discussionsContainer, discussionsViewOption, avatarIconsProvider, imageLoader)
+  }
 }
 
 internal class GitLabMergeRequestDiffReviewViewModelImpl(

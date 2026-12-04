@@ -11,6 +11,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.vcs.gitlab.icons.GitlabIcons
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import org.jetbrains.plugins.gitlab.mergerequest.ui.GitLabProjectViewModel
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
@@ -46,7 +47,8 @@ internal class GitLabMergeRequestOpenCreateTabAction : DumbAwareAction() {
   }
 }
 
-internal class GitLabOpenMergeRequestExistingTabNotificationAction(
+@ApiStatus.Internal
+class GitLabOpenMergeRequestExistingTabNotificationAction(
   private val project: Project,
   private val projectMapping: GitLabRemoteMapping,
   private val account: GitLabAccount,
@@ -68,7 +70,8 @@ private fun openExistingTab(event: AnActionEvent, mrId: String) {
 }
 
 // NOTE: no need to register in plugin.xml (or any xml-file replacing plugin.xml)
-internal class GitLabMergeRequestOpenCreateTabNotificationAction(
+@ApiStatus.Internal
+class GitLabMergeRequestOpenCreateTabNotificationAction(
   private val project: Project,
   private val projectMapping: GitLabRemoteMapping,
   private val account: GitLabAccount,

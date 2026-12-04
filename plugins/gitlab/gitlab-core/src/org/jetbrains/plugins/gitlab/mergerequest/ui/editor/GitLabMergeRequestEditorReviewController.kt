@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.gitlab.api.dto.GitLabUserDTO
 import org.jetbrains.plugins.gitlab.data.GitLabImageLoader
@@ -57,7 +58,8 @@ import org.jetbrains.plugins.gitlab.util.GitLabStatistics
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @Service(Service.Level.PROJECT)
-internal class GitLabMergeRequestEditorReviewController(private val project: Project, private val cs: CoroutineScope) {
+@ApiStatus.Internal
+class GitLabMergeRequestEditorReviewController(private val project: Project, private val cs: CoroutineScope) {
   private val commentNavigator = CodeReviewCommentNavigator(project)
 
   internal class InstallerListener : EditorFactoryListener {
@@ -181,7 +183,7 @@ internal class GitLabMergeRequestEditorReviewController(private val project: Pro
   }
 
   @VisibleForTesting
-  internal fun createReviewModel(
+  fun createReviewModel(
     cs: CoroutineScope,
     settings: GitLabReviewSettings,
     fileVm: GitLabMergeRequestEditorReviewFileViewModel,

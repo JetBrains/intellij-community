@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.stateIn
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabLocalRepository
 import org.jetbrains.plugins.gitlab.mergerequest.data.GitLabMergeRequestParsedChanges
 
@@ -33,7 +34,8 @@ interface GitLabMergeRequestDiffChangeViewModel : AsyncDiffViewModel {
      * The reason the comments are off for the file of the request.
      * The key is absent when the file is commentable, and when an empty diff is correct.
      */
-    internal val EMPTY_PATCH_KEY: Key<GitLabMergeRequestParsedChanges.EmptyPatchReason> = Key.create("GitLab.MergeRequest.Diff.Empty.Patch")
+    @ApiStatus.Internal
+    val EMPTY_PATCH_KEY: Key<GitLabMergeRequestParsedChanges.EmptyPatchReason> = Key.create("GitLab.MergeRequest.Diff.Empty.Patch")
   }
 }
 

@@ -110,7 +110,7 @@ class GitLabProjectViewModel(
    * Awaits the initialization and tries to log in if there's a fitting repo and account
    * Will do nothing if auto-login is disabled via registry
    */
-  internal suspend fun loginIfPossible() {
+  suspend fun loginIfPossible() {
     if (!Registry.`is`("vcs.gitlab.connect.silently", true)) return
     // Skip once connected
     if (connectionManager.connectionState.value != null) return
@@ -136,7 +136,7 @@ class GitLabProjectViewModel(
    * When no mapping for the project appears within [mappingTimeout], [action] does not run.
    * When the connection closes or changes before its view model appears, [action] does not run.
    */
-  internal fun activateAndAwaitProject(
+  fun activateAndAwaitProject(
     preferredProjectAndAccount: Pair<GitLabProjectCoordinates, GitLabAccount>? = null,
     mappingTimeout: Duration = PREFERRED_PROJECT_MAPPING_TIMEOUT,
     action: GitLabConnectedProjectViewModel.() -> Unit,
@@ -148,7 +148,7 @@ class GitLabProjectViewModel(
    * Does the same as [activateAndAwaitProject] and returns the job of the activation.
    */
   @VisibleForTesting
-  internal fun doActivateAndAwaitProject(
+  fun doActivateAndAwaitProject(
     preferredProjectAndAccount: Pair<GitLabProjectCoordinates, GitLabAccount>? = null,
     mappingTimeout: Duration = PREFERRED_PROJECT_MAPPING_TIMEOUT,
     action: GitLabConnectedProjectViewModel.() -> Unit,

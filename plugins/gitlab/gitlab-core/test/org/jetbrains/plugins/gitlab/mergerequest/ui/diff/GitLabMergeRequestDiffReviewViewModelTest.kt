@@ -183,7 +183,7 @@ internal class GitLabMergeRequestDiffReviewViewModelTest {
       every { draftDiscussions } returns MutableStateFlow(ComputedResult.success(emptyList()))
       every { newDiscussions } returns mappedNewDiscussions
     }
-    val reviewVm: GitLabMergeRequestDiffReviewViewModel = GitLabMergeRequestDiffReviewViewModelImpl(
+    val reviewVm: GitLabMergeRequestDiffReviewViewModel = GitLabMergeRequestDiffReviewViewModel.create(
       project, cs, mergeRequest, mockk(), mockk(), diffData, change, diffVm, discussionsContainer, discussionsViewOption, mockk(), mockk()
     )
 
