@@ -23,6 +23,7 @@ import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.ModPlanUiInterpreter
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil
 import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
@@ -449,20 +450,26 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
     }
 
     /** As the provider of the Java methods, then the question whether the other accessor of the property is renamed too. */
-    override fun prepare(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, elementsForRename: ElementsForRename): ModPlanChain<ElementsForRename> =
-        super.prepare(chainBuilder, subject, elementsForRename).andThen { afterJava, prepared ->
-            askOtherAccessorQuestion(afterJava, subject, prepared)
+    override fun prepare(
+        chainBuilder: ModPlanChainBuilder,
+        subject: SymbolPointer,
+        owner: ModPlanRenameProvider,
+        elementsForRename: ElementsForRename,
+    ): ModPlanChain<ElementsForRename> =
+        super.prepare(chainBuilder, subject, owner, elementsForRename).andThen { afterJava, prepared ->
+            askOtherAccessorQuestion(afterJava, subject, owner, prepared)
         }
 
     /** The question whether the other accessor of the property is renamed too, and the other accessor if it is. */
     private fun askOtherAccessorQuestion(
         chainBuilder: ModPlanChainBuilder,
         subject: SymbolPointer,
+        owner: ModPlanRenameProvider,
         elementsForRename: ElementsForRename,
     ): ModPlanChain<ElementsForRename> {
         val accessor = subject.element() as? PsiMethod
         val newName = elementsForRename.newNameOf(subject)
-        if (accessor == null || newName == null || !isOwner(subject)) return chainBuilder.passValue(elementsForRename)
+        if (accessor == null || newName == null || owner !== this) return chainBuilder.passValue(elementsForRename)
         val renamedMethods = elementsForRename.subjects().mapNotNull { it.element() } + OverridingMethodsSearch.search(accessor).findAll()
         val otherAccessors = findOtherAccessors(accessor, newName, renamedMethods)
         if (otherAccessors.isEmpty()) return chainBuilder.passValue(elementsForRename)

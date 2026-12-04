@@ -15,6 +15,7 @@ import com.intellij.psi.PsiVariable;
 import com.intellij.psi.impl.light.LightRecordField;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider;
 import com.intellij.refactoring.rename.RenameJavaVariableProcessor;
 import com.intellij.util.containers.ContainerUtil;
 import de.plushnikov.intellij.plugin.LombokClassNames;
@@ -189,7 +190,7 @@ public final class LombokRenameFieldReferenceProcessor extends RenameJavaVariabl
     }
 
     @Override
-    protected boolean shouldPrepareWith(@NotNull SymbolPointer subject) {
+    protected boolean shouldPrepareWith(@NotNull SymbolPointer subject, @NotNull ModPlanRenameProvider owner) {
       PsiElement element = subject.element();
       return element != null && hasLombokAccessors(element);
     }

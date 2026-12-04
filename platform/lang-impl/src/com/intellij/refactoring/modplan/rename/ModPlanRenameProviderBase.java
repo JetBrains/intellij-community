@@ -106,10 +106,11 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
   @Override
   public @NotNull ModPlanChain<ElementsForRename> prepare(@NotNull ModPlanChainBuilder chainBuilder,
                                                           @NotNull SymbolPointer subject,
+                                                          @NotNull ModPlanRenameProvider owner,
                                                           @NotNull ElementsForRename elementsForRename) {
     PsiElement element = subject.element();
     String newName = elementsForRename.newNameOf(subject);
-    if (element == null || newName == null || !shouldPrepareWith(subject)) return chainBuilder.passValue(elementsForRename);
+    if (element == null || newName == null || !shouldPrepareWith(subject, owner)) return chainBuilder.passValue(elementsForRename);
     return chainBuilder.askAll(createQuestionsBeforePrepare(element, newName), afterQuestions -> {
       PsiElement current = subject.element();
       if (current == null) return afterQuestions.passValue(elementsForRename);
@@ -129,11 +130,13 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
 
   /**
    * @return whether {@link #prepareRenaming} adds to the rename of {@code subject}, as the legacy rename lets every processor that can
-   * process an element add to its rename; by default, if this provider owns it
+   * process an element add to its rename; by default, if this provider is {@code owner}
+   *
+   * @param owner the owner of {@code subject}, see {@link #isOwner}
    */
   @RequiresReadLock
-  protected boolean shouldPrepareWith(@NotNull SymbolPointer subject) {
-    return isOwner(subject);
+  protected boolean shouldPrepareWith(@NotNull SymbolPointer subject, @NotNull ModPlanRenameProvider owner) {
+    return owner == this;
   }
 
   /** @return the questions to ask before {@link #prepareRenaming}, as the dialogs of {@code prepareRenaming} of the processor */

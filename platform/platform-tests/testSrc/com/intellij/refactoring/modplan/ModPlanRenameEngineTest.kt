@@ -17,6 +17,7 @@ import com.intellij.psi.createSmartFileRange
 import com.intellij.psi.impl.light.LightElement
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProviderBase
 import com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage
@@ -74,6 +75,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     override fun prepare(
       chainBuilder: ModPlanChainBuilder,
       subject: SymbolPointer,
+      owner: ModPlanRenameProvider,
       elementsForRename: ElementsForRename,
     ): ModPlanChain<ElementsForRename> {
       val element = subject.element()?.takeIf(applicable) ?: return chainBuilder.passValue(elementsForRename)
@@ -164,6 +166,7 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     override fun prepare(
       chainBuilder: ModPlanChainBuilder,
       subject: SymbolPointer,
+      owner: ModPlanRenameProvider,
       elementsForRename: ElementsForRename,
     ): ModPlanChain<ElementsForRename> {
       val newName = elementsForRename.newNameOf(subject) ?: return chainBuilder.passValue(elementsForRename)
@@ -191,6 +194,18 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
 
     override fun analyze(subject: SymbolPointer, elementsForRename: ElementsForRename, keptUsages: List<SubjectUsage>): ModPlanAnalysisResult =
       throw AssertionError("analyze of a legacy only owner")
+  }
+
+  /** A provider on the base class that claims every subject. It logs each element that it prepares with its [name]. */
+  private inner class ClaimingProvider(private val name: String) : ModPlanRenameProviderBase() {
+    override fun isOwner(subject: SymbolPointer): Boolean = true
+
+    override fun prepareRenaming(element: PsiElement, newName: String, renamed: MutableMap<PsiElement, String>, answers: ModPlanOptionValues) {
+      log.add("prepare $name ${nameOf(element)}")
+    }
+
+    override fun usagesOf(element: PsiElement, newName: String, request: ModPlanRequest, renamed: Map<PsiElement, String>): List<UsageInfo> =
+      emptyList()
   }
 
   /** A factory of the renamers of [target]. Its renamer renames [related] to `related.txt`, or renames nothing if it is null. */
@@ -579,6 +594,19 @@ class ModPlanRenameEngineTest : BasePlatformTestCase() {
     assertEquals(other.virtualFile, refused.location?.virtualFile)
     assertEquals(listOf("substitute a.txt readByProvider=false", "prepare a.txt to renamed.txt"), log)
     assertEquals(1, ownerQuestionsOfOther)
+  }
+
+  /**
+   * The engine gives the owner to each provider. By default only the owner prepares, and the first provider that claims a subject owns it.
+   */
+  fun testOnlyTheFirstProviderThatClaimsTheTargetPreparesIt() {
+    val file = myFixture.configureByText("a.txt", "a")
+    ExtensionTestUtil.maskExtensions(ModPlanRenameProvider.EP_NAME, listOf(ClaimingProvider("first"), ClaimingProvider("second")),
+                                     testRootDisposable)
+
+    plan(file)
+
+    assertEquals(listOf("prepare first a.txt"), log)
   }
 
   fun testEditsAreInTheOrderOfTheSubjects() {

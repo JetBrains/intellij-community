@@ -146,6 +146,7 @@ public interface ModPlanRenameProvider {
    * the engine calls every provider, the owner first. A provider that adds nothing to the rename of {@code subject} returns
    * {@code elementsForRename}.
    *
+   * @param owner the owner of {@code subject}, see {@link #isOwner}
    * @param elementsForRename everything that is renamed so far, which holds {@code subject} with its new name
    * @return the chain that ends with {@code elementsForRename} and what is renamed with {@code subject}, such as the accessors of a
    * property
@@ -153,6 +154,7 @@ public interface ModPlanRenameProvider {
   @RequiresReadLock
   default @NotNull ModPlanChain<ElementsForRename> prepare(@NotNull ModPlanChainBuilder chainBuilder,
                                                            @NotNull SymbolPointer subject,
+                                                           @NotNull ModPlanRenameProvider owner,
                                                            @NotNull ElementsForRename elementsForRename) {
     return chainBuilder.passValue(elementsForRename);
   }

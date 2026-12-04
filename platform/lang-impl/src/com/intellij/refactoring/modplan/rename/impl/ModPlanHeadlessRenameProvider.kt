@@ -9,6 +9,7 @@ import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanQuestion
 import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider
 import com.intellij.refactoring.modplan.rename.ModPlanRenameLanguages
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
 import com.intellij.refactoring.rename.HeadlessRenamePsiElementProcessor
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.refactoring.rename.RenamePsiElementProcessorBase
@@ -56,7 +57,7 @@ class ModPlanHeadlessRenameProvider : ModPlanBridgeRenameProvider(RenamePsiEleme
    * The headless processors are not registered as processors, so they add to the rename of every element that a headless processor claims,
    * also if another provider owns it. The default processor renames nothing with an element.
    */
-  override fun shouldPrepareWith(subject: SymbolPointer): Boolean {
+  override fun shouldPrepareWith(subject: SymbolPointer, owner: ModPlanRenameProvider): Boolean {
     val element = subject.element() ?: return false
     if (!isHeadlessRenameSupported(element.language)) return false
     val owner = headlessProcessorsOf(element).firstOrNull() ?: return false

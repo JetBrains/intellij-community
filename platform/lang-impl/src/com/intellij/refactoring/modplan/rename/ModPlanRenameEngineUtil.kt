@@ -231,7 +231,7 @@ internal fun prepareSubject(chainBuilder: ModPlanChainBuilder, subject: SymbolPo
   return providers.fold(chainBuilder.passValue(renamedSubjects.elements)) { chain, provider ->
     chain.andThen { afterProvider, prepared ->
       if (prepared.newNameOf(subject) == null) return@andThen afterProvider.passValue(prepared)
-      provider.prepare(afterProvider, subject, prepared)
+      provider.prepare(afterProvider, subject, owner, prepared)
     }
   }.andThen { afterProviders, prepared -> afterProviders.passValue(renamedSubjects.withElements(prepared)) }
 }
