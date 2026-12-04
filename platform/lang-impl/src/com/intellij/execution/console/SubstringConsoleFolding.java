@@ -10,6 +10,11 @@ import java.util.List;
 
 final class SubstringConsoleFolding extends ConsoleFolding {
   @Override
+  public void prepareInBackground() {
+    ConsoleFoldingSettings.getSettings();
+  }
+
+  @Override
   public boolean shouldFoldLine(@NotNull Project project, @NotNull String line) {
     return ConsoleFoldingSettings.getSettings().shouldFoldLine(line);
   }
