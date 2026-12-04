@@ -3,6 +3,7 @@ package com.jetbrains.python.sdk.conda.execution
 
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.platform.eel.isWindows
+import com.intellij.platform.eel.provider.asPathOnEel
 import com.intellij.platform.eel.provider.osFamily
 import com.intellij.python.community.execService.BinOnEel
 import com.intellij.python.community.execService.BinOnTarget
@@ -13,11 +14,11 @@ import com.intellij.python.community.execService.ProcessOutputTransformer
 import com.intellij.python.community.execService.ZeroCodeJsonParserTransformer
 import com.intellij.python.community.execService.ZeroCodeStdoutTransformer
 import com.intellij.python.community.execService.toEnvVars
+import com.intellij.python.sdk.backend.activationEnvironment
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.packaging.common.PythonOutdatedPackage
 import com.jetbrains.python.packaging.common.PythonPackage
 import com.jetbrains.python.packaging.getCondaBasePython
-import com.intellij.python.sdk.backend.activationEnvironment
 import com.jetbrains.python.sdk.conda.execution.models.CondaEnvInfo
 import com.jetbrains.python.sdk.flavors.conda.PyCondaEnvIdentity
 import com.jetbrains.python.sdk.flavors.conda.PyCondaFlavorData
@@ -68,7 +69,7 @@ object CondaExecutor {
   }
 
   suspend fun createFileEnv(binaryToExec: BinaryToExec, environmentYaml: Path): PyResult<Unit> {
-    val args = listOf("env", "create", "-f", environmentYaml.pathString)
+    val args = listOf("env", "create", "-f", environmentYaml.asPathOnEel())
     return runConda(
       binaryToExec, args, null
     ) { PyResult.success(Unit) }
@@ -76,14 +77,14 @@ object CondaExecutor {
 
   /** `conda env create -f [environmentYaml]` with the name or the prefix of [envIdentity], whatever the file names. */
   suspend fun createFileEnv(binaryToExec: BinaryToExec, environmentYaml: Path, envIdentity: PyCondaEnvIdentity): PyResult<Unit> {
-    val args = listOf("env", "create", "-f", environmentYaml.pathString)
+    val args = listOf("env", "create", "-f", environmentYaml.asPathOnEel())
     return runConda(
       binaryToExec, args, envIdentity
     ) { PyResult.success(Unit) }
   }
 
-  suspend fun updateFromEnvironmentFile(binaryToExec: BinaryToExec, envYmlPath: String, envIdentity: PyCondaEnvIdentity): PyResult<Unit> {
-    val args = listOf("env", "update", "--file", envYmlPath, "--prune")
+  suspend fun updateFromEnvironmentFile(binaryToExec: BinaryToExec, environmentYaml: Path, envIdentity: PyCondaEnvIdentity): PyResult<Unit> {
+    val args = listOf("env", "update", "--file", environmentYaml.asPathOnEel(), "--prune")
     return runConda(
       binaryToExec, args, envIdentity
     ) { PyResult.success(Unit) }

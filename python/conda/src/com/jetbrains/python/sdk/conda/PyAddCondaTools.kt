@@ -4,6 +4,10 @@ package com.jetbrains.python.sdk.conda
 import com.jetbrains.python.sdk.ModuleOrProject
 import com.intellij.execution.target.FullPathOnTarget
 import com.intellij.execution.target.TargetEnvironmentConfiguration
+import com.intellij.platform.eel.path.EelPathException
+import com.intellij.platform.eel.provider.getEelDescriptor
+import com.intellij.platform.eel.provider.utils.Path
+import com.intellij.python.sdk.backend.PySdkBundle
 import com.intellij.python.community.execService.BinOnEel
 import com.intellij.python.community.execService.BinOnTarget
 import com.intellij.python.sdk.backend.PythonInterpreter
@@ -52,7 +56,8 @@ suspend fun PyCondaCommand.createCondaSdkFromExistingEnvironment(
 
   val targetConfig = targetConfig
   val creationRequest = if (targetConfig == null) {
-    SdkCreationRequest.EelSdk(Path(interpreterPath), PythonSdkAdditionalData(flavorAndData, workingDirectory))
+    val pythonBinary = pathOnMachineOfConda(interpreterPath).getOr { return it }
+    SdkCreationRequest.EelSdk(pythonBinary, PythonSdkAdditionalData(flavorAndData, workingDirectory))
   }
   else {
     val addData = PyTargetAwareAdditionalData(flavorAndData, workingDirectory, targetConfig).also {
@@ -71,6 +76,21 @@ suspend fun PyCondaCommand.createCondaSdkFromExistingEnvironment(
   // The paths are set up when a PyProject registers the interpreter.
   return PyResult.success(pythonInterpreter)
 }
+
+/**
+ * [pathOnConda], a path that conda gave, as a path of the IDE.
+ *
+ * conda gives the path of its own machine, for example `/home/user/miniconda3/envs/foo/bin/python` on WSL. [Path.of]
+ * reads it as a path of the local machine, `\home\user\...` on Windows, so the path is parsed on the Eel machine of
+ * the conda. Without a target, [PyCondaCommand.fullCondaPathOnTarget] is a path of the IDE, so it knows that machine.
+ */
+private fun PyCondaCommand.pathOnMachineOfConda(pathOnConda: FullPathOnTarget): PyResult<Path> =
+  try {
+    PyResult.success(Path(pathOnConda, getCondaPath().getEelDescriptor()))
+  }
+  catch (_: EelPathException) {
+    PyResult.localizedError(PySdkBundle.message("path.validation.invalid", pathOnConda))
+  }
 
 /** The SDK data of the existing conda env [condaEnv], for the project in [workingDirectory]. */
 internal fun condaSdkDataOf(condaEnv: PyCondaEnv, workingDirectory: Path): PythonSdkAdditionalData =

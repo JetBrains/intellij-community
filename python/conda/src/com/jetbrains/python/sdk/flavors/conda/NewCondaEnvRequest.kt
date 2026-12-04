@@ -64,9 +64,7 @@ sealed class NewCondaEnvRequest {
       //If environment already exists we need to update it because it cannot be recreated on windows
       val existingNames = existingEnvs.mapNotNull { (it.envIdentity as? PyCondaEnvIdentity.NamedEnv)?.envName }
       return if (envName != DEFAULT_ENV_NAME && envName in existingNames) {
-        CondaExecutor.updateFromEnvironmentFile(binaryToExec,
-                                                environmentYaml.toString(),
-                                                PyCondaEnvIdentity.NamedEnv(envName))
+        CondaExecutor.updateFromEnvironmentFile(binaryToExec, environmentYaml, PyCondaEnvIdentity.NamedEnv(envName))
       }
       else {
         CondaExecutor.createFileEnv(binaryToExec, environmentYaml)

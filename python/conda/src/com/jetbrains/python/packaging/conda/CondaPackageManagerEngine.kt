@@ -29,7 +29,7 @@ private data class CondaEnvExecution(val conda: BinaryToExec, val env: PyCondaEn
 internal class CondaPackageManagerEngine(private val interpreter: PythonInterpreter) : PythonPackageManagerEngine {
   suspend fun updateFromEnvironmentFile(envFile: VirtualFile): PyResult<Unit> {
     val (conda, env) = condaEnvExecution().getOr { return it }
-    return CondaExecutor.updateFromEnvironmentFile(conda, envFile.path, env)
+    return CondaExecutor.updateFromEnvironmentFile(conda, envFile.toNioPath(), env)
   }
 
   suspend fun exportToEnvironmentFile(): PyResult<String> {

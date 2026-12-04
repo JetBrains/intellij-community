@@ -31,8 +31,9 @@ internal fun PythonAddInterpreterModel<*>.createCondaCommand(): PyResult<PyConda
   val targetEnvironmentConfiguration = fileSystem.targetEnvironmentConfiguration
   val executable = condaViewModel.condaExecutable.get() ?: return PyResult.localizedError(message("python.sdk.select.conda.path.title"))
   val path = executable.pathHolder.getOr { return it }
-  return PyCondaCommand(fullCondaPathOnTarget = path.toStringOnRemoteMachine(),
-                        targetConfig = targetEnvironmentConfiguration).let { PyResult.success(it) }
+  // Without a target, PyCondaCommand reads the path as a path of the IDE: the form on the Eel machine would run a local conda
+  return PyCondaCommand(fullCondaPathOnTarget = path.toStringPossiblyMRFS(), targetConfig = targetEnvironmentConfiguration)
+    .let { PyResult.success(it) }
 }
 
 internal suspend fun PythonAddInterpreterModel<*>.createCondaEnvironment(
@@ -95,7 +96,7 @@ internal suspend fun PythonAddInterpreterModel<*>.createSdkFromCondaEnv(
 
   val workingDirectory =
     moduleOrProject.workingDirectory ?: return PyResult.localizedError(message("python.sdk.project.working.directory.not.found"))
-  val pythonInterpreter = PyCondaCommand(fullCondaPathOnTarget = pathHolder.toStringOnRemoteMachine(),
+  val pythonInterpreter = PyCondaCommand(fullCondaPathOnTarget = pathHolder.toStringPossiblyMRFS(),
                                          targetConfig = fileSystem.targetEnvironmentConfiguration).createCondaSdkFromExistingEnvironment(
     moduleOrProject = moduleOrProject,
     condaIdentity = pyCondaEnv.envIdentity,

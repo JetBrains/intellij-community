@@ -9,7 +9,7 @@ import com.jetbrains.python.project.PyProject
 import com.intellij.python.sdk.common.PyInterpreterRef
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.intellij.python.sdk.backend.evolution.PyEvoEnvironmentProvider
-import kotlin.io.path.pathString
+import com.intellij.platform.eel.provider.asPathOnEel
 import com.intellij.python.sdk.common.evolution.EvoRecreateDto
 import com.intellij.python.sdk.common.evolution.EvoLeafDto
 import com.intellij.python.sdk.backend.evolution.EvoRecreateSpec
@@ -63,7 +63,8 @@ internal class CondaEvoEnvironmentProvider : PyEvoEnvironmentProvider {
     // Presence check only: the rows are grouped by where each env lives, not by where conda itself is installed.
     executableOrNull(context.fileSystem) ?: return evoWarning(PyCondaBundle.message("evolution.conda.executable.is.not.found"))
     // The same listing [createInterpreter] reads, so a row names its env by the env ref that finds it again.
-    val envs = condaEnvs(context.fileSystem).getOrNull()?.mapNotNull { it.toCondaEnv() } ?: return EvoLoadResultDto.Ok(emptyList())
+    val envs = condaEnvs(context.fileSystem).getOrNull()?.mapNotNull { it.toCondaEnv(context.fileSystem) }
+               ?: return EvoLoadResultDto.Ok(emptyList())
     // One section per folder the envs actually live in, labelled with that folder — the same grouping the venv-based tools
     // use. Conda keeps a base env at the installation root and the named ones under its `envs/`, so this separates the two
     // (and keeps several conda installations apart) instead of filing everything under one heading.
@@ -113,10 +114,21 @@ internal class CondaEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   /** The directory of the env at [envRef], or null when conda reports no such env. */
   private suspend fun envDirOf(fileSystem: FileSystem<PathHolder.Eel>, envRef: String): Path? {
     val env = condaEnvs(fileSystem).getOrNull()?.firstOrNull { it.envIdentity.userReadableName == envRef } ?: return null
-    return when (val identity = env.envIdentity) {
-      is PyCondaEnvIdentity.UnnamedEnv -> identity.envPath.toNioPathOrNull()
-      is PyCondaEnvIdentity.NamedEnv -> identity.envPath?.toNioPathOrNull()
-    }
+    return env.envIdentity.envDir(fileSystem)
+  }
+
+  /**
+   * The directory of this env as a path of the IDE, or null when conda reports none.
+   *
+   * conda reports the path of its own machine, such as `/home/user/miniconda3/envs/foo` on WSL, so [fileSystem] parses
+   * it on that machine. `toNioPathOrNull` would read it as a path of the local machine.
+   */
+  private fun PyCondaEnvIdentity.envDir(fileSystem: FileSystem<PathHolder.Eel>): Path? {
+    val envPath = when (this) {
+      is PyCondaEnvIdentity.UnnamedEnv -> envPath
+      is PyCondaEnvIdentity.NamedEnv -> envPath
+    } ?: return null
+    return fileSystem.parsePath(envPath).successOrNull?.path
   }
 
   /**
@@ -181,7 +193,8 @@ internal class CondaEvoEnvironmentProvider : PyEvoEnvironmentProvider {
                         ?: return PyResult.localizedError(PySdkBundle.message("evolution.error.bad.python.version", spec.baseToken, ""))
     PyCondaEnv.createEnv(
       PyCondaCommand(condaExecutable.path.toString(), null),
-      NewCondaEnvRequest.EmptyUnnamedEnv(languageLevel, envDir.pathString),
+      // conda reads the prefix on its own machine, and the prefix becomes the identity of the env
+      NewCondaEnvRequest.EmptyUnnamedEnv(languageLevel, envDir.asPathOnEel()),
     ).getOr { return it }
     return createInterpreter(context, ref)
   }
@@ -221,12 +234,9 @@ internal class CondaEvoEnvironmentProvider : PyEvoEnvironmentProvider {
   private data class CondaEnv(val name: @NlsSafe String, val root: Path, val binary: Path?, val envRef: String)
 
   /** This env as a row shows it, or null when conda reports no directory for it. */
-  private fun PyCondaEnv.toCondaEnv(): CondaEnv? {
+  private fun PyCondaEnv.toCondaEnv(fileSystem: FileSystem<PathHolder.Eel>): CondaEnv? {
     val identity = envIdentity
-    val root = when (identity) {
-      is PyCondaEnvIdentity.UnnamedEnv -> identity.envPath
-      is PyCondaEnvIdentity.NamedEnv -> identity.envPath
-    }?.toNioPathOrNull() ?: return null
+    val root = identity.envDir(fileSystem) ?: return null
     val name = when (identity) {
       is PyCondaEnvIdentity.NamedEnv -> identity.envName
       is PyCondaEnvIdentity.UnnamedEnv -> root.name
