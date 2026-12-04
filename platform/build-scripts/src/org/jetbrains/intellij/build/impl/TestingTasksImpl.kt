@@ -1440,7 +1440,6 @@ private fun publishTestDiscovery(messages: BuildMessages, file: String?) {
 
 private val COMMUNITY_AGGREGATOR_JPS_MODULES_ALLOWLIST = setOf(
   "intellij.gradle.tests",
-  "intellij.platform.jewel.markdown.testing",
   "intellij.platform.remoteServers.targetsIntegrationTests",
   "intellij.python.test.env.junit4",
 )
