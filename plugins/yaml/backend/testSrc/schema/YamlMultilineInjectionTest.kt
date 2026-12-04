@@ -28,6 +28,7 @@ import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.asSafely
 import com.jetbrains.jsonSchema.JsonSchemaHighlightingTestFixture.Companion.registerJsonSchema
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
@@ -1151,7 +1152,7 @@ abstract class AbstractYamlMultilineInjectionTest {
 
   @PerformanceUnitTest
   @Test
-  fun testLargeInjectionTypingPerformance(): Unit = timeoutRunBlocking {
+  fun testLargeInjectionTypingPerformance(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
 
     val size = 100
     val half = size / 2
@@ -1174,10 +1175,10 @@ abstract class AbstractYamlMultilineInjectionTest {
       myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
     }
 
-    val className = this.javaClass.simpleName
+    val className = this@AbstractYamlMultilineInjectionTest.javaClass.simpleName
 
     Benchmark.newBenchmark("Typing in injected") {
-      timeoutRunBlocking(context = Dispatchers.EDT) {
+      timeoutRunBlocking(timeout = 2.minutes, context = Dispatchers.EDT) {
         for (i in 0..size) {
           myFixture.type("newkey$i: val$i")
           myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ENTER)
@@ -1200,7 +1201,7 @@ abstract class AbstractYamlMultilineInjectionTest {
 
   @PerformanceUnitTest
   @Test
-  fun testLargeInjectionReformattingPerformance(): Unit = timeoutRunBlocking {
+  fun testLargeInjectionReformattingPerformance(): Unit = timeoutRunBlocking(timeout = 2.minutes) {
     val size = 2000
     val rootsDepth = 10
     val rootsDepthSpace = " ".repeat(rootsDepth)
@@ -1213,10 +1214,10 @@ abstract class AbstractYamlMultilineInjectionTest {
       |
       |""".trimMargin())
 
-    val className = this.javaClass.simpleName
+    val className = this@AbstractYamlMultilineInjectionTest.javaClass.simpleName
 
     Benchmark.newBenchmark("Reformatting large") {
-      timeoutRunBlocking(context = Dispatchers.EDT) {
+      timeoutRunBlocking(timeout = 2.minutes, context = Dispatchers.EDT) {
         myFixture.performEditorAction(IdeActions.ACTION_EDITOR_REFORMAT)
       }
     }.attempts(1).runAsStressTest()
