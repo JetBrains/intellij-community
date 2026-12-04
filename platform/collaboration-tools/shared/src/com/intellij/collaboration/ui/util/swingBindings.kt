@@ -7,7 +7,6 @@ import com.intellij.collaboration.async.collectScoped
 import com.intellij.collaboration.ui.ComboBoxWithActionsModel
 import com.intellij.collaboration.ui.setContentPreservingFocus
 import com.intellij.collaboration.ui.setHtmlBody
-import com.intellij.collaboration.ui.setItems
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.editor.Document
@@ -71,27 +70,64 @@ private val BUSY_BINDING: Key<Job> = Key.create("Collaboration.Binding.Busy")
 private val SELECTED_BINDING: Key<Job> = Key.create("Collaboration.Binding.Selected")
 
 /**
- * Binds the state of the combo box model with the given items and selection states,
- * and gives each new selection of the model to [onSelected].
+ * Binds the items and the selected item of the combo box model to [selection],
+ * and gives each item that the user selects to [onSelected].
+ * The model shows the items in the order of the items of [selection].
+ * A change that the binding applies does not go to [onSelected].
  */
 @RequiresEdt
 fun <T : Any> MutableCollectionComboBoxModel<T>.bindIn(
   scope: CoroutineScope,
-  items: StateFlow<Collection<T>>,
-  selectionState: StateFlow<T?>,
-  sortComparator: Comparator<T>,
-  onSelected: (T?) -> Unit,
+  selection: StateFlow<ListWithSelection<T>>,
+  onSelected: (T) -> Unit,
 ) {
-  scope.launchUiBinding(items) {
-    setItems(it.sortedWith(sortComparator))
-  }
-  addSelectionChangeListenerIn(scope) {
-    @Suppress("UNCHECKED_CAST")
-    onSelected(selectedItem as? T)
-  }
-  scope.launchUiBinding(selectionState) { item ->
-    if (selectedItem != item) {
-      selectedItem = item
+  bindListSelectionIn(scope, selection, { if (items != it) replaceAll(it) }, onSelected)
+}
+
+/**
+ * Binds the items and the selected item of the combo box model to [selection].
+ * [setItems] puts the items into the model at the same indices,
+ * so the binding finds the selected item of the model by its index in the applied items.
+ * Each item that the user selects goes to [onSelected]. A change that the binding applies does not go to [onSelected].
+ */
+private fun <T> ComboBoxModel<*>.bindListSelectionIn(
+  scope: CoroutineScope,
+  selection: StateFlow<ListWithSelection<T>>,
+  setItems: (List<T>) -> Unit,
+  onSelected: (T) -> Unit,
+) {
+  val model = this
+  scope.launchUiBindingCoroutine {
+    var applied = ListWithSelection.simple(emptyList<T>(), null)
+    val listener = object : ListDataListener {
+      var isActive = true
+
+      override fun contentsChanged(e: ListDataEvent) {
+        if (!isActive || e.index0 != -1 || e.index1 != -1) return
+        val selected = model.selectedItem ?: return
+        val index = (0 until model.size).firstOrNull { model.getElementAt(it) == selected } ?: return
+        applied.items.getOrNull(index)?.let(onSelected)
+      }
+
+      override fun intervalAdded(e: ListDataEvent) {}
+      override fun intervalRemoved(e: ListDataEvent) {}
+    }
+    addListDataListener(listener)
+    try {
+      selection.collect {
+        listener.isActive = false
+        try {
+          setItems(it.items)
+          selectedItem = if (it.selectedIndex in it.items.indices) getElementAt(it.selectedIndex) else null
+          applied = it
+        }
+        finally {
+          listener.isActive = true
+        }
+      }
+    }
+    finally {
+      removeListDataListener(listener)
     }
   }
 }

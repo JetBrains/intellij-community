@@ -42,26 +42,78 @@ import javax.swing.border.EmptyBorder
 @TestApplication
 class SwingBindingsTest {
   @Test
-  fun `combo box model binding sorts the items and follows the selection in both directions`() =
+  fun `combo box model binding follows the list selection and gives the selections of the user`() =
     timeoutRunBlocking(context = Dispatchers.EDT) {
       val model = MutableCollectionComboBoxModel<String>()
-      val items = MutableStateFlow(listOf("b", "a"))
-      val selection = MutableStateFlow<String?>("b")
+      val selection = MutableStateFlow(ListWithSelection.simple(listOf("a", "b"), "b"))
+      val picks = mutableListOf<String>()
       val bindingScope = childScope("combo box model binding")
-      model.bindIn(bindingScope, items, selection, naturalOrder()) { selection.value = it }
+      model.bindIn(bindingScope, selection) { picks += it }
       assertEquals(listOf("a", "b"), model.items)
       assertEquals("b", model.selectedItem)
 
-      selection.value = "a"
+      selection.value = ListWithSelection.simple(listOf("a", "b"), "a")
       awaitUntil { model.selectedItem == "a" }
 
       model.selectedItem = "b"
-      assertEquals("b", selection.value)
-
-      items.value = listOf("c", "b")
-      awaitUntil { model.items == listOf("b", "c") }
+      assertEquals(listOf("b"), picks)
       bindingScope.cancel()
     }
+
+  @Test
+  fun `combo box model binding does not give the changes that it applies`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val model = MutableCollectionComboBoxModel<String>()
+    val selection = MutableStateFlow(ListWithSelection.simple(listOf("a", "b"), "b"))
+    val picks = mutableListOf<String>()
+    val bindingScope = childScope("combo box model binding")
+    model.bindIn(bindingScope, selection) { picks += it }
+
+    selection.value = ListWithSelection.simple(listOf("c", "d"), "d")
+    awaitUntil { model.items == listOf("c", "d") }
+    assertEquals("d", model.selectedItem)
+
+    selection.value = ListWithSelection.simple(emptyList(), null)
+    awaitUntil { model.items.isEmpty() }
+    assertEquals(null, model.selectedItem)
+    assertEquals(emptyList<String>(), picks)
+    bindingScope.cancel()
+  }
+
+  @Test
+  fun `combo box model binding keeps the order of the list`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val model = MutableCollectionComboBoxModel<String>()
+    val selection = MutableStateFlow(ListWithSelection.simple(listOf("a", "c"), "c"))
+    val picks = mutableListOf<String>()
+    val bindingScope = childScope("combo box model binding")
+    model.bindIn(bindingScope, selection) { picks += it }
+
+    selection.value = ListWithSelection.simple(listOf("a", "b", "c"), "c")
+    awaitUntil { model.items == listOf("a", "b", "c") }
+    assertEquals("c", model.selectedItem)
+
+    model.selectedItem = "b"
+    assertEquals(listOf("b"), picks)
+    bindingScope.cancel()
+  }
+
+  @Test
+  fun `combo box model binding selects no item for an index outside the items`() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val model = MutableCollectionComboBoxModel<String>()
+    val selection = MutableStateFlow(ListWithSelection.simple(listOf("a", "b"), "b"))
+    val bindingScope = childScope("combo box model binding")
+    model.bindIn(bindingScope, selection) {}
+
+    selection.value = object : ListWithSelection<String> {
+      override val items = listOf("c", "d")
+      override val selectedIndex = 2
+    }
+    awaitUntil { model.items == listOf("c", "d") }
+    assertEquals(null, model.selectedItem)
+
+    selection.value = ListWithSelection.simple(listOf("c", "d"), "d")
+    awaitUntil { model.selectedItem == "d" }
+    bindingScope.cancel()
+  }
 
   @Test
   fun `selected item binding follows the selection in both directions`() = timeoutRunBlocking(context = Dispatchers.EDT) {

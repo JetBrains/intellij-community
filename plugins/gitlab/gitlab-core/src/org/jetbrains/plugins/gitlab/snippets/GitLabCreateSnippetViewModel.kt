@@ -1,7 +1,11 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.snippets
 
+import com.intellij.collaboration.async.combineStates
+import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.snippets.PathHandlingMode
+import com.intellij.collaboration.ui.util.ListWithSelection
+import com.intellij.collaboration.ui.util.selectedItem
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.logger
@@ -59,14 +63,13 @@ internal class GitLabCreateSnippetViewModel(
   contents: Deferred<List<GitLabSnippetFileContents>>,
   _data: GitLabCreateSnippetViewModelData,
 ) {
-  /** Flow of GitLab accounts taken from [GitLabAccountManager]. */
-  val glAccounts: StateFlow<Set<GitLabAccount>> = glAccountManager.accountsState
+  private val glAccounts: StateFlow<Set<GitLabAccount>> = glAccountManager.accountsState
 
   /**
-   * Flow of the currently chosen account to use.
-   * By default, this will be the first account found by [GitLabAccountManager].
+   * The account of [selectAccount].
+   * At first, it is the default account, or an account of the server of the project, or the first account.
    */
-  val glAccount: MutableStateFlow<GitLabAccount?> = run {
+  private val wantedAccount: MutableStateFlow<GitLabAccount?> = run {
     val server = project.service<GitLabProjectsManager>().knownRepositoriesState.value.firstOrNull()?.repository?.serverPath
     val account = project.service<GitLabProjectDefaultAccountHolder>().account
                   ?: glAccounts.value.find { it.server == server }
@@ -74,23 +77,41 @@ internal class GitLabCreateSnippetViewModel(
     MutableStateFlow(account)
   }
 
-  /** Flow of [GitLabProjectCoordinates] based on the current selection of account. */
-  val glRepositories: StateFlow<List<GitLabProjectCoordinates>> = glAccount.flatMapLatest { account ->
-    if (account == null) return@flatMapLatest flowOf(emptyList())
+  /**
+   * The accounts sorted by name, and the selected account.
+   * When the accounts do not have the account of [selectAccount], the first account is selected.
+   */
+  val glAccountSelection: StateFlow<ListWithSelection<GitLabAccount>> = combineStates(glAccounts, wantedAccount) { accounts, account ->
+    ListWithSelection.simple(accounts.sortedBy { it.name }, account)
+  }
 
-    glApiManager.getClient(account).graphQL
-      .getSnippetAllowedProjects()
-      .catch {
-        LOG.warn("Failed to load the list of snippet-enabled projects for account $account", it)
-        emit(emptyList())
-      }
-  }.stateIn(cs, SharingStarted.Lazily, listOf())
+  /** The projects of the selected account that allow snippets. */
+  private val glRepositories: StateFlow<List<GitLabProjectCoordinates>> =
+    glAccountSelection.mapState { it.selectedItem }.flatMapLatest { account ->
+      if (account == null) return@flatMapLatest flowOf(emptyList())
+
+      glApiManager.getClient(account).graphQL
+        .getSnippetAllowedProjects()
+        .catch {
+          LOG.warn("Failed to load the list of snippet-enabled projects for account $account", it)
+          emit(emptyList())
+        }
+    }.stateIn(cs, SharingStarted.Lazily, listOf())
 
   /**
-   * The project the snippet will be posted under.
-   * Can be `null` or `Optional.empty`, but both mean the project coordinates are left unassigned.
+   * The project of [selectProject]. `Optional.empty` means that the snippet has no project.
    */
-  val onProject: MutableStateFlow<Optional<GitLabProjectCoordinates>?> = MutableStateFlow(Optional.empty())
+  private val wantedProject: MutableStateFlow<Optional<GitLabProjectCoordinates>> = MutableStateFlow(Optional.empty())
+
+  /**
+   * The unassigned project and [glRepositories] sorted by path, and the selected project.
+   * When the list does not have the project of [selectProject], the unassigned project is selected.
+   */
+  val projectSelection: StateFlow<ListWithSelection<Optional<GitLabProjectCoordinates>>> =
+    combineStates(glRepositories, wantedProject) { repositories, project ->
+      val sortedRepositories = repositories.sortedBy { it.projectPath.toString() }.map { Optional.of(it) }
+      ListWithSelection.simple(listOf(Optional.empty<GitLabProjectCoordinates>()) + sortedRepositories, project)
+    }
 
   /**
    * Lists the collected contents for the snippet that are completely empty.
@@ -113,8 +134,8 @@ internal class GitLabCreateSnippetViewModel(
     cs.launch {
       val projectsManager = project.serviceAsync<GitLabProjectsManager>()
       glRepositories.collectLatest { glProjects ->
-        onProject.update {
-          if (it?.isPresent == true) {
+        wantedProject.update {
+          if (it.isPresent) {
             return@update it
           }
 
@@ -128,13 +149,27 @@ internal class GitLabCreateSnippetViewModel(
   }
 
   /**
+   * Selects [account] when the accounts have it, now or later.
+   */
+  fun selectAccount(account: GitLabAccount) {
+    wantedAccount.value = account
+  }
+
+  /**
+   * Selects [project] for the snippet. `Optional.empty` selects no project.
+   */
+  fun selectProject(project: Optional<GitLabProjectCoordinates>) {
+    wantedProject.value = project
+  }
+
+  /**
    * Converts the values in this view model to a final immutable result.
    */
   suspend fun toResult(): GitLabCreateSnippetResult? {
-    val account = glAccount.value ?: return null
+    val account = glAccountSelection.value.selectedItem ?: return null
     return GitLabCreateSnippetResult(
       account,
-      onProject.value?.getOrNull(),
+      projectSelection.value.selectedItem?.getOrNull(),
       nonEmptyContents.await(),
       data.value
     )

@@ -1610,6 +1610,14 @@ f:com.intellij.collaboration.ui.codereview.diff.viewer.DiffViewerUtilKt
 - mouseMoved(java.awt.event.MouseEvent):V
 *f:com.intellij.collaboration.ui.util.ListSelectionUtilKt
 - sf:getSelectedItem(com.intellij.openapi.ListSelection):java.lang.Object
+*:com.intellij.collaboration.ui.util.ListWithSelection
+- *sf:Companion:com.intellij.collaboration.ui.util.ListWithSelection$Companion
+- a:getItems():java.util.List
+- a:getSelectedIndex():I
+*f:com.intellij.collaboration.ui.util.ListWithSelection$Companion
+- f:simple(java.util.List,java.lang.Object):com.intellij.collaboration.ui.util.ListWithSelection
+*f:com.intellij.collaboration.ui.util.ListWithSelectionKt
+- sf:getSelectedItem(com.intellij.collaboration.ui.util.ListWithSelection):java.lang.Object
 *f:com.intellij.collaboration.ui.util.SwingBindingsKt
 - sf:bindBackgroundIn(javax.swing.JComponent,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow):V
 - sf:bindBorderIn(javax.swing.JComponent,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow):V
@@ -1622,7 +1630,7 @@ f:com.intellij.collaboration.ui.codereview.diff.viewer.DiffViewerUtilKt
 - sf:bindEnabledIn(javax.swing.Action,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow):V
 - sf:bindEnabledIn(javax.swing.JComponent,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow):V
 - sf:bindIconIn(javax.swing.JLabel,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow):V
-- sf:bindIn(com.intellij.ui.MutableCollectionComboBoxModel,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow,kotlinx.coroutines.flow.StateFlow,java.util.Comparator,kotlin.jvm.functions.Function1):V
+- sf:bindIn(com.intellij.ui.MutableCollectionComboBoxModel,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow,kotlin.jvm.functions.Function1):V
 - sf:bindProgressIn(com.intellij.vcs.ui.ProgressStripe,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow):V
 - sf:bindSelectedIn(javax.swing.JToggleButton,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow,kotlin.jvm.functions.Function1):V
 - sf:bindSelectedItemIn(javax.swing.ComboBoxModel,kotlinx.coroutines.CoroutineScope,kotlinx.coroutines.flow.StateFlow,kotlin.jvm.functions.Function1):V

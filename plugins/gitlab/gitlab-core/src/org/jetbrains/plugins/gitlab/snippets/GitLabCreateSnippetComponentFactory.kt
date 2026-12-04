@@ -2,7 +2,6 @@
 package org.jetbrains.plugins.gitlab.snippets
 
 import com.intellij.collaboration.async.childScope
-import com.intellij.collaboration.async.mapState
 import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.snippets.PathHandlingMode
 import com.intellij.collaboration.ui.util.bindIn
@@ -60,8 +59,8 @@ internal object GitLabCreateSnippetComponentFactory {
 
         cs.launch {
           val hasNonEmptyContents = createSnippetVm.nonEmptyContents.await().isNotEmpty()
-          createSnippetVm.glAccounts.collectLatest {
-            isOKActionEnabled = hasNonEmptyContents && it.isNotEmpty()
+          createSnippetVm.glAccountSelection.collectLatest {
+            isOKActionEnabled = hasNonEmptyContents && it.items.isNotEmpty()
           }
         }
       }
@@ -90,14 +89,7 @@ internal object GitLabCreateSnippetComponentFactory {
         return panel {
           row(message("snippet.create.project.label")) {
             val model = MutableCollectionComboBoxModel<Optional<GitLabProjectCoordinates>>()
-            model.bindIn(
-              cs,
-              createSnippetVm.glRepositories.mapState(cs) { repositories ->
-                listOf(Optional.empty<GitLabProjectCoordinates>()) + repositories.map { Optional.of(it) }
-              },
-              createSnippetVm.onProject,
-              Comparator.comparing { it.getOrNull()?.projectPath?.toString() ?: "" }
-            ) { createSnippetVm.onProject.value = it }
+            model.bindIn(cs, createSnippetVm.projectSelection, createSnippetVm::selectProject)
 
             comboBox(
               model,
@@ -168,9 +160,7 @@ internal object GitLabCreateSnippetComponentFactory {
           // Account selection if >1 accounts available
           row(message("snippet.create.account.label")) {
             val model = MutableCollectionComboBoxModel<GitLabAccount>()
-            model.bindIn(cs, createSnippetVm.glAccounts, createSnippetVm.glAccount, Comparator.comparing { it.name }) {
-              createSnippetVm.glAccount.value = it
-            }
+            model.bindIn(cs, createSnippetVm.glAccountSelection, createSnippetVm::selectAccount)
 
             comboBox(
               model,
@@ -186,9 +176,9 @@ internal object GitLabCreateSnippetComponentFactory {
               .columns(COLUMNS_MEDIUM)
 
             cs.launch {
-              createSnippetVm.glAccounts.collectLatest { accounts ->
+              createSnippetVm.glAccountSelection.collectLatest { selection ->
                 // If there are multiple accounts make the row visible
-                visible(accounts.size > 1)
+                visible(selection.items.size > 1)
               }
             }
           }
