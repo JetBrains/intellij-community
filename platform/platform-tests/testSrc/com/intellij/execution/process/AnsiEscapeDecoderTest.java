@@ -301,6 +301,9 @@ public class AnsiEscapeDecoderTest {
 
       @Override
       public int exitValue() {
+        if (!finished.isUp()) {
+          throw new IllegalThreadStateException("Process has not exited");
+        }
         return 0;
       }
 

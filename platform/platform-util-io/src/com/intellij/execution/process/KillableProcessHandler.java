@@ -116,7 +116,9 @@ public class KillableProcessHandler extends OSProcessHandler implements Killable
       return;
     }
     boolean gracefulTerminationAttempted = shouldKillProcessSoftly() && canDestroyProcessGracefully() && destroyProcessGracefully();
-    if (!gracefulTerminationAttempted) {
+    // The process can end while the graceful termination looks for it. The default destroy then kills nothing,
+    // but it closes the output streams before the readers drain them.
+    if (!gracefulTerminationAttempted && myProcess.isAlive()) {
       // execute default process destroy
       super.doDestroyProcess();
     }
