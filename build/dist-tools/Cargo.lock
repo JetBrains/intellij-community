@@ -270,11 +270,13 @@ name = "dist-composer"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "appinfo",
  "cli",
  "component",
  "distpath",
  "filemeta",
  "fscopy",
+ "jarpack",
  "libc",
  "rayon",
  "serde",

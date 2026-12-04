@@ -11,10 +11,14 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+# `embedded_descriptors` writes a changed descriptor of a replaced jar in the form of the descriptor writer.
+appinfo.workspace = true
 component.workspace = true
 distpath.workspace = true
 filemeta.workspace = true
 fscopy.workspace = true
+# `embedded_descriptors` reads the descriptors of a replaced jar and of its replacement.
+jarpack.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 trace.workspace = true

@@ -18,7 +18,7 @@ use component::plugin_classpath::PLUGIN_CLASSPATH;
 use serde::Deserialize;
 
 use crate::spec::{ComponentSources, Replacement};
-use crate::{fingerprint, local_layout, merge, plugin_classpath};
+use crate::{embedded_descriptors, fingerprint, local_layout, merge, plugin_classpath};
 
 /// The files that the composer writes itself. No component can provide them.
 pub(crate) const RESERVED_FILES: [&str; 4] = [CORE_CLASSPATH_FILE, FINGERPRINT_FILE, LOCAL_LAYOUT_FILE, PLUGIN_CLASSPATH];
@@ -286,7 +286,7 @@ where
         merge(components, target, &replaced)?;
     }
 
-    let plugin_classpath = write_plugin_classpath(components, target, options.plugin_classpath_prefix.as_deref())?;
+    let plugin_classpath = write_plugin_classpath(components, target, options.plugin_classpath_prefix.as_deref(), &replaced)?;
     let additional_modules = distinct(&options.additional_modules);
     let core_class_path: Vec<&str> = manifests
         .iter()
@@ -427,8 +427,14 @@ fn check_launch_class_path(manifests: &[&ComponentManifest], target: &Path, core
 
 /// Writes `plugins/plugin-classpath.txt` from the prefix and the records of all components, and returns its bytes. The
 /// plugin count between the two is the number of plugin components. The result is `None` when no component has
-/// records.
-pub(crate) fn write_plugin_classpath(components: &[DevBuildComponent], target: &Path, prefix: Option<&Path>) -> Result<Option<Vec<u8>>> {
+/// records. The prefix and the records embed the changed descriptor of each content module of a replaced jar, see
+/// [`embedded_descriptors`].
+pub(crate) fn write_plugin_classpath(
+    components: &[DevBuildComponent],
+    target: &Path,
+    prefix: Option<&Path>,
+    replaced: &ReplacedFiles<'_>,
+) -> Result<Option<Vec<u8>>> {
     let kinds: Vec<&str> = components
         .iter()
         .filter(|component| component.plugin_classpath_part.is_some())
@@ -450,12 +456,20 @@ pub(crate) fn write_plugin_classpath(components: &[DevBuildComponent], target: &
     let file = target.join(paths::from_slash(PLUGIN_CLASSPATH).as_ref());
     let parent = file.parent().expect("the file is below the target");
     filemeta::create_dir_all_0755(parent)?;
-    let prefix = fs::read(prefix).with_context(|| prefix.display().to_string())?;
+    let changed = embedded_descriptors::changed_descriptors(components, replaced)?;
+    let mut prefix_data = fs::read(prefix).with_context(|| prefix.display().to_string())?;
+    if !changed.is_empty() {
+        prefix_data = embedded_descriptors::reembed_prefix(&prefix_data, &changed).with_context(|| prefix.display().to_string())?;
+    }
     let mut parts = Vec::with_capacity(kinds.len());
     for part in components.iter().filter_map(|component| component.plugin_classpath_part.as_deref()) {
-        parts.push(fs::read(part).with_context(|| part.display().to_string())?);
+        let mut data = fs::read(part).with_context(|| part.display().to_string())?;
+        if !changed.is_empty() {
+            data = embedded_descriptors::reembed_part(&data, &changed).with_context(|| part.display().to_string())?;
+        }
+        parts.push(data);
     }
-    let content = plugin_classpath::compose(&prefix, plugin_count, &parts);
+    let content = plugin_classpath::compose(&prefix_data, plugin_count, &parts);
     fs::write(&file, &content).with_context(|| file.display().to_string())?;
     Ok(Some(content))
 }

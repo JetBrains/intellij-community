@@ -14,7 +14,8 @@
 //! bindings. [`compose`] checks the components and their destinations, then [`merge`] copies the files of a full
 //! distribution. [`compose`] then checks the launch class path of the copied `product-info.json`. [`local_layout`]
 //! writes the layout of launch metadata. [`plugin_classpath`] joins the plugin
-//! records, [`fingerprint`] computes fingerprint v5, and [`ide_config`] writes the file of `DevIdeConfig`.
+//! records, [`embedded_descriptors`] keeps their embedded descriptors in step with the replaced jars, [`fingerprint`]
+//! computes fingerprint v5, and [`ide_config`] writes the file of `DevIdeConfig`.
 //! [`placement`] checks the home placement of the spec against the manifests. A full distribution can name replacement
 //! files, which take the place of the bytes of component files, see [`spec::read_replacements`].
 //!
@@ -37,6 +38,7 @@ use crate::compose::{ComposeOptions, DevBuildComponent};
 mod compose;
 mod context_plugin_tree;
 mod context_plugins;
+mod embedded_descriptors;
 mod fingerprint;
 mod ide_config;
 mod local_layout;

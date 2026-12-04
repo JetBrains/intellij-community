@@ -3,7 +3,7 @@
 
 use std::ffi::OsString;
 
-use testkit::{WorkingDirectory, read_text, require_absent, write_file};
+use testkit::{WorkingDirectory, read_bytes, read_text, require_absent, write_file};
 
 use crate::test_support::*;
 
@@ -179,11 +179,13 @@ fn compose_cli_writes_local_launch_metadata_without_payload() {
 fn compose_cli_copies_the_replacements_of_the_spec() {
     let _directory = WorkingDirectory::enter();
     write_cli_fixture(false);
+    // The composer reads the descriptors of a replaced jar and of its replacement, so both are jars.
+    write_stored_jar("components/core/lib/app.jar", &[("a/A.class", "app")]);
     let (code, errors) = run_cli(&full_cli_args(&[]));
     assert_eq!(code, 0, "{errors}");
     let plain_fingerprint = read_text("out/dist.fingerprint");
 
-    write_file("patch/app.jar", "patched app");
+    write_stored_jar("patch/app.jar", &[("a/A.class", "patched app")]);
     write_file("patch/tree/bin/idea.properties", "patched properties");
     let bindings = r#""sourceBindings":"dist.source-bindings.jsonl"}"#;
     let spec = read_text("composition.json");
@@ -197,14 +199,25 @@ fn compose_cli_copies_the_replacements_of_the_spec() {
     );
     let (code, errors) = run_cli(&full_cli_args(&[]));
     assert_eq!(code, 0, "{errors}");
+    assert_eq!(read_bytes("out/dist/lib/app.jar"), read_bytes("patch/app.jar"));
     for (name, content) in [
-        ("out/dist/lib/app.jar", "patched app"),
         ("out/dist/bin/idea.properties", "patched properties"),
         ("out/dist/lib/util.jar", "util"),
     ] {
         assert_eq!(read_text(name), content, "{name}");
     }
     assert_ne!(read_text("out/dist.fingerprint"), plain_fingerprint);
+}
+
+/// Writes a jar of stored entries in their order.
+fn write_stored_jar(file: &str, entries: &[(&str, &str)]) {
+    let file = std::path::Path::new(file);
+    std::fs::create_dir_all(file.parent().expect("a parent")).expect("the parent of the jar");
+    let mut writer = jarpack::Writer::new(std::fs::File::create(file).expect("the jar"));
+    for (name, content) in entries {
+        writer.add(name, content.as_bytes(), 0, true).expect("an entry");
+    }
+    writer.close().expect("the jar");
 }
 
 /// The children of `directory`, sorted by name.
