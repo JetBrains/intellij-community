@@ -25,12 +25,10 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.util.concurrency.Semaphore
 import com.intellij.xdebugger.XDebuggerTestUtil
-import com.intellij.xdebugger.XTestValueNode
 import com.intellij.xdebugger.frame.XNamedValue
 import com.intellij.xdebugger.frame.XStackFrame
 import com.intellij.xdebugger.frame.XValue
 import com.intellij.xdebugger.frame.XValueContainer
-import com.intellij.xdebugger.frame.XValuePlace
 import com.intellij.xdebugger.impl.ui.XDebuggerUIConstants
 import com.sun.jdi.ArrayType
 import kotlinx.coroutines.runBlocking
@@ -90,9 +88,7 @@ internal class FramePrinter(private val suspendContext: SuspendContextImpl) {
         val name = container.getName()
         when (container) {
             is XValue -> {
-                val node = XTestValueNode()
-                container.computePresentation(node, XValuePlace.TREE)
-                node.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
+                val node = container.computeNonTemporaryPresentation()
 
                 val descriptor = if (container is NodeDescriptorProvider) container.descriptor else null
                 val kind = getLabel(if (descriptor is DelegateDescriptor) descriptor.delegate else descriptor)

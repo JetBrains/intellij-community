@@ -7,16 +7,15 @@ import com.intellij.diagnostic.ThreadDumper
 import com.intellij.execution.process.ProcessOutputTypes
 import com.intellij.xdebugger.XDebuggerTestUtil
 import com.intellij.xdebugger.XDebuggerUtil
-import com.intellij.xdebugger.XTestValueNode
 import com.intellij.xdebugger.evaluation.EvaluationMode
 import com.intellij.xdebugger.frame.XNamedValue
 import com.intellij.xdebugger.frame.XStackFrame
 import com.intellij.xdebugger.frame.XValueModifier
-import com.intellij.xdebugger.frame.XValuePlace
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils.findLinesWithPrefixesRemoved
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
 import org.jetbrains.kotlin.idea.debugger.test.util.FramePrinter
+import org.jetbrains.kotlin.idea.debugger.test.util.computeNonTemporaryPresentation
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -71,10 +70,7 @@ abstract class AbstractKotlinSetValueTest(options: KotlinDebuggerTestOptions = K
             return true
         }
 
-        XTestValueNode().also {
-            variable.computePresentation(it, XValuePlace.TREE)
-            it.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
-        }
+        variable.computeNonTemporaryPresentation()
 
         val modifier = variable.modifier
         if (modifier == null) {

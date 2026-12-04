@@ -5,19 +5,18 @@ import com.intellij.debugger.engine.JavaValue
 import com.intellij.xdebugger.XDebuggerTestUtil
 import com.intellij.xdebugger.XExpression
 import com.intellij.xdebugger.XTestEvaluationCallback
-import com.intellij.xdebugger.XTestValueNode
 import com.intellij.xdebugger.evaluation.EvaluationMode
 import com.intellij.xdebugger.frame.XNamedValue
 import com.intellij.xdebugger.frame.XStackFrame
 import com.intellij.xdebugger.frame.XValue
 import com.intellij.xdebugger.frame.XValueContainer
-import com.intellij.xdebugger.frame.XValuePlace
 import com.intellij.xdebugger.impl.breakpoints.XExpressionImpl
 import com.sun.jdi.ArrayReference
 import com.sun.jdi.StringReference
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils.findLinesWithPrefixesRemoved
 import org.jetbrains.kotlin.idea.debugger.test.preference.DebuggerPreferences
+import org.jetbrains.kotlin.idea.debugger.test.util.computeNonTemporaryPresentation
 import org.jetbrains.kotlin.idea.debugger.test.util.iterator
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -81,8 +80,7 @@ abstract class AbstractKotlinEvaluationExpressionTest(options: KotlinDebuggerTes
                                 ?: error("Could not resolve variable path `$path` from frame children: " +
                                          rootValues.mapNotNull { (it as? XNamedValue)?.name })
                             // The Variables view calculates the value of a node before the user can evaluate the node.
-                            XTestValueNode().also { target.computePresentation(it, XValuePlace.TREE) }
-                                .waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
+                            target.computeNonTemporaryPresentation()
                             val expression = evaluationExpression(target)
                             val actual = expression?.expression ?: NO_EXPRESSION
                             assertEquals(

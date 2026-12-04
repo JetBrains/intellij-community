@@ -4,11 +4,9 @@ package org.jetbrains.kotlin.idea.debugger.test.util
 import com.intellij.debugger.ui.impl.watch.NodeDescriptorProvider
 import com.intellij.debugger.ui.impl.watch.ValueDescriptorImpl
 import com.intellij.xdebugger.XDebuggerTestUtil
-import com.intellij.xdebugger.XTestValueNode
 import com.intellij.xdebugger.frame.XStackFrame
 import com.intellij.xdebugger.frame.XValue
 import com.intellij.xdebugger.frame.XValueContainer
-import com.intellij.xdebugger.frame.XValuePlace
 import org.jetbrains.org.objectweb.asm.Type
 import java.util.LinkedList
 
@@ -37,9 +35,7 @@ abstract class ValueContainerIterator(container: XValueContainer) : Iterator<XVa
         }
 
     private fun XValue.mightHaveChildren(): Boolean {
-        val node = XTestValueNode()
-        computePresentation(node, XValuePlace.TREE)
-        node.waitFor(XDebuggerTestUtil.TIMEOUT_MS.toLong())
+        val node = computeNonTemporaryPresentation()
         val descriptor = if (this is NodeDescriptorProvider) descriptor else null
         return node.myHasChildren
                 && (descriptor == null || descriptor.isExpandable)
