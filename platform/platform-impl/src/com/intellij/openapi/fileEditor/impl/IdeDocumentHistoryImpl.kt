@@ -529,7 +529,15 @@ open class IdeDocumentHistoryImpl(
   }
 
   final override fun removeChangePlace(placeInfo: HistoryPlaceInfo) {
+    // the cursor of Previous Change and Next Change points into the change places, so a removal before it moves it back
+    val index = changePlaces.indexOf(placeInfo)
+    if (index < 0) {
+      return
+    }
     removePlaceInfo(placeInfo = placeInfo, places = changePlaces, changed = true)
+    if (index < currentIndex) {
+      currentIndex--
+    }
   }
 
   private fun removePlaceInfo(placeInfo: HistoryPlaceInfo, places: MutableCollection<HistoryPlaceInfo>, changed: Boolean) {

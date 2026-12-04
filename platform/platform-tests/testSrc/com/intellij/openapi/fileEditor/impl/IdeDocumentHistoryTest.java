@@ -2,7 +2,10 @@
 package com.intellij.openapi.fileEditor.impl;
 
 import com.intellij.mock.Mock;
+import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.components.ComponentManagerEx;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorComposite;
 import com.intellij.openapi.fileEditor.FileEditorProvider;
@@ -22,7 +25,7 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
   private IdeDocumentHistoryImpl myHistory;
 
   private Mock.MyFileEditor  mySelectedEditor;
-  private Mock.MyVirtualFile mySelectedFile;
+  private VirtualFile mySelectedFile;
   private FileEditorState myEditorState;
   private FileEditorProvider myProvider;
 
@@ -182,7 +185,7 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     pushTwoStates();
     assertTrue(myHistory.isBackAvailable());
 
-    mySelectedFile.myValid = false;
+    ((Mock.MyVirtualFile)mySelectedFile).myValid = false;
     myHistory.removeInvalidFilesFromStacks();
 
     assertFalse(myHistory.isBackAvailable());
@@ -230,6 +233,29 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
 
     assertTrue(myHistory.isBackAvailable());
     outerSnapshot.commitIfChanged();
+  }
+
+  public void testPreviousChangeAfterRemovalOfTheLastChangePlace() {
+    mySelectedFile = getTempDir().createVirtualFile("changed.txt", "text");
+    Document document = FileDocumentManager.getInstance().getDocument(mySelectedFile);
+    assertNotNull(document);
+    MyState firstChange = new MyState(false, "firstChange");
+    MyState lastChange = new MyState(false, "lastChange");
+    makeChange(document, firstChange);
+    makeChange(document, lastChange);
+    assertEquals(2, myHistory.getChangePlaces().size());
+
+    myHistory.removeChangePlace(myHistory.getChangePlaces().get(1));
+    myEditorState = new MyState(false, "elsewhere");
+    myHistory.navigatePreviousChange();
+
+    assertSame(firstChange, myEditorState);
+    assertFalse(myHistory.isNavigatePreviousChangeAvailable());
+  }
+
+  private void makeChange(Document document, MyState state) {
+    myEditorState = state;
+    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "x"));
   }
 
   private void pushTwoStates() {
