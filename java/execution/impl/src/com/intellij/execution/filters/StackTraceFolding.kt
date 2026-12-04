@@ -25,6 +25,10 @@ class StackTraceFolding : ConsoleFolding() {
 
   private var frameCount = 0
 
+  override fun prepareInBackground() {
+    StackTraceFoldingSettings.getInstance()
+  }
+
   override fun shouldFoldLine(project: Project, line: String): Boolean {
     if (line.startsWith(STACK_TRACE_ELEMENT_PREFIX) || ENCLOSED_MORE_REGEX.matches(line)) {
       // In case of "... 10 more" we still count it as
