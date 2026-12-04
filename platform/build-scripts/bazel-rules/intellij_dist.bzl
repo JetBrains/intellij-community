@@ -728,8 +728,31 @@ def _ij_plugin_views(targets, stamp_class):
         views.append(struct(info = component, placement = component.placement, output_groups = component.output_groups))
     return views
 
+def _replacements(ctx):
+    """The replacement files and trees of the rule as `struct(files, trees)`.
+
+    `files` is a list of `(destination, file)`, and `trees` is a list of directory artifacts. A local launch copies no
+    component file, so it takes no replacement.
+    """
+    files = []
+    for destination, target in ctx.attr.replacement_files.items():
+        sources = target.files.to_list()
+        if len(sources) != 1 or sources[0].is_directory:
+            fail("%s: the replacement of '%s' must be exactly one file, got %s" % (ctx.label, destination, sources), attr = "replacement_files")
+        files.append((destination, sources[0]))
+    trees = []
+    for target in ctx.attr.replacement_trees:
+        sources = target.files.to_list()
+        if len(sources) != 1 or not sources[0].is_directory:
+            fail("%s: the replacement tree %s must give exactly one directory, got %s" % (ctx.label, target.label, sources), attr = "replacement_trees")
+        trees.append(sources[0])
+    if ctx.attr.local_launch and (files or trees):
+        fail("%s: a local launch copies no component file, so it takes no replacement" % ctx.label, attr = "replacement_files" if files else "replacement_trees")
+    return struct(files = files, trees = trees)
+
 def _compose(ctx, component_views):
     local_launch = ctx.attr.local_launch
+    replacements = _replacements(ctx)
     home = ctx.actions.declare_directory(ctx.label.name + (".metadata" if local_launch else ".dist"))
     sibling_vm_options = _sibling_vm_options(ctx, home)
     ide_config = ctx.actions.declare_file(ctx.label.name + ".ide.config")
@@ -780,6 +803,8 @@ def _compose(ctx, component_views):
             "sourceDirectoryRunfiles": {file.path: _runfile_path(ctx, file) for file in component_files.to_list() if file.is_directory},
             "sourceBindings": source_bindings.path if source_bindings else None,
             "placement": _placement_spec(placement) if placement else None,
+            "replacements": [{"destination": destination, "source": file.path} for destination, file in replacements.files],
+            "replacementTrees": [tree.path for tree in replacements.trees],
         }),
     )
 
@@ -801,7 +826,8 @@ def _compose(ctx, component_views):
     ctx.actions.run(
         inputs = depset(
             direct = [composition_spec] + ([source_bindings] if source_bindings else []) +
-                     [component.manifest for component in components] + parts + prefixes,
+                     [component.manifest for component in components] + parts + prefixes +
+                     [file for _, file in replacements.files] + replacements.trees,
             transitive = [component.payload for component in components if component.payload] if not local_launch else [],
         ),
         outputs = [home, ide_config, fingerprint] + metadata_files + ([spans] if spans else []),
@@ -908,6 +934,20 @@ every product of one stamp class.""",
         ),
         "output_base": attr.string(
             doc = "The absolute output base of the workspace. The rule needs it when a line of `sibling_vm_options` names `${EXPORT}`.",
+        ),
+        "replacement_files": attr.string_keyed_label_dict(
+            allow_files = True,
+            doc = "Maps the destination of a component file below the home to a label of exactly one file. The composer " +
+                  "copies that file in place of the bytes of the component file, with the mode of the component file. The " +
+                  "fingerprint hashes the bytes of the replacement. The destination must be a component file that is not a " +
+                  "Mach-O file. A local launch refuses the attribute.",
+        ),
+        "replacement_trees": attr.label_list(
+            allow_files = True,
+            doc = "Labels that each give exactly one directory artifact. Each regular file of a tree replaces the component " +
+                  "file whose destination below the home is the path of the file in the tree, as `replacement_files` does. " +
+                  "A tree can be empty, and a link in a tree fails. A destination can have one replacement only. A local " +
+                  "launch refuses the attribute.",
         ),
     } | _TRACE_SPANS_ATTR,
 )

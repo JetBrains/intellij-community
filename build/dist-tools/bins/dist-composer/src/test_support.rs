@@ -10,7 +10,7 @@ use component::manifest::{ComponentEntry, ComponentManifest};
 use component::paths;
 use testkit::{TempDir, file_symlink, write_file};
 
-use crate::compose::{self, ComposeOptions, ComposedBuild, DevBuildComponent};
+use crate::compose::{self, ComposeOptions, ComposedBuild, DevBuildComponent, ReplacedFiles};
 use crate::spec::{self, ComponentSources, CompositionComponent};
 
 pub(crate) fn test_manifest(kind: &str) -> ComponentManifest {
@@ -247,13 +247,13 @@ pub(crate) fn require_mode(path: impl AsRef<Path>, expected: u32) {
 }
 
 /// A copy step that must not run, for launch metadata and for the checks before the first write.
-pub(crate) fn no_merge(_: &[DevBuildComponent], _: &Path) -> anyhow::Result<()> {
+pub(crate) fn no_merge(_: &[DevBuildComponent], _: &Path, _: &ReplacedFiles<'_>) -> anyhow::Result<()> {
     panic!("the composition merged component files")
 }
 
 /// A copy step that copies nothing, for a test of the metadata of a full distribution without payload.
 #[expect(clippy::unnecessary_wraps, reason = "the signature of a copy step")]
-pub(crate) fn skip_merge(_: &[DevBuildComponent], _: &Path) -> anyhow::Result<()> {
+pub(crate) fn skip_merge(_: &[DevBuildComponent], _: &Path, _: &ReplacedFiles<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 

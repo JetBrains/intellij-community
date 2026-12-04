@@ -9,6 +9,7 @@ use component::manifest::{ComponentEntry, validate_manifest};
 use testkit::{REFERENCE_CONTENT_HASHES, TempDir, reference_bytes, write_file};
 
 use super::*;
+use crate::compose::{ReplacedFile, ReplacedFiles};
 use crate::test_support::test_manifest;
 
 // The Kotlin run read `additionalModules` from these manifests. The composer takes the modules from the composition
@@ -63,7 +64,7 @@ fn golden_plugin_classpath() -> Vec<u8> {
 const NO_MODULES: &[&str] = &[];
 
 fn must_fingerprint(components: &[&ComponentManifest]) -> String {
-    compute_ide_fingerprint_from_components("idea", components, None, NO_MODULES).unwrap()
+    compute_ide_fingerprint_from_components("idea", components, &ReplacedFiles::new(), None, NO_MODULES).unwrap()
 }
 
 #[test]
@@ -97,7 +98,8 @@ fn kotlin_fingerprint_golden() {
         ),
     ];
     for (name, components, plugin_classpath, declared, expected) in cases {
-        let actual = compute_ide_fingerprint_from_components("idea", &components, plugin_classpath, declared).unwrap();
+        let actual =
+            compute_ide_fingerprint_from_components("idea", &components, &ReplacedFiles::new(), plugin_classpath, declared).unwrap();
         assert_eq!(actual, expected, "{name}");
     }
 }
@@ -184,6 +186,26 @@ fn single_file(hash: i64, executable: bool) -> ComponentManifest {
 }
 
 #[test]
+fn a_replaced_file_enters_with_the_hash_of_its_replacement() {
+    let fingerprint = |manifest: &ComponentManifest, replaced: &ReplacedFiles<'_>| {
+        compute_ide_fingerprint_from_components("idea", &[manifest], replaced, None, NO_MODULES).unwrap()
+    };
+    let replacement = ReplacedFile {
+        source: std::path::Path::new("unused"),
+        hash: 2,
+    };
+    let replaced = ReplacedFiles::from([("plugins/air/lib/air.jar", replacement)]);
+    let original = single_file(1, true);
+    assert_eq!(
+        fingerprint(&original, &replaced),
+        fingerprint(&single_file(2, true), &ReplacedFiles::new())
+    );
+    assert_ne!(fingerprint(&original, &replaced), fingerprint(&original, &ReplacedFiles::new()));
+    let elsewhere = ReplacedFiles::from([("plugins/air/lib/other.jar", replacement)]);
+    assert_eq!(fingerprint(&original, &elsewhere), fingerprint(&original, &ReplacedFiles::new()));
+}
+
+#[test]
 fn fingerprint_covers_packaged_bytes_and_the_executable_bit() {
     let fingerprint = must_fingerprint(&[&single_file(1, false)]);
     for changed in [single_file(2, false), single_file(1, true)] {
@@ -205,7 +227,7 @@ fn component_fingerprint_covers_generated_launch_and_classpath_data() {
     let mut changed_main_class = base.clone();
     changed_main_class.main_class = Some("com.intellij.idea.OtherMain".to_owned());
     let fingerprint = |manifest: &ComponentManifest, plugin_classpath: &[u8]| {
-        compute_ide_fingerprint_from_components("idea", &[manifest], Some(plugin_classpath), NO_MODULES).unwrap()
+        compute_ide_fingerprint_from_components("idea", &[manifest], &ReplacedFiles::new(), Some(plugin_classpath), NO_MODULES).unwrap()
     };
     let expected = fingerprint(&base, &[1, 2, 3]);
     assert_ne!(
@@ -253,8 +275,8 @@ fn fingerprint_of_exact_modes() {
 fn fingerprint_requires_a_main_class() {
     let mut jars = test_manifest("platform_jars");
     jars.main_class = None;
-    compute_ide_fingerprint_from_components("idea", &[&jars], None, NO_MODULES).unwrap_err();
-    compute_ide_fingerprint_from_components("idea", &[], None, NO_MODULES).unwrap_err();
+    compute_ide_fingerprint_from_components("idea", &[&jars], &ReplacedFiles::new(), None, NO_MODULES).unwrap_err();
+    compute_ide_fingerprint_from_components("idea", &[], &ReplacedFiles::new(), None, NO_MODULES).unwrap_err();
 }
 
 #[test]

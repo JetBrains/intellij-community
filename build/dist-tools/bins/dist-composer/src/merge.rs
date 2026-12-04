@@ -9,6 +9,9 @@
 //! all components, and a copy refuses a destination that exists, so it never replaces a file. Then the step creates the
 //! links and applies the mode of each directory entry, the deepest first. It writes no reserved file.
 //!
+//! A replaced component file gets the bytes of its replacement file and the mode of its entry. The step does not
+//! resolve the source of that entry.
+//!
 //! [`compose_components`]: crate::compose::compose_components
 
 use std::collections::HashSet;
@@ -20,7 +23,7 @@ use component::manifest::ComponentEntry;
 use component::paths;
 use rayon::prelude::*;
 
-use crate::compose::DevBuildComponent;
+use crate::compose::{DevBuildComponent, ReplacedFiles};
 use crate::spec::ComponentSources;
 
 /// The thread count of the copy step. A clone copies only file metadata, and the Bazel rule books four CPUs for the
@@ -28,12 +31,17 @@ use crate::spec::ComponentSources;
 const COPY_THREADS: usize = 4;
 
 /// Writes the files of every component at `target`, an empty directory. The source bindings give the bytes of each
-/// file.
+/// file, and `replaced` gives the bytes of each replaced file.
 ///
 /// The step prepares every component in order: it creates the directory entries and the parents of the files, and it
 /// lists the files and the links. Then one pool copies the files of all components. Each component gets a child span
 /// of `parent` with its file count and its byte count. The spans end after the shared copy, so they overlap.
-pub(crate) fn merge_components(components: &[DevBuildComponent], target: &Path, parent: &trace::Span) -> Result<()> {
+pub(crate) fn merge_components(
+    components: &[DevBuildComponent],
+    target: &Path,
+    replaced: &ReplacedFiles<'_>,
+    parent: &trace::Span,
+) -> Result<()> {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(COPY_THREADS).build()?;
     let mut jobs = Vec::new();
     let mut links = Vec::new();
@@ -43,7 +51,7 @@ pub(crate) fn merge_components(components: &[DevBuildComponent], target: &Path, 
         // One span per component, so that a composition names the files and the bytes of each component.
         let span = parent.child("merge build component");
         span.tag("kind", component.manifest.kind.as_str());
-        if let Err(error) = prepare_component(index, component, target, &mut parents, &mut jobs, &mut links) {
+        if let Err(error) = prepare_component(index, component, target, replaced, &mut parents, &mut jobs, &mut links) {
             span.fail(&format_args!("{error:#}"));
             return Err(error);
         }
@@ -87,15 +95,22 @@ pub(crate) fn merge_components(components: &[DevBuildComponent], target: &Path, 
     Ok(())
 }
 
-/// One file to copy. The copy job resolves the source through the bindings of its component.
+/// One file to copy.
 struct CopyJob<'a> {
     /// The index of the component in the composition.
     component: usize,
-    bindings: &'a ComponentSources,
-    source: &'a str,
+    source: CopySource<'a>,
     destination: PathBuf,
     executable: bool,
     mode: Option<u32>,
+}
+
+/// The bytes of a copy job.
+enum CopySource<'a> {
+    /// A source of the manifest, which the job resolves through the bindings of its component.
+    Bound { bindings: &'a ComponentSources, source: &'a str },
+    /// The physical path of a replacement file.
+    Replacement(&'a Path),
 }
 
 /// Creates the directory entries of one component and the parents of its files, and adds its files to `jobs` and its
@@ -106,6 +121,7 @@ fn prepare_component<'a>(
     index: usize,
     component: &'a DevBuildComponent,
     target: &Path,
+    replaced: &ReplacedFiles<'a>,
     parents: &mut HashSet<PathBuf>,
     jobs: &mut Vec<CopyJob<'a>>,
     links: &mut Vec<(PathBuf, &'a str)>,
@@ -120,7 +136,11 @@ fn prepare_component<'a>(
             ComponentEntry::ComponentFile {
                 source, executable, mode, ..
             } => {
-                let Some(bindings) = &component.source_bindings else {
+                let source = if let Some(replacement) = replaced.get(name) {
+                    CopySource::Replacement(replacement.source)
+                } else if let Some(bindings) = &component.source_bindings {
+                    CopySource::Bound { bindings, source }
+                } else {
                     bail!(
                         "Dev-build component '{}' has no source bindings, so the composer cannot copy '{name}'",
                         manifest.kind
@@ -132,7 +152,6 @@ fn prepare_component<'a>(
                 }
                 jobs.push(CopyJob {
                     component: index,
-                    bindings,
                     source,
                     destination,
                     executable: *executable,
@@ -145,13 +164,19 @@ fn prepare_component<'a>(
 }
 
 /// Resolves the source, copies the file with its modification time, then sets the declared mode. It returns the byte
-/// count of the file.
+/// count of the file. A replacement file is already a physical path.
 ///
 /// The binding follows the staging link of Bazel to the declared artifact, as the tree walk of the collector does. A
 /// copy of the link would leak the execution root. The copy is a clone where the file system can make one, for example
 /// with `fclonefileat` on APFS.
 fn copy_file(job: &CopyJob<'_>) -> Result<u64> {
-    let (source, byte_count) = job.bindings.resolve(job.source)?;
+    let (source, byte_count) = match job.source {
+        CopySource::Bound { bindings, source } => bindings.resolve(source)?,
+        CopySource::Replacement(source) => {
+            let metadata = fs::metadata(source).with_context(|| format!("cannot read {}", source.display()))?;
+            (source.to_path_buf(), metadata.len())
+        }
+    };
     fscopy::copy_with_attributes(&source, &job.destination)?;
     fscopy::set_distribution_file_mode(&job.destination, job.executable, job.mode)?;
     Ok(byte_count)

@@ -15,7 +15,8 @@
 //! distribution. [`compose`] then checks the launch class path of the copied `product-info.json`. [`local_layout`]
 //! writes the layout of launch metadata. [`plugin_classpath`] joins the plugin
 //! records, [`fingerprint`] computes fingerprint v5, and [`ide_config`] writes the file of `DevIdeConfig`.
-//! [`placement`] checks the home placement of the spec against the manifests.
+//! [`placement`] checks the home placement of the spec against the manifests. A full distribution can name replacement
+//! files, which take the place of the bytes of component files, see [`spec::read_replacements`].
 //!
 //! The rule `context_plugin_dir` runs it with `--context-plugin-executables` and one `--component-manifest` per plugin
 //! component. Then the composer composes nothing and writes only the executable list of the pool, see
@@ -170,6 +171,7 @@ fn compose_distribution(mut options: cli::Options, root: &trace::Span) -> Result
         }
         components.push(component);
     }
+    let replacements = spec::read_replacements(&spec, &spec_file)?;
     if let Some(placement) = &spec.placement {
         let manifests: Vec<&manifest::ComponentManifest> = components.iter().map(|component| &component.manifest).collect();
         placement::check_placement(&manifests, placement)?;
@@ -190,6 +192,7 @@ fn compose_distribution(mut options: cli::Options, root: &trace::Span) -> Result
             None => None,
         },
         source_directory_runfiles: Some(compose::absolute_keys(&spec.source_directory_runfiles)?),
+        replacements,
     };
     let home = home.as_path();
     let result = compose::compose_components(&components, home, &compose_options, root)?;

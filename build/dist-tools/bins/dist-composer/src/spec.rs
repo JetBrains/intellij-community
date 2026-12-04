@@ -2,6 +2,7 @@
 //!
 //! `intellij_dist.bzl` writes both files with `json.encode`. It writes every key of the spec, with `null` for an
 //! absent value. A key without `Option` is required. An `Option` key takes `null`, and an absent one reads as `None`.
+//! A key with `#[serde(default)]` can be absent too.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
@@ -42,6 +43,32 @@ pub(crate) struct CompositionSpec {
     /// The home placement that the Starlark rules state at analysis, or `None`. [`crate::placement`] checks it.
     #[serde(default)]
     pub(crate) placement: Option<Placement>,
+    /// The files that take the place of component files, see [`read_replacements`].
+    #[serde(default)]
+    pub(crate) replacements: Vec<ReplacementFile>,
+    /// The exec paths of the directories whose regular files take the place of component files, see
+    /// [`read_replacements`].
+    #[serde(default)]
+    pub(crate) replacement_trees: Vec<String>,
+}
+
+/// One entry of the key `replacements`: the file `source` takes the place of the component file at `destination`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ReplacementFile {
+    /// The slash path of the replaced component file below the home.
+    pub(crate) destination: String,
+    /// The exec path of a regular file, or of a staging link to one.
+    pub(crate) source: String,
+}
+
+/// A file whose bytes the composer copies in place of the bytes of one component file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Replacement {
+    /// The slash path of the replaced component file below the home.
+    pub(crate) destination: String,
+    /// The physical path of a regular file.
+    pub(crate) source: PathBuf,
 }
 
 /// Reads a spec, then checks that it has components. The rule and the composer run in one build, so a spec has no
@@ -52,6 +79,104 @@ pub(crate) fn read_composition_spec(path: &Path) -> Result<CompositionSpec> {
         bail!("Dev-build composition spec in {} has no components", path.display());
     }
     Ok(spec)
+}
+
+/// The replacements of the spec: each file of `replacements`, then each regular file of each tree of
+/// `replacementTrees`, in list order. A file of a tree replaces the destination equal to its path relative to the tree.
+///
+/// A sandbox stages each member of a tree as a link. So the function reads each tree at the physical place of the
+/// spec file `spec_file`, where the members are the files themselves. A tree can be empty. A link or another entry
+/// that is not a regular file or a directory fails. Launch metadata copies no file, so it takes no replacement.
+/// [`crate::compose::validate_replacements`] checks the destinations against the components.
+pub(crate) fn read_replacements(spec: &CompositionSpec, spec_file: &Path) -> Result<Vec<Replacement>> {
+    if spec.replacements.is_empty() && spec.replacement_trees.is_empty() {
+        return Ok(Vec::new());
+    }
+    if spec.source_runfiles.is_some() {
+        bail!("Local launch metadata copies no component file, so it takes no replacement");
+    }
+    let mut result = Vec::with_capacity(spec.replacements.len());
+    for file in &spec.replacements {
+        let logical = paths::absolute_path(&file.source)?;
+        let source = fscopy::resolve_links(&logical).with_context(|| format!("Replacement source of '{}'", file.destination))?;
+        if !fs::symlink_metadata(&source).is_ok_and(|metadata| metadata.is_file()) {
+            bail!(
+                "Replacement source of '{}' is not a regular file: {}",
+                file.destination,
+                file.source
+            );
+        }
+        result.push(Replacement {
+            destination: file.destination.clone(),
+            source,
+        });
+    }
+    if spec.replacement_trees.is_empty() {
+        return Ok(result);
+    }
+    let physical_spec = fscopy::resolve_links(spec_file)?;
+    for tree in &spec.replacement_trees {
+        let logical = paths::absolute_path(tree)?;
+        let root = physical_place(spec_file, &physical_spec, &logical);
+        if !fs::symlink_metadata(&root).is_ok_and(|metadata| metadata.is_dir()) {
+            bail!("Replacement tree is not a directory: {tree}");
+        }
+        add_tree_files(tree, &root, "", &mut result)?;
+    }
+    Ok(result)
+}
+
+/// The physical place of `logical`: the path that `logical` gets when the logical root of the spec file is replaced by
+/// its physical root. The two roots are what remains of the two spec paths without their common trailing components. A
+/// path outside the logical root stays as it is.
+fn physical_place(logical_spec: &Path, physical_spec: &Path, logical: &Path) -> PathBuf {
+    let common = logical_spec
+        .components()
+        .rev()
+        .zip(physical_spec.components().rev())
+        .take_while(|(first, second)| first == second)
+        .count();
+    let strip = |path: &Path| {
+        let mut root = path;
+        for _ in 0..common {
+            root = root.parent().unwrap_or(root);
+        }
+        root.to_path_buf()
+    };
+    let (logical_root, physical_root) = (strip(logical_spec), strip(physical_spec));
+    logical
+        .strip_prefix(&logical_root)
+        .map_or_else(|_| logical.to_path_buf(), |relative| physical_root.join(relative))
+}
+
+/// Adds each regular file below `directory` of the tree `tree`, with `prefix` as the slash path of `directory`. The
+/// children come in name order, so a failure names the same entry on each run.
+fn add_tree_files(tree: &str, directory: &Path, prefix: &str, result: &mut Vec<Replacement>) -> Result<()> {
+    let mut children = fs::read_dir(directory)
+        .and_then(Iterator::collect::<std::io::Result<Vec<_>>>)
+        .with_context(|| format!("cannot read {}", directory.display()))?;
+    children.sort_by_key(fs::DirEntry::file_name);
+    for child in children {
+        let name = child.file_name();
+        let Some(name) = name.to_str() else {
+            bail!("Replacement tree {tree} holds a name that is not UTF-8: {}", child.path().display());
+        };
+        let destination = if prefix.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{prefix}/{name}")
+        };
+        let path = child.path();
+        let metadata = fs::symlink_metadata(&path).with_context(|| format!("cannot read {}", path.display()))?;
+        if metadata.is_dir() {
+            add_tree_files(tree, &path, &destination, result)?;
+        } else if metadata.is_file() {
+            result.push(Replacement { destination, source: path });
+        } else {
+            bail!("Replacement tree {tree} holds '{destination}', which is not a regular file or a directory");
+        }
+    }
+    Ok(())
 }
 
 /// The type of a staged artifact. Starlark also writes `symlink`, and the reader refuses it: no payload has a

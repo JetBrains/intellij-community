@@ -9,7 +9,8 @@ use component::manifest::ComponentManifest;
 use component::plugin_classpath::PLUGIN_CLASSPATH;
 use testkit::{TempDir, directory_symlink, file_symlink, read_text, require_absent, require_error, set_mode, write_file};
 
-use crate::compose::{ComposeOptions, ComposedBuild, DevBuildComponent};
+use crate::compose::{ComposeOptions, ComposedBuild, DevBuildComponent, ReplacedFiles};
+use crate::spec::Replacement;
 use crate::test_support::*;
 
 /// Writes one file whose content is `name` and adds it to `manifest` as the source of `relative_file`.
@@ -129,6 +130,44 @@ fn composer_honors_the_declared_executable_flag_without_changing_the_source() {
     require_mode(&source, 0o400);
     write_file(&copied, "changed bytes");
     assert_eq!(read_text(&source), "binary bytes", "the copy shares the bytes of its source");
+}
+
+#[test]
+fn composer_copies_a_replacement_with_the_mode_of_the_replaced_entry() {
+    let directory = TempDir::new();
+    // The sources of the replaced entries do not exist, so a read of them fails.
+    let manifest = with_entries(
+        test_manifest("platform"),
+        vec![
+            file_with_mode("bin/tool", &directory.join("absent/tool"), true, None),
+            file_with_mode("bin/run", &directory.join("absent/run"), false, Some(0o600)),
+            sourced_entry("lib/a.jar", &directory.join("source/lib/a.jar")),
+        ],
+    );
+    write_file(directory.join("source/lib/a.jar"), "component");
+    let replacement = |destination: &str, content: &str| {
+        let source = directory.path().join("patch").join(destination.replace('/', "_"));
+        write_file(&source, content);
+        set_mode(&source, 0o700);
+        Replacement {
+            destination: destination.to_owned(),
+            source,
+        }
+    };
+    let options = ComposeOptions {
+        replacements: vec![replacement("bin/tool", "patched tool"), replacement("bin/run", "patched run")],
+        ..ComposeOptions::default()
+    };
+    let target = directory.path().join("target");
+    compose_with(&[bound(&directory, manifest)], &target, options).unwrap();
+    for (relative_path, content, mode) in [
+        ("bin/tool", "patched tool", 0o755),
+        ("bin/run", "patched run", 0o600),
+        ("lib/a.jar", "component", 0o644),
+    ] {
+        assert_eq!(read_text(target.join(relative_path)), content, "{relative_path}");
+        require_mode(target.join(relative_path), mode);
+    }
 }
 
 #[test]
@@ -684,6 +723,7 @@ fn the_merge_step_refuses_a_link_at_a_directory_destination() {
         super::merge_components(
             &[DevBuildComponent::new(manifest)],
             &target,
+            &ReplacedFiles::new(),
             &trace::Tracer::disabled().span("merge"),
         ),
         "a symbolic link is there",

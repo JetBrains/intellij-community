@@ -132,6 +132,149 @@ fn composition_spec_rejects_invalid_content() {
     require_error(read_composition_spec(&write_spec(&directory, &empty)), "has no components");
 }
 
+#[test]
+fn composition_spec_reads_the_replacement_keys() {
+    let directory = TempDir::new();
+    let spec = read_composition_spec(&write_spec(&directory, STARLARK_SPEC)).unwrap();
+    assert_eq!(spec.replacements, []);
+    assert_eq!(spec.replacement_trees, [] as [String; 0]);
+    let with_keys = |replacements: &str| {
+        STARLARK_SPEC.replace(
+            r#""sourceBindings":null}"#,
+            &format!(r#""sourceBindings":null,"replacements":[{replacements}],"replacementTrees":["patch/tree"]}}"#),
+        )
+    };
+    let spec = read_composition_spec(&write_spec(
+        &directory,
+        &with_keys(r#"{"destination":"bin/idea.properties","source":"patch/idea.properties"}"#),
+    ))
+    .unwrap();
+    assert_eq!(
+        spec.replacements,
+        [ReplacementFile {
+            destination: "bin/idea.properties".into(),
+            source: "patch/idea.properties".into(),
+        }]
+    );
+    assert_eq!(spec.replacement_trees, ["patch/tree"]);
+    for (replacement, message) in [
+        (r#"{"destination":"a"}"#, "missing field `source`"),
+        (r#"{"destination":"a","source":"b","mode":1}"#, "unknown field `mode`"),
+    ] {
+        require_error(read_composition_spec(&write_spec(&directory, &with_keys(replacement))), message);
+    }
+}
+
+fn utf8(path: &Path) -> String {
+    path.to_str().unwrap().to_owned()
+}
+
+/// The spec of `spec_file` with the replacement files `files` and the replacement trees `trees`.
+fn replacement_spec(spec_file: &Path, files: &[(&str, &Path)], trees: &[&Path]) -> CompositionSpec {
+    let mut spec = read_composition_spec(spec_file).unwrap();
+    spec.replacements = files
+        .iter()
+        .map(|(destination, source)| ReplacementFile {
+            destination: (*destination).to_owned(),
+            source: utf8(source),
+        })
+        .collect();
+    spec.replacement_trees = trees.iter().map(|tree| utf8(tree)).collect();
+    spec
+}
+
+fn pairs(replacements: &[Replacement]) -> Vec<(&str, &Path)> {
+    replacements
+        .iter()
+        .map(|replacement| (replacement.destination.as_str(), replacement.source.as_path()))
+        .collect()
+}
+
+#[test]
+fn replacements_list_the_files_then_the_regular_files_of_each_tree() {
+    let directory = TempDir::new();
+    let file = directory.path().join("patch/idea.properties");
+    write_file(&file, "properties");
+    let tree = directory.path().join("trees/patch");
+    for name in ["lib/b.jar", "lib/a.jar", "bin/tool"] {
+        write_file(tree.join(name), name);
+    }
+    let empty = directory.path().join("trees/empty");
+    fs::create_dir_all(&empty).unwrap();
+    let spec_file = write_spec(&directory, STARLARK_SPEC);
+    let spec = replacement_spec(&spec_file, &[("bin/idea.properties", &file)], &[&empty, &tree]);
+    let replacements = read_replacements(&spec, &spec_file).unwrap();
+    let (tool, a, b) = (tree.join("bin/tool"), tree.join("lib/a.jar"), tree.join("lib/b.jar"));
+    assert_eq!(
+        pairs(&replacements),
+        [
+            ("bin/idea.properties", file.as_path()),
+            ("bin/tool", tool.as_path()),
+            ("lib/a.jar", a.as_path()),
+            ("lib/b.jar", b.as_path()),
+        ]
+    );
+    let without = read_composition_spec(&spec_file).unwrap();
+    assert_eq!(read_replacements(&without, &spec_file).unwrap(), []);
+}
+
+#[test]
+fn replacements_refuse_a_source_of_another_kind_and_launch_metadata() {
+    let directory = TempDir::new();
+    let spec_file = write_spec(&directory, STARLARK_SPEC);
+    let file = directory.path().join("patch/file");
+    write_file(&file, "file");
+    let folder = directory.path().join("patch");
+    let missing = directory.path().join("missing");
+    require_error(
+        read_replacements(&replacement_spec(&spec_file, &[("a", &folder)], &[]), &spec_file),
+        "Replacement source of 'a' is not a regular file",
+    );
+    require_error(
+        read_replacements(&replacement_spec(&spec_file, &[("a", &missing)], &[]), &spec_file),
+        "Replacement source of 'a'",
+    );
+    require_error(
+        read_replacements(&replacement_spec(&spec_file, &[], &[&file]), &spec_file),
+        "Replacement tree is not a directory",
+    );
+    let mut local = replacement_spec(&spec_file, &[], &[&folder]);
+    local.source_runfiles = Some(BTreeMap::new());
+    require_error(
+        read_replacements(&local, &spec_file),
+        "Local launch metadata copies no component file, so it takes no replacement",
+    );
+}
+
+// A sandbox stages each member of a tree as a link, so the composer reads the tree where the spec file is.
+#[cfg(unix)]
+#[test]
+fn replacement_trees_are_read_at_the_physical_place_of_the_spec_file() {
+    let directory = TempDir::new();
+    let physical = directory.path().join("execroot/out");
+    let sandbox = directory.path().join("sandbox/execroot/out");
+    write_file(physical.join("composition.json"), STARLARK_SPEC);
+    write_file(physical.join("patch/lib/a.jar"), "a");
+    write_file(physical.join("app.jar"), "app");
+    fs::create_dir_all(sandbox.join("patch/lib")).unwrap();
+    for name in ["composition.json", "patch/lib/a.jar", "app.jar"] {
+        file_symlink(physical.join(name), sandbox.join(name));
+    }
+    let spec_file = sandbox.join("composition.json");
+    let staged_file = sandbox.join("app.jar");
+    let spec = replacement_spec(&spec_file, &[("lib/app.jar", &staged_file)], &[&sandbox.join("patch")]);
+    let (app, a) = (physical.join("app.jar"), physical.join("patch/lib/a.jar"));
+    assert_eq!(
+        pairs(&read_replacements(&spec, &spec_file).unwrap()),
+        [("lib/app.jar", app.as_path()), ("lib/a.jar", a.as_path())]
+    );
+    file_symlink(physical.join("patch/lib/a.jar"), physical.join("patch/lib/link.jar"));
+    require_error(
+        read_replacements(&spec, &spec_file),
+        "holds 'lib/link.jar', which is not a regular file or a directory",
+    );
+}
+
 #[cfg(unix)]
 struct StagedTree {
     physical: PathBuf,

@@ -8,7 +8,7 @@ use component::manifest::ComponentEntry;
 use component::plugin_classpath::PLUGIN_CLASSPATH;
 use testkit::{TempDir, read_text, require_absent, require_error, write_file};
 
-use crate::compose::{ComposeOptions, ComposedBuild, DevBuildComponent, compose_with_merge};
+use crate::compose::{ComposeOptions, ComposedBuild, DevBuildComponent, ReplacedFiles, compose_with_merge};
 use crate::fingerprint::compute_ide_fingerprint_from_components;
 use crate::test_support::{
     directory_entry, file_with_mode, link_entry, no_merge, runfiles, skip_merge, sourced_entry, test_manifest, with_entries,
@@ -58,7 +58,7 @@ fn directory_components_preserve_modes_in_the_local_layout_without_payload_trees
     require_absent(metadata.join("resources"));
     let mut conventional = plugin.manifest.clone();
     conventional.entries = entries.iter().map(|entry| directory_entry(entry.relative_path(), 0o755)).collect();
-    let fingerprint = |manifest| compute_ide_fingerprint_from_components("", &[manifest], None, NO_MODULES).unwrap();
+    let fingerprint = |manifest| compute_ide_fingerprint_from_components("", &[manifest], &ReplacedFiles::new(), None, NO_MODULES).unwrap();
     assert_ne!(
         fingerprint(&plugin.manifest),
         fingerprint(&conventional),

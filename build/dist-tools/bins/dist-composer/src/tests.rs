@@ -175,6 +175,38 @@ fn compose_cli_writes_local_launch_metadata_without_payload() {
     assert_eq!(read_text("out/dist/plugins/plugin-classpath.txt"), "\x03\x01\x00\x01\x07");
 }
 
+#[test]
+fn compose_cli_copies_the_replacements_of_the_spec() {
+    let _directory = WorkingDirectory::enter();
+    write_cli_fixture(false);
+    let (code, errors) = run_cli(&full_cli_args(&[]));
+    assert_eq!(code, 0, "{errors}");
+    let plain_fingerprint = read_text("out/dist.fingerprint");
+
+    write_file("patch/app.jar", "patched app");
+    write_file("patch/tree/bin/idea.properties", "patched properties");
+    let bindings = r#""sourceBindings":"dist.source-bindings.jsonl"}"#;
+    let spec = read_text("composition.json");
+    assert!(spec.contains(bindings), "{spec}");
+    write_file(
+        "composition.json",
+        spec.replace(
+            bindings,
+            r#""sourceBindings":"dist.source-bindings.jsonl","replacements":[{"destination":"lib/app.jar","source":"patch/app.jar"}],"replacementTrees":["patch/tree"]}"#,
+        ),
+    );
+    let (code, errors) = run_cli(&full_cli_args(&[]));
+    assert_eq!(code, 0, "{errors}");
+    for (name, content) in [
+        ("out/dist/lib/app.jar", "patched app"),
+        ("out/dist/bin/idea.properties", "patched properties"),
+        ("out/dist/lib/util.jar", "util"),
+    ] {
+        assert_eq!(read_text(name), content, "{name}");
+    }
+    assert_ne!(read_text("out/dist.fingerprint"), plain_fingerprint);
+}
+
 /// The children of `directory`, sorted by name.
 fn children(directory: &str) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(directory)

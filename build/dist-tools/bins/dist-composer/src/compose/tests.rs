@@ -29,7 +29,7 @@ fn the_merge_step_runs_only_for_a_full_distribution() {
     let components = [DevBuildComponent::new(test_manifest("platform"))];
     let options = ComposeOptions::default();
     let mut merged = None;
-    compose_with_merge(&components, &directory.path().join("dist"), &options, |components, target| {
+    compose_with_merge(&components, &directory.path().join("dist"), &options, |components, target, _| {
         merged = Some((components.len(), target.to_path_buf()));
         Ok(())
     })
@@ -80,7 +80,9 @@ fn composer_accepts_ordered_platform_layers_and_plugins() {
     );
     assert_eq!(result.additional_modules, ["intellij.sample", "intellij.shared", "intellij.extra"]);
     let manifests: Vec<&ComponentManifest> = components.iter().map(|component| &component.manifest).collect();
-    let expected = fingerprint::compute_ide_fingerprint_from_components("", &manifests, None, &result.additional_modules).unwrap();
+    let expected =
+        fingerprint::compute_ide_fingerprint_from_components("", &manifests, &ReplacedFiles::new(), None, &result.additional_modules)
+            .unwrap();
     assert_eq!(result.fingerprint, expected);
 }
 
@@ -298,7 +300,7 @@ fn composer_declares_the_modules_of_the_spec() {
     let manifests: Vec<&ComponentManifest> = components.iter().map(|component| &component.manifest).collect();
     assert_ne!(
         result.fingerprint,
-        fingerprint::compute_ide_fingerprint_from_components("", &manifests, None, NO_MODULES).unwrap()
+        fingerprint::compute_ide_fingerprint_from_components("", &manifests, &ReplacedFiles::new(), None, NO_MODULES).unwrap()
     );
 }
 
@@ -429,10 +431,131 @@ fn the_fingerprint_follows_the_declared_executable_flag() {
     let manifest = with_entries(test_manifest("ijent"), vec![file_with_mode("bin/ijent", &source, true, None)]);
     let composed = compose(&[DevBuildComponent::new(manifest.clone())], &directory.path().join("target")).unwrap();
     let non_executable = with_entries(test_manifest("ijent"), vec![sourced_entry("bin/ijent", &source)]);
-    let fingerprint =
-        |manifest: &ComponentManifest| fingerprint::compute_ide_fingerprint_from_components("", &[manifest], None, NO_MODULES).unwrap();
+    let fingerprint = |manifest: &ComponentManifest| {
+        fingerprint::compute_ide_fingerprint_from_components("", &[manifest], &ReplacedFiles::new(), None, NO_MODULES).unwrap()
+    };
     assert_eq!(composed.fingerprint, fingerprint(&manifest));
     assert_ne!(composed.fingerprint, fingerprint(&non_executable));
+}
+
+/// A replacement of `destination` whose file holds `content`. Each call writes a file of its own.
+fn replacement(directory: &TempDir, destination: &str, content: impl AsRef<[u8]>) -> Replacement {
+    static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let index = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let source = directory.path().join(format!("replacements/{index}"));
+    write_file(&source, content);
+    Replacement {
+        destination: destination.to_owned(),
+        source,
+    }
+}
+
+/// The bytes of the thin Mach-O executable of `mac-binary-vectors.json` of `filemeta`.
+const MACH_O_EXECUTABLE: [u8; 32] = {
+    let mut bytes = [0u8; 32];
+    let header = [0xcf, 0xfa, 0xed, 0xfe, 0x0c, 0, 0, 0x01, 0, 0, 0, 0, 0x02];
+    let mut index = 0;
+    while index < header.len() {
+        bytes[index] = header[index];
+        index += 1;
+    }
+    bytes
+};
+
+#[test]
+fn composer_checks_each_replacement_before_the_merge_step() {
+    let directory = TempDir::new();
+    let mut mac_binary_entry = file_entry("bin/fsnotifier");
+    if let ComponentEntry::ComponentFile { mac_binary, .. } = &mut mac_binary_entry {
+        *mac_binary = Some(filemeta::macho::MacBinary::Executable);
+    }
+    let components = [DevBuildComponent::new(with_entries(
+        test_manifest("platform"),
+        vec![
+            directory_entry("lib", 0o755),
+            file_entry("lib/a.jar"),
+            link_entry("lib/current", "a.jar"),
+            mac_binary_entry,
+        ],
+    ))];
+    let full = |replacements: Vec<Replacement>| ComposeOptions {
+        replacements,
+        ..ComposeOptions::default()
+    };
+    let cases = [
+        (
+            full(vec![replacement(&directory, "lib/b.jar", "b")]),
+            "Replacement 'lib/b.jar' names no component file",
+        ),
+        (
+            full(vec![replacement(&directory, "fingerprint.txt", "f")]),
+            "Replacement 'fingerprint.txt' names no component file",
+        ),
+        (
+            full(vec![replacement(&directory, "lib", "l")]),
+            "Replacement 'lib' names a directory, not a component file",
+        ),
+        (
+            full(vec![replacement(&directory, "lib/current", "c")]),
+            "Replacement 'lib/current' names a symbolic link, not a component file",
+        ),
+        (
+            full(vec![replacement(&directory, "bin/fsnotifier", "n")]),
+            "Replacement 'bin/fsnotifier' names a Mach-O file",
+        ),
+        (
+            full(vec![
+                replacement(&directory, "lib/a.jar", "a"),
+                replacement(&directory, "lib/a.jar", "a"),
+            ]),
+            "Two replacements name 'lib/a.jar'",
+        ),
+        (
+            full(vec![replacement(&directory, "lib/a.jar", MACH_O_EXECUTABLE)]),
+            "Replacement 'lib/a.jar' is a Mach-O file",
+        ),
+        (
+            ComposeOptions {
+                source_runfiles: Some(runfiles(&[])),
+                ..full(vec![replacement(&directory, "lib/a.jar", "a")])
+            },
+            "Local launch metadata copies no component file, so it takes no replacement",
+        ),
+    ];
+    for (options, message) in cases {
+        let target = directory.path().join("target");
+        require_error(compose_with_merge(&components, &target, &options, no_merge), message);
+        require_absent(&target);
+    }
+}
+
+#[test]
+fn the_fingerprint_follows_the_bytes_of_a_replacement() {
+    let directory = TempDir::new();
+    let manifest = with_entries(test_manifest("platform"), vec![file_entry("lib/a.jar")]);
+    let replaced = |content: &str| {
+        let options = ComposeOptions {
+            replacements: vec![replacement(&directory, "lib/a.jar", content)],
+            ..ComposeOptions::default()
+        };
+        let target = directory.path().join(format!("replaced-{content}"));
+        let components = [DevBuildComponent::new(manifest.clone())];
+        compose_with_merge(&components, &target, &options, skip_merge).unwrap().fingerprint
+    };
+    let with_bytes = |content: &str| {
+        let mut manifest = manifest.clone();
+        if let ComponentEntry::ComponentFile { hash, .. } = &mut manifest.entries[0] {
+            let mut hasher = xxh3::Hasher::new();
+            hasher.update(content.as_bytes());
+            *hash = hasher.finish();
+        }
+        let target = directory.path().join(format!("component-{content}"));
+        compose(&[DevBuildComponent::new(manifest)], &target).unwrap().fingerprint
+    };
+    let original = compose(&[DevBuildComponent::new(manifest.clone())], &directory.path().join("original")).unwrap();
+    assert_eq!(replaced("patched"), with_bytes("patched"));
+    assert_ne!(replaced("patched"), replaced("other"));
+    assert_ne!(replaced("patched"), original.fingerprint);
 }
 
 #[test]
@@ -474,7 +597,7 @@ fn compose_with_product_info(place: &str, product_info: &serde_json::Value, opti
     let text = product_info.to_string();
     let target = directory.path().join("target");
     let place = place.to_owned();
-    compose_with_merge(&components, &target, options, move |_, target| {
+    compose_with_merge(&components, &target, options, move |_, target, _| {
         write_file(target.join(&place), &text);
         Ok(())
     })

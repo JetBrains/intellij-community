@@ -17,7 +17,7 @@ use component::paths;
 use component::plugin_classpath::PLUGIN_CLASSPATH;
 use serde::Deserialize;
 
-use crate::spec::ComponentSources;
+use crate::spec::{ComponentSources, Replacement};
 use crate::{fingerprint, local_layout, merge, plugin_classpath};
 
 /// The files that the composer writes itself. No component can provide them.
@@ -56,7 +56,21 @@ pub(crate) struct ComposeOptions {
     pub(crate) bundled_modules: Vec<String>,
     pub(crate) source_runfiles: Option<BTreeMap<PathBuf, String>>,
     pub(crate) source_directory_runfiles: Option<BTreeMap<PathBuf, String>>,
+    /// The files that take the place of component files, as [`crate::spec::read_replacements`] gives them.
+    pub(crate) replacements: Vec<Replacement>,
 }
+
+/// A component file whose bytes come from a replacement file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ReplacedFile<'a> {
+    /// The physical path of the replacement file.
+    pub(crate) source: &'a Path,
+    /// The content hash of the replacement file, as `hash` of a component file.
+    pub(crate) hash: i64,
+}
+
+/// The replaced component files of a composition, keyed by destination.
+pub(crate) type ReplacedFiles<'a> = HashMap<&'a str, ReplacedFile<'a>>;
 
 /// The values of the IDE config, the core classpath and the fingerprint of a composition.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,9 +185,53 @@ pub(crate) fn validate_destinations(manifests: &[&ComponentManifest]) -> Result<
     Ok(())
 }
 
+/// Checks each replacement against the components, and returns the replaced files. It reads each replacement file
+/// for its content hash and writes no file.
+///
+/// A destination must be the path of exactly one component file. A directory, a link, a path of no entry and a
+/// destination named two times fail. A Mach-O file fails too, as the replaced entry or as the replacement bytes, so the
+/// list of the Mach-O files stays true.
+pub(crate) fn validate_replacements<'a>(manifests: &[&ComponentManifest], replacements: &'a [Replacement]) -> Result<ReplacedFiles<'a>> {
+    let mut replaced = ReplacedFiles::with_capacity(replacements.len());
+    if replacements.is_empty() {
+        return Ok(replaced);
+    }
+    let entries: HashMap<&str, &ComponentEntry> = manifests
+        .iter()
+        .flat_map(|manifest| &manifest.entries)
+        .map(|entry| (entry.relative_path(), entry))
+        .collect();
+    for replacement in replacements {
+        let destination = replacement.destination.as_str();
+        if replaced.contains_key(destination) {
+            bail!("Two replacements name '{destination}'");
+        }
+        match entries.get(destination) {
+            None => bail!("Replacement '{destination}' names no component file"),
+            Some(ComponentEntry::Directory { .. }) => bail!("Replacement '{destination}' names a directory, not a component file"),
+            Some(ComponentEntry::Symlink { .. }) => bail!("Replacement '{destination}' names a symbolic link, not a component file"),
+            Some(ComponentEntry::ComponentFile { mac_binary: Some(_), .. }) => {
+                bail!("Replacement '{destination}' names a Mach-O file, and the macOS signing list must stay true")
+            }
+            Some(ComponentEntry::ComponentFile { .. }) => {}
+        }
+        let source = replacement.source.as_path();
+        let (hash, mac_binary) = filemeta::macho::hash_file(source).with_context(|| format!("cannot read {}", source.display()))?;
+        if mac_binary.is_some() {
+            bail!(
+                "Replacement '{destination}' is a Mach-O file, and the macOS signing list must stay true: {}",
+                source.display()
+            );
+        }
+        replaced.insert(destination, ReplacedFile { source, hash });
+    }
+    Ok(replaced)
+}
+
 /// Checks that the components form one distribution, then assembles them at `target`.
 ///
-/// The function runs [`validate_components`] and [`validate_destinations`] first. A failure there creates nothing.
+/// The function runs [`validate_components`], [`validate_destinations`] and [`validate_replacements`] first. A failure
+/// there creates nothing.
 /// Then it requires that `target` is absent or an empty directory, and it creates it. For a full distribution, it
 /// calls [`merge::merge_components`] once with the components in spec order, under `span`, and then
 /// [`check_launch_class_path`]. Launch metadata never copies a component file, so it checks no launch. Then the
@@ -185,8 +243,8 @@ pub(crate) fn compose_components(
     options: &ComposeOptions,
     span: &trace::Span,
 ) -> Result<ComposedBuild> {
-    compose_with_merge(components, target, options, |components, target| {
-        merge::merge_components(components, target, span)
+    compose_with_merge(components, target, options, |components, target, replaced| {
+        merge::merge_components(components, target, replaced, span)
     })
 }
 
@@ -199,11 +257,15 @@ pub(crate) fn compose_with_merge<M>(
     merge: M,
 ) -> Result<ComposedBuild>
 where
-    M: FnOnce(&[DevBuildComponent], &Path) -> Result<()>,
+    M: FnOnce(&[DevBuildComponent], &Path, &ReplacedFiles<'_>) -> Result<()>,
 {
     validate_components(components, &options.expected_components)?;
     let manifests: Vec<&ComponentManifest> = components.iter().map(|component| &component.manifest).collect();
     validate_destinations(&manifests)?;
+    if options.source_runfiles.is_some() && !options.replacements.is_empty() {
+        bail!("Local launch metadata copies no component file, so it takes no replacement");
+    }
+    let replaced = validate_replacements(&manifests, &options.replacements)?;
     let bundled_modules = bundled_modules(&manifests, &options.bundled_modules)?;
     let main_class = manifests
         .iter()
@@ -221,7 +283,7 @@ where
     }
     filemeta::create_dir_all_0755(target)?;
     if options.source_runfiles.is_none() {
-        merge(components, target)?;
+        merge(components, target, &replaced)?;
     }
 
     let plugin_classpath = write_plugin_classpath(components, target, options.plugin_classpath_prefix.as_deref())?;
@@ -246,6 +308,7 @@ where
     let fingerprint = fingerprint::compute_ide_fingerprint_from_components(
         &options.platform_prefix,
         &manifests,
+        &replaced,
         plugin_classpath.as_deref(),
         &additional_modules,
     )?;

@@ -5,6 +5,8 @@ use component::classpath;
 use component::manifest::{self, ComponentEntry, ComponentManifest};
 use component::plugin_classpath::PLUGIN_CLASSPATH;
 
+use crate::compose::ReplacedFiles;
+
 /// The version prefix of a fingerprint.
 pub(crate) const IDE_FINGERPRINT_VERSION: &str = "v5";
 
@@ -120,10 +122,12 @@ pub(crate) fn launch_metadata_hash<S: AsRef<str>>(
 ///
 /// `platform_prefix` is the product of the composition spec. The main class comes from the first component that
 /// declares one, and the platform from the first component that names one. `modules` are the additional modules of the composition spec. `plugin_classpath` holds the bytes of
-/// `plugins/plugin-classpath.txt`. The source of an entry does not enter the fingerprint.
+/// `plugins/plugin-classpath.txt`. The source of an entry does not enter the fingerprint. A file of `replaced` enters
+/// with the content hash of its replacement file in place of the manifest hash, so the fingerprint follows the bytes.
 pub(crate) fn compute_ide_fingerprint_from_components<S: AsRef<str>>(
     platform_prefix: &str,
     components: &[&ComponentManifest],
+    replaced: &ReplacedFiles<'_>,
     plugin_classpath: Option<&[u8]>,
     modules: &[S],
 ) -> Result<String> {
@@ -143,10 +147,11 @@ pub(crate) fn compute_ide_fingerprint_from_components<S: AsRef<str>>(
     let mut entries = Vec::new();
     for component in components {
         for entry in &component.entries {
+            let hash = replaced.get(entry.relative_path()).map_or_else(|| entry.hash(), |file| file.hash);
             entries.push(FingerprintEntry::new(
                 entry.relative_path(),
                 entry.type_name(),
-                entry.hash(),
+                hash,
                 entry.executable(),
             ));
         }
