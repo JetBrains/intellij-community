@@ -9,6 +9,9 @@
       "1.0",
       "2.0"
     ],
+    "vulnerableGradleVersions": [
+      "1.0-1.5"
+    ],
     "compatibility": [
       {
         "java": "5-6",
@@ -27,6 +30,9 @@
       "42.0",
       "43.0"
     ],
+    "vulnerableGradleVersions": [
+      "42.0-42.5"
+    ],
     "compatibility": [
       {
         "java": "7-8",
@@ -43,6 +49,9 @@
     "supportedGradleVersions": [
       "44.0",
       "45.0"
+    ],
+    "vulnerableGradleVersions": [
+      "44.0-44.5"
     ],
     "compatibility": [
       {
