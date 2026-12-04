@@ -839,8 +839,9 @@ private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHom
         }
       }
     }
-    join { tasks.map { it.get() } }
-  } ?: emptyList()
+    // `executeStep` joins its task scope, so the step returns the tasks
+    tasks
+  }?.map { it.get() } ?: emptyList()
 }
 
 /**
