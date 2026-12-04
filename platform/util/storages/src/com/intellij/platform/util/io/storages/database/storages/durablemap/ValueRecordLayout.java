@@ -57,19 +57,36 @@ public final class ValueRecordLayout {
     write(target, Kind.TOMBSTONE, keyRecordRef, MemorySegment.NULL);
   }
 
-  public static @NotNull ValueRecord read(@NotNull MemorySegment record) throws CorruptedException {
+  /// Allocation-free alternative to [#read] for callers that do not need the payload
+  /// @return the record kind. Do some sanity-checks.
+  public static @NotNull Kind kind(@NotNull MemorySegment record) throws CorruptedException {
     if (record.byteSize() < HEADER_SIZE) {
       throw new CorruptedException("Value record size(=" + record.byteSize() + ") must be at least " + HEADER_SIZE);
     }
     var kind = Kind.fromPersistentCode((byte)KIND_HANDLE.get(record, 0L));
+    if (kind == Kind.TOMBSTONE && record.byteSize() > HEADER_SIZE) {
+      throw new CorruptedException("TOMBSTONE value record must NOT have a payload");
+    }
+    return kind;
+  }
+
+  /// Allocation-free alternative to [#read] for callers that do not need the payload
+  /// @return the reference. Do some sanity-checks.
+  public static long reference(@NotNull MemorySegment record) throws CorruptedException {
+    if (record.byteSize() < HEADER_SIZE) {
+      throw new CorruptedException("Value record size(=" + record.byteSize() + ") must be at least " + HEADER_SIZE);
+    }
     var reference = (long)REFERENCE_HANDLE.get(record, 0L);
     if (reference <= 0) {
       throw new CorruptedException("Value record reference(=" + reference + ") must be positive");
     }
+    return reference;
+  }
+
+  public static @NotNull ValueRecord read(@NotNull MemorySegment record) throws CorruptedException {
+    var kind = kind(record);
+    var reference = reference(record);
     var payload = asReadOnlyIfNeeded(record.asSlice(HEADER_SIZE));
-    if (kind == Kind.TOMBSTONE && payload.byteSize() != 0) {
-      throw new CorruptedException("TOMBSTONE value record must not have a payload");
-    }
     return new ValueRecord(kind, reference, payload);
   }
 
@@ -99,6 +116,7 @@ public final class ValueRecordLayout {
     REFERENCE_HANDLE.set(target, 0L, reference);
   }
 
+  //TODO RC: convert into a class, and make .payload lazy
   public record ValueRecord(@NotNull Kind kind,
                             long reference,
                             @NotNull MemorySegment payload) { }

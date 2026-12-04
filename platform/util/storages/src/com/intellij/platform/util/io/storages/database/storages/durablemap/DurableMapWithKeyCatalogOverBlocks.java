@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.util.io.storages.database.storages.durablemap;
 
+import com.intellij.openapi.util.IntRef;
 import com.intellij.openapi.util.Ref;
 import com.intellij.platform.util.io.storages.DataExternalizerEx;
 import com.intellij.platform.util.io.storages.KeyDescriptorEx;
@@ -541,20 +542,22 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
     if (valueRecordRef == NO_VALUE) {
       return false;
     }
-    var valueRecord = ValueRecordLayout.read(values.read(valueRecordRef));
-    return switch (valueRecord.kind()) {
+    var record = values.read(valueRecordRef);
+    var kind = ValueRecordLayout.kind(record);
+    var reference = ValueRecordLayout.reference(record);
+    return switch (kind) {
       case SNAPSHOT -> {
-        requireSameKeyRecordRef(keyRecordRef, valueRecord.reference(), valueRecordRef);
+        requireSameKeyRecordRef(keyRecordRef, reference, valueRecordRef);
         yield true;
       }
       case PATCH -> {
-        if (valueRecord.reference() <= NO_VALUE || valueRecord.reference() >= valueRecordRef) {
-          throw new CorruptedException("Invalid value predecessor: " + valueRecordRef + " -> " + valueRecord.reference());
+        if (reference <= NO_VALUE || reference >= valueRecordRef) {
+          throw new CorruptedException("Invalid value predecessor: " + valueRecordRef + " -> " + reference);
         }
         yield true;
       }
       case TOMBSTONE -> {
-        requireSameKeyRecordRef(keyRecordRef, valueRecord.reference(), valueRecordRef);
+        requireSameKeyRecordRef(keyRecordRef, reference, valueRecordRef);
         yield false;
       }
     };
@@ -573,15 +576,17 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
   }
 
   private void restoreActiveEntryCount() throws IOException {
+    //TODO RC: scan whole table is an expensive way to init activeEntryCount.
+    //         Maybe store it, and recalculate it only on !wasClosedProperly? A header block for Map will be needed for that
     synchronized (lock) {
-      var count = new int[]{0};
+      var count = new IntRef(0);
       keyCatalog.processValueRecordRefs((keyRecordRef, valueRecordRef) -> {
         if (isActiveValue(keyRecordRef, valueRecordRef)) {
-          count[0]++;
+          count.inc();
         }
         return true;
       });
-      activeEntryCount = count[0];
+      activeEntryCount = count.get();
     }
   }
 
@@ -604,16 +609,17 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
                                  @NotNull MemorySegment record,
                                  @NotNull Long2LongMap keyRecordRefsByActiveHead,
                                  @NotNull LongSet orphanedPatchRefs) throws IOException {
-    var valueRecord = ValueRecordLayout.read(record);
-    switch (valueRecord.kind()) {
+    var kind = ValueRecordLayout.kind(record);
+    var reference = ValueRecordLayout.reference(record);
+    switch (kind) {
       case SNAPSHOT -> {
-        var keyRecordRef = valueRecord.reference();
+        var keyRecordRef = reference;
         keyCatalog.requireKeyRecord(keyRecordRef);
         replaceRecoveredHead(keyRecordRef, valueRecordRef, keyRecordRefsByActiveHead);
         keyRecordRefsByActiveHead.put(valueRecordRef, keyRecordRef);
       }
       case PATCH -> {
-        var previousValueRef = valueRecord.reference();
+        var previousValueRef = reference;
         if (previousValueRef >= valueRecordRef) {
           throw new CorruptedException("Invalid value predecessor: " + valueRecordRef + " -> " + previousValueRef);
         }
@@ -632,7 +638,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
         keyRecordRefsByActiveHead.put(valueRecordRef, keyRecordRef);
       }
       case TOMBSTONE -> {
-        var keyRecordRef = valueRecord.reference();
+        var keyRecordRef = reference;
         keyCatalog.requireKeyRecord(keyRecordRef);
         replaceRecoveredHead(keyRecordRef, valueRecordRef, keyRecordRefsByActiveHead);
       }
@@ -719,21 +725,23 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
         return false;
       }
       liveBlockIds.add(RecordStorageOverBlocks.blockId(currentRef));
-      var record = ValueRecordLayout.read(values.read(currentRef));
-      switch (record.kind()) {
+      var record = values.read(currentRef);
+      var kind = ValueRecordLayout.kind(record);
+      var reference = ValueRecordLayout.reference(record);
+      switch (kind) {
         case SNAPSHOT -> {
-          requireSameKeyRecordRef(keyRecordRef, record.reference(), currentRef);
+          requireSameKeyRecordRef(keyRecordRef, reference, currentRef);
           return true;
         }
         case PATCH -> {
-          var previousRef = record.reference();
+          var previousRef = reference;
           if (previousRef <= NO_VALUE || previousRef >= currentRef) {
             throw new CorruptedException("Invalid value predecessor: " + currentRef + " -> " + previousRef);
           }
           currentRef = previousRef;
         }
         case TOMBSTONE -> {
-          requireSameKeyRecordRef(keyRecordRef, record.reference(), currentRef);
+          requireSameKeyRecordRef(keyRecordRef, reference, currentRef);
           if (currentRef != valueRecordRef) {
             throw new CorruptedException("A value chain reaches TOMBSTONE " + currentRef);
           }
