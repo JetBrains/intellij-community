@@ -153,6 +153,22 @@ def _product_descriptor(tables, product):
         fail("The plan of '%s' names no product descriptor, so its runtime module repository has no core plugin descriptor" % product)
     return prefix.removesuffix(".plugin-classpath-prefix") + ".classpath.xml"
 
+def _plugin_variant_ranks(entries, platform):
+    """The rank of each per-platform plugin of `entries` on `platform`, as `orderBundledPluginDescriptors` sorts them.
+
+    A variant for one OS and architecture is `1`, and a variant for one OS is `2`. A variant serves one OS when its
+    component serves the other architecture of that OS too. A plugin of every platform has no rank.
+    """
+    os = platform_parts(platform).os
+    result = {}
+    for entry in entries:
+        if entry.labels == None or platform not in entry.labels:
+            continue
+        same_os = [other for other in HOST_PLATFORMS if other != platform and platform_parts(other).os == os]
+        os_only = [other for other in same_os if entry.labels.get(other) == entry.labels[platform]]
+        result[entry.main_module] = "2" if os_only else "1"
+    return result
+
 def _plugin_components(target_platform, entries, selected_modules = None):
     """Selects the generated components of the given catalogue entries.
 
@@ -579,6 +595,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         order = tables.platform_jar_orders[product]
         dist_runtime_module_repository(
             name = repository,
+            plugin_variant_ranks = per_platform(lambda platform: _plugin_variant_ranks(catalogue.bundled, platform)),
             platform_payload = ":" + name + "_platform_payload",
             core_module = plan.application_info_module,
             core_descriptor = _product_descriptor(tables, product),
