@@ -99,6 +99,79 @@ public class DurableMapWithKeyCatalogOverBlocksTest {
   }
 
   @Test
+  public void mutationsBeforeFirstSizeAfterReopenAreCountedExactlyOnce(@TempDir Path databaseDirectory) throws Exception {
+    var factory = new DurableDatabaseFactory(CHUNK_SIZE);
+    try (var database = factory.open(databaseDirectory)) {
+      var map = openStringMap(database);
+      map.put("a", "1");
+      map.put("b", "1");
+      map.put("c", "1");
+    }
+
+    try (var database = factory.open(databaseDirectory)) {
+      var map = openStringMap(database);
+      // size() is NOT called before the mutations: the lazy count must pick them up with the first scan, not double-count them
+      map.put("d", "1");
+      map.remove("a");
+      map.put("b", "2");
+      map.remove("missing");
+
+      assertEquals(3, map.size(), "b, c, d are active: mutations done before the first size() must be counted exactly once");
+
+      map.put("e", "1");
+      map.remove("c");
+      assertEquals(3, map.size(), "After initialization, mutations must update the count incrementally");
+    }
+  }
+
+  @Test
+  public void cleanOpenDoesNotScanValuesButSizeDetectsCorruption(@TempDir Path databaseDirectory) throws Exception {
+    var factory = new BlocksDatabaseFactory(CHUNK_SIZE);
+    try (var database = factory.open(databaseDirectory)) {
+      var store = database.openStore("map", 1);
+      try (var map = openStringMap(store)) {
+        map.put("key", "value");
+      }
+      corruptOnlyValueRecord(store);
+    }
+
+    try (var database = factory.open(databaseDirectory);
+         var map = openStringMap(requireMapStore(database))) {
+      // open() succeeded above: the active entries count is not calculated (hence values are not validated) on open
+      assertThrows(CorruptedException.class, map::size, "size() must detect the corrupted value record");
+      assertThrows(CorruptedException.class, map::isEmpty, "isEmpty() must detect the corrupted value record");
+    }
+  }
+
+  @Test
+  public void detectedCorruptionMakesMapUnusable(@TempDir Path databaseDirectory) throws Exception {
+    var factory = new BlocksDatabaseFactory(CHUNK_SIZE);
+    try (var database = factory.open(databaseDirectory)) {
+      var store = database.openStore("map", 1);
+      try (var map = openStringMap(store)) {
+        map.put("key", "value");
+      }
+      corruptOnlyValueRecord(store);
+    }
+
+    try (var database = factory.open(databaseDirectory);
+         var map = openStringMap(requireMapStore(database))) {
+      assertThrows(CorruptedException.class, map::size, "The first size() must detect the corruption by the scan");
+
+      // Once corruption is detected, every map operation must report it -- not only size()/isEmpty()
+      assertThrows(CorruptedException.class, map::size, "Corruption must be reported again, not 'forgotten'");
+      assertThrows(CorruptedException.class, () -> map.get("key"), "get() must report the detected corruption");
+      assertThrows(CorruptedException.class, () -> map.get("other"), "get of another key() must report the detected corruption");
+      assertThrows(CorruptedException.class, () -> map.containsMapping("other"), "containsMapping() must report the detected corruption");
+      assertThrows(CorruptedException.class, () -> map.put("other", "value"), "put() must report the detected corruption");
+      assertThrows(CorruptedException.class, () -> map.remove("other"), "remove() must report the detected corruption");
+      assertThrows(CorruptedException.class, () -> map.processKeys(_ -> true), "processKeys() must report the detected corruption");
+      assertThrows(CorruptedException.class, () -> map.forEachEntry((_, _) -> true), "forEachEntry() must report the detected corruption");
+      assertThrows(CorruptedException.class, map::force, "force() must report the detected corruption");
+    }
+  }
+
+  @Test
   public void updateAfterReopenCanModifyAKeyFromAnOldBlock(@TempDir Path databaseDirectory) throws Exception {
     var factory = new BlocksDatabaseFactory(CHUNK_SIZE);
     try (var database = factory.open(databaseDirectory)) {
@@ -351,6 +424,28 @@ public class DurableMapWithKeyCatalogOverBlocksTest {
       throw new AssertionError("Missing key record");
     }
     return keyRecordRef[0];
+  }
+
+  /// Writes an unknown kind code into the only value record of the (closed) map
+  private static void corruptOnlyValueRecord(@NotNull BlocksStore store) throws IOException {
+    var blockCatalog = DurableMapBlockCatalog.open(store);
+    var values = RecordStorageOverBlocks.open(
+      blockCatalog.appendableRecordBlocks(VALUES),
+      /*appendOnly: */ false,
+      DurableMapWithKeyCatalogOverBlocks.DEFAULT_RECORD_BLOCK_CONTENT_LENGTH
+    );
+    var valueRecordRef = new long[]{NO_VALUE};
+    values.forEachCommittedRecord((recordRef, _) -> {
+      if (valueRecordRef[0] != NO_VALUE) {
+        throw new AssertionError("Expected one value record");
+      }
+      valueRecordRef[0] = recordRef;
+      return true;
+    });
+    if (valueRecordRef[0] == NO_VALUE) {
+      throw new AssertionError("Missing value record");
+    }
+    values.updatePayload(valueRecordRef[0], payload -> ValueRecordLayout.KIND_HANDLE.set(payload, 0L, (byte)99));
   }
 
   private static @NotNull ExtendibleHashMapInt32ToInt64 openLookup(@NotNull DurableMapBlockCatalog blockCatalog) throws IOException {

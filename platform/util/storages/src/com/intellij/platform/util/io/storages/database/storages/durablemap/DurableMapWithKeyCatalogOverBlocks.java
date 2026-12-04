@@ -67,7 +67,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
 
   private final transient Object lock = new Object();
 
-  private int activeEntryCount;
+  private final LazyActiveEntryCounter activeEntryCount = new LazyActiveEntryCounter();
   private boolean closed;
   private boolean cleaned;
 
@@ -220,9 +220,6 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
       if (requiresRecovery) {
         map.rebuildFromCommittedRecords();
       }
-      else {
-        map.restoreActiveEntryCount();
-      }
       if (blocksStore instanceof HousekeeperInstaller installer) {
         map.housekeeperRegistration = installer.installHousekeeper(new RetireUnusedBlocksHousekeeper(map));
       }
@@ -245,7 +242,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
   @Override
   public boolean containsMapping(@NotNull K key) throws IOException {
     synchronized (lock) {
-      ensureOpen();
+      ensureOpenAndNotCorrupted();
       var keyRecordRef = keyCatalog.findRecordRef(key);
       if (keyRecordRef == NO_VALUE) {
         return false;
@@ -258,7 +255,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
   @Override
   public @Nullable V get(@NotNull K key) throws IOException {
     synchronized (lock) {
-      ensureOpen();
+      ensureOpenAndNotCorrupted();
       var keyRecordRef = keyCatalog.findRecordRef(key);
       if (keyRecordRef == NO_VALUE) {
         return null;
@@ -271,7 +268,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
   @Override
   public void put(@NotNull K key, @Nullable V value) throws IOException {
     synchronized (lock) {
-      ensureOpen();
+      ensureOpenAndNotCorrupted();
       if (value == null) {
         removeLocked(key);
         return;
@@ -301,7 +298,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
         var newValueRecordRef = appendValue(writer, record -> ValueRecordLayout.initialize(record, SNAPSHOT, ownerKeyRecordRef));
         keyCatalog.updateValueRecordRef(ownerKeyRecordRef, newValueRecordRef);
         if (!wasActive) {
-          activeEntryCount++;
+          activeEntryCount.increment();
         }
       }
       catch (IOException | RuntimeException | Error failure) {
@@ -316,7 +313,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
   @Override
   public void remove(@NotNull K key) throws IOException {
     synchronized (lock) {
-      ensureOpen();
+      ensureOpenAndNotCorrupted();
       removeLocked(key);
     }
   }
@@ -339,7 +336,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
         ValueRecordLayout.initialize(record, TOMBSTONE, keyRecordRef)
       );
       keyCatalog.updateValueRecordRef(keyRecordRef, tombstoneRef);
-      activeEntryCount--;
+      activeEntryCount.decrement();
     }
     catch (IOException | RuntimeException | Error failure) {
       if (mutationStarted) {
@@ -354,7 +351,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
                                       @NotNull PatchableDurableMap.PatchableValueExternalizer<V, P> externalizer) throws IOException {
     var writer = externalizer.writerForPatch(patch);
     synchronized (lock) {
-      ensureOpen();
+      ensureOpenAndNotCorrupted();
       // findOrAppend can start a mutation before it returns, so a failure during the call must close this map.
       var mutationStarted = true;
       try {
@@ -376,7 +373,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
         }
         keyCatalog.updateValueRecordRef(ownerKeyRecordRef, newValueRecordRef);
         if (!wasActive) {
-          activeEntryCount++;
+          activeEntryCount.increment();
         }
       }
       catch (IOException | RuntimeException | Error failure) {
@@ -391,7 +388,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
   @Override
   public boolean processKeys(@NotNull Processor<? super K> processor) throws IOException {
     synchronized (lock) {
-      ensureOpen();
+      ensureOpenAndNotCorrupted();
       return keyCatalog.processKeysUsingLookupIfInline(processor);
     }
   }
@@ -399,7 +396,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
   @Override
   public boolean forEachEntry(@NotNull BiPredicate<? super K, ? super V> processor) throws IOException {
     synchronized (lock) {
-      ensureOpen();
+      ensureOpenAndNotCorrupted();
       return keyCatalog.processKeyRecords((keyRecordRef, key, valueRecordRef) -> {
         var value = readValue(keyRecordRef, valueRecordRef);
         if (value == null) {
@@ -411,18 +408,18 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
   }
 
   @Override
-  public boolean isEmpty() {
+  public boolean isEmpty() throws IOException {
     synchronized (lock) {
-      ensureOpen();
-      return activeEntryCount == 0;
+      ensureOpenAndNotCorrupted();
+      return activeEntryCount.get() == 0;
     }
   }
 
   @Override
-  public int size() {
+  public int size() throws IOException {
     synchronized (lock) {
-      ensureOpen();
-      return activeEntryCount;
+      ensureOpenAndNotCorrupted();
+      return activeEntryCount.get();
     }
   }
 
@@ -434,7 +431,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
   @Override
   public void force() throws IOException {
     synchronized (lock) {
-      ensureOpen();
+      ensureOpenAndNotCorrupted();
       blocksStore.flush();
       keyHashToRecordRefIndex.flush();
     }
@@ -575,21 +572,6 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
     }
   }
 
-  private void restoreActiveEntryCount() throws IOException {
-    //TODO RC: scan whole table is an expensive way to init activeEntryCount.
-    //         Maybe store it, and recalculate it only on !wasClosedProperly? A header block for Map will be needed for that
-    synchronized (lock) {
-      var count = new IntRef(0);
-      keyCatalog.processValueRecordRefs((keyRecordRef, valueRecordRef) -> {
-        if (isActiveValue(keyRecordRef, valueRecordRef)) {
-          count.inc();
-        }
-        return true;
-      });
-      activeEntryCount = count.get();
-    }
-  }
-
   /// Rebuilds all derived state from the committed `KEYS` and `VALUES` records.
   private void rebuildFromCommittedRecords() throws IOException {
     synchronized (lock) {
@@ -601,7 +583,7 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
         replayValueRecord(valueRecordRef, record, keyRecordRefsByActiveHead, orphanedPatchRefs);
         return true;
       });
-      activeEntryCount = keyRecordRefsByActiveHead.size();
+      activeEntryCount.set(keyRecordRefsByActiveHead.size());
     }
   }
 
@@ -786,9 +768,84 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
     }
   }
 
-  private void ensureOpen() {
+  /// Must be GuardedBy(lock)
+  /// @throws IllegalStateException if the map is closed
+  /// @throws CorruptedException if a corruption was detected earlier: the map is unusable then, and must be re-created
+  private void ensureOpenAndNotCorrupted() throws CorruptedException {
     if (closed) {
       throw new IllegalStateException("The map is already closed");
+    }
+    activeEntryCount.ensureNotCorrupted();
+  }
+
+  /// Active entries count: initialized lazily (by [#size] and [#isEmpty]) to keep the map opening cheap,
+  /// because the initialization scans all the keys.
+  /// While the value is [#NOT_INITIALIZED], mutations do nothing: the (later) scan sees the up-to-date count anyway.
+  /// If a corruption is detected during initialization => value is set to [#CORRUPTION_DETECTED] to prevent
+  /// repeating re-initializations.
+  ///
+  /// Not thread-safe: must be GuardedBy(lock) of the enclosing map
+  private final class LazyActiveEntryCounter {
+    private static final int NOT_INITIALIZED     = -1;
+    private static final int CORRUPTION_DETECTED = -2;
+
+    private int activeEntriesCount = NOT_INITIALIZED;
+    private @Nullable CorruptedException lastCorruption = null;
+
+    void increment() {
+      if (activeEntriesCount >= 0) {
+        activeEntriesCount++;
+      }
+    }
+
+    void decrement() {
+      if (activeEntriesCount >= 0) {
+        if (activeEntriesCount == 0) {
+          throw new IllegalStateException("activeEntriesCount=0 => can't decrement");
+        }
+        activeEntriesCount--;
+      }
+    }
+
+    void set(int actualValue) {
+      if (actualValue < 0) {
+        throw new IllegalArgumentException("count(=" + actualValue + ") must be >=0");
+      }
+      activeEntriesCount = actualValue;
+    }
+
+    /// @throws CorruptedException if the corruption was detected by an earlier [#get] call
+    void ensureNotCorrupted() throws CorruptedException {
+      if (activeEntriesCount == CORRUPTION_DETECTED) {
+        throw new CorruptedException("Map is corrupted", lastCorruption);
+      }
+    }
+
+    /// @return actual active entry count -- recalculated by scanning alive keys, if not yet initialized
+    int get() throws IOException {
+      ensureNotCorrupted(); // do not rescan
+
+      if (activeEntriesCount == NOT_INITIALIZED) {
+        //TODO RC: scan whole table is an expensive way to init activeEntryCount.
+        //         Alternative is to store activeEntryCount, and recalculate it only on !wasClosedProperly?
+        //         (For that a header block per Map will be needed -- which we so far were able to avoid)
+        try {
+          var count = new IntRef(0);
+          keyCatalog.processValueRecordRefs((keyRecordRef, valueRecordRef) -> {
+            if (isActiveValue(keyRecordRef, valueRecordRef)) {
+              count.inc();
+            }
+            return true;
+          });
+          activeEntriesCount = count.get();
+        }
+        catch (CorruptedException e) {
+          activeEntriesCount = CORRUPTION_DETECTED;
+          lastCorruption = e;
+          throw e;
+        }
+      }
+      return activeEntriesCount;
     }
   }
 
