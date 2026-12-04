@@ -4,6 +4,7 @@ package org.jetbrains.idea.devkit.navigation
 import com.intellij.codeInsight.codeVision.CodeVisionEntry
 import com.intellij.codeInsight.codeVision.ui.model.ClickableTextCodeVisionEntry
 import com.intellij.codeInsight.codeVision.ui.model.TextCodeVisionEntry
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
@@ -213,7 +214,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
     )
     codeInsightFixture.configureFromTempProjectFile("root.plugin/plugin.xml")
 
-    val entry = runReadActionBlocking { computeCodeVisionEntry() }
+    val entry = computeCodeVisionEntry()
     assertInstanceOf(ClickableTextCodeVisionEntry::class.java, entry)
     (val html, val links, val icons) = computeReasonHtml()
     assertEquals(
@@ -391,7 +392,7 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
     createDependencyOnPredefinedBackendModule()
     assertFalse(SplitModeApiRestrictionsService.getInstance(codeInsightFixture.project).isLoaded())
 
-    val entry = runReadActionBlocking { computeCodeVisionEntry() }
+    val entry = computeCodeVisionEntry()
     assertEquals("Backend content module", (entry as ClickableTextCodeVisionEntry).text)
   }
 
@@ -427,12 +428,19 @@ internal class DescriptorSplitModeCodeVisionProviderTest {
       *enabledProviderGroupIds.toTypedArray(),
     )
     if (expectedTooltip != null) {
-      assertEquals(expectedTooltip, runReadActionBlocking { computeCodeVisionEntry() }.tooltip)
+      assertEquals(expectedTooltip, computeCodeVisionEntry().tooltip)
     }
   }
 
+  /**
+   * Runs the provider in a cancellable read action, as the code vision pass does.
+   */
   private fun computeCodeVisionEntry(): CodeVisionEntry {
-    return DescriptorSplitModeCodeVisionProvider().computeForEditor(codeInsightFixture.editor, codeInsightFixture.file).single().second
+    return timeoutRunBlocking {
+      readAction {
+        DescriptorSplitModeCodeVisionProvider().computeForEditor(codeInsightFixture.editor, codeInsightFixture.file).single().second
+      }
+    }
   }
 
   private fun loadSplitModeRestrictions() {
