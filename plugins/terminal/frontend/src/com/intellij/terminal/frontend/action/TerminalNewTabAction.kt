@@ -34,7 +34,10 @@ open class TerminalNewTabAction : TerminalPromotedDumbAwareAction() {
     requestOpenTerminalTab(
       project,
       contentManager = e.getData(PlatformDataKeys.TOOL_WINDOW_CONTENT_MANAGER),
-      startupFusInfo = TerminalStartupFusInfo(TerminalTabOpeningWay.OPEN_NEW_TAB),
+      startupFusInfo = TerminalStartupFusInfo(
+        TerminalTabOpeningWay.OPEN_NEW_TAB,
+        startTimeMillis = e.inputEvent?.`when` ?: System.currentTimeMillis(),
+      ),
     )
   }
 }

@@ -3,6 +3,7 @@ package com.intellij.terminal.frontend.toolwindow.impl
 
 import com.intellij.codeWithMe.ClientId
 import com.intellij.codeWithMe.asContextElement
+import com.intellij.ide.IdeEventQueue
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
@@ -74,6 +75,7 @@ import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.jetbrains.plugins.terminal.util.TerminalTitleUtils.buildSettingsAwareFullTitle
 import org.jetbrains.plugins.terminal.util.TerminalTitleUtils.buildSettingsAwareTitle
 import org.jetbrains.plugins.terminal.util.TerminalTitleUtils.createDefaultTabName
+import java.awt.event.InputEvent
 import java.util.concurrent.CompletableFuture
 import java.util.UUID
 
@@ -100,8 +102,10 @@ class TerminalToolWindowTabsManagerImpl(
         if (toolWindow.id != TerminalToolWindowFactory.TOOL_WINDOW_ID) {
           return
         }
+        // The listener runs inside the input event that shows the tool window, such as a click on its stripe button.
+        val startTimeMillis = (IdeEventQueue.getInstance().trueCurrentEvent as? InputEvent)?.`when` ?: System.currentTimeMillis()
         coroutineScope.launch(Dispatchers.EDT + ModalityState.current().asContextElement()) {
-          onToolWindowShown(toolWindow)
+          onToolWindowShown(toolWindow, startTimeMillis)
         }
       }
     })
@@ -154,7 +158,7 @@ class TerminalToolWindowTabsManagerImpl(
 
   @VisibleForTesting
   @RequiresEdt
-  internal suspend fun onToolWindowShown(toolWindow: ToolWindow) {
+  internal suspend fun onToolWindowShown(toolWindow: ToolWindow, startTimeMillis: Long = System.currentTimeMillis()) {
     if (!toolWindow.isVisible || (!isTabsRestorePending && !toolWindow.contentManager.isEmpty)) {
       return
     }
@@ -171,7 +175,10 @@ class TerminalToolWindowTabsManagerImpl(
 
     defaultTabMutex.withLock {
       if (toolWindow.isVisible && toolWindow.contentManager.isEmpty) {
-        createTerminalTab(project, startupFusInfo = TerminalStartupFusInfo(TerminalTabOpeningWay.OPEN_TOOLWINDOW))
+        createTerminalTab(
+          project,
+          startupFusInfo = TerminalStartupFusInfo(TerminalTabOpeningWay.OPEN_TOOLWINDOW, startTimeMillis = startTimeMillis),
+        )
       }
     }
   }

@@ -4,7 +4,8 @@ package org.jetbrains.plugins.terminal.fus
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * @param startTimeMillis the start of the startup latencies of the tab, in epoch milliseconds
+ * @param startTimeMillis the start of the startup latencies of the tab, in epoch milliseconds: the time of the input event that
+ * opens the tab, or else the time when this info is created
  */
 @ApiStatus.Internal
 data class TerminalStartupFusInfo @JvmOverloads constructor(
