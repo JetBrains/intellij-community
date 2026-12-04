@@ -6,6 +6,7 @@ import com.intellij.compiler.compilerTestFixture
 import com.intellij.devkit.ide.build.PrepareToDeployAction
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleType
@@ -183,7 +184,7 @@ class PluginModuleCompilationTest {
   private fun setupSimplePluginProject() = copyAndCreateModule("plugins/devkit/devkit-java-tests/testData/build/simple")
 
   private fun copyAndCreateModule(relativePath: String): Module {
-    fixture.copyToProject(relativePath)
+    fixture.copyToProject(PathManagerEx.findFileUnderCommunityHome(relativePath).toPath())
     val module = fixture.loadModule(fixture.project.stateStore.projectBasePath.resolve("pluginProject.iml"))
     assertThat(ModuleType.get(module)).isEqualTo(PluginModuleType.getInstance())
     return module

@@ -11,7 +11,6 @@ import com.intellij.java.testFramework.backend.CompilerTestUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.WriteAction
-import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.compiler.CompilationStatusListener
 import com.intellij.openapi.compiler.CompileContext
@@ -91,7 +90,7 @@ fun compilerTestFixture(projectLanguageLevel: LanguageLevel = LanguageLevel.JDK_
     // RecompileAfterVfsChangesTest fails when the component store loads the project
     val openProjectTask = OpenProjectTaskBuilder().projectName(projectName).componentStoreLoadingEnabled(false).build()
     val project = projectFixture(projectFile, openProjectTask, openAfterCreation = true).init()
-    val fixture = CompilerTestFixture(project, extensionContext.requiredTestClass, tempRoot)
+    val fixture = CompilerTestFixture(project, tempRoot)
     try {
       fixture.setUp(projectLanguageLevel)
     }
@@ -115,7 +114,7 @@ fun compilerTestFixture(projectLanguageLevel: LanguageLevel = LanguageLevel.JDK_
  * A build waits off the EDT, and then the fixture runs the events that the build put in the EDT queue.
  */
 @TestOnly
-class CompilerTestFixture internal constructor(val project: Project, private val testClass: Class<*>, private val tempRoot: Path) {
+class CompilerTestFixture internal constructor(val project: Project, private val tempRoot: Path) {
   /**
    * The disposable of the test. The fixture disposes it after the test, before the project closes.
    */
@@ -203,13 +202,12 @@ class CompilerTestFixture internal constructor(val project: Project, private val
   }
 
   /**
-   * Copies the directory [relativePath] under the home of the test class to the project directory.
+   * Copies the content of the directory [sourceDir] to the project directory.
    */
-  fun copyToProject(relativePath: String) {
-    val dir = File(PathManagerEx.getHomePath(testClass), relativePath)
-    require(dir.exists()) { "Cannot find file '$relativePath' under '${PathManagerEx.getHomePath(testClass)}' directory" }
+  fun copyToProject(sourceDir: Path) {
+    require(Files.isDirectory(sourceDir)) { "Cannot find directory '$sourceDir'" }
     val target = File(FileUtil.toSystemDependentName(projectBasePath))
-    FileUtil.copyDir(dir, target)
+    FileUtil.copyDir(sourceDir.toFile(), target)
     WriteAction.runAndWait<RuntimeException> {
       val virtualDir = StandardFileSystems.local().refreshAndFindFileByPath(target.absolutePath)
                        ?: throw AssertionError("${target.absolutePath} not found")
