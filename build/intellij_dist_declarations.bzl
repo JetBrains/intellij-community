@@ -527,7 +527,7 @@ def _platform_components(tables, product, runtime_module_repository = False, pla
         component_names = component_names,
     )
 
-def _platform_set(tables, product, name, target_platform, visibility, installer = False):
+def _platform_set(tables, product, name, target_platform, visibility, installer = False, builtin_modules = None):
     """The platform set of one split product. The factory result documents it as `platform_set`."""
     if _community_product(tables, product) != None:
         fail("Product '%s' is a community product, so the community half declares its platform set; compose it through platform_components" % product)
@@ -537,6 +537,12 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         fail("The generated distribution plan of '%s' is no installer plan: set `installer` of its `SplitDistribution` and run the plan generator" % product)
     if installer and not target_platform:
         fail("Only a platform set of a target platform is the set of an installer; the host set of '%s' composes the repository for the rows that ask" % product)
+    if builtin_modules and not installer:
+        fail("Only the platform set of an installer takes `builtin_modules`; '%s' is no installer set" % name)
+
+    # The `product-info.json` with the built-in modules of an installer, by its destination: `replacement_files` of the
+    # installer export. `product_files_component` fills it.
+    installer_product_info = {}
 
     def per_platform(value_of):
         # `value_of` the target platform, or a `select` of it over the host platforms when the set has no target platform.
@@ -712,7 +718,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             return paths | {path: False for path in home_icons.get(os, {})}
 
         home_oses = [platform_parts(target_platform).os] if target_platform else _OS_TOKENS
-        home_outputs = [home_file_output(files, os, path) for os in home_oses for path in home_paths(os)]
+        has_home_outputs = len([path for os in home_oses for path in home_paths(os)]) > 0
 
         def home_icon_roles(platform):
             roles = {}
@@ -732,7 +738,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 return None
             return per_platform(lambda platform: _launcher_archive_directory(platform) + entry.archive_file if platform_parts(platform).os == "windows" else None)
 
-        def windows_out(kind, launchers = windows_launchers):
+        def windows_out(kind, files, launchers = windows_launchers):
             entry = launchers.get(kind)
             return "%s/%s" % (files, entry.path) if entry else None
 
@@ -747,46 +753,58 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             frontend_info = tables.application_infos[frontend.product]
 
         application_info = tables.application_infos[product]
-        dist_product_files(
-            name = files,
-            tags = ["manual"],
-            model = _launch_model(tables, product),
-            application_info = application_info.source,
-            host_application_info = getattr(application_info, "host", None),
-            replacements = getattr(application_info, "replacements", []),
-            idea_properties = plan.launch.idea_properties,
-            platform = per_platform(lambda platform: platform),
-            build_txt = files + "/build.txt",
-            idea_properties_out = files + "/idea.properties",
-            vmoptions = files + "/vmoptions",
-            product_info = files + "/product-info.json",
-            frontend_vmoptions = files + "/frontend.vmoptions" if frontend_vmoptions else None,
-            platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
-            runtime_module_repository = installer,
-            third_party_libraries = "%s/dist-launch:%s.third-party-libraries.json" % (tables.build_package, tables.case_safe_names.get(product, product)) if installer else None,
-            third_party_libraries_html = files + "/third-party-libraries.html" if installer else None,
-            third_party_libraries_json = files + "/third-party-libraries.json" if installer else None,
-            mac_app_files = mac_app_files.values(),
-            mac_app_template = per_platform(lambda platform: on_mac(platform, Label("//platform/build-scripts:mac_app_template"), None)),
-            mac_app_icons = per_platform(lambda platform: on_mac(platform, mac_app_icon_roles(mac_bundle.icons) if mac_bundle else {}, {})),
-            home_files = home_outputs,
-            templates = {label: key for key, label in getattr(plan.launch, "templates", {}).items()},
-            home_icons = per_platform(home_icon_roles) if home_outputs else {},
-            windows_gui_launcher = windows_template("gui"),
-            windows_gui_launcher_out = windows_out("gui"),
-            windows_console_launcher = windows_template("console"),
-            windows_console_launcher_out = windows_out("console"),
-            frontend_windows_gui_launcher = windows_template("gui", frontend_launchers),
-            frontend_windows_gui_launcher_out = windows_out("gui", frontend_launchers),
-            frontend_windows_console_launcher = windows_template("console", frontend_launchers),
-            frontend_windows_console_launcher_out = windows_out("console", frontend_launchers),
-            frontend_application_info = frontend_info.source if frontend_info else None,
-            frontend_replacements = getattr(frontend_info, "replacements", []) if frontend_info else [],
-            frontend_product_code = frontend.plan.launch.product_code if frontend_info else "",
-            frontend_base_file_name = frontend_base_file_name,
-            frontend_windows_launcher_icon = frontend_icon.release if frontend_icon else None,
-            frontend_windows_launcher_eap_icon = frontend_icon.eap if frontend_icon else None,
-        )
+
+        # The attributes of the product files target whose outputs are below `files`.
+        def product_files_attrs(files):
+            return dict(
+                tags = ["manual"],
+                model = _launch_model(tables, product),
+                application_info = application_info.source,
+                host_application_info = getattr(application_info, "host", None),
+                replacements = getattr(application_info, "replacements", []),
+                idea_properties = plan.launch.idea_properties,
+                platform = per_platform(lambda platform: platform),
+                build_txt = files + "/build.txt",
+                idea_properties_out = files + "/idea.properties",
+                vmoptions = files + "/vmoptions",
+                product_info = files + "/product-info.json",
+                frontend_vmoptions = files + "/frontend.vmoptions" if frontend_vmoptions else None,
+                platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
+                runtime_module_repository = installer,
+                third_party_libraries = "%s/dist-launch:%s.third-party-libraries.json" % (tables.build_package, tables.case_safe_names.get(product, product)) if installer else None,
+                third_party_libraries_html = files + "/third-party-libraries.html" if installer else None,
+                third_party_libraries_json = files + "/third-party-libraries.json" if installer else None,
+                mac_app_files = ["%s/Contents/%s" % (files, path) for path in mac_app_paths],
+                mac_app_template = per_platform(lambda platform: on_mac(platform, Label("//platform/build-scripts:mac_app_template"), None)),
+                mac_app_icons = per_platform(lambda platform: on_mac(platform, mac_app_icon_roles(mac_bundle.icons) if mac_bundle else {}, {})),
+                home_files = [home_file_output(files, os, path) for os in home_oses for path in home_paths(os)],
+                templates = {label: key for key, label in getattr(plan.launch, "templates", {}).items()},
+                home_icons = per_platform(home_icon_roles) if has_home_outputs else {},
+                windows_gui_launcher = windows_template("gui"),
+                windows_gui_launcher_out = windows_out("gui", files),
+                windows_console_launcher = windows_template("console"),
+                windows_console_launcher_out = windows_out("console", files),
+                frontend_windows_gui_launcher = windows_template("gui", frontend_launchers),
+                frontend_windows_gui_launcher_out = windows_out("gui", files, frontend_launchers),
+                frontend_windows_console_launcher = windows_template("console", frontend_launchers),
+                frontend_windows_console_launcher_out = windows_out("console", files, frontend_launchers),
+                frontend_application_info = frontend_info.source if frontend_info else None,
+                frontend_replacements = getattr(frontend_info, "replacements", []) if frontend_info else [],
+                frontend_product_code = frontend.plan.launch.product_code if frontend_info else "",
+                frontend_base_file_name = frontend_base_file_name,
+                frontend_windows_launcher_icon = frontend_icon.release if frontend_icon else None,
+                frontend_windows_launcher_eap_icon = frontend_icon.eap if frontend_icon else None,
+            )
+
+        dist_product_files(name = files, **product_files_attrs(files))
+
+        # The installer export takes `product-info.json` with the built-in modules of `listBundledPlugins` from a second
+        # target. The run of the lister reads the distribution of this set, so this set cannot place that file itself.
+        if builtin_modules:
+            installer_files = name + "_installer_product_files"
+            dist_product_files(name = installer_files, builtin_modules = builtin_modules, **product_files_attrs(installer_files))
+            destination = _launch_destinations(plan, platform_parts(target_platform).os).product_info
+            installer_product_info[destination] = ":%s/product-info.json" % installer_files
 
         def placed(platform):
             destinations = _launch_destinations(plan, platform_parts(platform).os)
@@ -929,6 +947,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         components = [":" + name + "_" + entry.suffix for entry in layout],
         component_names = [entry.component_name for entry in layout],
         runtime_module_repository = repository_component,
+        installer_product_info = installer_product_info,
     )
 
 def _declare_components_dist(
@@ -1321,7 +1340,7 @@ def intellij_dist_declarations(tables):
     Returns a struct of the macros and the helpers below.
     """
 
-    def platform_set(product, name = None, target_platform = "", visibility = None, installer = False):
+    def platform_set(product, name = None, target_platform = "", visibility = None, installer = False, builtin_modules = None):
         """The platform set of one split product: its components for one target platform, which its distributions share.
 
         `product` is the `build/dev-build.json` key and a product entry. The community rules take it as `platform_prefix`.
@@ -1341,8 +1360,12 @@ def intellij_dist_declarations(tables):
         `BuildContext.generateRuntimeModuleRepository` gives every installer one, and its `product-info.json` names the
         repository, so every distribution of the set must compose it. Its product files also hold
         `license/third-party-libraries.{html,json}`, as `createBuildThirdPartyLibraryListJob` writes them.
+
+        `builtin_modules`, for an installer set only, is the output of `listBundledPlugins`. The set then declares a
+        second `product-info.json` with its lists, and `installer_product_info` of the result maps the destination of
+        `product-info.json` to it. The installer export takes it in `replacement_files`.
         """
-        return _platform_set(tables, product, name, target_platform, visibility, installer)
+        return _platform_set(tables, product, name, target_platform, visibility, installer, builtin_modules)
 
     def platform_components(product, runtime_module_repository = False, platform_set = None):
         """The platform component labels of one split product. See `_platform_components`."""
@@ -1362,7 +1385,8 @@ def intellij_dist_declarations(tables):
             additional_modules,
             target_platform,
             create_local_launch,
-            catalogue):
+            catalogue,
+            export_attrs = {}):
         """Declares the distribution `name` and, with `create_local_launch`, `<name>_launch` over `catalogue`."""
         _declare_components_dist(
             tables = tables,
@@ -1375,6 +1399,7 @@ def intellij_dist_declarations(tables):
             target_platform = target_platform,
             create_local_launch = create_local_launch,
             catalogue = catalogue,
+            export_attrs = export_attrs,
         )
 
     def check_plan(name, product):

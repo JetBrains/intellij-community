@@ -463,21 +463,18 @@ internal fun createDistributionState(context: BuildContext): DistributionBuilder
 }
 
 /**
- * Starts the product in headless mode with [productRunner] and reads the list of the built-in modules that it reports.
+ * Starts the product in headless mode and reads the list of the built-in modules that it reports.
  *
- * The default runner needs a packed development distribution, so the call is expensive. The function blocks the calling
+ * The run needs a packed development distribution, so the call is expensive. The function blocks the calling
  * virtual thread until the IDE has exited. See [BuildOptions.PROVIDED_MODULES_LIST_STEP].
  */
-internal fun buildProvidedModuleList(
-  context: BuildContext,
-  productRunner: () -> IntellijProductRunner = { context.createProductRunner() },
-): BuiltinModulesFileData {
+internal fun buildProvidedModuleList(context: BuildContext): BuiltinModulesFileData {
   return spanBuilder("build provided module list").use {
     val providedModuleFile = context.paths.artifactDir.resolve("${context.applicationInfo.productCode}-builtinModules.json")
     Files.deleteIfExists(providedModuleFile)
     // start the product in headless mode using com.intellij.ide.plugins.BundledPluginsLister
     spanBuilder("run BundledPluginsLister").use {
-      productRunner().runProduct(
+      context.createProductRunner().runProduct(
         args = listOf("listBundledPlugins", providedModuleFile.toString()),
         additionalVmProperties = additionalProperties(),
         timeout = DEFAULT_TIMEOUT,

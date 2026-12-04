@@ -1,5 +1,19 @@
 load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_java//java:defs.bzl", "java_binary")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+# The injector of a Bazel action, see `dist_searchable_options.bzl`.
+java_binary(
+    name = "searchable_options_injector",
+    jvm_flags = [
+        # The memory-mapped zip reader of `@community//build:zip` needs them.
+        "--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED",
+        "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+    ],
+    main_class = "com.intellij.platform.buildScripts.searchableOptionsInjector.SearchableOptionsInjectorMain",
+    visibility = ["//visibility:public"],
+    runtime_deps = [":searchable-options-injector"],
+)
 
 ### auto-generated section `build intellij.platform.buildScripts.searchableOptionsInjector` start
 jvm_library(
@@ -18,6 +32,8 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "@community//build:zip",
+        "//libraries/jackson3/jackson:libraries-jackson3",
+        "//libraries/jackson3/jr-objects:libraries-jackson3-jr-objects",
     ],
 )
 ### auto-generated section `build intellij.platform.buildScripts.searchableOptionsInjector` end

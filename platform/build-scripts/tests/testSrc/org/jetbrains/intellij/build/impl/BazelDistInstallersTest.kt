@@ -1,15 +1,11 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
-import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItem
-import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItemKind
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.entry
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.OsFamily
-import org.jetbrains.intellij.build.SearchableOptionSetDescriptor
-import org.jetbrains.intellij.build.SearchableOptionSetIndexItem
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
@@ -23,7 +19,6 @@ import kotlin.io.path.writeText
 
 private const val APP_INFO_MODULE = "intellij.product.customization"
 private const val PLUGIN_MODULE = "intellij.my.plugin"
-private const val PLUGIN_ID = "my.plugin"
 private const val CONTENT_MODULE = "intellij.my.plugin.optional"
 
 class BazelDistInstallersTest {
@@ -146,25 +141,6 @@ class BazelDistInstallersTest {
   }
 
   @Test
-  fun `the searchable options go into the jars of their modules in the home`(@TempDir tempDir: Path) {
-    val optionSet = searchableOptionSet(tempDir.resolve("options"))
-    val content = readBazelDistContent(writeLayout(tempDir.resolve("layout.json"), LAYOUT))
-
-    val result = computeStagedHomeSearchableOptions(
-      content = content,
-      applicationInfoModule = APP_INFO_MODULE,
-      pluginIdOf = { mainModule -> if (mainModule == PLUGIN_MODULE) PLUGIN_ID else error(mainModule) },
-      searchableOptionSet = optionSet,
-    )
-
-    assertThat(result.mapValues { (_, entries) -> entries.map { it.entryName } }).containsExactly(
-      entry("lib/product.jar", listOf("p-com.intellij-searchableOptions.json")),
-      entry("plugins/my/lib/modules/optional.jar", listOf("m-$CONTENT_MODULE-searchableOptions.json")),
-      entry("plugins/my/lib/my.jar", listOf("p-$PLUGIN_ID-searchableOptions.json")),
-    )
-  }
-
-  @Test
   fun `the content of an export names each jar with its modules, without the frontend-only plugins`(@TempDir tempDir: Path) {
     val content = readBazelDistContent(writeLayout(tempDir.resolve("layout.json"), LAYOUT))
 
@@ -188,19 +164,6 @@ class BazelDistInstallersTest {
                  """{"kind": "module", "name": "$PLUGIN_MODULE", "path": "plugins/my/lib/my.jar", "relativeOutputFile": "my.jar"}]}]}"""
     assertThatThrownBy { readBazelDistContent(writeLayout(tempDir.resolve("layout.json"), layout)) }
       .hasMessageContaining("is not the core plugin")
-  }
-
-  @Test
-  fun `a class path entry of the layout that the home lacks is reported`(@TempDir tempDir: Path) {
-    val home = writeJar(tempDir.resolve("mac/lib/app.jar"), "a/A.class" to "a").parent.parent
-    writeJar(home.resolve("plugins/my/lib/my-mac.jar"), "b/B.class" to "b")
-    val layout = listOf(
-      ProductInfoLayoutItem(name = "com.intellij", kind = ProductInfoLayoutItemKind.plugin, classPath = listOf("lib/app.jar")),
-      ProductInfoLayoutItem(name = "com.intellij.modules.os.linux", kind = ProductInfoLayoutItemKind.pluginAlias),
-      ProductInfoLayoutItem(name = "my", kind = ProductInfoLayoutItemKind.plugin, classPath = listOf("plugins/my/lib/my-linux.jar", "lib/app.jar")),
-    )
-
-    assertThat(findMissingLayoutClassPath(home = home, layout = layout)).containsExactly("plugins/my/lib/my-linux.jar")
   }
 
   @Test
@@ -247,22 +210,6 @@ class BazelDistInstallersTest {
     }
 
     assertThat(readPluginXmlOfPluginZip(zip = zip, directory = "go").decodeToString()).contains("<version>271.1.0</version>")
-  }
-
-  private fun searchableOptionSet(baseDir: Path): SearchableOptionSetDescriptor {
-    baseDir.createDirectories()
-    val items = mapOf(
-      "com.intellij" to "p-com.intellij-searchableOptions.json",
-      PLUGIN_ID to "p-$PLUGIN_ID-searchableOptions.json",
-      CONTENT_MODULE to "m-$CONTENT_MODULE-searchableOptions.json",
-    )
-    for (file in items.values) {
-      baseDir.resolve(file).writeText(file)
-    }
-    return SearchableOptionSetDescriptor(
-      index = items.mapValues { (_, file) -> listOf(SearchableOptionSetIndexItem(file = file, size = file.length, hash = file.hashCode().toLong())) },
-      baseDir = baseDir,
-    )
   }
 }
 

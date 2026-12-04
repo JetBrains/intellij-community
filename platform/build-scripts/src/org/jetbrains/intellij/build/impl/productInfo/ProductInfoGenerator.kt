@@ -8,11 +8,8 @@ import com.intellij.platform.buildData.productInfo.CustomPropertyNames
 import com.intellij.platform.buildData.productInfo.ProductFlavorData
 import com.intellij.platform.buildData.productInfo.ProductInfoData
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
-import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItem
 import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItemKind
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -80,7 +77,7 @@ internal fun generateProductInfoJson(
     customProperties = listOfNotNull(generateGitRevisionProperty(context)) + productProperties.generateCustomPropertiesForProductInfo(),
     bundledPlugins = builtinModules?.plugins ?: emptyList(),
     fileExtensions = builtinModules?.fileExtensions ?: emptyList(),
-    modules = builtinPluginAliases(builtinModules?.layout ?: emptyList()),
+    modules = (builtinModules?.layout?.asSequence() ?: emptySequence()).filter { it.kind == ProductInfoLayoutItemKind.pluginAlias }.map { it.name }.toList(),
     layout = builtinModules?.layout ?: emptyList(),
     flavors = jbrFlavors + productFlavors,
   )
@@ -143,42 +140,6 @@ internal fun productInfoJsonWithoutRuntime(json: String): String {
       "flavors" -> if (!flavors.isNullOrEmpty()) result[key] = JsonArray(flavors)
       else -> result[key] = value
     }
-  }
-  return jsonEncoder.encodeToString(JsonObject.serializer(), JsonObject(result))
-}
-
-/** The `modules` of `product-info.json`: the plugin aliases of the [layout] of the built-in modules. */
-private fun builtinPluginAliases(layout: List<ProductInfoLayoutItem>): List<String> {
-  return layout.asSequence().filter { it.kind == ProductInfoLayoutItemKind.pluginAlias }.map { it.name }.toList()
-}
-
-/** The keys of `product-info.json` that [generateProductInfoJson] takes from the built-in modules. */
-private val BUILTIN_MODULE_KEYS: Set<String> = setOf("bundledPlugins", "modules", "fileExtensions", "layout")
-
-/**
- * Sets the keys of [builtinModules] in [json], a `product-info.json`, as [generateProductInfoJson] writes them: `bundledPlugins`,
- * `modules`, `fileExtensions` and `layout`. The keys get the order of [ProductInfoData], an empty list is not written, and the
- * other keys keep their values. A key that [ProductInfoData] does not name stays at the end.
- */
-internal fun productInfoJsonWithBuiltinModules(json: String, builtinModules: BuiltinModulesFileData): String {
-  val productInfo = jsonEncoder.parseToJsonElement(json).jsonObject
-  val builtinValues = mapOf(
-    "bundledPlugins" to jsonEncoder.encodeToJsonElement(ListSerializer(String.serializer()), builtinModules.plugins),
-    "modules" to jsonEncoder.encodeToJsonElement(ListSerializer(String.serializer()), builtinPluginAliases(builtinModules.layout)),
-    "fileExtensions" to jsonEncoder.encodeToJsonElement(ListSerializer(String.serializer()), builtinModules.fileExtensions),
-    "layout" to jsonEncoder.encodeToJsonElement(ListSerializer(ProductInfoLayoutItem.serializer()), builtinModules.layout),
-  )
-  val descriptor = ProductInfoData.serializer().descriptor
-  val result = LinkedHashMap<String, JsonElement>(productInfo.size + builtinValues.size)
-  for (index in 0 until descriptor.elementsCount) {
-    val key = descriptor.getElementName(index)
-    val value = if (key in BUILTIN_MODULE_KEYS) builtinValues.getValue(key).takeIf { (it as JsonArray).isNotEmpty() } else productInfo[key]
-    if (value != null) {
-      result[key] = value
-    }
-  }
-  for ((key, value) in productInfo) {
-    result.putIfAbsent(key, value)
   }
   return jsonEncoder.encodeToString(JsonObject.serializer(), JsonObject(result))
 }

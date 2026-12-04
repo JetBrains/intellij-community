@@ -4,29 +4,22 @@ package org.jetbrains.intellij.build.impl
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
-import com.intellij.platform.buildData.productInfo.ProductInfoLayoutItem
 import com.intellij.platform.buildScripts.concurrency.taskScope
 import com.intellij.platform.buildScripts.licenses.SoftwareBillOfMaterials
-import com.intellij.platform.buildScripts.searchableOptionsInjector.SearchableOptionsEntry
-import com.intellij.platform.buildScripts.searchableOptionsInjector.SearchableOptionsInjection
-import com.intellij.platform.buildScripts.searchableOptionsInjector.injectSearchableOptions
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
-import org.jetbrains.intellij.build.BuiltinModulesFileData
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.OsFamily
-import org.jetbrains.intellij.build.SearchableOptionSetDescriptor
 import org.jetbrains.intellij.build.SignNativeFileMode
 import org.jetbrains.intellij.build.StagedHomeJar
 import org.jetbrains.intellij.build.StagedHomeScrambleRequest
 import org.jetbrains.intellij.build.StagedPlugin
 import org.jetbrains.intellij.build.StagedPluginScrambleRequest
-import org.jetbrains.intellij.build.buildSearchableOptions
 import org.jetbrains.intellij.build.dev.LayoutAssetOwner
 import org.jetbrains.intellij.build.dev.LayoutAssetSpec
 import org.jetbrains.intellij.build.executeStep
@@ -34,13 +27,9 @@ import org.jetbrains.intellij.build.getLibraryFileName
 import org.jetbrains.intellij.build.getLibraryRoots
 import org.jetbrains.intellij.build.impl.plugins.buildBlockMap
 import org.jetbrains.intellij.build.impl.plugins.buildKeymapPlugins
-import org.jetbrains.intellij.build.impl.plugins.getPluginId
 import org.jetbrains.intellij.build.impl.plugins.readPluginVersion
 import org.jetbrains.intellij.build.impl.plugins.validatePublishedPlugin
 import org.jetbrains.intellij.build.impl.plugins.writeCustomPluginRepositories
-import org.jetbrains.intellij.build.impl.productInfo.PRODUCT_INFO_FILE_NAME
-import org.jetbrains.intellij.build.impl.productInfo.productInfoJsonWithBuiltinModules
-import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.projectStructureMapping.DistributionFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.LibraryFileEntry
 import org.jetbrains.intellij.build.impl.projectStructureMapping.ModuleLibraryFileEntry
@@ -50,7 +39,6 @@ import org.jetbrains.intellij.build.impl.sbom.SoftwareBillOfMaterialsImpl
 import org.jetbrains.intellij.build.io.ZipEntryProcessorResult
 import org.jetbrains.intellij.build.io.readZipFile
 import org.jetbrains.intellij.build.io.runProcess
-import org.jetbrains.intellij.build.productRunner.createDistributionHomeProductRunner
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.block
 import org.jetbrains.intellij.build.telemetry.use
@@ -85,6 +73,9 @@ private const val CONTENT_PROPERTY_PREFIX = "intellij.build.bazel.dist.content."
 /** The system property with the `$(rlocationpath)` of the plugin index of the published plugins. */
 private const val PLUGIN_INDEX_PROPERTY = "intellij.build.bazel.dist.plugin.index"
 
+/** The system property with the `$(rlocationpath)` of the output of the Bazel run of `listBundledPlugins`. */
+private const val BUILTIN_MODULES_PROPERTY = "intellij.build.bazel.dist.builtin.modules"
+
 /** The name of the directory of a macOS app that holds the IDE home. */
 private const val MAC_HOME_DIR_NAME = "Contents"
 
@@ -110,7 +101,8 @@ class BazelDistExport(
  *
  * [distTool] is the `dist` tool of the build. It stages a home and writes the plugin repository. [pluginIndex] is the plugin
  * index of the published plugins, or `null` when the build publishes no plugin. [pluginRoot] holds the packages of the main
- * repository in the runfiles, and the pools of the index below them.
+ * repository in the runfiles, and the pools of the index below them. [builtinModules] is the output of the Bazel run of
+ * `listBundledPlugins`, whose lists `product-info.json` of each export holds, or `null`.
  */
 @ApiStatus.Internal
 class BazelDistInstallerInputs(
@@ -118,6 +110,7 @@ class BazelDistInstallerInputs(
   @JvmField val distTool: Path,
   @JvmField val pluginIndex: Path?,
   @JvmField val pluginRoot: Path?,
+  @JvmField val builtinModules: Path? = null,
 )
 
 /**
@@ -158,7 +151,7 @@ internal fun bazelDistPlatform(os: OsFamily, arch: JvmArchitecture): String {
  * Reads the [BazelDistInstallerInputs] from the system properties of a `bazel run` target.
  *
  * Each property holds a `$(rlocationpath)`. An export is optional per platform, and the launch metadata and the content of an
- * export are required. The plugin index is optional.
+ * export are required. The plugin index and the built-in modules are optional.
  */
 @ApiStatus.Internal
 fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
@@ -188,6 +181,7 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
     distTool = distTool,
     pluginIndex = pluginIndex,
     pluginRoot = pluginIndex?.let { runfilesRepositoryRoot(file = it, rlocationPath = pluginIndexLocation) },
+    builtinModules = System.getProperty(BUILTIN_MODULES_PROPERTY)?.let { BazelRunfiles.resolveRunfilePath(it) },
   )
 }
 
@@ -234,8 +228,8 @@ private class StagedHome(
  * 1. the steps of every distribution build, see [prepareDistributionBuild];
  * 2. a staged home for each export in its OS and architecture directory, by `dist stage-home`;
  * 3. the data that the installer step fetches at build time: `bin/brokenPlugins.db` and [additionalHomeData];
- * 4. the provided module list and the searchable options, by a run of the staged home of this host; the built-in modules go
- *    into `product-info.json` of each home, and the index into the jars of each home;
+ * 4. the built-in modules of the Bazel run of `listBundledPlugins` as a build artifact; the export holds them in
+ *    `product-info.json` already, and the searchable options in its jars;
  * 5. scrambling of the home of this host, and a copy of each scrambled jar into the other homes;
  * 6. the published plugins and their repository, by `dist plugin-repository`;
  * 7. the signing of the natives inside the jars, once per jar content, and of the Windows natives outside `bin`;
@@ -259,7 +253,7 @@ fun buildDistributionsFromBazelDist(
   }
   writeStagedHomeData(homes = homes.map { it.home }, data = homeData, tempDir = context.paths.tempDir)
 
-  runStagedHomeProduct(context = context, homes = homes, hostHome = hostHome)
+  publishBuiltinModules(context = context, builtinModules = inputs.builtinModules)
 
   val platformLayout = context.distributionState().platformLayout
   scrambleStagedHomes(context = context, homes = homes, hostHome = hostHome)
@@ -422,140 +416,18 @@ private fun hasZipEntry(zip: Path, entryName: String): Boolean {
 }
 
 /**
- * Runs the staged home of this host twice, for the provided module list and for the searchable options, and injects the
- * searchable options into the jars of each home.
+ * Publishes [builtinModules], the output of the Bazel run of `listBundledPlugins`, as `<product code>-builtinModules.json`, the
+ * artifact of [buildProvidedModuleList].
  */
-private fun runStagedHomeProduct(context: BuildContext, homes: List<StagedHome>, hostHome: StagedHome?) {
-  val needsRun = !context.isStepSkipped(BuildOptions.SEARCHABLE_OPTIONS_INDEX_STEP) || !context.isStepSkipped(BuildOptions.PROVIDED_MODULES_LIST_STEP)
-  if (!needsRun) {
+private fun publishBuiltinModules(context: BuildContext, builtinModules: Path?) {
+  if (builtinModules == null) {
+    Span.current().addEvent("no built-in modules to publish")
     return
   }
-  checkNotNull(hostHome) {
-    "The searchable options and the provided module list run the home of this host " +
-    "(${bazelDistPlatform(OsFamily.currentOs, JvmArchitecture.currentJvmArch)}), and the build stages no such home: $homes"
-  }
-
-  if (hostHome.os != OsFamily.LINUX || hostHome.arch != JvmArchitecture.x64) {
-    Span.current().addEvent(
-      "the provided module list runs the home of $hostHome, not linux_x64 as on TeamCity, so its OS and architecture aliases differ from CI"
-    )
-  }
-  val productRunner = createDistributionHomeProductRunner(home = hostHome.home, context = context)
-  val (builtinModules, searchableOptionSet) = taskScope {
-    val providedModules = fork("provided module list") {
-      context.executeStep(spanBuilder("build provided module list"), BuildOptions.PROVIDED_MODULES_LIST_STEP) {
-        buildProvidedModuleList(context) { productRunner }
-      }
-    }
-    val searchableOptions = fork("searchable options") {
-      buildSearchableOptions(productRunner = productRunner, context = context)
-    }
-    join { providedModules.get() to searchableOptions.get() }
-  }
-
-  builtinModules?.let { modules ->
-    writeBuiltinModulesIntoProductInfo(homes = homes.map { it.home to productInfoPath(it.os) }, builtinModules = modules, context = context)
-  }
-
-  if (searchableOptionSet == null) {
-    return
-  }
-  spanBuilder("inject searchable options").use {
-    val pluginIds = HashMap<String, String>()
-    for (home in homes) {
-      val jarEntries = computeStagedHomeSearchableOptions(
-        content = home.content,
-        applicationInfoModule = context.productProperties.applicationInfoModule,
-        pluginIdOf = { mainModule -> pluginIds.computeIfAbsent(mainModule) { getPluginId(it, context) } },
-        searchableOptionSet = searchableOptionSet,
-      )
-      injectSearchableOptions(jarEntries.map { (jar, entries) -> SearchableOptionsInjection(jar = home.home.resolve(jar), entries = entries) })
-    }
-  }
-}
-
-/** The path of `product-info.json` relative to the home of [os]: `Resources/product-info.json` on macOS, else the root. */
-private fun productInfoPath(os: OsFamily): String = if (os == OsFamily.MACOS) "Resources/$PRODUCT_INFO_FILE_NAME" else PRODUCT_INFO_FILE_NAME
-
-/**
- * Writes the keys of [builtinModules] into `product-info.json` of each home, see [productInfoJsonWithBuiltinModules]. One run
- * gives the keys of all homes, as in the build of the scripts. The trace names each class path entry of `layout` that a home
- * lacks. The production `layout` names such entries too, for example the jar of a module that a scrambled jar holds, so
- * they are no failure.
- */
-private fun writeBuiltinModulesIntoProductInfo(homes: List<Pair<Path, String>>, builtinModules: BuiltinModulesFileData, context: BuildContext) {
-  spanBuilder("write the built-in modules into product-info.json").use { span ->
-    for ((home, productInfoPath) in homes) {
-      val file = home.resolve(productInfoPath)
-      writeProductInfoJson(targetFile = file, json = productInfoJsonWithBuiltinModules(Files.readString(file), builtinModules), context = context)
-      val missing = findMissingLayoutClassPath(home = home, layout = builtinModules.layout)
-      if (missing.isNotEmpty()) {
-        span.addEvent(
-          "the layout of product-info.json names class path entries that the home lacks",
-          Attributes.of(AttributeKey.stringKey("home"), home.toString(), AttributeKey.stringArrayKey("entries"), missing),
-        )
-      }
-    }
-  }
-}
-
-/** The class path entries of [layout] that are no file of [home]. Each entry is relative to [home]. */
-internal fun findMissingLayoutClassPath(home: Path, layout: List<ProductInfoLayoutItem>): List<String> {
-  return layout.asSequence()
-    .flatMap { it.classPath }
-    .distinct()
-    .filter { !Files.isRegularFile(home.resolve(it)) }
-    .sorted()
-    .toList()
-}
-
-/**
- * The searchable options files of each jar of one staged home, by the jar path relative to the home, in path order.
- *
- * The rules are those of the packer, `JarPackager.addSearchableOptionSources`. The options of the plugin `com.intellij` go
- * into the jar of [applicationInfoModule] of the core plugin of [content]. The options of a bundled plugin go into the jar of
- * its main module, and the options of each other module into the jar of that module. The built-in help plugin gets none.
- */
-internal fun computeStagedHomeSearchableOptions(
-  content: BazelDistContent,
-  applicationInfoModule: String,
-  pluginIdOf: (String) -> String,
-  searchableOptionSet: SearchableOptionSetDescriptor,
-): Map<String, List<SearchableOptionsEntry>> {
-  val result = TreeMap<String, LinkedHashMap<String, SearchableOptionsEntry>>()
-  fun inject(jar: String, sources: List<SearchableOptionsEntry>) {
-    if (sources.isEmpty()) {
-      return
-    }
-    val entries = result.computeIfAbsent(jar) { LinkedHashMap() }
-    for (source in sources) {
-      entries.putIfAbsent(source.entryName, source)
-    }
-  }
-
-  for (entry in content.core.entries) {
-    if (entry.kind == BazelDistContentEntry.Kind.MODULE && entry.name == applicationInfoModule) {
-      inject(entry.path, searchableOptionSet.createSourceByPlugin("com.intellij").map { SearchableOptionsEntry(it.relativePath, it.file) })
-    }
-  }
-  for (plugin in content.bundledPlugins) {
-    if (plugin.mainModule == BUILT_IN_HELP_MODULE_NAME) {
-      continue
-    }
-    for (entry in plugin.entries) {
-      if (entry.kind != BazelDistContentEntry.Kind.MODULE) {
-        continue
-      }
-      val sources = if (entry.name == plugin.mainModule) {
-        searchableOptionSet.createSourceByPlugin(pluginIdOf(plugin.mainModule))
-      }
-      else {
-        searchableOptionSet.createSourceByModule(entry.name)
-      }
-      inject(entry.path, sources.map { SearchableOptionsEntry(it.relativePath, it.file) })
-    }
-  }
-  return result.mapValuesTo(LinkedHashMap()) { it.value.values.toList() }
+  val artifact = context.paths.artifactDir.resolve("${context.applicationInfo.productCode}-builtinModules.json")
+  Files.createDirectories(artifact.parent)
+  Files.copy(builtinModules, artifact, StandardCopyOption.REPLACE_EXISTING)
+  context.notifyArtifactBuilt(artifact)
 }
 
 /**

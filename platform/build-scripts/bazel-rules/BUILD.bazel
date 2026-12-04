@@ -5,6 +5,8 @@ load(":dist_product_content_test.bzl", "dist_product_content_test_suite")
 load(":dist_tool.bzl", "dist_tool")
 load(":java_glob_test.bzl", "java_glob_test_suite")
 
+exports_files(["dist_app_starter_run.sh"])
+
 # Whether the packaging actions of a dev distribution write a Jaeger-JSON span file beside each of their outputs.
 #
 # Off by default, and off means *absent*: no rule declares a span output and no argument mentions one, so every action
