@@ -73,8 +73,8 @@ internal class RemoteDevInvoker(private val localInvoker: InvokerMBean, remoteJm
   }
 
   override fun newSession(): Int {
-    val sessionId = localInvoker.newSession()
-    remoteInvoker.newSession(sessionId)
+    val sessionId = remoteInvoker.newSession()
+    localInvoker.newSession(sessionId)
     return sessionId
   }
 
