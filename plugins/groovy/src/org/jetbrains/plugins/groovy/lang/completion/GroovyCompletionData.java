@@ -602,6 +602,7 @@ public final class GroovyCompletionData {
   }
 
   private static boolean isInAsyncExpression(PsiElement context) {
+    if (!GroovyConfigUtils.isAtLeastGroovy60(context)) return false;
     GrAsyncExpression asyncExpression = PsiTreeUtil.getParentOfType(context, GrAsyncExpression.class, true, GrMember.class, PsiFile.class);
     return asyncExpression != null && GroovyCompletionUtil.isNewStatement(context, true);
   }

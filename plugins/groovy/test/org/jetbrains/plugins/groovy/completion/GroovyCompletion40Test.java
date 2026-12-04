@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.groovy.completion;
 
 import com.intellij.codeInsight.CodeInsightSettings;
+import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -61,4 +62,22 @@ public class GroovyCompletion40Test {
                                    }""");
   }
 
+  @Test
+  public void testNoDeferAndYieldReturn() {
+    completion.get().doBasicTest("""
+                                   async {
+                                       def<caret>
+                                   }
+                                   """,
+                                 """
+                                   async {
+                                       def <caret>
+                                   }
+                                   """);
+    completion.get().doVariantableTest("""
+                                   async {
+                                       yi<caret>
+                                   }
+                                   """, CompletionType.BASIC);
+  }
 }
