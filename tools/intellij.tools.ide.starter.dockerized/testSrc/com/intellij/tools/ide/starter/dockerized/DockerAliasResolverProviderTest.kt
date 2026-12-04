@@ -25,11 +25,11 @@ class DockerAliasResolverProviderTest {
   }
 
   @Test
-  fun `container aliases resolve to the loopback address without Docker`() {
+  fun `container aliases resolve to the address of the published ports without Docker`() {
     ConfigurationStorage.useDockerContainer(false)
 
-    assertEquals(InetAddress.getLoopbackAddress(), InetAddress.getByName("ide-starter-backend"))
-    assertEquals(InetAddress.getLoopbackAddress(), InetAddress.getByName("ide-starter-frontend"))
+    assertEquals("127.0.0.1", InetAddress.getByName("ide-starter-backend").hostAddress)
+    assertEquals("127.0.0.1", InetAddress.getByName("ide-starter-frontend").hostAddress)
   }
 
   @Test

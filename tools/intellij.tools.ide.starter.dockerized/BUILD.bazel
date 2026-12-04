@@ -69,6 +69,7 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//libraries/junit6",
         "//libraries/kodein-di-jvm",
+        "//libraries/testcontainers",
         "//tools/intellij.tools.ide.starter:ide-starter",
         "//tools/intellij.tools.ide.starter.dockerized:ide-starter-dockerized",
     ],

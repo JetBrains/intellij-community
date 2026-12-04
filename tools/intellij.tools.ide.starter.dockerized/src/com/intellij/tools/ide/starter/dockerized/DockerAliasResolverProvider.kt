@@ -30,9 +30,8 @@ import java.util.stream.Stream
  * reason we use the resolver SPI instead of `-Djdk.net.hosts.file`, which would replace the system
  * resolver entirely and fail every unlisted name.
  *
- * The loopback indirection only reaches the right container because docker port bindings are pinned
- * 1:1 in [IdeContainer] (`container.portBindings = portsToPopulate.map { "$it:$it" }`), so the RMI
- * port advertised in the stub is the same on the host as inside the container. Follow the chain:
+ * [IdeContainer] publishes each RMI port on the host loopback address with the same port number.
+ * The host test JVM can therefore use the port from the RMI stub.
  *
  *     test JVM → connect backendAlias:<rmiPort>
  *             → resolver (this class) → 127.0.0.1
@@ -51,7 +50,7 @@ class DockerAliasResolverProvider : InetAddressResolverProvider() {
 
   override fun get(configuration: Configuration): InetAddressResolver {
     val builtin = configuration.builtinResolver()
-    val loopback = InetAddress.getLoopbackAddress()
+    val loopback = InetAddress.getByName(IdeContainer.hostLoopbackAddress)
     val aliases = mapOf(
       backendAlias to loopback,
       frontendAlias to loopback,

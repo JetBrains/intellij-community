@@ -71,6 +71,7 @@ class DockerIDEHandle(private val container: IdeContainer) : IDEHandle {
 class IdeContainer(val config: ContainerConfig) {
   companion object {
     private val commonNetwork = Network.newNetwork()
+    internal const val hostLoopbackAddress: String = "127.0.0.1"
     internal val displayNum = 0
 
     /** What `Xvfb` offers and `ffmpeg` grabs; passing it to both saves ffmpeg an `xdpyinfo` this image would have to carry. */
@@ -187,7 +188,7 @@ class IdeContainer(val config: ContainerConfig) {
       config.filesToCopy.forEach { withCopyFileToContainer(MountableFile.forHostPath(it.local), it.pathInContainer) }
       ConfigurationStorage.additionDockerBinds().forEach { addFileSystemBind(it.source, it.target, it.getMode(), SelinuxContext.NONE) }
 
-      portBindings = effectivePorts.map { "$it:$it" }
+      portBindings = effectivePorts.map { port -> "$hostLoopbackAddress:$port:$port" }
       waitingFor(Wait.forHealthcheck())
       withEnv(config.env)
 
