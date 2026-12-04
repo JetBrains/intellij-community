@@ -16,7 +16,9 @@ Add-Type -Name Native -Namespace EnableWindowsSymlink -MemberDefinition @'
 [return: MarshalAs(UnmanagedType.I1)]
 static extern bool CreateSymbolicLinkW(string link, string target, int flags);
 
-// Flag 0, not SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE. That flag also accepts Developer Mode, and this check is for the policy right.
+// IMPORTANT: **do not** pass SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE here.
+// The build infra team claims that the developer mode alone is not enough, because not all tools use the flag
+// and will break unless the policy is explicitly enabled (MRI-6047).
 public static int CreateLink(string link, string target) {
   return CreateSymbolicLinkW(link, target, 0) ? 0 : Marshal.GetLastWin32Error();
 }
