@@ -98,6 +98,59 @@ class GitReftableReaderTest {
   }
 
   @Test
+  fun `test records only before HEAD do not read the restart table`() {
+    // The newest table after a cherry-pick with a conflict: both names sort before HEAD ('A' < 'C' < 'H')
+    val newest = ReftableBuilder(version = 1).apply {
+      addDirectRef("AUTO_MERGE", ByteArray(20) { 1 })
+      addDirectRef("CHERRY_PICK_HEAD", ByteArray(20) { 2 })
+    }.build()
+    assertNull(GitReftableReader.findHeadInTable(writeTable("0001.ref", newest)))
+  }
+
+  @Test
+  fun `test cherry-pick conflict HEAD in older table`() {
+    val older = ReftableBuilder(version = 1).apply {
+      addSymRef("HEAD", "refs/heads/master")
+      addDirectRef("refs/heads/master", ByteArray(20))
+    }.build()
+    val newest = ReftableBuilder(version = 1).apply {
+      addDirectRef("AUTO_MERGE", ByteArray(20) { 1 })
+      addDirectRef("CHERRY_PICK_HEAD", ByteArray(20) { 2 })
+    }.build()
+    writeTable("0001.ref", older)
+    writeTable("0002.ref", newest)
+
+    assertEquals("refs/heads/master", GitReftableReader.readHeadTarget(gitDir))
+  }
+
+  @Test
+  fun `test cherry-pick conflict HEAD in older table v2 sha256`() {
+    val older = ReftableBuilder(version = 2, hashId = "s256").apply {
+      addSymRef("HEAD", "refs/heads/master")
+    }.build()
+    val newest = ReftableBuilder(version = 2, hashId = "s256").apply {
+      addDirectRef("AUTO_MERGE", ByteArray(32) { 1 })
+      addDirectRef("CHERRY_PICK_HEAD", ByteArray(32) { 2 })
+    }.build()
+    writeTable("0001.ref", older)
+    writeTable("0002.ref", newest)
+
+    assertEquals("refs/heads/master", GitReftableReader.readHeadTarget(gitDir))
+  }
+
+  @Test
+  fun `test invalid restart count throws IOException`() {
+    val table = ReftableBuilder(version = 1).apply {
+      addSymRef("HEAD", "refs/heads/master")
+    }.build()
+    // restart_count is the last 2 bytes of the block. Set it so large that the restart table covers the header.
+    table[table.size - 2] = 0x7F
+    writeTable("0001.ref", table)
+
+    assertThrows(IOException::class.java) { GitReftableReader.readHeadTarget(gitDir) }
+  }
+
+  @Test
   fun `test multi-table HEAD in older`() {
     // Older table has HEAD
     val older = ReftableBuilder(version = 1).apply {
@@ -332,8 +385,9 @@ class GitReftableReaderTest {
 
   // --- helpers ---
 
-  private fun writeTable(filename: String, data: ByteArray) {
-    Files.write(gitDir.resolve("reftable/$filename"), data)
+  private fun writeTable(filename: String, data: ByteArray): Path {
+    val tableFile = gitDir.resolve("reftable/$filename")
+    Files.write(tableFile, data)
     // Update tables.list with all .ref files in order
     val reftableDir = gitDir.resolve("reftable")
     val refFiles = Files.list(reftableDir).use { stream ->
@@ -343,6 +397,7 @@ class GitReftableReaderTest {
         .toList()
     }
     Files.writeString(reftableDir.resolve("tables.list"), refFiles.joinToString("\n") + "\n")
+    return tableFile
   }
 
   /**
@@ -387,9 +442,11 @@ class GitReftableReaderTest {
       // Records data (prefix-compressed)
       val recordsData = buildRecords()
 
-      // Block = block_type (1) + block_len (3) + records
+      // Block = block_type (1) + block_len (3) + records + restart_offsets (3 each) + restart_count (2)
       // block_len includes the header bytes (headerSize) for the first block
-      val blockLen = headerSize + 4 + recordsData.size
+      // One restart point: the first record. Its offset is counted from the start of the file for the first block.
+      val restartOffset = headerSize + 4
+      val blockLen = headerSize + 4 + recordsData.size + 3 + 2
       val blockHeader = ByteArrayOutputStream()
       blockHeader.write('r'.code) // block type
       blockHeader.write((blockLen shr 16) and 0xFF)
@@ -413,6 +470,12 @@ class GitReftableReaderTest {
       // Block header + records
       out.write(blockHeader.toByteArray())
       out.write(recordsData)
+
+      // Restart table
+      out.write((restartOffset shr 16) and 0xFF)
+      out.write((restartOffset shr 8) and 0xFF)
+      out.write(restartOffset and 0xFF)
+      out.write(0); out.write(1) // restart_count = 1
 
       return out.toByteArray()
     }

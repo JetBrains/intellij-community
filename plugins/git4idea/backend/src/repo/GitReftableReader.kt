@@ -71,6 +71,8 @@ internal object GitReftableReader {
   private const val HEAD_NAME = "HEAD"
   private const val SHA1_HASH_SIZE = 20
   private const val SHA256_HASH_SIZE = 32
+  private const val RESTART_COUNT_SIZE = 2
+  private const val RESTART_OFFSET_SIZE = 3
 
   /**
    * Reads the HEAD symbolic ref target from reftable files under [gitDir].
@@ -247,6 +249,11 @@ internal object GitReftableReader {
    * Since refs are sorted and `"HEAD"` < `"refs/"` in ASCII,
    * we scan forward and stop as soon as the reconstructed name exceeds `"HEAD"`.
    *
+   * The records end where the restart table of the block begins. The block ends with
+   * `uint24( restart_offset ) * restart_count` and `uint16( restart_count )`. These bytes are not records.
+   * The scan must stop there, because a block without `HEAD` and with only names below `"HEAD"`
+   * (for example `AUTO_MERGE` and `CHERRY_PICK_HEAD`) never reaches the early exit on `"HEAD"`.
+   *
    * @param buf       bytes read from the start of the reftable file
    * @param headerSize 24 for v1, 28 for v2 — offset where the first ref block starts
    * @param hashSize  20 for SHA-1, 32 for SHA-256 — needed to skip non-HEAD records
@@ -263,10 +270,12 @@ internal object GitReftableReader {
     if (blockType != 'r') return null // no ref block
 
     // Ref records start after the block header (4 bytes)
-    var pos = blockHeaderOffset + 4
+    val recordsStart = blockHeaderOffset + 4
+    val recordsEnd = findRecordsEnd(buf, recordsStart, blockHeaderOffset)
+    var pos = recordsStart
     var prevName = ""
 
-    while (pos < buf.size) {
+    while (pos < recordsEnd) {
       // Read prefix_length
       val prefixResult = readVarInt(buf, pos)
       val prefixLength = prefixResult.first.toInt()
@@ -281,7 +290,7 @@ internal object GitReftableReader {
       val valueType = (suffixType and 0x7).toInt()
 
       // Read suffix
-      if (pos + suffixLength > buf.size) throw IOException("Truncated ref record suffix")
+      if (pos + suffixLength > recordsEnd) throw IOException("Truncated ref record suffix")
       val suffix = String(buf, pos, suffixLength, Charsets.UTF_8)
       pos += suffixLength
 
@@ -308,7 +317,7 @@ internal object GitReftableReader {
             val targetLenResult = readVarInt(buf, pos)
             val targetLen = targetLenResult.first.toInt()
             pos = targetLenResult.second
-            if (pos + targetLen > buf.size) throw IOException("Truncated symbolic ref target")
+            if (pos + targetLen > recordsEnd) throw IOException("Truncated symbolic ref target")
             String(buf, pos, targetLen, Charsets.UTF_8)
           }
           else -> null // 0x0 (deletion), 0x1 (direct), 0x2 (direct+peeled) — not a symbolic ref
@@ -328,10 +337,32 @@ internal object GitReftableReader {
         else -> throw IOException("Unknown ref record value type: $valueType")
       }
 
-      if (pos > buf.size) throw IOException("Buffer overrun while parsing ref records")
+      if (pos > recordsEnd) throw IOException("Buffer overrun while parsing ref records")
     }
 
     return null // HEAD not found in block
+  }
+
+  /**
+   * Returns the buffer offset where the records of the first block end.
+   *
+   * `block_len` is a uint24 in the block header. For the first block it counts from the start of the file,
+   * so it includes the file header. It ends at the restart count, with no padding.
+   * When the buffer is shorter than the block, the end of the buffer is the limit.
+   * The restart table is then out of reach, and the scan relies on the early exit on `"HEAD"`.
+   */
+  @Throws(IOException::class)
+  private fun findRecordsEnd(buf: ByteArray, recordsStart: Int, blockHeaderOffset: Int): Int {
+    val blockLen = ((buf[blockHeaderOffset + 1].toInt() and 0xFF) shl 16) or
+                   ((buf[blockHeaderOffset + 2].toInt() and 0xFF) shl 8) or
+                   (buf[blockHeaderOffset + 3].toInt() and 0xFF)
+    if (blockLen > buf.size) return buf.size
+    if (blockLen < recordsStart + RESTART_COUNT_SIZE) throw IOException("Invalid block_len: $blockLen")
+
+    val restartCount = ((buf[blockLen - 2].toInt() and 0xFF) shl 8) or (buf[blockLen - 1].toInt() and 0xFF)
+    val recordsEnd = blockLen - RESTART_COUNT_SIZE - restartCount * RESTART_OFFSET_SIZE
+    if (recordsEnd < recordsStart) throw IOException("Invalid restart table: block_len $blockLen, restart_count $restartCount")
+    return recordsEnd
   }
 
   /**
