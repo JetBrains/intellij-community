@@ -144,6 +144,9 @@ public final class ModifiedLineSet {
   }
 
   private @NotNull ModifiedLineSet updateInsideOneLine(int line) {
+    if (myModified[line]) {
+      return this;
+    }
     boolean[] modified = myModified.clone();
     modified[line] = true;
     return new ModifiedLineSet(modified, myLastLineHasSeparator);
