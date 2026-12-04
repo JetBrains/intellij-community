@@ -109,6 +109,7 @@ import com.intellij.openapi.wm.WindowManager
 import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.wm.ex.isBackgroundActivitiesSuppressed
 import com.intellij.openapi.wm.impl.IdeFrameGuests
+import com.intellij.openapi.wm.impl.WindowManagerImpl
 import com.intellij.openapi.wm.impl.welcomeScreen.WelcomeFrame
 import com.intellij.openapi.workspace.impl.ProjectWorkspaceComponentManager
 import com.intellij.openapi.workspace.impl.ProjectWorkspaceManagerImpl
@@ -1317,7 +1318,7 @@ open class ProjectManagerImpl : ProjectManagerEx(), Disposable {
     if (options.forceReuseFrame || reusesWelcomeFrameWithoutConfirmation(projectToClose)) {
       confirmTrustedStateOrCancel(projectDir, options)
       val enableReuse = options.forceReuseFrame || !hasStoredFrameInfo(projectDir, options)
-      return !closeAndDisposeKeepingFrame(projectToClose, enableReuse)
+      return !closeAndDisposeKeepingFrame(projectToClose, options, enableReuse)
     }
 
     val processor = ProjectAttachProcessor.getProcessor(projectToClose, projectDir, options.project)
@@ -1335,7 +1336,7 @@ open class ProjectManagerImpl : ProjectManagerEx(), Disposable {
         if (canBeOpenedInThisProcess) {
           confirmTrustedStateOrCancel(projectDir, options)
         }
-        if (!closeAndDisposeKeepingFrame(projectToClose)) {
+        if (!closeAndDisposeKeepingFrame(projectToClose, options)) {
           return true
         }
 
@@ -1406,41 +1407,80 @@ open class ProjectManagerImpl : ProjectManagerEx(), Disposable {
            (serviceAsync<RecentProjectsManager>() as? RecentProjectsManagerBase)?.getProjectMetaInfo(projectDir)?.frame != null
   }
 
-  private suspend fun closeAndDisposeKeepingFrame(project: Project, enableReuse: Boolean = true): Boolean {
-    return withContext(Dispatchers.EDT) {
-      // The usage statistics read the mark while the project closes. A cancelled close removes it.
-      project.putUserData(ProjectlessLifecycleCollector.CLOSED_BY_ANOTHER_PROJECT, true)
-      var closed = false
-      try {
-        val windowManager = serviceAsync<WindowManager>() as WindowManagerEx
-        closed = writeIntentReadAction {
-          if (enableReuse) {
-            windowManager.withFrameReuseEnabled().use {
+  /**
+   * Closes [project] for the project that [options] opens. With [enableReuse], the frame of [project] stays for that project.
+   *
+   * The close cancels a caller that works in the scope of [project], for example an action of the frame of [project].
+   * The answer then does not reach the caller, and the caller opens no project, see [endOpenAfterClose].
+   */
+  private suspend fun closeAndDisposeKeepingFrame(project: Project, options: OpenProjectTask, enableReuse: Boolean = true): Boolean {
+    val projectName = project.name
+    var closed = false
+    var answered = false
+    try {
+      val answer = withContext(Dispatchers.EDT) {
+        // The usage statistics read the mark while the project closes. A cancelled close removes it.
+        project.putUserData(ProjectlessLifecycleCollector.CLOSED_BY_ANOTHER_PROJECT, true)
+        try {
+          val windowManager = serviceAsync<WindowManager>() as WindowManagerEx
+          closed = writeIntentReadAction {
+            if (enableReuse) {
+              windowManager.withFrameReuseEnabled().use {
+                closeProject(project, checkCanClose = true)
+              }
+            }
+            else {
               closeProject(project, checkCanClose = true)
             }
           }
-          else {
-            closeProject(project, checkCanClose = true)
+          closed
+        }
+        catch (@Suppress("IncorrectCancellationExceptionHandling") ce: CancellationException) {
+          ensureActive()
+          // log manual CEs
+          @Suppress("IncorrectCancellationExceptionHandling")
+          LOG.error(ce)
+          true
+        }
+        catch (e: Throwable) {
+          LOG.error(e)
+          true
+        }
+        finally {
+          if (!closed && !project.isDisposed) {
+            project.putUserData(ProjectlessLifecycleCollector.CLOSED_BY_ANOTHER_PROJECT, null)
           }
         }
-        closed
       }
-      catch (@Suppress("IncorrectCancellationExceptionHandling") ce: CancellationException) {
-        ensureActive()
-        // log manual CEs
-        @Suppress("IncorrectCancellationExceptionHandling")
-        LOG.error(ce)
-        true
-      }
-      catch (e: Throwable) {
-        LOG.error(e)
-        true
-      }
-      finally {
-        if (!closed && !project.isDisposed) {
-          project.putUserData(ProjectlessLifecycleCollector.CLOSED_BY_ANOTHER_PROJECT, null)
+      answered = true
+      return answer
+    }
+    finally {
+      if (closed && !answered) {
+        withContext(NonCancellable) {
+          endOpenAfterClose(projectName, options)
         }
       }
+    }
+  }
+
+  /**
+   * Ends an open that stops after the project [closedProjectName] closed for it, and before the frame allocator of the
+   * new project exists. The project that the caller prepared is disposed, as for each open that ends early. No project
+   * takes the frame that the closed project left for reuse. So the frame goes to the no-project state when no project is
+   * open, see [WelcomeFrame.showIfNoProjectOpened], and it is disposed when a project is open.
+   */
+  private suspend fun endOpenAfterClose(closedProjectName: String, options: OpenProjectTask) {
+    LOG.warn("The open of a project in the frame of '$closedProjectName' is cancelled after '$closedProjectName' closed. " +
+             "A caller that works in the scope of the closed project cancels its own open.")
+    cancelProjectOpening(options.project)
+    if (options.showWelcomeScreen && openProjects.isEmpty()) {
+      WelcomeFrame.showIfNoProjectOpened()
+      return
+    }
+    val windowManager = serviceAsync<WindowManager>() as? WindowManagerImpl ?: return
+    withContext(Dispatchers.EDT + ModalityState.nonModal().asContextElement()) {
+      windowManager.disposeRootFrame()
     }
   }
 
