@@ -1,6 +1,6 @@
 ---
 name: driver-ui-tests
-description: Write IntelliJ UI tests with IDE Starter or UI Driver, or run one off-screen to verify a change.
+description: Write UI tests with Starter or UI Driver; run one off-screen to check a change.
 ---
 
 # Driver UI Tests Guide
