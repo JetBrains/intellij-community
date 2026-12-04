@@ -1,0 +1,8 @@
+/core/src/com/intellij/ClassFinder.java
+/core/src/com/intellij/GroupBasedTestClassFilter.java
+/core/src/com/intellij/PatternListTestClassFilter.java
+/core/src/com/intellij/TestCaseLoader.java
+/core/src/com/intellij/TestClassesFilter.java
+/resources/META-INF/services/org.junit.platform.launcher.LauncherSessionListener
+/src/com/intellij/tests/JUnit5TestSessionListener.java
+owner 'IJ Build Scripts Maintainers'

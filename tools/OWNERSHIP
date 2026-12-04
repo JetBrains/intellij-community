@@ -1,2 +1,8 @@
 /bun.cmd
 owner 'Bazel Migration Team'
+
+/tool-wrapper.cmd
+/tool-wrapper.design.md
+/tool-wrapper.ps1
+/tool-wrapper.sh
+owner 'IJ Build Scripts Maintainers'
