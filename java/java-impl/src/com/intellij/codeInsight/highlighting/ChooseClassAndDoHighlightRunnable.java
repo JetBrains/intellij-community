@@ -1,8 +1,8 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.highlighting;
 
-import com.intellij.ide.util.PsiClassListCellRenderer;
-import com.intellij.ide.util.PsiElementListCellRenderer;
+import com.intellij.ide.util.PsiClassRenderingInfo;
+import com.intellij.ide.util.PsiElementRenderingInfo;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.psi.PsiClass;
@@ -14,11 +14,11 @@ import java.util.List;
 
 abstract class ChooseClassAndDoHighlightRunnable extends ChooseOneOrAllRunnable<PsiClass> {
   ChooseClassAndDoHighlightRunnable(PsiClassType @NotNull [] classTypes, @NotNull Editor editor, @NotNull @NlsContexts.PopupTitle String title) {
-    super(resolveClasses(classTypes), editor, title, PsiClass.class);
+    super(resolveClasses(classTypes), editor, title);
   }
 
   ChooseClassAndDoHighlightRunnable(@NotNull List<? extends PsiClass> classes, @NotNull Editor editor, @NotNull @NlsContexts.PopupTitle String title) {
-    super(classes, editor, title, PsiClass.class);
+    super(classes, editor, title);
   }
 
   public static @NotNull List<PsiClass> resolveClasses(PsiClassType @NotNull [] classTypes) {
@@ -31,7 +31,7 @@ abstract class ChooseClassAndDoHighlightRunnable extends ChooseOneOrAllRunnable<
   }
 
   @Override
-  protected @NotNull PsiElementListCellRenderer<PsiClass> createRenderer() {
-    return new PsiClassListCellRenderer();
+  protected @NotNull PsiElementRenderingInfo<PsiClass> getRenderingInfo() {
+    return PsiClassRenderingInfo.INSTANCE;
   }
 }

@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.highlighting;
 
 import com.intellij.java.JavaBundle;
@@ -19,7 +19,6 @@ import com.intellij.util.Consumer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -45,8 +44,8 @@ public class HighlightOverridingMethodsHandler extends HighlightUsagesHandlerBas
   protected void selectTargets(final @NotNull List<? extends PsiClass> targets, final @NotNull Consumer<? super List<? extends PsiClass>> selectionConsumer) {
     new ChooseClassAndDoHighlightRunnable(targets, myEditor, JavaBundle.message("highlight.overridden.classes.chooser.title")) {
       @Override
-      protected void selected(PsiClass @NotNull ... classes) {
-        selectionConsumer.consume(Arrays.asList(classes));
+      protected void selected(@NotNull List<? extends PsiClass> classes) {
+        selectionConsumer.consume(classes);
       }
     }.run();
   }

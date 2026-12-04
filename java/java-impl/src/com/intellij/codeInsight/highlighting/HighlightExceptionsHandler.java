@@ -39,7 +39,6 @@ import com.intellij.psi.PsiType;
 import com.intellij.util.Consumer;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -74,8 +73,8 @@ class HighlightExceptionsHandler extends HighlightUsagesHandlerBase<PsiClass> {
   protected void selectTargets(final @NotNull List<? extends PsiClass> targets, final @NotNull Consumer<? super List<? extends PsiClass>> selectionConsumer) {
     new ChooseClassAndDoHighlightRunnable(myClassTypes, myEditor, JavaBundle.message("highlight.exceptions.thrown.chooser.title")) {
       @Override
-      protected void selected(PsiClass @NotNull ... classes) {
-        selectionConsumer.consume(Arrays.asList(classes));
+      protected void selected(@NotNull List<? extends PsiClass> classes) {
+        selectionConsumer.consume(classes);
       }
     }.run();
   }
