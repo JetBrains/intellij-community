@@ -3,6 +3,14 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 
+jps_test(
+    name = "junit4_test",
+    sandbox = True,
+    tags = ["community-aggregator"],
+    runtime_deps = [":junit4_test_lib"],
+)
+### skip generation section `test intellij.python.test.env.junit4` end
+
 ### auto-generated section `build intellij.python.test.env.junit4` start
 create_kotlinc_options(
     name = "custom_junit4",
@@ -86,10 +94,3 @@ jps_module(
     target = "junit4_test_lib",
 )
 ### auto-generated section `iml intellij.python.test.env.junit4` end
-
-### auto-generated section `test intellij.python.test.env.junit4` start
-jps_test(
-    name = "junit4_test",
-    runtime_deps = [":junit4_test_lib"],
-)
-### auto-generated section `test intellij.python.test.env.junit4` end

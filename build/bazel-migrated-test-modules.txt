@@ -365,6 +365,7 @@ intellij.python.processOutput.frontend.tests
 intellij.python.pytools.tests
 intellij.python.requirements.tests
 intellij.python.ruff.tests
+intellij.python.test.env.junit4
 intellij.python.test.env.junit5
 intellij.python.test.env.junit5.tests
 intellij.python.venv.tests
