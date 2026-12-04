@@ -31,6 +31,8 @@ import com.intellij.openapi.fileChooser.impl.FileChooserFactoryImpl
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileDocumentSynchronizationVetoer
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
+import com.intellij.openapi.fileEditor.FileEditorOpenMode
+import com.intellij.openapi.fileEditor.FileEditorOpenRequest
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.fileEditor.impl.tabActions.ALWAYS_SHOW_MODIFIED_MARKER
@@ -320,6 +322,38 @@ internal class WelcomeFilesCloseTest {
     assertEquals(1, questionCount)
     assertFalse(withContext(Dispatchers.UiWithModelAccess) { manager.isFileOpen(file) })
     waitUntil("The Home file is not deleted", timeout = 5.seconds) { !file.isValid }
+  }
+
+  @Test
+  fun `a close of both split copies asks nothing when a detached window shows the file`(): Unit = timeoutRunBlocking {
+    markAsWelcomeProject(project, disposable)
+    val file = createWelcomeFile()
+    openAndAwaitMarker(file)
+    var questionCount = 0
+    TestDialogManager.setTestDialog({ questionCount++; Messages.CANCEL }, disposable)
+    val windows = withContext(Dispatchers.UiWithModelAccess) {
+      val window = manager.currentWindow!!
+      listOf(window, window.split(SwingConstants.VERTICAL, true, file, true)!!)
+    }
+    try {
+      manager.openFile(file, FileEditorOpenRequest.defaults().withOpenMode(FileEditorOpenMode.NEW_WINDOW))
+      waitUntil("The file is not open in two split windows and in a detached window", timeout = 5.seconds) {
+        withContext(Dispatchers.UiWithModelAccess) { manager.getAllComposites(file).size == 3 }
+      }
+
+      val closedBoth = withContext(Dispatchers.UiWithModelAccess) {
+        manager.closeFilesWithChecks(windows.map { Pair.create(it.getComposite(file)!!, it) })
+      }
+
+      assertEquals(0, questionCount)
+      assertTrue(closedBoth)
+      assertEquals(1, withContext(Dispatchers.UiWithModelAccess) { manager.getAllComposites(file).size })
+      assertTrue(file.isValid)
+    }
+    finally {
+      // The detached window goes away with its last editor.
+      withContext(Dispatchers.EDT) { manager.closeFile(file, moveFocus = false, closeAllCopies = true) }
+    }
   }
 
   @Test

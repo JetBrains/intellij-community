@@ -2,9 +2,9 @@
 package com.intellij.platform.ide.nonModalWelcomeScreen.frontend.welcomeFiles
 
 import com.intellij.ide.actions.askSaveWelcomeFile
+import com.intellij.ide.actions.welcomeFileTabCount
 import com.intellij.ide.welcomeScreen.WelcomeUtils
 import com.intellij.openapi.fileEditor.FileEditorManager
-import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.impl.tabActions.ALWAYS_SHOW_MODIFIED_MARKER
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.getOpenedProjects
@@ -14,7 +14,7 @@ import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
 
 /**
  * Asks the user to save each Home file before a request closes each tab that shows it.
- * A request that leaves a split copy of the file open asks nothing.
+ * A request that leaves a tab of the file open asks nothing. The tab is a split copy, or a tab in a detached window.
  * The check acts only on a file with [ALWAYS_SHOW_MODIFIED_MARKER].
  * The first "Cancel" stops the questions. The files with "Save" and "Don't save" answers before it still get their action.
  * A file stays open without a question while its save dialog is not closed.
@@ -37,8 +37,8 @@ internal class WelcomeFilePreCloseCheck : VirtualFilePreCloseCheck {
         continue
       }
       val project = findWelcomeProject(file) ?: continue
-      // A request that leaves a split copy open asks nothing. A request with no count closes one tab.
-      if (FileEditorManagerEx.getInstanceEx(project).splitters.getAllComposites(file).size > (closingTabCounts[file] ?: 1)) {
+      // A request that leaves a tab of the file open asks nothing. A request with no count closes one tab.
+      if (welcomeFileTabCount(project, file) > (closingTabCounts[file] ?: 1)) {
         continue
       }
       if (cancelled || FrontendWelcomeFilesService.getInstance(project).isSaving(file)) {
