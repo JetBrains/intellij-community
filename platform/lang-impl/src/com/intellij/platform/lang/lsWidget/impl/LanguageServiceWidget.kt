@@ -5,20 +5,26 @@ import com.intellij.icons.AllIcons
 import com.intellij.ide.plugins.PluginManagerConfigurable
 import com.intellij.ide.ui.LafManager
 import com.intellij.lang.LangBundle
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectCloseListener
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.ui.popup.ListPopup
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.StatusBar
 import com.intellij.openapi.wm.StatusBarWidget
+import com.intellij.openapi.wm.ex.WindowManagerListener
+import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.wm.impl.status.EditorBasedStatusBarPopup
 import com.intellij.openapi.wm.impl.status.TextPanel
 import com.intellij.platform.lang.lsWidget.LanguageServiceItemRunningState
@@ -49,6 +55,10 @@ internal class LanguageServiceWidget(project: Project, scope: CoroutineScope) : 
    */
   private var cachedWidgetItems: List<LanguageServiceWidgetItem> = emptyList()
 
+  @Volatile
+  private var registeredProjects: Set<Project> = emptySet()
+  private var updatersDisposable: Disposable? = null
+
   override fun ID(): String = LANGUAGE_SERVICES_WIDGET_ID
 
   // Create a custom TextPanel that returns a fixed accessible name instead of the text value
@@ -61,15 +71,45 @@ internal class LanguageServiceWidget(project: Project, scope: CoroutineScope) : 
    * from another thread right away, and before construction ends the update flow of the superclass is still null.
    */
   override fun install(statusBar: StatusBar) {
-    LanguageServiceWidgetItemsProvider.EP_NAME.extensionList.forEach { it.registerWidgetUpdaters(project, myConnection, ::update) }
+    registerItemUpdaters(frameProjects())
+    val appConnection = ApplicationManager.getApplication().messageBus.connect(this)
+    appConnection.subscribe(ProjectCloseListener.TOPIC, object : ProjectCloseListener {
+      override fun projectClosed(project: Project) {
+        if (project in registeredProjects) update()
+      }
+    })
+    appConnection.subscribe(WindowManagerListener.TOPIC, object : WindowManagerListener {
+      override fun onFramesChanged() {}
+      override fun onActiveProjectChanged(frameOwner: Project, activeProject: Project) {
+        if (frameOwner === project) update()
+      }
+    })
     super.install(statusBar)
   }
 
+  /** The frame owner and its frame guests: every project whose language services the frame's status bar shows. */
+  private fun frameProjects(): List<Project> =
+    IdeFrameGuests.orderedProjectsOf(project).filter { it.isInitialized && !it.isDisposed }
+
+  @Synchronized
+  private fun registerItemUpdaters(projects: List<Project>) {
+    if (projects.toSet() == registeredProjects) return
+    updatersDisposable?.let { Disposer.dispose(it) }
+    val disposable = Disposer.newDisposable(this, "LanguageServiceWidget item updaters")
+    updatersDisposable = disposable
+    for (p in projects) {
+      LanguageServiceWidgetItemsProvider.EP_NAME.extensionList.forEach { it.registerWidgetUpdaters(p, disposable, ::update) }
+    }
+    registeredProjects = projects.toSet()
+  }
+
   override fun getWidgetState(file: VirtualFile?): WidgetState {
+    val projects = frameProjects()
+    registerItemUpdaters(projects)
     // If there are more than maxIconsInStatusBar services, then not all icons show up in the status bar.
     // Sorting helps to make sure that icons with an error marker go first.
-    val allItems = LanguageServiceWidgetItemsProvider.EP_NAME.extensionList
-      .flatMap { it.createWidgetItems(project, file) }
+    val allItems = projects
+      .flatMap { p -> LanguageServiceWidgetItemsProvider.EP_NAME.extensionList.flatMap { it.createWidgetItems(p, file) } }
       .sortedByDescending { it.isError }
     cachedWidgetItems = allItems
     if (allItems.isEmpty()) return WidgetState.HIDDEN
