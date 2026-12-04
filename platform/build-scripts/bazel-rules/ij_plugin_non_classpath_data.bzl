@@ -5,6 +5,8 @@ load("@rules_jvm//:jvm.bzl", _jvm_platform_transition = "jvm_platform_transition
 load("@rules_pkg//pkg:providers.bzl", "PackageFilesInfo")
 load(":ij_plugin_library_jars.bzl", "library_jars", "select_library_jar")
 
+_TAR_TOOLCHAIN_TYPE = "@tar.bzl//tar/toolchain:type"
+
 IjPluginArchiveDataInfo = provider(
     doc = "A TAR archive that the packager extracts into the plugin distribution. The `ij_plugin_archive_data` rule gives it.",
     fields = {
@@ -61,21 +63,53 @@ def _ij_plugin_library_entries_impl(ctx):
         fail("entries must not be empty", attr = "entries")
     dest_src_map = {}
     for entry, destination in ctx.attr.entries.items():
-        if entry.endswith("/") or destination.startswith("/") or destination.endswith("/") or ".." in destination.split("/"):
-            fail("unsupported mapping %r -> %r: expected a file entry and a relative file path" % (entry, destination), attr = "entries")
-        if entry.rpartition("/")[2] != destination.rpartition("/")[2]:
-            fail("the entry %r and its destination %r must have the same file name" % (entry, destination), attr = "entries")
-        output = ctx.actions.declare_file(ctx.label.name + "/" + destination)
+        is_directory = entry.endswith("/")
+        entry_path = entry.removesuffix("/")
+        if (not entry_path or entry_path.startswith("/") or "//" in entry or not destination or destination.startswith("/") or
+            destination.endswith("/") or ".." in destination.split("/")):
+            fail(
+                "unsupported mapping %r -> %r: expected a file or directory entry and a relative path without a trailing '/'" %
+                (entry, destination),
+                attr = "entries",
+            )
+        if entry_path.rpartition("/")[2] != destination.rpartition("/")[2]:
+            fail("the entry %r and its destination %r must have the same name" % (entry, destination), attr = "entries")
+        if is_directory:
+            output = ctx.actions.declare_directory(ctx.label.name + "/" + destination)
+            bsdtar = ctx.toolchains[_TAR_TOOLCHAIN_TYPE]
 
-        # `f` puts the entry into the `-d` directory without its own directories, so the file gets the declared path.
-        ctx.actions.run(
-            executable = ctx.executable._zipper,
-            arguments = ["xf", jar.path, "-d", output.dirname, entry],
-            inputs = [jar],
-            outputs = [output],
-            mnemonic = "ExtractLibraryEntry",
-            progress_message = "Extracting %s from %s for %%{label}" % (entry, jar.basename),
-        )
+            # A pattern matches the directory and each entry under it. bsdtar fails if the pattern matches no entry.
+            ctx.actions.run(
+                executable = bsdtar.tarinfo.binary,
+                arguments = [
+                    "-x",
+                    "-f",
+                    jar.path,
+                    "-C",
+                    output.path,
+                    "--strip-components",
+                    str(len(entry_path.split("/"))),
+                    entry_path,
+                ],
+                inputs = [jar],
+                tools = bsdtar.default.files,
+                outputs = [output],
+                env = bsdtar.tarinfo.default_env,
+                mnemonic = "ExtractLibraryDirectory",
+                progress_message = "Extracting %s from %s for %%{label}" % (entry, jar.basename),
+            )
+        else:
+            output = ctx.actions.declare_file(ctx.label.name + "/" + destination)
+
+            # `f` puts the entry into the `-d` directory without its own directories, so the file gets the declared path.
+            ctx.actions.run(
+                executable = ctx.executable._zipper,
+                arguments = ["xf", jar.path, "-d", output.dirname, entry],
+                inputs = [jar],
+                outputs = [output],
+                mnemonic = "ExtractLibraryEntry",
+                progress_message = "Extracting %s from %s for %%{label}" % (entry, jar.basename),
+            )
         dest_src_map[destination] = output
     return [
         DefaultInfo(files = depset(dest_src_map.values())),
@@ -86,6 +120,7 @@ ij_plugin_library_entries = rule(
     doc = """Entries of a library JAR for the `non_classpath_data` attribute of `ij_plugin_module`.
 
     The rule extracts each entry of `entries` from the JAR, and maps it to its path in the plugin distribution with the mode `0644`.
+    An entry that ends with `/` is a directory. The rule extracts each entry under it, and gives each regular file the mode `0644`.
     Use it with `packed_deps_entry_renaming` that skips the same entries, to move files from a JAR to the plugin directory.
     The JNA plugin does this for the native files of JNA, see `community/plugins/jna/plugin/BUILD.bazel`.
     """,
@@ -105,7 +140,9 @@ ij_plugin_library_entries = rule(
         "entries": attr.string_dict(
             mandatory = True,
             doc = """Maps the path of an entry in the JAR to its path in the plugin distribution, relative to the plugin directory or to
-            the directory of a content module. The two paths must have the same file name.""",
+            the directory of a content module. The two paths must have the same last name. An entry that ends with `/` maps a
+            directory, for example `"resources/com/pty4j/native/win/x86-64/": "lib/pty4j/win/x86-64"`. The destination has no
+            trailing `/`.""",
         ),
         "_zipper": attr.label(
             default = Label("@bazel_tools//tools/zip:zipper"),
@@ -114,4 +151,5 @@ ij_plugin_library_entries = rule(
         ),
     },
     provides = [PackageFilesInfo],
+    toolchains = [_TAR_TOOLCHAIN_TYPE],
 )

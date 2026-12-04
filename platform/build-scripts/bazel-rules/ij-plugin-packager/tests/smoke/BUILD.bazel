@@ -188,10 +188,14 @@ pkg_files(
     srcs = ["library/data/library-data.txt"],
 )
 
-# the entry that `packed_deps_entry_renaming` of `library-content-module` skips, moved from the JAR to the module directory
+# the entry that `packed_deps_entry_renaming` of `library-content-module` skips, moved from the JAR to the module directory,
+# and a directory of the JAR with all its entries
 ij_plugin_library_entries(
     name = "library-entries",
-    entries = {"META-INF/maven/org.assertj/assertj-core/pom.properties": "maven/pom.properties"},
+    entries = {
+        "META-INF/maven/org.assertj/assertj-core/pom.properties": "maven/pom.properties",
+        "META-INF/maven/org.assertj/assertj-core/": "maven-tree/assertj-core",
+    },
     jar_name = "assertj-core-4.0.0-M1.jar",
     library = "@lib//:libraries-assertj-core-assert_j",
 )

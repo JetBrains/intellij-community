@@ -77,6 +77,12 @@ internal class IjPluginSmokeTest {
           dir("maven") {
             file("pom.properties")
           }
+          dir("maven-tree") {
+            dir("assertj-core") {
+              file("pom.properties")
+              file("pom.xml")
+            }
+          }
           file("library-data.txt", "library data")
         }
       }

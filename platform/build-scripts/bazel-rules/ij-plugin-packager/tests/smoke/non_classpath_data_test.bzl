@@ -92,48 +92,68 @@ _LIBRARY_JAR = "assertj-core-4.0.0-M1.jar"
 
 _LIBRARY_ENTRY = "META-INF/maven/org.assertj/assertj-core/pom.properties"
 
+_LIBRARY_DIRECTORY = "META-INF/maven/org.assertj/assertj-core/"
+
 def _library_entries_test_impl(ctx):
     env = analysistest.begin(ctx)
     data = analysistest.target_under_test(env)[PluginModuleInfo].non_classpath_data
     asserts.equals(
         env,
-        [("pom.properties", "maven/pom.properties", "0644")],
-        [(entry.file.basename, entry.relative_path, entry.mode) for entry in data],
+        [(ctx.attr.expected_basename, ctx.attr.expected_relative_path, "0644", ctx.attr.expected_directory)],
+        [(entry.file.basename, entry.relative_path, entry.mode, entry.file.is_directory) for entry in data],
     )
     return analysistest.end(env)
 
-_library_entries_test = analysistest.make(_library_entries_test_impl)
+_library_entries_test = analysistest.make(
+    _library_entries_test_impl,
+    attrs = {
+        "expected_basename": attr.string(mandatory = True),
+        "expected_relative_path": attr.string(mandatory = True),
+        "expected_directory": attr.bool(mandatory = True),
+    },
+)
 
 def _library_entries_tests(name):
-    """Checks the struct of a library entry and rejects a bad mapping and an unknown JAR."""
-    prefix = name + "-library-entries-valid"
-    ij_plugin_library_entries(
-        name = prefix + "-data",
-        entries = {_LIBRARY_ENTRY: "maven/pom.properties"},
-        jar_name = _LIBRARY_JAR,
-        library = _LIBRARY,
-        tags = ["manual"],
-    )
-    ij_plugin_module(
-        name = prefix + "-module",
-        module_name = "intellij.test",
-        non_classpath_data = [":" + prefix + "-data"],
-        tags = ["manual"],
-    )
-    _library_entries_test(
-        name = prefix + "-test",
-        target_under_test = ":" + prefix + "-module_plugin_module",
-    )
-    tests = [":" + prefix + "-test"]
+    """Checks the struct of a file entry and of a directory entry, and rejects a bad mapping and an unknown JAR."""
+    tests = []
+    valid_cases = [
+        ("valid", _LIBRARY_ENTRY, "maven/pom.properties", "pom.properties", False),
+        ("valid-directory", _LIBRARY_DIRECTORY, "maven/assertj-core", "assertj-core", True),
+    ]
+    for case_name, entry, destination, expected_basename, expected_directory in valid_cases:
+        prefix = name + "-library-entries-" + case_name
+        ij_plugin_library_entries(
+            name = prefix + "-data",
+            entries = {entry: destination},
+            jar_name = _LIBRARY_JAR,
+            library = _LIBRARY,
+            tags = ["manual"],
+        )
+        ij_plugin_module(
+            name = prefix + "-module",
+            module_name = "intellij.test",
+            non_classpath_data = [":" + prefix + "-data"],
+            tags = ["manual"],
+        )
+        _library_entries_test(
+            name = prefix + "-test",
+            expected_basename = expected_basename,
+            expected_directory = expected_directory,
+            expected_relative_path = destination,
+            target_under_test = ":" + prefix + "-module_plugin_module",
+        )
+        tests.append(":" + prefix + "-test")
 
     unsupported_mapping = "unsupported mapping"
     cases = [
         ("empty", _LIBRARY_JAR, {}, "entries must not be empty"),
-        ("directory-entry", _LIBRARY_JAR, {"META-INF/": "META-INF"}, unsupported_mapping),
+        ("root-directory-entry", _LIBRARY_JAR, {"/": "META-INF"}, unsupported_mapping),
+        ("directory-trailing-slash-destination", _LIBRARY_JAR, {_LIBRARY_DIRECTORY: "maven/assertj-core/"}, unsupported_mapping),
+        ("directory-other-name", _LIBRARY_JAR, {_LIBRARY_DIRECTORY: "maven/other"}, "must have the same name"),
         ("absolute-destination", _LIBRARY_JAR, {"a/b.txt": "/b.txt"}, unsupported_mapping),
         ("trailing-slash-destination", _LIBRARY_JAR, {"a/b.txt": "c/"}, unsupported_mapping),
         ("parent-destination", _LIBRARY_JAR, {"a/b.txt": "../b.txt"}, unsupported_mapping),
-        ("other-file-name", _LIBRARY_JAR, {"a/b.txt": "c/d.txt"}, "must have the same file name"),
+        ("other-file-name", _LIBRARY_JAR, {"a/b.txt": "c/d.txt"}, "must have the same name"),
         ("unknown-jar", "unknown.jar", {_LIBRARY_ENTRY: "pom.properties"}, "matches 0 JARs of the label"),
     ]
     for case_name, jar_name, entries, expected_failure in cases:
