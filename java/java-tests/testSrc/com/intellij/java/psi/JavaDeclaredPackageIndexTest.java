@@ -9,14 +9,20 @@ import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.impl.java.JavaDeclaredPackageIndex;
+import com.intellij.psi.impl.source.PsiFileImpl;
+import com.intellij.psi.impl.source.tree.FileElement;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.LightJavaProject;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.util.indexing.FileContent;
+import com.intellij.util.indexing.FileContentImpl;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaCodeInsightFixture;
@@ -100,6 +106,31 @@ public class JavaDeclaredPackageIndexTest {
       assertNull(JavaPsiFacade.getInstance(myFixture.getProject()).findPackage("org.classa"));
       assertNotNull(JavaPsiFacade.getInstance(myFixture.getProject()).findPackage("org.classb"));
     });
+  }
+
+  @Test
+  public void testIndexerDoesNotLoadHeavyAst() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    PsiFile psiFile = myFixture.addFileToProject("ClassA.java", """
+      package org.  /* comment */ classa;
+
+      public class ClassA {
+        void foo() { Runnable r = () -> {}; }
+      }
+      """);
+    Map<String, String> data = ReadAction.computeBlocking(() -> {
+      VirtualFile file = psiFile.getVirtualFile();
+      FileContent content = FileContentImpl.createByText(file, psiFile.getViewProvider().getContents(), myFixture.getProject());
+      Map<String, String> result = new JavaDeclaredPackageIndex().getIndexer().map(content);
+      FileElement treeElement = ((PsiFileImpl)content.getPsiFile()).getTreeElement();
+      assertTrue(treeElement == null || !treeElement.isParsed());
+      return result;
+    });
+    Map<String, String> expected = new HashMap<>();
+    expected.put("", "org");
+    expected.put("org", "classa");
+    expected.put("org.classa", null);
+    assertEquals(expected, data);
   }
 
   private boolean packageExists(String packageName) {

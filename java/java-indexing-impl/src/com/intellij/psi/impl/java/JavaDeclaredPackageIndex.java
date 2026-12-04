@@ -2,9 +2,14 @@
 package com.intellij.psi.impl.java;
 
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.lang.LighterAST;
+import com.intellij.lang.LighterASTNode;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.impl.source.JavaFileElementType;
+import com.intellij.psi.impl.source.tree.JavaElementType;
+import com.intellij.psi.impl.source.tree.JavaSourceUtil;
+import com.intellij.psi.impl.source.tree.LightTreeUtil;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.util.indexing.DataIndexer;
 import com.intellij.util.indexing.DefaultFileTypeSpecificInputFilter;
@@ -12,6 +17,7 @@ import com.intellij.util.indexing.FileBasedIndex;
 import com.intellij.util.indexing.FileBasedIndexExtension;
 import com.intellij.util.indexing.FileContent;
 import com.intellij.util.indexing.ID;
+import com.intellij.util.indexing.PsiDependentFileContent;
 import com.intellij.util.io.DataExternalizer;
 import com.intellij.util.io.EnumeratorStringDescriptor;
 import com.intellij.util.io.IOUtil;
@@ -104,8 +110,8 @@ public final class JavaDeclaredPackageIndex extends FileBasedIndexExtension<Stri
   @Override
   public @NotNull DataIndexer<String, String, FileContent> getIndexer() {
     return inputData -> {
-      if (!(inputData.getPsiFile() instanceof PsiJavaFile javaFile)) return Map.of();
-      String packageName = javaFile.getPackageName();
+      if (!(inputData instanceof PsiDependentFileContent content) || !(content.getPsiFile() instanceof PsiJavaFile)) return Map.of();
+      String packageName = getPackageName(content.getLighterAST());
       Map<String, String> result = new HashMap<>();
       result.put(packageName, null);
       int end = packageName.length();
@@ -116,6 +122,16 @@ public final class JavaDeclaredPackageIndex extends FileBasedIndexExtension<Stri
       }
       return result;
     };
+  }
+
+  /**
+   * Reads the package name from the light tree, so the indexer does not parse the file into a heavy AST.
+   */
+  private static @NotNull String getPackageName(@NotNull LighterAST tree) {
+    LighterASTNode statement = LightTreeUtil.firstChildOfType(tree, tree.getRoot(), JavaElementType.PACKAGE_STATEMENT);
+    if (statement == null) return "";
+    LighterASTNode reference = LightTreeUtil.firstChildOfType(tree, statement, JavaElementType.JAVA_CODE_REFERENCE);
+    return reference == null ? "" : JavaSourceUtil.getReferenceText(tree, reference);
   }
 
   @Override
