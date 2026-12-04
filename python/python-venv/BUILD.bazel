@@ -65,6 +65,7 @@ jvm_library(
         "//platform/credential-store",
         "//platform/util-ex",
         "//python/python-requirements/common",
+        "//platform/util/annotations",
     ],
 )
 ### auto-generated section `build intellij.python.venv` end

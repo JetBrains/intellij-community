@@ -46,5 +46,6 @@
     <orderEntry type="module" module-name="intellij.platform.credentialStore" />
     <orderEntry type="module" module-name="intellij.platform.util.ex" />
     <orderEntry type="module" module-name="intellij.python.requirements.common" />
+    <orderEntry type="module" module-name="intellij.platform.util.annotations" />
   </component>
 </module>

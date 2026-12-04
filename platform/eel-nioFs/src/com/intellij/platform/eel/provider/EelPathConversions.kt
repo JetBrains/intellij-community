@@ -10,8 +10,8 @@ import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.path.EelPathException
 import com.intellij.platform.eel.provider.utils.WindowsPathUtils
 import com.intellij.platform.eel.provider.utils.impl.localToIjent
-import com.intellij.platform.util.annotations.VisibleToClasses
 import com.intellij.platform.util.annotations.paths.NioPath
+import com.intellij.platform.util.annotations.paths.OsPath
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -107,3 +107,9 @@ fun Path.asEelPath(): EelPath {
     localToIjent(part.toString()).takeIf { it.isNotEmpty() }?.let { path.getChild(it) } ?: path
   }
 }
+
+/**
+ * Given path like `\\wsl$\Debian\home\user\foo.c` returns `/home/user/foo.c`
+ */
+@ApiStatus.Internal
+fun Path.asPathOnEel(): @OsPath String = asEelPath().toString()

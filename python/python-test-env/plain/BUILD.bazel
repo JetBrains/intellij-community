@@ -44,6 +44,7 @@ jvm_library(
         "//platform/lang-core",
         "//python/testFramework",
         "//python/python-exec-service:community-execService",
+        "//platform/eel-nioFs",
     ],
 )
 ### auto-generated section `build intellij.python.testFramework.plain` end

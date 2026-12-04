@@ -5,6 +5,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.module.Module
 import com.intellij.platform.eel.provider.asEelPath
+import com.intellij.platform.util.annotations.paths.OsPath
 import com.intellij.python.community.execService.Args
 import com.intellij.python.community.execService.BinaryToExec
 import com.intellij.python.community.execService.ExecOptions
@@ -67,7 +68,7 @@ suspend fun createVenv(
 @CheckReturnValue
 suspend fun createVenv(
   python: BinaryToExec,
-  venvDir: String,
+  venvDir: @OsPath String,
   inheritSitePackages: Boolean = false,
 ): PyResult<Unit> {
   val execService = ExecService()
