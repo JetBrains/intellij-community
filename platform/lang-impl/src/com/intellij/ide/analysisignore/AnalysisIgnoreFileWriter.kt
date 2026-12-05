@@ -142,7 +142,8 @@ object AnalysisIgnoreFileWriter {
 
   private fun VirtualFile.analysisIgnoreFile(): VirtualFile? = findChild(ANALYSIS_IGNORE_FILE_NAME)?.takeUnless { it.isDirectory }
 
-  private const val WILDCARDS: String = "*?"
+  // The characters that mean something other than themselves in a pattern: the wildcards, the class of characters, and the escape.
+  private const val WILDCARDS: String = "*?[\\"
 
   private val LOG = logger<AnalysisIgnoreFileWriter>()
 }

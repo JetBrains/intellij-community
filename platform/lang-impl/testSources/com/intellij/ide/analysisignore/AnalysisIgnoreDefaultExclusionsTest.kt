@@ -105,6 +105,20 @@ class AnalysisIgnoreDefaultExclusionsTest {
   }
 
   @Test
+  @RegistryKey(key = ENABLED, value = "true")
+  @RegistryKey(key = DEFAULTS, value = "true")
+  fun `the folders of AI coding tools are excluded at any depth`() = runBlocking {
+    // These tools keep their state, logs and copies of the project there, as the worktrees below '.claude'.
+    val toolDirs = listOf(dir("projectRoot/.claude"), dir("projectRoot/sub/.cursor"), dir("projectRoot/.omc"))
+    val srcDir = dir("projectRoot/src")
+
+    for (toolDir in toolDirs) {
+      assertFalse(isInContent(toolDir), toolDir.path)
+    }
+    assertTrue(isInContent(srcDir))
+  }
+
+  @Test
   @RegistryKey(key = ENABLED, value = "false")
   @RegistryKey(key = DEFAULTS, value = "true")
   fun `nothing is excluded while the feature is switched off`() = runBlocking {
@@ -483,7 +497,7 @@ class AnalysisIgnoreDefaultExclusionsTest {
 
   @Test
   fun `the settings store no lines for the built-in lines and drop an unsupported line`() {
-    settings.setLines(listOf("node_modules", "!keep", "[ab]"))
+    settings.setLines(listOf("node_modules", "!", "[ab"))
     assertTrue(settings.isCustomized)
     assertEquals(listOf("node_modules"), settings.lines)
 

@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * The format of a `.analysisignore` file, which is a subset of the format of a `.gitignore` file. The subset holds `*`, `?` and `**`,
- * and it leaves out the negation, the class of characters and the escape. Every expectation of a pattern that the subset holds is what
- * `git check-ignore` answers for the same pattern and the same path.
+ * The format of a `.analysisignore` file, which is the format of a `.gitignore` file within one file. It holds `*`, `?`, `**`, the
+ * negation, the class of characters and the escape, and it leaves out a class by name, as `[:digit:]`. Every expectation of a pattern
+ * that the format holds is what `git check-ignore` answers for the same pattern and the same path.
  */
 class AnalysisIgnorePatternTest {
 
@@ -185,11 +185,11 @@ class AnalysisIgnorePatternTest {
 
   @Test
   fun `a line that the format leaves out matches nothing`() {
-    // The negation, the class of characters, the escape, and a run of asterisks that fills no whole component of the path. A '.gitignore'
-    // file matches each of these, and this format names the line in the log and matches nothing.
+    // A '!' alone, a class that no ']' closes, a class by name, a reversed range, an escape of nothing or of a slash, and a run of
+    // asterisks that fills no whole component of the path. This format names the line in the log and matches nothing.
     val lines = listOf(
-      "!keep.log", "!/build", "[a-z].txt", "[!0-9].txt", "[[:digit:]].txt", "[]a].txt", """nested\dir""", """foo\""", """\*literal""",
-      "a**b", "a***b", "**a", "a**", "a/***/b",
+      "!", "[a-z.txt", "a[b/c]d", "[[:digit:]].txt", "[z-a].txt", """foo\""", """a\/b""",
+      "a**b", "a***b", "**a", "a**", "a/***/b", "!a**b",
     )
 
     for (line in lines) {
@@ -201,22 +201,231 @@ class AnalysisIgnorePatternTest {
 
   @Test
   fun `each line that the format leaves out names its own reason`() {
-    assertEquals(AnalysisIgnoreUnsupported.Negation, reasonOf("!keep.log"))
-    assertEquals(AnalysisIgnoreUnsupported.CharacterClass, reasonOf("[a-z].txt"))
-    assertEquals(AnalysisIgnoreUnsupported.Escape, reasonOf("""nested\dir"""))
+    assertEquals(AnalysisIgnoreUnsupported.Negation, reasonOf("!"))
+    assertEquals(AnalysisIgnoreUnsupported.CharacterClass, reasonOf("[a-z.txt"))
+    assertEquals(AnalysisIgnoreUnsupported.CharacterClass, reasonOf("[[:digit:]].txt"))
+    assertEquals(AnalysisIgnoreUnsupported.CharacterClass, reasonOf("[z-a].txt"))
+    assertEquals(AnalysisIgnoreUnsupported.Escape, reasonOf("""foo\"""))
+    assertEquals(AnalysisIgnoreUnsupported.Escape, reasonOf("""a\/b"""))
     // The count tells one run of asterisks from another, which a boolean could not do.
     assertEquals(AnalysisIgnoreUnsupported.AsteriskRun(3), reasonOf("a***b"))
     assertEquals(AnalysisIgnoreUnsupported.PartialDoubleAsterisk, reasonOf("a**b"))
-    // The '!' of this line is not its first character, and thus the class of characters answers first.
-    assertEquals(AnalysisIgnoreUnsupported.CharacterClass, reasonOf("[!0-9].txt"))
+    // A negated line answers for the pattern after its '!'.
+    assertEquals(AnalysisIgnoreUnsupported.PartialDoubleAsterisk, reasonOf("!a**b"))
+    assertEquals(AnalysisIgnoreUnsupported.SeparatorsOnly, reasonOf("!/"))
   }
 
   @Test
   fun `the format holds every wildcard that it names`() {
-    for (line in listOf("*", "**", "*.log", "a?c", "a*b", "**/foo", "a/**/b", "abc/**", "/**", "build/", "docs/gen", "a]b")) {
+    val lines = listOf(
+      "*", "**", "*.log", "a?c", "a*b", "**/foo", "a/**/b", "abc/**", "/**", "build/", "docs/gen", "a]b",
+      "!keep.log", "!/build", "[a-z].txt", "[!0-9].txt", "[^0-9].txt", "[]a].txt", """nested\dir""", """\*literal""", """\!a""", """\#a""",
+    )
+    for (line in lines) {
       assertEquals(null, reasonOf(line), line)
       assertEquals(line, AnalysisIgnorePattern.compile(line, caseSensitive = true).source, line)
     }
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------------------------
+  // The negation
+  // -----------------------------------------------------------------------------------------------------------------------------------
+
+  @Test
+  fun `a negated pattern includes again what an earlier pattern excludes`() {
+    val matcher = matcherOf("*.log", "!keep.log")
+
+    assertTrue(matcher.excludes("a.log", isDirectory = false))
+    assertTrue(matcher.excludes("sub/a.log", isDirectory = false))
+    assertFalse(matcher.excludes("keep.log", isDirectory = false))
+    assertFalse(matcher.excludes("sub/keep.log", isDirectory = false))
+    assertTrue(AnalysisIgnorePattern.compile("!keep.log", caseSensitive = true).negated)
+  }
+
+  @Test
+  fun `the last pattern that matches a path decides`() {
+    assertTrue(matcherOf("*.log", "!keep.log", "keep.log").excludes("keep.log", isDirectory = false))
+    // A negation before the pattern that it would undo does nothing.
+    assertTrue(matcherOf("!keep.log", "*.log").excludes("keep.log", isDirectory = false))
+    // A negation alone excludes nothing.
+    assertFalse(matcherOf("!keep.log").excludes("keep.log", isDirectory = false))
+  }
+
+  @Test
+  fun `a path below an excluded directory cannot be included again`() {
+    // The documentation of git: it is not possible to include a file again if a parent directory of that file is excluded.
+    val directory = matcherOf("build/", "!build/keep")
+    assertTrue(directory.excludes("build/keep", isDirectory = false))
+
+    // A pattern for what is inside the directory leaves the directory itself in, and thus a negation can take a path back.
+    val inside = matcherOf("build/*", "!build/keep")
+    assertFalse(inside.excludes("build"))
+    assertTrue(inside.excludes("build/other", isDirectory = false))
+    assertFalse(inside.excludes("build/keep", isDirectory = false))
+    assertFalse(inside.excludes("build/keep/deeper", isDirectory = false))
+  }
+
+  @Test
+  fun `a negated pattern with a trailing slash includes a directory only`() {
+    val matcher = matcherOf("gen*", "!generated/")
+
+    assertFalse(matcher.excludes("generated"))
+    assertTrue(matcher.excludes("generated", isDirectory = false))
+    assertTrue(matcher.excludes("gen"))
+  }
+
+  @Test
+  fun `a negation works with an anchored path and with a double asterisk`() {
+    val matcher = matcherOf("/docs/**", "!/docs/api", "!/docs/api/**", "**/keep", "!x/**/keep")
+
+    assertTrue(matcher.excludes("docs/guide"))
+    assertFalse(matcher.excludes("docs/api"))
+    assertFalse(matcher.excludes("docs/api/v1/index.html", isDirectory = false))
+    assertTrue(matcher.excludes("a/keep"))
+    assertFalse(matcher.excludes("x/keep"))
+    assertFalse(matcher.excludes("x/y/keep"))
+  }
+
+  @Test
+  fun `a negated pattern names no path to exclude`() {
+    assertNull(AnalysisIgnorePattern.compile("!/a/b", caseSensitive = true).literalPath)
+  }
+
+  @Test
+  fun `an escaped exclamation mark or hash starts a name`() {
+    assertEquals(listOf("""\!important""", """\#notes"""), sourcesOf("""\!important""", """\#notes"""))
+
+    val matcher = matcherOf("""\!important""", """\#notes""")
+    assertTrue(matcher.excludes("!important"))
+    assertTrue(matcher.excludes("#notes"))
+    assertFalse(matcher.excludes("important"))
+    assertFalse(AnalysisIgnorePattern.compile("""\!important""", caseSensitive = true).negated)
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------------------------
+  // The class of characters
+  // -----------------------------------------------------------------------------------------------------------------------------------
+
+  @Test
+  fun `a class matches one character of the class`() {
+    val matcher = matcherOf("log[0-9].txt")
+
+    assertTrue(matcher.excludes("log1.txt", isDirectory = false))
+    assertFalse(matcher.excludes("logA.txt", isDirectory = false))
+    assertFalse(matcher.excludes("log10.txt", isDirectory = false))
+    assertFalse(matcher.excludes("log.txt", isDirectory = false))
+
+    val members = matcherOf("[abc]x")
+    assertTrue(members.excludes("bx"))
+    assertFalse(members.excludes("dx"))
+  }
+
+  @Test
+  fun `a class that starts with an exclamation mark or a caret matches every other character`() {
+    for (pattern in listOf("[!a-z]*", "[^a-z]*")) {
+      val matcher = matcherOf(pattern)
+
+      assertTrue(matcher.excludes("Build"), pattern)
+      assertTrue(matcher.excludes("_tmp"), pattern)
+      assertFalse(matcher.excludes("build"), pattern)
+    }
+  }
+
+  @Test
+  fun `a closing bracket right after the opening one is a member`() {
+    val matcher = matcherOf("[]a]x")
+    assertTrue(matcher.excludes("]x"))
+    assertTrue(matcher.excludes("ax"))
+    assertFalse(matcher.excludes("bx"))
+
+    val negated = matcherOf("[!]]x")
+    assertFalse(negated.excludes("]x"))
+    assertTrue(negated.excludes("ax"))
+  }
+
+  @Test
+  fun `a dash at either end of a class means itself`() {
+    for (pattern in listOf("a[-_]b", "a[_-]b")) {
+      val matcher = matcherOf(pattern)
+
+      assertTrue(matcher.excludes("a-b"), pattern)
+      assertTrue(matcher.excludes("a_b"), pattern)
+      assertFalse(matcher.excludes("a.b"), pattern)
+    }
+  }
+
+  @Test
+  fun `a metacharacter of a regex in a class means itself`() {
+    // A '&&' intersects two classes in a regex of Java, and a '^' after the first character, a '[' and a '\' mean something there too.
+    val matcher = matcherOf("""[a&&b^[\\]x""")
+
+    for (name in listOf("ax", "&x", "bx", "^x", "[x", """\x""")) {
+      assertTrue(matcher.excludes(name), name)
+    }
+    assertFalse(matcher.excludes("cx"))
+  }
+
+  @Test
+  fun `a class tells no case apart on a case-insensitive file system`() {
+    assertTrue(matcherOf("[a-c]x", caseSensitive = false).excludes("Bx"))
+    assertFalse(matcherOf("[a-c]x", caseSensitive = true).excludes("Bx"))
+  }
+
+  @Test
+  fun `a class makes a pattern match by a regex and not by a path`() {
+    assertNull(AnalysisIgnorePattern.compile("/a/[bc]", caseSensitive = true).literalPath)
+    assertTrue(matcherOf("/a/[bc]").excludes("a/c"))
+    assertFalse(matcherOf("/a/[bc]").excludes("a/[bc]"))
+  }
+
+  // -----------------------------------------------------------------------------------------------------------------------------------
+  // The escape
+  // -----------------------------------------------------------------------------------------------------------------------------------
+
+  @Test
+  fun `a backslash takes the next character as itself`() {
+    val asterisk = matcherOf("""\*.txt""")
+    assertTrue(asterisk.excludes("*.txt", isDirectory = false))
+    assertFalse(asterisk.excludes("a.txt", isDirectory = false))
+
+    val question = matcherOf("""a\?""")
+    assertTrue(question.excludes("a?"))
+    assertFalse(question.excludes("ab"))
+
+    val brackets = matcherOf("""\[draft\]""")
+    assertTrue(brackets.excludes("[draft]"))
+    assertFalse(brackets.excludes("d"))
+
+    // A backslash before a character that means itself anyway changes nothing.
+    assertTrue(matcherOf("""nested\dir""").excludes("nesteddir"))
+    // A backslash before a backslash means one backslash.
+    assertTrue(matcherOf("""a\\b""").excludes("""a\b"""))
+  }
+
+  @Test
+  fun `an escape in a pattern with a wildcard`() {
+    val matcher = matcherOf("""*\*""", """\**.bak""")
+
+    assertTrue(matcher.excludes("a*"))
+    assertFalse(matcher.excludes("ab"))
+    assertTrue(matcher.excludes("*1.bak", isDirectory = false))
+    assertFalse(matcher.excludes("x.bak", isDirectory = false))
+  }
+
+  @Test
+  fun `an escaped path without a wildcard still names one path`() {
+    assertEquals("docs/[draft]", AnalysisIgnorePattern.compile("""/docs/\[draft\]/""", caseSensitive = true).literalPath)
+    assertEquals("a/*", AnalysisIgnorePattern.compile("""a/\*""", caseSensitive = true).literalPath)
+  }
+
+  @Test
+  fun `a backslash keeps a trailing space`() {
+    // git drops the trailing spaces of a line unless a backslash quotes them. Two backslashes are one backslash, and the space goes.
+    assertEquals(listOf("""foo\ """, """bar\\"""), sourcesOf("""foo\   """, """bar\\ """))
+
+    assertTrue(matcherOf("""foo\ """).excludes("foo "))
+    assertFalse(matcherOf("""foo\ """).excludes("foo"))
+    assertTrue(matcherOf("""bar\\ """).excludes("""bar\"""))
   }
 
   // -----------------------------------------------------------------------------------------------------------------------------------

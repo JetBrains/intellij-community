@@ -47,9 +47,13 @@ class AnalysisIgnoreRegistration(
 
 /**
  * Splits [patterns] for the registration. A pattern with a [literalPath][AnalysisIgnorePattern.literalPath] becomes an excluded root by URL.
+ * A file with a [negated][AnalysisIgnorePattern.negated] pattern registers no root: the order of its patterns decides, and only the
+ * condition knows that order.
  */
 @ApiStatus.Internal
 fun splitForRegistration(baseDir: VirtualFileUrl, patterns: List<AnalysisIgnorePattern>): AnalysisIgnoreRegistration {
+  if (patterns.any { it.negated }) return AnalysisIgnoreRegistration(emptyList(), patterns)
+
   val roots = ArrayList<Pair<VirtualFileUrl, AnalysisIgnorePattern>>()
   val conditionPatterns = ArrayList<AnalysisIgnorePattern>()
   for (pattern in patterns) {
