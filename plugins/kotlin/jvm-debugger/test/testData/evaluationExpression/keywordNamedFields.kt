@@ -4,8 +4,9 @@ class KeywordFields(val default: String, val `when`: Int, val `my value`: Int = 
 
 fun main() {
     val obj = KeywordFields("hello", 42)
+    val any: Any = KeywordFields("hi", 1)
     //Breakpoint!
-    println(obj)
+    println("$obj $any")
 }
 
 // A Java keyword needs no backticks in Kotlin, a Kotlin hard keyword does.
@@ -21,3 +22,8 @@ fun main() {
 // VARIABLE_PATH: obj.my value
 // EVAL_EXPRESSION: obj.`my value`
 // EVAL_RESULT: 7
+
+// The declared type is not the runtime type: the receiver needs a cast.
+// VARIABLE_PATH: any.default
+// EVAL_EXPRESSION: (any as KeywordFields).default
+// EVAL_RESULT: hi
