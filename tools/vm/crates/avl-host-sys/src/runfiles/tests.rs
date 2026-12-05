@@ -87,7 +87,7 @@ fn a_file_below_a_directory_runfile_is_read_below_the_target_of_the_directory() 
         Some(PathBuf::from("/out/bin/plugin/lib/modules/a.jar"))
     );
     assert_eq!(
-        runfiles.host_path("_main/plugin/lib").map(|path| path.into_os_string()),
+        runfiles.host_path("_main/plugin/lib").map(PathBuf::into_os_string),
         Some("/out/bin/plugin/lib".into())
     );
     // A path below an empty file and a path below no line are no runfiles.
