@@ -21128,6 +21128,16 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
                 runTest("testData/inspectionsLocal/redundantSemicolon/betweenTypeAndNotOperator.kt");
             }
 
+            @TestMetadata("classBeforeCompanionBlock.kt")
+            public void testClassBeforeCompanionBlock() throws Exception {
+                runTest("testData/inspectionsLocal/redundantSemicolon/classBeforeCompanionBlock.kt");
+            }
+
+            @TestMetadata("classWithParametersBeforeCompanionBlock.kt")
+            public void testClassWithParametersBeforeCompanionBlock() throws Exception {
+                runTest("testData/inspectionsLocal/redundantSemicolon/classWithParametersBeforeCompanionBlock.kt");
+            }
+
             @TestMetadata("companionBeforeFun.kt")
             public void testCompanionBeforeFun() throws Exception {
                 runTest("testData/inspectionsLocal/redundantSemicolon/companionBeforeFun.kt");
@@ -21168,6 +21178,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
                 runTest("testData/inspectionsLocal/redundantSemicolon/escapedStringInjection.kt");
             }
 
+            @TestMetadata("genericClassBeforeCompanionBlock.kt")
+            public void testGenericClassBeforeCompanionBlock() throws Exception {
+                runTest("testData/inspectionsLocal/redundantSemicolon/genericClassBeforeCompanionBlock.kt");
+            }
+
             @TestMetadata("ifElse.kt")
             public void testIfElse() throws Exception {
                 runTest("testData/inspectionsLocal/redundantSemicolon/ifElse.kt");
@@ -21201,6 +21216,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             @TestMetadata("localClass5.kt")
             public void testLocalClass5() throws Exception {
                 runTest("testData/inspectionsLocal/redundantSemicolon/localClass5.kt");
+            }
+
+            @TestMetadata("objectBeforeCompanionBlock.kt")
+            public void testObjectBeforeCompanionBlock() throws Exception {
+                runTest("testData/inspectionsLocal/redundantSemicolon/objectBeforeCompanionBlock.kt");
             }
 
             @TestMetadata("startOfLine.kt")

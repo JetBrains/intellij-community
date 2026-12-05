@@ -15,6 +15,8 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtClassBody
+import org.jetbrains.kotlin.psi.KtClassOrObject
+import org.jetbrains.kotlin.psi.KtCompanionBlock
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtDoWhileExpression
 import org.jetbrains.kotlin.psi.KtEnumEntry
@@ -26,6 +28,7 @@ import org.jetbrains.kotlin.psi.KtNullableType
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtPackageDirective
 import org.jetbrains.kotlin.psi.KtPrefixExpression
+import org.jetbrains.kotlin.psi.KtTypeParameterList
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.psiUtil.getChildrenOfType
 import org.jetbrains.kotlin.psi.psiUtil.getNextSiblingIgnoringWhitespaceAndComments
@@ -101,6 +104,11 @@ private fun isSemicolonRequired(semicolon: PsiElement): Boolean {
         return true
     }
 
+    if (prevSibling is KtClassOrObject && nextSibling is KtCompanionBlock && prevSibling.endsWithNameOrTypeParameters()) {
+        // class Foo; companion { }
+        return true
+    }
+
     if (prevSibling is KtNameReferenceExpression && prevSibling.text in softModifierKeywords && nextSibling is KtDeclaration) {
         // enum; class Foo
         return true
@@ -120,6 +128,15 @@ private fun isSemicolonRequired(semicolon: PsiElement): Boolean {
     }
 
     return false
+}
+
+/**
+ * Whether this class or object ends with its name or its type parameter list.
+ * The parser takes modifiers after them as the modifiers of the primary constructor.
+ */
+private fun KtClassOrObject.endsWithNameOrTypeParameters(): Boolean {
+    val lastChild = lastChild?.takeUnless { it is PsiWhiteSpace || it is PsiComment } ?: return false
+    return lastChild == nameIdentifier || lastChild is KtTypeParameterList
 }
 
 private val softModifierKeywords: List<String> = KtTokens.SOFT_KEYWORDS.types.mapNotNull { (it as? KtModifierKeywordToken)?.toString() }
