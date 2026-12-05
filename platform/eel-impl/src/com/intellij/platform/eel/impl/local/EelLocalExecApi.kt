@@ -32,6 +32,7 @@ import com.intellij.platform.eel.environmentVariablesAwaitReporter
 import com.intellij.platform.eel.impl.base.EelExecApiEnvironmentVariableCache
 import com.intellij.platform.eel.impl.base.bindProcessToScopeIfSet
 import com.intellij.platform.eel.impl.base.commandLineForDebug
+import com.intellij.platform.eel.impl.base.envWithPwd
 import com.intellij.platform.eel.impl.base.lpCommandLine
 import com.intellij.platform.eel.impl.base.needsCreateProcessW
 import com.intellij.platform.eel.impl.local.windowsProcessApi.WindowsProcess
@@ -413,7 +414,7 @@ private suspend fun startProcessImpl(
   try {
     // Inherit env vars because lack of `PATH` might break things
     val environment = System.getenv().toMutableMap()
-    environment.putAll(builder.env)
+    environment.putAll(builder.envWithPwd())
     val platform = Platform.current()
     val escapedCommandLine = CommandLineUtil.toCommandLine(builder.exe, builder.args, platform)
     val process = when (val p = pty) {
