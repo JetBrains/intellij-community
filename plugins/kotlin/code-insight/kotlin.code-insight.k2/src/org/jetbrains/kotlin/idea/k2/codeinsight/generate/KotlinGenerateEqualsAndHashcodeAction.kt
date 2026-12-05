@@ -51,7 +51,7 @@ class KotlinGenerateEqualsAndHashcodeAction : KotlinGenerateMemberActionBase<Inf
                 && !targetClass.isEnum()
                 && !targetClass.isAnnotation()
                 && !targetClass.isInterface()
-                && !targetClass.isInline()
+                && (!targetClass.isInline() || targetClass.isValue())
                 && (!targetClass.isValue() || targetClass.isFullValueClass() || targetClass.isInlineValueClassWithCustomEquals())
     }
 

@@ -118,6 +118,26 @@ public class FirGenerateHashCodeAndEqualsActionTestGenerated extends AbstractFir
         runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/inlineClass.kt");
     }
 
+    @TestMetadata("inlineValueClass.kt")
+    public void testInlineValueClass() throws Exception {
+        runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/inlineValueClass.kt");
+    }
+
+    @TestMetadata("inlineValueClassWithCustomEquals.kt")
+    public void testInlineValueClassWithCustomEquals() throws Exception {
+        runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/inlineValueClassWithCustomEquals.kt");
+    }
+
+    @TestMetadata("inlineValueClassWithCustomEqualsAndFullValueClasses.kt")
+    public void testInlineValueClassWithCustomEqualsAndFullValueClasses() throws Exception {
+        runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/inlineValueClassWithCustomEqualsAndFullValueClasses.kt");
+    }
+
+    @TestMetadata("inlineValueClassWithFullValueClasses.kt")
+    public void testInlineValueClassWithFullValueClasses() throws Exception {
+        runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/inlineValueClassWithFullValueClasses.kt");
+    }
+
     @TestMetadata("interface.kt")
     public void testInterface() throws Exception {
         runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/interface.kt");

@@ -21,7 +21,7 @@ object ValueClassMemberGenerationUtils {
     )
 
     fun KtClass.isFullValueClass(): Boolean =
-        isValue() &&
+        isValue() && !isInline() &&
                 languageVersionSettings.supportsFeature(LanguageFeature.FullValueClasses) &&
                 KotlinPsiHeuristics.findAnnotation(this, StandardKotlinNames.Jvm.JvmInline) == null
 
