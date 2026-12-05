@@ -45,6 +45,8 @@ jvm_library(
         "//platform/service-container",
         "//platform/util/jdom",
         "@lib//:kotlin-stdlib",
+        "//platform/ide-core-impl",
+        "//platform/icons-impl/intellij",
     ],
 )
 ### auto-generated section `build intellij.platform.editor.testFramework` end

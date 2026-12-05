@@ -361,6 +361,9 @@ jvm_library(
         "@lib//:jimfs",
         "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
         "//libraries/byte-buddy",
+        "//platform/icons-impl/intellij",
+        "//libraries/kotlin/test:libraries-kotlinTest",
+        "//platform/platform-tests/testFramework",
     ],
 )
 ### auto-generated section `build intellij.platform.ide.impl.tests` end
