@@ -183,15 +183,22 @@ class WorkspaceModelCacheImpl(private val project: Project, coroutineScope: Coro
 
   override fun loadCache(): MutableEntityStorage? {
     val (cache, time) = measureTimedValue {
-      cacheSerializer.loadCacheFromFile(cacheFile, invalidateCachesMarkerFile, invalidateProjectCacheMarkerFile)
+      cacheSerializer.loadCacheFromFile(cacheFile, invalidateCachesMarkerFile, invalidateProjectCacheMarkerFile, populateChangeLogOnLoad())
     }
     WorkspaceModelFusLogger.logCacheLoading(if (cache != null) time.inWholeMilliseconds else -1)
     return cache
   }
 
   override fun loadUnloadedEntitiesCache(): MutableEntityStorage? {
-    return cacheSerializer.loadCacheFromFile(unloadedEntitiesCacheFile, invalidateCachesMarkerFile, invalidateProjectCacheMarkerFile)
+    return cacheSerializer.loadCacheFromFile(
+      unloadedEntitiesCacheFile, invalidateCachesMarkerFile, invalidateProjectCacheMarkerFile, populateChangeLogOnLoad(),
+    )
   }
+
+  /**
+   * [WorkspaceModelImpl] only takes a snapshot of a loaded cache, so it does not need the add events in the change log.
+   */
+  private fun populateChangeLogOnLoad(): Boolean = !Registry.`is`("ide.workspace.model.cache.skip.changelog.on.load", true)
 
   override fun setVirtualFileUrlManager(vfuManager: VirtualFileUrlManager) {
     virtualFileUrlManager = vfuManager

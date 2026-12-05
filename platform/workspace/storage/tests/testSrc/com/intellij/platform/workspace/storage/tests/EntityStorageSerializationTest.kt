@@ -3,6 +3,7 @@ package com.intellij.platform.workspace.storage.tests
 
 import com.intellij.platform.workspace.storage.SerializationResult
 import com.intellij.platform.workspace.storage.entities
+import com.intellij.platform.workspace.storage.impl.ImmutableEntityStorageImpl
 import com.intellij.platform.workspace.storage.impl.MutableEntityStorageImpl
 import com.intellij.platform.workspace.storage.impl.assertConsistency
 import com.intellij.platform.workspace.storage.impl.serialization.EntityStorageSerializerImpl
@@ -27,6 +28,7 @@ import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntit
 import com.intellij.platform.workspace.storage.testEntities.entities.SealedContainer
 import com.intellij.platform.workspace.storage.testEntities.entities.TooDeepContainer
 import com.intellij.platform.workspace.storage.testEntities.entities.WithSealedEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.modifySampleEntity
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelCacheSerializer.PluginAwareEntityTypesResolver
 import org.junit.jupiter.api.Assertions
@@ -343,6 +345,85 @@ class EntityStorageSerializationTest {
     withTempFile { file ->
       val result = serializer.serializeCache(file, builder.toSnapshot())
       assertTrue(result is SerializationResult.Success)
+    }
+  }
+
+  @Test
+  fun `cache loaded without the change log equals the cache loaded with it`() {
+    val serializer = EntityStorageSerializerImpl(PluginAwareEntityTypesResolver, virtualFileManager, ijBuildVersion = "")
+
+    val builder = createEmptyBuilder()
+    builder addEntity SampleEntity(false, "MyEntity", ArrayList(), HashMap(), virtualFileManager.storeAndGet("file:///tmp"),
+                                   SampleEntitySource("test"))
+    builder addEntity ParentEntity("Data", MySource) {
+      this.child = ChildEntity("Child", MySource)
+    }
+
+    withTempFile { file ->
+      serializer.serializeCache(file, builder.toSnapshot())
+
+      val withChangeLog = serializer.deserializeCache(file, populateChangeLog = true).getOrThrow() as MutableEntityStorageImpl
+      val withoutChangeLog = serializer.deserializeCache(file, populateChangeLog = false).getOrThrow() as MutableEntityStorageImpl
+      assertTrue(withChangeLog.hasChanges())
+      assertFalse(withoutChangeLog.hasChanges())
+
+      val expected = withChangeLog.toSnapshot() as ImmutableEntityStorageImpl
+      val actual = withoutChangeLog.toSnapshot() as ImmutableEntityStorageImpl
+      actual.assertConsistency()
+      SerializationRoundTripChecker.assertStorageEquals(expected, actual)
+    }
+  }
+
+  @Test
+  fun `snapshot of a cache loaded without the change log keeps a later change of the builder`() {
+    val serializer = EntityStorageSerializerImpl(PluginAwareEntityTypesResolver, virtualFileManager, ijBuildVersion = "")
+
+    val builder = createEmptyBuilder()
+    builder addEntity SampleEntity(false, "MyEntity", ArrayList(), HashMap(), virtualFileManager.storeAndGet("file:///tmp"),
+                                   SampleEntitySource("test"))
+
+    withTempFile { file ->
+      serializer.serializeCache(file, builder.toSnapshot())
+
+      val loaded = serializer.deserializeCache(file, populateChangeLog = false).getOrThrow() as MutableEntityStorageImpl
+      loaded addEntity SampleEntity(false, "Added", ArrayList(), HashMap(), virtualFileManager.storeAndGet("file:///tmp/added"),
+                                    SampleEntitySource("test"))
+      assertEquals(1, loaded.collectChanges().values.sumOf { it.size })
+
+      val snapshot = loaded.toSnapshot() as ImmutableEntityStorageImpl
+      snapshot.assertConsistency()
+      assertEquals(setOf("MyEntity", "Added"), snapshot.entities<SampleEntity>().map { it.stringProperty }.toSet())
+    }
+  }
+
+  @Test
+  fun `snapshot of a cache loaded without the change log keeps a modify and a remove of cached entities`() {
+    val serializer = EntityStorageSerializerImpl(PluginAwareEntityTypesResolver, virtualFileManager, ijBuildVersion = "")
+
+    val builder = createEmptyBuilder()
+    builder addEntity SampleEntity(false, "ToModify", ArrayList(), HashMap(), virtualFileManager.storeAndGet("file:///tmp/modify"),
+                                   SampleEntitySource("test"))
+    builder addEntity SampleEntity(false, "ToRemove", ArrayList(), HashMap(), virtualFileManager.storeAndGet("file:///tmp/remove"),
+                                   SampleEntitySource("test"))
+    builder addEntity ParentEntity("Data", MySource) {
+      this.child = ChildEntity("Child", MySource)
+    }
+
+    withTempFile { file ->
+      serializer.serializeCache(file, builder.toSnapshot())
+
+      val loaded = serializer.deserializeCache(file, populateChangeLog = false).getOrThrow() as MutableEntityStorageImpl
+      val toModify = loaded.entities<SampleEntity>().single { it.stringProperty == "ToModify" }
+      loaded.modifySampleEntity(toModify) { stringProperty = "Modified" }
+      loaded.removeEntity(loaded.entities<SampleEntity>().single { it.stringProperty == "ToRemove" })
+      loaded.removeEntity(loaded.entities<ParentEntity>().single())
+      assertTrue(loaded.hasChanges())
+
+      val snapshot = loaded.toSnapshot() as ImmutableEntityStorageImpl
+      snapshot.assertConsistency()
+      assertEquals(setOf("Modified"), snapshot.entities<SampleEntity>().map { it.stringProperty }.toSet())
+      assertEquals(0, snapshot.entities<ParentEntity>().count())
+      assertEquals(0, snapshot.entities<ChildEntity>().count())
     }
   }
 

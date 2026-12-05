@@ -1923,6 +1923,8 @@
     <statistics.counterUsagesCollector implementationClass="com.intellij.workspaceModel.ide.impl.WorkspaceModelFusLogger"/>
     <registryKey key="ide.workspace.model.facets.init.after.tracked.libraries" defaultValue="true" restartRequired="true"
                  description="Initialize the facets of a project loaded from the workspace model cache after the tracked libraries and SDKs setup"/>
+    <registryKey key="ide.workspace.model.cache.skip.changelog.on.load" defaultValue="true" restartRequired="true"
+                 description="Do not record an add event for each entity when the workspace model of a project loads from the cache"/>
     <advancedSetting id="se.text.search" default="true" groupKey="group.advanced.settings.se"/>
     <applicationService serviceInterface="com.intellij.openapi.command.undo.UndoManager" open="true"
                         serviceImplementation="com.intellij.openapi.command.impl.UndoManagerImpl" preload="notHeadless"/>

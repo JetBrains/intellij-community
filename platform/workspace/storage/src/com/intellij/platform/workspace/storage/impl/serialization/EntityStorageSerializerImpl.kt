@@ -171,8 +171,14 @@ public class EntityStorageSerializerImpl(
     }
   }
 
+  override fun deserializeCache(file: Path): Result<MutableEntityStorage?> = deserializeCache(file, populateChangeLog = true)
+
+  /**
+   * @param populateChangeLog `true` records an add event for each entity in the change log of the builder.
+   * Pass `false` only when the caller does not read the changes of the builder, for example, when it only calls `toSnapshot`.
+   */
   @Suppress("UNCHECKED_CAST")
-  override fun deserializeCache(file: Path): Result<MutableEntityStorage?> {
+  public fun deserializeCache(file: Path, populateChangeLog: Boolean): Result<MutableEntityStorage?> {
     LOG.debug("Start deserializing workspace model cache: ${file}")
     val deserializedCache = createKryoInput(file).use { input ->
       val (kryo, classCache, storageSerializerUtil) = createKryo()
@@ -235,9 +241,11 @@ public class EntityStorageSerializerImpl(
         val storage = ImmutableEntityStorageImpl(entitiesBarrel, refsTable, storageIndexes)
         val builder = MutableEntityStorageImpl(storage)
 
-        builder.entitiesByType.entityFamilies.forEach { family ->
-          family?.entities?.asSequence()?.filterNotNull()?.forEach { entityData ->
-            builder.changeLog.addAddEvent(entityData.createEntityId(), entityData)
+        if (populateChangeLog) {
+          builder.entitiesByType.entityFamilies.forEach { family ->
+            family?.entities?.asSequence()?.filterNotNull()?.forEach { entityData ->
+              builder.changeLog.addAddEvent(entityData.createEntityId(), entityData)
+            }
           }
         }
 
