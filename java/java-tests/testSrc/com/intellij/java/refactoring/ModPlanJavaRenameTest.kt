@@ -625,7 +625,7 @@ class ModPlanJavaRenameTest {
       }
       """.trimIndent())
     val myFoo = fieldOf("User", "myFoo")!!
-    val chosen = runReadActionBlocking { ModPlanRenameOptions.relatedRename(variablesId(), myFoo, "myBaz") }!!
+    val chosen = runReadActionBlocking { ModPlanRenameOptions.formatRelatedRename(variablesId(), myFoo, "myBaz") }!!
 
     rename(findClass("Foo"), "Bar", variablesOn().with(ModPlanRenameOptions.RELATED_RENAMES, chosen))
 
@@ -748,7 +748,7 @@ class ModPlanJavaRenameTest {
     }
 
     val renamerId = ModPlanRenameTestSupport.renamerIdOf(TestFieldRenamerFactory::class.java)
-    val getterKey = runReadActionBlocking { ModPlanRenameOptions.relatedRename(renamerId, getter, "getSome") }!!.substringBefore('\t')
+    val getterKey = runReadActionBlocking { ModPlanRenameOptions.formatRelatedRename(renamerId, getter, "getSome") }!!.substringBefore('\t')
     val question = asked.filterIsInstance<ModPlanQuestion.Custom>().single()
     assertEquals(listOf(getterKey), question.fallback()!!.valueRows().map { it.key() })
   }

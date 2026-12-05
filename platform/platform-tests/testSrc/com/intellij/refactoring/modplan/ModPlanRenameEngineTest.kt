@@ -208,7 +208,7 @@ class ModPlanRenameEngineTest {
       log.add("prepare $name ${nameOf(element)}")
     }
 
-    override fun usagesOf(element: PsiElement, newName: String, request: ModPlanRequest, renamed: Map<PsiElement, String>): List<UsageInfo> =
+    override fun findUsagesOf(element: PsiElement, newName: String, request: ModPlanRequest, renamed: Map<PsiElement, String>): List<UsageInfo> =
       emptyList()
   }
 

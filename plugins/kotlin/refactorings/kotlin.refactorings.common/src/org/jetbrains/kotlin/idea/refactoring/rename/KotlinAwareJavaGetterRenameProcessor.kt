@@ -405,7 +405,7 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
     }
 
     /** The processor that the legacy rename gives [element] to: the getter processor or the setter processor. */
-    override fun processorOf(element: PsiElement): RenamePsiElementProcessor = RenamePsiElementProcessor.forElement(element)
+    override fun findProcessor(element: PsiElement): RenamePsiElementProcessor = RenamePsiElementProcessor.forElement(element)
 
     /** The getter of a property that the rename started at in Kotlin, see the class KDoc; else as the provider of the Java methods. */
     override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
@@ -500,8 +500,8 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
      * The usages of the provider of the Java methods. A Kotlin write such as `bean.count++` refers to the getter and to the setter, so the
      * search finds it twice, and only the first usage stays.
      */
-    override fun usagesOf(element: PsiElement, newName: String, request: ModPlanRequest, renamed: MutableMap<PsiElement, String>): List<UsageInfo> {
-        val usages = super.usagesOf(element, newName, request, renamed)
+    override fun findUsagesOf(element: PsiElement, newName: String, request: ModPlanRequest, renamed: MutableMap<PsiElement, String>): List<UsageInfo> {
+        val usages = super.findUsagesOf(element, newName, request, renamed)
         val accessor = element as? PsiMethod ?: return usages
         val accesses = HashSet<PsiElement>()
         return usages.filter { usage ->

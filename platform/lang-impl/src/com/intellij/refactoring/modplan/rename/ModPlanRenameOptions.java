@@ -43,7 +43,7 @@ public final class ModPlanRenameOptions {
    * @param index the index of a subject of the request after the first one
    * @return the option of the new name of that subject: the caller sets it, see {@link ModPlanRenameRefactoring#request}
    */
-  public static @NotNull ModPlanOption<String> newNameOfSubject(int index) {
+  public static @NotNull ModPlanOption<String> createNewNameOption(int index) {
     return ModPlanOption.text("newName" + index, "", RefactoringBundle.messagePointer("automatic.renaming.dialog.new.name.label"));
   }
 
@@ -63,7 +63,7 @@ public final class ModPlanRenameOptions {
   public static final @NotNull ModPlanOption<String> RENAMERS =
     ModPlanOption.text("renamers", "", RefactoringBundle.messagePointer("rename.related.elements.option.name"));
   /**
-   * The chosen related renames, one per line: {@link #relatedRename} of the renamer, the element and its new name. With a value, only
+   * The chosen related renames, one per line: {@link #formatRelatedRename} of the renamer, the element and its new name. With a value, only
    * these renames are made: an element with no line, with an empty new name or with the prefix {@code -} keeps its name, see
    * {@link ModPlanOptionValues#withChosenKeys}. With no value, every suggested rename is made, as the legacy rename does in a unit test.
    */
@@ -112,7 +112,7 @@ public final class ModPlanRenameOptions {
   }
 
   /** @return the ids of the factories that {@link #RENAMERS} of {@code options} turns on */
-  public static @NotNull Set<String> renamerIds(@NotNull ModPlanOptionValues options) {
+  public static @NotNull Set<String> getRenamerIds(@NotNull ModPlanOptionValues options) {
     return options.chosenKeys(RENAMERS);
   }
 
@@ -122,7 +122,7 @@ public final class ModPlanRenameOptions {
    * A factory with no checkbox follows the checkbox of a factory with the same id, such as the Kotlin variables of a Java class follow the
    * variables of Java. A factory with no {@link AutomaticRenamerFactory#getOptionId id} cannot run, so it has none here
    */
-  public static @NotNull Set<String> renamerIds(@NotNull Predicate<? super AutomaticRenamerFactory> isOn) {
+  public static @NotNull Set<String> findRenamerIds(@NotNull Predicate<? super AutomaticRenamerFactory> isOn) {
     Set<String> idsWithCheckbox = new HashSet<>();
     Set<String> idsWithoutCheckbox = new LinkedHashSet<>();
     Set<String> result = new LinkedHashSet<>();
@@ -158,7 +158,7 @@ public final class ModPlanRenameOptions {
    */
   public static @NotNull ModPlanOptionValues withRenamersOfSettings(@NotNull ModPlanOptionValues options) {
     if (!RefactoringSettings.getInstance().RENAME_SHOW_AUTOMATIC_RENAMING_DIALOG) return withRenamers(options, List.of());
-    return withRenamers(options, renamerIds(AutomaticRenamerFactory::isEnabled));
+    return withRenamers(options, findRenamerIds(AutomaticRenamerFactory::isEnabled));
   }
 
   /**
@@ -168,13 +168,13 @@ public final class ModPlanRenameOptions {
    * offset
    */
   @RequiresReadLock
-  public static @Nullable String relatedRename(@NotNull String renamerId, @NotNull PsiElement element, @NotNull String newName) {
-    String key = keyOf(renamerId, element);
+  public static @Nullable String formatRelatedRename(@NotNull String renamerId, @NotNull PsiElement element, @NotNull String newName) {
+    String key = formatKeyOf(renamerId, element);
     return key == null ? null : key + "\t" + newName;
   }
 
   /** @return the new names of {@code relatedRenames} by the keys of their elements */
-  static @NotNull Map<String, String> relatedRenames(@NotNull String relatedRenames) {
+  static @NotNull Map<String, String> parseRelatedRenames(@NotNull String relatedRenames) {
     Map<String, String> result = new LinkedHashMap<>();
     for (String line : StringUtil.splitByLinesDontTrim(relatedRenames)) {
       int tab = line.lastIndexOf('\t');
@@ -186,11 +186,11 @@ public final class ModPlanRenameOptions {
   }
 
   /**
-   * @return the key of a line of {@link #RELATED_RENAMES}, see {@link #relatedRename}. It has no tab, because the option trims every line,
+   * @return the key of a line of {@link #RELATED_RENAMES}, see {@link #formatRelatedRename}. It has no tab, because the option trims every line,
    * and a line with an empty new name ends with the tab. Null for an element with no text offset, such as a light element of Lombok
    */
   @RequiresReadLock
-  static @Nullable String keyOf(@NotNull String renamerId, @NotNull PsiElement element) {
+  static @Nullable String formatKeyOf(@NotNull String renamerId, @NotNull PsiElement element) {
     PsiFile file = element.getContainingFile();
     VirtualFile virtualFile = file == null ? null : file.getVirtualFile();
     Document document = file == null ? null : PsiDocumentManager.getInstance(file.getProject()).getDocument(file);

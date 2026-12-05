@@ -94,9 +94,9 @@ public final class ModPlanJavaPackageRenameProvider extends ModPlanRenameProvide
 
   /** As the legacy rename, a name that moves the package has no conflicts of the new name, see {@link #analyze}. */
   @Override
-  protected @NotNull MultiMap<PsiElement, @DialogMessage String> nameConflicts(@NotNull PsiElement element,
-                                                                              @NotNull String requestedName,
-                                                                              @NotNull Map<PsiElement, String> renamed) {
+  protected @NotNull MultiMap<PsiElement, @DialogMessage String> findNameConflicts(@NotNull PsiElement element,
+                                                                                  @NotNull String requestedName,
+                                                                                  @NotNull Map<PsiElement, String> renamed) {
     MultiMap<PsiElement, @DialogMessage String> conflicts = new MultiMap<>();
     if (element instanceof PsiPackage psiPackage && !parentPackageIsChanged(psiPackage, requestedName)) {
       RenamePsiPackageProcessor.findExistingPackageNameConflicts(psiPackage, StringUtil.getShortName(requestedName), conflicts);
@@ -121,10 +121,10 @@ public final class ModPlanJavaPackageRenameProvider extends ModPlanRenameProvide
 
   /** @return the usages of {@code element}, as {@code RenameUtil.findUsages} finds them with {@link RenamePsiPackageProcessor} */
   @Override
-  protected @NotNull List<UsageInfo> usagesOf(@NotNull PsiElement element,
-                                              @NotNull String requestedName,
-                                              @NotNull ModPlanRequest request,
-                                              @NotNull Map<PsiElement, String> renamed) {
+  protected @NotNull List<UsageInfo> findUsagesOf(@NotNull PsiElement element,
+                                                  @NotNull String requestedName,
+                                                  @NotNull ModPlanRequest request,
+                                                  @NotNull Map<PsiElement, String> renamed) {
     if (element instanceof PsiPackage psiPackage && parentPackageIsChanged(psiPackage, requestedName)) return List.of();
     String newName = StringUtil.getShortName(requestedName);
     boolean inComments = request.optionValues().get(ModPlanRenameOptions.SEARCH_IN_COMMENTS);

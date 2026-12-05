@@ -24,7 +24,7 @@ internal fun renameOnModPlanInTests(project: Project, target: PsiElement, newNam
     options
   }
   else {
-    ModPlanRenameOptions.withRenamers(options, ModPlanRenameOptions.renamerIds { false })
+    ModPlanRenameOptions.withRenamers(options, ModPlanRenameOptions.findRenamerIds { false })
   }
   val alone = withRenamers.with(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, false)
   ModPlanRenameTestSupport.renameOnModPlan(project, target, newName, alone)

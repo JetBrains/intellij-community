@@ -82,7 +82,7 @@ object ModPlanRenameFlow {
     }
     if (hasFactoryWithoutId) return legacyResult(element)
     // The legacy UI answered every option, the renamers that are off too, so the flow does not ask them again.
-    val renamerIds = if (renamesRelated) { ModPlanRenameOptions.renamerIds { it in factories } } else { emptySet() }
+    val renamerIds = if (renamesRelated) { ModPlanRenameOptions.findRenamerIds { it in factories } } else { emptySet() }
     val optionValues = ModPlanRenameOptions.withRenamers(ModPlanOptionValues.EMPTY, renamerIds)
       .with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, searchInComments)
       .with(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES, searchTextOccurrences)

@@ -78,7 +78,7 @@ import org.jetbrains.kotlin.resolve.ImportPath
  * asks the user, with the answer of the ModPlan question instead.
  */
 @ApiStatus.Internal
-abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protected val processor: P) :
+abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmField protected val processor: P) :
     ModPlanBridgeRenameProvider(processor) {
     /** @return true if `canProcessElement` of the legacy processor of this provider accepts [element] */
     internal open fun isAcceptedByProcessor(element: PsiElement): Boolean = processor.canProcessElement(element)

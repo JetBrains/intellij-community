@@ -110,7 +110,7 @@ class ModPlanKotlinRenameTest : AbstractModPlanKotlinRenameTest() {
             """.trimIndent())
         val circleParameter = findParameter(shapes, "Circle")
         val renamerId = ModPlanRenameTestSupport.renamerIdOf(AutomaticParameterRenamerFactory::class.java)
-        val chosen = runReadActionBlocking { ModPlanRenameOptions.relatedRename(renamerId, circleParameter, "width") }!!
+        val chosen = runReadActionBlocking { ModPlanRenameOptions.formatRelatedRename(renamerId, circleParameter, "width") }!!
         val options = enableRenamers(AutomaticParameterRenamerFactory::class.java).with(ModPlanRenameOptions.RELATED_RENAMES, chosen)
 
         ModPlanRenameTestSupport.renameOnModPlan(project, findParameter(shapes, "Base"), "width", options)

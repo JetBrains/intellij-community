@@ -22,7 +22,7 @@ public class RenameOnModPlanTest extends RenameTest {
     ModPlanOptionValues options = ModPlanOptionValues.EMPTY
       .with(ModPlanRenameOptions.SEARCH_IN_COMMENTS, searchInComments)
       .with(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES, searchTextOccurrences);
-    ModPlanOptionValues withRenamers = ModPlanRenameOptions.withRenamers(options, ModPlanRenameOptions.renamerIds(factory -> false));
+    ModPlanOptionValues withRenamers = ModPlanRenameOptions.withRenamers(options, ModPlanRenameOptions.findRenamerIds(factory -> false));
     ModPlanRenameTestSupport.renameOnModPlan(getProject(), element, newName, withRenamers);
   }
 

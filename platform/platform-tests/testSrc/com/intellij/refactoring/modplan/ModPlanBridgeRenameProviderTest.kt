@@ -89,14 +89,14 @@ class ModPlanBridgeRenameProviderTest {
   /** The provider of the files with [extraUsagesOf] after the usages that the legacy search finds. */
   private class ExtraUsagesFileProvider(private val extraUsagesOf: (PsiElement) -> List<UsageInfo>)
     : ModPlanBridgeRenameProvider(RenamePsiFileProcessor()) {
-    override fun usagesOf(element: PsiElement, newName: String, request: ModPlanRequest, renamed: Map<PsiElement, String>): List<UsageInfo> =
-      super.usagesOf(element, newName, request, renamed) + extraUsagesOf(element)
+    override fun findUsagesOf(element: PsiElement, newName: String, request: ModPlanRequest, renamed: Map<PsiElement, String>): List<UsageInfo> =
+      super.findUsagesOf(element, newName, request, renamed) + extraUsagesOf(element)
   }
 
   /** The provider of the files with a conflict of the new name for each element that it analyzes. */
   private class NameConflictFileProvider :
     ModPlanBridgeRenameProvider(RenamePsiFileProcessor()) {
-    override fun nameConflicts(element: PsiElement, newName: String, renamed: Map<PsiElement, String>): MultiMap<PsiElement, String> =
+    override fun findNameConflicts(element: PsiElement, newName: String, renamed: Map<PsiElement, String>): MultiMap<PsiElement, String> =
       MultiMap<PsiElement, String>().apply { putValue(element, "name conflict of ${(element as PsiFile).name}") }
   }
 

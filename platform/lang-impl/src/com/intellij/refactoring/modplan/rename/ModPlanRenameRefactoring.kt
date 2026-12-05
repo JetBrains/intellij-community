@@ -128,7 +128,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     val targetElement = target.element() ?: return endChainWithRefusedPlan(afterQuestions, RefusedReason.NOT_APPLICABLE, subject)
     val optionValues = afterQuestions.request.optionValues()
     val additionalRenames = afterQuestions.request.subjects().drop(1).foldIndexed(ElementsForRename.EMPTY) { index, renames, additional ->
-      renames.plus(additional, optionValues.get(ModPlanRenameOptions.newNameOfSubject(index + 1)))
+      renames.plus(additional, optionValues.get(ModPlanRenameOptions.createNewNameOption(index + 1)))
     }
     if (additionalRenames.subjects().isEmpty() && (targetElement as? PsiNamedElement)?.name == substitution.newName) {
       return createUnchangedPlan(afterQuestions, target, substitution)
@@ -335,7 +335,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
         .with(ModPlanRenameOptions.SUBSTITUTE_TARGET, substitute)
       val subjects = arrayListOf(SymbolPointer.of(target))
       for ([additionalElement, additionalName] in additionalRenames) {
-        values = values.with(ModPlanRenameOptions.newNameOfSubject(subjects.size), additionalName)
+        values = values.with(ModPlanRenameOptions.createNewNameOption(subjects.size), additionalName)
         subjects.add(SymbolPointer.of(additionalElement))
       }
       if (searchScope == null) return ModPlanRequest(project, subjects, values)

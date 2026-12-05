@@ -40,8 +40,8 @@ import java.util.Map;
  * see {@link ModPlanRenameEditsUtil#isRenamedByName}.
  * <p>
  * <b>To delete the processor of a provider</b>, override the hooks that reach it, each with the static helper that the processor
- * method calls: {@link #isOwner} with the check of {@code canProcessElement}; {@link #core} with an object that implements
- * {@code RenamePsiElementProcessorCore} by the same helpers; {@link #prepareRenaming}, {@link #nameConflicts},
+ * method calls: {@link #isOwner} with the check of {@code canProcessElement}; {@link #getCore} with an object that implements
+ * {@code RenamePsiElementProcessorCore} by the same helpers; {@link #prepareRenaming}, {@link #findNameConflicts},
  * {@link #searchStorage} and {@link #substitute}. Then nothing in the provider names the processor.
  */
 @ApiStatus.Experimental
@@ -57,7 +57,7 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
 
   /** The legacy processor that this provider runs. */
   @ApiStatus.Internal
-  public final @NotNull RenamePsiElementProcessor processor() {
+  public final @NotNull RenamePsiElementProcessor getProcessor() {
     return myProcessor;
   }
 
@@ -65,14 +65,14 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
    * @return the processor whose methods the hooks of this provider call for {@code element}. A provider gives another processor when
    * the legacy rename gives the element to that processor.
    */
-  protected @NotNull RenamePsiElementProcessor processorOf(@NotNull PsiElement element) {
+  protected @NotNull RenamePsiElementProcessor findProcessor(@NotNull PsiElement element) {
     return myProcessor;
   }
 
   /** As {@code substituteElementToRename} of the processor, with no editor. */
   @Override
   protected @Nullable PsiElement substitute(@NotNull PsiElement element, @NotNull ModPlanOptionValues answers) {
-    return processorOf(element).substituteElementToRename(element, null);
+    return findProcessor(element).substituteElementToRename(element, null);
   }
 
   /** As {@code prepareRenaming} of the processor. */
@@ -81,12 +81,12 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
                                  @NotNull String newName,
                                  @NotNull Map<PsiElement, String> renamed,
                                  @NotNull ModPlanOptionValues answers) {
-    processorOf(element).prepareRenaming(element, newName, renamed);
+    findProcessor(element).prepareRenaming(element, newName, renamed);
   }
 
   /** @return what searches the usages of {@code element} */
-  protected @NotNull RenamePsiElementProcessorCore core(@NotNull PsiElement element) {
-    return processorOf(element);
+  protected @NotNull RenamePsiElementProcessorCore getCore(@NotNull PsiElement element) {
+    return findProcessor(element);
   }
 
   /** The legacy rename gives {@code subject} to the processor of this provider. */
@@ -110,31 +110,31 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
 
   /** The conflicts of the new names, as {@code findExistingNameConflicts} finds them. */
   @Override
-  protected @NotNull MultiMap<PsiElement, @DialogMessage String> nameConflicts(@NotNull PsiElement element,
-                                                                              @NotNull String newName,
-                                                                              @NotNull Map<PsiElement, String> renamed) {
+  protected @NotNull MultiMap<PsiElement, @DialogMessage String> findNameConflicts(@NotNull PsiElement element,
+                                                                                  @NotNull String newName,
+                                                                                  @NotNull Map<PsiElement, String> renamed) {
     MultiMap<PsiElement, @DialogMessage String> conflicts = new MultiMap<>();
-    processorOf(element).findExistingNameConflicts(element, newName, conflicts, renamed);
+    findProcessor(element).findExistingNameConflicts(element, newName, conflicts, renamed);
     return conflicts;
   }
 
   @Override
-  protected @NotNull List<UsageInfo> usagesOf(@NotNull PsiElement element,
-                                            @NotNull String newName,
-                                            @NotNull ModPlanRequest request,
-                                            @NotNull Map<PsiElement, String> renamed) {
+  protected @NotNull List<UsageInfo> findUsagesOf(@NotNull PsiElement element,
+                                                @NotNull String newName,
+                                                @NotNull ModPlanRequest request,
+                                                @NotNull Map<PsiElement, String> renamed) {
     ModPlanOptionValues optionValues = request.optionValues();
     UsageInfo[] usages = RenameUtil.findUsages(element, newName, request.searchScope().get(),
                                                optionValues.get(ModPlanRenameOptions.SEARCH_IN_COMMENTS),
                                                optionValues.get(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES), renamed,
-                                               core(element));
+                                               getCore(element));
     return ModPlanRenameEditsUtil.filterOwnUsages(element, renamed, List.of(usages));
   }
 
   @Override
   public @Nullable ModPlanQuestion.Storage searchStorage(@NotNull SymbolPointer target) {
     PsiElement element = target.element();
-    return element == null ? null : new SearchStorage(target, processorOf(element));
+    return element == null ? null : new SearchStorage(target, findProcessor(element));
   }
 
   /** Keeps the search options in the settings that the processor uses for the kind of the element, as the rename dialog does. */

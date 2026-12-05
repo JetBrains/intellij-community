@@ -284,7 +284,7 @@ public class LombokRenameTest {
 
     String relatedRename = ReadAction.computeBlocking(() -> {
       PsiMethod setter = myFixture.findClass("Item").findMethodsByName("setLabel", false)[0];
-      return ModPlanRenameOptions.relatedRename(renamerId, setter, "setSome");
+      return ModPlanRenameOptions.formatRelatedRename(renamerId, setter, "setSome");
     });
 
     assertNull(relatedRename);

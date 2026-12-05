@@ -185,13 +185,13 @@ private class RenamersStorage(
   private val factories: List<AutomaticRenamerFactory>,
 ) : ModPlanQuestion.Storage {
   override fun load(options: ModPlanOptionValues): ModPlanOptionValues {
-    val enabledIds = ModPlanRenameOptions.renamerIds(AutomaticRenamerFactory::isEnabled)
+    val enabledIds = ModPlanRenameOptions.findRenamerIds(AutomaticRenamerFactory::isEnabled)
     val withEnabledIds = ModPlanRenameOptions.withRenamers(options, enabledIds)
     return withEnabledIds.withChosenKeys(ModPlanRenameOptions.RENAMERS, askedIds, askedIds.filter { it in enabledIds })
   }
 
   override fun store(answers: ModPlanOptionValues) {
-    val chosenIds = ModPlanRenameOptions.renamerIds(answers)
+    val chosenIds = ModPlanRenameOptions.getRenamerIds(answers)
     for (factory in factories) {
       factory.isEnabled = factory.optionId in chosenIds
     }
@@ -331,7 +331,7 @@ private class RenamerOfFactory(val factoryId: String, val renamer: AutomaticRena
 
 /** @return the renamer factories that [ModPlanRenameOptions.RENAMERS] of [request] turns on */
 private fun findEnabledFactories(request: ModPlanRequest): List<AutomaticRenamerFactory> {
-  val renamerIds = ModPlanRenameOptions.renamerIds(request.optionValues())
+  val renamerIds = ModPlanRenameOptions.getRenamerIds(request.optionValues())
   if (renamerIds.isEmpty()) return emptyList()
   val dumbService = DumbService.getInstance(request.project())
   return AutomaticRenamerFactory.EP_NAME.extensionList.filter { factory ->
@@ -405,7 +405,7 @@ private fun findElementsThatRenamersRenameWithChoice(
  */
 private fun applyChoiceOfRelatedRenamesToRenamer(renamerOfFactory: RenamerOfFactory, options: ModPlanOptionValues) {
   if (!options.has(ModPlanRenameOptions.RELATED_RENAMES)) return
-  val chosenRenames = ModPlanRenameOptions.relatedRenames(options.get(ModPlanRenameOptions.RELATED_RENAMES))
+  val chosenRenames = ModPlanRenameOptions.parseRelatedRenames(options.get(ModPlanRenameOptions.RELATED_RENAMES))
   val renamer = renamerOfFactory.renamer
   val keys = createKeysOfElements(renamerOfFactory.factoryId, renamer)
   for (element in renamer.elements) {
@@ -430,12 +430,12 @@ private fun applyChoiceOfRelatedRenamesToRenamer(renamerOfFactory: RenamerOfFact
 private class SuggestedRename(val key: String, val oldName: String, val newName: String, val location: @Nls String?)
 
 /**
- * @return the keys of the elements of [renamer] by the elements, see [ModPlanRenameOptions.keyOf]. An element whose key another element of
+ * @return the keys of the elements of [renamer] by the elements, see [ModPlanRenameOptions.formatKeyOf]. An element whose key another element of
  * the renamer also has gets none, as one answer would overwrite the other. For example, two light accessors can give the offset of their field.
  */
 @RequiresReadLock
 private fun createKeysOfElements(factoryId: String, renamer: AutomaticRenamer): Map<PsiNamedElement, String> {
-  val keys = renamer.elements.mapNotNull { element -> ModPlanRenameOptions.keyOf(factoryId, element)?.let { element to it } }
+  val keys = renamer.elements.mapNotNull { element -> ModPlanRenameOptions.formatKeyOf(factoryId, element)?.let { element to it } }
   val repeatedKeys = keys.groupingBy { it.second }.eachCount().filterValues { it > 1 }.keys
   return keys.filter { it.second !in repeatedKeys }.toMap()
 }
@@ -506,7 +506,7 @@ private class RelatedRenamesQuestion(
     val lines = runReadActionBlocking {
       val keys = createKeysOfElements(factoryId, renamer)
       renamer.elements.filter { it in keys }.mapNotNull {
-        ModPlanRenameOptions.relatedRename(factoryId, it, if (accepted) renamer.getNewName(it).orEmpty() else "")
+        ModPlanRenameOptions.formatRelatedRename(factoryId, it, if (accepted) renamer.getNewName(it).orEmpty() else "")
       }
     }
     val allLines = (currentValues.get(ModPlanRenameOptions.RELATED_RENAMES).lines().filter { it.isNotEmpty() } + lines).distinct()

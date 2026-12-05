@@ -42,7 +42,7 @@ import java.util.Objects;
  * The steps of a {@link ModPlanRenameProvider} that the providers that work with the legacy {@link UsageInfo}s share. A subclass gives the
  * hooks: what is prepared, how the usages are found, and what the declaration gets.
  * <p>
- * A subclass must override {@link #usagesOf}. It may override {@link #nameConflicts(PsiElement, String, Map)},
+ * A subclass must override {@link #findUsagesOf}. It may override {@link #findNameConflicts(PsiElement, String, Map)},
  * {@link #createQuestionsBeforeSubstitute}, {@link #substitute}, {@link #searchStorage}, {@link #shouldPrepareWith},
  * {@link #createQuestionsBeforePrepare}, {@link #prepareRenaming}, {@link #analyze(PsiElement, String, List, Map)},
  * {@link #createReferenceEdits} and {@link #createDeclarationEdits}.
@@ -154,23 +154,23 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
   }
 
   /** @return the usages of {@code element}, as the legacy rename finds them with the processor, see {@link ModPlanRenameEditsUtil#filterOwnUsages} */
-  protected abstract @NotNull List<UsageInfo> usagesOf(@NotNull PsiElement element,
-                                                       @NotNull String newName,
-                                                       @NotNull ModPlanRequest request,
-                                                       @NotNull Map<PsiElement, String> renamed);
+  protected abstract @NotNull List<UsageInfo> findUsagesOf(@NotNull PsiElement element,
+                                                           @NotNull String newName,
+                                                           @NotNull ModPlanRequest request,
+                                                           @NotNull Map<PsiElement, String> renamed);
 
   /**
    * @return the conflicts of the new names that the legacy rename finds for the element it starts from: the ones of {@code element}, the
    * target. {@link #analyze(SymbolPointer, ElementsForRename, List)} adds them as broken conflicts. By default, none.
    */
   @RequiresBackgroundThread
-  protected @NotNull MultiMap<PsiElement, @DialogMessage String> nameConflicts(@NotNull PsiElement element,
-                                                                              @NotNull String newName,
-                                                                              @NotNull Map<PsiElement, String> renamed) {
+  protected @NotNull MultiMap<PsiElement, @DialogMessage String> findNameConflicts(@NotNull PsiElement element,
+                                                                                  @NotNull String newName,
+                                                                                  @NotNull Map<PsiElement, String> renamed) {
     return new MultiMap<>();
   }
 
-  /** The search of the usages of a subject: the usages of {@code usagesOf}. */
+  /** The search of the usages of a subject: the usages of {@code findUsagesOf}. */
   @Override
   public @NotNull @Unmodifiable List<UsageInfo> findUsages(@NotNull SymbolPointer subject,
                                                            @NotNull ElementsForRename elementsForRename,
@@ -179,12 +179,12 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
     String newName = elementsForRename.newNameOf(subject);
     Map<PsiElement, String> renamed = elementsForRename.elements();
     if (element == null || newName == null || renamed == null) return List.of();
-    return usagesOf(element, newName, request, renamed);
+    return findUsagesOf(element, newName, request, renamed);
   }
 
   /**
    * The edits of {@link #analyze(PsiElement, String, List, Map)}. The target also gets the conflicts of
-   * {@link #nameConflicts(PsiElement, String, Map)}.
+   * {@link #findNameConflicts(PsiElement, String, Map)}.
    */
   @Override
   @RequiresBackgroundThread
@@ -203,7 +203,7 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
       return result;
     }
     ModPlanConflicts.Builder conflictsOfNames = ModPlanConflicts.builder();
-    for (Map.Entry<PsiElement, Collection<@DialogMessage String>> entry : nameConflicts(element, newName, renamed).entrySet()) {
+    for (Map.Entry<PsiElement, Collection<@DialogMessage String>> entry : findNameConflicts(element, newName, renamed).entrySet()) {
       for (@DialogMessage String message : entry.getValue()) {
         conflictsOfNames.broken(entry.getKey(), message);
       }

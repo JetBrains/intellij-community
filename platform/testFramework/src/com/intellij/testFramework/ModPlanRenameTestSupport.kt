@@ -93,7 +93,7 @@ object ModPlanRenameTestSupport {
   /** @return [options] with every automatic renamer on, as a legacy test that adds every factory */
   @JvmStatic
   fun withEveryRenamer(options: ModPlanOptionValues): ModPlanOptionValues =
-    ModPlanRenameOptions.withRenamers(options, ModPlanRenameOptions.renamerIds { true })
+    ModPlanRenameOptions.withRenamers(options, ModPlanRenameOptions.findRenamerIds { true })
 
   /** @return the options that turn on the automatic renamers of the factories of [factoryClasses] alone */
   @JvmStatic

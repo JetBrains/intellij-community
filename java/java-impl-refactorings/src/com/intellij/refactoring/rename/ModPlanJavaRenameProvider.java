@@ -78,7 +78,7 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
   @Override
   public boolean isOwner(@NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
-    return element != null && element.getLanguage().is(JavaLanguage.INSTANCE) && ModPlanRenameEditsUtil.isGivenToProcessor(element, processor());
+    return element != null && element.getLanguage().is(JavaLanguage.INSTANCE) && ModPlanRenameEditsUtil.isGivenToProcessor(element, getProcessor());
   }
 
   /**

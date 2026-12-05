@@ -76,15 +76,15 @@ class ModPlanHeadlessRenameProvider : ModPlanBridgeRenameProvider(RenamePsiEleme
     }
   }
 
-  override fun nameConflicts(element: PsiElement, newName: String, renamed: MutableMap<PsiElement, String>): MultiMap<PsiElement, String> {
-    val owner = headlessProcessorsOf(element).firstOrNull() ?: return super.nameConflicts(element, newName, renamed)
+  override fun findNameConflicts(element: PsiElement, newName: String, renamed: MutableMap<PsiElement, String>): MultiMap<PsiElement, String> {
+    val owner = headlessProcessorsOf(element).firstOrNull() ?: return super.findNameConflicts(element, newName, renamed)
     val conflicts = MultiMap<PsiElement, String>()
     owner.findExistingNameConflictsHeadless(element, newName, conflicts, renamed)
     return conflicts
   }
 
-  override fun core(element: PsiElement): RenamePsiElementProcessorCore =
-    headlessProcessorsOf(element).firstOrNull()?.processorCore() ?: super.core(element)
+  override fun getCore(element: PsiElement): RenamePsiElementProcessorCore =
+    headlessProcessorsOf(element).firstOrNull()?.processorCore() ?: super.getCore(element)
 
   override fun searchStorage(target: SymbolPointer): ModPlanQuestion.Storage? {
     val owner = target.element()?.let { headlessProcessorsOf(it).firstOrNull() } ?: return super.searchStorage(target)

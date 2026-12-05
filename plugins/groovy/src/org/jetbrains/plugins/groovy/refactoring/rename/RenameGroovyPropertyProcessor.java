@@ -87,15 +87,15 @@ public final class RenameGroovyPropertyProcessor extends RenamePsiElementProcess
      * }</pre>
      */
     @Override
-    protected @NotNull List<UsageInfo> usagesOf(@NotNull PsiElement element,
-                                              @NotNull String newName,
-                                              @NotNull ModPlanRequest request,
-                                              @NotNull Map<PsiElement, String> renamed) {
+    protected @NotNull List<UsageInfo> findUsagesOf(@NotNull PsiElement element,
+                                                  @NotNull String newName,
+                                                  @NotNull ModPlanRequest request,
+                                                  @NotNull Map<PsiElement, String> renamed) {
       return List.of();
     }
 
     /**
-     * No edit, as {@link #renameElement} writes nothing: a {@link PropertyForRename} is in no file. In the example of {@link #usagesOf}, the
+     * No edit, as {@link #renameElement} writes nothing: a {@link PropertyForRename} is in no file. In the example of {@link #findUsagesOf}, the
      * edits of the field {@code hits} and of the accessors write every name. The property itself has no text to write.
      */
     @Override

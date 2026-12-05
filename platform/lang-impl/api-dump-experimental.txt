@@ -1030,14 +1030,14 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - com.intellij.refactoring.modplan.rename.ModPlanRenameProviderBase
 - p:<init>(com.intellij.refactoring.rename.RenamePsiElementProcessor):V
 - p:analyze(com.intellij.psi.PsiElement,java.lang.String,java.util.List,java.util.Map):com.intellij.refactoring.modplan.ModPlanAnalysisResult
-- p:core(com.intellij.psi.PsiElement):com.intellij.refactoring.rename.RenamePsiElementProcessorCore
+- p:findNameConflicts(com.intellij.psi.PsiElement,java.lang.String,java.util.Map):com.intellij.util.containers.MultiMap
+- p:findProcessor(com.intellij.psi.PsiElement):com.intellij.refactoring.rename.RenamePsiElementProcessor
+- p:findUsagesOf(com.intellij.psi.PsiElement,java.lang.String,com.intellij.refactoring.modplan.ModPlanRequest,java.util.Map):java.util.List
+- p:getCore(com.intellij.psi.PsiElement):com.intellij.refactoring.rename.RenamePsiElementProcessorCore
 - isOwner(com.intellij.model.SymbolPointer):Z
-- p:nameConflicts(com.intellij.psi.PsiElement,java.lang.String,java.util.Map):com.intellij.util.containers.MultiMap
 - p:prepareRenaming(com.intellij.psi.PsiElement,java.lang.String,java.util.Map,com.intellij.refactoring.modplan.ModPlanOptionValues):V
-- p:processorOf(com.intellij.psi.PsiElement):com.intellij.refactoring.rename.RenamePsiElementProcessor
 - searchStorage(com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - p:substitute(com.intellij.psi.PsiElement,com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.psi.PsiElement
-- p:usagesOf(com.intellij.psi.PsiElement,java.lang.String,com.intellij.refactoring.modplan.ModPlanRequest,java.util.Map):java.util.List
 *f:com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 - sf:NEW_NAME:com.intellij.refactoring.modplan.ModPlanOption
 - sf:RELATED_RENAMES:com.intellij.refactoring.modplan.ModPlanOption
@@ -1047,12 +1047,12 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - sf:SKIP_NON_PROJECT_USAGES:com.intellij.refactoring.modplan.ModPlanOption
 - sf:START_PLACE:com.intellij.refactoring.modplan.ModPlanOption
 - sf:SUBSTITUTE_TARGET:com.intellij.refactoring.modplan.ModPlanOption
+- s:createNewNameOption(I):com.intellij.refactoring.modplan.ModPlanOption
+- s:findRenamerIds(java.util.function.Predicate):java.util.Set
 - s:findStartElement(com.intellij.refactoring.modplan.ModPlanRequest):com.intellij.psi.PsiElement
+- s:formatRelatedRename(java.lang.String,com.intellij.psi.PsiElement,java.lang.String):java.lang.String
 - s:formatStartPlace(com.intellij.psi.PsiFile,I):java.lang.String
-- s:newNameOfSubject(I):com.intellij.refactoring.modplan.ModPlanOption
-- s:relatedRename(java.lang.String,com.intellij.psi.PsiElement,java.lang.String):java.lang.String
-- s:renamerIds(com.intellij.refactoring.modplan.ModPlanOptionValues):java.util.Set
-- s:renamerIds(java.util.function.Predicate):java.util.Set
+- s:getRenamerIds(com.intellij.refactoring.modplan.ModPlanOptionValues):java.util.Set
 - s:withRenamers(com.intellij.refactoring.modplan.ModPlanOptionValues,java.util.Collection):com.intellij.refactoring.modplan.ModPlanOptionValues
 - s:withRenamersOfSettings(com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.refactoring.modplan.ModPlanOptionValues
 *:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
@@ -1089,15 +1089,15 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - p:createQuestionsBeforeSubstitute(com.intellij.model.SymbolPointer,com.intellij.psi.PsiElement):java.util.List
 - p:createReferenceEdits(com.intellij.psi.PsiElement,java.lang.String,java.util.List,java.util.Map):java.util.List
 - ps:filterReferences(java.util.List,java.util.Map):java.util.List
+- p:findNameConflicts(com.intellij.psi.PsiElement,java.lang.String,java.util.Map):com.intellij.util.containers.MultiMap
 - findUsages(com.intellij.model.SymbolPointer,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename,com.intellij.refactoring.modplan.ModPlanRequest):java.util.List
-- p:nameConflicts(com.intellij.psi.PsiElement,java.lang.String,java.util.Map):com.intellij.util.containers.MultiMap
+- pa:findUsagesOf(com.intellij.psi.PsiElement,java.lang.String,com.intellij.refactoring.modplan.ModPlanRequest,java.util.Map):java.util.List
 - prepare(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.model.SymbolPointer,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename):com.intellij.refactoring.modplan.ModPlanChain
 - p:prepareRenaming(com.intellij.psi.PsiElement,java.lang.String,java.util.Map,com.intellij.refactoring.modplan.ModPlanOptionValues):V
 - searchStorage(com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.ModPlanQuestion$Storage
 - p:shouldPrepareWith(com.intellij.model.SymbolPointer,com.intellij.refactoring.modplan.rename.ModPlanRenameProvider):Z
 - p:substitute(com.intellij.psi.PsiElement,com.intellij.refactoring.modplan.ModPlanOptionValues):com.intellij.psi.PsiElement
 - substituteRequest(com.intellij.refactoring.modplan.ModPlanChainBuilder,com.intellij.model.SymbolPointer,java.lang.String):com.intellij.refactoring.modplan.ModPlanChain
-- pa:usagesOf(com.intellij.psi.PsiElement,java.lang.String,com.intellij.refactoring.modplan.ModPlanRequest,java.util.Map):java.util.List
 *f:com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
 - com.intellij.refactoring.modplan.ModPlanRefactoring
 - *sf:Companion:com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring$Companion

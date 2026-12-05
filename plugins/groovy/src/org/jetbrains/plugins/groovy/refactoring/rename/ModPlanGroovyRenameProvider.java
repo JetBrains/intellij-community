@@ -30,7 +30,7 @@ public abstract class ModPlanGroovyRenameProvider extends ModPlanJavaRenameProvi
   @Override
   public boolean isOwner(@NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
-    return element != null && isGroovy(element) && ModPlanRenameEditsUtil.isGivenToProcessor(element, processor());
+    return element != null && isGroovy(element) && ModPlanRenameEditsUtil.isGivenToProcessor(element, getProcessor());
   }
 
   static boolean isGroovy(@NotNull PsiElement element) {
