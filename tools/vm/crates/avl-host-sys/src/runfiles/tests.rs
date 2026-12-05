@@ -74,6 +74,27 @@ fn a_host_with_only_a_manifest_reads_each_runfile_at_its_target() {
     assert_eq!(runfiles.host_path("_main/absent.jar"), None);
 }
 
+/// A file below a directory runfile has no line of its own. The host reads it below the target of that directory.
+#[test]
+fn a_file_below_a_directory_runfile_is_read_below_the_target_of_the_directory() {
+    let directory = tempfile::tempdir().unwrap();
+    let descriptor = directory.path().join("ui_daemon.runtime.json");
+    let manifest = "_main/plugin/lib /out/bin/plugin/lib\n_main/empty \n";
+    std::fs::write(&manifest_paths(&descriptor)[0], manifest).unwrap();
+    let runfiles = HostRunfiles::of_on(&descriptor, HostOs::Macos).unwrap();
+    assert_eq!(
+        runfiles.host_path("_main/plugin/lib/modules/a.jar"),
+        Some(PathBuf::from("/out/bin/plugin/lib/modules/a.jar"))
+    );
+    assert_eq!(
+        runfiles.host_path("_main/plugin/lib").map(|path| path.into_os_string()),
+        Some("/out/bin/plugin/lib".into())
+    );
+    // A path below an empty file and a path below no line are no runfiles.
+    assert_eq!(runfiles.host_path("_main/empty/a.jar"), None);
+    assert_eq!(runfiles.host_path("_main/plugin/other.jar"), None);
+}
+
 /// A runfiles directory that holds only what Bazel writes without a tree is no tree, and its `MANIFEST` is read
 /// when there is none beside the descriptor.
 #[test]
