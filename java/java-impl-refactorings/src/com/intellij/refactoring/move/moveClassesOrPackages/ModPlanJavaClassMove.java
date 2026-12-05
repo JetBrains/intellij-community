@@ -223,7 +223,7 @@ final class ModPlanJavaClassMove {
         viewsOfReferences.put(usage, view);
       }
     }
-    var bindings = ModPlanRenameEditsUtil.bindingEdits(references, viewsOfReferences::get);
+    var bindings = ModPlanRenameEditsUtil.createBindingEdits(references, viewsOfReferences::get);
     if (bindings == null) return refusal(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, myWholeFiles.getFirst());
     edits.addAll(bindings);
     var stayingBindings = bindingsToStayingClasses(targetPackage);
@@ -268,7 +268,7 @@ final class ModPlanJavaClassMove {
         targets.put(usage, target);
       }
     }
-    return ModPlanRenameEditsUtil.bindingEdits(references, targets::get);
+    return ModPlanRenameEditsUtil.createBindingEdits(references, targets::get);
   }
 
   private static boolean hasClass(@NotNull Project project, @NotNull String packageName, @NotNull String name) {

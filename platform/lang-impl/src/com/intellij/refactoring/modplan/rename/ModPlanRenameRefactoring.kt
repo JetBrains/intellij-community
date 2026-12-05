@@ -89,7 +89,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
   override fun isSupported(request: ModPlanRequest): Boolean {
     val dumbService = DumbService.getInstance(request.project())
     return super.isSupported(request) && request.subjects().all { subject ->
-      ownerOf(subject)?.let { owner -> dumbService.isUsableInCurrentContext(owner) } == true
+      findOwner(subject)?.let { owner -> dumbService.isUsableInCurrentContext(owner) } == true
     }
   }
   override fun chain(chainBuilder: ModPlanChainBuilder): RenameChain {
@@ -100,20 +100,20 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     // picks, before the substitution. With no substitution, the caller gives an element after it, as the legacy dialog and quick fix do.
     val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
     if (element == null || substitutes && PsiElementRenameHandler.isVetoed(element)) {
-      return chainEndingWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
+      return endChainWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
     }
-    val owner = ownerOf(subject)
-                ?: return chainEndingWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
+    val owner = findOwner(subject)
+                ?: return endChainWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
     return owner.substituteRequest(chainBuilder, subject, newName).andThen { afterRequested, substitution ->
       if (substitution == null) {
-        return@andThen chainEndingWithRefusedPlan(afterRequested, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
+        return@andThen endChainWithRefusedPlan(afterRequested, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
       }
       val target = substitution.target
       val targetElement = target.element()
-                          ?: return@andThen chainEndingWithRefusedPlan(afterRequested, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
+                          ?: return@andThen endChainWithRefusedPlan(afterRequested, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
       // The owner may rename an element of another provider instead, such as a base method in another language.
-      val targetOwner = (if (target === subject) owner else ownerOf(target))
-                        ?: return@andThen chainEndingWithRefusedPlan(afterRequested, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
+      val targetOwner = (if (target === subject) owner else findOwner(target))
+                        ?: return@andThen endChainWithRefusedPlan(afterRequested, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
       val questions = createRenameQuestions(targetElement, targetOwner.searchStorage(target))
       afterRequested.askAll(questions) { afterQuestions -> renameTarget(afterQuestions, subject, substitution, targetOwner) }
     }
@@ -127,16 +127,16 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
   ): RenameChain {
     val target = substitution.target
     if (target.element() == null) {
-      return chainEndingWithRefusedPlan(afterQuestions, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
+      return endChainWithRefusedPlan(afterQuestions, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
     }
     val optionValues = afterQuestions.request.optionValues()
     val additionalRenames = afterQuestions.request.subjects().drop(1).foldIndexed(ElementsForRename.EMPTY) { index, renames, additional ->
       renames.plus(ElementsForRename.of(additional, optionValues.get(ModPlanRenameOptions.newNameOfSubject(index + 1))))
     }
     if (additionalRenames.subjects().isEmpty() && (target.element() as? PsiNamedElement)?.name == substitution.newName) {
-      return unchangedPlan(afterQuestions, target, substitution)
+      return createUnchangedPlan(afterQuestions, target, substitution)
     }
-    refusalOfTargetBeforeAnalysis(target, substitution.newName)?.let { refusal ->
+    findRefusalOfTargetBeforeAnalysis(target, substitution.newName)?.let { refusal ->
       return afterQuestions.finish { refusal }
     }
     val elements = ElementsForRename.of(target, substitution.newName).plus(additionalRenames)
@@ -146,7 +146,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       .andThen { afterRenamers, allSubjects -> searchAndCreatePlan(afterRenamers, allSubjects, searches) }
   }
 
-  private fun unchangedPlan(
+  private fun createUnchangedPlan(
     afterRequested: ModPlanChainBuilder,
     target: SymbolPointer,
     substitution: Substitution,
@@ -162,7 +162,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
   }
 
   /** @return the chain that ends with the plan that refuses the run at the place of [subject] */
-  private fun chainEndingWithRefusedPlan(
+  private fun endChainWithRefusedPlan(
     chainBuilder: ModPlanChainBuilder,
     reason: ModPlanAnalysisResult.RefusedReason,
     subject: SymbolPointer,
@@ -187,10 +187,10 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       val element = subject.element()
       // An element that the rename adds can be one of a library, such as the base method of a method of the project.
       if (element == null || ModPlanRefactoring.isInReadOnlyContainer(element)) {
-        return chainEndingWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
+        return endChainWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, subject)
       }
-      val owner = renamedSubjects.ownerOf(subject)
-                  ?: return chainEndingWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
+      val owner = renamedSubjects.findOwner(subject)
+                  ?: return endChainWithRefusedPlan(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
       owners.add(subject to owner)
     }
     return chainBuilder.finish { request -> createPlanFromUsages(request, elements, owners, searches) }
@@ -259,14 +259,14 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     }
     // A provider can edit a file of a language that the ModPlan rename does not support, such as an import of a Go file.
     val filesOfSubjects = renamed.keys.mapNotNullTo(HashSet()) { (it as? PsiFileSystemItem)?.virtualFile }
-    if (ModPlanRenameLanguages.firstUnsupportedFile(edits, filesOfSubjects) != null) {
+    if (ModPlanRenameLanguages.findFirstUnsupportedFile(edits, filesOfSubjects) != null) {
       return ModPlan.RefusedPlan(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, renamed.keys.first(), null)
     }
     val elements = renamed.keys.toList()
     val conflicts = usageConflicts.merge(ModPlanConflicts.builder().unloadedModules(elements).build())
     val targetElement = elements.first()
     if (!conflicts.needsConfirmation()) {
-      refusalOfNamesBeforeWrite(renamed)?.let { return it }
+      findRefusalOfNamesBeforeWrite(renamed)?.let { return it }
     }
     return try {
       val commandName = RefactoringBundle.message("renaming.0.1.to.2", UsageViewUtil.getType(targetElement),
@@ -356,7 +356,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     fun findRenamedElement(project: Project, target: PsiElement): PsiElement? {
       val request = request(project, target, "", substitute = true, ModPlanOptionValues.EMPTY)
       val subject = request.subjects().first()
-      val owner = ownerOf(subject) ?: return null
+      val owner = findOwner(subject) ?: return null
       return ModPlanCommandInterpreter.interpretHeadless(request) { chainBuilder ->
         owner.substituteRequest(chainBuilder, subject, "")
           .andThen { afterSubstitution, substitution -> afterSubstitution.passValue(Optional.ofNullable(substitution?.target?.element())) }
@@ -369,7 +369,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
      * [ModPlanRenameableElement] has no owner, as its `setName` cannot run on a copy. A [PomTargetPsiElement] is not such a fake element:
      * the provider writes a declared target on a copy, see [ModPlanRenameEditsUtil.createDeclaredTargetEdit].
      */
-    internal fun ownerOf(subject: SymbolPointer): ModPlanRenameProvider? {
+    internal fun findOwner(subject: SymbolPointer): ModPlanRenameProvider? {
       val element = subject.element()
       if (element != null && !ModPlanRenameLanguages.isSupported(element)) return null
       if (element is RenameableFakePsiElement && element !is PomTargetPsiElement && element !is ModPlanRenameableElement) return null

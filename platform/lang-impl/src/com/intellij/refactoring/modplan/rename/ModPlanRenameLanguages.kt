@@ -34,11 +34,11 @@ internal object ModPlanRenameLanguages {
 
   /**
    * @param checkedFiles the files and directories that need no check: the ones of the subjects, as the engine gives a subject an owner only
-   * if [isSupported] accepts it, see [ModPlanRenameRefactoring.ownerOf]
+   * if [isSupported] accepts it, see [ModPlanRenameRefactoring.findOwner]
    * @return the first file that [edits] change, create, move or delete, and that the ModPlan rename does not support; null if none. Each
    * file is checked once.
    */
-  fun firstUnsupportedFile(edits: List<ModPlanEdit>, checkedFiles: Set<VirtualFile>): VirtualFile? {
+  fun findFirstUnsupportedFile(edits: List<ModPlanEdit>, checkedFiles: Set<VirtualFile>): VirtualFile? {
     val seenFiles = HashSet(checkedFiles)
     for (edit in edits) {
       val files: List<VirtualFile?> = when (edit) {

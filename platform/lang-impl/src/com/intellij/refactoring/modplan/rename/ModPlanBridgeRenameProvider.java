@@ -128,7 +128,7 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
                                                optionValues.get(ModPlanRenameOptions.SEARCH_IN_COMMENTS),
                                                optionValues.get(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES), renamed,
                                                core(element));
-    return ModPlanRenameEditsUtil.ownUsages(element, renamed, List.of(usages));
+    return ModPlanRenameEditsUtil.filterOwnUsages(element, renamed, List.of(usages));
   }
 
   @Override

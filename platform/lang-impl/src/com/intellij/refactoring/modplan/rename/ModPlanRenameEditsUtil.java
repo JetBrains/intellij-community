@@ -51,7 +51,7 @@ import java.util.function.Function;
  * out a decision of the analysis.
  * <p>
  * An edit resolves nothing in the copy it writes, with two exceptions. {@link #createReferenceEdits} computes the path of a file reference
- * to its target. {@link #bindingEdits} calls {@link PsiReference#bindToElement}, which resolves in the copy.
+ * to its target. {@link #createBindingEdits} calls {@link PsiReference#bindToElement}, which resolves in the copy.
  */
 @ApiStatus.Internal
 public final class ModPlanRenameEditsUtil {
@@ -127,7 +127,7 @@ public final class ModPlanRenameEditsUtil {
   /**
    * @return the edits that write {@code references} with {@code write}, placed as {@link #createReferenceEdits(List, String)} places them:
    * one {@link ModPlanEdit.UpdateRange} for each range. The caller writes the whole reference, so it is not bound, and only the copy must
-   * find it again, see {@link #indexAt}. Null if the copy cannot find a reference.
+   * find it again, see {@link #findIndexAt}. Null if the copy cannot find a reference.
    * <pre>{@code
    * // Kotlin: bean.count = bean.count + 1; getCount is renamed to getHit, setCount keeps its name
    * createReferenceEdits(accesses, reference -> renameJavaPropertyAccess(reference, "getHit", null))
@@ -150,16 +150,16 @@ public final class ModPlanRenameEditsUtil {
    *
    * @param write writes the reference of the copy that stands where the reference of the usage stood
    * @return one {@link ModPlanEdit.UpdateRange} for each range; null if a usage has no reference or the copy cannot find the reference
-   * again, see {@link #indexAt}
+   * again, see {@link #findIndexAt}
    */
   private static @Nullable List<ModPlanEdit> createEditsAtPlaces(@NotNull List<UsageInfo> references,
                                                                  @NotNull BiConsumer<? super UsageInfo, ? super PsiReference> write) {
     Map<Pair<PsiFile, TextRange>, Map<Integer, UsageInfo>> usagesByPlace = new LinkedHashMap<>();
     for (UsageInfo usage : references) {
       PsiReference reference = usage.getReference();
-      int index = reference == null ? -1 : indexAt(reference);
+      int index = reference == null ? -1 : findIndexAt(reference);
       if (index < 0) return null;
-      Pair<PsiFile, TextRange> place = Pair.create(reference.getElement().getContainingFile(), rangeInFile(reference));
+      Pair<PsiFile, TextRange> place = Pair.create(reference.getElement().getContainingFile(), getRangeInFile(reference));
       usagesByPlace.computeIfAbsent(place, _ -> new LinkedHashMap<>()).put(index, usage);
     }
     List<ModPlanEdit> result = new ArrayList<>();
@@ -178,7 +178,7 @@ public final class ModPlanRenameEditsUtil {
                                                         @NotNull BiConsumer<? super UsageInfo, ? super PsiReference> write) {
     SmartPsiFileRange place = SmartPointerManager.getInstance(file.getProject()).createSmartPsiFileRangePointer(file, range);
     return new ModPlanEdit.UpdateRange(place, (copy, rangeInCopy) -> {
-      List<PsiReference> referencesOfCopy = referencesAt(copy, rangeInCopy);
+      List<PsiReference> referencesOfCopy = findReferencesAt(copy, rangeInCopy);
       Map<PsiReference, UsageInfo> usagesByReference = new LinkedHashMap<>();
       usagesByIndex.forEach((index, usage) -> {
         if (index >= referencesOfCopy.size()) {
@@ -198,11 +198,11 @@ public final class ModPlanRenameEditsUtil {
    *
    * @param targetOf gives the element that a reference of the usage refers to after the edit
    * @return one {@link ModPlanEdit.UpdateRange} for each place; null if a usage has no reference or the write cannot find it again,
-   * see {@link #indexAt}
+   * see {@link #findIndexAt}
    */
   @RequiresReadLock
-  public static @Nullable List<ModPlanEdit> bindingEdits(@NotNull List<UsageInfo> references,
-                                                         @NotNull Function<? super UsageInfo, ? extends PsiElement> targetOf) {
+  public static @Nullable List<ModPlanEdit> createBindingEdits(@NotNull List<UsageInfo> references,
+                                                               @NotNull Function<? super UsageInfo, ? extends PsiElement> targetOf) {
     return createEditsAtPlaces(references, (usage, reference) -> reference.bindToElement(targetOf.apply(usage)));
   }
 
@@ -238,11 +238,11 @@ public final class ModPlanRenameEditsUtil {
    * @return whether {@link #createReferenceEdits} writes {@code reference} as the legacy rename does. The legacy rename binds a
    * {@link BindablePsiReference} to the renamed element after the write, see {@code RenameUtilBase.renameReference}. A fragment-only
    * reference gets the new name there too. A {@link FileReference} to a file or a directory is bound, then renamed. False for another
-   * bindable reference, and if the write cannot find the reference again in the copy, see {@link #indexAt}.
+   * bindable reference, and if the write cannot find the reference again in the copy, see {@link #findIndexAt}.
    */
   @RequiresReadLock
   public static boolean isRenamedByName(@NotNull PsiReference reference) {
-    if (indexAt(reference) < 0) return false;
+    if (findIndexAt(reference) < 0) return false;
     if (!(reference instanceof BindablePsiReference)) return true;
     if (reference instanceof FragmentaryPsiReference fragmentary && fragmentary.isFragmentOnlyRename()) return true;
     return reference instanceof FileReference && reference.resolve() != null;
@@ -253,7 +253,7 @@ public final class ModPlanRenameEditsUtil {
    * the ones of the elements at the range, from the leaf to the root and in the order of their providers, or else the ones that
    * {@code findReferenceAt} gives at the range. The copy of a file has the same text, so it gives the same references in the same order.
    */
-  private static @NotNull List<PsiReference> referencesAt(@NotNull PsiFile file, @NotNull TextRange range) {
+  private static @NotNull List<PsiReference> findReferencesAt(@NotNull PsiFile file, @NotNull TextRange range) {
     List<PsiReference> references = new ArrayList<>();
     for (PsiElement element = file.findElementAt(range.getStartOffset());
          element != null && !(element instanceof PsiFile);
@@ -267,23 +267,23 @@ public final class ModPlanRenameEditsUtil {
     PsiReference[] foundReferences = found instanceof PsiMultiReference multiReference ? multiReference.getReferences()
                                                                                         : found == null ? PsiReference.EMPTY_ARRAY
                                                                                                         : new PsiReference[]{found};
-    return ContainerUtil.filter(foundReferences, reference -> rangeInFile(reference).equals(range));
+    return ContainerUtil.filter(foundReferences, reference -> getRangeInFile(reference).equals(range));
   }
 
-  private static @NotNull TextRange rangeInFile(@NotNull PsiReference reference) {
+  private static @NotNull TextRange getRangeInFile(@NotNull PsiReference reference) {
     return reference.getRangeInElement().shiftRight(reference.getElement().getTextRange().getStartOffset());
   }
 
   /**
    * A search can make its own reference object. Then the index is the one of the first reference of the same class at the range.
    *
-   * @return the index of {@code reference} among the references at its range, see {@link #referencesAt}; -1 if the range has no
+   * @return the index of {@code reference} among the references at its range, see {@link #findReferencesAt}; -1 if the range has no
    * reference, or if several references have the range and none of them is {@code reference} or has its class
    */
-  private static int indexAt(@NotNull PsiReference reference) {
+  private static int findIndexAt(@NotNull PsiReference reference) {
     PsiFile file = reference.getElement().getContainingFile();
     if (file == null) return -1;
-    List<PsiReference> references = referencesAt(file, rangeInFile(reference));
+    List<PsiReference> references = findReferencesAt(file, getRangeInFile(reference));
     if (references.size() <= 1) return references.size() - 1;
     int index = ContainerUtil.indexOfIdentity(references, reference);
     return index >= 0 ? index : ContainerUtil.indexOf(references, other -> other.getClass() == reference.getClass());
@@ -309,9 +309,9 @@ public final class ModPlanRenameEditsUtil {
    * that refer to no renamed element, such as the declaration that the new name redeclares, which the legacy rename takes as conflicts too
    */
   @RequiresReadLock
-  public static @NotNull @Unmodifiable List<UsageInfo> ownUsages(@NotNull PsiElement element,
-                                                                 @NotNull Map<PsiElement, String> renamed,
-                                                                 @NotNull List<UsageInfo> usages) {
+  public static @NotNull @Unmodifiable List<UsageInfo> filterOwnUsages(@NotNull PsiElement element,
+                                                                       @NotNull Map<PsiElement, String> renamed,
+                                                                       @NotNull List<UsageInfo> usages) {
     MultiMap<PsiElement, UsageInfo> classified = RenameProcessor.classifyUsages(renamed.keySet(), usages);
     List<UsageInfo> result = new ArrayList<>(classified.get(element));
     Set<UsageInfo> classifiedUsages = new HashSet<>(classified.values());

@@ -139,7 +139,7 @@ public final class ModPlanJavaPackageRenameProvider extends ModPlanRenameProvide
                                   RenamePsiPackageProcessor.getPackageQualifiedNameAfterRename(psiPackage, newName, false),
                                   RenamePsiPackageProcessor.getPackageQualifiedNameAfterRename(psiPackage, newName, true), null, usages);
     }
-    return ModPlanRenameEditsUtil.ownUsages(element, renamed, usages);
+    return ModPlanRenameEditsUtil.filterOwnUsages(element, renamed, usages);
   }
 
   /** Keeps the search options in the settings of a package, as the rename dialog does. */

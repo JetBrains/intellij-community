@@ -153,7 +153,7 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
                                  @NotNull ModPlanOptionValues answers) {
   }
 
-  /** @return the usages of {@code element}, as the legacy rename finds them with the processor, see {@link ModPlanRenameEditsUtil#ownUsages} */
+  /** @return the usages of {@code element}, as the legacy rename finds them with the processor, see {@link ModPlanRenameEditsUtil#filterOwnUsages} */
   protected abstract @NotNull List<UsageInfo> usagesOf(@NotNull PsiElement element,
                                                        @NotNull String newName,
                                                        @NotNull ModPlanRequest request,
