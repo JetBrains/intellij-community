@@ -23,8 +23,9 @@ Each tool gives candidates, not a proof. Read each candidate before you act on i
 Run jscpd only through
 `./community/tools/jscpd.cmd -c <config>`. `<config>` is the `.jscpd.json` of the area, for example
 `plugins/air/.jscpd.json`. An area without a `.jscpd.json` runs the commands without `-c` and has no exact gate. Write
-each JSON report to a temporary directory of your session. The `jscpd_test` target of the area runs the gate too, for
-example `//plugins/air:air-duplicate-code_test`.
+each JSON report to a temporary directory of your session. An area with `code_gates` in its `BUILD.bazel` runs its
+gate with `./community/tools/code-gates.cmd <area>`, for example `plugins/air`: the clones, the clone markers and the
+length of each Rust test file, with no lock of Bazel. `--unused` runs its dead-code gate.
 
 ## Before a plan: the owner check
 
