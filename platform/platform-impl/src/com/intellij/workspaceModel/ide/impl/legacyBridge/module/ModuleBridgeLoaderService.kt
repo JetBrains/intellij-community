@@ -12,6 +12,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.PROJECT_LOADED_FROM_CACHE_BUT_HAS_NO_MODULES
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.WorkspaceModelTopics
@@ -74,76 +75,85 @@ class ModuleBridgeLoaderService {
           val globalWorkspaceModel = GlobalWorkspaceModel.getInstanceAsync(project.getEelMachine())
           globalWorkspaceModel.registerInitializingProjectForUpdatesFromGlobalModel(project)
 
-          if (workspaceModel.loadedFromCache) {
-              val globalWsmAppliedToProjectWsm = CompletableDeferred<Project>()
-              span("modules loading with cache") {
-                  LOG.info("Workspace model loaded from cache.")
-                  if (projectModelSynchronizer.hasNoSerializedJpsModules()) {
-                      LOG.warn(
-                          "Loaded from cache, but no serialized modules found. " +
-                                  "Workspace model cache will be ignored, project structure will be recreated."
-                      )
-                      workspaceModel.ignoreCache() // sets `WorkspaceModelImpl#loadedFromCache` to `false`
-                      project.putUserData(PROJECT_LOADED_FROM_CACHE_BUT_HAS_NO_MODULES, true)
-                  }
-                  loadModules(
-                      project = project,
-                      targetBuilder = null,
-                      targetUnloadedEntitiesBuilder = null,
-                      workspaceModel = workspaceModel,
-                      globalWsmAppliedToProjectWsm = globalWsmAppliedToProjectWsm,
-                  )
-              }
-              // without global libraries and SDKs on either side there is nothing to sync, and the write lock would stall the EDT
-              if (globalWorkspaceModel.hasStateToApplyToProject(workspaceModel)) {
-                  backgroundWriteAction {
-                      try {
-                          globalWorkspaceModel.applyStateToProject(project)
-                      } finally {
-                          globalWsmAppliedToProjectWsm.complete(project)
+          val globalWsmAppliedToProjectWsm = if (workspaceModel.loadedFromCache) CompletableDeferred<Project>() else null
+          val initFacetsAfterTrackedLibraries = Registry.`is`("ide.workspace.model.facets.init.after.tracked.libraries", true)
+          try {
+              if (globalWsmAppliedToProjectWsm != null) {
+                  span("modules loading with cache") {
+                      LOG.info("Workspace model loaded from cache.")
+                      if (projectModelSynchronizer.hasNoSerializedJpsModules()) {
+                          LOG.warn(
+                              "Loaded from cache, but no serialized modules found. " +
+                                      "Workspace model cache will be ignored, project structure will be recreated."
+                          )
+                          workspaceModel.ignoreCache() // sets `WorkspaceModelImpl#loadedFromCache` to `false`
+                          project.putUserData(PROJECT_LOADED_FROM_CACHE_BUT_HAS_NO_MODULES, true)
                       }
-                  }
-              } else {
-                  globalWsmAppliedToProjectWsm.complete(project)
-              }
-          } else {
-              LOG.info("Workspace model loaded without cache. Loading real project state into workspace model. ${Thread.currentThread()}")
-              val projectSyncJob = launch {
-                  val projectEntities = span("modules loading without cache") {
-                      val projectEntities = projectModelSynchronizer.loadProjectToEmptyStorage(project, workspaceModel)
                       loadModules(
                           project = project,
-                          targetBuilder = projectEntities?.builder,
-                          targetUnloadedEntitiesBuilder = projectEntities?.unloadedEntitiesBuilder,
+                          targetBuilder = null,
+                          targetUnloadedEntitiesBuilder = null,
                           workspaceModel = workspaceModel,
+                          globalWsmAppliedToProjectWsm = globalWsmAppliedToProjectWsm,
                       )
-                      projectEntities
                   }
-                  if (projectEntities?.builder != null) {
-                      @Suppress("DEPRECATION")
-                      project.serviceAsync<WorkspaceModelTopics>().notifyModulesAreLoaded()
+                  // without global libraries and SDKs on either side there is nothing to sync, and the write lock would stall the EDT
+                  if (globalWorkspaceModel.hasStateToApplyToProject(workspaceModel)) {
+                      backgroundWriteAction {
+                          try {
+                              globalWorkspaceModel.applyStateToProject(project)
+                          } finally {
+                              if (!initFacetsAfterTrackedLibraries) {
+                                  globalWsmAppliedToProjectWsm.complete(project)
+                              }
+                          }
+                      }
+                  } else if (!initFacetsAfterTrackedLibraries) {
+                      globalWsmAppliedToProjectWsm.complete(project)
                   }
-                  projectModelSynchronizer.applyLoadedStorage(projectEntities, workspaceModel)
-                  project.messageBus.syncPublisher(JpsProjectLoadedListener.LOADED).loaded()
+              } else {
+                  LOG.info("Workspace model loaded without cache. Loading real project state into workspace model. ${Thread.currentThread()}")
+                  val projectSyncJob = launch {
+                      val projectEntities = span("modules loading without cache") {
+                          val projectEntities = projectModelSynchronizer.loadProjectToEmptyStorage(project, workspaceModel)
+                          loadModules(
+                              project = project,
+                              targetBuilder = projectEntities?.builder,
+                              targetUnloadedEntitiesBuilder = projectEntities?.unloadedEntitiesBuilder,
+                              workspaceModel = workspaceModel,
+                          )
+                          projectEntities
+                      }
+                      if (projectEntities?.builder != null) {
+                          @Suppress("DEPRECATION")
+                          project.serviceAsync<WorkspaceModelTopics>().notifyModulesAreLoaded()
+                      }
+                      projectModelSynchronizer.applyLoadedStorage(projectEntities, workspaceModel)
+                      project.messageBus.syncPublisher(JpsProjectLoadedListener.LOADED).loaded()
+                  }
+
+                  // Set the project synchronization job on the global synchronizer to prevent race conditions
+                  JpsGlobalModelSynchronizer.getInstance().setProjectSynchronizationJob(projectSyncJob)
               }
 
-              // Set the project synchronization job on the global synchronizer to prevent race conditions
-              JpsGlobalModelSynchronizer.getInstance().setProjectSynchronizationJob(projectSyncJob)
+              span("tracked libraries setup") {
+                  val moduleDependencyIndex = coroutineScope {
+                      // required for setupTrackedLibrariesAndJdks - make sure that it is created to avoid blocking of EDT
+                      launch { serviceAsync<ProjectJdkTable>() }
+                      project.serviceAsync<ProjectRootManager>()
+                      ModuleDependencyIndex.getInstance(project)
+                  }
+                  // a project without modules has no dependencies to track; modules added later are tracked by the model change listener
+                  if (workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).any()) {
+                      backgroundWriteAction {
+                          moduleDependencyIndex.setupTrackedLibrariesAndJdks()
+                      }
+                  }
+              }
           }
-
-          span("tracked libraries setup") {
-              val moduleDependencyIndex = coroutineScope {
-                  // required for setupTrackedLibrariesAndJdks - make sure that it is created to avoid blocking of EDT
-                  launch { serviceAsync<ProjectJdkTable>() }
-                  project.serviceAsync<ProjectRootManager>()
-                  ModuleDependencyIndex.getInstance(project)
-              }
-              // a project without modules has no dependencies to track; modules added later are tracked by the model change listener
-              if (workspaceModel.currentSnapshot.entities(ModuleEntity::class.java).any()) {
-                  backgroundWriteAction {
-                      moduleDependencyIndex.setupTrackedLibrariesAndJdks()
-                  }
-              }
+          finally {
+              // the facet initialization holds the write intent on the EDT, so it starts after the write actions above
+              globalWsmAppliedToProjectWsm?.complete(project)
           }
 
           moduleLoadingTimeMs.addElapsedTime(start)

@@ -18,6 +18,7 @@ import com.intellij.openapi.project.ModuleListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.JDOMUtil
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.platform.workspace.jps.JpsProjectFileEntitySource
@@ -37,6 +38,7 @@ import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.UsefulTestCase.assertOneElement
+import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.rules.ProjectModelRule
 import com.intellij.testFramework.workspaceModel.updateProjectModel
 import com.intellij.workspaceModel.ide.impl.WorkspaceModelInitialTestContent
@@ -47,6 +49,7 @@ import com.intellij.workspaceModel.ide.impl.legacyBridge.facet.ModifiableFacetMo
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.ModuleManagerBridgeImpl
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.findModule
 import junit.framework.AssertionFailedError
+import kotlinx.coroutines.runBlocking
 import org.hamcrest.CoreMatchers
 import org.hamcrest.MatcherAssert
 import org.junit.Assert.assertEquals
@@ -59,6 +62,7 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import kotlin.test.assertNotNull
+import kotlin.time.Duration.Companion.seconds
 
 internal val MOCK_FACET_TYPE_ID = FacetEntityTypeId("MockFacetId")
 
@@ -79,6 +83,15 @@ class FacetModelBridgeTest {
 
   private val virtualFileManager: VirtualFileUrlManager
     get() = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager()
+
+  /**
+   * The facets of a project loaded from the cache initialize in a coroutine that the project open does not await.
+   */
+  private fun waitForFacetInitialization(isInitialized: () -> Boolean) {
+    runBlocking {
+      waitUntil("The facet is not initialized", 10.seconds) { isInitialized() }
+    }
+  }
 
   @Before
   fun registerFacetType() {
@@ -116,6 +129,16 @@ class FacetModelBridgeTest {
 
   @Test
   fun `facet with caching`() {
+    checkFacetLoadedFromCacheIsInitialized()
+  }
+
+  @Test
+  fun `facet with caching is initialized when the registry key is off`() {
+    Registry.get("ide.workspace.model.facets.init.after.tracked.libraries").setValue(false, disposableRule.disposable)
+    checkFacetLoadedFromCacheIsInitialized()
+  }
+
+  private fun checkFacetLoadedFromCacheIsInitialized() {
     val builder = MutableEntityStorage.create()
 
     val baseDir = projectModel.baseProjectDir.rootPath.resolve("test")
@@ -142,7 +165,7 @@ class FacetModelBridgeTest {
       val facet = assertOneElement(facets) as MockFacet
       assertEquals("MyFacet", facet.name)
       assertEquals("foo", facet.configuration.data)
-      assertTrue(facet.isInitialized)
+      waitForFacetInitialization { facet.isInitialized }
     }
   }
 
@@ -183,7 +206,7 @@ class FacetModelBridgeTest {
       val configProperties = facet.configuration.myProperties
       assertEquals("Android", configProperties.firstElement[0])
       assertEquals("Spring", configProperties.secondElement[0])
-      assertTrue(facet.isInitialized)
+      waitForFacetInitialization { facet.isInitialized }
     }
   }
 
