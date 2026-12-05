@@ -54,7 +54,7 @@ class CodeVisionView(val project: Project) {
       val needsKeeper = inlaysToDelete.any { it.renderer is BlockCodeVisionInlayRenderer }
       val editors = inlaysToDelete.map { it.editor }.filter { !it.isDisposed }.distinct().toTypedArray()
       val keeper = CodeVisionVisualVerticalPositionKeeper(*editors)
-      inlaysToDelete.forEach { Disposer.dispose(it) }
+      disposeInlaysInBatches(inlaysToDelete)
       inlaysToDelete.clear()
       if (needsKeeper)
         keeper.restoreOriginalLocation()
@@ -221,4 +221,25 @@ class CodeVisionView(val project: Project) {
   private fun repaintInlays() {
     inlays.forEach { it.repaint() }
   }
+}
+
+private const val INLAY_REMOVAL_BATCH_THRESHOLD = 100
+
+/**
+ * Disposes [inlays].
+ * The block inlays of one editor are disposed in batch mode when there are more than [INLAY_REMOVAL_BATCH_THRESHOLD] of them.
+ */
+internal fun disposeInlaysInBatches(inlays: Collection<Inlay<*>>) {
+  for ([editor, editorInlays] in inlays.groupBy { it.editor }) {
+    val (blockInlays, otherInlays) = editorInlays.partition { isBlockPlacement(it.placement) }
+    otherInlays.forEach { Disposer.dispose(it) }
+    val batch = blockInlays.size > INLAY_REMOVAL_BATCH_THRESHOLD && !editor.isDisposed
+    editor.inlayModel.execute(batch) {
+      blockInlays.forEach { Disposer.dispose(it) }
+    }
+  }
+}
+
+private fun isBlockPlacement(placement: Inlay.Placement): Boolean {
+  return placement == Inlay.Placement.ABOVE_LINE || placement == Inlay.Placement.BELOW_LINE
 }
