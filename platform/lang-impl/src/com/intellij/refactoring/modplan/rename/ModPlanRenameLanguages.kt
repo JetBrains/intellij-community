@@ -48,14 +48,8 @@ internal object ModPlanRenameLanguages {
         is ModPlanEdit.ReplaceText -> emptyList()
         is ModPlanEdit.Delete -> listOf(edit.file)
         is ModPlanEdit.Move -> listOf(edit.file)
-        is ModPlanEdit.Create -> {
-          if (!isSupportedFileType(FileTypeRegistry.getInstance().getFileTypeByFileName(edit.name))) return edit.parent
-          emptyList()
-        }
-        is ModPlanEdit.CreateBinary -> {
-          if (!isSupportedFileType(FileTypeRegistry.getInstance().getFileTypeByFileName(edit.name))) return edit.parent
-          emptyList()
-        }
+        is ModPlanEdit.Create -> if (isSupportedFileName(edit.name)) { emptyList() } else { return edit.parent }
+        is ModPlanEdit.CreateBinary -> if (isSupportedFileName(edit.name)) { emptyList() } else { return edit.parent }
         is ModPlanEdit.CreateDirectory -> emptyList()
         is ModPlanEdit.Navigate -> emptyList()
       }
@@ -82,6 +76,9 @@ internal object ModPlanRenameLanguages {
 
   private fun isSupportedFileType(fileType: FileType): Boolean =
     fileType !is LanguageFileType || isSupported(fileType.language)
+
+  private fun isSupportedFileName(name: String): Boolean =
+    isSupportedFileType(FileTypeRegistry.getInstance().getFileTypeByFileName(name))
 
   private fun isSupported(language: Language): Boolean =
     language === Language.ANY || ModPlanRenameSupportedLanguage.EP_NAME.extensionList.any { language.isKindOf(it.language) }

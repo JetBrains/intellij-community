@@ -18,7 +18,7 @@ import com.intellij.psi.createSmartFileRange
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.modplan.ModPlan
-import com.intellij.refactoring.modplan.ModPlanAnalysisResult
+import com.intellij.refactoring.modplan.ModPlanAnalysisResult.RefusedReason
 import com.intellij.refactoring.modplan.ModPlanChain
 import com.intellij.refactoring.modplan.ModPlanChainBuilder
 import com.intellij.refactoring.modplan.ModPlanOption
@@ -122,7 +122,7 @@ internal class RenamedSubjects private constructor(
 internal fun findRefusalOfTargetBeforeAnalysis(target: SymbolPointer, newName: String): ModPlan.RefusedPlan? {
   val element = target.element() ?: return ModPlanRenameRefactoring.ELEMENT_GONE_PLAN
   // A provider owns the element, so it has a processor.
-  fun notApplicable(message: @NlsContexts.DialogMessage String? = null) = ModPlan.RefusedPlan(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, element, message)
+  fun notApplicable(message: @NlsContexts.DialogMessage String? = null) = ModPlan.RefusedPlan(RefusedReason.NOT_APPLICABLE, element, message)
   PsiElementRenameHandler.getRenameErrorMessage(element.project, null, element, true)?.let { return notApplicable(it) }
   if (ModPlanRefactoring.isInReadOnlyContainer(element)) return notApplicable()
   RenameInputValidatorRegistry.getInputErrorValidator(element)?.`fun`(newName)?.let { return notApplicable(it) }
@@ -230,7 +230,7 @@ internal fun findRefusalOfNamesBeforeWrite(renamed: Map<PsiElement, String>): Mo
       RenameUtil.checkRename(element, newName)
     }
     catch (e: IncorrectOperationException) {
-      return ModPlan.RefusedPlan(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, element, e.message)
+      return ModPlan.RefusedPlan(RefusedReason.NOT_APPLICABLE, element, e.message)
     }
   }
   return null
@@ -256,13 +256,13 @@ internal fun addRelatedRenames(
   if (renamers.isEmpty()) return chainBuilder.passValue(renamedSubjects)
   val questionsToAsk = renamers.filter { it.renamer.hasAnythingToRename() }.mapIndexed { index, renamerOfFactory ->
     val renamer = renamerOfFactory.renamer
-    val factoryId = renamerOfFactory.factoryId
-    val keys = createKeysOfElements(factoryId, renamer)
-    val elementKeys = renamer.elements.filter { renamer.getNewName(it) != null }.mapNotNull { keys[it] }
+    val keys = createKeysOfElements(renamerOfFactory.factoryId, renamer)
     val suggestedRenames = renamer.elements.mapNotNull { element ->
-      keys[element]?.let { key -> renamer.getNewName(element)?.let { suggestedRename(key, element, it) } }
+      val key = keys[element] ?: return@mapNotNull null
+      val newName = renamer.getNewName(element) ?: return@mapNotNull null
+      SuggestedRename(key, element.name.orEmpty(), newName, locationOf(element))
     }
-    RelatedRenamesQuestion(factoryId, elementKeys, renamer.dialogDescription, suggestedRenames, renamer.isSelectedByDefault) { currentValues ->
+    RelatedRenamesQuestion(renamerOfFactory.factoryId, renamer.dialogDescription, suggestedRenames, renamer.isSelectedByDefault) { currentValues ->
       createRenamers(ModPlanChain.withOptionValues(request, currentValues), renamedSubjects, searches)
         .filter { it.renamer.hasAnythingToRename() }.getOrNull(index)?.renamer
     }
@@ -295,14 +295,13 @@ private fun searchAndPrepareChosenRenames(
 ): ModPlanChain<RenamedSubjects> {
   val request = chainBuilder.request
   val withChosen = renamedSubjects.withElements(renamedSubjects.elements.plus(chosenRenames))
-  var keptRenames = chosenRenames
-  for (subject in chosenRenames.subjects()) {
-    val owner = withChosen.findOwner(subject) ?: continue
-    if (searches.findOrReuseUsages(subject, owner, withChosen.elements, request).any { it is UnresolvableCollisionUsageInfo }) {
-      keptRenames = keptRenames.without(subject)
-    }
+  val subjectsWithCollision = chosenRenames.subjects().filter { subject ->
+    val owner = withChosen.findOwner(subject) ?: return@filter false
+    searches.findOrReuseUsages(subject, owner, withChosen.elements, request).any { it is UnresolvableCollisionUsageInfo }
   }
-  return keptRenames.subjects().fold(chainBuilder.passValue(withChosen.withElements(renamedSubjects.elements.plus(keptRenames)))) { chain, subject ->
+  val keptRenames = subjectsWithCollision.fold(chosenRenames) { renames, subject -> renames.without(subject) }
+  val withKept = withChosen.withElements(renamedSubjects.elements.plus(keptRenames))
+  return keptRenames.subjects().fold(chainBuilder.passValue(withKept)) { chain, subject ->
     chain.andThen { afterPrevious, current -> prepareSubject(afterPrevious, subject, current) }
   }
 }
@@ -392,7 +391,7 @@ private fun findElementsThatRenamersRenameWithChoice(
     for (element in renamer.elements) {
       val newName = renamer.getNewName(element) ?: continue
       if (!ModPlanRefactoring.isInReadOnlyContainer(element)) {
-        relatedRenames = relatedRenames.plus(ElementsForRename.of(SymbolPointer.of(element), newName))
+        relatedRenames = relatedRenames.plus(SymbolPointer.of(element), newName)
       }
     }
   }
@@ -430,11 +429,6 @@ private fun applyChoiceOfRelatedRenamesToRenamer(renamerOfFactory: RenamerOfFact
  */
 private class SuggestedRename(val key: String, val oldName: String, val newName: String, val location: @Nls String?)
 
-/** @return the rename of [element], whose key is [key], to [newName] for the fallback form of [RelatedRenamesQuestion] */
-@RequiresReadLock
-private fun suggestedRename(key: String, element: PsiElement, newName: String): SuggestedRename =
-  SuggestedRename(key, (element as? PsiNamedElement)?.name.orEmpty(), newName, locationOf(element))
-
 /**
  * @return the keys of the elements of [renamer] by the elements, see [ModPlanRenameOptions.keyOf]. An element whose key another element of
  * the renamer also has gets none, as one answer would overwrite the other. For example, two light accessors can give the offset of their field.
@@ -464,14 +458,12 @@ private fun locationOf(element: PsiElement): @Nls String? {
  * uses the usages of the searches of the chain, and searches again only if PSI changed since them.
  *
  * @property factoryId the [AutomaticRenamerFactory.getOptionId] of the factory of the renamer
- * @property elementKeys the keys of the elements that the renamer suggests a new name for
  * @property description the description of the dialog of the renamer, the label of the fallback form
- * @property suggestedRenames the suggested renames of the renamer, for the fallback form
+ * @property suggestedRenames the renames that the renamer suggests: the question is about their elements, and the fallback form shows them
  * @property selectedByDefault whether the fallback form starts with all [suggestedRenames] chosen, as [AutomaticRenamingDialog] does
  */
 private class RelatedRenamesQuestion(
   private val factoryId: String,
-  private val elementKeys: List<String>,
   private val description: @NlsContexts.Label String,
   private val suggestedRenames: List<SuggestedRename>,
   private val selectedByDefault: Boolean,
@@ -482,7 +474,7 @@ private class RelatedRenamesQuestion(
   /** Answered if the answers decide about every element of the renamer, as another renamer answers the same option. */
   override fun isAnswered(currentValues: ModPlanOptionValues): Boolean {
     val answeredElementKeys = currentValues.answeredKeys(ModPlanRenameOptions.RELATED_RENAMES).map { it.substringBeforeLast('	') }
-    return currentValues.has(ModPlanRenameOptions.RELATED_RENAMES) && answeredElementKeys.containsAll(elementKeys)
+    return currentValues.has(ModPlanRenameOptions.RELATED_RENAMES) && answeredElementKeys.containsAll(suggestedRenames.map { it.key })
   }
 
   /**

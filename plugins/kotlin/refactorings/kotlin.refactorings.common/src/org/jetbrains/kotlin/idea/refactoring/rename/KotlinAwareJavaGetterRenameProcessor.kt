@@ -489,7 +489,7 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
                 val renamed = LinkedHashMap<PsiElement, String>()
                 addOtherAccessors(mapOf(otherAccessor to otherName), renamed, PsiSearchHelper.getInstance(otherAccessor.project).getUseScope(otherAccessor))
                 for ((element, elementName) in renamed) {
-                    result = result.plus(ElementsForRename.of(SymbolPointer.of(element), elementName))
+                    result = result.plus(SymbolPointer.of(element), elementName)
                 }
             }
             afterQuestion.passValue(result)

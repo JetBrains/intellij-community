@@ -1068,6 +1068,7 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - elements():java.util.Map
 - newNameOf(com.intellij.model.SymbolPointer):java.lang.String
 - s:of(com.intellij.model.SymbolPointer,java.lang.String):com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename
+- plus(com.intellij.model.SymbolPointer,java.lang.String):com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename
 - plus(com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename):com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename
 - subjects():java.util.List
 - without(com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename

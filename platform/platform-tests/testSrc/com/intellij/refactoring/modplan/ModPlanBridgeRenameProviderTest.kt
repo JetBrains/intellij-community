@@ -317,7 +317,7 @@ class ModPlanBridgeRenameProviderTest {
     val (analysisOfTarget, analysisOfOther) = inBackground {
       val targetSubject = SymbolPointer.of(target)
       val otherSubject = SymbolPointer.of(other)
-      val elementsForRename = ElementsForRename.of(targetSubject, "renamed.txt").plus(ElementsForRename.of(otherSubject, "other2.txt"))
+      val elementsForRename = ElementsForRename.of(targetSubject, "renamed.txt").plus(otherSubject, "other2.txt")
       listOf(provider.analyze(targetSubject, elementsForRename, emptyList()),
              provider.analyze(otherSubject, elementsForRename, emptyList()))
     }

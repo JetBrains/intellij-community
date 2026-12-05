@@ -117,7 +117,7 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
       ElementsForRename result = elementsForRename;
       for (Map.Entry<PsiElement, String> entry : renamed.entrySet()) {
         if (entry.getKey() != current) {
-          result = result.plus(ElementsForRename.of(SymbolPointer.of(entry.getKey()), entry.getValue()));
+          result = result.plus(SymbolPointer.of(entry.getKey()), entry.getValue());
         }
       }
       return afterQuestions.passValue(result);

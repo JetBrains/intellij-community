@@ -241,6 +241,12 @@ public interface ModPlanRenameProvider {
       return new ElementsForRename(result);
     }
 
+    /** @return these new names, then {@code newName} of {@code subject} if it has none yet */
+    @RequiresReadLock
+    public @NotNull ElementsForRename plus(@NotNull SymbolPointer subject, @NotNull String newName) {
+      return plus(of(subject, newName));
+    }
+
     @RequiresReadLock
     public @NotNull ElementsForRename without(@NotNull SymbolPointer subject) {
       Map<SymbolPointer, String> result = new LinkedHashMap<>(myNewNames);

@@ -102,7 +102,7 @@ class ModPlanRenameEngineTest {
       val newName = elementsForRename.newNameOf(subject) ?: return chainBuilder.passValue(elementsForRename)
       log.add("prepare ${nameOf(element)} to $newName")
       return chainBuilder.passValue(alsoRenamed(element).fold(elementsForRename) { prepared, related ->
-        prepared.plus(ElementsForRename.of(SymbolPointer.of(related), newName + "2"))
+        prepared.plus(SymbolPointer.of(related), newName + "2")
       })
     }
 
@@ -174,7 +174,7 @@ class ModPlanRenameEngineTest {
       elementsForRename: ElementsForRename,
     ): ModPlanChain<ElementsForRename> {
       val newName = elementsForRename.newNameOf(subject) ?: return chainBuilder.passValue(elementsForRename)
-      return chainBuilder.passValue(elementsForRename.plus(ElementsForRename.of(SymbolPointer.of(related), newName + "3")))
+      return chainBuilder.passValue(elementsForRename.plus(SymbolPointer.of(related), newName + "3"))
     }
 
     override fun findUsages(subject: SymbolPointer, elementsForRename: ElementsForRename, request: ModPlanRequest): List<UsageInfo> =
