@@ -53,11 +53,11 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     val testArchive = createTestFile(archiveType, listOf(TestFile("top-level/test.txt")))
 
     val root1 = BuildDependenciesDownloader.extractFileToCacheLocation(
-      BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+      BuildPaths.COMMUNITY_ROOT, testArchive)
     Assert.assertEquals("top-level/test.txt", Files.readString(root1.resolve("top-level/test.txt")))
 
     val root2 = BuildDependenciesDownloader.extractFileToCacheLocation(
-      BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive,
+      BuildPaths.COMMUNITY_ROOT, testArchive,
       BuildDependenciesExtractOptions.STRIP_ROOT)
     Assert.assertEquals("top-level/test.txt", Files.readString(root2.resolve("test.txt")))
 
@@ -65,13 +65,13 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
 
     assertUpToDate {
       val root1_copy = BuildDependenciesDownloader.extractFileToCacheLocation(
-        BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+        BuildPaths.COMMUNITY_ROOT, testArchive)
       Assert.assertEquals(root1.toString(), root1_copy.toString())
     }
 
     assertUpToDate {
       val root2_copy = BuildDependenciesDownloader.extractFileToCacheLocation(
-        BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive, BuildDependenciesExtractOptions.STRIP_ROOT)
+        BuildPaths.COMMUNITY_ROOT, testArchive, BuildDependenciesExtractOptions.STRIP_ROOT)
       Assert.assertEquals(root2.toString(), root2_copy.toString())
     }
   }
@@ -84,7 +84,7 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     ))
 
     val root = BuildDependenciesDownloader.extractFileToCacheLocation(
-      BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+      BuildPaths.COMMUNITY_ROOT, testArchive)
 
     val symlinkFile = root.resolve("top-level/dir/test.symlink")
     if (SystemInfo.isWindows) {
@@ -104,7 +104,7 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     ))
 
     val root = BuildDependenciesDownloader.extractFileToCacheLocation(
-      BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+      BuildPaths.COMMUNITY_ROOT, testArchive)
 
     val symlinkFile = root.resolve("top-level/dir/test.symlink")
     if (SystemInfo.isWindows) {
@@ -126,7 +126,7 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     ))
 
     val root = BuildDependenciesDownloader.extractFileToCacheLocation(
-      BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+      BuildPaths.COMMUNITY_ROOT, testArchive)
 
     Assert.assertTrue(Files.getPosixFilePermissions(root.resolve("exec")).contains(PosixFilePermission.OWNER_EXECUTE))
     Assert.assertFalse(Files.getPosixFilePermissions(root.resolve("no-exec")).contains(PosixFilePermission.OWNER_EXECUTE))
@@ -139,7 +139,7 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
       TestFile("dir/test.symlink2"),
     ))
 
-    val root = extractFileToCacheLocation(testArchive, BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+    val root = extractFileToCacheLocation(testArchive, BuildPaths.COMMUNITY_ROOT)
 
     // will be skipped
     assertThat(root.resolve("dir/test.symlink")).doesNotExist()
@@ -154,7 +154,7 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     ))
 
     val root = BuildDependenciesDownloader.extractFileToCacheLocation(
-      BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+      BuildPaths.COMMUNITY_ROOT, testArchive)
 
     val target = root.resolve("dir/test.symlink/test.file")
 
@@ -171,7 +171,7 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
   fun `extractFileToCacheLocation - strip root with different leading components`() {
     val testArchive = createTestFile(archiveType, listOf(TestFile("top-level1/test1.txt"), TestFile("top-level2/test2.txt")))
 
-    BuildDependenciesDownloader.extractFileToCacheLocation(BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+    BuildDependenciesDownloader.extractFileToCacheLocation(BuildPaths.COMMUNITY_ROOT, testArchive)
 
     thrown.expectMessage(object : BaseMatcher<String>() {
       val prefix = "should start with previously found prefix"
@@ -187,7 +187,7 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     })
 
     BuildDependenciesDownloader.extractFileToCacheLocation(
-      BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive,
+      BuildPaths.COMMUNITY_ROOT, testArchive,
       BuildDependenciesExtractOptions.STRIP_ROOT)
   }
 
@@ -196,12 +196,12 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     val testArchive = createTestFile(archiveType, listOf(TestFile("a")))
 
     val root = BuildDependenciesDownloader.extractFileToCacheLocation(
-      BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+      BuildPaths.COMMUNITY_ROOT, testArchive)
     Assert.assertEquals("a", Files.readString(root.resolve("a")))
 
     assertUpToDate {
       val root2 = BuildDependenciesDownloader.extractFileToCacheLocation(
-        BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+        BuildPaths.COMMUNITY_ROOT, testArchive)
       Assert.assertEquals(root.toString(), root2.toString())
     }
 
@@ -209,7 +209,7 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
 
     assertSomethingWasExtracted {
       val root3 = BuildDependenciesDownloader.extractFileToCacheLocation(
-        BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory, testArchive)
+        BuildPaths.COMMUNITY_ROOT, testArchive)
       Assert.assertEquals(root.toString(), root3.toString())
     }
   }
@@ -232,20 +232,20 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     val testArchive = createTestFile(archiveType, listOf(TestFile("a"), TestFile("b")))
     val extractRoot = temp.newFolder().toPath()
 
-    BuildDependenciesDownloader.extractFile(testArchive, extractRoot, BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+    BuildDependenciesDownloader.extractFile(testArchive, extractRoot, BuildPaths.COMMUNITY_ROOT)
     Assert.assertEquals("a", Files.readString(extractRoot.resolve("a")))
     Assert.assertEquals("b", Files.readString(extractRoot.resolve("b")))
 
     assertUpToDate {
       BuildDependenciesDownloader.extractFile(testArchive, extractRoot,
-                                              BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+                                              BuildPaths.COMMUNITY_ROOT)
     }
 
     Files.delete(extractRoot.resolve("a"))
 
     assertSomethingWasExtracted {
       BuildDependenciesDownloader.extractFile(testArchive, extractRoot,
-                                              BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+                                              BuildPaths.COMMUNITY_ROOT)
     }
   }
 
@@ -254,7 +254,7 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     val testArchive = createTestFile(archiveType, listOf(TestFile("a"), TestFile("b")))
     val extractRoot = temp.newFolder().toPath()
 
-    BuildDependenciesDownloader.extractFile(testArchive, extractRoot, BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+    BuildDependenciesDownloader.extractFile(testArchive, extractRoot, BuildPaths.COMMUNITY_ROOT)
     Assert.assertEquals("a", Files.readString(extractRoot.resolve("a")))
     Assert.assertEquals("b", Files.readString(extractRoot.resolve("b")))
 
@@ -262,14 +262,14 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
       val otherPresentation = testArchive.parent.resolve(".").resolve(testArchive.fileName)
       Assert.assertNotEquals(testArchive, otherPresentation)
       BuildDependenciesDownloader.extractFile(otherPresentation, extractRoot,
-                                              BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+                                              BuildPaths.COMMUNITY_ROOT)
     }
 
     assertUpToDate {
       val otherPresentation2 = testArchive.resolve("..").resolve("..").resolve(testArchive.parent.fileName).resolve(testArchive.fileName)
       Assert.assertNotEquals(testArchive, otherPresentation2)
       BuildDependenciesDownloader.extractFile(otherPresentation2, extractRoot,
-                                              BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+                                              BuildPaths.COMMUNITY_ROOT)
     }
   }
 
@@ -278,17 +278,17 @@ internal class BuildDependenciesExtractTest(private val archiveType: TestArchive
     val testArchive = createTestFile(archiveType, emptyList())
     val extractRoot = temp.newFolder().toPath()
 
-    BuildDependenciesDownloader.extractFile(testArchive, extractRoot, BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+    BuildDependenciesDownloader.extractFile(testArchive, extractRoot, BuildPaths.COMMUNITY_ROOT)
     assertUpToDate {
       BuildDependenciesDownloader.extractFile(testArchive, extractRoot,
-                                              BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+                                              BuildPaths.COMMUNITY_ROOT)
     }
 
     Files.writeString(extractRoot.resolve("new"), "xx")
 
     assertSomethingWasExtracted {
       BuildDependenciesDownloader.extractFile(testArchive, extractRoot,
-                                              BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory)
+                                              BuildPaths.COMMUNITY_ROOT)
     }
   }
 

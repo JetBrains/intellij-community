@@ -3,7 +3,7 @@ package org.jetbrains.intellij.build.dependencies
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.intellij.build.dependencies.BuildDependenciesManualRunOnly.communityRootFromWorkingDirectory
+import org.jetbrains.intellij.build.BuildPaths
 import org.jetbrains.intellij.build.dependencies.JdkDownloader.Arch
 import org.jetbrains.intellij.build.dependencies.JdkDownloader.OS
 import org.jetbrains.intellij.build.dependencies.JdkDownloader.getJavaExecutable
@@ -15,7 +15,7 @@ import java.nio.file.Files
 class JdkDownloaderTest {
   @Test
   fun allJdkVariantsCouldBeDownloaded() {
-    val communityRoot = communityRootFromWorkingDirectory
+    val communityRoot = BuildPaths.COMMUNITY_ROOT
     for (os in JdkDownloader.OS.entries) {
       for (arch in listOf(JdkDownloader.Arch.X86_64, JdkDownloader.Arch.ARM64)) {
         if (os === JdkDownloader.OS.WINDOWS && arch === JdkDownloader.Arch.ARM64) {

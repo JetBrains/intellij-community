@@ -49,6 +49,7 @@ class CoverageTest {
       enableCoroutinesDump = false,
       options = BuildOptions().apply {
         useCompiledClassesFromProjectOutput = true
+        useTestCompilationOutput = true
       }
     ).asBazelIfNeeded
   }

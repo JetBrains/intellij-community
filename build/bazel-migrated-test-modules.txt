@@ -131,6 +131,7 @@ intellij.html.tools.tests.refactoring
 intellij.ide.starter.extended.uiAgent.tests
 intellij.ide.startup.importSettings.tests
 intellij.idea.community.build.tasks.tests
+intellij.idea.community.build.tasks.tests.buildScripts
 intellij.idea.community.main.tests
 intellij.idea.ultimate.build.tests.smoke
 intellij.java.compiler.heavy.tests
@@ -217,6 +218,7 @@ intellij.platform.analysis.impl.tests
 intellij.platform.backend.observation.tests
 intellij.platform.buildScripts.productDsl.tests
 intellij.platform.buildScripts.runtimeModuleRepository.tests
+intellij.platform.buildScripts.tests
 intellij.platform.buildScripts.usages.tests
 intellij.platform.buildView.tests
 intellij.platform.builtInServer.tests

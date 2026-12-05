@@ -1,6 +1,29 @@
+load("@community//build:bazel_targets_json.bzl", "current_bazel_targets_json")
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+BAZEL_TARGETS_JSON = current_bazel_targets_json()
+
+filegroup(
+    name = "testData",
+    srcs = glob(["testData/**"]),
+)
+
+jps_test(
+    name = "tests_test",
+    data = [
+        ":testData",
+        "//build:all_community_targets",
+        BAZEL_TARGETS_JSON,
+    ],
+    jvm_flags = [
+        "-Dintellij.build.bazel.targets.json.file=$(rlocationpath %s)" % BAZEL_TARGETS_JSON,
+    ],
+    tags = ["build-scripts-platform-tests"],
+    runtime_deps = [":tests_test_lib"],
+)
+### skip generation section `test intellij.platform.buildScripts.tests`
 
 ### auto-generated section `build intellij.platform.buildScripts.tests` start
 jvm_library(
@@ -84,10 +107,3 @@ jps_module(
     target = "tests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.buildScripts.tests` end
-
-### auto-generated section `test intellij.platform.buildScripts.tests` start
-jps_test(
-    name = "tests_test",
-    runtime_deps = [":tests_test_lib"],
-)
-### auto-generated section `test intellij.platform.buildScripts.tests` end

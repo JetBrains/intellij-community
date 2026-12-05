@@ -1,6 +1,8 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.dependencies
 
+import com.intellij.platform.bazel.runfiles.BazelLabel
+import com.intellij.platform.bazel.runfiles.BazelRunfiles
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.intellij.build.BuildDependenciesJps
 import org.jetbrains.intellij.build.BuildPaths
@@ -114,7 +116,12 @@ class BuildDependenciesJpsTest {
   }
 
   private fun getTestDataRoot(): Path {
-    val testData = BuildPaths.COMMUNITY_ROOT.communityRoot.resolve("platform/build-scripts/tests/testData")
+    val testData = if (BazelRunfiles.isRunningFromBazel) {
+      BazelRunfiles.getFileByLabel(BazelLabel.fromString("@community//platform/build-scripts/tests:testData"))
+    }
+    else {
+      BuildPaths.COMMUNITY_ROOT.communityRoot.resolve("platform/build-scripts/tests/testData")
+    }
     check(testData.isDirectory()) {
       "not a directory: $testData"
     }
