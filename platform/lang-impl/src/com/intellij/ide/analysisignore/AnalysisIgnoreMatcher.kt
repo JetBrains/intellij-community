@@ -22,6 +22,10 @@ class AnalysisIgnoreMatcher(
   // The lines that these patterns come from. The index compares two conditions by these lines.
   private val sources: List<String> = patterns.map { it.source }
 
+  // `true` if a pattern is negated. The last pattern that matches a file then decides, and [shouldExclude] asks the patterns one by one
+  // from the last. Without a negation, any pattern that matches decides, and the tiers below answer.
+  private val hasNegation: Boolean = patterns.any { it.negated }
+
   // The names of the patterns without a slash that match one exact name, of a file or of a directory. One lookup in [exactNameIds]
   // compares a name with all of them.
   private val exactNames: List<String> = patterns.mapNotNull { if (it.directoryOnly) null else it.exactName }
@@ -52,6 +56,7 @@ class AnalysisIgnoreMatcher(
 
   override fun shouldExclude(file: VirtualFile): Boolean {
     if (file == baseDir) return false
+    if (hasNegation) return lastMatchExcludes(file)
 
     var node: AnalysisIgnoreNode? = null
     if (exactNames.isNotEmpty() || namePatterns.isNotEmpty()) {
@@ -77,6 +82,27 @@ class AnalysisIgnoreMatcher(
       for (i in chainPatterns.indices) {
         if (chainPatterns[i].matchesChain(chain)) return true
       }
+    }
+    return false
+  }
+
+  /**
+   * Returns `true` if the last pattern that matches [file] is not negated. A file below an excluded directory stays excluded, as in git,
+   * because the index asks about each directory above the file as well.
+   */
+  private fun lastMatchExcludes(file: VirtualFile): Boolean {
+    val node = AnalysisIgnoreNode(file)
+    val depth = if (baseDir == null || depthLimit == 0) -1 else depthBelow(file)
+    var chain: List<AnalysisIgnoreNode>? = null
+    for (i in patterns.lastIndex downTo 0) {
+      val pattern = patterns[i]
+      val matches = when {
+        !pattern.anchored -> pattern.matchesName(node)
+        depth < 0 -> false
+        pattern.hasAnySegments -> pattern.matchesChain(chain ?: chainOf(node, depth).also { chain = it })
+        else -> depth == pattern.depth && pattern.matchesUpward(node)
+      }
+      if (matches) return !pattern.negated
     }
     return false
   }
@@ -133,15 +159,15 @@ class AnalysisIgnoreMatcher(
   }
 
   /**
-   * Returns `true` if the patterns exclude the path. [relativePath] is the path below the directory of the file, with a `/` between its
-   * components, and [name] is its last component.
+   * Returns `true` if the patterns exclude the path itself: the last pattern that matches it is not negated. [relativePath] is the path
+   * below the directory of the file, with a `/` between its components, and [name] is its last component.
    */
   fun isExcluded(relativePath: CharSequence, name: CharSequence, isDirectory: Boolean): Boolean {
     // The directory of the file itself. No pattern of the file names it.
     if (relativePath.isEmpty()) return false
 
-    for (i in patterns.indices) {
-      if (patterns[i].matches(relativePath, name, isDirectory)) return true
+    for (i in patterns.lastIndex downTo 0) {
+      if (patterns[i].matches(relativePath, name, isDirectory)) return !patterns[i].negated
     }
     return false
   }

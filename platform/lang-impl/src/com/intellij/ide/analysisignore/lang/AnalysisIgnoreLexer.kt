@@ -72,11 +72,26 @@ class AnalysisIgnoreLexer : LexerBase() {
     return end
   }
 
-  /** Returns the end of the content in `[start, lineEnd)`, without the trailing spaces. Returns [start] for spaces only. */
+  /**
+   * Returns the end of the content in `[start, lineEnd)`, without the trailing spaces. A `\` keeps the space after it. Returns [start] for
+   * spaces only.
+   */
   private fun contentEnd(start: Int, lineEnd: Int): Int {
     var end = lineEnd
     while (end > start && buffer[end - 1] == ' ') end--
+    if (end < lineEnd && isEscapedAt(start, end)) end++
     return end
+  }
+
+  /** Returns `true` if an odd count of `\` in `[start, index)` stands right before [index]. */
+  private fun isEscapedAt(start: Int, index: Int): Boolean {
+    var count = 0
+    var i = index - 1
+    while (i >= start && buffer[i] == '\\') {
+      count++
+      i--
+    }
+    return count % 2 == 1
   }
 
   private fun whiteSpaceEnd(start: Int): Int {

@@ -483,7 +483,7 @@ class AnalysisIgnoreDefaultExclusionsTest {
 
   @Test
   fun `the settings store no lines for the built-in lines and drop an unsupported line`() {
-    settings.setLines(listOf("node_modules", "!keep", "[ab]"))
+    settings.setLines(listOf("node_modules", "!", "[ab"))
     assertTrue(settings.isCustomized)
     assertEquals(listOf("node_modules"), settings.lines)
 

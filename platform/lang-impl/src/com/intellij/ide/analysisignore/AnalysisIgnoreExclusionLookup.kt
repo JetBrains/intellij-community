@@ -59,7 +59,10 @@ private fun findExclusions(
   return result.sortedDeepestFirst()
 }
 
-/** Adds to [result] each pattern of [lines] in [baseDir] that matches [file] or a directory between [baseDir] and [file]. */
+/**
+ * Adds to [result] each pattern of [lines] in [baseDir] that matches [file] or a directory between [baseDir] and [file], and that no later
+ * negated pattern includes again.
+ */
 private fun collectExclusions(baseDir: VirtualFile, lines: List<String>, file: VirtualFile, result: MutableList<AnalysisIgnoreExclusion>) {
   if (!VfsUtilCore.isAncestor(baseDir, file, true)) return
 
@@ -67,10 +70,10 @@ private fun collectExclusions(baseDir: VirtualFile, lines: List<String>, file: V
   var current = file
   while (current != baseDir) {
     val relativePath = VfsUtilCore.getRelativePath(current, baseDir, '/') ?: break
-    for (pattern in patterns) {
-      if (pattern.matches(relativePath, current.name, current.isDirectory)) {
-        result.add(AnalysisIgnoreExclusion(baseDir, pattern, current))
-      }
+    val matching = patterns.filter { it.matches(relativePath, current.name, current.isDirectory) }
+    val lastNegated = matching.indexOfLast { it.negated }
+    for (i in lastNegated + 1 until matching.size) {
+      result.add(AnalysisIgnoreExclusion(baseDir, matching[i], current))
     }
     current = current.parent ?: break
   }

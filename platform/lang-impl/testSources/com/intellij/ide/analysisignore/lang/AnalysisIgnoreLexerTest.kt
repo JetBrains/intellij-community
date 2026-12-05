@@ -45,6 +45,17 @@ class AnalysisIgnoreLexerTest {
   }
 
   @Test
+  fun `an escaped trailing space is content`() {
+    assertTokens(
+      "build\\  \nout\\\\ \n",
+      "PATTERN ('build\\ ')",
+      "WHITE_SPACE (' \\n')",
+      "PATTERN ('out\\\\')",
+      "WHITE_SPACE (' \\n')",
+    )
+  }
+
+  @Test
   fun `a tab is content`() {
     assertTokens(
       "build\t\n\t\n",

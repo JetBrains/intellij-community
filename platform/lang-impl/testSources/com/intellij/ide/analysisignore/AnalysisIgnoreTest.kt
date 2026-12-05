@@ -603,15 +603,15 @@ class AnalysisIgnoreTest {
 
   @Test
   @RegistryKey(key = ENABLED, value = "true")
-  fun `a line that the format leaves out changes nothing`() = runBlocking {
+  fun `a negated line takes a file back from an earlier line`() = runBlocking {
     val log = file("projectRoot/a.log")
     val keptLog = file("projectRoot/keep.log")
     val excludeFile = writeAnalysisIgnoreFile("projectRoot", "*.log", "!keep.log")
 
     discover(excludeFile)
 
-    // This format has no negation, and thus the '!keep.log' line says nothing and '*.log' takes both files.
-    assertEquals(setOf(log.url, keptLog.url), outOfContent(log, keptLog))
+    // The last line that matches a file decides, as in git, and thus '!keep.log' takes that file back from '*.log'.
+    assertEquals(setOf(log.url), outOfContent(log, keptLog))
   }
 
   @Test
@@ -896,6 +896,56 @@ class AnalysisIgnoreTest {
     assertEquals(listOf("/a/", "/later/"), registration.roots.map { it.second.source })
     assertEquals(listOf(aDir.url, projectRoot.url + "/later"), registration.roots.map { it.first.url })
     assertEquals(listOf("build", "*.log", "a/**/b"), registration.conditionPatterns.map { it.source })
+  }
+
+  @Test
+  fun `a file with a negated line registers every pattern as a condition`() {
+    // The order of the lines decides once a line is negated, and an excluded root would hold its path whatever a later line says.
+    val patterns = AnalysisIgnorePattern.compileAll(listOf("/out/", "*.log", "!/out/", "!keep.log"), caseSensitive = true)
+
+    val registration = splitForRegistration(urlOf(projectRoot), patterns)
+
+    assertEquals(emptyList<String>(), registration.roots.map { it.second.source })
+    assertEquals(listOf("/out/", "*.log", "!/out/", "!keep.log"), registration.conditionPatterns.map { it.source })
+  }
+
+  @Test
+  @RegistryKey(key = ENABLED, value = "true")
+  fun `a negated line includes again what an earlier line excludes, but not below an excluded directory`() = runBlocking {
+    val keepDir = dir("projectRoot/build/keep")
+    val otherDir = dir("projectRoot/build/other")
+    val outDir = dir("projectRoot/out")
+    val genKeep = dir("projectRoot/gen/keep")
+    val excludeFile = writeAnalysisIgnoreFile("projectRoot", "build/*", "!build/keep", "/out/", "!/out/", "gen/", "!gen/keep")
+
+    discover(excludeFile)
+
+    assertTrue(isInContent(keepDir))
+    assertFalse(isInContent(otherDir))
+    assertTrue(isInContent(outDir))
+    // As in git, a path below an excluded directory stays excluded.
+    assertFalse(isInContent(genKeep))
+  }
+
+  @Test
+  fun `with a negated line the last line that matches a file decides at every tier`() {
+    val keepLog = file("projectRoot/a/keep.log")
+    val log = file("projectRoot/a/build.log")
+    val nodeModules = dir("projectRoot/node_modules")
+    val docsApi = dir("projectRoot/docs/api")
+    val docsGuide = dir("projectRoot/docs/guide")
+    val xKeep = dir("projectRoot/x/y/keep")
+    val zKeep = dir("projectRoot/z/keep")
+
+    val matcher = matcherOf(projectRoot, caseSensitive = true,
+                            "*.log", "!keep.log", "node_modules", "/docs/*", "!/docs/api/", "**/keep", "!x/**/keep")
+    assertFalse(matcher.shouldExclude(keepLog))
+    assertTrue(matcher.shouldExclude(log))
+    assertTrue(matcher.shouldExclude(nodeModules))
+    assertFalse(matcher.shouldExclude(docsApi))
+    assertTrue(matcher.shouldExclude(docsGuide))
+    assertFalse(matcher.shouldExclude(xKeep))
+    assertTrue(matcher.shouldExclude(zKeep))
   }
 
   @Test
@@ -1377,7 +1427,7 @@ class AnalysisIgnoreTest {
   @Test
   @RegistryKey(key = ENABLED, value = "true")
   fun `the read of a file leaves out the lines that the format does not hold`() = runBlocking {
-    val excludeFile = writeAnalysisIgnoreFile("projectRoot", "build", "!keep", "[a-z].txt")
+    val excludeFile = writeAnalysisIgnoreFile("projectRoot", "build", "!", "[a-z.txt", "a***b")
 
     discover(excludeFile)
 

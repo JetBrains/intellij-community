@@ -16,6 +16,12 @@ import java.util.regex.PatternSyntaxException
 class AnalysisIgnorePattern internal constructor(
   // The line that this pattern comes from, without the trailing spaces.
   val source: String,
+  /**
+   * `true` for a pattern that starts with `!`. Such a pattern includes again what an earlier pattern of the same file excludes. The last
+   * pattern that matches a path decides, as in git. A path below an excluded directory stays excluded, because the index excludes the
+   * whole directory.
+   */
+  val negated: Boolean,
   // `true` for a pattern that ends with `/`. Such a pattern matches a directory only.
   val directoryOnly: Boolean,
   /**
@@ -24,8 +30,8 @@ class AnalysisIgnorePattern internal constructor(
    */
   val anchored: Boolean,
   /**
-   * The path below the directory of the file that an anchored pattern without a wildcard names, with a `/` between its components.
-   * `null` for every other pattern.
+   * The path below the directory of the file that an anchored pattern without a wildcard names, with a `/` between its components and
+   * without the escapes. `null` for every other pattern, and for a [negated] one.
    */
   val literalPath: String?,
   private val segments: List<AnalysisIgnoreSegment>,
@@ -43,7 +49,7 @@ class AnalysisIgnorePattern internal constructor(
     get() = segments.size
 
   /**
-   * Returns `true` if this pattern matches the path itself.
+   * Returns `true` if this pattern matches the path itself. A [negated] pattern that matches the path includes it again.
    */
   fun matches(relativePath: CharSequence, name: CharSequence, isDirectory: Boolean): Boolean {
     if (directoryOnly && !isDirectory) return false
@@ -109,10 +115,14 @@ class AnalysisIgnorePattern internal constructor(
 
   companion object {
     /**
-     * Returns the pattern that [line] holds, without the trailing spaces. Returns `null` for a blank line and for a comment.
+     * Returns the pattern that [line] holds, without the trailing spaces. A `\` keeps the space after it, as in git. Returns `null` for a
+     * blank line and for a comment.
      */
     fun patternSource(line: String): String? {
-      val source = line.trimEnd(' ')
+      var end = line.length
+      while (end > 0 && line[end - 1] == ' ') end--
+      if (end < line.length && line.isEscapedAt(end)) end++
+      val source = line.substring(0, end)
       return if (source.isEmpty() || source[0] == '#') null else source
     }
 
@@ -132,23 +142,33 @@ class AnalysisIgnorePattern internal constructor(
       val parsed = parse(source)
       return AnalysisIgnorePattern(
         source = source,
+        negated = parsed.negated,
         directoryOnly = parsed.directoryOnly,
         anchored = parsed.anchored,
-        literalPath = literalPathOf(parsed.body, parsed.anchored),
+        literalPath = if (parsed.negated) null else literalPathOf(parsed.body, parsed.anchored),
         segments = segmentsOf(parsed.body, parsed.anchored, caseSensitive),
       )
     }
 
     fun compileAll(sources: List<String>, caseSensitive: Boolean): List<AnalysisIgnorePattern> = sources.map { compile(it, caseSensitive) }
 
-    private fun unsupportedReason(source: String): AnalysisIgnoreUnsupported? {
-      if (source.startsWith('!')) return AnalysisIgnoreUnsupported.Negation
+    private fun unsupportedReason(line: String): AnalysisIgnoreUnsupported? {
+      val source = if (line.startsWith('!')) line.substring(1) else line
+      if (source.isEmpty()) return AnalysisIgnoreUnsupported.Negation
 
       var i = 0
       while (i < source.length) {
         when (source[i]) {
-          '[' -> return AnalysisIgnoreUnsupported.CharacterClass
-          '\\' -> return AnalysisIgnoreUnsupported.Escape
+          '[' -> {
+            val end = source.classEnd(i)
+            if (end < 0 || !source.isValidClass(i, end)) return AnalysisIgnoreUnsupported.CharacterClass
+            i = end
+          }
+          '\\' -> {
+            // A `\` takes the next character as itself. A `/` is no character of a name, and nothing follows the last character.
+            if (i + 1 == source.length || source[i + 1] == '/') return AnalysisIgnoreUnsupported.Escape
+            i += 2
+          }
           '*' -> {
             var end = i
             while (end < source.length && source[end] == '*') end++
@@ -167,7 +187,8 @@ class AnalysisIgnorePattern internal constructor(
      * Returns the parts of [source] that do not depend on the case sensitivity of a file system.
      */
     private fun parse(source: String): Parsed {
-      var body = source
+      val negated = source.startsWith('!')
+      var body = if (negated) source.substring(1) else source
 
       val directoryOnly = body.endsWith('/')
       if (directoryOnly) {
@@ -184,7 +205,7 @@ class AnalysisIgnorePattern internal constructor(
         anchored = false
       }
 
-      return Parsed(directoryOnly = directoryOnly, anchored = anchored, body = body)
+      return Parsed(negated = negated, directoryOnly = directoryOnly, anchored = anchored, body = body)
     }
   }
 }
@@ -304,19 +325,19 @@ sealed interface AnalysisIgnoreUnsupported {
   // The text of this reason for the log. It is not a string for the user.
   val message: String
 
-  // A leading `!`.
+  // A `!` and nothing after it. A `!` before a pattern negates that pattern.
   object Negation : AnalysisIgnoreUnsupported {
-    override val message: String get() = "a negation"
+    override val message: String get() = "a '!' without a pattern"
   }
 
-  // A `[`. It opens a class of characters
+  // A `[` that no `]` of the same path component closes, a class by name as `[:digit:]`, or a range from a higher character to a lower one.
   object CharacterClass : AnalysisIgnoreUnsupported {
-    override val message: String get() = "a class of characters"
+    override val message: String get() = "a malformed class of characters"
   }
 
-  // A `\`. It takes the next character as itself.
+  // A `\` at the end of the line or before a `/`. Anywhere else it takes the next character as itself.
   object Escape : AnalysisIgnoreUnsupported {
-    override val message: String get() = "an escape"
+    override val message: String get() = "an escape of nothing or of a '/'"
   }
 
   // A run of [length] asterisks. This format holds only `*` and `**`.
@@ -341,6 +362,7 @@ sealed interface AnalysisIgnoreUnsupported {
  * as for `/`.
  */
 private class Parsed(
+  val negated: Boolean,
   val directoryOnly: Boolean,
   val anchored: Boolean,
   val body: String,
@@ -355,8 +377,9 @@ private val LOG = logger<AnalysisIgnorePattern>()
  */
 private fun literalPathOf(body: String, anchored: Boolean): String? {
   if (!anchored || !body.hasNoWildcard()) return null
-  if (body.split('/').any { it.isEmpty() || it == "." || it == ".." }) return null
-  return body
+  val components = body.split('/').map { it.unescaped() }
+  if (components.any { it.isEmpty() || it == "." || it == ".." }) return null
+  return components.joinToString("/")
 }
 
 /**
@@ -383,22 +406,37 @@ private fun segmentsOf(body: String, anchored: Boolean, caseSensitive: Boolean):
 private fun nameSegmentOf(component: String, ignoreCase: Boolean): AnalysisIgnoreSegment = when {
   component.isEmpty() -> AnalysisIgnoreSegment.NoName
   component == "*" || component == "**" -> AnalysisIgnoreSegment.AnyName
-  component.hasNoWildcard() -> AnalysisIgnoreSegment.Literal(component, ignoreCase)
-  component.isSuffixMask() -> AnalysisIgnoreSegment.Suffix(component.substring(1), ignoreCase)
+  component.hasNoWildcard() -> AnalysisIgnoreSegment.Literal(component.unescaped(), ignoreCase)
+  component.isSuffixMask() -> AnalysisIgnoreSegment.Suffix(component.substring(1).unescaped(), ignoreCase)
   else -> regexOf(component, ignoreCase)?.let { AnalysisIgnoreSegment.Glob(it) } ?: AnalysisIgnoreSegment.NoName
 }
 
 /**
- * Returns the regex of one [component] of a path. A `*` and a `?` stop at a slash, and every other character means itself.
+ * Returns the regex of one [component] of a path. A `*` and a `?` stop at a slash, a `[...]` is a class of characters, a `\` takes the
+ * next character as itself, and every other character means itself.
  */
 private fun regexOf(component: String, ignoreCase: Boolean): Pattern? {
   val regexText = StringBuilder(component.length * 2)
-  for (c in component) {
-    when (c) {
+  var i = 0
+  while (i < component.length) {
+    when (val c = component[i]) {
       '*' -> regexText.append("[^/]*")
       '?' -> regexText.append("[^/]")
+      '\\' -> if (i + 1 < component.length) regexText.appendLiteral(component[++i])
+      '[' -> {
+        val end = component.classEnd(i)
+        if (end < 0) {
+          regexText.appendLiteral(c)
+        }
+        else {
+          regexText.appendClass(component, i, end)
+          i = end
+          continue
+        }
+      }
       else -> regexText.appendLiteral(c)
     }
+    i++
   }
 
   val flags = if (ignoreCase) Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE else 0
@@ -413,14 +451,126 @@ private fun regexOf(component: String, ignoreCase: Boolean): Pattern? {
 
 private const val REGEX_METACHARACTERS: String = "\\^\$.|?*+()[]{}"
 
+// The characters that mean something inside a class of a regex. Two `&` intersect two classes in a regex of Java.
+private const val CLASS_METACHARACTERS: String = "\\^-[]&"
+
 /** Returns `true` if the run of the receiver in `[start, end)` fills a whole component of the path. */
 private fun String.fillsComponent(start: Int, end: Int): Boolean =
   (start == 0 || this[start - 1] == '/') && (end == length || this[end] == '/')
 
-private fun String.hasNoWildcard(): Boolean = none { it == '*' || it == '?' }
+/** Returns `true` if the receiver holds no `*`, no `?` and no `[`, apart from those after a `\`. */
+private fun String.hasNoWildcard(): Boolean {
+  var i = 0
+  while (i < length) {
+    when (this[i]) {
+      '\\' -> i += 2
+      '*', '?', '[' -> return false
+      else -> i++
+    }
+  }
+  return true
+}
 
 /** Returns `true` if the receiver is one `*` followed by characters that mean themselves, as `*.log` is. */
-private fun String.isSuffixMask(): Boolean = length > 1 && this[0] == '*' && indexOf('*', 1) < 0 && indexOf('?') < 0
+private fun String.isSuffixMask(): Boolean = length > 1 && this[0] == '*' && substring(1).hasNoWildcard()
+
+/** Returns the receiver without its escapes: each `\` gives way to the character after it. */
+private fun String.unescaped(): String {
+  if (indexOf('\\') < 0) return this
+  val result = StringBuilder(length)
+  var i = 0
+  while (i < length) {
+    if (this[i] == '\\') i++
+    if (i < length) result.append(this[i])
+    i++
+  }
+  return result.toString()
+}
+
+/** Returns `true` if an odd count of `\` stands right before [index], so that the character at [index] means itself. */
+private fun String.isEscapedAt(index: Int): Boolean {
+  var count = 0
+  var i = index - 1
+  while (i >= 0 && this[i] == '\\') {
+    count++
+    i--
+  }
+  return count % 2 == 1
+}
+
+/**
+ * Returns the index after the `]` that closes the class of characters that opens with the `[` at [start], or `-1` if no `]` of the same
+ * path component closes it. A `]` right after the `[`, or right after a leading `!` or `^`, is a member of the class, as in git.
+ */
+private fun String.classEnd(start: Int): Int {
+  var i = start + 1
+  if (i < length && (this[i] == '!' || this[i] == '^')) i++
+  if (i < length && this[i] == ']') i++
+  while (i < length) {
+    when (this[i]) {
+      ']' -> return i + 1
+      '/' -> return -1
+      '\\' -> i += 2
+      else -> i++
+    }
+  }
+  return -1
+}
+
+/**
+ * Returns `true` if the class of characters in `[start, end)` holds no class by name, as `[:digit:]`, and no range from a higher character
+ * to a lower one. A regex of Java refuses such a range.
+ */
+private fun String.isValidClass(start: Int, end: Int): Boolean =
+  !substring(start, end).contains("[:") && classMembersOf(this, start, end).ranges.none { (from, to) -> from > to }
+
+/** The members of one class of characters, without the escapes. */
+private class ClassMembers(val negated: Boolean, val singles: String, val ranges: List<Pair<Char, Char>>)
+
+/** Returns the members of the class of characters in `[start, end)` of [component]. */
+private fun classMembersOf(component: String, start: Int, end: Int): ClassMembers {
+  var i = start + 1
+  val negated = component[i] == '!' || component[i] == '^'
+  if (negated) i++
+  // The index of the closing `]`.
+  val last = end - 1
+  val singles = StringBuilder()
+  val ranges = ArrayList<Pair<Char, Char>>()
+  while (i < last) {
+    if (component[i] == '\\' && i + 1 < last) i++
+    val from = component[i]
+    // A `-` between two members makes a range. A `-` at the start or at the end of the class, or after a `\`, means itself.
+    if (i + 2 < last && component[i + 1] == '-') {
+      i += 2
+      if (component[i] == '\\' && i + 1 < last) i++
+      ranges.add(from to component[i])
+    }
+    else {
+      singles.append(from)
+    }
+    i++
+  }
+  return ClassMembers(negated, singles.toString(), ranges)
+}
+
+/** Appends the class of characters in `[start, end)` of [component] as a class of a regex. */
+private fun StringBuilder.appendClass(component: String, start: Int, end: Int) {
+  val members = classMembersOf(component, start, end)
+  append('[')
+  if (members.negated) append('^')
+  for (c in members.singles) appendClassLiteral(c)
+  for ((from, to) in members.ranges) {
+    appendClassLiteral(from)
+    append('-')
+    appendClassLiteral(to)
+  }
+  append(']')
+}
+
+private fun StringBuilder.appendClassLiteral(c: Char) {
+  if (c in CLASS_METACHARACTERS) append('\\')
+  append(c)
+}
 
 private fun StringBuilder.appendLiteral(c: Char) {
   if (c in REGEX_METACHARACTERS) append('\\')
