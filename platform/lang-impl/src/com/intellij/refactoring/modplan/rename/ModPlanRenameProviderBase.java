@@ -19,7 +19,6 @@ import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.ModPlanQuestion;
 import com.intellij.refactoring.modplan.ModPlanRenameableElement;
 import com.intellij.refactoring.modplan.ModPlanRequest;
-import com.intellij.refactoring.rename.CollisionUsageInfo;
 import com.intellij.refactoring.rename.RenameUtilBase;
 import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo;
 import com.intellij.refactoring.rename.naming.AutomaticRenamer;
@@ -162,18 +161,12 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
   public @NotNull List<AutomaticRenamer> renamers(@NotNull SymbolPointer subject,
                                                   @NotNull ElementsForRename elementsForRename,
                                                   @NotNull List<AutomaticRenamerFactory> factories,
-                                                  @NotNull List<SubjectUsage> usages) {
-    List<UsageInfo> usageInfos = new ArrayList<>();
-    for (SubjectUsage usage : usages) {
-      if (usage instanceof FoundUsage found) {
-        usageInfos.add(found.usage());
-      }
-    }
+                                                  @NotNull List<UsageInfo> usages) {
     PsiElement element = subject.element();
     String newName = elementsForRename.newNameOf(subject);
     if (element == null || newName == null) return List.of();
     List<AutomaticRenamerFactory> applicableFactories = ContainerUtil.filter(factories, factory -> factory.isApplicable(element));
-    return ContainerUtil.map(applicableFactories, factory -> factory.createRenamer(element, newName, usageInfos));
+    return ContainerUtil.map(applicableFactories, factory -> factory.createRenamer(element, newName, usages));
   }
 
   /** @return the usages of {@code element}, as the legacy rename finds them with the processor, see {@link ModPlanRenameUtil#ownUsages} */
@@ -193,45 +186,34 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
     return new MultiMap<>();
   }
 
-  /** The search of the usages of a subject: every usage of {@code usagesOf} with its place. */
+  /** The search of the usages of a subject: the usages of {@code usagesOf}. */
   @Override
-  public @NotNull @Unmodifiable List<SubjectUsage> findUsages(@NotNull SymbolPointer subject,
-                                                            @NotNull ElementsForRename elementsForRename,
-                                                            @NotNull ModPlanRequest request) {
+  public @NotNull @Unmodifiable List<UsageInfo> findUsages(@NotNull SymbolPointer subject,
+                                                           @NotNull ElementsForRename elementsForRename,
+                                                           @NotNull ModPlanRequest request) {
     PsiElement element = subject.element();
     String newName = elementsForRename.newNameOf(subject);
     Map<PsiElement, String> renamed = elementsForRename.elements();
     if (element == null || newName == null || renamed == null) return List.of();
-    List<SubjectUsage> result = new ArrayList<>();
-    for (UsageInfo usage : usagesOf(element, newName, request, renamed)) {
-      PsiElement usageElement = usage.getElement();
-      boolean hasPlace = usageElement != null && !(usage instanceof UnresolvableCollisionUsageInfo);
-      result.add(new FoundUsage(usage, hasPlace ? SmartPointersKt.createSmartFileRange(usageElement, usage.getRangeInElement()) : null));
-    }
-    return result;
+    return usagesOf(element, newName, request, renamed);
   }
 
   /**
    * The edits of {@link #analyze(PsiElement, String, List, Map)}. The target also gets the conflicts of
-   * {@link #nameConflicts(PsiElement, String, Map)}. A usage that {@link #findUsages} of this class did not find refuses the plan.
+   * {@link #nameConflicts(PsiElement, String, Map)}.
    */
   @Override
   @RequiresBackgroundThread
   public @NotNull ModPlanAnalysisResult analyze(@NotNull SymbolPointer subject,
                                                 @NotNull ElementsForRename elementsForRename,
-                                                @NotNull List<SubjectUsage> keptUsages) {
+                                                @NotNull List<UsageInfo> keptUsages) {
     PsiElement element = subject.element();
     String newName = elementsForRename.newNameOf(subject);
     Map<PsiElement, String> renamed = elementsForRename.elements();
     if (element == null || newName == null || renamed == null) {
       return new ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE);
     }
-    List<UsageInfo> usages = new ArrayList<>();
-    for (SubjectUsage usage : keptUsages) {
-      if (!(usage instanceof FoundUsage found)) return new ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED);
-      usages.add(found.usage());
-    }
-    ModPlanAnalysisResult result = analyze(element, newName, usages, renamed);
+    ModPlanAnalysisResult result = analyze(element, newName, keptUsages, renamed);
     if (!(result instanceof ModPlanAnalysisResult.Found(List<ModPlanEdit> edits, ModPlanConflicts conflicts)) ||
         !subject.isSameSymbol(elementsForRename.subjects().getFirst())) {
       return result;
@@ -340,20 +322,5 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
       return List.of();
     }
     return List.of(ModPlanRenameUtil.createDeclarationEdit(element, newName));
-  }
-
-  /** A usage of {@code usagesOf} with its place, see {@link #findUsages}. */
-  private record FoundUsage(@NotNull UsageInfo usage, @Nullable SmartPsiFileRange place) implements SubjectUsage {
-    /** A usage whose element the run renames is not shown, unless it is a text occurrence or has an edit of its own. */
-    @Override
-    public boolean isShownWith(@NotNull Map<PsiElement, String> renamed) {
-      return usage instanceof NonCodeUsageInfo || usage instanceof ModPlanWritableUsageInfo || !renamed.containsKey(usage.getElement());
-    }
-
-    @Override
-    public @Nullable CollisionKind collisionKind() {
-      if (usage instanceof UnresolvableCollisionUsageInfo) return CollisionKind.UNRESOLVABLE;
-      return usage instanceof CollisionUsageInfo ? CollisionKind.RESOLVABLE : null;
-    }
   }
 }

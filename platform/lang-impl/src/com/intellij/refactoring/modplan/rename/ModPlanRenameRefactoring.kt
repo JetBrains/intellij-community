@@ -33,10 +33,9 @@ import com.intellij.refactoring.modplan.ModPlanRefactoring
 import com.intellij.refactoring.modplan.ModPlanRenameableElement
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage.CollisionKind
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.rename.PsiElementRenameHandler
+import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo
 import com.intellij.usageView.UsageInfo
 import com.intellij.usageView.UsageViewBundle
 import com.intellij.usageView.UsageViewUtil
@@ -138,7 +137,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       return unchangedPlan(afterQuestions, target, substitution)
     }
     refusalOfTargetBeforeAnalysis(target, substitution.newName)?.let { refusal ->
-      return afterQuestions.passValue(ModPlanFinalStep { refusal })
+      return afterQuestions.finish { refusal }
     }
     val elements = ElementsForRename.of(target, substitution.newName).plus(additionalRenames)
     val searches = ModPlanRenameSearches()
@@ -169,7 +168,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     subject: SymbolPointer,
   ): RenameChain {
     val refusal = ModPlan.RefusedPlan(reason, subject.element(), null)
-    return chainBuilder.passValue(ModPlanFinalStep { refusal })
+    return chainBuilder.finish { refusal }
   }
 
   /**
@@ -181,7 +180,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     val elements = renamedSubjects.elements
     val subjects = elements.subjects()
     if (subjects.isEmpty()) {
-      return chainBuilder.passValue(ModPlanFinalStep { ELEMENT_GONE_PLAN })
+      return chainBuilder.finish { ELEMENT_GONE_PLAN }
     }
     val owners = ArrayList<Pair<SymbolPointer, ModPlanRenameProvider>>()
     for (subject in subjects) {
@@ -213,36 +212,39 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     owners: List<Pair<SymbolPointer, ModPlanRenameProvider>>,
     searches: ModPlanRenameSearches,
   ): ModPlan {
-    // A SmartPsiFileRange hashes only its file, and its equality takes a read action, so the sets hold the file and the offsets.
-    fun keyOf(place: SmartPsiFileRange): Triple<VirtualFile?, Int, Int>? =
-      place.range?.let { range -> Triple(place.virtualFile, range.startOffset, range.endOffset) }
-
     val foundUsages = owners.map { [subject, owner] -> searches.findOrReuseUsages(subject, owner, elementsForRename, request) }
     val renamed = elementsForRename.elements()
                   ?: return ELEMENT_GONE_PLAN
-    // The place that the preview shows. The final set of the renamed elements decides whether the preview shows the usage.
-    fun shownPlaceOf(usage: SubjectUsage): SmartPsiFileRange? = usage.place()?.takeIf { usage.isShownWith(renamed) }
-
-    // A place that an earlier subject found is its own; the usages of one subject may share a place, such as a collision and a reference.
-    val placesOfEarlierSubjects = HashSet<Triple<VirtualFile?, Int, Int>>()
     val skipNonProjectUsages = request.optionValues().get(ModPlanRenameOptions.SKIP_NON_PROJECT_USAGES)
     val projectFileIndex = ProjectFileIndex.getInstance(request.project())
+    val placeKeysOfEarlierSubjects = HashSet<UsagePlaceKey>()
+    val shownPlaceKeys = HashSet<UsagePlaceKey>()
+    val usagePlaces = ArrayList<SmartPsiFileRange>()
     val keptUsages = foundUsages.map { foundUsagesOfSubject ->
-      val usagesOfSubject = foundUsagesOfSubject.filter { usage ->
-        usage.collisionKind() == CollisionKind.RESOLVABLE || shownPlaceOf(usage)?.let { keyOf(it) } !in placesOfEarlierSubjects
-      }
-      usagesOfSubject.filterNot { it.collisionKind() == CollisionKind.RESOLVABLE }
-        .mapNotNullTo(placesOfEarlierSubjects) { usage -> shownPlaceOf(usage)?.let { keyOf(it) } }
-      usagesOfSubject.filter { usage ->
-        val place = shownPlaceOf(usage)
-        val file = place?.virtualFile
-        when {
-          place == null -> true
-          ModPlanRefactoring.isExcluded(request, place) -> false
-          skipNonProjectUsages && file != null && !projectFileIndex.isInContent(file) -> false
-          else -> true
+      val keptUsagesOfSubject = ArrayList<UsageInfo>()
+      val placeKeysOfSubject = HashSet<UsagePlaceKey>()
+      for (usage in foundUsagesOfSubject) {
+        // The final set of the renamed elements decides whether the preview shows the usage.
+        val place = if (isShown(usage, renamed)) { findPlace(usage) } else { null }
+        if (place == null) {
+          keptUsagesOfSubject.add(usage)
+          continue
         }
+        val placeKey = place.range?.let { range -> UsagePlaceKey(place.virtualFile, range.startOffset, range.endOffset) }
+        // A place that an earlier subject found is its own. The usages of one subject may share a place, such as a collision and a
+        // reference, and a resolvable collision shares the place of an earlier subject, see isResolvableCollision.
+        if (placeKey != null && !isResolvableCollision(usage)) {
+          if (placeKey in placeKeysOfEarlierSubjects) continue
+          placeKeysOfSubject.add(placeKey)
+        }
+        val file = place.virtualFile
+        if (ModPlanRefactoring.isExcluded(request, place)) continue
+        if (skipNonProjectUsages && file != null && !projectFileIndex.isInContent(file)) continue
+        keptUsagesOfSubject.add(usage)
+        if (placeKey == null || shownPlaceKeys.add(placeKey)) usagePlaces.add(place)
       }
+      placeKeysOfEarlierSubjects.addAll(placeKeysOfSubject)
+      keptUsagesOfSubject
     }
     val edits = ArrayList<ModPlanEdit>()
     var usageConflicts = ModPlanConflicts.EMPTY
@@ -269,9 +271,9 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     return try {
       val commandName = RefactoringBundle.message("renaming.0.1.to.2", UsageViewUtil.getType(targetElement),
                                                   DescriptiveNameUtil.getDescriptiveName(targetElement), renamed.getValue(targetElement))
-      val usagePlaces = keptUsages.flatten().mapNotNull { shownPlaceOf(it) }.distinctBy { keyOf(it) ?: it }
+      val writtenUsages = keptUsages.flatten().filter { it !is UnresolvableCollisionUsageInfo }
       ModPlan.createPlan(edits, conflicts, commandName, REFACTORING_ID, targetElement, false, usagePlaces,
-                         writeEventsForListeners(renamed, usagePlaces))
+                         writeEventsForListeners(renamed, writtenUsages))
     }
     // The language refuses an edit, as it refuses a write of the legacy rename.
     catch (e: IncorrectOperationException) {
@@ -282,11 +284,11 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
   /**
    * What the write tells the listeners, as the legacy rename does: the data before the write has the primary element, every rename and
    * the usages that the plan writes. The data after it has the primary element, and every renamed element is reported to its listeners.
-   * A usage is reported as its place: the file and the range. A usage with no place is not reported.
+   * The usages are the ones that the owners found and the user did not exclude, as `BaseRefactoringProcessor.doRefactoring` reports them.
    */
   private fun writeEventsForListeners(
     renamed: Map<PsiElement, String>,
-    usagePlaces: List<SmartPsiFileRange>,
+    usages: List<UsageInfo>,
   ): Supplier<ModPlanRefactoring.WriteEvent> {
     val pointers = renamed.mapKeys { [element, _] -> SmartPointerManager.createPointer(element) }
     val primaryPointer = pointers.keys.first()
@@ -294,7 +296,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       val beforeData = RefactoringEventData()
       primaryPointer.element?.let { beforeData.addElement(it) }
       beforeData.addRenames(pointers.entries.mapNotNull { [pointer, newName] -> pointer.element?.let { it to newName } }.toMap())
-      beforeData.addUsages(usagePlaces.filter { it.range != null }.map { usagePlace -> UsageInfo(usagePlace, usagePlace, false, false) })
+      beforeData.addUsages(usages)
       val changes = pointers.keys.mapNotNull { pointer ->
         pointer.element?.let { ModPlanRefactoring.ElementChange(it, ModPlanRefactoring.ElementChange.Kind.RENAMED) { pointer.element } }
       }
@@ -375,3 +377,9 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     }
   }
 }
+
+/**
+ * The file and the offsets of a place of a usage. A [SmartPsiFileRange] hashes only its file, and its equality takes a read action, so
+ * the sets of the places hold this key.
+ */
+private data class UsagePlaceKey(val file: VirtualFile?, val startOffset: Int, val endOffset: Int)

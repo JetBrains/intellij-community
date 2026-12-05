@@ -1072,16 +1072,6 @@ c:com.intellij.refactoring.memberPushDown.PushDownProcessor
 - plus(com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename):com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename
 - subjects():java.util.List
 - without(com.intellij.model.SymbolPointer):com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$ElementsForRename
-*:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage
-- collisionKind():com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage$CollisionKind
-- isShownWith(java.util.Map):Z
-- a:place():com.intellij.psi.SmartPsiFileRange
-*e:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage$CollisionKind
-- java.lang.Enum
-- sf:RESOLVABLE:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage$CollisionKind
-- sf:UNRESOLVABLE:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage$CollisionKind
-- s:valueOf(java.lang.String):com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage$CollisionKind
-- s:values():com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$SubjectUsage$CollisionKind[]
 *f:com.intellij.refactoring.modplan.rename.ModPlanRenameProvider$Substitution
 - java.lang.Record
 - <init>(com.intellij.model.SymbolPointer,java.lang.String):V

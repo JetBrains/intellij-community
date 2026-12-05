@@ -11,6 +11,8 @@ import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiNamedElement
+import com.intellij.psi.SmartPsiFileRange
+import com.intellij.psi.createSmartFileRange
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.modplan.ModPlan
@@ -23,14 +25,16 @@ import com.intellij.refactoring.modplan.ModPlanQuestion
 import com.intellij.refactoring.modplan.ModPlanRefactoring
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage.CollisionKind
 import com.intellij.refactoring.rename.AutomaticRenamingDialog
+import com.intellij.refactoring.rename.CollisionUsageInfo
 import com.intellij.refactoring.rename.PsiElementRenameHandler
 import com.intellij.refactoring.rename.RenameInputValidatorRegistry
 import com.intellij.refactoring.rename.RenameUtil
+import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo
 import com.intellij.refactoring.rename.naming.AutomaticRenamer
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
+import com.intellij.refactoring.util.NonCodeUsageInfo
+import com.intellij.usageView.UsageInfo
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.concurrency.annotations.RequiresReadLock
@@ -45,7 +49,7 @@ import java.util.IdentityHashMap
  * changed since its search.
  */
 internal class ModPlanRenameSearches {
-  private class Search(val usages: List<SubjectUsage>, val modificationCount: Long)
+  private class Search(val usages: List<UsageInfo>, val modificationCount: Long)
 
   private val searches = IdentityHashMap<SymbolPointer, Search>()
 
@@ -64,7 +68,7 @@ internal class ModPlanRenameSearches {
     owner: ModPlanRenameProvider,
     elements: ElementsForRename,
     request: ModPlanRequest,
-  ): List<SubjectUsage> {
+  ): List<UsageInfo> {
     val modificationCount = PsiModificationTracker.getInstance(request.project()).modificationCount
     searches[subject]?.takeIf { it.modificationCount == modificationCount }?.let { return it.usages }
     val usages = owner.findUsages(subject, elements, request)
@@ -132,6 +136,28 @@ internal fun refusalOfTargetBeforeAnalysis(target: SymbolPointer, newName: Strin
   return null
 }
 
+/** The place of [usage] that a preview shows and the user may exclude; null for a collision that cannot be resolved. */
+internal fun findPlace(usage: UsageInfo): SmartPsiFileRange? {
+  val element = usage.element
+  if (element == null || usage is UnresolvableCollisionUsageInfo) return null
+  return element.createSmartFileRange(usage.rangeInElement)
+}
+
+/** A usage at an element that the run renames is not shown, unless it is a text occurrence or has an edit of its own. */
+internal fun isShown(usage: UsageInfo, renamed: Map<PsiElement, String>): Boolean =
+  usage is NonCodeUsageInfo || usage is ModPlanWritableUsageInfo || usage.element !in renamed
+
+/**
+ * Whether an edit resolves the collision that [usage] is, so the usage stays if a usage of an earlier subject has the same place. Another
+ * usage does not stay there: two usages at one place are one reference that two subjects found, such as a call that a method and its
+ * overrider both find. The engine keeps the first.
+ *
+ * Example: the field `isUTM` and the parameter `UTM` both become `utm` in `isUTM = UTM`. The field finds `isUTM` as its reference and
+ * writes `utm`. The parameter finds the same place as a reference that it hides and writes `this.utm`. The plan needs both edits.
+ */
+internal fun isResolvableCollision(usage: UsageInfo): Boolean =
+  usage is CollisionUsageInfo && usage !is UnresolvableCollisionUsageInfo
+
 /**
  * The refusal of [renamed], the elements by their new names, before the write. As the legacy rename does after its conflicts, the
  * language refuses a name that it cannot write, such as a keyword.
@@ -187,8 +213,11 @@ internal fun addRelatedRenames(
 }
 
 /**
- * Searches each element of [chosenRenames], then adds the ones that stay to [renamedSubjects] and prepares them. An element with a
- * [CollisionKind.UNRESOLVABLE] usage keeps its name and is not prepared, as in `AutomaticRenamer.findUsages`. The rest is renamed.
+ * Searches each element of [chosenRenames], then adds the ones that stay to [renamedSubjects] and prepares them. An element with an
+ * [UnresolvableCollisionUsageInfo] usage keeps its name and is not prepared, as in `AutomaticRenamer.findUsages`. The rest is renamed.
+ * No edit resolves such a collision, so the element cannot get its new name. Example: the rename of the class `D` to `A` suggests the
+ * rename of the property `d` to `a`, and the class has a property `a` already. For another subject [ModPlanRenameProvider.analyze]
+ * reports the collision as a conflict.
  * Nothing shows the element that is left out. A chosen element with no owner stays with no search, as the legacy rename renames it,
  * and the final step refuses the run as not supported. Only a chosen element is prepared: in the legacy rename an element that
  * the rename of another one adds renames nothing more.
@@ -207,7 +236,7 @@ private fun searchAndPrepareChosenRenames(
   var keptRenames = chosenRenames
   for (subject in chosenRenames.subjects()) {
     val owner = withChosen.ownerOf(subject) ?: continue
-    if (searches.findOrReuseUsages(subject, owner, withChosen.elements, request).any { it.collisionKind() == CollisionKind.UNRESOLVABLE }) {
+    if (searches.findOrReuseUsages(subject, owner, withChosen.elements, request).any { it is UnresolvableCollisionUsageInfo }) {
       keptRenames = keptRenames.without(subject)
     }
   }

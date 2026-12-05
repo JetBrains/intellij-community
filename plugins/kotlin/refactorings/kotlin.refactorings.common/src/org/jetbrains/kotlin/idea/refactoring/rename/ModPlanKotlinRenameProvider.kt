@@ -17,7 +17,6 @@ import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
@@ -443,9 +442,9 @@ class ModPlanKotlinLightOriginRenameProvider : ModPlanRenameProvider {
         return chainBuilder.passValue(declaration?.let { Substitution(SymbolPointer.of(it), newName) })
     }
 
-    override fun findUsages(subject: SymbolPointer, elementsForRename: ElementsForRename, request: ModPlanRequest): List<SubjectUsage> = emptyList()
+    override fun findUsages(subject: SymbolPointer, elementsForRename: ElementsForRename, request: ModPlanRequest): List<UsageInfo> = emptyList()
 
-    override fun analyze(subject: SymbolPointer, elementsForRename: ElementsForRename, keptUsages: List<SubjectUsage>): ModPlanAnalysisResult {
+    override fun analyze(subject: SymbolPointer, elementsForRename: ElementsForRename, keptUsages: List<UsageInfo>): ModPlanAnalysisResult {
         return ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED)
     }
 }

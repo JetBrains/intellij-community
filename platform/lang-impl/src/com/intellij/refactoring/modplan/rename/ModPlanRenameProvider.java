@@ -4,7 +4,6 @@ package com.intellij.refactoring.modplan.rename;
 import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.psi.PsiElement;
-import com.intellij.psi.SmartPsiFileRange;
 import com.intellij.refactoring.modplan.ModPlanAnalysisResult;
 import com.intellij.refactoring.modplan.ModPlanChain;
 import com.intellij.refactoring.modplan.ModPlanChainBuilder;
@@ -12,6 +11,7 @@ import com.intellij.refactoring.modplan.ModPlanQuestion;
 import com.intellij.refactoring.modplan.ModPlanRequest;
 import com.intellij.refactoring.rename.naming.AutomaticRenamer;
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory;
+import com.intellij.usageView.UsageInfo;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import org.jetbrains.annotations.ApiStatus;
@@ -66,7 +66,7 @@ import java.util.Map;
  *   <li>{@link #substituteRequest}: the substitution. {@link #searchStorage}: where the search options of the target are kept.
  *   {@link #prepare}: what is renamed with a subject, as {@code prepareRenaming}.</li>
  *   <li>{@link #findUsages}: search the usages. The engine runs the search after every question of the run, once for each subject, and
- *   keeps the {@link SubjectUsage}s. {@link #analyze}: the edits and the conflicts of the usages that the
+ *   keeps the {@link UsageInfo}s. {@link #analyze}: the edits and the conflicts of the usages that the
  *   user did not exclude, and for the target also the conflicts of the new names. The engine calls it again after each exclusion, so it
  *   asks nothing and searches nothing. A provider whose code works with the legacy {@code UsageInfo}s extends
  *   {@link ModPlanRenameProviderBase} and overrides its hooks. A hook never returns a chain. The provider asks the user through the
@@ -179,54 +179,8 @@ public interface ModPlanRenameProvider {
   default @NotNull @Unmodifiable List<AutomaticRenamer> renamers(@NotNull SymbolPointer subject,
                                                                  @NotNull ElementsForRename elementsForRename,
                                                                  @NotNull List<AutomaticRenamerFactory> factories,
-                                                                 @NotNull List<SubjectUsage> usages) {
+                                                                 @NotNull List<UsageInfo> usages) {
     return List.of();
-  }
-
-  /**
-   * A usage of a subject that the search of a provider found. The engine keeps it and gives the kept ones to {@link #analyze}. If two subjects found
-   * one place, the engine gives the place only to the first subject, unless the usage is a {@link CollisionKind#RESOLVABLE} collision.
-   */
-  interface SubjectUsage {
-    /** @return the place that a preview shows and the user may exclude; null if the usage is not shown, see also {@link #isShownWith} */
-    @Nullable SmartPsiFileRange place();
-
-    /**
-     * @param renamed every element that the run renames, with its new name
-     * @return whether a preview shows the {@link #place} of the usage in the run that renames {@code renamed}; by default, true. The engine
-     * asks it in the final step, so the answer sees an element that a renamer added after the search.
-     */
-    @RequiresReadLock
-    default boolean isShownWith(@NotNull Map<PsiElement, String> renamed) {
-      return true;
-    }
-
-    /** @return the kind of the collision that the usage is; null if it is not a collision */
-    default @Nullable CollisionKind collisionKind() {
-      return null;
-    }
-
-    enum CollisionKind {
-      /**
-       * An edit resolves the collision, so the usage stays if a usage of an earlier subject has the same place. Another usage does not
-       * stay there: two usages at one place are one reference that two subjects found, such as a call that a method and its overrider
-       * both find. The engine keeps the first.
-       * <p>
-       * Example: the field {@code isUTM} and the parameter {@code UTM} both become {@code utm} in {@code isUTM = UTM}. The field finds
-       * {@code isUTM} as its reference and writes {@code utm}. The parameter finds the same place as a reference that it hides and writes
-       * {@code this.utm}. The plan needs both edits.
-       */
-      RESOLVABLE,
-      /**
-       * No edit resolves the collision, so the subject cannot get its new name. Example: the rename of the class {@code D} to {@code A}
-       * suggests the rename of the property {@code d} to {@code a}, and the class has a property {@code a} already.
-       * <p>
-       * The engine reads it for an element that a renamer suggested. It leaves the element out of the run and renames the rest, as the
-       * legacy rename does in {@code AutomaticRenamer#findUsages}. For another subject {@link ModPlanRenameProvider#analyze} reports the collision as a
-       * conflict.
-       */
-      UNRESOLVABLE
-    }
   }
 
   /**
@@ -238,14 +192,21 @@ public interface ModPlanRenameProvider {
    * again, also for an exclusion.
    * <p>
    * Rule: a question that comes after a search must not change an option that the search reads. No code checks it.
+   * <p>
+   * What the engine reads from a usage: its element and range are the place that a preview shows and the user may exclude. A
+   * {@link com.intellij.refactoring.rename.CollisionUsageInfo} shares a place with a reference of an earlier subject, and the engine keeps
+   * both. An {@link com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo} has no place, and it drops a related rename of the
+   * element that a renamer suggested. A usage at an element that the run renames is not shown, unless it is a
+   * {@link com.intellij.refactoring.util.NonCodeUsageInfo} or a {@link ModPlanWritableUsageInfo}. If two subjects find one place, the
+   * engine gives it only to the first subject.
    *
    * @param elementsForRename everything that the run renames so far
    * @param request the request with the answers at the time of the search
    */
   @RequiresReadLock
-  @NotNull @Unmodifiable List<SubjectUsage> findUsages(@NotNull SymbolPointer subject,
-                                                     @NotNull ElementsForRename elementsForRename,
-                                                     @NotNull ModPlanRequest request);
+  @NotNull @Unmodifiable List<UsageInfo> findUsages(@NotNull SymbolPointer subject,
+                                                    @NotNull ElementsForRename elementsForRename,
+                                                    @NotNull ModPlanRequest request);
 
   /**
    * The edits and the conflicts of the rename of {@code subject} and of {@code keptUsages}, as {@code renameElement} gets the usages that
@@ -256,7 +217,7 @@ public interface ModPlanRenameProvider {
    * {@code findExistingNameConflicts} of the legacy processor. As in the legacy rename, only the target gets them. They may search, so
    * the analysis runs in the background.
    * <p>
-   * The engine gives a place that two subjects found only to the first one, see {@link SubjectUsage}. The edits of all subjects run in one
+   * The engine gives a place that two subjects found only to the first one, see {@link #findUsages}. The edits of all subjects run in one
    * copy of each file. A reference is written at its range, see {@link ModPlanRenameUtil#createReferenceEdits}, so the write of an earlier
    * subject can move the reference or build its element again.
    *
@@ -267,7 +228,7 @@ public interface ModPlanRenameProvider {
   @RequiresBackgroundThread
   @NotNull ModPlanAnalysisResult analyze(@NotNull SymbolPointer subject,
                                          @NotNull ElementsForRename elementsForRename,
-                                         @NotNull List<SubjectUsage> keptUsages);
+                                         @NotNull List<UsageInfo> keptUsages);
 
   /**
    * The subjects that a run renames, with their new names, in the order that the engine found them: the requested subject, or what is

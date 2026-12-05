@@ -27,7 +27,6 @@ import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.SubjectUsage
 import com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
 import com.intellij.refactoring.modplan.rename.ModPlanWritableUsageInfo
 import com.intellij.refactoring.rename.BindablePsiReference
@@ -326,21 +325,5 @@ class ModPlanBridgeRenameProviderTest {
     assertEquals(listOf("name conflict of target.txt"),
                  (analysisOfTarget as ModPlanAnalysisResult.Found).conflicts.conflicts.flatMap { it.messages })
     assertThat((analysisOfOther as ModPlanAnalysisResult.Found).conflicts.conflicts).isEmpty()
-  }
-
-  @Test
-  fun testUsageThatTheProviderDidNotFindIsNotSupported() {
-    val target = myFixture.addFileToProject("target.txt", "t")
-    val fileProvider = ModPlanRenameProvider.EP_NAME.findExtensionOrFail(RenamePsiFileProcessor.ModPlanRenamePsiFileProvider::class.java)
-    val foreignUsage = object : SubjectUsage {
-      override fun place(): SmartPsiFileRange? = null
-    }
-
-    val analysis = inBackground {
-      val subject = SymbolPointer.of(target)
-      fileProvider.analyze(subject, ElementsForRename.of(subject, "renamed.txt"), listOf(foreignUsage))
-    }
-
-    assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, (analysis as ModPlanAnalysisResult.Refused).reason)
   }
 }
