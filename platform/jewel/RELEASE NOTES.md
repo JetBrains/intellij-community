@@ -19,6 +19,31 @@
 * **[JEWEL-1472](https://youtrack.jetbrains.com/issue/JEWEL-1472)** `DefaultMarkdownBlockRenderer.resolveImages` no
   longer runs for blocks without images. If you override it, it now sees only blocks that contain at least one image
   ([#3756](https://github.com/JetBrains/intellij-community/pull/3756))
+* **[JEWEL-1226](https://youtrack.jetbrains.com/issue/JEWEL-1226)** On Windows and Linux, clicking a scrollbar track
+  now pages towards the click instead of jumping to it, matching the Swing scrollbar, which reserves the jump for a
+  middle click. Only macOS has a system preference for this. This affects every `VerticalScrollbar` and
+  `HorizontalScrollbar`, not only the new indicator
+  ([#3637](https://github.com/JetBrains/intellij-community/pull/3637))
+* **[JEWEL-1226](https://youtrack.jetbrains.com/issue/JEWEL-1226)** Holding the mouse down on a scrollbar track now
+  repeats the scroll every 60 ms instead of every 100 ms, matching the Swing scrollbar in the IDE. This affects
+  every `VerticalScrollbar` and `HorizontalScrollbar`, not only the new indicator
+  ([#3637](https://github.com/JetBrains/intellij-community/pull/3637))
+
+### New features
+
+* **[JEWEL-1226](https://youtrack.jetbrains.com/issue/JEWEL-1226)** Introduced an experimental
+  `Modifier.scrollIndicator()` that draws a Jewel-styled scrollbar over any scrollable content, without the layout
+  constraints of a scrollable container. It works with any `ScrollableState` that exposes a `ScrollIndicatorState`,
+  including scroll, lazy list, lazy grid, lazy staggered grid, and pager states, and it matches the Swing scrollbar
+  behaviour. A collapsed overlay track does not take clicks, and hover expand/collapse waits default to Swing's
+  150 ms and 300 ms. See the
+  [scroll indicator guide](https://github.com/JetBrains/intellij-community/blob/master/platform/jewel/docs/scroll-indicator.md)
+  for usage and guidance on when to prefer a scrollable container instead
+  ([#3637](https://github.com/JetBrains/intellij-community/pull/3637))
+* **[JEWEL-1226](https://youtrack.jetbrains.com/issue/JEWEL-1226)** `ScrollbarVisibility` gains `expandDelay` and
+  `collapseDelay`. The new indicator consumes them. The `WhenScrolling` styles default them to 150 ms and 300 ms.
+  `VerticalScrollbar` and `HorizontalScrollbar` do not read them yet
+  ([#3637](https://github.com/JetBrains/intellij-community/pull/3637))
 
 ### Bug fixes
 
@@ -43,6 +68,12 @@
   `thumbSize.height` when it calculates its minimum width and vertical track position. Tracks now center vertically on
   non-square thumbs, and the minimum width scales with the thumb width
   ([#3777](https://github.com/JetBrains/intellij-community/pull/3777))
+* **[JEWEL-973](https://youtrack.jetbrains.com/issue/JEWEL-973)** Markdown code blocks in the IDE now highlight
+  languages from Markdown plugin code fence providers
+  ([#3704](https://github.com/JetBrains/intellij-community/pull/3704))
+* **[JEWEL-1449](https://youtrack.jetbrains.com/issue/JEWEL-1449)** Fixed the alpha of nested icon layers on the new
+  Icons API. A nested layer now multiplies its alpha by the alpha of its parent layer. Before, it ignored the alpha
+  of the parent ([#3687](https://github.com/JetBrains/intellij-community/pull/3687))
 
 ## v0.43 (2026-11-17)
 
@@ -63,15 +94,6 @@
   an `OnOffButtonStyle`, for example `OnOffButtonStyle.light()` or `OnOffButtonStyle.dark()`. `ComponentStyling.light()`
   and `dark()` give the new parameter a default value, so their callers compile unchanged
   ([#3690](https://github.com/JetBrains/intellij-community/pull/3690))
-* **[JEWEL-1440](https://youtrack.jetbrains.com/issue/JEWEL-1440)** Source-breaking: the `onDismissRequest` callback of
-  `Popup` and `PopupContainer` now receives the `InputMode` that caused the dismissal
-  ([#3662](https://github.com/JetBrains/intellij-community/pull/3662))
-  * A lambda literal such as `onDismissRequest = { close() }` compiles unchanged.
-  * A value of type `() -> Unit`, such as `::close` or a stored lambda, no longer compiles. Wrap it in a lambda:
-    `onDismissRequest = { close() }`.
-  * A custom `PopupRenderer` should override the `Popup` overload whose `onDismissRequest` takes an `InputMode`. An
-    override of an old overload still compiles with a deprecation warning, and it reports every dismissal as
-    `InputMode.Touch`.
 
 ### New features
 
@@ -142,10 +164,6 @@ Binary compatibility is kept. The old signatures below stay as hidden deprecated
 * **[JEWEL-225](https://youtrack.jetbrains.com/issue/JEWEL-225)** `ComponentStyling.light()`/`dark()` and the
   `DefaultComponentStyling` constructor without `onOffButtonStyle`
   ([#3690](https://github.com/JetBrains/intellij-community/pull/3690))
-* **[JEWEL-1440](https://youtrack.jetbrains.com/issue/JEWEL-1440)** `Popup` and `PopupContainer` with a zero-argument
-  `onDismissRequest`. The `PopupRenderer.Popup` overloads with a zero-argument `onDismissRequest` are deprecated at
-  the warning level, so existing renderers still compile
-  ([#3662](https://github.com/JetBrains/intellij-community/pull/3662))
 
 ## v0.42 (2026-10-08)
 
@@ -194,6 +212,15 @@ window in which long-deprecated APIs are removed; do not expect this release to 
   `leadingIcon` and `trailingIcon`, which it previously ignored. If you pass icons to an undecorated text field, they
   will now be visible; remove them to keep the old appearance
   ([#3392](https://github.com/JetBrains/intellij-community/pull/3392))
+* **[JEWEL-1440](https://youtrack.jetbrains.com/issue/JEWEL-1440)** Source-breaking: the `onDismissRequest` callback of
+  `Popup` and `PopupContainer` now receives the `InputMode` that caused the dismissal
+  ([#3662](https://github.com/JetBrains/intellij-community/pull/3662))
+  * A lambda literal such as `onDismissRequest = { close() }` compiles unchanged.
+  * A value of type `() -> Unit`, such as `::close` or a stored lambda, no longer compiles. Wrap it in a lambda:
+    `onDismissRequest = { close() }`.
+  * A custom `PopupRenderer` should override the `Popup` overload whose `onDismissRequest` takes an `InputMode`. An
+    override of an old overload still compiles with a deprecation warning, and it reports every dismissal as
+    `InputMode.Touch`.
 
 ### New features
 
@@ -232,6 +259,17 @@ window in which long-deprecated APIs are removed; do not expect this release to 
   ([#3634](https://github.com/JetBrains/intellij-community/pull/3634))
   * `dividerDisabled` defaults to `divider`. In the bridge, it is read from `Group.disabledSeparatorColor`, like Swing's
     `TitledSeparator`.
+* **[JEWEL-750](https://youtrack.jetbrains.com/issue/JEWEL-750)** Markdown scroll sync is now continuous and
+  bidirectional, and works with both `Markdown` and `LazyMarkdown` previews. The new `ContinuousScrollingSynchronizer`
+  follows the editor between block tops instead of jumping from block to block, and `syncScrolling` keeps an editor
+  `ScrollState` and a preview in step in both directions. `TextLayoutResult.sourceLineOffsets()` supplies the line
+  positions for an editor that is a Compose text field
+  ([#3639](https://github.com/JetBrains/intellij-community/pull/3639))
+* **[JEWEL-750](https://youtrack.jetbrains.com/issue/JEWEL-750)** `ScrollingSynchronizer.create` now supports
+  `LazyListState`, where it previously returned `null` and logged a warning. Use `LazyListState` with `LazyMarkdown`,
+  and `ScrollState` with `Markdown` ([#3639](https://github.com/JetBrains/intellij-community/pull/3639))
+* **[JEWEL-750](https://youtrack.jetbrains.com/issue/JEWEL-750)** The standalone sample's Markdown demo now syncs the
+  editor and the preview ([#3639](https://github.com/JetBrains/intellij-community/pull/3639))
 
 ### Bug fixes
 
@@ -248,6 +286,14 @@ window in which long-deprecated APIs are removed; do not expect this release to 
 * **[JEWEL-1415](https://youtrack.jetbrains.com/issue/JEWEL-1415)** Fixed `InlineBanner` crashing when measured with an
   unbounded width, for example inside a horizontally scrollable parent, or in a `JewelComposePanel` whose Swing host
   asks for its preferred size ([#3632](https://github.com/JetBrains/intellij-community/pull/3632))
+* **[JEWEL-919](https://youtrack.jetbrains.com/issue/JEWEL-919)** Checkbox and radio Error/Warning outlines follow
+  Swing more closely, including selected and focused states
+  ([#3651](https://github.com/JetBrains/intellij-community/pull/3651))
+* **[JEWEL-1265](https://youtrack.jetbrains.com/issue/JEWEL-1265)** Speed search in `SpeedSearchableComboBox` now
+  highlights the matched item even when the mouse is resting over another row in the popup
+  ([#3652](https://github.com/JetBrains/intellij-community/pull/3652))
+* **[JEWEL-1436](https://youtrack.jetbrains.com/issue/JEWEL-1436)** Prevent IntelliJ Platform JNA classes from leaking
+  into the standalone runtime ([#3645](https://github.com/JetBrains/intellij-community/pull/3645))
 
 ### Deprecated API
 
@@ -262,6 +308,10 @@ window in which long-deprecated APIs are removed; do not expect this release to 
   the `GroupHeaderColors` constructor without `dividerDisabled` are now hidden deprecated overloads, kept for binary
   compatibility only; source callers resolve to the new overloads unchanged
   ([#3634](https://github.com/JetBrains/intellij-community/pull/3634))
+* **[JEWEL-1440](https://youtrack.jetbrains.com/issue/JEWEL-1440)** The `Popup` and `PopupContainer` overloads with a
+  zero-argument `onDismissRequest` are now hidden deprecated overloads, kept for binary compatibility only. The
+  `PopupRenderer.Popup` overloads with a zero-argument `onDismissRequest` are deprecated at the warning level, so
+  existing renderers still compile ([#3662](https://github.com/JetBrains/intellij-community/pull/3662))
 
 ### Migration guide for removed APIs
 
@@ -645,11 +695,8 @@ dependencies {
 
 ### ‚ö†Ô∏è Important Changes
 
-* **[JEWEL-1024](https://youtrack.jetbrains.com/issue/JEWEL-1024)** [Binary breaking change!] The `isVisible` property
-  in `SpeedSearchArea` changed from `val` to `var`, adding a setter to the ABI. Code that implements this type against
-  an older version will fail with `AbstractMethodError` at runtime once the setter is called (plain usage/reading
-  `isVisible` is unaffected). Recompile against this version.
-* **[JEWEL-1212](https://youtrack.jetbrains.com/issue/JEWEL-1212)** introduces a behavioural breaking change for list-based combo boxes:
+* **[JEWEL-1212](https://youtrack.jetbrains.com/issue/JEWEL-1212)** introduces a behavioural breaking change for list-based combo
+  boxes ([#3384](https://github.com/JetBrains/intellij-community/pull/3384)):
   * The default sizing behaviour for `ListComboBox`, `EditableListComboBox`, and `SpeedSearchableComboBox` popup has changed from
     pixel-based to row-count-based. Popups now default to displaying 10 rows.
   * You can adjust this global default via `ComboBoxMetrics.maxPopupRowCount` or override it per component.
@@ -663,25 +710,11 @@ dependencies {
 
 ### New features
 *
-* **[JEWEL-368](https://youtrack.jetbrains.com/issue/JEWEL-368)** Added `Modifier.clientRegion` to simplify creating a custom title
-  bar ([#3362](https://github.com/JetBrains/intellij-community/pull/3362))
-* **[JEWEL-921](https://youtrack.jetbrains.com/issue/JEWEL-921)** Made several modifiers more performant, migrating them from the old
-  `composed()` to the newer `Modifier.Node` API ([#3423](https://github.com/JetBrains/intellij-community/pull/3423))
-  * `trackWindowActivation`
-  * `trackComponentActivation`
-  * `trackActivation`
-  * `onActivated`
-  * `border`
 * **[JEWEL-938](https://youtrack.jetbrains.com/issue/JEWEL-938)** Added `SingleSelectionLazyColumn` and `MultiSelectionLazyColumn` with
   dedicated typed state and remember APIs ([#3450](https://github.com/JetBrains/intellij-community/pull/3450))
   * These model explicitly the selection mode (single vs multiple) and replace the plain `SelectableLazyColumn` + selection type parameter
   * We also added initial selection support (`initialSelectedKey`/
     `initialSelectedKeys`) ([#3450](https://github.com/JetBrains/intellij-community/pull/3450))
-* **[JEWEL-1024](https://youtrack.jetbrains.com/issue/JEWEL-1024)** Added `dismissOnLoseFocus` property to `SpeedSearchArea`, allowing users
-  to choose if they want to keep the input visible on focus loss ([#3361](https://github.com/JetBrains/intellij-community/pull/3361))
-  * This is important for when you want to use `SpeedSearch` as a filter
-  * You can filter collections using `SpeedSearchMatcher` ([#3361](https://github.com/JetBrains/intellij-community/pull/3361))
-  * Check the `.filter()` extension functions available in the `org.jetbrains.jewel.foundation.search` package
 * **[JEWEL-1131](https://youtrack.jetbrains.com/issue/JEWEL-1131)** Added the new `Badge` component, which is designed to highlight
   promotions, stability level, and new features ([#3365](https://github.com/JetBrains/intellij-community/pull/3365))
 * **[JEWEL-1184](https://youtrack.jetbrains.com/issue/JEWEL-1184)** Added a variant of both `DefaultSplitButton` and `OutlinedSplitButton`
@@ -692,22 +725,14 @@ dependencies {
 
 ### Bug fixes
 *
-* **[JEWEL-368](https://youtrack.jetbrains.com/issue/JEWEL-368)** Fixed decorated window's custom title bar mouse dragging not moving the
-  window sometimes ([#3362](https://github.com/JetBrains/intellij-community/pull/3362))
 * **[JEWEL-938](https://youtrack.jetbrains.com/issue/JEWEL-938)** Fixed `SelectableLazyColumn` multi-selection edge-case behaviour for
   non-contiguous selection extension with keyboard ([#3450](https://github.com/JetBrains/intellij-community/pull/3450))
-* **[JEWEL-1024](https://youtrack.jetbrains.com/issue/JEWEL-1024)** Fixed an issue in `SelectableLazyColumn`s where it was not triggering
-  the `onSelectedIndexesChange` lambda when the selection is changed by
-  `SpeedSearch` ([#3361](https://github.com/JetBrains/intellij-community/pull/3361))
 * **[JEWEL-1148](https://youtrack.jetbrains.com/issue/JEWEL-1148)** Fixed a memory leak in
   `LazyTree` ([#3468](https://github.com/JetBrains/intellij-community/pull/3468))
   * It used to retain references to each and every single entry in the list
   * This greatly improves memory usage and CPU usage for the component
 * **[JEWEL-1256](https://youtrack.jetbrains.com/issue/JEWEL-1256)** Fix incremental parsing for Markdown tables when the user is typing them
   in editor mode ([#3428](https://github.com/JetBrains/intellij-community/pull/3428))
-* **[JEWEL-1258](https://youtrack.jetbrains.com/issue/JEWEL-1258)** Fixed missing `remember` keys in `DefaultMarkdownBlockRenderer` and
-  `GitHubTableBlockRenderer` that caused stale values for `onUrlClick` callbacks and `enabled` state when they
-  changed ([#3432](https://github.com/JetBrains/intellij-community/pull/3432))
 * **[JEWEL-1276](https://youtrack.jetbrains.com/issue/JEWEL-1276)** Fixed focusable popups stealing key-window status on macOS, which caused
   the parent window title bar to appear inactive when a popup was shown via
   `JDialogRenderer` ([#3476](https://github.com/JetBrains/intellij-community/pull/3476))
@@ -719,11 +744,18 @@ dependencies {
     `baseTextStyle` ([#3501](https://github.com/JetBrains/intellij-community/pull/3501))
 * **[JEWEL-1293](https://youtrack.jetbrains.com/issue/JEWEL-1293)** Fixed `SimpleListItem` colours in dark mode to use the dark IntelliJ UI
   palette ([#3500](https://github.com/JetBrains/intellij-community/pull/3500))
-* **[JEWEL-1303](https://youtrack.jetbrains.com/issue/JEWEL-1303)** Fixed two potential sources of infinite recompositions:
-  * `TextStyle` instances in `IntUiTypography` were being re-allocated on every recomposition instead of being
-    cached ([#3486](https://github.com/JetBrains/intellij-community/pull/3486))
-  * `StandalonePainterHintsProvider` and `BridgePainterHintsProvider`/`BridgeMessageResourceResolver` were being re-allocated on every
-    recomposition of `IntUiTheme` and `SwingBridgeTheme` ([#3486](https://github.com/JetBrains/intellij-community/pull/3486))
+* **[JEWEL-1244](https://youtrack.jetbrains.com/issue/JEWEL-1244)** Fixed `ListComboBox` and `EditableListComboBox` ignoring a
+  `selectedIndex` that the caller changes after the first composition. The selection in the list now follows the new value when the
+  popup is closed ([#3418](https://github.com/JetBrains/intellij-community/pull/3418))
+* **[JEWEL-1298](https://youtrack.jetbrains.com/issue/JEWEL-1298)** Fixed two density issues in the native popups of standalone
+  ([#3475](https://github.com/JetBrains/intellij-community/pull/3475))
+  * Fixed `JDialogRenderer` incorrectly using `LocalDensity` for AWT coordinate conversion, causing popups to appear at the wrong
+    position or size when the app overrides the Compose density
+  * Fixed `ProvideValuesFromOtherContext` swallowing caller-provided composition locals (such as `LocalDensity`) in favor of
+    `ComposePanel` defaults
+* **[JEWEL-1307](https://youtrack.jetbrains.com/issue/JEWEL-1307)** Fixed a crash when the user selects text across a `Tooltip` or
+  another popup that is inside a `SelectionContainer`. The content of a `Popup` is no longer a part of the selection
+  ([#3491](https://github.com/JetBrains/intellij-community/pull/3491))
 
 ### Deprecated API
 
@@ -738,6 +770,10 @@ dependencies {
   `paddingValues` ([#3390](https://github.com/JetBrains/intellij-community/pull/3390))
   * `BannerMetrics.Companion.default(borderWidth: Dp)` has been deprecated in favor of
     `BannerMetrics.Companion.default(borderWidth: Dp, cornerSize: CornerSize, paddingValues: PaddingValues)`
+* **[JEWEL-1302](https://youtrack.jetbrains.com/issue/JEWEL-1302)** The `VerticallyScrollableContainer` and
+  `HorizontallyScrollableContainer` overloads that take a `ScrollState` and no `userScrollEnabled` are now hidden deprecated
+  overloads, kept for binary compatibility only. Source callers resolve to the overloads with `userScrollEnabled` unchanged
+  ([#3484](https://github.com/JetBrains/intellij-community/pull/3484))
 
 ## v0.36 (2026-04-27)
 
@@ -749,6 +785,7 @@ dependencies {
 
 * [**JEWEL-1024**](https://youtrack.jetbrains.com/issue/JEWEL-1024) Added 'dismissOnLoseFocus' property to SpeedSearchArea, allowing users to choose if they want to keep the input visible on lose focus ([#3361](https://github.com/JetBrains/intellij-community/pull/3361))
   * This is important for cases that you want to use SpeedSearch as a filter
+* [**JEWEL-1024**](https://youtrack.jetbrains.com/issue/JEWEL-1024) [Binary breaking change!] The `isVisible` property in `SpeedSearchArea` changed from `val` to `var`, adding a setter to the ABI. Code that implements this type against an older version will fail with `AbstractMethodError` at runtime once the setter is called (plain usage/reading `isVisible` is unaffected). Recompile against this version.
 
 
 ### New features
@@ -756,14 +793,12 @@ dependencies {
 * [**JEWEL-1024**](https://youtrack.jetbrains.com/issue/JEWEL-1024) Added support for filtering Collections using SpeedSearchMatcher ([#3361](https://github.com/JetBrains/intellij-community/pull/3361))
   * Check the '.filter()' extension functions available in the 'org.jetbrains.jewel.foundation.search' package
 
-* [**JEWEL-1069**](https://youtrack.jetbrains.com/issue/JEWEL-1069) Added a new button variant called `SlimButton`, which has both `DefaultSlimButton` and `OutlinedSlimButton` styles ([#3360](https://github.com/JetBrains/intellij-community/pull/3360))
+* [**JEWEL-368**](https://youtrack.jetbrains.com/issue/JEWEL-368) Added `Modifier.clientRegion` to simplify creating a custom title bar ([#3362](https://github.com/JetBrains/intellij-community/pull/3362))
 
 ### Bug fixes
 
-* [**JEWEL-1024**](https://youtrack.jetbrains.com/issue/JEWEL-1024) Fixed an issue that was not triggering the 'onSelectedIndexesChange' call when the selection gets changed by the SpeedSearch ([#3361](https://github.com/JetBrains/intellij-community/pull/3361))
-* [**JEWEL-1223**](https://youtrack.jetbrains.com/issue/JEWEL-1223) "java.lang.IllegalArgumentException: Header cannot be empty" when editing an HTML table ([#3382](https://github.com/JetBrains/intellij-community/pull/3382))
+* [**JEWEL-1024**](https://youtrack.jetbrains.com/issue/JEWEL-1024) Fixed an issue in `SelectableLazyColumn`s where it was not triggering the `onSelectedIndexesChange` lambda when the selection is changed by `SpeedSearch` ([#3361](https://github.com/JetBrains/intellij-community/pull/3361))
 * [**JEWEL-1258**](https://youtrack.jetbrains.com/issue/JEWEL-1258) Fixed missing `remember` keys in `DefaultMarkdownBlockRenderer` and `GitHubTableBlockRenderer` that caused stale `onUrlClick` callbacks and `enabled` state when these values changed ([#3432](https://github.com/JetBrains/intellij-community/pull/3432))
-* [**JEWEL-1284**](https://youtrack.jetbrains.com/issue/JEWEL-1284) Fixed `SelectableLazyColumn` selecting items on click and on initial focus even when `SelectionMode.None` was set ([#3446](https://github.com/JetBrains/intellij-community/pull/3446))
 * [**JEWEL-368**](https://youtrack.jetbrains.com/issue/JEWEL-368) Fixed custom title bar mouse event (drag/press) not moving the window some times ([#3362](https://github.com/JetBrains/intellij-community/pull/3362))
 * [**JEWEL-921**](https://youtrack.jetbrains.com/issue/JEWEL-921) A series of modifiers are now more performant, since they now use `Modifier.Node` API: ([#3423](https://github.com/JetBrains/intellij-community/pull/3423))
   * `trackWindowActivation`
@@ -771,7 +806,9 @@ dependencies {
   * `trackActivation`
   * `onActivated`
   * `border`
-* [**JEWEL-1303**](https://youtrack.jetbrains.com/issue/JEWEL-1303) Cache instances to avoid repeated allocations during recomposition ([#3486](https://github.com/JetBrains/intellij-community/pull/3486))
+* [**JEWEL-1303**](https://youtrack.jetbrains.com/issue/JEWEL-1303) Fixed two potential sources of infinite recompositions:
+  * `TextStyle` instances in `IntUiTypography` were being re-allocated on every recomposition instead of being cached ([#3486](https://github.com/JetBrains/intellij-community/pull/3486))
+  * `StandalonePainterHintsProvider` and `BridgePainterHintsProvider`/`BridgeMessageResourceResolver` were being re-allocated on every recomposition of `IntUiTheme` and `SwingBridgeTheme` ([#3486](https://github.com/JetBrains/intellij-community/pull/3486))
 
 ### Other
 
@@ -793,6 +830,7 @@ dependencies {
 * **JEWEL-1272** [JEWEL-1272](https://youtrack.jetbrains.com/issue/JEWEL-1272) Fix FencedCodeBlock Binary Compatibility Crash ([#3437](https://github.com/JetBrains/intellij-community/pull/3437))
 * **JEWEL-1280** [JEWEL-1280](https://youtrack.jetbrains.com/issue/JEWEL-1280) Jewel painter: catch Exception instead of RuntimeException in tryLoadingResource ([#3443](https://github.com/JetBrains/intellij-community/pull/3443))
 * **JEWEL-1284** Fixed `SelectableLazyColumn` selecting items on click and on initial focus even when `SelectionMode.None` was set ([#3446](https://github.com/JetBrains/intellij-community/pull/3446))
+* **JEWEL-1059** Enabling the custom popup renderer (`-Djewel.customPopupRender=[true|false]`) now renders the popups as expected on Windows. This change is only in the 0.35 builds for IJP 2026.1 ([#3348](https://github.com/JetBrains/intellij-community/pull/3348))
 
 ## v0.34 (2026-02-17)
 
@@ -821,6 +859,9 @@ dependencies {
 * **JEWEL-1240** Fixed improper positioning of the scrollbar in undecorated `TextArea`s ([#3391](https://github.com/JetBrains/intellij-community/pull/3391))
 * **JEWEL-741** Fixed a bug where the mime type string for the Go language was actually returning MimeType.YAML ([#3171](https://github.com/JetBrains/intellij-community/pull/3171))
 * **JEWEL-741** Fixed a bug where the `displayName` wasn't returning the correct display name for mime types that also defined a `role` ([#3171](https://github.com/JetBrains/intellij-community/pull/3171))
+* **JEWEL-1189** Fixed the `ListComboBox` popup clipping its items at the top and bottom edges while the list scrolls. The content padding is now a part of the scrollable list ([#3375](https://github.com/JetBrains/intellij-community/pull/3375))
+* **JEWEL-1213** Fixed the scrollbar of a scrollable `PopupContainer` drawing outside the rounded corners of the popup ([#3379](https://github.com/JetBrains/intellij-community/pull/3379))
+* **JEWEL-1222** Fixed a crash in the scrollable containers with an always-visible scrollbar when the available size is smaller than the scrollbar ([#3389](https://github.com/JetBrains/intellij-community/pull/3389))
 
 ### Deprecated API
 
@@ -846,27 +887,24 @@ Last release of 2025, with plenty of fixes and new features. See you in 2026! ü
 
 ### New features
 
-* **JEWEL-876** Improved default string resources handling for standalone ([#3289](https://github.com/JetBrains/intellij-community/pull/3289))
+* **JEWEL-876** Improved default string resources handling for standalone ([#3293](https://github.com/JetBrains/intellij-community/pull/3293))
     * We implemented the new `DynamicBundle` API to support loading string from resources in standalone
     * This API is modeled after the IJPL's version of the same name
 * **JEWEL-1007** Updated `ComboBox` padding values to better match Swing ([#3290](https://github.com/JetBrains/intellij-community/pull/3290))
 * **JEWEL-1058** Introduced `ImageSourceResolver.default`, which allows setting the resolver capabilities (e.g., external URIs, .jar resources, and local images), as well as whether to log resolve issues ([#3292](https://github.com/JetBrains/intellij-community/pull/3292))
-* **JEWEL-1070** Annotated UI text parameters with the `@Nls` annotations for better IJPL tooling support ([#3292](https://github.com/JetBrains/intellij-community/pull/3292))
+* **JEWEL-1070** Annotated UI text parameters with the `@Nls` annotations for better IJPL tooling support ([#3331](https://github.com/JetBrains/intellij-community/pull/3331))
 * **JEWEL-1072** Added the experimental `EmbeddedToInlineCssStyleSvgPatchHint` painter hint to support rendering SVG files with embedded CSS class selectors exported from vector graphics editors ([#3335](https://github.com/JetBrains/intellij-community/pull/3335))
     * Converts CSS <style> blocks with .className selectors to inline style attributes during SVG loading
     * Supports CSS cascade (multiple classes, inline style precedence), minified CSS, comments, CDATA sections, and URL references for gradients/patterns
     * Interactive showcase demo added to Icons panel demonstrating the feature
     * For more information, see the `EmbeddedToInlineCssStyleSvgPatchHint` documentation and the [PR](https://github.com/JetBrains/intellij-community/pull/3335)
 * **JEWEL-1074** Support center and right alignment in HTML blocks embedded in Markdown ([#3313](https://github.com/JetBrains/intellij-community/pull/3313))
-
 ### Bug fixes
 
 * **JEWEL-553** Fixed `TabStrip` scrollbar to better align with Swing's ([#3289](https://github.com/JetBrains/intellij-community/pull/3289))
   * In particular, `TabStrip` now only shows the scrollbar when the container is hovered
 * **JEWEL-941** Fixed Markdown images taking up too much space when they fail to load ([#3285](https://github.com/JetBrains/intellij-community/pull/3285))
 * **JEWEL-1007** Fixed `ListComboBox` to now visually match Swing when the list is empty ([#3290](https://github.com/JetBrains/intellij-community/pull/3290))
-* **JEWEL-1013, JEWEL-1016** Fixed missing popup shadows for CMP-based popups ([#3253](https://github.com/JetBrains/intellij-community/pull/3253))
-    * This does not affect native popups, as they delegate the shadow drawing to the OS and they always had the correct shadow
 * **JEWEL-1057** Fixed a bug in decorated window action icons (close, maximize, and minimize) where they weren't properly showing on Linux targets ([#3310](https://github.com/JetBrains/intellij-community/pull/3310))
 * **JEWEL-1061** Fixed several issues with buttons, most of which only impact split buttons ([#3283](https://github.com/JetBrains/intellij-community/pull/3283))
     * Fixed a bug with `*SplitButton`s where the chevron would get squashed if the button wasn't wide enough to fit both the main and secondary content
@@ -879,21 +917,11 @@ Last release of 2025, with plenty of fixes and new features. See you in 2026! ü
     * Note that, due to [JEWEL-1193](https://youtrack.jetbrains.com/issue/JEWEL-1193), the hover state _for now_ only works on focused text fields/areas
 * **JEWEL-1146** Fixed a Markdown issue where HTML images would not get rendered when there's nothing else in a paragraph ([#3311](https://github.com/JetBrains/intellij-community/pull/3311))
 * **JEWEL-1155** Fixed a Markdown tables issue where a cell's content would draw beyond the cell bounds when it's too wide for the cell ([#3317](https://github.com/JetBrains/intellij-community/pull/3317))
-* **JEWEL-1158, JEWEL-1159** Fixed multiple issues with text context menus ([#3322](https://github.com/JetBrains/intellij-community/pull/3322))
-    * Fixed a crash with the context menu when a `SelectionContainer` has no selection
-        * The copy/cut context menu items should not show/be enabled in that case, but due to [CMP-9329](https://youtrack.jetbrains.com/issue/CMP-9329) the copy menu was always visible
-        * When the copy or cut actions are clicked, there is a crash
-        * Making sure the actions are disabled if visible when the selection is empty fixes the issue
-    * Fixed a bug where, in the IDE, the `BasicTextField` context menu would not show a Paste action when it should
-        * This was because of an undocumented CMP requirement causing an internal casting to fail
-    * Fixed a bug where the context menu could show as empty in some cases, such as the one described above
-        * Now, it checks whether it's empty before showing; it only shows if there are any items.
-        * As an additional cosmetic improvement, we now show a divider in the context menu between _Cut_/_Copy_/_Paste_, and _Select All_.
-    * Fixed a cosmetic issue where the disabled shortcuts and icons in menu items were not appropriately looking disabled
 * **JEWEL-1163, JEWEL-1165** Fixed context menu issues with native custom renderer ([#3324](https://github.com/JetBrains/intellij-community/pull/3324))
     * Fixed the positioning logic on `BasicTextField`s context menus
     * Fixed spurious calls to `onGloballyPositioned` when the popup container (Swing `JDialog`, or IJP's `JBPopup`) gets dismissed
     * Fixed issues where the "Key Up" event from the click that displayed the popup was immediately dismissing it
+* **JEWEL-1161** Updated the shadow colors of menus and popup containers in the bridge to match the ones in standalone ([#3323](https://github.com/JetBrains/intellij-community/pull/3323))
 
 ### Deprecated API
 
@@ -913,8 +941,9 @@ Hotfix release for an issue introduced by CMP 1.10.0-alpha01.
     the new API yet (we're still missing work on the CMP side to be able to adopt it)
   * CMP disables the flag in 1.10.0-alpha03, but we've postponed bumping the CMP version to the 0.33 release due to other
     issues in later CMP 1.10.0 builds that need to be addressed
-* **JEWEL-1158, JEWEL-1159** Fixed multiple issues with text context menus
-  * The copy/cut context menu items should not show/be enabled in that case, but due to [CMP-9329](https://youtrack.jetbrains.com/issue/CMP-9329) the copy menu is always visible
+* **JEWEL-1158, JEWEL-1159** Fixed multiple issues with text context menus ([#3322](https://github.com/JetBrains/intellij-community/pull/3322))
+  * Fixed a crash with the context menu when a `SelectionContainer` has no selection
+    * The copy/cut context menu items should not show/be enabled in that case, but due to [CMP-9329](https://youtrack.jetbrains.com/issue/CMP-9329) the copy menu is always visible
     * When the copy or cut actions are clicked, there is a crash
     * Making sure the actions are disabled if visible when the selection is empty fixes the issue
   * Fixed a bug where, in the IDE, the `BasicTextField` context menu would not show a Paste action when it should
@@ -936,15 +965,24 @@ This is a small release, not too much going on. But we still shipped a big impro
 
 * **This version is not available on IJP 252** since there has not been any 252 release since the Jewel 0.31 release.
   * The upcoming IJP 2026.1 will include all changes from this version.
-* The CMP version is now [1.10.0-beta01](https://kotlinlang.org/docs/multiplatform/whats-new-compose-110.html) (new major version)
+* The CMP version is now [1.10.0-alpha01](https://kotlinlang.org/docs/multiplatform/whats-new-compose-110.html) (new major version)
 * **JEWEL-1043** A few deprecated Markdown APIs have been hidden to promote new non-deprecated overloads ([#3267](https://github.com/JetBrains/intellij-community/pull/3267))
   * The change is non-breaking, both in terms of binary and source compatibility
 * **IJPL-214896** The Compose Runtime dependency has been moved out of the `intellij.libraries.compose.foundation.desktop` module and into the `intellij.libraries.compose.runtime.desktop` module
   * You will likely need to add that to your plugin's `plugin.xml` dependencies
   * If you use Jewel in a plugin built through the IntelliJ Platform Gradle plugin, you'll also need to add a `bundledModule` dependency entry until the plugin includes it in the `composeUI` helper
+* **JEWEL-982** `Popup`, `PopupManager`, and `PopupRenderer` are now stable APIs. They are no longer marked as experimental ([#3268](https://github.com/JetBrains/intellij-community/pull/3268))
+* **JEWEL-1032** SplitButtons and ComboBoxes pop-ups are now allowed to grow over the owner's width ([#3262](https://github.com/JetBrains/intellij-community/pull/3262))
+  * You can still limit the pop-up width to always match the owner width by passing the `Dp.Hairline` in the `maxPopupWidth` property
+  * Note that this is not true for "ListComboBoxes" as they use a Lazy component, which always occupies the whole width
+    * If you want to allow the pop-up to grow, just use the `maxPopupHeight` parameter with a bigger value
+* **JEWEL-1052** `DataProviderNode` is now annotated as internal Jewel API (and no longer deprecated) as it was always supposed to be ([#3277](https://github.com/JetBrains/intellij-community/pull/3277))
+* **JEWEL-1052** Several deprecated API with source-compatible overloads have been hidden ([#3277](https://github.com/JetBrains/intellij-community/pull/3277))
+  * Note: source compatibility can always be broken if you try hard enough, but this only affects cases where it should not be an issue for anyone, and on APIs deprecated since at least Jewel 0.29
 
 ### New features
 
+* **JEWEL-966** Added `overflow`, `softWrap`, and `maxLines` parameters (in a non-breaking way) to `CheckboxRow`, `TriStateCheckboxRow`, and `RadioButtonRow` overloads that take in a string parameter instead of a slot. This allows users to easily ellipsize/set a max height on those overloads without having to go to the slot-based versions ([#3281](https://github.com/JetBrains/intellij-community/pull/3281))
 * **JEWEL-1018** Added `SpeedSearchableComboBox` component that supports speed search ([#3250](https://github.com/JetBrains/intellij-community/pull/3250))
   * It is available inside a `SpeedSearchArea` and has a similar syntax to a normal `ListComboBox`
 * **JEWEL-1043** Added initial support for basic HTML in the Markdown renderer ([#3267](https://github.com/JetBrains/intellij-community/pull/3267))
@@ -953,9 +991,24 @@ This is a small release, not too much going on. But we still shipped a big impro
   * Attributes and custom CSS styling are out of scope of this feature
   * Known issue: ordered and unordered list items use the top-level style regardless of their actual level (JEWEL-1056)
   * Known issue: horizontal alignments are not supported yet (JEWEL-1074)
-
+* **JEWEL-1028** Added `toolwindowBackground` to Jewel global colours ([#3275](https://github.com/JetBrains/intellij-community/pull/3275))
+* **JEWEL-1032** All ComboBoxes API now have parameters to control the pop-up ([#3262](https://github.com/JetBrains/intellij-community/pull/3262)). They are:
+  * `maxPopupHeight` - Defines the maximum height for pop-up
+  * `maxPopupWidth` - Defines the maximum width for the pop-up
+    * This property will always be coerced to have at least the same width as the owner
+  * `popupModifier` - Modifier applied to the pop-up container that can be used to control other properties
 ### Bug fixes
- * **JEWEL-1054** Fixed a race condition with selection management in the dropdown component if used in a non-canonical way
+ * **JEWEL-1013, JEWEL-1016** Fixed missing popup shadows for CMP-based popups ([#3253](https://github.com/JetBrains/intellij-community/pull/3253))
+   * This does not affect native popups, as they delegate the shadow drawing to the OS and they always had the correct shadow
+ * **JEWEL-1033** Fixed all `*Icon*Button` components to properly look disabled when their `enable` parameter is set to false ([#3278](https://github.com/JetBrains/intellij-community/pull/3278))
+ * **JEWEL-1052** Fixed a stack overflow issue when using a deprecated `BasicLazyTree` overload ([#3277](https://github.com/JetBrains/intellij-community/pull/3277))
+ * **JEWEL-1054** Fixed a race condition with selection management in the dropdown component if used in a non-canonical way ([#3286](https://github.com/JetBrains/intellij-community/pull/3286))
+
+### Deprecated API
+
+* **JEWEL-1032** Deprecated all SplitButtons and ComboBoxes composables that don't support `maxPopupWidth` or `popupModifier` ([#3262](https://github.com/JetBrains/intellij-community/pull/3262))
+* **JEWEL-1037** Deprecated unsafe accessors for `ThemeColorPalette` to avoid users running into crashes at runtime and added exhaustive KDoc documentation to the class to explain why ([#3282](https://github.com/JetBrains/intellij-community/pull/3282))
+* **JEWEL-1052** `MenuItemColors` styling APIs using the deprecated-to-hide `MenuItemState` APIs have been deprecated-to-hide, too ([#3277](https://github.com/JetBrains/intellij-community/pull/3277))
 
 ## v0.31 (2025-10-14)
 
@@ -967,7 +1020,11 @@ This is a small release, not too much going on. But we still shipped a big impro
 
 * **IJP 251 is no longer supported** as of this release. Jewel policy remains to support the current stable version and the upcoming IJP version.
 * **JEWEL-996** Updated Compose Multiplatform version to 1.9.0 stable ([#3241](https://github.com/JetBrains/intellij-community/pull/3241))
-
+* **JEWEL-1030** A few methods/composable functions that received new parameters, but kept the source compatibility, had their deprecation level changed to `Hidden` ([#3255](https://github.com/JetBrains/intellij-community/pull/3255))
+  * Methods that got hidden are:
+    * `JewelComposeNoThemePanel` (method without `focusOnClickInside`)
+    * `JewelComposePanel` (method without `focusOnClickInside`)
+    * `compose` (methods without `focusOnClickInside`)
 ### New features
 
 * **JEWEL-146** Created `SpeedSearchArea` container to provide [speed search](https://www.jetbrains.com/help/idea/speed-search-in-the-tool-windows.html) functionality
@@ -1002,6 +1059,7 @@ This is a small release, not too much going on. But we still shipped a big impro
 * **JEWEL-962** Fixed `ListComboBox` to properly reset the scroll position when the popup is dismissed ([#3234](https://github.com/JetBrains/intellij-community/pull/3234))
 * **JEWEL-1001** Fixed the text line height calculation in the IDE when the IDE zoom level is not 100% ([#3236](https://github.com/JetBrains/intellij-community/pull/3236))
 * **JEWEL-1002** Fixed an issue that required explicitly providing a theme `instanceUuid` in standalone themes and could cause crashing at startup ([#3216](https://github.com/JetBrains/intellij-community/pull/3216))
+* **JEWEL-1000** Updated the standalone theme definitions (`IntUiLightTheme` and `IntUiDarkTheme`) from the current IntelliJ Platform themes. Some color values of these themes changed ([#3215](https://github.com/JetBrains/intellij-community/pull/3215))
 * **JEWEL-1006** Fixed an issue in the custom popup renderer in standalone that was incorrectly triggering the "click outside" callback when a submenu was clicked ([#3238](https://github.com/JetBrains/intellij-community/pull/3238))
 
 ### Deprecated API
@@ -1105,6 +1163,8 @@ This is a small release, not too much going on. But we still shipped a big impro
   * Removed unnecessary dependency on the autolink, strikethrough, and images extensions from the bridge styling module
   * Added missing dependency on the tables extension to the standalone styling module
 * **JEWEL-989** Fixed `plugin.xml` dependencies for the Markdown styling modules ‚Äî both standalone and bridge ([#3197](https://github.com/JetBrains/intellij-community/pull/3197))
+* **JEWEL-354** Fixed theme-dependent values not updating when the theme changes without a change of `isDark`. The standalone theme and the Markdown styling now use `JewelTheme.instanceUuid` as the `remember` key ([#3155](https://github.com/JetBrains/intellij-community/pull/3155))
+* **JEWEL-869** Fixed `SelectableLazyColumn` not updating its items when state that its content block reads changes ([#3112](https://github.com/JetBrains/intellij-community/pull/3112))
 
 ### Deprecated API
 
@@ -1114,6 +1174,7 @@ This is a small release, not too much going on. But we still shipped a big impro
 * **JEWEL-949** Deprecated all `MarkdownBlockRenderer.render` APIs in favour of the new APIs with better naming, and no `onTextClick` parameter ([#3162](https://github.com/JetBrains/intellij-community/pull/3162))
 * **JEWEL-949** Deprecated `Markdown` and `LazyMarkdown` overloads with the `onTextClick` parameter ([#3162](https://github.com/JetBrains/intellij-community/pull/3162))
 * **JEWEL-985** Deprecated `LocalMenuManager` as `MenuManager` is also deprecated ([#3193](https://github.com/JetBrains/intellij-community/pull/3193))
+* **JEWEL-939** Restored the previous signatures of several APIs as deprecated overloads, to keep binary compatibility: the `ThemeDefinition` constructor, `JewelTheme.lightThemeDefinition()` and `darkThemeDefinition()`, `ProvideMarkdownStyling` with `themeName`, the `Ordered` and `Unordered` Markdown list styling factories, and `TabStrip` without `interactionSource` ([#3164](https://github.com/JetBrains/intellij-community/pull/3164))
 
 ## v0.29 (2025-07-22)
 
@@ -1166,7 +1227,9 @@ This is a small release, not too much going on. But we still shipped a big impro
   clipboard ([#3050](https://github.com/JetBrains/intellij-community/pull/3050))
 * **JEWEL-827** Enabled full keyboard navigation in the tab-strip component ([#3066](https://github.com/JetBrains/intellij-community/pull/3066))
 * **JEWEL-845** Added a context menu with two default options when right-clicking `ExternalLink`, like the Swing
-  equivalents ([#3105](https://github.com/JetBrains/intellij-community/pull/3105))
+  equivalents ([#3107](https://github.com/JetBrains/intellij-community/pull/3107))
+* **JEWEL-870** Markdown headings now render inline images
+  ([#3113](https://github.com/JetBrains/intellij-community/pull/3113))
 * **IJPL-188624** Added a single `intellij.platform.compose.markdown` module to include all Markdown dependencies, including extensions
   ([`bad53dd9`](https://github.com/JetBrains/intellij-community/commit/bad53dd9))
 

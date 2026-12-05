@@ -21,10 +21,23 @@ High-level steps:
    ```
 3. Write the release notes for the release – use the script to get the draft:
    ```shell
-   ../scripts/extract-release-notes.main.kts --since [yyyy-mm-dd]
+   ../scripts/extract-release-notes.main.kts
    ```
-    * The script collects the release notes from the PRs merged since the specified date (the actual date might not be
-      aligned with the previous release's date, it might be earlier!)
+    * The script collects the release notes from the PRs of the release that is in development. That release starts
+      after the commit that added the notes of the previous release. If another version bump is between that commit
+      and the version bump of the release, the release starts at the commit that sets its version in
+      `gradle.properties`
+    * The script reads only the commits whose first line starts with a Jewel issue ID, such as `[JEWEL-1234]`. It
+      skips each other commit, also when that commit changes Jewel files. The release notes have only the changes of
+      the Jewel project
+    * To get the draft of another release, pass its version, for example `--release 0.44`. The version must be 0.36
+      or newer: before 0.36, the version bump did not open the release, so the script cannot find its commits
+    * The script stops and writes no draft when it cannot read a PR. Fix the cause and run it again
+    * The script warns when PRs landed before the version bump of the release. The artifacts of the previous release
+      can contain them. To check, find the newest artifact of the previous release on Maven Central, for example
+      `0.42.0-263.7307.200`. Its last part is the IDE build, and the tag `idea/263.7307.200` in this repository is
+      the commit of that build. If the tag contains the commit of the PR, put the note in the section of the previous
+      release
     * The script creates a [`new_release_notes.md`](../new_release_notes.md) file in the Jewel root that you can copy in
       the [`RELEASE NOTES.md`](../RELEASE%20NOTES.md) file
     * Add the version header for your new release, and double check the CMP/IJP targets, then paste the script output
@@ -33,7 +46,16 @@ High-level steps:
       release notes or have them in an invalid format that isn't picked up), and that the release notes only include the
       notes for the commits actually included in the release. Cross-reference with the cherry-pick commits list if
       needed
+    * When the section is ready, run the script with `--check`. It writes no draft. It reads the section of the
+      release from `RELEASE NOTES.md` and prints each PR with release notes that the section does not link. A PR that
+      another section links is only reported. A PR that no section links makes the script exit with 1
+      ```shell
+      ../scripts/extract-release-notes.main.kts --check
+      ```
 4. Commit all changes and get them merged to `master`
+5. When the commit is on `master`, run the check again for the released version, for example with
+   `--release 0.44 --check`. A PR that landed while the release notes waited for the merge is in no draft, and this
+   second check finds it
 
 ## Cutoff
 

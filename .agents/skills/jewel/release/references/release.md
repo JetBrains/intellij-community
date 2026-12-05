@@ -57,14 +57,20 @@ Ask the user:
 
 ## 2. Prepare release metadata on master
 
-- [ ] **2a. Draft release notes**: `cd platform/jewel && ./scripts/extract-release-notes.main.kts --since <yyyy-mm-dd>`
-  (the script can auto-detect the date from `RELEASE NOTES.md` if omitted).
+- [ ] **2a. Draft release notes**: `cd platform/jewel && ./scripts/extract-release-notes.main.kts`
+  (the script reads the PRs since the notes commit of the previous release, and only the commits whose first line
+  starts with `[JEWEL-<id>]`; pass `--release <version>` to draft another release; it writes no draft when it cannot
+  read a PR). Do not add a note for a change that has no `[JEWEL-<id>]` commit.
 - [ ] **2b. Finalize release notes** (see the release notes template in [`pr-guide.md`](../../../../../platform/jewel/docs/pr-guide.md)):
   Read the draft, finalize the `RELEASE NOTES.md` entry matching the existing style, get user approval. Tidy up tone as needed. Put
   yourself in the shoes of a dev using Jewel to decide what you care about and what you don't. Do a sanity pass to make sure nothing is
-  missing.
+  missing. Then run `./scripts/extract-release-notes.main.kts --check`: it prints each PR with release notes that the
+  section does not link, and it exits with 1 when a note is in no section.
 - [ ] **2c. Commit**: Stage changes and commit with `[JEWEL-xxx] Prepare Jewel <version> release`.
 - [ ] **2d. Merge**: Remind user to merge this commit to `master` (suggest the [pull-request workflow](pull-request.md)).
+- [ ] **2e. Check again**: When the commit is on `master`, run
+  `./scripts/extract-release-notes.main.kts --release <version> --check`. A PR that landed while the release notes
+  waited for the merge is in no draft, and this check finds it.
 
 **Wait for user to confirm the commit is merged to master before proceeding.**
 
