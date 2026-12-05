@@ -49,7 +49,7 @@ class SnapshotInlayModelTest {
 
       model.reinitSettings()
 
-      updatedInlays.toList() to listOf(block, stationary, shifted, afterLineEnd)
+      updatedInlays.toList() to listOf(stationary, shifted, block, afterLineEnd)
     }
 
     assertThat(state.first).containsExactlyElementsOf(state.second)

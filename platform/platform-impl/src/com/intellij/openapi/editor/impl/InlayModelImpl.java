@@ -194,6 +194,7 @@ public final class InlayModelImpl implements InlayModel, InlayModelEx, Prioritiz
 
   /**
    * Updates all inlays without a repaint of each one.
+   * It updates the inline inlays first, then the block inlays, then the after-line-end inlays.
    * The caller repaints the whole editor after the call.
    */
   void reinitSettings() {
@@ -205,12 +206,21 @@ public final class InlayModelImpl implements InlayModel, InlayModelEx, Prioritiz
         getBlockElementsTree().processAll(UPDATE_PROCESSOR);
         getAfterLineEndElementsTree().processAll(UPDATE_PROCESSOR);
       } else {
-        for (EditorInlay<?> inlay : mySnapshotMarkerStorage.allInlays()) {
-          inlay.update();
-        }
+        List<EditorInlay<?>> inlays = mySnapshotMarkerStorage.allInlays();
+        updateInlays(inlays, InlineInlay.class);
+        updateInlays(inlays, BlockInlay.class);
+        updateInlays(inlays, AfterLineEndInlay.class);
       }
     } finally {
       myUpdatingAllInlays = wasUpdatingAllInlays;
+    }
+  }
+
+  private static void updateInlays(List<EditorInlay<?>> inlays, Class<?> placementType) {
+    for (EditorInlay<?> inlay : inlays) {
+      if (placementType.isInstance(inlay)) {
+        inlay.update();
+      }
     }
   }
 

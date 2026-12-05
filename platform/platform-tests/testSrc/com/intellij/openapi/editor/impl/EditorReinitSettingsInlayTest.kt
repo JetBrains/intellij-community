@@ -34,6 +34,48 @@ internal class EditorReinitSettingsInlayTest {
     checkSettingsRefresh()
   }
 
+  @Test
+  fun `settings refresh updates the inline inlays before the block inlays`(): Unit = timeoutRunBlocking {
+    checkUpdateOrder()
+  }
+
+  @Test
+  @UsePMarkerImplementation(false)
+  fun `settings refresh updates the legacy inline inlays before the block inlays`(): Unit = timeoutRunBlocking {
+    checkUpdateOrder()
+  }
+
+  private suspend fun checkUpdateOrder() {
+    withContext(Dispatchers.EDT) {
+      val factory = EditorFactory.getInstance()
+      val editor = factory.createEditor(DocumentImpl("  a\nb", true)) as EditorImpl
+      try {
+        val model = editor.inlayModel
+        var inlineWidth = 10
+        val inline = model.addInlineElement(1, object : EditorCustomElementRenderer {
+          override fun calcWidthInPixels(inlay: Inlay<*>): Int {
+            return inlineWidth
+          }
+        })!!
+        val inlineWidthsSeenByBlock = ArrayList<Int>()
+        model.addBlockElement(0, false, true, 0, object : EditorCustomElementRenderer {
+          override fun calcWidthInPixels(inlay: Inlay<*>): Int {
+            inlineWidthsSeenByBlock.add(inline.widthInPixels)
+            return 10
+          }
+        })
+        inlineWidthsSeenByBlock.clear()
+        inlineWidth = 50
+
+        editor.reinitSettings()
+
+        assertThat(inlineWidthsSeenByBlock).containsExactly(50)
+      } finally {
+        factory.releaseEditor(editor)
+      }
+    }
+  }
+
   private suspend fun checkSettingsRefresh() {
     withContext(Dispatchers.EDT) {
       val factory = EditorFactory.getInstance()
