@@ -27,6 +27,7 @@ import com.intellij.psi.PsiExpressionList;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiImplicitClass;
 import com.intellij.psi.PsiJavaModule;
+import com.intellij.psi.PsiJShellRootClass;
 import com.intellij.psi.PsiLambdaExpression;
 import com.intellij.psi.PsiLanguageInjectionHost;
 import com.intellij.psi.PsiLiteralExpression;
@@ -45,6 +46,7 @@ import com.intellij.psi.impl.source.SourceTreeToPsiMap;
 import com.intellij.psi.impl.source.codeStyle.ShiftIndentInsideHelper;
 import com.intellij.psi.impl.source.tree.ChildRole;
 import com.intellij.psi.impl.source.tree.CompositeElement;
+import com.intellij.psi.impl.source.tree.JShellElementType;
 import com.intellij.psi.impl.source.tree.JavaDocElementType;
 import com.intellij.psi.impl.source.tree.JavaElementType;
 import com.intellij.psi.impl.source.tree.LeafElement;
@@ -214,7 +216,8 @@ public abstract class AbstractJavaBlock extends AbstractBlock implements JavaBlo
       return new PartialWhitespaceBlock(child, range, wrap, alignment, actualIndent, settings, javaSettings, myFormattingMode);
     }
 
-    if (childPsi instanceof PsiImplicitClass) {
+    // PsiImplicitClass and the synthetic JShell root class have no braces, so their members start at the top level
+    if (childPsi instanceof PsiImplicitClass || childPsi instanceof PsiJShellRootClass) {
       return new SimpleJavaBlock(child, wrap, alignmentStrategy, Indent.getNoneIndent(), settings, javaSettings, formattingMode);
     }
     if (childPsi instanceof PsiClass || childPsi instanceof PsiJavaModule) {
@@ -413,6 +416,7 @@ public abstract class AbstractJavaBlock extends AbstractBlock implements JavaBlo
     if (parentType == JavaElementType.FIELD) return Indent.getContinuationWithoutFirstIndent(indentOptions.USE_RELATIVE_INDENTS);
     if (parentType == JavaElementType.EXPRESSION_STATEMENT) return Indent.getNoneIndent();
     if (parentType == JavaElementType.IMPLICIT_CLASS) return Indent.getNoneIndent();
+    if (parentType == JShellElementType.ROOT_CLASS) return Indent.getNoneIndent();
     if (parentType == JavaElementType.RECORD_COMPONENT) return Indent.getNoneIndent();
     if (parentType == JavaElementType.PACKAGE_STATEMENT) return Indent.getNoneIndent();
     if (SourceTreeToPsiMap.treeElementToPsi(parent) instanceof PsiFile) {
