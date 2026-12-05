@@ -1,4 +1,3 @@
-// FIR_IDENTICAL
 annotation class AllowedAnnotation
 annotation class UnknownAnnotation
 

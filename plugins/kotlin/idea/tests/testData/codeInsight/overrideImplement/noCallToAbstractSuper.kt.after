@@ -1,4 +1,3 @@
-// FIR_IDENTICAL
 abstract class A {
     abstract override fun hashCode(): Int
 }

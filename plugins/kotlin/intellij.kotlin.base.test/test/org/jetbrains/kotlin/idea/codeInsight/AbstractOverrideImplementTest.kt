@@ -202,29 +202,14 @@ abstract class AbstractOverrideImplementTest<T : ClassMember> : KotlinLightCodeI
     }
 
     private fun checkResultByFile(fileNameWithoutExtension: String) {
-        val goldenResultFile = File(myFixture.testDataPath, "$fileNameWithoutExtension.kt.after")
-        val firIdenticalIsPresent = InTextDirectivesUtils.isDirectiveDefined(
-            goldenResultFile.readText(StandardCharsets.UTF_8),
-            IgnoreTests.DIRECTIVES.FIR_IDENTICAL
-        )
-
+        val resultFile = File(myFixture.testDataPath, "$fileNameWithoutExtension.kt.after")
         if (InTextDirectivesUtils.isDirectiveDefined(
-                goldenResultFile.readText(StandardCharsets.UTF_8),
+                resultFile.readText(StandardCharsets.UTF_8),
                 IgnoreTests.DIRECTIVES.IGNORE_K2
             )
         ) {
             return
         }
-
-        val resultFile = if (firIdenticalIsPresent) {
-                goldenResultFile
-            } else {
-                val firResultFile = File(myFixture.testDataPath, "$fileNameWithoutExtension.kt.${IgnoreTests.FileExtension.FIR}.after")
-                if (!firResultFile.exists()) {
-                    goldenResultFile.copyTo(firResultFile)
-                }
-                firResultFile
-            }
 
         Assert.assertTrue(resultFile.exists())
         val errorLines = myFixture.dumpErrorLines()
@@ -234,13 +219,10 @@ abstract class AbstractOverrideImplementTest<T : ClassMember> : KotlinLightCodeI
         }
         val file = myFixture.file as KtFile
         val fileLines = file.text.lines()
-        val newTextContent = if (firIdenticalIsPresent) {
+
             // Ensure the directive is the first line
             val fileLinesWithoutFirIdentical = fileLines.filter { it != IgnoreTests.DIRECTIVES.FIR_IDENTICAL }
-            (listOf(IgnoreTests.DIRECTIVES.FIR_IDENTICAL) + errorLines + fileLinesWithoutFirIdentical).joinToString("\n")
-        } else {
-            (errorLines + fileLines).joinToString("\n")
-        }
+        val newTextContent = (errorLines + fileLinesWithoutFirIdentical).joinToString("\n")
         myFixture.project.executeWriteCommand("") {
             val document = myFixture.getDocument(file)
             document.replaceString(0, document.textLength, newTextContent)
@@ -250,15 +232,6 @@ abstract class AbstractOverrideImplementTest<T : ClassMember> : KotlinLightCodeI
             myFixture.checkResultByFile(resultFile.relativeTo(File(myFixture.testDataPath)).path)
         } catch (_: AssertionError) {
             KotlinTestUtils.assertEqualsToFile(resultFile, myFixture.editor.document.text)
-        }
-
-        if (resultFile != goldenResultFile) {
-            IgnoreTests.cleanUpIdenticalK2TestFile(
-                goldenResultFile,
-                IgnoreTests.FileExtension.FIR,
-                resultFile,
-                File(myFixture.testDataPath, "$fileNameWithoutExtension.kt"),
-            )
         }
     }
 

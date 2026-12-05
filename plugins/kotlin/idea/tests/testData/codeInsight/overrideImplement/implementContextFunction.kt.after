@@ -1,4 +1,3 @@
-// FIR_IDENTICAL
 // COMPILER_ARGUMENTS: -Xcontext-parameters
 // Issue: KTIJ-24074
 

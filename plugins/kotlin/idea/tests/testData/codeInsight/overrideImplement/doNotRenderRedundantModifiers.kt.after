@@ -1,4 +1,3 @@
-// FIR_IDENTICAL
 open class A {
     open lateinit var vLateinit: String
     open operator fun contains(n: Int): Boolean = true

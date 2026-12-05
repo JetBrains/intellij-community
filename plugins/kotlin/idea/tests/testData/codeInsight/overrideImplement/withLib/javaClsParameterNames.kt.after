@@ -1,4 +1,3 @@
-// FIR_IDENTICAL
 public class L : MyList<String>() {
     override fun add(index: Int, element: Any?) {
         TODO("Not yet implemented")

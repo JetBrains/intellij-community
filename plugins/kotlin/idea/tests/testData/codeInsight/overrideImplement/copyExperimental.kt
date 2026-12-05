@@ -1,4 +1,3 @@
-// FIR_IDENTICAL
 // DISABLE_ERRORS
 
 @RequiresOptIn
