@@ -157,7 +157,12 @@ interface EditorInlay<R extends EditorCustomElementRenderer> extends Inlay<R>, R
   @Override
   default void repaint() {
     EditorImpl editor = getEditorImpl();
-    if (isValid() && !editor.isDisposed() && !editor.getElfDocument().isInBulkUpdate() && !editor.getInlayModel().isInBatchMode()) {
+    InlayModelImpl inlayModel = editor.getInlayModel();
+    if (isValid() &&
+        !editor.isDisposed() &&
+        !editor.getElfDocument().isInBulkUpdate() &&
+        !inlayModel.isInBatchMode() &&
+        !inlayModel.isUpdatingAllInlays()) {
       JComponent contentComponent = editor.getContentComponent();
       if (contentComponent.isShowing()) {
         Rectangle bounds = getBounds();
