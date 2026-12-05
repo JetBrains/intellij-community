@@ -129,13 +129,17 @@ object KotlinEqualsHashCodeToStringSymbolUtils {
     /**
      * Finds methods whose name is [methodName] not only from the class [classSymbol] but also its parent classes,
      * and returns method symbols after filtering them using [condition].
+     * When several methods match, the method with a single `Any?` parameter is returned:
+     * an inline value class with `CustomEqualsInValueClasses` declares both `equals(other: Any?)` and the typed `equals(other: C)`.
      */
     context(_: KaSession)
     private fun findMethod(
         classSymbol: KaClassSymbol, methodName: Name, condition: (KaNamedFunctionSymbol) -> Boolean
-    ): KaCallableSymbol? = classSymbol.memberScope.callables(methodName).filter {
-        it is KaNamedFunctionSymbol && condition(it)
-    }.singleOrNull()
+    ): KaCallableSymbol? {
+        val methods = classSymbol.memberScope.callables(methodName).filter { it is KaNamedFunctionSymbol && condition(it) }.toList()
+        return methods.singleOrNull()
+            ?: methods.singleOrNull { (it as KaNamedFunctionSymbol).valueParameters.singleOrNull()?.returnType?.isNullableAnyType() == true }
+    }
 
     /**
      * Searches for the direct superclass symbol of this [classSymbol] (ignoring interfaces).

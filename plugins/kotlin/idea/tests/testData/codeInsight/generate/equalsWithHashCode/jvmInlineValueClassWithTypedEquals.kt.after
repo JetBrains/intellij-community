@@ -1,0 +1,19 @@
+// COMPILER_ARGUMENTS: -XXLanguage:+CustomEqualsInValueClasses
+@JvmInline
+value class Money(val cents: Long) {
+    <selection><caret></selection>override fun equals(other: Any?): Boolean {
+        if (other !is Money) return false
+        return equals(other)
+    }
+
+    fun equals(other: Money): Boolean {
+        if (cents != other.cents) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        return cents.hashCode()
+    }
+
+}

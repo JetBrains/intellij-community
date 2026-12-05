@@ -143,6 +143,11 @@ public class FirGenerateHashCodeAndEqualsActionTestGenerated extends AbstractFir
         runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/interface.kt");
     }
 
+    @TestMetadata("jvmInlineGenericValueClassWithTypedEquals.kt")
+    public void testJvmInlineGenericValueClassWithTypedEquals() throws Exception {
+        runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/jvmInlineGenericValueClassWithTypedEquals.kt");
+    }
+
     @TestMetadata("jvmInlineValueClass.kt")
     public void testJvmInlineValueClass() throws Exception {
         runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/jvmInlineValueClass.kt");
@@ -156,6 +161,11 @@ public class FirGenerateHashCodeAndEqualsActionTestGenerated extends AbstractFir
     @TestMetadata("jvmInlineValueClassWithFullValueClasses.kt")
     public void testJvmInlineValueClassWithFullValueClasses() throws Exception {
         runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/jvmInlineValueClassWithFullValueClasses.kt");
+    }
+
+    @TestMetadata("jvmInlineValueClassWithTypedEquals.kt")
+    public void testJvmInlineValueClassWithTypedEquals() throws Exception {
+        runTest("../../idea/tests/testData/codeInsight/generate/equalsWithHashCode/jvmInlineValueClassWithTypedEquals.kt");
     }
 
     @TestMetadata("keepQuotes.kt")
