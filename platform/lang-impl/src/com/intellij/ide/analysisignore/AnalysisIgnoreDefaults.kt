@@ -24,11 +24,14 @@ object AnalysisIgnoreDefaults {
   /** Matched by the exact name at any depth below the directory of the file. */
   val EXCLUDED_ANYWHERE: List<String> = listOf(
     ".ccache",
+    ".claude",
+    ".cursor",
     ".git",
     ".hg",
     ".jj",
     ".mypy_cache",
     ".next",
+    ".omc",
     ".parcel-cache",
     ".pnpm-store",
     ".pytest_cache",
