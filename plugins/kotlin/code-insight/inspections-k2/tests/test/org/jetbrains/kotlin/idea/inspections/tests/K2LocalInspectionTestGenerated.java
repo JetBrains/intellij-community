@@ -5296,6 +5296,16 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
         public void testValueClassHashCodeOnly() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/equalsOrHashCode/valueClassHashCodeOnly.kt");
         }
+
+        @TestMetadata("valueClassWithBothEquals.kt")
+        public void testValueClassWithBothEquals() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/equalsOrHashCode/valueClassWithBothEquals.kt");
+        }
+
+        @TestMetadata("valueClassWithBothEqualsWithoutHashCode.kt")
+        public void testValueClassWithBothEqualsWithoutHashCode() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/equalsOrHashCode/valueClassWithBothEqualsWithoutHashCode.kt");
+        }
     }
 
     @RunWith(JUnit3RunnerWithInners.class)

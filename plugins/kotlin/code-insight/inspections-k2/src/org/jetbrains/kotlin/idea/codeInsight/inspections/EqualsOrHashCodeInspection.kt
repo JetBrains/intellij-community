@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.idea.codeinsight.api.classic.inspections.AbstractKot
 import org.jetbrains.kotlin.idea.codeinsight.utils.DeletePsiElementsFix
 import org.jetbrains.kotlin.idea.codeinsight.utils.KotlinEqualsHashCodeToStringSymbolUtils.matchesEqualsMethodSignature
 import org.jetbrains.kotlin.idea.codeinsight.utils.KotlinEqualsHashCodeToStringSymbolUtils.matchesHashCodeMethodSignature
+import org.jetbrains.kotlin.idea.codeinsight.utils.isNullableAnyType
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.quickFix.GenerateEqualsFix
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.quickFix.GenerateHashCodeFix
 import org.jetbrains.kotlin.idea.k2.codeinsight.generate.GenerateEqualsAndHashCodeUtils
@@ -30,9 +31,13 @@ internal class EqualsOrHashCodeInspection : AbstractKotlinInspection() {
             val (equalsDeclaration, hashCodeDeclaration) = analyze(classOrObject) {
                 val classOrObjectMemberDeclarations = classOrObject.declarations
                 Pair(
-                    classOrObjectMemberDeclarations.singleOrNull {
-                        val function = it.symbol as? KaNamedFunctionSymbol ?: return@singleOrNull false
+                    classOrObjectMemberDeclarations.filter {
+                        val function = it.symbol as? KaNamedFunctionSymbol ?: return@filter false
                         matchesEqualsMethodSignature(function)
+                    }.let { equalsDeclarations ->
+                        equalsDeclarations.singleOrNull() ?: equalsDeclarations.singleOrNull {
+                            (it.symbol as KaNamedFunctionSymbol).valueParameters.single().returnType.isNullableAnyType()
+                        }
                     } as? KtNamedFunction,
                     classOrObjectMemberDeclarations.singleOrNull {
                         val function = it.symbol as? KaNamedFunctionSymbol ?: return@singleOrNull false
