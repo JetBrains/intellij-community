@@ -14375,6 +14375,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
                 runTest("testData/inspectionsLocal/collapseCollectionLiteralChainCall/chainCall.kt");
             }
 
+            @TestMetadata("distinct.kt")
+            public void testDistinct() throws Exception {
+                runTest("testData/inspectionsLocal/collapseCollectionLiteralChainCall/distinct.kt");
+            }
+
             @TestMetadata("getter.kt")
             public void testGetter() throws Exception {
                 runTest("testData/inspectionsLocal/collapseCollectionLiteralChainCall/getter.kt");
@@ -14383,6 +14388,16 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             @TestMetadata("parentheses.kt")
             public void testParentheses() throws Exception {
                 runTest("testData/inspectionsLocal/collapseCollectionLiteralChainCall/parentheses.kt");
+            }
+
+            @TestMetadata("reversed.kt")
+            public void testReversed() throws Exception {
+                runTest("testData/inspectionsLocal/collapseCollectionLiteralChainCall/reversed.kt");
+            }
+
+            @TestMetadata("sorted.kt")
+            public void testSorted() throws Exception {
+                runTest("testData/inspectionsLocal/collapseCollectionLiteralChainCall/sorted.kt");
             }
 
             @TestMetadata("toIntArray.kt")

@@ -68,6 +68,7 @@ internal class CollapseCollectionLiteralChainCallInspection :
         val callFqName = element.resolveSuccessfulCall()?.symbol?.callableId?.asSingleFqName() ?: return null
         val pkg = callFqName.parent()
         if (pkg != StandardNames.COLLECTIONS_PACKAGE_FQ_NAME && pkg != StandardNames.BUILT_INS_PACKAGE_FQ_NAME) return null
+        if (!callFqName.shortName().asString().startsWith("to")) return null
 
         val chainReturnType = parent.expressionType as? KaClassType ?: return null
         val chainClassId = chainReturnType.classId
