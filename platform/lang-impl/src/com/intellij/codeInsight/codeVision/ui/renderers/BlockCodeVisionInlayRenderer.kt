@@ -2,6 +2,7 @@ package com.intellij.codeInsight.codeVision.ui.renderers
 
 import com.intellij.codeInsight.codeVision.CodeVisionEntry
 import com.intellij.codeInsight.codeVision.ui.model.CodeVisionListData
+import com.intellij.codeInsight.hints.indentEndX
 import com.intellij.formatting.visualLayer.VirtualFormattingInlaysInfo
 import com.intellij.openapi.editor.Inlay
 import com.intellij.util.DocumentUtil
@@ -41,7 +42,7 @@ open class BlockCodeVisionInlayRenderer : CodeVisionInlayRendererBase(){
 
     val shiftForward = CharArrayUtil.shiftForward(editor.document.immutableCharSequence, lineStartOffset, " \t")
     val vfmtRightShift = VirtualFormattingInlaysInfo.measureVirtualFormattingInlineInlays(editor, shiftForward, shiftForward)
-    return editor.offsetToXY(shiftForward, false, false).x + vfmtRightShift
+    return indentEndX(editor, lineStartOffset, shiftForward) + vfmtRightShift
   }
 
   override fun getPoint(inlay: Inlay<*>, targetPoint: Point): Point {

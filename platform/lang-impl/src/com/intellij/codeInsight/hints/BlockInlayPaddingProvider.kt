@@ -47,7 +47,8 @@ class BlockInlayWithIndentPaddingProvider(
           val lineStartOffset = DocumentUtil.getLineStartOffset(inlay.offset, editor.document)
           val lineEndOffset = DocumentUtil.getLineEndOffset(inlay.offset, editor.document)
           val shiftForward = CharArrayUtil.shiftForward(editor.document.immutableCharSequence, lineStartOffset, " \t")
-          return editor.offsetToXY(if (shiftForward == lineEndOffset) lineStartOffset else shiftForward).x
+          val textStartOffset = if (shiftForward == lineEndOffset) lineStartOffset else shiftForward
+          return indentEndX(editor, lineStartOffset, textStartOffset)
         }
         BlockInlayIndentStrategy.INDENT_SPECIFIED_CHARACTERS_NUMBER -> {
           val pos = VisualPosition(editor.document.getLineNumber(inlay.offset), indentSpecifiedInCharactersNumber)

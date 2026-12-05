@@ -9,6 +9,19 @@ import com.intellij.ui.scale.ScaleContext
 
 /**
  * Returns the x of [textStartOffset] as `editor.offsetToXY(textStartOffset, false, false).x` returns it.
+ * In batch mode, it returns [indentEndXWithoutMapping], with the limits of that function.
+ * The text from [lineStartOffset] to [textStartOffset] must hold only spaces and tabs.
+ * [lineStartOffset] is the start of a logical line.
+ */
+internal fun indentEndX(editor: Editor, lineStartOffset: Int, textStartOffset: Int): Int {
+  if (editor.inlayModel.isInBatchMode) {
+    return indentEndXWithoutMapping(editor, lineStartOffset, textStartOffset)
+  }
+  return editor.offsetToXY(textStartOffset, false, false).x
+}
+
+/**
+ * Returns the x of [textStartOffset] as `editor.offsetToXY(textStartOffset, false, false).x` returns it.
  * Batch mode permits the call.
  * The text from [lineStartOffset] to [textStartOffset] must hold only spaces and tabs.
  * [lineStartOffset] is the start of a logical line.

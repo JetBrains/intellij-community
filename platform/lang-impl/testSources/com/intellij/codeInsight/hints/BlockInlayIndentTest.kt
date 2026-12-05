@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.hints
 
+import com.intellij.codeInsight.hints.InlayPresentationFactory.Padding
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.EditorCustomElementRenderer
 import com.intellij.openapi.editor.EditorFactory
@@ -97,6 +98,28 @@ internal class BlockInlayIndentTest {
     } finally {
       JBUIScale.setSystemScaleFactor(originalSysScale)
       jreHiDpi.set(originalJreHiDpi)
+    }
+  }
+
+  @Test
+  fun `padding provider indents a block inlay during a batch update`(): Unit = timeoutRunBlocking {
+    withEditor("first\n\t\t  text") { editor ->
+      val provider = BlockInlayWithIndentPaddingProvider(
+        editor = editor,
+        strategy = BlockInlayIndentStrategy.ATTACH_TO_FIRST_NON_BLANK_CHARACTER,
+        indentSpecifiedInCharactersNumber = 0,
+        extraLinesNumberPlaceholderAbove = 0,
+        extraLinesNumberPlaceholderBelow = 0,
+      )
+      val lineStart = editor.document.getLineStartOffset(1)
+      val inlay = editor.inlayModel.addBlockElement(lineStart, false, true, 0, FixedWidthRenderer(10))
+      val padding = Padding(0, 0, 0, 0)
+      val expected = provider.updateHorizontalPadding(inlay, padding).left
+      var actual = -1
+      editor.inlayModel.execute(true) {
+        actual = provider.updateHorizontalPadding(inlay, padding).left
+      }
+      assertThat(actual).isEqualTo(expected).isGreaterThan(editor.contentInsets.left)
     }
   }
 
