@@ -1,0 +1,61 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+
+//! The facts file of a system, `code-gates.json` beside its `.jscpd.json`: the texts and the scope that both entries
+//! of the runner need. The Bazel rules pass the file to the runner, and the command line reads it from the directory
+//! of the system. A system without the file gets the defaults.
+//!
+//! ```json
+//! {"guide": "See …", "unusedGuide": "See …", "unusedScopes": [".", "!**/generated/**"]}
+//! ```
+
+use serde::Deserialize;
+use std::error::Error;
+use std::fs;
+use std::io;
+use std::path::Path;
+
+/// The name of the facts file in the directory of a system.
+pub(crate) const FILE_NAME: &str = "code-gates.json";
+
+/// The facts of one system.
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Facts {
+    /// One sentence that a failure of the copy-paste check prints, such as the guide to removing a clone.
+    pub(crate) guide: String,
+    /// One sentence that a failure of the unused check prints, such as the guide to removing dead code.
+    pub(crate) unused_guide: String,
+    /// The scope entries of the unused check, relative to the directory of the system, or patterns of accio.
+    pub(crate) unused_scopes: Vec<String>,
+}
+
+impl Default for Facts {
+    fn default() -> Self {
+        Self {
+            guide: String::new(),
+            unused_guide: String::new(),
+            unused_scopes: vec![".".to_owned()],
+        }
+    }
+}
+
+impl Facts {
+    /// Reads the facts file `file`.
+    pub(crate) fn read(file: &Path) -> Result<Self, Box<dyn Error>> {
+        let text = fs::read_to_string(file).map_err(|error| io::Error::other(format!("{}: {error}", file.display())))?;
+        Self::parse(&text).map_err(|error| io::Error::other(format!("{}: {error}", file.display())).into())
+    }
+
+    /// Reads the facts file of the system directory `system`, or answers the defaults when it has none.
+    pub(crate) fn of_system(system: &Path) -> Result<Self, Box<dyn Error>> {
+        let file = system.join(FILE_NAME);
+        if file.is_file() { Self::read(&file) } else { Ok(Self::default()) }
+    }
+
+    pub(crate) fn parse(text: &str) -> serde_json::Result<Self> {
+        serde_json::from_str(text)
+    }
+}
+
+#[cfg(test)]
+mod tests;

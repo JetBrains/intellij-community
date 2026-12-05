@@ -17,16 +17,20 @@
 //! configuration file in the runfiles to the checkout, and it runs jscpd there with the file as it is.
 //!
 //! The same binary runs `accio_unused_test`, see the `unused` module: the rule of that test sets
-//! `ACCIO_UNUSED_TEST_ACCIO`, and the two tests share the report and the resolution of the root.
+//! `ACCIO_UNUSED_TEST_ACCIO`, and the two tests share the report and the resolution of the root. Without the variables
+//! of either rule, the binary runs its command line, see the `cli` module.
 
+mod cli;
 mod clones;
 mod config;
+mod facts;
 mod markers;
 mod test_files;
 mod unused;
 
 use crate::clones::Clone;
 use crate::config::{Config, Listing};
+use crate::facts::Facts;
 use runfiles::Runfiles;
 use std::error::Error;
 use std::fs;
@@ -53,8 +57,8 @@ const CLONE_CASE_ENV_VAR: &str = "JSCPD_TEST_CLONE_CASE";
 const MARKER_CASE_ENV_VAR: &str = "JSCPD_TEST_MARKER_CASE";
 const TEST_FILE_CASE_ENV_VAR: &str = "JSCPD_TEST_TEST_FILE_CASE";
 
-/// One sentence that a failure prints, such as the guide to removing a clone.
-const GUIDE_ENV_VAR: &str = "JSCPD_TEST_GUIDE";
+/// The runfiles path of the facts file of the system, see the `facts` module. The rule sets it when the system has one.
+const FACTS_ENV_VAR: &str = "JSCPD_TEST_FACTS";
 
 /// Where Bazel wants the report, and the private directory of a test.
 const REPORT_ENV_VAR: &str = "XML_OUTPUT_FILE";
@@ -69,17 +73,36 @@ struct Case {
     failure: Option<String>,
 }
 
+/// The three case names of a copy-paste check.
+pub(crate) struct CaseNames {
+    pub(crate) clone: String,
+    pub(crate) marker: String,
+    pub(crate) test_file: String,
+}
+
+/// The input of a copy-paste check: the configuration file, the root that holds it, the work directory, whether the
+/// check scans the checkout, and the sentence that a clone failure prints.
+pub(crate) struct Scan<'a> {
+    pub(crate) config_file: &'a Path,
+    pub(crate) root: &'a Path,
+    pub(crate) work: &'a Path,
+    pub(crate) working_copy: bool,
+    pub(crate) guide: &'a str,
+}
+
 fn main() {
-    let result = if env::var_os(unused::ACCIO_ENV_VAR).is_some() {
-        unused::run()
+    let (result, error_code) = if env::var_os(unused::ACCIO_ENV_VAR).is_some() {
+        (unused::run(), 1)
+    } else if env::var_os(CONFIG_ENV_VAR).is_some() {
+        (run(), 1)
     } else {
-        run()
+        (cli::run(&env::args().skip(1).collect::<Vec<_>>()), cli::INFRA_EXIT)
     };
     match result {
         Ok(passed) => process::exit(i32::from(!passed)),
         Err(error) => {
             eprintln!("jscpd-test: {error}");
-            process::exit(1);
+            process::exit(error_code);
         }
     }
 }
@@ -95,38 +118,79 @@ fn run() -> Result<bool, Box<dyn Error>> {
         config_file = fscopy::resolve_links(&config_file)?;
     }
     let root = root_of(&config_file, &config_path)?;
-    let config = Config::read(&config_file)?;
     let work = PathBuf::from(env::var_os(TMPDIR_ENV_VAR).unwrap_or_else(|| env::temp_dir().into_os_string()));
-    let guide = env::var(GUIDE_ENV_VAR).unwrap_or_default();
+    let facts = rule_facts(&runfiles, FACTS_ENV_VAR)?;
+    let names = CaseNames {
+        clone: env_var(CLONE_CASE_ENV_VAR)?,
+        marker: env_var(MARKER_CASE_ENV_VAR)?,
+        test_file: env_var(TEST_FILE_CASE_ENV_VAR)?,
+    };
+    let scan = Scan {
+        config_file: &config_file,
+        root: &root,
+        work: &work,
+        working_copy,
+        guide: &facts.guide,
+    };
+    let cases = copy_paste_cases(Command::new(jscpd), &scan, names)?;
+    Ok(finish(&env_var(CLASS_ENV_VAR)?, &cases)?)
+}
 
-    let scanned_config = if working_copy {
-        config_file.clone()
+/// The facts of the system that the rule names in `variable`, or the defaults when the rule names no facts file.
+pub(crate) fn rule_facts(runfiles: &Runfiles, variable: &str) -> Result<Facts, Box<dyn Error>> {
+    match env::var(variable) {
+        Ok(path) if !path.is_empty() => Facts::read(&resolve(runfiles, &path)?),
+        _ => Ok(Facts::default()),
+    }
+}
+
+/// The three cases of a copy-paste check: `jscpd` is the command that starts jscpd, without arguments.
+pub(crate) fn copy_paste_cases(jscpd: Command, scan: &Scan<'_>, names: CaseNames) -> Result<Vec<Case>, Box<dyn Error>> {
+    let config = Config::read(scan.config_file)?;
+    let scanned_config = if scan.working_copy {
+        scan.config_file.to_path_buf()
     } else {
-        let copy = work.join("jscpd.json");
-        fs::write(&copy, config.with_absolute_paths(&config_file)?)?;
+        let copy = scan.work.join("jscpd.json");
+        fs::write(&copy, config.with_absolute_paths(scan.config_file)?)?;
         copy
     };
     let clone_case = Case {
-        name: env_var(CLONE_CASE_ENV_VAR)?,
-        failure: clone_failure(&jscpd, &scanned_config, &root, &work, !working_copy, &guide),
+        name: names.clone,
+        failure: clone_failure(jscpd, &scanned_config, scan.root, scan.work, !scan.working_copy, scan.guide),
     };
-    let files = config.files(&config_file, if working_copy { Listing::Checkout } else { Listing::Runfiles });
+    let listing = if scan.working_copy { Listing::Checkout } else { Listing::Runfiles };
+    let files = config.files(scan.config_file, listing);
     let marker_case = Case {
-        name: env_var(MARKER_CASE_ENV_VAR)?,
+        name: names.marker,
         failure: match &files {
-            Ok(files) => marker_failure(files, &root),
+            Ok(files) => marker_failure(files, scan.root),
             Err(error) => Some(error.to_string()),
         },
     };
     let test_file_case = Case {
-        name: env_var(TEST_FILE_CASE_ENV_VAR)?,
+        name: names.test_file,
         failure: match &files {
-            Ok(files) => test_file_failure(files, &root),
+            Ok(files) => test_file_failure(files, scan.root),
             Err(error) => Some(error.to_string()),
         },
     };
+    Ok(vec![clone_case, marker_case, test_file_case])
+}
 
-    Ok(finish(&env_var(CLASS_ENV_VAR)?, &[clone_case, marker_case, test_file_case])?)
+/// The command that runs the polyglot wrapper `wrapper` in `root`: through bash, as the wrapper has no shebang, and
+/// through `cmd` on Windows.
+pub(crate) fn wrapper_command(wrapper: &Path, root: &Path) -> Command {
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.arg("/c").arg(wrapper);
+        command
+    } else {
+        let mut command = Command::new("bash");
+        command.arg(wrapper);
+        command
+    };
+    command.current_dir(root).stdin(Stdio::null());
+    command
 }
 
 /// Prints the failures of `cases`, writes their report under `class`, and answers whether all of them passed.
@@ -143,7 +207,7 @@ fn finish(class: &str, cases: &[Case]) -> io::Result<bool> {
 }
 
 /// The failure of the clone case: the run of jscpd failed, or it found clones.
-fn clone_failure(jscpd: &Path, config: &Path, root: &Path, work: &Path, follow_links: bool, guide: &str) -> Option<String> {
+fn clone_failure(jscpd: Command, config: &Path, root: &Path, work: &Path, follow_links: bool, guide: &str) -> Option<String> {
     match find_clones(jscpd, config, root, work, follow_links) {
         Ok(clones) if clones.is_empty() => None,
         Ok(clones) => {
@@ -162,10 +226,9 @@ fn clone_failure(jscpd: &Path, config: &Path, root: &Path, work: &Path, follow_l
 }
 
 /// Runs jscpd from `root` and reads the clones of its JSON report.
-fn find_clones(jscpd: &Path, config: &Path, root: &Path, work: &Path, follow_links: bool) -> Result<Vec<Clone>, Box<dyn Error>> {
+fn find_clones(mut command: Command, config: &Path, root: &Path, work: &Path, follow_links: bool) -> Result<Vec<Clone>, Box<dyn Error>> {
     let output = work.join("jscpd");
     fs::create_dir_all(&output)?;
-    let mut command = Command::new(jscpd);
     command
         .arg("-c")
         .arg(config)

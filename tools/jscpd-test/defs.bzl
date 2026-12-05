@@ -8,7 +8,10 @@
   complete answer and a failed case for each declaration that accio lists. The flag `//tools/jscpd-test:unused` turns
   it on; it is off by default.
 
-The module documentation of `src/main.rs` and `src/unused.rs` describes the runs.
+Both read the facts file of the system, `code-gates.json` (`src/facts.rs`), when `facts` names it: the guide sentences
+and the scope of the unused test. `community/tools/code-gates.cmd` runs the same binary on the command line with the
+same file, and with no Bazel. The module documentation of `src/main.rs`, `src/unused.rs` and `src/cli.rs` describes
+the runs.
 """
 
 # A `Label` resolves each target in the community module, so a caller of another module gets the same files.
@@ -53,6 +56,15 @@ def _runner_executable(ctx):
     ctx.actions.symlink(output = executable, target_file = runner, is_executable = True)
     return executable
 
+def _facts(ctx, environment, variable):
+    """Names the facts file of the target in `variable` of `environment`, and answers the runfiles it adds."""
+    if not ctx.file.facts:
+        return []
+    environment[variable] = _rlocation_path(ctx, ctx.file.facts)
+    return [ctx.file.facts]
+
+_FACTS_ATTR = attr.label(allow_single_file = [".json"])
+
 def _runner_runfiles(ctx, files):
     return ctx.runfiles(files).merge(ctx.attr._runner[DefaultInfo].default_runfiles)
 
@@ -68,15 +80,15 @@ def _jscpd_test_impl(ctx):
         "JSCPD_TEST_CLONE_CASE": ctx.attr.clone_case,
         "JSCPD_TEST_MARKER_CASE": ctx.attr.marker_case,
         "JSCPD_TEST_TEST_FILE_CASE": ctx.attr.test_file_case,
-        "JSCPD_TEST_GUIDE": ctx.attr.guide,
     }
     if ctx.attr.working_copy:
         environment["JSCPD_TEST_WORKING_COPY"] = "1"
+    facts = _facts(ctx, environment, "JSCPD_TEST_FACTS")
 
     return [
         DefaultInfo(
             executable = executable,
-            runfiles = _runner_runfiles(ctx, [executable, jscpd, config] + ctx.files.srcs),
+            runfiles = _runner_runfiles(ctx, [executable, jscpd, config] + facts + ctx.files.srcs),
         ),
         RunEnvironmentInfo(environment = environment),
     ]
@@ -87,7 +99,7 @@ _jscpd_test = rule(
     attrs = {
         "clone_case": attr.string(mandatory = True),
         "config": attr.label(mandatory = True, allow_single_file = [".json"]),
-        "guide": attr.string(),
+        "facts": _FACTS_ATTR,
         "junit_class": attr.string(mandatory = True),
         "marker_case": attr.string(mandatory = True),
         "srcs": attr.label_list(allow_files = True),
@@ -111,7 +123,7 @@ def jscpd_test(
         clone_case = "noCopyPasteClone",
         marker_case = "everyCloneMarkerStatesItsReasonAndEnds",
         test_file_case = "everyRustTestFileHasAtMost1000Lines",
-        guide = "",
+        facts = None,
         tags = [],
         **kwargs):
     """Declares a test that fails when jscpd finds a clone under `config`, a clone marker states no reason, or a Rust
@@ -137,7 +149,7 @@ def jscpd_test(
       clone_case: the name of the case that fails on a clone.
       marker_case: the name of the case that checks the clone markers.
       test_file_case: the name of the case that checks the length of the Rust test files.
-      guide: one sentence that a failure prints, such as the path of the guide to removing a clone.
+      facts: the facts file of the system, `code-gates.json`, whose `guide` a clone failure prints.
       tags: the tags of the test.
       **kwargs: the common attributes of a test, such as `size`, `timeout` or `target_compatible_with`.
     """
@@ -150,7 +162,7 @@ def jscpd_test(
         clone_case = clone_case,
         marker_case = marker_case,
         test_file_case = test_file_case,
-        guide = guide,
+        facts = facts,
         tags = _with_working_copy_tags(tags) if working_copy else tags,
         **kwargs
     )
@@ -163,13 +175,12 @@ def _accio_unused_test_impl(ctx):
         "ACCIO_UNUSED_TEST_ACCIO": _rlocation_path(ctx, accio),
         "ACCIO_UNUSED_TEST_ANCHOR": _rlocation_path(ctx, anchor),
         "ACCIO_UNUSED_TEST_ANCHOR_PATH": _repository_path(anchor),
-        "ACCIO_UNUSED_TEST_SCOPES": json.encode(ctx.attr.scopes),
         "ACCIO_UNUSED_TEST_CLASS": ctx.attr.junit_class,
         "ACCIO_UNUSED_TEST_CASE": ctx.attr.case,
-        "ACCIO_UNUSED_TEST_GUIDE": ctx.attr.guide,
     }
+    facts = _facts(ctx, environment, "ACCIO_UNUSED_TEST_FACTS")
     return [
-        DefaultInfo(executable = executable, runfiles = _runner_runfiles(ctx, [executable, accio, anchor])),
+        DefaultInfo(executable = executable, runfiles = _runner_runfiles(ctx, [executable, accio, anchor] + facts)),
         RunEnvironmentInfo(environment = environment, inherited_environment = _UNUSED_INHERITED_ENVIRONMENT),
     ]
 
@@ -179,9 +190,8 @@ _accio_unused_test = rule(
     attrs = {
         "anchor": attr.label(mandatory = True, allow_single_file = True),
         "case": attr.string(mandatory = True),
-        "guide": attr.string(),
+        "facts": _FACTS_ATTR,
         "junit_class": attr.string(mandatory = True),
-        "scopes": attr.string_list(mandatory = True, allow_empty = False),
         "_accio": attr.label(default = _ACCIO, allow_single_file = True, cfg = "target"),
         "_runner": attr.label(default = _RUNNER, executable = True, cfg = "target"),
     },
@@ -190,13 +200,13 @@ _accio_unused_test = rule(
 def accio_unused_test(
         name,
         anchor,
-        scopes,
         junit_class,
         case = "noUnusedDeclaration",
-        guide = "",
+        facts = None,
         tags = [],
         **kwargs):
-    """Declares a test that fails when `accio unused` lists a declaration of `scopes`, off unless the flag is on.
+    """Declares a test that fails when `accio unused` lists a declaration of the scope of `facts`, off unless the flag
+    is on.
 
     The test reads the checkout that holds `anchor`, with the index home of the user, so it gets the tags `external`
     and `no-sandbox`. A declaration that stays without a use carries the mark of its language that `accio unused --help`
@@ -207,21 +217,20 @@ def accio_unused_test(
     Args:
       name: the name of the test target.
       anchor: a file of the package, such as its jscpd configuration; the test finds the checkout through it.
-      scopes: the `--scope` entries: a path relative to the directory of `anchor`, or a pattern of accio, such as
-        `!**/generated/**`, as it is.
       junit_class: the class name of the cases in the JUnit report.
       case: the name of the case that fails when accio gives no complete answer.
-      guide: one sentence that a failure prints, such as the path of the guide to removing dead code.
+      facts: the facts file of the system, `code-gates.json`: its `unusedScopes` are the `--scope` entries, relative to
+        the directory of `anchor` or patterns of accio, and its `unusedGuide` a failure prints. Without it the scope is
+        the directory of `anchor`.
       tags: the tags of the test.
       **kwargs: the common attributes of a test, such as `size` or `timeout`.
     """
     _accio_unused_test(
         name = name,
         anchor = anchor,
-        scopes = scopes,
         junit_class = junit_class,
         case = case,
-        guide = guide,
+        facts = facts,
         tags = _with_working_copy_tags(tags),
         target_compatible_with = select({
             _UNUSED_ON: [],
@@ -235,15 +244,13 @@ def code_gates(
         jscpd_config,
         junit_class,
         unused_junit_class,
-        unused_scopes = ["."],
+        facts = None,
         srcs = [],
         working_copy = False,
         duplicate_code_name = None,
         clone_case = "noCopyPasteClone",
         marker_case = "everyCloneMarkerStatesItsReasonAndEnds",
         unused_case = "noUnusedDeclaration",
-        guide = "",
-        unused_guide = "",
         size = None,
         target_compatible_with = None,
         tags = [],
@@ -251,15 +258,16 @@ def code_gates(
     """Declares the code gates of a system: `<name>-duplicate-code_test` and `<name>-unused-code_test`.
 
     The first is a `jscpd_test` with `jscpd_config`, `srcs` and `working_copy`. The second is an `accio_unused_test`
-    of `unused_scopes`, with `jscpd_config` as its anchor; it reads the checkout whatever `working_copy` says, and it is
-    off until the flag `//tools/jscpd-test:unused` is on.
+    with `jscpd_config` as its anchor; it reads the checkout whatever `working_copy` says, and it is off until the flag
+    `//tools/jscpd-test:unused` is on. Both read `facts`, which `code-gates.cmd` reads too.
 
     Args:
       name: the name of the system, the prefix of both targets.
       jscpd_config: the jscpd configuration file of the system.
       junit_class: the class name of the cases of the copy-paste test in the JUnit report.
       unused_junit_class: the class name of the cases of the unused test in the JUnit report.
-      unused_scopes: the scope entries of the unused test, relative to the directory of `jscpd_config`.
+      facts: the facts file of the system, `code-gates.json` beside `jscpd_config`: the guide sentences and the scope
+        entries of the unused test.
       srcs: the scanned files of a hermetic copy-paste test.
       working_copy: the copy-paste test scans the checkout instead of the runfiles.
       duplicate_code_name: the name of the copy-paste test instead of `<name>-duplicate-code_test`, so an older
@@ -267,8 +275,6 @@ def code_gates(
       clone_case: the name of the clone case of the copy-paste test.
       marker_case: the name of the marker case of the copy-paste test.
       unused_case: the name of the case of the unused test that fails when accio gives no complete answer.
-      guide: one sentence that a failure of the copy-paste test prints.
-      unused_guide: one sentence that a failure of the unused test prints.
       size: the size of the copy-paste test.
       target_compatible_with: the constraints of the copy-paste test, such as one against Windows for a hermetic one.
       tags: the tags of both tests.
@@ -282,7 +288,7 @@ def code_gates(
         working_copy = working_copy,
         clone_case = clone_case,
         marker_case = marker_case,
-        guide = guide,
+        facts = facts,
         size = size,
         target_compatible_with = target_compatible_with,
         tags = tags,
@@ -291,10 +297,9 @@ def code_gates(
     accio_unused_test(
         name = name + "-unused-code_test",
         anchor = jscpd_config,
-        scopes = unused_scopes,
         junit_class = unused_junit_class,
         case = unused_case,
-        guide = unused_guide,
+        facts = facts,
         timeout = "long",
         tags = tags,
         **kwargs

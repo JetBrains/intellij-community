@@ -1,0 +1,12 @@
+{
+  "guide": "See the copy-paste item of community/build/rust-tools/README.md.",
+  "unusedGuide": "See the dead-code item of community/build/rust-tools/README.md.",
+  "unusedScopes": [
+    "../../tools/bt",
+    "../../tools/vm",
+    "../dist-tools",
+    ".",
+    "../../tools/jscpd-test",
+    "!**/vm/aom/config/**"
+  ]
+}

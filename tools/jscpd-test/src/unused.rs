@@ -14,7 +14,7 @@
 //! checkout with a ready index answers in seconds. A checkout without an index fails the first query, and the runner
 //! then builds the index and asks again.
 
-use crate::{Case, env_var, finish, resolve, root_of};
+use crate::{Case, env_var, finish, resolve, root_of, rule_facts, wrapper_command};
 use runfiles::Runfiles;
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -22,7 +22,7 @@ use std::error::Error;
 use std::fmt::Write as _;
 use std::io;
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::Output;
 
 /// The runfiles path of `community/tools/accio.cmd`. The rule sets it only for an `accio_unused_test`, so it also
 /// picks the runner of the test.
@@ -32,15 +32,12 @@ pub(crate) const ACCIO_ENV_VAR: &str = "ACCIO_UNUSED_TEST_ACCIO";
 const ANCHOR_ENV_VAR: &str = "ACCIO_UNUSED_TEST_ANCHOR";
 const ANCHOR_PATH_ENV_VAR: &str = "ACCIO_UNUSED_TEST_ANCHOR_PATH";
 
-/// The scope entries of the target as a JSON array, relative to the directory of the anchor.
-const SCOPES_ENV_VAR: &str = "ACCIO_UNUSED_TEST_SCOPES";
+/// The runfiles path of the facts file of the system, see the `facts` module: its guide and its scope entries.
+const FACTS_ENV_VAR: &str = "ACCIO_UNUSED_TEST_FACTS";
 
 /// The class name and the case name of the report.
 const CLASS_ENV_VAR: &str = "ACCIO_UNUSED_TEST_CLASS";
 const CASE_ENV_VAR: &str = "ACCIO_UNUSED_TEST_CASE";
-
-/// One sentence that a failure prints, such as the guide to removing dead code.
-const GUIDE_ENV_VAR: &str = "ACCIO_UNUSED_TEST_GUIDE";
 
 /// A limit above any scope of the repository, so the answer is complete.
 const LIMIT: &str = "100000";
@@ -71,18 +68,25 @@ pub(crate) fn run() -> Result<bool, Box<dyn Error>> {
     let anchor = fscopy::resolve_links(&resolve(&runfiles, &env_var(ANCHOR_ENV_VAR)?)?)?;
     let root = root_of(&anchor, &env_var(ANCHOR_PATH_ENV_VAR)?)?;
     let base = anchor.parent().unwrap_or(&root);
-    let entries: Vec<String> = serde_json::from_str(&env_var(SCOPES_ENV_VAR)?)?;
-    let scopes = scope_args(base, &entries);
-    let guide = std::env::var(GUIDE_ENV_VAR).unwrap_or_default();
-    let case = env_var(CASE_ENV_VAR)?;
-    let cases = match ask(&accio, &root, &scopes) {
-        Ok(json) => cases_of(&json, &case, &guide),
-        Err(error) => vec![Case {
-            name: case,
-            failure: Some(error.to_string()),
-        }],
-    };
+    let facts = rule_facts(&runfiles, FACTS_ENV_VAR)?;
+    let cases = unused_cases(
+        &accio,
+        &root,
+        base,
+        &facts.unused_scopes,
+        &env_var(CASE_ENV_VAR)?,
+        &facts.unused_guide,
+    );
     Ok(finish(&env_var(CLASS_ENV_VAR)?, &cases)?)
+}
+
+/// The cases of the unused check: `accio` is the wrapper `accio.cmd`, `root` the checkout, and `entries` the scope
+/// entries relative to `base`.
+pub(crate) fn unused_cases(accio: &Path, root: &Path, base: &Path, entries: &[String], case: &str, guide: &str) -> Vec<Case> {
+    match ask(accio, root, &scope_args(base, entries)) {
+        Ok(json) => cases_of(&json, case, guide),
+        Err(error) => vec![failed_case(case, error.to_string())],
+    }
 }
 
 /// The `--scope` arguments of the scope entries. A path entry is absolute under `base`; an entry that starts with `!`
@@ -106,35 +110,19 @@ fn ask(accio: &Path, root: &Path, scopes: &[String]) -> Result<String, Box<dyn E
     let mut unused = vec!["unused".to_owned()];
     unused.extend_from_slice(scopes);
     unused.extend(["--limit", LIMIT, "--format", "json"].map(str::to_owned));
-    let first = accio_command(accio, root, &unused).output()?;
+    let first = wrapper_command(accio, root).args(&unused).output()?;
     if first.status.success() {
         return Ok(String::from_utf8(first.stdout)?);
     }
-    let index = accio_command(accio, root, &["index".to_owned()]).output()?;
+    let index = wrapper_command(accio, root).arg("index").output()?;
     if !index.status.success() {
         return Err(failed("accio index", &index).into());
     }
-    let second = accio_command(accio, root, &unused).output()?;
+    let second = wrapper_command(accio, root).args(&unused).output()?;
     if !second.status.success() {
         return Err(failed("accio unused", &second).into());
     }
     Ok(String::from_utf8(second.stdout)?)
-}
-
-/// The command that runs the polyglot wrapper `accio` with `args` in `root`: through bash, as the wrapper has no
-/// shebang, and through `cmd` on Windows.
-fn accio_command(accio: &Path, root: &Path, args: &[String]) -> Command {
-    let mut command = if cfg!(windows) {
-        let mut command = Command::new("cmd");
-        command.arg("/c").arg(accio);
-        command
-    } else {
-        let mut command = Command::new("bash");
-        command.arg(accio);
-        command
-    };
-    command.args(args).current_dir(root).stdin(Stdio::null());
-    command
 }
 
 fn failed(what: &str, output: &Output) -> io::Error {

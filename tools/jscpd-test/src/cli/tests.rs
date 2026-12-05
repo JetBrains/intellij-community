@@ -1,0 +1,44 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+
+use super::{Request, parse, tools_dir};
+use std::fs;
+
+fn args(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| (*value).to_owned()).collect()
+}
+
+#[test]
+fn the_system_and_the_flag_are_read_in_either_order() {
+    let expected = Request {
+        system: "plugins/air".to_owned(),
+        unused: true,
+    };
+    assert_eq!(parse(&args(&["plugins/air/", "--unused"])), Ok(expected));
+    let expected = Request {
+        system: "plugins/air".to_owned(),
+        unused: true,
+    };
+    assert_eq!(parse(&args(&["--unused", "plugins/air"])), Ok(expected));
+    let expected = Request {
+        system: "plugins/air".to_owned(),
+        unused: false,
+    };
+    assert_eq!(parse(&args(&["plugins/air"])), Ok(expected));
+}
+
+#[test]
+fn a_wrong_command_line_answers_the_usage() {
+    for wrong in [&[][..], &["--unused"], &["a", "b"], &["--fast", "a"], &["/"]] {
+        let error = parse(&args(wrong)).expect_err("a wrong command line");
+        assert!(error.contains("usage: code-gates.cmd"), "{wrong:?}: {error}");
+    }
+}
+
+#[test]
+fn the_wrappers_are_in_community_tools_of_an_ultimate_checkout() {
+    let ultimate = tempfile::tempdir().expect("a directory");
+    fs::create_dir_all(ultimate.path().join("community/tools")).expect("community/tools");
+    assert_eq!(tools_dir(ultimate.path()), ultimate.path().join("community/tools"));
+    let community = tempfile::tempdir().expect("a directory");
+    assert_eq!(tools_dir(community.path()), community.path().join("tools"));
+}
