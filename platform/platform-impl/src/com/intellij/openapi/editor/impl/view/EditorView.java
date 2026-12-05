@@ -687,6 +687,14 @@ public final class EditorView implements TextDrawingCallback, Disposable, Dumpab
   }
 
   /**
+   * Returns the width of the placeholder of a collapsed fold region.
+   */
+  @ApiStatus.Internal
+  public float getCollapsedFoldRegionWidth(@NotNull FoldRegion foldRegion) {
+    return VisualLineFragment.FoldRegionFragment.calculateWidthInPixels(this, foldRegion);
+  }
+
+  /**
    * Returns the layout of the placeholder of a collapsed fold region.
    * A cached layout is valid while the text layout inputs and the {@link FoldingKeys#PLACEHOLDER_ATTRIBUTES} of the region stay the same.
    * Without this key, the font style of the folding model placeholder attributes must also stay the same.

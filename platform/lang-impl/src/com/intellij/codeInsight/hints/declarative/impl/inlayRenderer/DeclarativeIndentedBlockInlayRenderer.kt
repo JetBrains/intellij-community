@@ -5,7 +5,7 @@ import com.intellij.codeInsight.hints.declarative.impl.InlayData
 import com.intellij.codeInsight.hints.declarative.impl.views.CapturedPointInfo
 import com.intellij.codeInsight.hints.declarative.impl.views.InlayPresentationComposite
 import com.intellij.codeInsight.hints.declarative.impl.views.InlayPresentationList
-import com.intellij.codeInsight.hints.measureIndentWithoutMapping
+import com.intellij.codeInsight.hints.indentEndXWithoutMapping
 import com.intellij.codeInsight.hints.presentation.InlayTextMetricsStorage
 import com.intellij.formatting.visualLayer.VirtualFormattingInlaysInfo
 import com.intellij.openapi.editor.Document
@@ -94,11 +94,10 @@ class DeclarativeIndentedBlockInlayRenderer(
 @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
 private fun calcViewIndentMargin(offset: Int, editor: Editor): Int {
   val document = editor.document
-  val text = document.immutableCharSequence
   val (lineStartOffset, textStartOffset) = calcIndentAnchorOffset(offset, document)
   val indentMargin = if (editor.inlayModel.isInBatchMode) {
     // avoid coordinate transformations in batch mode
-    measureIndentWithoutMapping(text, lineStartOffset, textStartOffset, editor)
+    indentEndXWithoutMapping(editor, lineStartOffset, textStartOffset)
   }
   else {
     val vfmtRightShift = VirtualFormattingInlaysInfo.measureVirtualFormattingInlineInlays(editor, textStartOffset, textStartOffset)
