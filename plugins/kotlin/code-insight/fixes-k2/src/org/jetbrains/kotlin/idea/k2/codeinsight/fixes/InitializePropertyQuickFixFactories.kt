@@ -258,35 +258,16 @@ internal object InitializePropertyQuickFixFactories {
         createFixes(diagnostic.psi)
     }
 
-    val mustBeInitializedWarning = KotlinQuickFixFactory { diagnostic: KaFirDiagnostic.MustBeInitializedWarning ->
-        createFixes(diagnostic.psi)
-    }
-
     val mustBeInitializedOrBeFinal = KotlinQuickFixFactory { diagnostic: KaFirDiagnostic.MustBeInitializedOrBeFinal ->
         createFixes(diagnostic.psi)
     }
-
-    val mustBeInitializedOrBeFinalWarning =
-        KotlinQuickFixFactory { diagnostic: KaFirDiagnostic.MustBeInitializedOrBeFinalWarning ->
-            createFixes(diagnostic.psi)
-        }
 
     val mustBeInitializedOrBeAbstract = KotlinQuickFixFactory { diagnostic: KaFirDiagnostic.MustBeInitializedOrBeAbstract ->
         createFixes(diagnostic.psi)
     }
 
-    val mustBeInitializedOrBeAbstractWarning =
-        KotlinQuickFixFactory { diagnostic: KaFirDiagnostic.MustBeInitializedOrBeAbstractWarning ->
-            createFixes(diagnostic.psi)
-        }
-
     val mustBeInitializedOrFinalOrAbstract =
         KotlinQuickFixFactory { diagnostic: KaFirDiagnostic.MustBeInitializedOrFinalOrAbstract ->
-            createFixes(diagnostic.psi)
-        }
-
-    val mustBeInitializedOrFinalOrAbstractWarning =
-        KotlinQuickFixFactory { diagnostic: KaFirDiagnostic.MustBeInitializedOrFinalOrAbstractWarning ->
             createFixes(diagnostic.psi)
         }
 

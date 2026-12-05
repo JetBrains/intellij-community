@@ -1,5 +1,5 @@
 // "Add initializer" "true"
-// COMPILER_ARGUMENTS: -XXLanguage:-ProhibitMissedMustBeInitializedWhenThereIsNoPrimaryConstructor
+// K2_ERROR: MUST_BE_INITIALIZED
 class Foo {
     constructor()
     constructor(x: Int)

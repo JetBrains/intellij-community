@@ -263,16 +263,12 @@ class KotlinK2QuickFixRegistrar : KotlinQuickFixRegistrar() {
 
     private val addAbstract = KtQuickFixesListBuilder.registerPsiQuickFix {
         registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrBeAbstract::class, AddModifierFixMpp.addAbstractModifier)
-        registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrBeAbstractWarning::class, AddModifierFixMpp.addAbstractModifier)
         registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrFinalOrAbstract::class, AddModifierFixMpp.addAbstractModifier)
-        registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrFinalOrAbstractWarning::class, AddModifierFixMpp.addAbstractModifier)
     }
 
     private val addFinal = KtQuickFixesListBuilder.registerPsiQuickFix {
         registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrBeFinal::class, AddModifierFixMpp.addFinalToProperty)
-        registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrBeFinalWarning::class, AddModifierFixMpp.addFinalToProperty)
         registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrFinalOrAbstract::class, AddModifierFixMpp.addFinalToProperty)
-        registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrFinalOrAbstractWarning::class, AddModifierFixMpp.addFinalToProperty)
     }
 
     private val addInline = KtQuickFixesListBuilder.registerPsiQuickFix {
@@ -323,13 +319,9 @@ class KotlinK2QuickFixRegistrar : KotlinQuickFixRegistrar() {
 
     private val propertyInitialization = KtQuickFixesListBuilder.registerPsiQuickFix {
         registerFactory(InitializePropertyQuickFixFactories.mustBeInitialized)
-        registerFactory(InitializePropertyQuickFixFactories.mustBeInitializedWarning)
         registerFactory(InitializePropertyQuickFixFactories.mustBeInitializedOrBeFinal)
-        registerFactory(InitializePropertyQuickFixFactories.mustBeInitializedOrBeFinalWarning)
         registerFactory(InitializePropertyQuickFixFactories.mustBeInitializedOrBeAbstract)
-        registerFactory(InitializePropertyQuickFixFactories.mustBeInitializedOrBeAbstractWarning)
         registerFactory(InitializePropertyQuickFixFactories.mustBeInitializedOrFinalOrAbstract)
-        registerFactory(InitializePropertyQuickFixFactories.mustBeInitializedOrFinalOrAbstractWarning)
         registerFactory(AddLateInitFactory.addLateInitFactory)
         registerFactory(AddAccessorsFactories.addAccessorsToUninitializedProperty)
         registerFactory(AddAccessorsFactories.addAccessorsToUninitializedOrAbstractProperty)
@@ -407,23 +399,10 @@ class KotlinK2QuickFixRegistrar : KotlinQuickFixRegistrar() {
         registerPsiQuickFixes(KaFirDiagnostic.ValWithSetter::class, ChangeVariableMutabilityFix.VAL_WITH_SETTER_FACTORY)
         registerFactory(ChangeVariableMutabilityFix.VAL_REASSIGNMENT)
         registerPsiQuickFixes(KaFirDiagnostic.MustBeInitialized::class, ChangeVariableMutabilityFix.MUST_BE_INITIALIZED_FACTORY)
-        registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedWarning::class, ChangeVariableMutabilityFix.MUST_BE_INITIALIZED_FACTORY)
         registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrBeFinal::class, ChangeVariableMutabilityFix.MUST_BE_INITIALIZED_FACTORY)
-        registerPsiQuickFixes(
-            KaFirDiagnostic.MustBeInitializedOrBeFinalWarning::class,
-            ChangeVariableMutabilityFix.MUST_BE_INITIALIZED_FACTORY
-        )
         registerPsiQuickFixes(KaFirDiagnostic.MustBeInitializedOrBeAbstract::class, ChangeVariableMutabilityFix.MUST_BE_INITIALIZED_FACTORY)
         registerPsiQuickFixes(
-            KaFirDiagnostic.MustBeInitializedOrBeAbstractWarning::class,
-            ChangeVariableMutabilityFix.MUST_BE_INITIALIZED_FACTORY
-        )
-        registerPsiQuickFixes(
             KaFirDiagnostic.MustBeInitializedOrFinalOrAbstract::class,
-            ChangeVariableMutabilityFix.MUST_BE_INITIALIZED_FACTORY
-        )
-        registerPsiQuickFixes(
-            KaFirDiagnostic.MustBeInitializedOrFinalOrAbstractWarning::class,
             ChangeVariableMutabilityFix.MUST_BE_INITIALIZED_FACTORY
         )
         registerPsiQuickFixes(KaFirDiagnostic.VolatileOnValue::class, ChangeVariableMutabilityFix.VOLATILE_ON_VALUE_FACTORY)
@@ -669,11 +648,6 @@ class KotlinK2QuickFixRegistrar : KotlinQuickFixRegistrar() {
     }
 
     private val other = KtQuickFixesListBuilder.registerPsiQuickFix {
-        registerPsiQuickFixes(
-            KaFirDiagnostic.InapplicableTargetOnPropertyWarning::class,
-            RemoveAnnotationFix.UseSiteGetDoesntHaveAnyEffect,
-            RemoveUseSiteTargetFix.UseSiteGetDoesntHaveAnyEffect
-        )
         registerPsiQuickFixes(
             KaFirDiagnostic.InapplicableTargetOnProperty::class,
             RemoveAnnotationFix.UseSiteGetDoesntHaveAnyEffect,
