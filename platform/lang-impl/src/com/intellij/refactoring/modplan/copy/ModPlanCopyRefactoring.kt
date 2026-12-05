@@ -409,7 +409,7 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
       message: String?,
     ): ModPlanChain<ModPlanFinalStep<ModPlan>> {
       val refusedPlan = ModPlan.RefusedPlan(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, element, message)
-      return chainBuilder.passValue(ModPlanFinalStep { refusedPlan })
+      return chainBuilder.finish { refusedPlan }
     }
   }
 }

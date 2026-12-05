@@ -68,7 +68,7 @@ class ModPlanSafeDeleteRefactoring : ModPlanRefactoring {
   /** Checks the requested subjects, then starts every subject of the run. */
   override fun chain(chainBuilder: ModPlanChainBuilder): ModPlanChain<ModPlanFinalStep<ModPlan>> {
     val requestedSubjects = withAdded(emptyList(), chainBuilder.request.subjects())
-    invalidSubjectRefusal(requestedSubjects)?.let { refusal -> return chainBuilder.passValue(ModPlanFinalStep { refusal }) }
+    invalidSubjectRefusal(requestedSubjects)?.let { refusal -> return chainBuilder.finish { refusal } }
     return startSubjects(chainBuilder, requestedSubjects, emptyMap())
   }
 
@@ -127,7 +127,7 @@ class ModPlanSafeDeleteRefactoring : ModPlanRefactoring {
     deletedSubjects: List<SymbolPointer>,
     owners: Map<SymbolPointer, ModPlanSafeDeleteProvider>,
   ): ModPlanChain<ModPlanFinalStep<ModPlan>> {
-    if (deletedSubjects.any { it.element() == null }) return chainBuilder.passValue(ModPlanFinalStep { gone() })
+    if (deletedSubjects.any { it.element() == null }) return chainBuilder.finish { gone() }
     // An element that the expansion adds can be one of a library, such as the base method that a method of the project overrides.
     deletedSubjects.firstOrNull { ModPlanRefactoring.isInReadOnlyContainer(it.element()) }
       ?.let { return refused(chainBuilder, ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, it) }
@@ -212,7 +212,7 @@ class ModPlanSafeDeleteRefactoring : ModPlanRefactoring {
     subject: SymbolPointer,
   ): ModPlanChain<ModPlanFinalStep<ModPlan>> {
     val refusal = refusalOf(reason, subject)
-    return chainBuilder.passValue(ModPlanFinalStep { refusal })
+    return chainBuilder.finish { refusal }
   }
 
   private fun refusalOf(reason: ModPlanAnalysisResult.RefusedReason, subject: SymbolPointer): ModPlan.RefusedPlan =
