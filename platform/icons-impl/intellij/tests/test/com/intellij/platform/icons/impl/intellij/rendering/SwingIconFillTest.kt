@@ -14,6 +14,7 @@ import com.intellij.platform.icons.impl.intellij.IntelliJIconManager
 import com.intellij.platform.icons.modifiers.IconModifier
 import com.intellij.platform.icons.modifiers.align
 import com.intellij.platform.icons.modifiers.cutoutMargin
+import com.intellij.platform.icons.modifiers.patchSvg
 import com.intellij.platform.icons.modifiers.scale
 import com.intellij.platform.icons.scale.factor
 import com.intellij.platform.icons.scale.fillArea
@@ -31,8 +32,9 @@ import java.nio.file.Path
 import javax.swing.Icon
 
 /**
- * A fill centers its content in its area and clips the overflow. A shape paints the size that it measures. Each icon is
- * painted at density 1.
+ * A fill centers its content in its area and clips the overflow. A shape paints the size that it measures. An image
+ * clears its cutout, an animation frame keeps its slot while it fades, and an SVG patcher sets an attribute. Each icon
+ * is painted at density 1.
  */
 @TestApplication
 class SwingIconFillTest {
@@ -110,6 +112,75 @@ class SwingIconFillTest {
     assertEquals(Rectangle(0, 0, 16, 16), opaqueBounds(paint(circle)))
   }
 
+  /** A shape with a factor in a row takes the space that it paints, so the next layer starts after it. */
+  @Test
+  fun `a shape with a factor in a row paints the space that it measures`() {
+    val rectangle = SwingIcon(iconDescriptor {
+      row {
+        shape(sRGB("#FF0000"), rectangle(4.dp, 4.dp), IconModifier.scale(factor(2f)))
+        shape(sRGB("#0000FF"), rectangle(4.dp, 4.dp))
+      }
+    })
+    val circle = SwingIcon(iconDescriptor {
+      row {
+        shape(sRGB("#FF0000"), circle(2.dp), IconModifier.scale(factor(2f)))
+        shape(sRGB("#0000FF"), rectangle(4.dp, 4.dp))
+      }
+    })
+
+    for ((label, icon) in listOf("rectangle" to rectangle, "circle" to circle)) {
+      assertEquals(12 to 8, icon.iconWidth to icon.iconHeight, label)
+      val image = paint(icon)
+      assertEquals(Rectangle(0, 0, 8, 8), colorBounds(image, RED), label)
+      assertEquals(Rectangle(8, 0, 4, 4), colorBounds(image, BLUE), label)
+    }
+  }
+
+  /** An image clears its cutout as a shape does: a ring of the margin around its draw bounds. */
+  @Test
+  fun `an image clears its cutout`() {
+    val icon = SwingIcon(iconDescriptor {
+      imageFile(halves(16, 16, BLUE, BLUE))
+      imageFile(halves(8, 8, RED, RED), IconModifier.align(IconAlign.Center).cutoutMargin(2.dp))
+    })
+
+    assertEquals(16 to 16, icon.iconWidth to icon.iconHeight)
+    val image = paint(icon)
+    assertEquals(BLUE, image.getRGB(1, 1), "outside the cutout")
+    assertEquals(0, image.getRGB(3, 8), "in the cutout, left")
+    assertEquals(0, image.getRGB(12, 13), "in the cutout, bottom right")
+    assertEquals(RED, image.getRGB(8, 8), "in the image")
+  }
+
+  /** The first frame fades out for a minute, so the paint shows it at an alpha of almost 1. */
+  @Test
+  fun `a fading frame keeps the place of its aligned layer`() {
+    val icon = SwingIcon(iconDescriptor {
+      animation {
+        frame(fadeIn = 0, stay = 0, fadeOut = 60_000) {
+          imageFile(halves(16, 16, BLUE, BLUE))
+          imageFile(halves(8, 8, RED, RED), IconModifier.align(IconAlign.BottomRight))
+        }
+      }
+    })
+
+    assertEquals(16 to 16, icon.iconWidth to icon.iconHeight)
+    val image = paint(icon)
+    assertEquals(BLUE, opaque(image.getRGB(4, 4)), "the top left")
+    assertEquals(RED, opaque(image.getRGB(12, 12)), "the bottom right")
+  }
+
+  /** `set` writes the attribute on each element, also on an element that has the attribute. */
+  @Test
+  fun `an SVG patcher sets an attribute that an element has`() {
+    val file = dir.resolve("twoRectangles.svg")
+    Files.writeString(file, """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8">""" +
+                            """<rect width="8" height="8" fill="#00FF00"/><rect x="8" width="8" height="8"/></svg>""")
+    val icon = SwingIcon(imageFileIconDescriptor(file, IconModifier.patchSvg { set("fill", "#FF0000") }))
+
+    assertEquals(16 * 8, countColor(paint(icon), RED))
+  }
+
   /** An SVG file of [width] x [height], with the color [left] on the left half and [right] on the right half. */
   private fun halves(width: Int, height: Int, left: Int = RED, right: Int = BLUE): Path {
     val file = dir.resolve("halves${width}x$height-${left.toUInt()}-${right.toUInt()}.svg")
@@ -145,6 +216,28 @@ class SwingIconFillTest {
 
   private fun countColor(image: BufferedImage, color: Int): Int =
     (0 until image.height).sumOf { y -> (0 until image.width).count { x -> image.getRGB(x, y) == color } }
+
+  /** [argb] with the alpha 255. A fade can give an alpha that is a little less than 255. */
+  private fun opaque(argb: Int): Int = argb or (0xFF shl 24)
+
+  /**
+   * The bounds of the pixels that are not transparent and whose strongest channel is the one of [color]. So the edge
+   * pixels of an antialiased circle count.
+   */
+  private fun colorBounds(image: BufferedImage, color: Int): Rectangle? {
+    var bounds: Rectangle? = null
+    for (y in 0 until image.height) {
+      for (x in 0 until image.width) {
+        if ((image.getRGB(x, y) ushr 24) != 0 && strongestChannel(image.getRGB(x, y)) == strongestChannel(color)) {
+          bounds = bounds?.union(Rectangle(x, y, 1, 1)) ?: Rectangle(x, y, 1, 1)
+        }
+      }
+    }
+    return bounds
+  }
+
+  /** The shift of the strongest color channel of [argb]: 16 for red, 8 for green, 0 for blue. */
+  private fun strongestChannel(argb: Int): Int = listOf(16, 8, 0).maxBy { argb shr it and 0xFF }
 
   private fun opaqueBounds(image: BufferedImage): Rectangle? {
     var bounds: Rectangle? = null

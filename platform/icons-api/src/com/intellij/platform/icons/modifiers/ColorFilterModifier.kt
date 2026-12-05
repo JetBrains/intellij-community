@@ -10,5 +10,10 @@ import com.intellij.platform.icons.filters.tintColorFilter
 fun IconModifier.colorFilter(colorFilter: ColorFilter): IconModifier =
     this then IconManager.modifiers().colorFilter(colorFilter)
 
+/**
+ * Tints the icon by [color] with [blendMode], see [com.intellij.platform.icons.filters.tint]. Each mode except
+ * [BlendMode.SrcIn] keeps the alpha of the icon. [BlendMode.SrcIn] gives the alpha of the icon times the alpha of
+ * [color]. A transparent pixel stays transparent in all modes.
+ */
 fun IconModifier.tintColor(color: Color, blendMode: BlendMode): IconModifier =
     colorFilter(tintColorFilter(color, blendMode))

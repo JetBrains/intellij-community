@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.icons.impl.intellij
 
-import com.intellij.openapi.util.IconLoader
 import com.intellij.platform.icons.IconDescriptor
 import com.intellij.platform.icons.IconManager
 import com.intellij.platform.icons.deferredIconDescriptor
@@ -15,7 +14,6 @@ import com.intellij.platform.icons.impl.intellij.rendering.SwingIcon
 import com.intellij.platform.icons.modifiers.IconModifier
 import com.intellij.platform.icons.modifiers.align
 import com.intellij.platform.icons.modifiers.scale
-import com.intellij.platform.icons.rendering.IconRendererManager
 import com.intellij.platform.icons.scale.factor
 import com.intellij.platform.icons.scale.fitArea
 import com.intellij.platform.icons.impl.intellij.rendering.withZoom
@@ -24,10 +22,9 @@ import com.intellij.platform.icons.swing.createSwingIcon
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.awt.Color
 import java.awt.Rectangle
@@ -43,27 +40,14 @@ import javax.swing.Icon
  */
 @TestApplication
 class NestedSwingIconTest {
-  private var previousIconManager: IconManager? = null
-  private var previousRendererManager: IconRendererManager? = null
+  @JvmField
+  @RegisterExtension
+  val iconManagers: IntelliJIconManagerExtension = IntelliJIconManagerExtension(legacyIconLoader = true)
+
   private val classLoader: ClassLoader = NestedSwingIconTest::class.java.classLoader
 
   @TempDir
   lateinit var dir: Path
-
-  @BeforeEach
-  fun setUp() {
-    previousIconManager = runCatching { IconManager.getInstance() }.getOrNull()
-    previousRendererManager = runCatching { IconRendererManager.getInstance() }.getOrNull()
-    IntelliJIconManager.activate()
-    IconLoader.activate()
-  }
-
-  @AfterEach
-  fun tearDown() {
-    IconLoader.deactivate()
-    previousIconManager?.let { IconManager.activate(it) }
-    previousRendererManager?.let { IconRendererManager.activate(it) }
-  }
 
   @Test
   fun `a deferred icon can be stroked and fitted, and takes the size of the resolved icon`() = runInEdtAndWait {

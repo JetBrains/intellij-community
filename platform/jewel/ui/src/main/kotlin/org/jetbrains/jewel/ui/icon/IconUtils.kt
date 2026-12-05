@@ -32,6 +32,13 @@ import org.jetbrains.jewel.foundation.ExperimentalJewelApi
  * Applies a tint of [composeColor] with [blendMode] to this [IconModifier], converting to the IntelliJ Platform Icons
  * color and blend-mode types.
  *
+ * The tint is [com.intellij.platform.icons.filters.tint]. Each mode except [BlendMode.SrcIn] blends as CSS does, with
+ * the blend functions of W3C "Compositing and Blending Level 1", and keeps the alpha of the icon. [BlendMode.SrcIn]
+ * gives the alpha of the icon times the alpha of [composeColor]. A transparent pixel stays transparent in all modes.
+ *
+ * A Compose [ColorFilter.tint][androidx.compose.ui.graphics.ColorFilter.tint] gives the same result only with
+ * [BlendMode.SrcIn], its default mode. In the other modes, it also paints the transparent pixels.
+ *
  * @param composeColor The Compose [Color] to use as the tint.
  * @param blendMode The [BlendMode] to use for blending. Defaults to [BlendMode.SrcIn].
  */
@@ -91,6 +98,11 @@ public fun IconDesigner.badge(
 @ApiStatus.Experimental
 /**
  * Converts this IntelliJ Platform [ColorFilter] to a Compose [ColorFilter][androidx.compose.ui.graphics.ColorFilter].
+ *
+ * A tint becomes a Compose [ColorFilter.tint][androidx.compose.ui.graphics.ColorFilter.tint]. That filter gives the
+ * result of the icon tint only with [BlendMode.SrcIn]. In the other modes, it also paints the transparent pixels. Thus
+ * the icon renderer of Jewel does not use this filter for these modes. It blends the tint with the pixel color made
+ * opaque, and then masks the result by the alpha of the icon with [BlendMode.DstIn].
  */
 public fun ColorFilter.toCompose(): androidx.compose.ui.graphics.ColorFilter =
     when (this) {

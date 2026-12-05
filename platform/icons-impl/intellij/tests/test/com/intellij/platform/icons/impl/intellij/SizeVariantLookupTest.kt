@@ -3,7 +3,6 @@ package com.intellij.platform.icons.impl.intellij
 
 import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.util.IconPathPatcher
-import com.intellij.platform.icons.IconManager
 import com.intellij.platform.icons.imageIconDescriptor
 import com.intellij.platform.icons.impl.DefaultLayeredIconDescriptor
 import com.intellij.platform.icons.impl.intellij.rendering.SwingIcon
@@ -17,7 +16,6 @@ import com.intellij.platform.icons.impl.rendering.SizeVariantCache
 import com.intellij.platform.icons.impl.rendering.SizeVariants
 import com.intellij.platform.icons.modifiers.IconModifier
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
-import com.intellij.platform.icons.rendering.IconRendererManager
 import com.intellij.platform.icons.rendering.ImageModifiers
 import com.intellij.platform.icons.scale.factor
 import com.intellij.platform.icons.swing.createSwingIcon
@@ -27,10 +25,9 @@ import com.intellij.ui.icons.CachedImageIcon
 import com.intellij.ui.icons.findIconLoaderByPath
 import com.intellij.ui.scale.ScaleContext
 import com.intellij.ui.scale.ScaleType
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.awt.Image
 import java.awt.image.BufferedImage
 import javax.swing.Icon
@@ -44,24 +41,11 @@ import javax.swing.Icon
  */
 @TestApplication
 class SizeVariantLookupTest {
-  private var previousIconManager: IconManager? = null
-  private var previousRendererManager: IconRendererManager? = null
+  @JvmField
+  @RegisterExtension
+  val iconManagers: IntelliJIconManagerExtension = IntelliJIconManagerExtension(legacyIconLoader = true)
+
   private val classLoader: ClassLoader = SizeVariantLookupTest::class.java.classLoader
-
-  @BeforeEach
-  fun setUp() {
-    previousIconManager = runCatching { IconManager.getInstance() }.getOrNull()
-    previousRendererManager = runCatching { IconRendererManager.getInstance() }.getOrNull()
-    IntelliJIconManager.activate()
-    IconLoader.activate()
-  }
-
-  @AfterEach
-  fun tearDown() {
-    IconLoader.deactivate()
-    previousIconManager?.let { IconManager.activate(it) }
-    previousRendererManager?.let { IconRendererManager.activate(it) }
-  }
 
   /** A direct factor paints at `W * zoom`: `factor(1.25f)` of a 16×16 icon at the zoom 1.06 paints at 21.2. */
   @Test

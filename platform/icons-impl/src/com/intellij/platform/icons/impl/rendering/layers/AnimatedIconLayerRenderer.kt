@@ -131,7 +131,14 @@ private class FadingAnimatedIconFrameRenderer(val base: BaseAnimatedIconFrameRen
       FadeType.FadeIn -> fadeInAlpha(elapsedMillis, duration)
       FadeType.FadeOut -> fadeOutAlpha(elapsedMillis, duration)
     }
-    val nested = paintingContext.createNestedLayer(alpha = alpha)
+    // the nested layer keeps the slot and the offset of the frame, so an aligned layer keeps its place in the fade
+    val nested = paintingContext.createNestedLayer(
+      paintingContext.offsetX,
+      paintingContext.offsetY,
+      paintingContext.slotWidth,
+      paintingContext.slotHeight,
+      alpha = alpha,
+    )
     base.render(nested, elapsedMillis, pass)
   }
 
