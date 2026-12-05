@@ -25,7 +25,6 @@ internal object ShowcaseTestTags {
 
     const val SCROLLBARS_ALWAYS_VISIBLE: String = "showcase.scrollbars.alwaysVisible"
     const val SCROLLBARS_REDUCED_CONTENT: String = "showcase.scrollbars.reducedContent"
-    const val SCROLLBARS_RIGHT_TO_LEFT: String = "showcase.scrollbars.rightToLeft"
     const val SCROLLBARS_CLICK_JUMP_TO_SPOT: String = "showcase.scrollbars.clickBehavior.jumpToSpot"
     const val SCROLLBARS_CLICK_NEXT_PAGE: String = "showcase.scrollbars.clickBehavior.nextPage"
 
@@ -43,6 +42,7 @@ internal object ShowcaseTestTags {
     const val SCROLLBARS_MODIFIER_ALIGNED_COLUMN: String = "showcase.scrollbars.modifier.alignedColumn"
     const val SCROLLBARS_MODIFIER_ROW: String = "showcase.scrollbars.modifier.row"
     const val SCROLLBARS_MODIFIER_LAZY_ROW: String = "showcase.scrollbars.modifier.lazyRow"
+    const val SCROLLBARS_MODIFIER_2D: String = "showcase.scrollbars.modifier.twoDimensional"
 
     const val SCROLLBARS_LAZY_COLUMN_FIRST_ITEM: String = "showcase.scrollbars.lazyColumn.firstItem"
     const val SCROLLBARS_LAZY_COLUMN_FOURTH_ITEM: String = "showcase.scrollbars.lazyColumn.fourthItem"

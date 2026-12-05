@@ -371,6 +371,107 @@ public class ScrollIndicatorGeometryTest {
     }
 
     @Test
+    public fun `axis geometry shortens the vertical track at the bottom by the main axis end inset`() {
+        val ltr =
+            scrollIndicatorAxisGeometry(
+                Size(200f, 100f),
+                14f,
+                Orientation.Vertical,
+                LayoutDirection.Ltr,
+                mainAxisEndInsetPx = 20f,
+            )
+        assertEquals(Rect(186f, 0f, 200f, 80f), ltr.bounds)
+        assertEquals(80, ltr.trackLengthPx)
+
+        val rtl =
+            scrollIndicatorAxisGeometry(
+                Size(200f, 100f),
+                14f,
+                Orientation.Vertical,
+                LayoutDirection.Rtl,
+                mainAxisEndInsetPx = 20f,
+            )
+        assertEquals(Rect(0f, 0f, 14f, 80f), rtl.bounds)
+    }
+
+    @Test
+    public fun `axis geometry shortens the horizontal track on the side of the vertical indicator`() {
+        val ltr =
+            scrollIndicatorAxisGeometry(
+                Size(200f, 100f),
+                14f,
+                Orientation.Horizontal,
+                LayoutDirection.Ltr,
+                mainAxisEndInsetPx = 20f,
+            )
+        assertEquals(Rect(0f, 86f, 180f, 100f), ltr.bounds)
+        assertEquals(180, ltr.trackLengthPx)
+        assertEquals(30f, ltr.mainAxisOffset(Offset(30f, 92f)))
+
+        val rtl =
+            scrollIndicatorAxisGeometry(
+                Size(200f, 100f),
+                14f,
+                Orientation.Horizontal,
+                LayoutDirection.Rtl,
+                mainAxisEndInsetPx = 20f,
+            )
+        assertEquals(Rect(20f, 86f, 200f, 100f), rtl.bounds)
+        assertEquals(180, rtl.trackLengthPx)
+        assertEquals(30f, rtl.mainAxisOffset(Offset(170f, 92f)))
+    }
+
+    @Test
+    public fun `axis geometry keeps an empty track when the main axis end inset is larger than the node`() {
+        val vertical =
+            scrollIndicatorAxisGeometry(
+                Size(200f, 10f),
+                14f,
+                Orientation.Vertical,
+                LayoutDirection.Ltr,
+                mainAxisEndInsetPx = 20f,
+            )
+        assertEquals(0, vertical.trackLengthPx)
+    }
+
+    @Test
+    public fun `the lanes of a 2D scrollable follow the Swing scroll pane layout`() {
+        // A 200 x 200 px node with lanes of 14 px.
+        val cases =
+            listOf(
+                LaneCase(width = 196, height = 196, vertical = false, horizontal = false),
+                // The horizontal lane leaves 186 px of height, so the vertical axis needs its lane too.
+                LaneCase(width = 600, height = 195, vertical = true, horizontal = true),
+                LaneCase(width = 600, height = 100, vertical = false, horizontal = true),
+                // The vertical lane leaves 186 px of width, and 180 px still fit.
+                LaneCase(width = 180, height = 600, vertical = true, horizontal = false),
+                LaneCase(width = 190, height = 600, vertical = true, horizontal = true),
+            )
+
+        for (case in cases) {
+            // The vertical reservation sees the full node. The horizontal one sees the width that the vertical lane
+            // leaves, as in scrollIndicator2D.
+            val vertical = scrollIndicatorNeedsLane(case.height, 200, case.width, 200, crossLanePx = 14)
+            val horizontalMax = 200 - if (vertical == true) 14 else 0
+            val horizontal = scrollIndicatorNeedsLane(case.width, horizontalMax, case.height, 200, crossLanePx = 0)
+
+            assertEquals("Vertical lane for ${case.width} x ${case.height}", case.vertical, vertical)
+            assertEquals("Horizontal lane for ${case.width} x ${case.height}", case.horizontal, horizontal)
+        }
+    }
+
+    @Test
+    public fun `the lane of a 2D scrollable is unknown while a size that it needs is unknown`() {
+        assertEquals(null, scrollIndicatorNeedsLane(null, 200, 600, 200, crossLanePx = 14))
+        // The content fits, and only the other lane can make the lane necessary, but the other size is unknown.
+        assertEquals(null, scrollIndicatorNeedsLane(195, 200, null, 200, crossLanePx = 14))
+        // The content does not fit, so the other size does not matter.
+        assertEquals(true, scrollIndicatorNeedsLane(600, 200, null, 200, crossLanePx = 14))
+    }
+
+    private data class LaneCase(val width: Int, val height: Int, val vertical: Boolean, val horizontal: Boolean)
+
+    @Test
     public fun `wheel delta converts block and line scrolls`() {
         val density = Density(2f)
         assertEquals(200f, scrollIndicatorWheelDeltaToPixels(200, isBlockScroll = true, density = density))

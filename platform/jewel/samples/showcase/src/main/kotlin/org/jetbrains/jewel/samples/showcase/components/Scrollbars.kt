@@ -65,6 +65,8 @@ import kotlin.math.roundToInt
 import org.jetbrains.jewel.foundation.Stroke
 import org.jetbrains.jewel.foundation.modifier.border
 import org.jetbrains.jewel.foundation.modifier.thenIf
+import org.jetbrains.jewel.foundation.scroll.rememberScroll2DState
+import org.jetbrains.jewel.foundation.scroll.scroll2D
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.samples.showcase.ShowcaseIcons
 import org.jetbrains.jewel.samples.showcase.ShowcaseTestTags
@@ -81,6 +83,7 @@ import org.jetbrains.jewel.ui.component.SegmentedControlButtonData
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
 import org.jetbrains.jewel.ui.component.scrollIndicator
+import org.jetbrains.jewel.ui.component.scrollIndicator2D
 import org.jetbrains.jewel.ui.component.scrollbarContentSafePadding
 import org.jetbrains.jewel.ui.component.styling.ScrollbarStyle
 import org.jetbrains.jewel.ui.component.styling.ScrollbarVisibility
@@ -180,8 +183,15 @@ public fun Scrollbars(
                     }
                 }
 
-                if (implementation == ScrollbarImplementation.CONTAINER) {
-                    TwoDimensionalContentWithScrollbars(reducedContent, scrollbarStyle, Modifier.fillMaxWidth())
+                when (implementation) {
+                    ScrollbarImplementation.CONTAINER ->
+                        TwoDimensionalContentWithScrollbars(reducedContent, scrollbarStyle, Modifier.fillMaxWidth())
+                    ScrollbarImplementation.MODIFIER ->
+                        TwoDimensionalContentWithScrollIndicators(
+                            reducedContent,
+                            scrollbarStyle,
+                            Modifier.fillMaxWidth(),
+                        )
                 }
 
                 // Grids stay on the container: the span-aware demo needs a ScrollbarAdapter, which the
@@ -280,12 +290,7 @@ private fun SettingsRow(
 
             Spacer(Modifier.width(8.dp))
 
-            CheckboxRow(
-                checked = rightToLeft,
-                onCheckedChange = onRightToLeftChange,
-                text = "Right-to-left",
-                modifier = Modifier.testTag(ShowcaseTestTags.SCROLLBARS_RIGHT_TO_LEFT),
-            )
+            CheckboxRow(checked = rightToLeft, onCheckedChange = onRightToLeftChange, text = "Right-to-left")
         }
 
         Spacer(Modifier.height(16.dp))
@@ -735,6 +740,40 @@ private fun TwoDimensionalContentWithScrollbars(
                     .background(JewelTheme.textAreaStyle.colors.background)
                     .border(Stroke.Alignment.Outside, 1.dp, JewelTheme.globalColors.borders.normal),
             style = scrollbarStyle,
+        ) {
+            CellGrid(
+                rows = if (reducedContent) 3 else TWO_DIMENSIONAL_ROWS,
+                columns = if (reducedContent) 3 else TWO_DIMENSIONAL_COLUMNS,
+                modifier =
+                    Modifier.padding(4.dp)
+                        .padding(
+                            end = scrollbarContentSafePadding(scrollbarStyle),
+                            bottom = scrollbarContentSafePadding(scrollbarStyle),
+                        ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TwoDimensionalContentWithScrollIndicators(
+    reducedContent: Boolean,
+    scrollbarStyle: ScrollbarStyle,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Text("2D content", fontSize = 18.sp)
+        Spacer(Modifier.height(8.dp))
+
+        val scrollState = rememberScroll2DState()
+        Box(
+            Modifier.fillMaxWidth()
+                .height(200.dp)
+                .testTag(ShowcaseTestTags.SCROLLBARS_MODIFIER_2D)
+                .background(JewelTheme.textAreaStyle.colors.background)
+                .border(Stroke.Alignment.Outside, 1.dp, JewelTheme.globalColors.borders.normal)
+                .scrollIndicator2D(scrollState, style = scrollbarStyle)
+                .scroll2D(scrollState)
         ) {
             CellGrid(
                 rows = if (reducedContent) 3 else TWO_DIMENSIONAL_ROWS,

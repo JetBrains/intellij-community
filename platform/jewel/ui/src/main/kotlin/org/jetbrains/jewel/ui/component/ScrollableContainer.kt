@@ -3,8 +3,10 @@
 package org.jetbrains.jewel.ui.component
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.Scrollable2DState
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.scrollable2D
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -32,9 +35,11 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
@@ -845,7 +850,9 @@ public fun HorizontallyScrollableContainer(
  *
  * The container shows a vertical scrollbar and a horizontal scrollbar, and each one matches the native appearance of
  * the platform. On macOS, a scrollbar that is always visible appears next to the content. In the other cases it
- * overlays the content. When the two scrollbars show, the corner between them stays empty.
+ * overlays the content. When the two scrollbars show, the horizontal one stops before the vertical one, as in Swing's
+ * `JBScrollPane`. When the scrollbars appear next to the content, the vertical one also stops at the horizontal one,
+ * and the corner stays empty.
  *
  * The maximum constraints of the container must be finite on the two axes.
  *
@@ -885,6 +892,7 @@ public fun Scrollable2DContainer(
     Scrollable2DContainerImpl(
         horizontalScrollState = scrollState.horizontalScrollableState,
         verticalScrollState = scrollState.verticalScrollableState,
+        twoAxisScrollState = scrollState,
         horizontalAdapter = null,
         verticalAdapter = null,
         horizontalScrollbarModifier = horizontalScrollbarModifier,
@@ -906,7 +914,9 @@ public fun Scrollable2DContainer(
  *
  * The container shows a vertical scrollbar and a horizontal scrollbar, and each one matches the native appearance of
  * the platform. On macOS, a scrollbar that is always visible appears next to the content. In the other cases it
- * overlays the content. When the two scrollbars show, the corner between them stays empty.
+ * overlays the content. When the two scrollbars show, the horizontal one stops before the vertical one, as in Swing's
+ * `JBScrollPane`. When the scrollbars appear next to the content, the vertical one also stops at the horizontal one,
+ * and the corner stays empty.
  *
  * The maximum constraints of the container must be finite on the two axes.
  *
@@ -948,6 +958,7 @@ public fun Scrollable2DContainer(
     Scrollable2DContainerImpl(
         horizontalScrollState = horizontalScrollState,
         verticalScrollState = verticalScrollState,
+        twoAxisScrollState = null,
         horizontalAdapter = horizontalAdapter,
         verticalAdapter = verticalAdapter,
         horizontalScrollbarModifier = horizontalScrollbarModifier,
@@ -964,6 +975,8 @@ public fun Scrollable2DContainer(
 private fun Scrollable2DContainerImpl(
     horizontalScrollState: ScrollableState,
     verticalScrollState: ScrollableState,
+    // The 2D state of the content, when the container owns the scroll. Null when the content does its own scroll.
+    twoAxisScrollState: Scrollable2DState?,
     horizontalAdapter: ScrollbarAdapter?,
     verticalAdapter: ScrollbarAdapter?,
     style: ScrollbarStyle,
@@ -975,28 +988,45 @@ private fun Scrollable2DContainerImpl(
 ) {
     var keepVisible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // The 2D state of the content goes through its own mutex, so a wheel over a scrollbar also stops a fling of the
+    // content. Without it, the scrollbars send each axis to the state of that axis.
+    val scrollbarsScroll =
+        remember(twoAxisScrollState, horizontalScrollState, verticalScrollState, isRtl) {
+            twoAxisScrollState ?: crossAxisScrollState(horizontalScrollState, verticalScrollState, isRtl)
+        }
+    // On a scrollbar only: over the content, the scroll modifier of the content decides, also when it is disabled.
+    val wheelPicksTheAxis = Modifier.scrollable2D(scrollbarsScroll, enabled = scrollbarEnabled)
 
     ScrollableContainerImpl(
         verticalScrollbar = {
-            VerticalScrollbar(
+            BaseScrollbar(
                 scrollState = verticalScrollState,
-                modifier = verticalScrollbarModifier,
+                reverseLayout = false,
+                enabled = scrollbarEnabled,
+                interactionSource = remember { MutableInteractionSource() },
+                isVertical = true,
                 style = style,
                 keepVisible = keepVisible,
-                enabled = scrollbarEnabled,
-                adapter = verticalAdapter,
+                isScrollingElsewhere = scrollbarsScroll.isScrollInProgress,
+                modifier = verticalScrollbarModifier.then(wheelPicksTheAxis),
+                userAdapter = verticalAdapter,
             )
         },
         verticalScrollbarVisible = verticalScrollState.canScroll,
         verticalScrollbarPosition = ScrollbarPosition.End,
         horizontalScrollbar = {
-            HorizontalScrollbar(
+            BaseScrollbar(
                 scrollState = horizontalScrollState,
-                modifier = horizontalScrollbarModifier,
+                reverseLayout = false,
+                enabled = scrollbarEnabled,
+                interactionSource = remember { MutableInteractionSource() },
+                isVertical = false,
                 style = style,
                 keepVisible = keepVisible,
-                enabled = scrollbarEnabled,
-                adapter = horizontalAdapter,
+                isScrollingElsewhere = scrollbarsScroll.isScrollInProgress,
+                modifier = horizontalScrollbarModifier.then(wheelPicksTheAxis),
+                userAdapter = horizontalAdapter,
             )
         },
         horizontalScrollbarVisible = horizontalScrollState.canScroll,
@@ -1028,14 +1058,47 @@ private fun chooseLanes(
     if (content == null || verticalScrollbar == null || horizontalScrollbar == null) return null
     val laneWidth = verticalScrollbar.maxIntrinsicWidth(constraints.maxHeight)
     val laneHeight = horizontalScrollbar.maxIntrinsicHeight(constraints.maxWidth)
-    var vertical = content.height > constraints.maxHeight
-    val horizontal = content.width > constraints.maxWidth - if (vertical) laneWidth else 0
-    if (horizontal && !vertical) vertical = content.height > constraints.maxHeight - laneHeight
-    return Lanes(vertical, horizontal)
+    val vertical =
+        scrollIndicatorNeedsLane(content.height, constraints.maxHeight, content.width, constraints.maxWidth, laneHeight)
+    val horizontalMaxWidth = constraints.maxWidth - if (vertical == true) laneWidth else 0
+    val horizontal =
+        scrollIndicatorNeedsLane(content.width, horizontalMaxWidth, content.height, constraints.maxHeight, 0)
+    return Lanes(vertical == true, horizontal == true)
 }
 
-// A scroll indicator state reports Int.MAX_VALUE for a size that it does not know yet.
-private fun ScrollableState.knownContentSize(): Int? = scrollIndicatorState?.contentSize?.takeIf { it != Int.MAX_VALUE }
+/**
+ * The scroll state that lets the wheel pick the axis over a scrollbar of a 2D container. A scrollbar track scrolls only
+ * its own axis, and the content does not get the events over a scrollbar. So without this, a plain wheel over the
+ * horizontal scrollbar does nothing. With a `scrollable2D` on this state, a scrollbar scrolls the axis that a wheel or
+ * trackpad delta names, as Swing's `JBScrollPane` does, with the same wheel, trackpad and fling handling as the
+ * content.
+ */
+private fun crossAxisScrollState(
+    horizontalScrollState: ScrollableState,
+    verticalScrollState: ScrollableState,
+    isRtl: Boolean,
+): Scrollable2DState {
+    // scrollable2D reports the distance that the content moves, and a one-axis state takes a delta in its scroll
+    // direction. The conversion is its own inverse, as in Scroll2DState.
+    fun Offset.toScrollDirection() = Offset(if (isRtl) x else -x, -y)
+
+    val delegate = Scrollable2DState { delta ->
+        val scroll = delta.toScrollDirection()
+        val consumed =
+            Offset(horizontalScrollState.dispatchRawDelta(scroll.x), verticalScrollState.dispatchRawDelta(scroll.y))
+        consumed.toScrollDirection()
+    }
+    return object : Scrollable2DState by delegate {
+        // The default state always says that it can scroll, and then a parent never gets the wheel.
+        override fun canScroll(offset: Offset): Boolean {
+            val scroll = offset.toScrollDirection()
+            return (scroll.x > 0f && horizontalScrollState.canScrollForward) ||
+                (scroll.x < 0f && horizontalScrollState.canScrollBackward) ||
+                (scroll.y > 0f && verticalScrollState.canScrollForward) ||
+                (scroll.y < 0f && verticalScrollState.canScrollBackward)
+        }
+    }
+}
 
 private fun Modifier.withKeepVisible(
     lingerDuration: Duration,
@@ -1206,10 +1269,12 @@ private fun ScrollableContainerImpl(
                     // Now that content is measured and the container dimensions are known (bounded
                     // even if incomingConstraints were unbounded), measure the scrollbars with
                     // concrete sizes.
+                    // As in Swing's JBScrollPane, an overlay vertical scrollbar keeps the full height. Only a vertical
+                    // scrollbar in its own lane stops at the horizontal one.
+                    val verticalSizeOffset = if (isMacOs && isAlwaysVisible) sizeOffsetWhenBothVisible else 0
                     val verticalScrollbarPlaceable =
                         if (accountForVerticalScrollbar) {
-                            val safeVerticalScrollbarHeightConstraint =
-                                (height - sizeOffsetWhenBothVisible).coerceAtLeast(0)
+                            val safeVerticalScrollbarHeightConstraint = (height - verticalSizeOffset).coerceAtLeast(0)
                             val verticalScrollbarConstraints =
                                 Constraints.fixedHeight(safeVerticalScrollbarHeightConstraint)
                             verticalScrollbarMeasurable.measure(verticalScrollbarConstraints)
