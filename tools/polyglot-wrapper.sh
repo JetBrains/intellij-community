@@ -1,7 +1,7 @@
 # The shared bash half of a polyglot `.cmd` wrapper in this directory: `bt.cmd`, `vm.cmd`, `trace.cmd`,
-# `bazel-build-run.cmd` and `jscpd.cmd`, and `tools/openspec.cmd` of the Ultimate root. Each wrapper starts a binary
-# that Bazel provides, and each file holds a bash half and a CMD half. This file holds the six steps the bash halves
-# share. `polyglot-wrapper.cmd` holds the three steps the CMD halves share. A wrapper sources this file after its bash
+# `bazel-build-run.cmd`, `jscpd.cmd` and `code-gates.cmd`, and `tools/openspec.cmd` of the Ultimate root. Each wrapper
+# starts a binary that Bazel provides, and each file holds a bash half and a CMD half. This file holds the seven steps
+# the bash halves share. `polyglot-wrapper.cmd` holds the three steps the CMD halves share. A wrapper sources this file after its bash
 # pin:
 #
 #   case "$0" in */*) self_dir="${0%/*}" ;; *) self_dir="." ;; esac
@@ -15,6 +15,7 @@
 # `polyglot_real_path` is the fifth step. `polyglot_build_binary` calls it, and `jscpd.cmd` calls it on its own.
 # `polyglot_user_cache` is the sixth step. It is the one bash source of the path of the monorepo-tools cache, so
 # `tool-wrapper.sh`, `accio.cmd`, `kotlin.cmd` and `tools/jbdu.cmd` of the Ultimate root also source this file.
+# `polyglot_cached_build` is the seventh step: `polyglot_build_binary` behind a cache that the sources key.
 #
 # The pin stays in the wrapper. It must run first, and it is the one line that every shell must accept.
 # `accio.cmd`, `kotlin.cmd` and `tools/jbdu.cmd` have no pin, so dash or zsh can source this file. Thus the file must
@@ -179,5 +180,53 @@ polyglot_build_binary() {
   if [ ! -x "$resolved" ]; then
     echo "$name: could not resolve $basename from $target (got '$resolved')" >&2
     exit "$code"
+  fi
+}
+
+# The key of the files under `$@`, paths relative to the Community root: the CRC and the length that `cksum` gives
+# for their sorted paths and their contents, with no space. A `target` directory is left out. The key answers the
+# empty string when a step fails, and the caller then builds.
+polyglot_source_key() {
+  local files key
+  files="$(cd "$community_root" && find "$@" -name target -prune -o -type f -print | LC_ALL=C sort)" || return 0
+  [ -n "$files" ] || return 0
+  key="$(cd "$community_root" && { printf '%s\n' "$files"; printf '%s\n' "$files" | tr '\n' '\0' | xargs -0 cat; } | cksum)" ||
+    return 0
+  printf '%s' "$key" | tr ' ' '-'
+}
+
+# Sets `resolved` to the executable of `$2`, the Bazel target of the wrapper `$1`, with the base name `$4`, and takes
+# no lock of Bazel when the cache holds it. `$3` is the infrastructure code of the wrapper. The other arguments name
+# every source of the binary, as paths relative to the Community root.
+#
+# The key is that of `polyglot_source_key`, so an edit, a new file and a checkout of other sources each give a new
+# key, committed or not. The entry is a copy of the executable in the cache of the monorepo tools of the user, under
+# the key and the host. Thus another checkout with the same sources, a lease too, starts it with no Bazel, and a
+# `bazel clean` does not remove it. A miss builds through `polyglot_build_binary`, which holds the lock of the Bazel
+# server of the checkout for the build only. The step keeps the build only when the key after the build is the key
+# before it, so a source that changes during the build does not get the binary of other sources.
+#
+# A source that the arguments do not name, such as a toolchain in `MODULE.bazel`, is not in the key. `bt.cmd` builds
+# on each run for that reason; a wrapper uses this step only when such a source cannot change the answer of its
+# binary.
+polyglot_cached_build() {
+  local name="$1" target="$2" code="$3" basename="$4"
+  shift 4
+  local key entry=""
+  key="$(polyglot_source_key "$@")"
+  if [ -n "$key" ] && polyglot_user_cache "$name"; then
+    entry="$user_cache/$key-${OSTYPE:-sh}-${HOSTTYPE:-host}/$basename"
+    if [ -x "$entry" ]; then
+      resolved="$entry"
+      return 0
+    fi
+  fi
+  polyglot_build_binary "$name" "$target" "$code" "$basename" log
+  [ -n "$entry" ] || return 0
+  [ "$(polyglot_source_key "$@")" = "$key" ] || return 0
+  if mkdir -p "${entry%/*}" && cp "$resolved" "$entry.$$" && mv -f "$entry.$$" "$entry"; then
+    resolved="$entry"
+  else
+    rm -f "$entry.$$"
   fi
 }
