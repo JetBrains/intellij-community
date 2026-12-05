@@ -1,17 +1,18 @@
 package com.intellij.python.junit5Tests.env.tests
 
-import com.intellij.python.sdk.backend.impl.presentation
-import com.intellij.python.sdk.backend.removeTestInterpreterFromOpenProjects
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.utils.EelPathUtils
-import com.intellij.platform.testFramework.junit5.eel.params.api.DockerTest
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelType.Docker
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelType.Local
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelType.Ssh
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelType.Wsl
 import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
+import com.intellij.python.junit5Tests.framework.env.DockerWithConda
+import com.intellij.python.sdk.backend.impl.presentation
+import com.intellij.python.sdk.backend.removeTestInterpreterFromOpenProjects
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jetbrains.python.allure.Components
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
@@ -24,7 +25,6 @@ import org.junit.jupiter.params.ParameterizedClass
 import org.opentest4j.TestAbortedException
 import java.nio.file.Path
 import kotlin.io.path.exists
-import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlin.time.Duration.Companion.minutes
 
 @Subsystems.Interpreters
@@ -32,7 +32,7 @@ import kotlin.time.Duration.Companion.minutes
 @Layers.Functional
 @ParameterizedClass
 @TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS], useLegacyTargets = true)
-@DockerTest(mandatory = false, image = "continuumio/miniconda3")
+@DockerWithConda
 class CondaEnvTest(val eelHolder: EelHolder) {
   private val projectFixture = projectFixture()
 

@@ -3,7 +3,6 @@ package com.intellij.python.junit5Tests.env.tests.conda
 
 import com.intellij.platform.eel.provider.asPathOnEel
 import com.intellij.platform.eel.provider.utils.EelPathUtils
-import com.intellij.platform.testFramework.junit5.eel.params.api.DockerTest
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.testFramework.junit5.eel.params.api.EelType
 import com.intellij.platform.testFramework.junit5.eel.params.api.TestApplicationWithEel
@@ -11,6 +10,7 @@ import com.intellij.python.community.execService.Args
 import com.intellij.python.community.execService.BinOnEel
 import com.intellij.python.community.execService.ExecService
 import com.intellij.python.community.execService.execGetStdout
+import com.intellij.python.junit5Tests.framework.env.DockerWithConda
 import com.intellij.python.sdk.backend.ShellActivation
 import com.intellij.python.sdk.backend.binaryPathString
 import com.intellij.python.sdk.backend.detectPythonEnvironment
@@ -55,7 +55,7 @@ import kotlin.time.Duration.Companion.minutes
 @Layers.Functional
 @ParameterizedClass
 @TestApplicationWithEel(osesMayNotHaveRemoteEels = [OS.WINDOWS, OS.MAC, OS.LINUX])
-@DockerTest(mandatory = false, image = "continuumio/miniconda3")
+@DockerWithConda
 internal class CondaPathsOnEelTest(private val eelHolder: EelHolder) {
   private val tempDirFixture = tempPathFixture()
   private val projectFixture = projectFixture()
