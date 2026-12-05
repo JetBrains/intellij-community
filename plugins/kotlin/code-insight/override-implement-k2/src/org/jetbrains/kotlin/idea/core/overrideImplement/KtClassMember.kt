@@ -38,9 +38,11 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaConstructorSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaDeclarationSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaEnumEntrySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaFunctionSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaKotlinPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolVisibility
@@ -418,6 +420,7 @@ private fun createRenderer(
                             // The generated member is an override, and takes its modality from the class it is generated into.
                             removeAll { it in KtTokens.MODALITY_MODIFIERS }
                             add(KtTokens.OVERRIDE_KEYWORD)
+                            if (symbol.isLateinitVal()) add(KtTokens.LATEINIT_KEYWORD)
                         }
 
                         if (containingSymbol?.isActual == true && shouldBeActual(symbol, containingSymbol)) {
@@ -635,7 +638,8 @@ private fun generateProperty(
     val returnsNotUnit = returnType.classId != KaStandardTypeClassIds.UNIT
 
     val isToKeepAbstract = isToKeepAbstract(mode, symbol)
-    val body = if (bodyType != BodyType.NoBody && !isToKeepAbstract) {
+    val isLateinitValOverride = mode == MemberGenerateMode.OVERRIDE && symbol.isLateinitVal()
+    val body = if (bodyType != BodyType.NoBody && !isToKeepAbstract && !isLateinitValOverride) {
         buildString {
             append("\nget()")
             append(" = ")
@@ -647,6 +651,12 @@ private fun generateProperty(
     } else ""
     return KtPsiFactory(project).createProperty(renderer.renderToString(symbol) + body)
 }
+
+/**
+ * Whether this is a `lateinit val`. Only `lateinit val`, `var` or `lateinit var` can override it, so its override stays `lateinit val`
+ * and has no getter.
+ */
+private fun KaSymbol.isLateinitVal(): Boolean = this is KaKotlinPropertySymbol && isVal && isLateInit
 
 context(_: KaSession)
 private fun isToKeepAbstract(

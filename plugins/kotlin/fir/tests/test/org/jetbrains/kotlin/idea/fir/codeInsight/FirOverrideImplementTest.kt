@@ -74,6 +74,10 @@ internal class FirOverrideImplementTest : OverrideImplementTest<KtClassMember>()
         doMultiImplementFileTest()
     }
 
+    fun testOverrideLateinitVal() {
+        doOverrideFileTest("name")
+    }
+
     // Shared with K1
 
     override fun testNoCallToAbstractSuper() {
