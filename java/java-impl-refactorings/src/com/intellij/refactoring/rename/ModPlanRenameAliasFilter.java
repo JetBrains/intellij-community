@@ -10,6 +10,12 @@ import org.jetbrains.annotations.NotNull;
 /**
  * Tells the rename of a Java class on ModPlan which usages out of Java come through an import alias of another language.
  * The rename gives such a usage no edit.
+ * <p>
+ * For example, Groovy: {@code p.Widget} is renamed to {@code Gadget}. Only the import changes, and the alias {@code W} stays.
+ * <pre>{@code
+ * import p.Widget as W     // after: import p.Gadget as W
+ * print new W()            // stays
+ * }</pre>
  */
 @ApiStatus.Internal
 public interface ModPlanRenameAliasFilter {

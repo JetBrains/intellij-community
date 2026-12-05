@@ -149,7 +149,21 @@ class RenameKotlinClassifierProcessor : RenameKotlinPsiProcessor() {
 
 }
 
-/** The rename on the ModPlan engine of the elements that [RenameKotlinClassifierProcessor] renames. */
+/**
+ * The rename on the ModPlan engine of the elements that [RenameKotlinClassifierProcessor] renames: a class, an object, a type alias, a
+ * constructor, and the light class of a Kotlin class.
+ *
+ * For example, the class `First` is renamed to `Third`. Its usages in Kotlin and in Java get the new name, and so does the import:
+ * ```
+ * package testing.rename
+ * public open class First {}
+ * // Second.kt
+ * import testing.rename.First               // after: import testing.rename.Third
+ * public class Second : First() {}          // after: Third()
+ * // JavaClient.java
+ * private First myField;                    // after: private Third myField;
+ * ```
+ */
 @ApiStatus.Internal
 class ModPlanKotlinClassifierRenameProvider :
   ModPlanKotlinRenameProvider<RenameKotlinClassifierProcessor>(RenameKotlinClassifierProcessor())

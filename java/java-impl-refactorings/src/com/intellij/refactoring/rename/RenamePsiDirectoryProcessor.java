@@ -131,13 +131,28 @@ public class RenamePsiDirectoryProcessor extends RenamePsiElementProcessor
     }
   }
 
-  /** Renames a directory on the ModPlan engine with this processor, see {@link ModPlanBridgeRenameProvider}. */
+  /**
+   * Renames a directory on the ModPlan engine with this processor, see {@link ModPlanBridgeRenameProvider}. A directory of a package is
+   * renamed as the package, see {@code directoryOrItsPackage}.
+   * <pre>{@code
+   * // the directory p has the package p, and Main.java has import p.A;
+   * // rename the directory p to q: the package p is renamed to q
+   * import q.A;
+   * }</pre>
+   */
   @ApiStatus.Internal
   public static final class ModPlanRenamePsiDirectoryProvider extends ModPlanBridgeRenameProvider {
     public ModPlanRenamePsiDirectoryProvider() {
       super(new RenamePsiDirectoryProcessor());
     }
 
+    /**
+     * The package instead of the directory, if the directory is the only one of the package, see {@code directoryOrItsPackage}.
+     * <pre>{@code
+     * pack6/Wheel.java: package pack6;   // rename the directory pack6 to pack7
+     * // the target is the package pack6: Wheel.java is in the package pack7 and in the directory pack7
+     * }</pre>
+     */
     @Override
     protected @Nullable PsiElement substitute(@NotNull PsiElement element, @NotNull ModPlanOptionValues answers) {
       return directoryOrItsPackage((PsiDirectory)element);

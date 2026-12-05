@@ -1,4 +1,4 @@
-// Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.rename;
 
 import com.intellij.psi.PsiElement;
@@ -21,11 +21,11 @@ import java.util.Map;
  * import static java.lang.String.valueOf;
  * class RenameCollisions {
  *   static class StaticInnerClass {
- *     static void siMethod() {}
+ *     static void oldMethod() {}
  *     static void staticContext() { valueOf(0); }
  *   }
  * }
- * // rename siMethod to valueOf
+ * // rename oldMethod to valueOf
  * import static java.lang.String.valueOf;
  * class RenameCollisions {
  *   static class StaticInnerClass {
@@ -48,8 +48,11 @@ public class MemberHidesStaticImportUsageInfo extends RelatedUsageInfo implement
   public @NotNull List<ModPlanEdit> asModPlanEdits(@NotNull String newName, @NotNull Map<PsiElement, String> renamed) {
     PsiReference reference = getReference();
     if (reference == null || !(getReferencedElement() instanceof PsiMember target) || target.getContainingClass() == null) return List.of();
+    // The name of the member that the import gives: the new name if the run renames it too, else its own.
+    //   rename oldMethod to valueOf, the import gives String.valueOf     -> valueOf: valueOf(0) -> String.valueOf(0)
+    //   rename p.A.foo to bar, the import gives p.A.foo, which is renamed  -> bar: foo() -> A.bar()
     String name = renamed.getOrDefault(target, target.getName());
     if (name == null) return List.of();
-    return List.of(ModPlanJavaRenameProvider.qualifiedMemberEdit(reference.getElement(), name, target.getContainingClass(), true));
+    return List.of(ModPlanJavaRenameProvider.qualifyMemberEdit(reference.getElement(), name, target.getContainingClass(), true));
   }
 }

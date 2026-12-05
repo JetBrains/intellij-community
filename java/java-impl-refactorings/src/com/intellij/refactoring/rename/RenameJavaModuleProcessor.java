@@ -39,7 +39,15 @@ public final class RenameJavaModuleProcessor extends RenamePsiElementProcessor {
     }
   }
 
-  /** Renames an element of this processor on the ModPlan engine, see {@link ModPlanBridgeRenameProvider}. */
+  /**
+   * Renames an element of this processor on the ModPlan engine, see {@link ModPlanBridgeRenameProvider}. The usages and the conflicts come
+   * from the processor: a module with the new name is an {@code UnresolvableCollisionUsageInfo} of {@code findCollisions}, which the plan
+   * reports as a broken conflict.
+   * <pre>{@code
+   * module old.name { }     // rename the module to other.name
+   * module other.name { }
+   * }</pre>
+   */
   @ApiStatus.Internal
   public static final class ModPlanRenameJavaModuleProvider extends ModPlanBridgeRenameProvider {
     public ModPlanRenameJavaModuleProvider() {

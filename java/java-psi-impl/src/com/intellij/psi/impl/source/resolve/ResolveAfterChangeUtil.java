@@ -282,9 +282,9 @@ public final class ResolveAfterChangeUtil {
    * @return the innermost enclosing class of {@code place} that has a method of {@code newName} after the rename; null if there is none
    */
   @RequiresReadLock
-  public static @Nullable PsiClass methodClass(@NotNull Collection<? extends PsiMethod> toRename,
-                                               @NotNull String newName,
-                                               @NotNull PsiElement place) {
+  public static @Nullable PsiClass findMethodClass(@NotNull Collection<? extends PsiMethod> toRename,
+                                                   @NotNull String newName,
+                                                   @NotNull PsiElement place) {
     PsiClass aClass = PsiTreeUtil.getContextOfType(place, PsiClass.class, false);
     while (aClass != null && aClass.findMethodsByName(newName, true).length == 0 && !inheritsAny(aClass, toRename)) {
       aClass = PsiTreeUtil.getContextOfType(aClass, PsiClass.class, true);

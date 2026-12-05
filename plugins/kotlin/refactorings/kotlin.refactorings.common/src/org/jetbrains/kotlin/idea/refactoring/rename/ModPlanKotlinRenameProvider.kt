@@ -80,44 +80,66 @@ import org.jetbrains.kotlin.resolve.ImportPath
 @ApiStatus.Internal
 abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmField protected val processor: P) :
     ModPlanBridgeRenameProvider(processor) {
-    /** @return true if `canProcessElement` of the legacy processor of this provider accepts [element] */
+    /**
+     * @return true if `canProcessElement` of the legacy processor of this provider accepts [element]
+     */
     internal open fun isAcceptedByProcessor(element: PsiElement): Boolean = processor.canProcessElement(element)
 
-    /** The legacy rename gives [subject] to the processor. */
+    /**
+     * The legacy rename gives [subject] to the processor of this provider, see [ModPlanRenameEditsUtil.isGivenToProcessor]. The
+     * processor of a provider is a class of its own, so a subject has one owner among these providers.
+     */
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
         return ModPlanRenameEditsUtil.isGivenToProcessor(element, processor)
     }
 
-    /** The usages in another language, which a [ForeignUsagesRenameProcessor] renames, need the legacy rename. */
+    /**
+     * The usages in another language, which a [ForeignUsagesRenameProcessor] renames, need the legacy rename. With such a processor
+     * registered, a subject of a Kotlin provider has no owner, and the run is refused as not supported.
+     */
     override fun isLegacyOnly(subject: SymbolPointer): Boolean = ForeignUsagesRenameProcessor.hasProcessors()
 
     /**
-     * As the legacy rename: the question about a declaration that overrides another one and `substituteElementToRename`.
+     * As the legacy rename: the question about a declaration that overrides another one and `substituteElementToRename`. The steps:
+     * 1. a request that substitutes asks the question about the base declaration, see [createQuestionsBeforeSubstitute];
+     * 2. the processor substitutes the element with the answer, see `substitute`;
+     * 3. the substitute is the target. The base class gives it the new name of the subject. Here a light accessor is substituted by its
+     *    property, which gets the name of the property, not the name of the accessor, as
+     *    `RenameKotlinPropertyProcessor.prepareRenaming` computes it with `propertyNameByAccessor`.
      *
-     * The base class gives the target the new name of the subject. Here a light accessor that its property renames gets the name of an
-     * accessor, and the property takes the name of the property, as `RenameKotlinPropertyProcessor.prepareRenaming` computes it with
-     * `propertyNameByAccessor`:
+     * For example, the Java code renames the getter of a Kotlin property:
      * ```
      * // Kotlin
-     * class AP { var first: Int = 1 }
+     * interface AP { var first: Int }
      * // Java
-     * int x = new AP().getFirst();   // rename getFirst to getSecond
+     * ap.getFirst();   // rename getFirst to getSecond
      * // after, in Kotlin
-     * class AP { var second: Int = 1 }
+     * interface AP { var second: Int }
      * ```
      */
     override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
         val element = subject.element() ?: return chainBuilder.passValue(null)
         val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
+        // The question about the base declaration, if the request substitutes. A caller that has substituted already asks none.
+        //   Worker.run, SUBSTITUTE_TARGET on   -> the question "Rename the base declarations in Runner"
+        //   Worker.run, SUBSTITUTE_TARGET off  -> no question, the target is Worker.run
         return chainBuilder.askAll(if (substitutes) createQuestionsBeforeSubstitute(subject, element) else emptyList()) { afterBase ->
+            // PSI can change while the user answers, so the element is found again.
             val answeredElement = subject.element() ?: return@askAll afterBase.passValue(null)
+            // The processor substitutes the element with the answer. A request that does not substitute keeps the element.
+            //   Worker.run, answer yes                           -> Runner.run
+            //   Worker.run, answer no                            -> Worker.run
+            //   the light method getFirst of the property first  -> the property first
             val renamed = if (substitutes) {
                 substitute(answeredElement, afterBase.request.optionValues())
             } else {
                 answeredElement
             } ?: return@askAll afterBase.passValue(null)
             val target = if (renamed == answeredElement) { subject } else { SymbolPointer.of(renamed) }
+            // The new name of the target: the one of the subject, or for a light accessor the name of its property.
+            //   Worker.run, target Runner.run                     -> execute
+            //   getFirst -> getSecond, target the property first  -> second
             val targetName = if (renamed == answeredElement) {
                 newName
             } else {
@@ -127,13 +149,30 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
         }
     }
 
-    /** @return the new name of what replaces [element]: the name of the property for a light accessor */
+    /**
+     * A light accessor is substituted by its property, so its new name is the name of the property, see `propertyNameByAccessor`. The
+     * new name of another element, or of the light method of a function, stays.
+     *
+     * For example, the light accessors of the property `first` of `interface AP { var first: Int }`:
+     * ```
+     * getFirst -> getSecond   // the property gets second
+     * setFirst -> setSecond   // the property gets second
+     * ```
+     *
+     * @return the new name of what replaces [element]: the name of the property for a light accessor
+     */
     private fun computeNameOrPropertyNameByAccessor(element: PsiElement, newName: String): String =
         (element as? KtLightMethod)?.let { propertyNameByAccessor(newName, it) } ?: newName
 
     /**
-     * @return the question of the legacy rename about a declaration that overrides another one: rename the base declarations instead. The
-     * legacy processors ask it in `substituteElementToRename` with a dialog, which the ModPlan path must not show.
+     * The question of the legacy rename about a declaration that overrides another one: rename the base declarations instead. The
+     * legacy processors ask it in `substituteElementToRename` with a dialog, which the ModPlan path must not show. A declaration with
+     * no `override` modifier has no question.
+     *
+     * For example, `Worker.run` overrides `Runner.run`: the question has the answers "Rename the base declarations in Runner" and
+     * "Rename only the declaration in Worker". `Runner.run` overrides nothing, so it has no question.
+     *
+     * @return the question, or an empty list
      */
     override fun createQuestionsBeforeSubstitute(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> {
         val declaration = element.unwrapped as? KtCallableDeclaration
@@ -169,11 +208,13 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
      * ```
      */
     override fun createDeclarationEdits(element: PsiElement, newName: String): List<ModPlanEdit> {
+        // A light element has no text of its own: its Kotlin origin is written.
         val declaration = (element as? KtLightElement<*, *>)?.kotlinOrigin ?: element
         return when (element) {
             // The wrapper of an accessor renames its usages only, as its setName does nothing.
             is RenameKotlinPropertyProcessor.PropertyMethodWrapper -> emptyList()
             // The facade class of a renamed file gets its name with the file: only its usages are renamed.
+            //   Foo.kt becomes Bar.kt: the facade FooKt gets no edit, and FooKt.getFoo() in Java becomes BarKt.getFoo()
             is RenameKotlinFileProcessor.FileRenamingPsiClassWrapper -> emptyList()
             is KtLightClassForFacade -> RenameLightElementsHelper.createFacadeEdits(element, newName)
             is KtLightMethod -> listOfNotNull(RenameLightElementsHelper.createLightMethodEdit(element, newName))
@@ -181,6 +222,12 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
         }
     }
 
+    /**
+     * The analysis of the base class, then the edit that drops the `override` modifier of the declaration, see [createDeleteOverrideEdit]. A
+     * refusal of the base class stays as it is.
+     *
+     * For example, `Worker.run` is renamed to `execute` alone: the edits rename `run`, and then `override` goes.
+     */
     override fun analyze(
         element: PsiElement,
         newName: String,
@@ -189,7 +236,9 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
     ): ModPlanAnalysisResult {
         val result = super.analyze(element, newName, usages, renamed)
         if (result !is ModPlanAnalysisResult.Found) return result
-        val overrideEdit = createOverrideEdit((element as? KtLightElement<*, *>)?.kotlinOrigin ?: element, newName, renamed) ?: return result
+        // The edit goes last, as the legacy rename drops the modifier after the write. A light element has the modifier in its origin.
+        //   Worker.run -> execute alone: the rename of run, then the removal of `override`
+        val overrideEdit = createDeleteOverrideEdit((element as? KtLightElement<*, *>)?.kotlinOrigin ?: element, newName, renamed) ?: return result
         return ModPlanAnalysisResult.Found(result.edits + overrideEdit, result.conflicts)
     }
 
@@ -199,17 +248,22 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
      * before the write. It takes them from the processor: `importState` of [RenameKotlinPsiProcessor],
      * [RenameKotlinPropertyProcessor.getUsageKind] and [RenameKotlinPsiProcessor.MangledJavaRefUsageInfo].
      *
-     * As the legacy rename, the imports go first. The references of one name are written together, see
-     * [ModPlanRenameEditsUtil.createReferenceEdits].
+     * As the legacy rename, the edits go in this order:
+     * 1. the simple imports, such as `import p.foo`;
+     * 2. the other references, one group for each new name. The references of one name are written together, see
+     *    [ModPlanRenameEditsUtil.createReferenceEdits];
+     * 3. the new imports of the ambiguous imports, see [addAmbiguousImportEdits].
+     *
      * Null refuses the plan: a collision has no edit of its own, or a reference cannot get the new name.
      *
      * A usage of an accessor gets the name of the new accessor, see [computeNewReferenceName]:
      * ```
      * // Kotlin
-     * class AP { var first: Int = 1 }   // rename first to second
-     * // Java, after
-     * int x = new AP().getSecond();
-     * new AP().setSecond(2);
+     * class Counter { var hits: Int = 0 }   // rename hits to count
+     * // Java
+     * counter.setHits(counter.getHits());
+     * // after
+     * counter.setCount(counter.getCount());
      * ```
      * An import of several declarations keeps the old name for the others, see [addAmbiguousImportEdits].
      */
@@ -220,20 +274,22 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
         renamed: MutableMap<PsiElement, String>,
     ): List<ModPlanEdit>? {
         val declaration = (element as? KtLightElement<*, *>)?.kotlinOrigin ?: element
+        // The usages go to groups: the simple imports, the references by their new name, and the edits of the ambiguous imports.
+        //   hits -> count  -> usagesByNewName: getCount = [counter.getHits()], setCount = [counter.setHits(0)], count = [hits in Kotlin]
         val importUsages = ArrayList<UsageInfo>()
         val usagesByNewName = LinkedHashMap<String, MutableList<UsageInfo>>()
         val importDirectiveEdits = ArrayList<ModPlanEdit>()
         for (usage in references) {
             // A collision that is not a ModPlanWritableUsageInfo has no edit: legacy calls its resolveCollision after the write.
             if (usage is ResolvableCollisionUsageInfo) return null
-            // `p.component1()` of `data class XYZ(val x: Int)` keeps its name when x is renamed, see isComponentUsage.
+            // `a.component1()` of `data class A(val foo: Int, ...)` keeps its name when foo is renamed, see isComponentUsage.
             if (declaration is KtParameter && isComponentUsage(usage)) continue
             val reference = usage.reference
             // A bindable reference, which the legacy rename binds after the write, such as a reference of a framework to a class.
             if (reference == null || !ModPlanRenameEditsUtil.isRenamedByName(reference)) return null
             val newReferenceName = computeNewReferenceName(element, usage, newName)
             when {
-                // `new AP().getFirst()` in Java gets `getSecond()` when the property first is renamed to second.
+                // `counter.getHits()` in Java gets `getCount()` when the property hits is renamed to count.
                 // See computeNewReferenceName.
                 newReferenceName != null -> usagesByNewName.getOrPut(newReferenceName) { ArrayList() }.add(usage)
                 // `import lib.Foo` of the class Foo and of the function Foo, when only the function is renamed: see addAmbiguousImportEdits.
@@ -248,17 +304,23 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
             }
         }
         val result = ArrayList<ModPlanEdit>()
+        // 1. The simple imports first, as the legacy rename writes them.
+        //   import testing.rename.First  -> import testing.rename.Third
         result.addAll(ModPlanRenameEditsUtil.createReferenceEdits(importUsages, newName) ?: return null)
+        // 2. Then each group of one new name.
+        //   getCount = [counter.getHits()]  -> getHits() becomes getCount()
         for ([name, usagesOfNewName] in usagesByNewName) {
             result.addAll(ModPlanRenameEditsUtil.createReferenceEdits(usagesOfNewName, name) ?: return null)
         }
+        // 3. The new imports of the ambiguous imports go last.
+        //   import lib.Foo  -> import lib.Foo, then import lib.Foo2
         result.addAll(importDirectiveEdits)
         return result
     }
 
     /**
-     * @return how [usage] refers to the renamed declaration: from an import, from an import that also names another declaration, or not
-     * from an import. [createReferenceEdits] writes each kind in a different way:
+     * Sorts the usages for [createReferenceEdits], which writes each kind in a different way: from an import, from an import that also
+     * names another declaration, or not from an import:
      * ```
      * // lib/lib.kt
      * package lib
@@ -274,6 +336,8 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
      *
      * The state comes from `importState` of [RenameKotlinPsiProcessor]. It is an extension inside the processor, so the call needs the
      * processor. A processor of another type does not sort the imports, so all its usages are NOT_IMPORT.
+     *
+     * @return how [usage] refers to the renamed declaration
      */
     private fun getImportState(usage: UsageInfo): RenameKotlinPsiProcessor.ImportState {
         val kotlinProcessor = processor as? RenameKotlinPsiProcessor ?: return RenameKotlinPsiProcessor.ImportState.NOT_IMPORT
@@ -281,23 +345,33 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
     }
 
     /**
-     * @return the new name of the reference of [usage], if it is not [newName]: the one of an accessor, as
-     * `RenameKotlinPropertyProcessor.renameElement` renames them, the mangled one of a usage in Java of an internal declaration, and the
-     * demangled one of a usage in Kotlin of a mangled light method
+     * The name that the reference of [usage] gets, if it is not [newName]. The cases, in this order:
+     * 1. a Kotlin reference to a mangled light method gets the demangled new name;
+     * 2. a use of the property through an accessor gets the name of the accessor of the new property, as
+     *    `RenameKotlinPropertyProcessor.renameElement` renames them;
+     * 3. a usage in Java of an internal declaration gets the mangled name, with the suffix of the module, as `renameMangledUsageIfPossible`
+     *    writes it.
      *
-     * The mangled name keeps the suffix of the module, as `renameMangledUsageIfPossible` writes it:
+     * For example, the property `hits` becomes `count`: the Java call `counter.getHits()` gets `getCount`, and `counter.setHits(0)` gets
+     * `setCount`. Here the internal function `overridableMethod` becomes `newOverridableMethod`, and the Java override keeps the suffix:
      * ```
      * // Kotlin
      * sealed class X { internal abstract fun overridableMethod(x: Int): Int }   // rename overridableMethod to newOverridableMethod
      * // Java, after
      * public int newOverridableMethod$light_idea_test_case(int x) { ... }
      * ```
+     *
+     * @return the name, or null if the reference gets [newName]
      */
     private fun computeNewReferenceName(element: PsiElement, usage: UsageInfo, newName: String): String? {
+        // 1. A Kotlin reference to a mangled light method gets the demangled new name.
         if (element is KtLightMethod && element.isMangled && usage.reference is KtReference) {
             return KotlinRenameRefactoringSupport.getInstance().demangleInternalName(newName)
         }
+        // 2. A use through an accessor gets the name of the accessor of the new property.
+        //   hits -> count  -> counter.getHits() gets getCount, counter.setHits(0) gets setCount, hits in Kotlin gets null
         val unquoted = newName.unquoteKotlinIdentifier()
+        // A local property has no accessors.
         val propertyName = (element as? KtProperty)?.takeUnless { it.isLocal }?.name ?: (element as? KtParameter)?.name
         val usageKind = propertyName?.let {
             (processor as? RenameKotlinPropertyProcessor)?.getUsageKind(usage, JvmAbi.getterName(it), JvmAbi.setterName(it))
@@ -307,6 +381,8 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
             RenameKotlinPropertyProcessor.UsageKind.SETTER_USAGE -> JvmAbi.setterName(unquoted).quoteIfNeeded()
             else -> null
         }
+        // 3. A usage in Java of an internal declaration keeps the suffix of the module in the new name.
+        //   Java override of the renamed X.overridableMethod  -> newOverridableMethod$light_idea_test_case
         if (usage is RenameKotlinPsiProcessor.MangledJavaRefUsageInfo) {
             return KotlinRenameRefactoringSupport.getInstance().mangleInternalName(accessorName ?: newName, usage.manglingSuffix)
         }
@@ -316,8 +392,9 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
     /**
      * As the legacy rename of a parameter: a call of a `componentN` function of a data class keeps its name.
      * ```
-     * data class XYZ(val x: Int, val y: Int)   // rename x to a
-     * fun test(p: XYZ) = p.component1()      // after: the call keeps its name
+     * data class A(val foo: Int, val bar: String)   // rename foo to fooNew
+     * a.foo                                         // after: a.fooNew
+     * a.component1()                                // after: the call keeps its name
      * ```
      */
     private fun isComponentUsage(usage: UsageInfo): Boolean {
@@ -360,6 +437,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
             return
         }
         // Else `import lib.Foo` stays for the class, and `import lib.Foo2` is added after it, unless the file has it.
+        //   rename the function Foo to Foo2  -> import lib.Foo, then import lib.Foo2
         val directive = reference.element.getStrictParentOfType<KtImportDirective>() ?: return
         val newFqName = directive.importedFqName?.parent()?.child(Name.identifier(newName)) ?: return
         val importList = directive.parent as? KtImportList ?: return
@@ -372,33 +450,43 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
     /**
      * The edit that drops the `override` modifier of a declaration that overrides nothing under its new name, which the legacy rename finds
      * after the write, see `dropOverrideKeywordIfNecessary`. The copy does not see the other renamed declarations, so this code decides it
-     * before the write. Under the new name it overrides a declaration that is renamed to it too, or a member of that name of a supertype
-     * that keeps its name.
+     * before the write. Under the new name the declaration still overrides if
+     * 1. a declaration that it overrides is renamed to the new name too, or
+     * 2. a supertype has a member of the new name that keeps its name.
      *
      * Here the base declaration keeps its name, as the answer to the base-declaration question is no:
      * ```
-     * open class A { open fun foo() {} }
-     * class B : A() { override fun foo() {} }   // rename B.foo to bar
+     * open class Runner { open fun run() {} }
+     * class Worker : Runner() { override fun run() {} }   // rename Worker.run to execute
      * // after
-     * class B : A() { fun bar() {} }
+     * open class Runner { open fun run() {} }
+     * class Worker : Runner() { fun execute() {} }
      * ```
+     * If `Runner.run` is renamed too, the modifier stays: `override fun execute()`.
+     *
+     * @return the edit, or null if the declaration keeps the modifier
      */
-    private fun createOverrideEdit(declaration: PsiElement, newName: String, renamed: Map<PsiElement, String>): ModPlanEdit? {
+    private fun createDeleteOverrideEdit(declaration: PsiElement, newName: String, renamed: Map<PsiElement, String>): ModPlanEdit? {
         val callable = declaration as? KtCallableDeclaration ?: return null
         if (!callable.hasModifier(KtTokens.OVERRIDE_KEYWORD)) return null
         // As the legacy rename of a function, which drops the modifier only if it was needed.
         if (callable is KtNamedFunction && KotlinRenameRefactoringSupport.getInstance().overridesNothing(callable)) return null
         val unquotedNewName = newName.unquoteKotlinIdentifier()
+        // The new names of the renamed declarations, by declaration.
+        //   A.first, B.first, C.first renamed to second  -> {A.first: second, B.first: second, C.first: second}
         val namesOfRenamed = renamed.entries.associate { [element, name] -> element.unwrapped to name.unquoteKotlinIdentifier() }
         // True keeps the modifier. An unknown symbol keeps it too: the code stays as it is.
         val overrides = analyze(callable) {
             val symbol = callable.symbol as? KaCallableSymbol ?: return@analyze true
-            // `class B(override val x: Int) : A()`: the parameter overrides as its property.
+            // The parameter of a primary constructor overrides as its property.
+            //   class Bar(override val first: String) : Foo(first), Foo has open val first  -> the property first of Bar overrides
             val callableSymbol = (symbol as? KaValueParameterSymbol)?.primaryConstructorProperty ?: symbol
-            // `A.foo` and `B.foo` are both renamed to bar: B.bar still overrides A.bar.
+            // A declaration that it overrides is renamed to the new name too: it still overrides.
+            //   A.first and B.first are both renamed to second  -> B.second overrides A.second
             if (callableSymbol.directlyOverriddenSymbols.any { namesOfRenamed[it.psi?.unwrapped] == unquotedNewName }) return@analyze true
             val owner = callable.containingClassOrObject?.symbol as? KaClassSymbol ?: return@analyze true
-            // `A` already has `open fun bar()` that keeps its name: B.bar overrides it. Only a member of a supertype counts.
+            // A member of the new name of a supertype that keeps its name: the declaration overrides it. A member of the class itself
+            // and a renamed one do not count.
             owner.memberScope.callables(Name.identifier(unquotedNewName)).any { member ->
                 val psi = member.psi?.unwrapped
                 psi != null && psi.getStrictParentOfType<KtNamedDeclaration>() != callable.containingClassOrObject && psi !in namesOfRenamed
@@ -409,7 +497,12 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(@JvmFi
     }
 }
 
-/** @return the Kotlin provider of [element]: the first registered one whose processor renames it */
+/**
+ * Asks the Kotlin providers in the order of their registration, by `isAcceptedByProcessor`, not by `isOwner`.
+ * [ModPlanKotlinLightOriginRenameProvider] uses it: it owns a light element only if no Kotlin provider accepts it.
+ *
+ * @return the Kotlin provider of [element]: the first registered one whose processor renames it
+ */
 private fun findOwnerOfKotlinElement(element: PsiElement): ModPlanKotlinRenameProvider<*>? {
     return ModPlanRenameProvider.EP_NAME.findFirstSafe { it is ModPlanKotlinRenameProvider<*> && it.isAcceptedByProcessor(element) }
         as ModPlanKotlinRenameProvider<*>?
@@ -418,32 +511,42 @@ private fun findOwnerOfKotlinElement(element: PsiElement): ModPlanKotlinRenamePr
 /**
  * The rename of a light element that no Kotlin processor renames, which the legacy rename renames with the processor of the Java
  * variables. That processor would write the light element, which the ModPlan engine cannot copy. So this provider substitutes the Kotlin
- * declaration of the element and asks nothing. The provider of the declaration does the rest. It is registered first.
+ * declaration of the element and asks nothing. The provider of the declaration does the rest. It owns a light element only if no Kotlin
+ * provider accepts it, see [findOwnerOfKotlinElement].
  *
  * Here the Java code renames the field of an enum entry:
  * ```
  * // Kotlin
- * enum class Color { RED }
+ * enum class EnumTarget { RED, GREEN, BLUE }
  * // Java
- * Color c = Color.RED;   // rename RED to CRIMSON
+ * p == EnumTarget.RED   // rename RED to YELLOW
  * // after, in Kotlin
- * enum class Color { CRIMSON }
+ * enum class EnumTarget { YELLOW, GREEN, BLUE }
  * ```
  */
 @ApiStatus.Internal
 class ModPlanKotlinLightOriginRenameProvider : ModPlanRenameProvider {
+    /**
+     * A light element with a Kotlin origin that no Kotlin provider accepts.
+     */
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
         return element is KtLightElement<*, *> && element.kotlinOrigin != null && findOwnerOfKotlinElement(element) == null
     }
 
+    /**
+     * The Kotlin declaration of the light element, with the new name of the subject. It does not read `SUBSTITUTE_TARGET`. The engine
+     * renames the target, so the light element is not searched or written by this provider.
+     */
     override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
         val declaration = (subject.element() as? KtLightElement<*, *>)?.kotlinOrigin
         return chainBuilder.passValue(declaration?.let { Substitution(SymbolPointer.of(it), newName) })
     }
 
+    /** Nothing: the provider of the Kotlin declaration, which is the target, searches the usages. */
     override fun findUsages(subject: SymbolPointer, elementsForRename: ElementsForRename, request: ModPlanRequest): List<UsageInfo> = emptyList()
 
+    /** Refuses: this provider writes nothing, as the light element is substituted. */
     override fun analyze(subject: SymbolPointer, elementsForRename: ElementsForRename, keptUsages: List<UsageInfo>): ModPlanAnalysisResult {
         return ModPlanAnalysisResult.Refused(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED)
     }
@@ -451,20 +554,34 @@ class ModPlanKotlinLightOriginRenameProvider : ModPlanRenameProvider {
 
 /**
  * The rename of a Kotlin element that no Kotlin processor renames, which the default processor renames. The default processor accepts
- * the elements of every language, so this provider accepts the named Kotlin elements alone. It is registered after the other Kotlin
- * providers.
+ * the elements of every language, so this provider accepts the named Kotlin elements alone. It is registered after the providers of
+ * the Kotlin processors.
+ *
+ * For example, a label:
  * ```
- * fun f() { loop@ for (i in 1..2) { break@loop } }   // rename the label loop to outer
- * // after
- * fun f() { outer@ for (i in 1..2) { break@outer } }
+ * fun test() {
+ *     foo@ for (n in 1..10) {   // rename the label foo to bar
+ *         if (n == 5) continue@foo
+ *         if (n > 8) break@foo
+ *     }
+ * }
+ * // after: bar@, continue@bar, break@bar
  * ```
  */
 @ApiStatus.Internal
 class ModPlanKotlinPlainRenameProvider : ModPlanKotlinRenameProvider<RenamePsiElementProcessor>(RenamePsiElementProcessor.DEFAULT) {
+    /**
+     * A physical named Kotlin element that is not a file or a directory. The default processor accepts every element, so the check is here.
+     *
+     * For example, the label `foo@` is accepted. A Java class is not: its language is not Kotlin.
+     */
     override fun isAcceptedByProcessor(element: PsiElement): Boolean {
         return element.language == KotlinLanguage.INSTANCE && element.isPhysical && element is PsiNamedElement && element !is PsiFileSystemItem
     }
 
+    /**
+     * The element is accepted here, and `forElement` gives it to the default processor: no other processor renames it.
+     */
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
         return isAcceptedByProcessor(element) && super.isOwner(subject)
@@ -484,6 +601,15 @@ internal fun createRenameBaseDeclarationQuestion(declaration: KtCallableDeclarat
 }
 
 /**
+ * The name of the class that holds the member [element], for the answers of [createRenameBaseDeclarationQuestion].
+ *
+ * For example:
+ * ```
+ * package test
+ * open class Runner { open fun run() {} }                        // run: "test.Runner"
+ * val worker = object : Runner() { override fun run() {} }       // run: "the anonymous object"
+ * ```
+ *
  * @return the qualified name of the class of the member [element], else its short name. For a member of an object expression, it is
  * "the anonymous object".
  */

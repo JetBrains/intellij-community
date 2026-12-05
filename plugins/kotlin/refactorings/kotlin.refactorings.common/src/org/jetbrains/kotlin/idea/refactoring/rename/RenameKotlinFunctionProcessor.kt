@@ -109,6 +109,9 @@ open class RenameKotlinFunctionProcessor : RenameKotlinPsiProcessor() {
     /**
      * The element to rename instead of [element].
      *
+     * For example, `Worker.run` overrides `Runner.run`. With `askUser` false, `renameBase` true gives `Runner.run`, and false gives
+     * `Worker.run`. `Bar.oldName` of `class Bar : BaseOne, BaseTwo` gives a wrapper of both base declarations, so all three are renamed.
+     *
      * @param askUser false answers the base-declaration question with [renameBase], and
      *                reports an error through the return value instead of a hint.
      *                [ModPlanKotlinFunctionRenameProvider] passes false.
@@ -133,6 +136,9 @@ open class RenameKotlinFunctionProcessor : RenameKotlinPsiProcessor() {
             }
             else -> {
                 val declaration = element.unwrapped as? KtNamedFunction ?: return element
+                // With no user, the answer decides: yes chooses the base declarations, no the declaration alone.
+                //   Worker.run, askUser false, renameBase true   -> [Runner.run]
+                //   Worker.run, askUser false, renameBase false  -> [Worker.run]
                 val chosenElements = if (askUser || renameBase) {
                     selectSuperMethods(declaration, deepestSuperMethods, askUser)
                 } else {
@@ -148,6 +154,7 @@ open class RenameKotlinFunctionProcessor : RenameKotlinPsiProcessor() {
 
         if (substitutedJavaElement == null) return element
         // canRename shows an error hint. A caller with no user reports the message itself.
+        // A base declaration that the rename refuses is not the substitute: the element is renamed alone.
         val renamable = if (askUser) {
             canRename(element.project, editor, substitutedJavaElement)
         } else {
@@ -307,15 +314,30 @@ open class RenameKotlinFunctionProcessor : RenameKotlinPsiProcessor() {
 
 }
 
-/** The rename on the ModPlan engine of the elements that [RenameKotlinFunctionProcessor] renames. */
+/**
+ * The rename on the ModPlan engine of the elements that [RenameKotlinFunctionProcessor] renames: a function and its light method. The
+ * processor asks the question about the base declaration with a dialog, so this provider asks it as a ModPlan question.
+ *
+ * For example, the question for `Worker.run`, which overrides `Runner.run`, and what each answer renames:
+ * ```
+ * open class Runner { open fun run() {} }
+ * class Worker : Runner() { override fun run() {} }   // rename Worker.run to execute
+ * // the answer yes: Runner.run and Worker.run are renamed to execute
+ * // the answer no: Worker.run is renamed alone, and it loses `override`
+ * ```
+ */
 @ApiStatus.Internal
 class ModPlanKotlinFunctionRenameProvider :
     ModPlanKotlinRenameProvider<RenameKotlinFunctionProcessor>(RenameKotlinFunctionProcessor()) {
-    /** As `substituteElementToRename` of the processor, with the answer to the base-declaration question instead of its dialog. */
+    /**
+     * As `substituteElementToRename` of the processor, with the answer to the base-declaration question instead of its dialog.
+     */
     override fun substitute(element: PsiElement, answers: ModPlanOptionValues): PsiElement? =
         processor.substituteElementToRename(element, null, askUser = false, answers.get(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION))
 
-    /** The base-declaration question with the dialog of the legacy rename; the form of the base provider is its fallback. */
+    /**
+     * The base-declaration question with the dialog of the legacy rename; the form of the base provider is its fallback.
+     */
     override fun createQuestionsBeforeSubstitute(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> =
         super.createQuestionsBeforeSubstitute(subject, element).map { question ->
             if (question is ModPlanQuestion.Form) { BaseFunctionQuestion(subject, question) } else { question }
@@ -323,6 +345,9 @@ class ModPlanKotlinFunctionRenameProvider :
 
     /**
      * The question "rename the base declarations instead?". Its answer is [ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION].
+     *
+     * For example, the dialog of `Worker.run`: the answer yes gives true, so `Runner.run` is renamed; the answer no, and a cancel of the
+     * dialog, give false, so `Worker.run` is renamed alone.
      *
      * @property fallback the form for a client without the dialog of `substituteElementToRename`
      */
@@ -336,6 +361,9 @@ class ModPlanKotlinFunctionRenameProvider :
         @RequiresEdt
         override fun ask(project: Project, currentValues: ModPlanOptionValues): ModPlanOptionValues? {
             val element = subject.element() ?: return currentValues
+            // The answer is whether the processor substituted the element.
+            //   Worker.run, the dialog answered yes  -> substituted is Runner.run: true
+            //   Worker.run, no or cancel             -> substituted is Worker.run: false
             val substituted = processor.substituteElementToRename(element, null, askUser = true) ?: return null
             return currentValues.with(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION, substituted != element)
         }

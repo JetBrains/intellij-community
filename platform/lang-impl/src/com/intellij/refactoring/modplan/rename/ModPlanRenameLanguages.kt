@@ -12,6 +12,7 @@ import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.refactoring.modplan.ModPlanEdit
+import com.intellij.refactoring.modplan.rename.ModPlanRenameLanguages.isSupported
 
 /**
  * The languages that the ModPlan rename supports, as each plugin states them with [ModPlanRenameSupportedLanguage]. The rename of an element of another language is not supported, so the caller takes the
@@ -25,9 +26,13 @@ internal object ModPlanRenameLanguages {
   /** @return whether [language] is Java or Kotlin, the only languages whose headless processors run on the ModPlan engine */
   fun isJvmLanguage(language: Language): Boolean = language.isKindOf("JAVA") || language.isKindOf("kotlin")
 
-  /** @return whether the ModPlan rename supports [element], see [ModPlanRenameLanguages] */
+  /**
+   * @return whether the ModPlan rename supports [element], see [ModPlanRenameLanguages]
+   */
   fun isSupported(element: PsiElement): Boolean = when (element) {
     is PsiDirectory -> isSupported(element.virtualFile)
+    // Every language of the file, and the file type.
+    //   a file with two languages, only one of them supported  -> false
     is PsiFile -> element.viewProvider.languages.all(::isSupported) && element.virtualFile?.let(::isSupported) != false
     else -> isSupported(element.language)
   }
@@ -39,6 +44,8 @@ internal object ModPlanRenameLanguages {
    * file is checked once.
    */
   fun findFirstUnsupportedFile(edits: List<ModPlanEdit>, checkedFiles: Set<VirtualFile>): VirtualFile? {
+    // A file is checked once: the check of a directory walks all its files.
+    //   two edits in Use.java  -> Use.java is checked once
     val seenFiles = HashSet(checkedFiles)
     for (edit in edits) {
       val files: List<VirtualFile?> = when (edit) {
@@ -48,11 +55,14 @@ internal object ModPlanRenameLanguages {
         is ModPlanEdit.ReplaceText -> emptyList()
         is ModPlanEdit.Delete -> listOf(edit.file)
         is ModPlanEdit.Move -> listOf(edit.file)
+        // The file does not exist yet: only its name tells the type. The result is the directory, as there is no file to show.
+        //   Create(dir, "Main.go"), Go is not supported  -> the result is dir
         is ModPlanEdit.Create -> if (isSupportedFileName(edit.name)) { emptyList() } else { return edit.parent }
         is ModPlanEdit.CreateBinary -> if (isSupportedFileName(edit.name)) { emptyList() } else { return edit.parent }
         is ModPlanEdit.CreateDirectory -> emptyList()
         is ModPlanEdit.Navigate -> emptyList()
       }
+      // add is false for a file that was seen: it is not checked again.
       files.firstOrNull { it != null && seenFiles.add(it) && !isSupported(it) }?.let { return it }
     }
     return null
@@ -66,6 +76,8 @@ internal object ModPlanRenameLanguages {
       override fun visitFileEx(child: VirtualFile): Result {
         if (!child.isDirectory && !isSupportedFileType(child.fileType)) {
           supported = false
+          // The first unsupported file ends the walk.
+          //   src/a/A.java, src/b/c/main.go  -> false at main.go, the walk ends
           return skipTo(file)
         }
         return CONTINUE

@@ -76,9 +76,13 @@ public final class RenameAliasingPomTargetProcessor extends RenamePsiElementProc
    * An aliasing POM target is a name that a framework derives from the name of another element. {@link AliasingPsiTarget} converts the
    * name in both directions. The rename of the target renames that element, and the rename of an element renames the targets that an
    * {@link AliasingPsiTargetMapper} gives for it.
+   * <p>
+   * For example, the target of a CDI named bean or of a JSF managed bean is a
+   * {@link com.intellij.psi.targets.DecapitalizedAliasingPsiTarget}: {@code getNameAlias} decapitalizes the name of the class, and
+   * {@code getTargetName} capitalizes the name of the target.
    * <pre>{@code
-   * class UserService {}   // a Spring service: the bean name "userService" is the aliasing target of the class
-   * // rename the bean name to "accountService"
+   * class UserService {}   // the target has the name userService
+   * // rename the target to accountService: the class gets the name AccountService
    * class AccountService {}
    * }</pre>
    */

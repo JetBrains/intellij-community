@@ -11,8 +11,8 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiReference
 import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.SearchScope
-import com.intellij.psi.search.searches.OverridingMethodsSearch
 import com.intellij.psi.search.searches.MethodReferencesSearch
+import com.intellij.psi.search.searches.OverridingMethodsSearch
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.refactoring.listeners.RefactoringElementListener
 import com.intellij.refactoring.modplan.ModPlanChain
@@ -21,10 +21,10 @@ import com.intellij.refactoring.modplan.ModPlanEdit
 import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.ModPlanUiInterpreter
-import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
 import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor
@@ -38,9 +38,9 @@ import org.jetbrains.kotlin.asJava.canHaveSyntheticSetter
 import org.jetbrains.kotlin.asJava.elements.KtLightMethod
 import org.jetbrains.kotlin.asJava.syntheticGetter
 import org.jetbrains.kotlin.idea.base.util.restrictToKotlinSources
+import org.jetbrains.kotlin.idea.refactoring.rename.RenameJavaSyntheticPropertyHandler.SyntheticPropertyWrapper
 import org.jetbrains.kotlin.idea.references.KtReference
 import org.jetbrains.kotlin.idea.references.KtReferenceMutateService
-import org.jetbrains.kotlin.idea.refactoring.rename.RenameJavaSyntheticPropertyHandler.SyntheticPropertyWrapper
 import org.jetbrains.kotlin.load.java.JvmAbi
 import org.jetbrains.kotlin.load.java.propertyNameByGetMethodName
 import org.jetbrains.kotlin.load.java.propertyNameBySetMethodName
@@ -396,6 +396,13 @@ class KotlinAwareJavaSetterRenameProcessor : RenameJavaMethodProcessor() {
  */
 @ApiStatus.Internal
 class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvider(KotlinAwareJavaGetterRenameProcessor()) {
+    /**
+     * A Java accessor that the legacy rename gives to the getter processor or to the setter processor, and the wrapper of a Java property
+     * that the rename dialog gives for a Kotlin access. A method of another language, such as Groovy, is not owned here.
+     *
+     * For example, `int getCount()` is owned (the getter processor), and so is `void setCount(int count)` (the setter processor).
+     * The method `void run()` is not an accessor, so the provider of the Java methods owns it.
+     */
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
         if (element is SyntheticPropertyWrapper) return true
@@ -404,10 +411,25 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
         return processor is KotlinAwareJavaGetterRenameProcessor || processor is KotlinAwareJavaSetterRenameProcessor
     }
 
-    /** The processor that the legacy rename gives [element] to: the getter processor or the setter processor. */
+    /**
+     * The processor that the legacy rename gives [element] to: the getter processor or the setter processor.
+     *
+     * For example, `int getCount()` gives [KotlinAwareJavaGetterRenameProcessor], and `void setCount(int count)` gives
+     * [KotlinAwareJavaSetterRenameProcessor].
+     */
     override fun findProcessor(element: PsiElement): RenamePsiElementProcessor = RenamePsiElementProcessor.forElement(element)
 
-    /** The getter of a property that the rename started at in Kotlin, see the class KDoc; else as the provider of the Java methods. */
+    /**
+     * The getter of a property that the rename started at in Kotlin, see the class KDoc; else as the provider of the Java methods. The
+     * rename started in Kotlin if the subject is the wrapper that the rename dialog gives, or if the option START_PLACE of the request
+     * is a Kotlin access of the property of the subject.
+     *
+     * For example, `Bean.getCount` is renamed to `hit`:
+     * ```
+     * val a = bean.count   // start place in Kotlin: getCount becomes getHit
+     * bean.getCount()      // start place in Java: getCount becomes hit
+     * ```
+     */
     override fun substituteRequest(chainBuilder: ModPlanChainBuilder, subject: SymbolPointer, newName: String): ModPlanChain<Substitution?> {
         val property = when (val element = subject.element()) {
             is SyntheticPropertyWrapper -> element
@@ -431,14 +453,23 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
     private fun substituteJavaProperty(chainBuilder: ModPlanChainBuilder, getter: PsiMethod, newName: String): ModPlanChain<Substitution?> {
         val substitutes = chainBuilder.request.optionValues().get(ModPlanRenameOptions.SUBSTITUTE_TARGET)
         val getterPointer = SymbolPointer.of(getter)
+        // The question about the base method, if the request substitutes, as the provider of the Java methods asks it. A method that
+        // overrides nothing has none.
+        //   Bean.getCount overrides HasCount.getCount  -> the question
+        //   HasCount.getCount                          -> no question
         val questions = if (substitutes) {
             listOfNotNull(RenameJavaMethodProcessor.baseMethodQuestion(getterPointer, getter))
         } else {
             emptyList()
         }
+        // The getter gets the getter name of the new name.
+        //   count renamed to hit  -> getHit
         val getterName = JvmAbi.getterName(newName)
         return chainBuilder.askAll(questions) { afterBase ->
             val currentGetter = getterPointer.element() as? PsiMethod ?: return@askAll afterBase.passValue(null)
+            // The answer decides: the base method, or the getter itself.
+            //   the answer yes  -> HasCount.getCount
+            //   the answer no   -> Bean.getCount
             val target = if (substitutes) {
                 val renameBase = afterBase.request.optionValues().get(ModPlanJavaRenameOptions.RENAME_BASE_METHOD)
                 RenameJavaMethodProcessor.substituteElementToRename(currentGetter, null, false, renameBase)
@@ -449,7 +480,16 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
         }
     }
 
-    /** As the provider of the Java methods, then the question whether the other accessor of the property is renamed too. */
+    /**
+     * As the provider of the Java methods, then the question whether the other accessor of the property is renamed too.
+     *
+     * For example, `Bean.getCount` is renamed to `getHit`, and `Bean implements HasCount`: the Java provider adds the base method, and
+     * the answer yes to the question adds the setter:
+     * ```
+     * // Java: interface HasCount { int getCount(); }  class Bean implements HasCount { getCount(), setCount(int) }
+     * // the answer yes: HasCount.getCount and Bean.getCount get getHit, and Bean.setCount gets setHit
+     * ```
+     */
     override fun prepare(
         chainBuilder: ModPlanChainBuilder,
         subject: SymbolPointer,
@@ -460,7 +500,20 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
             askOtherAccessorQuestion(afterJava, subject, owner, prepared)
         }
 
-    /** The question whether the other accessor of the property is renamed too, and the other accessor if it is. */
+    /**
+     * The question whether the other accessor of the property is renamed too, and the other accessor if it is. The steps:
+     * 1. only the owner of the subject asks, for a new name that is an accessor name of the same kind, and if the class has the other
+     *    accessor;
+     * 2. no question if no Kotlin code reads or writes the property, as the answer would change no Kotlin code;
+     * 3. the answer yes adds the other accessors, with what is renamed with them. The answer no leaves them.
+     *
+     * For example, `Bean.getCount` is renamed to `getHit`, and `Bean` has `setCount`: the question is "Rename setCount() as well".
+     * ```
+     * bean.count = a + 1    // Kotlin, rename getCount to getHit
+     * bean.hit = a + 1      // after, the answer yes: setCount becomes setHit
+     * bean.setCount(a + 1)  // after, the answer no: setCount stays
+     * ```
+     */
     private fun askOtherAccessorQuestion(
         chainBuilder: ModPlanChainBuilder,
         subject: SymbolPointer,
@@ -469,20 +522,31 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
     ): ModPlanChain<ElementsForRename> {
         val accessor = subject.element() as? PsiMethod
         val newName = elementsForRename.newNameOf(subject)
+        // Every provider is asked to prepare the subject: only its owner asks the question.
         if (accessor == null || newName == null || owner !== this) return chainBuilder.passValue(elementsForRename)
+        // The renamed methods and the overriders of the accessor: the other accessors are looked up in their classes.
+        //   HasCount.getCount renamed, Bean.getCount overrides it  -> Bean.setCount is found, HasCount has no setter
         val renamedMethods = elementsForRename.subjects().mapNotNull { it.element() } + OverridingMethodsSearch.search(accessor).findAll()
+        // No other accessor, or a new name that is not an accessor name of the same kind: no question.
+        //   getCount -> hit                        -> no other accessor, no question
+        //   getCount -> getHit, Bean has setCount  -> Bean.setCount is the other accessor
         val otherAccessors = findOtherAccessors(accessor, newName, renamedMethods)
         if (otherAccessors.isEmpty()) return chainBuilder.passValue(elementsForRename)
         val accessors = findPropertyAccessors(accessor, renamedMethods, otherAccessors.keys)
+        // No Kotlin code reads or writes the property: the answer would change no Kotlin code, so the rename does not ask.
         if (!hasKotlinPropertyAccess(accessors, PsiSearchHelper.getInstance(accessor.project).getUseScope(accessor))) {
             return chainBuilder.passValue(elementsForRename)
         }
         val otherPointers = otherAccessors.map { (otherAccessor, otherName) -> SymbolPointer.of(otherAccessor) to otherName }
         val question = ModPlanKotlinPropertyRenameProvider.OtherAccessorQuestion(otherAccessors.keys.first().name)
         return chainBuilder.askAll(listOf(question)) { afterQuestion ->
+            // The answer no leaves the other accessors. The Kotlin accesses get the names of both accessors, see createReferenceEdits.
+            //   the answer no   -> bean.count = a + 1 becomes bean.setCount(a + 1)
+            //   the answer yes  -> bean.count = a + 1 becomes bean.hit = a + 1
             if (!afterQuestion.request.optionValues().get(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR)) {
                 return@askAll afterQuestion.passValue(elementsForRename)
             }
+            // The answer yes: each other accessor is renamed with what the Java provider renames with it, as `addOtherAccessors` adds them.
             var result = elementsForRename
             for ((pointer, otherName) in otherPointers) {
                 val otherAccessor = pointer.element() as? PsiMethod ?: continue
@@ -499,11 +563,18 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
     /**
      * The usages of the provider of the Java methods. A Kotlin write such as `bean.count++` refers to the getter and to the setter, so the
      * search finds it twice, and only the first usage stays.
+     *
+     * For example, `getCount` is renamed. The search of the getter adds the Kotlin writes of the property, which refer to the setter,
+     * see `findReferences` of the processor, so `bean.count++` comes twice: the getter and the setter at `count`. The result keeps the
+     * first one.
      */
     override fun findUsagesOf(element: PsiElement, newName: String, request: ModPlanRequest, renamed: MutableMap<PsiElement, String>): List<UsageInfo> {
         val usages = super.findUsagesOf(element, newName, request, renamed)
         val accessor = element as? PsiMethod ?: return usages
         val accesses = HashSet<PsiElement>()
+        // Only a Kotlin access of the property is counted: a call of the accessor by its own name is not an access.
+        //   bean.count++     -> twice at count: the first stays
+        //   bean.getCount()  -> once, not an access: stays
         return usages.filter { usage ->
             val reference = usage.reference
             reference == null || !isJavaPropertyAccess(reference, accessor) || accesses.add(reference.element)
@@ -513,6 +584,14 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
     /**
      * The edits of the provider of the Java methods for every reference but the Kotlin accesses of the property. This provider writes these
      * accesses with the new names of both accessors, see [KtReferenceMutateServiceBase.renameJavaPropertyAccess].
+     *
+     * For example, `getCount` is renamed to `getHit`, and `setCount` keeps its name:
+     * ```
+     * val a = bean.count        // after: val a = bean.hit
+     * bean.count = a + 1        // after: bean.setCount(a + 1)
+     * bean.getCount()           // after: bean.getHit()
+     * bean.setCount(5)          // after: no change
+     * ```
      */
     override fun createReferenceEdits(
         element: PsiElement,
@@ -521,9 +600,15 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
         renamed: MutableMap<PsiElement, String>,
     ): List<ModPlanEdit>? {
         val accessor = element as? PsiMethod ?: return super.createReferenceEdits(element, newName, references, renamed)
+        // The Kotlin accesses of the property are written here, the other references by the provider of the Java methods.
+        //   bean.count = a + 1  -> an access, written here
+        //   bean.getCount()     -> a call by name, written by the Java provider
         val (accesses, otherReferences) = references.partition { usage -> usage.reference?.let { isJavaPropertyAccess(it, accessor) } == true }
         val otherEdits = super.createReferenceEdits(element, newName, otherReferences, renamed) ?: return null
         if (accesses.isEmpty()) return otherEdits
+        // The names of both accessors, so that the access is valid with the answer yes and with the answer no. Null keeps the name.
+        //   getCount -> getHit, setCount kept       -> (getHit, null)
+        //   getCount -> getHit, setCount -> setHit  -> (getHit, setHit)
         val (newGetterName, newSetterName) = findAccessorNames(accessor, newName, renamed)
         val mutateService = ApplicationManager.getApplication().getService(KtReferenceMutateService::class.java) as KtReferenceMutateServiceBase
         val accessEdits = ModPlanRenameEditsUtil.createReferenceEdits(accesses) { reference ->

@@ -417,11 +417,24 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
   /**
    * @return the question about the base method of {@code method}, if the rename asks it, as {@link SuperMethodWarningUtil#checkSuperMethods}
    * does: the method has a base method, or a sibling method that a subclass inherits for it; else null
+   * <p>
+   * For example:
+   * <pre>{@code
+   * class Worker { public void run() {} }
+   * class Sub extends Worker { @Override public void run() {} }
+   * // Sub.run: the question, as it overrides Worker.run
+   * // Worker.run: none, nothing is above it
+   * interface Runner { void run(); }
+   * class Sub extends Worker implements Runner {}
+   * // Worker.run: the question too, as Sub inherits it for Runner.run
+   * }</pre>
    */
   @ApiStatus.Internal
   public static @Nullable ModPlanQuestion baseMethodQuestion(@NotNull SymbolPointer subject, @NotNull PsiMethod method) {
+    // A constructor and the accessor of a record component have no base method to ask about.
     if (method.isConstructor() || JavaPsiRecordUtil.getRecordComponentForAccessor(method) != null) return null;
     PsiMethod[] candidates = SuperMethodWarningUtil.getTargetMethodCandidates(method, List.of());
+    // Only the method itself: no question.
     if (candidates.length == 1 && candidates[0] == method) return null;
     String baseClassNames = StringUtil.join(candidates, RenameJavaMethodProcessor::classNameOf, ", ");
     ModPlanQuestion.Form fallback = ModPlanQuestion.Form.yesNo(
@@ -573,11 +586,13 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
    * // after
    * class C extends B { @Override void execute() {} }   // it overrides A.execute
    * }</pre>
+   *
+   * @return the annotation if it should be deleted, null otherwise
    */
   @ApiStatus.Internal
-  public static @Nullable PsiAnnotation overrideAfterRename(@NotNull PsiMethod method,
-                                                            @NotNull String newName,
-                                                            @NotNull Map<PsiElement, String> renamed) {
+  public static @Nullable PsiAnnotation findOverrideAfterRenameToDelete(@NotNull PsiMethod method,
+                                                                        @NotNull String newName,
+                                                                        @NotNull Map<PsiElement, String> renamed) {
     PsiClass containingClass = method.getContainingClass();
     if (containingClass == null || method.isConstructor() || method instanceof LightElement ||
         JavaPsiRecordUtil.getRecordComponentForAccessor(method) != null) {
@@ -586,11 +601,15 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
     PsiAnnotation annotation = AnnotationUtil.findAnnotation(method, true, CommonClassNames.JAVA_LANG_OVERRIDE);
     if (annotation == null) return null;
     for (PsiMethod superMethod : method.findSuperMethods()) {
+      // A super method that is renamed to the new name too: the method still overrides it.
+      //   Worker.run and Sub.run renamed to execute  -> the @Override of Sub stays
       if (newName.equals(renamed.get(superMethod))) return null;
       // A light method of another language, such as a Kotlin function, is renamed by its source, maybe to another name, as a mangled one.
       PsiElement source = superMethod.getNavigationElement();
       if (source != superMethod && renamed.containsKey(source)) return null;
     }
+    // A method of a superclass that has the new name now and is not renamed: under the new name the method overrides it.
+    //   A.execute(), B.run(), C.run() renamed to execute  -> the @Override of C stays, it overrides A.execute()
     MethodSignature signature =
       MethodSignatureUtil.createMethodSignature(newName, method.getParameterList(), method.getTypeParameterList(), PsiSubstitutor.EMPTY);
     for (PsiMethod candidate : containingClass.findMethodsByName(newName, true)) {
@@ -605,7 +624,15 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
     return annotation;
   }
 
-  /** The rename on the ModPlan engine of the elements that this processor renames. */
+  /**
+   * The rename on the ModPlan engine of the elements that this processor renames. Before the target is chosen the user is asked whether
+   * the base method is renamed, and the overriders are added with the target.
+   * <pre>{@code
+   * class Worker { public void run() {} }
+   * class Sub extends Worker { @Override public void run() {} }
+   * // rename Sub.run to execute: asked about the base method. On: Worker.run and Sub.run get the name execute. Off: Sub.run alone.
+   * }</pre>
+   */
   @ApiStatus.Internal
   public static class ModPlanJavaMethodRenameProvider extends ModPlanJavaRenameProvider {
     public ModPlanJavaMethodRenameProvider() {
@@ -617,12 +644,33 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
       super(processor);
     }
 
+    /**
+     * The question about the base method, see {@link #baseMethodQuestion}: asked only if the method has a base method, or a sibling that a
+     * subclass inherits for it.
+     * <pre>{@code
+     * class Worker { public void run() {} }
+     * class Sub extends Worker { @Override public void run() {} }
+     * // rename Sub.run to execute: asked, as Sub.run overrides Worker.run
+     * // rename Worker.run to execute: not asked
+     * }</pre>
+     */
     @Override
     protected @NotNull List<ModPlanQuestion> createQuestionsBeforeSubstitute(@NotNull SymbolPointer subject, @NotNull PsiElement element) {
       ModPlanQuestion question = element instanceof PsiMethod method ? baseMethodQuestion(subject, method) : null;
       return question == null ? List.of() : List.of(question);
     }
 
+    /**
+     * The method to rename instead of {@code element}, as {@code substituteElementToRename} gives it, with the answer to the question
+     * about the base method: on, the base method with its hierarchy; off, the method alone. A constructor that has the name of its class
+     * renames the class, and the accessor of a record component renames the component.
+     * <pre>{@code
+     * class Worker { public void run() {} }
+     * class Sub extends Worker { @Override public void run() {} }
+     * // rename Sub.run to execute, the answer on:   the target is Worker.run, and Sub.run is renamed with it
+     * // rename Sub.run to execute, the answer off:  the target is Sub.run, and Worker.run keeps its name
+     * }</pre>
+     */
     @Override
     protected @Nullable PsiElement substitute(@NotNull PsiElement element, @NotNull ModPlanOptionValues answers) {
       if (!(element instanceof PsiMethod)) return element;
@@ -630,9 +678,14 @@ public class RenameJavaMethodProcessor extends RenameJavaMemberProcessor {
     }
 
     /**
-     * As {@link #prepareMethodRenaming}, also for a subclass of the processor: a subclass that asks the user in {@code prepareRenaming} has
-     * its own provider for the question. As {@code LightRecordMethod.setName}, the implicit accessor of a record component is renamed by the
-     * component.
+     * As {@link #prepareMethodRenaming}, also for a subclass of the processor: a subclass that asks the user in {@code prepareRenaming}
+     * has its own provider for the question. As {@code LightRecordMethod.setName}, the implicit accessor of a record component is renamed
+     * by the component.
+     * <pre>{@code
+     * class Worker { public void run() {} }
+     * class Sub extends Worker { @Override public void run() {} }
+     * // rename Worker.run to execute: Sub.run is added, with the name execute
+     * }</pre>
      */
     @Override
     protected void prepareRenaming(@NotNull PsiElement element,

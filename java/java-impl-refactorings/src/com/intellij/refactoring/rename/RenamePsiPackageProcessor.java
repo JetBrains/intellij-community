@@ -175,7 +175,7 @@ public class RenamePsiPackageProcessor extends RenamePsiElementProcessor {
    * {@link PsiPackage#handleQualifiedNameChange}
    */
   @ApiStatus.Internal
-  public static boolean changesPackagePrefix(@NotNull PsiPackage psiPackage) {
+  public static boolean isPackagePrefixChange(@NotNull PsiPackage psiPackage) {
     String qualifiedName = psiPackage.getQualifiedName();
     for (Module module : ModuleManager.getInstance(psiPackage.getProject()).getModules()) {
       for (ContentEntry contentEntry : ModuleRootManager.getInstance(module).getContentEntries()) {

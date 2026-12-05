@@ -78,6 +78,17 @@ class RenameKotlinFileProcessor : RenamePsiFileProcessor() {
     }
 }
 
-/** The rename on the ModPlan engine of the elements that [RenameKotlinFileProcessor] renames. */
+/**
+ * The rename on the ModPlan engine of the elements that [RenameKotlinFileProcessor] renames: a Kotlin file of the sources. The facade
+ * class of the file is renamed with it, see `prepareRenaming` of the processor. A file with `@file:JvmName` adds no facade class.
+ *
+ * For example, `Foo.kt` is renamed to `Bar.kt`:
+ * ```
+ * // Foo.kt, the facade class is FooKt. Java:
+ * String old = FooKt.getFoo();
+ * // after: Bar.kt, the facade class is BarKt
+ * String old = BarKt.getFoo();
+ * ```
+ */
 @ApiStatus.Internal
 class ModPlanKotlinFileRenameProvider : ModPlanKotlinRenameProvider<RenameKotlinFileProcessor>(RenameKotlinFileProcessor())

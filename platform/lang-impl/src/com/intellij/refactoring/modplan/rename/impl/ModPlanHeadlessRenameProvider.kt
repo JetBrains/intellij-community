@@ -39,10 +39,16 @@ import java.lang.reflect.Method
  */
 @ApiStatus.Internal
 class ModPlanHeadlessRenameProvider : ModPlanBridgeRenameProvider(RenamePsiElementProcessor.DEFAULT) {
+
   override fun isOwner(subject: SymbolPointer): Boolean {
     val element = subject.element() ?: return false
+    // The language is not covered by the headless rename: not the owner.
     if (!isHeadlessRenameSupported(element.language)) return false
+    // No headless processor claims the element: the owner if the legacy rename gives it to the default processor.
+    //   an element that a registered legacy processor renames  -> not the owner
     val owner = headlessProcessorsOf(element).firstOrNull() ?: return RenamePsiElementProcessor.forElement(element) === RenamePsiElementProcessor.DEFAULT
+    // A headless processor claims it: the owner if the language is Java, Kotlin or none, and the processor writes as the default write.
+    //   a processor that overrides renameElement  -> not the owner, see WRITES_AS_DEFAULT
     val language = element.language
     return (ModPlanRenameLanguages.isJvmLanguage(language) || language === Language.ANY) &&
            WRITES_AS_DEFAULT.get(owner.processorCore().javaClass)
@@ -60,6 +66,7 @@ class ModPlanHeadlessRenameProvider : ModPlanBridgeRenameProvider(RenamePsiEleme
   override fun shouldPrepareWith(subject: SymbolPointer, owner: ModPlanRenameProvider): Boolean {
     val element = subject.element() ?: return false
     if (!isHeadlessRenameSupported(element.language)) return false
+    // The default processor adds nothing to a rename: with no headless processor there is nothing to prepare.
     val owner = headlessProcessorsOf(element).firstOrNull() ?: return false
     if (!ModPlanRenameLanguages.isJvmLanguage(element.language)) return false
     //todo the preparation writes nothing, so every headless processor must prepare, as legacy `allForElement`
@@ -95,9 +102,13 @@ class ModPlanHeadlessRenameProvider : ModPlanBridgeRenameProvider(RenamePsiEleme
 /**
  * Whether a class of a processor writes as the default write: it declares neither `renameElement` nor a post-rename callback. A headless
  * registration does not state it, as the headless rename writes with the processor, so this provider checks it.
+ *
+ * For example, a processor that overrides `renameElement` to write in its own way: false, and this provider does not own its
+ * elements, as the edits of the default write would be wrong for it.
  */
 private val WRITES_AS_DEFAULT = object : ClassValue<Boolean>() {
   override fun computeValue(type: Class<*>): Boolean {
+    // The class that declares each method is asked: a processor that overrides one of them writes in its own way.
     return try {
       isDefault(type.getMethod("renameElement", PsiElement::class.java, String::class.java, Array<UsageInfo>::class.java,
                                RefactoringElementListener::class.java)) &&
@@ -106,6 +117,7 @@ private val WRITES_AS_DEFAULT = object : ClassValue<Boolean>() {
       isDefault(type.getMethod("getPostRenameCallback", PsiElement::class.java, String::class.java, Collection::class.java, Map::class.java,
                                RefactoringElementListener::class.java))
     }
+    // Every core inherits these methods from RenamePsiElementProcessorCore, so this is not expected: false is the safe answer.
     catch (_: NoSuchMethodException) {
       false
     }

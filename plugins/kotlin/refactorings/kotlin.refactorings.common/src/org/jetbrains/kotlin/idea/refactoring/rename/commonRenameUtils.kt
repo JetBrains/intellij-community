@@ -157,6 +157,11 @@ class UnresolvableConventionViolationUsageInfo(
     override fun getDescription(): String = KotlinBundle.message("naming.convention.will.be.violated.after.rename")
 }
 
+/**
+ * A collision of the rename of a function that overrides a function with default values, if the base function is not renamed with it:
+ * [apply] writes the default values of the base function into the parameters of the function. `checkConflictsAndReplaceUsageInfos`
+ * makes it.
+ */
 class LostDefaultValuesInOverridingFunctionUsageInfo(
     function: KtNamedFunction,
     private val baseFunction: KtNamedFunction

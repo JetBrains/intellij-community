@@ -378,7 +378,17 @@ public class RenameJavaClassProcessor extends RenamePsiElementProcessor {
     JavaRefactoringSettings.getInstance().RENAME_SEARCH_FOR_TEXT_FOR_CLASS = enabled;
   }
 
-  /** The rename on the ModPlan engine of the elements that this processor renames. */
+  /**
+   * The rename on the ModPlan engine of the elements that this processor renames. A class is renamed with its constructors, and its file,
+   * if it has the name of the class; the references get the form that the write gives them, see {@link ModPlanJavaRenameProvider}.
+   * <pre>{@code
+   * // p/Old.java
+   * package p; public class Old { public Old() {} }
+   * // q/User.java
+   * package q; import p.Old; public class User { Old o = new Old(); }
+   * // rename p.Old to New: p/New.java has class New with the constructor New(), and User has import p.New; New o = new New();
+   * }</pre>
+   */
   @ApiStatus.Internal
   public static final class ModPlanJavaClassRenameProvider extends ModPlanJavaRenameProvider {
     public ModPlanJavaClassRenameProvider() {

@@ -8,8 +8,8 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiJavaCodeReferenceElement
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiMethodCallExpression
-import com.intellij.psi.PsiTypeElement
 import com.intellij.psi.PsiReferenceExpression
+import com.intellij.psi.PsiTypeElement
 import com.intellij.psi.impl.source.resolve.ChangedClassView
 import com.intellij.psi.impl.source.resolve.ResolveAfterChangeUtil
 import com.intellij.psi.search.GlobalSearchScope
@@ -134,7 +134,7 @@ class ResolveAfterChangeTest {
       val run = findClass("Base").findMethodsByName("run", false).single()
       val call = PsiTreeUtil.findChildrenOfType(file, PsiMethodCallExpression::class.java).single()
 
-      assertEquals(findClass("Outer.Inner"), ResolveAfterChangeUtil.methodClass(listOf(run), "execute", call.methodExpression))
+      assertEquals(findClass("Outer.Inner"), ResolveAfterChangeUtil.findMethodClass(listOf(run), "execute", call.methodExpression))
     }
   }
 

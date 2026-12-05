@@ -128,7 +128,16 @@ class RenameKotlinPropertyProcessor : RenameKotlinPsiProcessor() {
     result += collisions
   }
 
-  /** @param renameBase the answer to the base-property question when [askUser] is false: false keeps [callableDeclaration] */
+  /**
+   * The declaration to rename: the deepest declaration that [callableDeclaration] overrides, or [callableDeclaration] itself, as the
+   * answer to the question about the base property decides.
+   *
+   * For example, `Impl.hits` overrides `Base.hits`. With `askUser` false, `renameBase` true gives `Base.hits`, and false gives
+   * `Impl.hits`.
+   *
+   * @param renameBase the answer to the base-property question when [askUser] is false: false keeps [callableDeclaration]
+   * @return null if the user cancels the rename
+   */
   internal fun chooseCallableToRename(
     callableDeclaration: KtCallableDeclaration,
     askUser: Boolean,
@@ -169,6 +178,9 @@ class RenameKotlinPropertyProcessor : RenameKotlinPsiProcessor() {
 
   /**
    * The element to rename instead of [element].
+   *
+   * For example, `Impl.hits` of `class Impl : Base() { override val hits: Int = 1 }` gives `Base.hits`, if the answer is yes. A local
+   * property has no overrides, so it is its own substitute.
    *
    * @param askUser false answers the base-property question with [renameBase].
    *                [ModPlanKotlinPropertyRenameProvider] passes false.
@@ -240,6 +252,9 @@ class RenameKotlinPropertyProcessor : RenameKotlinPsiProcessor() {
 
     /**
      * Collects the other elements the rename must change.
+     *
+     * For example, the Java code renames the light getter `getFirst` of `interface AP { var first: Int }` to `getSecond`. The setter
+     * `setFirst` is the other accessor: with `renameOtherAccessor` true it is renamed to `setSecond`, with false it keeps its name.
      *
      * @param askUser false answers the second-accessor question with [renameOtherAccessor].
      *                [ModPlanKotlinPropertyRenameProvider] passes false.
@@ -528,6 +543,16 @@ class RenameKotlinPropertyProcessor : RenameKotlinPsiProcessor() {
  * The processor asks two questions with a dialog: about the base property in `substituteElementToRename`, and about the other accessor
  * in `prepareRenaming`. The ModPlan path must not show a dialog there. So this provider asks the two questions before, as ModPlan
  * questions, and calls the processor with `askUser = false` and the answers.
+ *
+ * For example, `Impl.hits` overrides `Base.hits`, and the user renames `Impl.hits` to `count`. The answer yes to the first question renames
+ * both:
+ * ```
+ * open class Base { open val hits: Int = 0 }
+ * class Impl : Base() { override val hits: Int = 1 }   // rename Impl.hits to count
+ * // after, the answer yes
+ * open class Base { open val count: Int = 0 }
+ * class Impl : Base() { override val count: Int = 1 }
+ * ```
  */
 @ApiStatus.Internal
 class ModPlanKotlinPropertyRenameProvider :
@@ -536,15 +561,20 @@ class ModPlanKotlinPropertyRenameProvider :
     processor.substituteElementToRename(element, askUser = false, answers.get(ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION))
 
   /**
-   * The question about the base property, which `chooseCallableToRename` of the processor asks:
+   * The question about the base property, which `chooseCallableToRename` of the processor asks. A local property, and a property that
+   * overrides nothing, have no question:
    * ```
-   * open class A { open val first: Int = 1 }
-   * class B : A() { override val first: Int = 2 }   // rename B.first: rename A.first instead?
+   * open class Base { open val hits: Int = 0 }
+   * class Impl : Base() { override val hits: Int = 1 }   // rename Impl.hits: rename Base.hits instead?
    * ```
    */
   override fun createQuestionsBeforeSubstitute(subject: SymbolPointer, element: PsiElement): List<ModPlanQuestion> {
     val callableDeclaration = element.namedUnwrappedElement as? KtCallableDeclaration ?: return emptyList()
+    // A local property has no overrides.
     if (callableDeclaration is KtProperty && callableDeclaration.isLocal) return emptyList()
+    // The deepest property that it overrides. No override, no question.
+    //   Impl.hits  -> Base.hits: the question
+    //   Base.hits  -> null: no question
     val deepestSuperDeclaration = processor.findDeepestOverriddenDeclaration(callableDeclaration)
     if (deepestSuperDeclaration == null || deepestSuperDeclaration == callableDeclaration) return emptyList()
     return listOf(BasePropertyQuestion(subject, createRenameBaseDeclarationQuestion(callableDeclaration, listOf(deepestSuperDeclaration))))
@@ -552,28 +582,46 @@ class ModPlanKotlinPropertyRenameProvider :
 
   /**
    * The question about the other accessor, which `prepareRenaming` of the processor asks for the rename of a getter or a setter. The
-   * condition is the one of `prepareRenaming`:
+   * condition is the one of `prepareRenaming`. The question is asked if
+   * 1. the element is a light accessor, and the new name gives the name of a property;
+   * 2. its origin is a property that is not local, or a parameter;
+   * 3. the property has a getter and a setter, and the element is one of them. A `val` has no setter, so it has no question;
+   * 4. both accessors name the same property.
    * ```
    * // Kotlin
-   * class AP { var first: Int = 1 }
+   * interface AP { var first: Int }
    * // Java
-   * new AP().getFirst();   // rename getFirst to getSecond: rename setFirst as well?
+   * ap.getFirst();   // rename getFirst to getSecond: rename setFirst as well?
    * ```
    */
   override fun createQuestionsBeforePrepare(element: PsiElement, newName: String): List<ModPlanQuestion> {
+    // A light accessor, and a new name that gives the name of a property.
+    //   getFirst -> getSecond             -> the property second: asked
+    //   the light field of an enum entry  -> not a light method: no question
     if (element !is KtLightMethod || propertyNameByAccessor(newName, element) == null) return emptyList()
+    // The origin is a property that is not local, or a parameter. A local property has no accessors.
     val propertyMethods = when (val namedUnwrappedElement = element.namedUnwrappedElement) {
       is KtProperty -> if (namedUnwrappedElement.isLocal) return emptyList() else LightClassUtil.getLightClassPropertyMethods(namedUnwrappedElement)
       is KtParameter -> LightClassUtil.getLightClassPropertyMethods(namedUnwrappedElement)
       else -> return emptyList()
     }
+    // Both accessors must exist, and the element is one of them.
+    //   var first  -> the question
+    //   val first  -> no setter: no question
     val getter = propertyMethods.getter as? KtLightMethod ?: return emptyList()
     val setter = propertyMethods.setter as? KtLightMethod ?: return emptyList()
     if (element != getter && element != setter) return emptyList()
+    // 4. Both accessors must name the same property.
     if (propertyNameByAccessor(getter.name, getter) != propertyNameByAccessor(setter.name, setter)) return emptyList()
     return listOf(OtherAccessorQuestion(if (element == getter) { setter.name } else { getter.name }))
   }
 
+  /**
+   * As `prepareRenaming` of the processor, with the answer to the question about the other accessor instead of its dialog.
+   *
+   * For example, the light getter `getFirst` of `AP` is renamed to `getSecond`: the answer yes renames `setFirst` to `setSecond` too, the
+   * answer no keeps it.
+   */
   override fun prepareRenaming(element: PsiElement, newName: String, renamed: MutableMap<PsiElement, String>, answers: ModPlanOptionValues) {
     // The scope of the three-parameter prepareRenaming of the base class.
     val scope = PsiSearchHelper.getInstance(element.project).getUseScope(element)
@@ -582,6 +630,9 @@ class ModPlanKotlinPropertyRenameProvider :
 
   /**
    * The question "rename the base property instead?". Its answer is [ModPlanKotlinRenameOptions.RENAME_BASE_DECLARATION].
+   *
+   * For example, the dialog of `Impl.hits`: the answer yes gives true, so `Base.hits` is renamed; the answer no gives false, so
+   * `Impl.hits` is renamed alone; a cancel cancels the rename.
    *
    * @property fallback the form for a client without the dialog of `chooseCallableToRename`
    */
@@ -604,6 +655,9 @@ class ModPlanKotlinPropertyRenameProvider :
   /**
    * The question "rename the other accessor as well?". Its answer is [ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR]. It shows the
    * dialog of `prepareRenaming`. The rename of a Java accessor asks it too, see [KotlinAwareJavaGetterRenameProcessor].
+   *
+   * For example, `getFirst` is renamed: the dialog asks "Do you want to rename setFirst() as well?", and the form for a client without
+   * the dialog has the answers "Rename setFirst() as well" and "Keep the name of setFirst()".
    */
   @ApiStatus.Internal
   class OtherAccessorQuestion(private val accessorName: String) : ModPlanQuestion.Custom {

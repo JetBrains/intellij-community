@@ -60,8 +60,12 @@ class MemberHidesOuterMemberUsageInfo extends ResolvableCollisionUsageInfo imple
   }
 
   /**
-   * The reference keeps the outer member. For a renamed field or method it gets the qualifier of the outer member, as in the example of
-   * the class. For a renamed class it gets the qualified name of the class that it refers to.
+   * The reference keeps the outer member. The cases:
+   * <ol>
+   *   <li>a renamed field or method: the reference gets the qualifier of the outer member, as in the example of the class;</li>
+   *   <li>a renamed class: the reference gets the qualified name of the class that it refers to.</li>
+   * </ol>
+   * Case 2:
    *
    * <pre>{@code
    * class A { class B { int x = 42; } }
@@ -86,11 +90,14 @@ class MemberHidesOuterMemberUsageInfo extends ResolvableCollisionUsageInfo imple
     PsiElement occurrence = getElement();
     PsiReference reference = occurrence == null ? null : occurrence.getReference();
     if (reference == null || !(reference.resolve() instanceof PsiMember member)) return List.of();
+    // 1. A renamed field or method: the qualifier of the outer member is made in the copy.
+    //   rename myInnerField to myField: myInnerField + myField  -> myField + RenameCollisions.this.myField
     if (!(getReferencedElement() instanceof PsiClass)) {
       return List.of(ModPlanEdit.update(occurrence, copy -> RenameJavaMemberProcessor.qualifyOuterMemberReferences(
         List.of(new MemberHidesOuterMemberUsageInfo(copy, member)))));
     }
-    // As the legacy rename of a class: the reference to the outer member gets its class as the qualifier.
+    // 2. A renamed class: as the legacy rename of a class, the reference to the outer member gets its class as the qualifier.
+    //   rename A.B to C, D.C is the member that it means: C.this.x  -> D.C.this.x
     if (!(occurrence instanceof PsiJavaCodeReferenceElement) || member.getName() == null || member.getContainingClass() == null) {
       return List.of();
     }

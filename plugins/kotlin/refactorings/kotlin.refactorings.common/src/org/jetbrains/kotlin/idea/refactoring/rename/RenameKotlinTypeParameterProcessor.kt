@@ -37,7 +37,15 @@ class RenameKotlinTypeParameterProcessor : RenameKotlinPsiProcessor() {
     }
 }
 
-/** The rename on the ModPlan engine of the elements that [RenameKotlinTypeParameterProcessor] renames. */
+/**
+ * The rename on the ModPlan engine of the elements that [RenameKotlinTypeParameterProcessor] renames: a type parameter. A new name that
+ * another type parameter has is a conflict.
+ *
+ * For example:
+ * ```
+ * fun <U, V> foo() {}   // rename U to V: "Type parameter 'V' is already declared in function 'foo'"
+ * ```
+ */
 @ApiStatus.Internal
 class ModPlanKotlinTypeParameterRenameProvider :
   ModPlanKotlinRenameProvider<RenameKotlinTypeParameterProcessor>(RenameKotlinTypeParameterProcessor())

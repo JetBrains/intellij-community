@@ -1,8 +1,9 @@
-// Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.rename;
 
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementFactory;
 import com.intellij.psi.PsiImportList;
 import com.intellij.psi.PsiImportStatement;
@@ -10,7 +11,6 @@ import com.intellij.psi.PsiImportStatementBase;
 import com.intellij.psi.PsiJavaCodeReferenceElement;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiManager;
-import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.impl.source.PsiJavaCodeReferenceElementImpl;
 import com.intellij.psi.impl.source.PsiJavaCodeReferenceElementImpl.ChangedClassForm;
@@ -66,12 +66,12 @@ public class ClassHidesImportedClassUsageInfo extends ResolvableCollisionUsageIn
    * another file a reference that the rename qualifies anyway keeps it as it is.
    *
    * <pre>{@code
-   * // the file of the renamed class
+   * // the file of the renamed class: it uses the class, so its reader is a collision
    * import java.io.*;
-   * class Loader { Reader reader; }
+   * class Loader { Loader next; Reader reader; }
    * // rename Loader to Reader
    * import java.io.*;
-   * class Reader { java.io.Reader reader; }
+   * class Reader { Reader next; java.io.Reader reader; }
    * }</pre>
    */
   @Override
@@ -86,7 +86,9 @@ public class ClassHidesImportedClassUsageInfo extends ResolvableCollisionUsageIn
       ChangedClassView view = new ChangedClassView(aClass, newName, collidingImports(reference, hidden), null);
       if (PsiJavaCodeReferenceElementImpl.formAfterChange(reference, view) == ChangedClassForm.QUALIFIED) return List.of();
     }
-    return List.of(ModPlanJavaRenameProvider.nameEdit(reference, hidden.getQualifiedName(), inRenamedFile));
+    // The reference gets the qualified name of the hidden class. The name may be shortened again only in the file of the renamed class.
+    //   another file: List list  -> java.util.List list
+    return List.of(ModPlanJavaRenameProvider.createNameEdit(reference, hidden.getQualifiedName(), inRenamedFile));
   }
 
   /** @return the single import of {@code hidden} in the file of {@code reference}, which {@link CollidingClassImportUsageInfo} deletes */
