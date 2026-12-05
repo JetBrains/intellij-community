@@ -29,6 +29,9 @@ public interface EditorCustomElementRenderer {
    * It is also passed on to {@link #paint(Inlay, Graphics, Rectangle, TextAttributes)}.
    * <p>
    * For inline and after-line-end inlays, it should always be a positive value.
+   * <p>
+   * Code that runs in batch mode of {@link InlayModel#execute(boolean, Runnable)} can call this method.
+   * So the method must not perform editor coordinate transformations, such as {@link Editor#offsetToXY(int)}.
    */
   int calcWidthInPixels(@NotNull Inlay inlay);
 
@@ -38,6 +41,9 @@ public interface EditorCustomElementRenderer {
    * <p>
    * The result is stored in the inlay, where it can be accessed via {@link Inlay#getHeightInPixels()}.
    * It is also passed on to {@link #paint(Inlay, Graphics, Rectangle, TextAttributes)}.
+   * <p>
+   * Code that runs in batch mode of {@link InlayModel#execute(boolean, Runnable)} can call this method.
+   * So the method must not perform editor coordinate transformations, such as {@link Editor#offsetToXY(int)}.
    */
   default int calcHeightInPixels(@NotNull Inlay inlay) {
     return inlay.getEditor().getLineHeight();
@@ -109,6 +115,9 @@ public interface EditorCustomElementRenderer {
    * The returned renderer must implement {@code equals} based on its value, not its identity,
    * as {@link Inlay#update()} only updates the inlay's provider
    * if the returned instance is not equal to the previously defined one.
+   * <p>
+   * Code that runs in batch mode of {@link InlayModel#execute(boolean, Runnable)} can call this method.
+   * So the method must not perform editor coordinate transformations, such as {@link Editor#offsetToXY(int)}.
    */
   default @Nullable GutterIconRenderer calcGutterIconRenderer(@NotNull Inlay inlay) {
     return null;
