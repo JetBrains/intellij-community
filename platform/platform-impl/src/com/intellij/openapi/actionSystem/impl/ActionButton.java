@@ -513,13 +513,13 @@ public class ActionButton extends JComponent implements ActionButtonComponent, A
   }
 
   private void updateIconsFromDescriptor() {
-    myDescriptorIcons.update(ActionIconDescriptors.effective(myPresentation));
+    myDescriptorIcons.update(ActionIconDescriptors.effective(myPresentation), myLook.getDisabledIconGrayFilter());
     myIcon = myDescriptorIcons.getIcon();
   }
 
   private @Nullable Icon getIconFromDescriptor(boolean enabled, int popState) {
     if (isSelected()) {
-      mySelectedDescriptorIcons.update(myPresentation.getSelectedIconDescriptor());
+      mySelectedDescriptorIcons.update(myPresentation.getSelectedIconDescriptor(), myLook.getDisabledIconGrayFilter());
       Icon selectedIcon = enabled ? mySelectedDescriptorIcons.getIcon() : mySelectedDescriptorIcons.getDisabled();
       if (selectedIcon != null) return selectedIcon;
     }
