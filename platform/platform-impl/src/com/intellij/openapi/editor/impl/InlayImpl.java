@@ -15,6 +15,7 @@ import com.intellij.openapi.editor.VisualPosition;
 import com.intellij.openapi.editor.ex.RangeMarkerEx;
 import com.intellij.openapi.editor.ex.util.EditorUtil;
 import com.intellij.openapi.editor.markup.GutterIconRenderer;
+import com.intellij.util.DocumentUtil;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -165,15 +166,30 @@ interface EditorInlay<R extends EditorCustomElementRenderer> extends Inlay<R>, R
         !inlayModel.isUpdatingAllInlays()) {
       JComponent contentComponent = editor.getContentComponent();
       if (contentComponent.isShowing()) {
-        Rectangle bounds = getBounds();
-        if (bounds != null) {
-          if (this instanceof BlockInlay<?>) {
-            bounds.width = contentComponent.getWidth();
-          }
-          contentComponent.repaint(bounds);
+        Rectangle area = getRepaintArea(contentComponent.getVisibleRect());
+        if (area != null) {
+          contentComponent.repaint(area);
         }
       }
     }
+  }
+
+  /**
+   * Returns the area of the content component that {@link #repaint()} repaints.
+   * Returns null for a folded inlay and for an inlay outside {@code visibleArea}.
+   */
+  @Nullable Rectangle getRepaintArea(Rectangle visibleArea);
+
+  /**
+   * Tells whether the visual lines at {@code offset} intersect {@code visibleArea} vertically.
+   */
+  static boolean isOnVisibleLine(EditorImpl editor, int offset, Rectangle visibleArea) {
+    if (visibleArea.isEmpty()) {
+      return false;
+    }
+    int startY = editor.visualLineToYRange(editor.offsetToVisualLine(offset, true))[0];
+    int endY = editor.visualLineToYRange(editor.offsetToVisualLine(offset, false))[1];
+    return startY < visibleArea.getMaxY() && endY > visibleArea.y;
   }
 }
 
@@ -228,6 +244,14 @@ interface InlineInlay<R extends EditorCustomElementRenderer> extends EditorInlay
   }
 
   @Override
+  default @Nullable Rectangle getRepaintArea(Rectangle visibleArea) {
+    if (!EditorInlay.isOnVisibleLine(getEditorImpl(), getOffset(), visibleArea)) {
+      return null;
+    }
+    return getBounds();
+  }
+
+  @Override
   default int getHeightInPixels() {
     return getEditorImpl().getLineHeight();
   }
@@ -262,6 +286,15 @@ interface AfterLineEndInlay<R extends EditorCustomElementRenderer> extends Edito
   default @NotNull Point getPosition() {
     VisualPosition position = EditorThreading.compute(this::getVisualPosition);
     return getEditorImpl().visualPositionToXY(position);
+  }
+
+  @Override
+  default @Nullable Rectangle getRepaintArea(Rectangle visibleArea) {
+    int lineEndOffset = DocumentUtil.getLineEndOffset(getOffset(), getEditorImpl().getDocument());
+    if (!EditorInlay.isOnVisibleLine(getEditorImpl(), lineEndOffset, visibleArea)) {
+      return null;
+    }
+    return getBounds();
   }
 
   @Override
@@ -348,6 +381,16 @@ interface BlockInlay<R extends EditorCustomElementRenderer> extends EditorInlay<
       }
     }
     return new Point(editor.getContentInsets().left, y);
+  }
+
+  @Override
+  default @Nullable Rectangle getRepaintArea(Rectangle visibleArea) {
+    Rectangle bounds = getBounds();
+    if (bounds == null) {
+      return null;
+    }
+    bounds.width = getEditorImpl().getContentComponent().getWidth();
+    return bounds.intersects(visibleArea) ? bounds : null;
   }
 
   @Override
