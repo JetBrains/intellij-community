@@ -432,6 +432,12 @@ jobs:
             libgl1 \
             libfontconfig1
 
+      - name: Run the bridge platform integration tests
+        run: |
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
+            ./bazel.cmd test //platform/jewel/ide-laf-bridge:ideLafBridge-tests_test \
+              --test_output=errors
+
       - name: Run the IDE end-to-end test
         run: |
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
