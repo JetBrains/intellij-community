@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The rename of an element to a given name on the ModPlan engine, as a {@link com.intellij.modcommand.ModCommandAction}. Create it with
  * {@link com.intellij.codeInsight.intention.QuickFixFactory#createRenameElementFix(PsiNamedElement)} or
- * {@link com.intellij.codeInsight.intention.QuickFixFactory#createModPlanRenameFix}. As the legacy {@link RenameElementFix}, it renames
+ * {@link com.intellij.codeInsight.intention.QuickFixFactory#createModCommandRenameFix}. As the legacy {@link RenameElementFix}, it renames
  * the element itself, searches no comments and no text occurrences, and runs the related renames that the settings turn on. It is not
  * offered for an element that the ModPlan rename does not support. See {@link ModPlanCommandAction} for the differences from the legacy
  * flow.

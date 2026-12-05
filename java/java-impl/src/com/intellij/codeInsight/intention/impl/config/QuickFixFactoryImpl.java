@@ -595,7 +595,7 @@ public final class QuickFixFactoryImpl extends QuickFixFactory {
   }
 
   @Override
-  public @NotNull ModCommandAction createModPlanRenameFix(@NotNull PsiNamedElement element, @NotNull String newName) {
+  public @NotNull ModCommandAction createModCommandRenameFix(@NotNull PsiNamedElement element, @NotNull String newName) {
     return new ModPlanRenameFix(element, newName);
   }
 

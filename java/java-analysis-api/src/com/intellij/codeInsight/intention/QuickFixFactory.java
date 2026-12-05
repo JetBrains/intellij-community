@@ -249,11 +249,13 @@ public abstract class QuickFixFactory {
 
   public abstract @NotNull ModCommandAction createRenameElementFix(@NotNull PsiNamedElement element);
 
+  /// @deprecated use createModCommandRenameFix
+  @Deprecated
   public abstract @NotNull LocalQuickFixAndIntentionActionOnPsiElement createRenameElementFix(@NotNull PsiNamedElement element,
                                                                                               @NotNull String newName);
 
   @ApiStatus.Experimental
-  public abstract @NotNull ModCommandAction createModPlanRenameFix(@NotNull PsiNamedElement element, @NotNull String newName);
+  public abstract @NotNull ModCommandAction createModCommandRenameFix(@NotNull PsiNamedElement element, @NotNull String newName);
 
   public abstract @NotNull IntentionAction createChangeExtendsToImplementsFix(@NotNull PsiClass aClass, @NotNull PsiClassType classToExtendFrom);
 
