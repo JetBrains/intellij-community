@@ -4,7 +4,7 @@
 class Foo {
     fun test(s: String) {
         J.unannotated<String>(s)
-        J.notNullTypeParameter<String>(s)
+        J.notNullTypeParameter(s)
         J.nullableTypeParameter<String>(s)
         J.notNullBound<String>(s)
 

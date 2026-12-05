@@ -4,10 +4,10 @@ internal class A {
     var fieldReadInJava: List<String?> = ArrayList<String?>()
 
     fun changedInKotlin(): MutableList<String?> {
-        return ArrayList<String?>()
+        return ArrayList()
     }
 
     fun readInJava(): List<String?> {
-        return ArrayList<String?>()
+        return ArrayList()
     }
 }
