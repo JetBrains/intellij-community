@@ -18,7 +18,7 @@ import com.intellij.refactoring.listeners.RefactoringElementListener;
 import com.intellij.refactoring.modplan.ModPlanEdit;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.ModPlanQuestion;
-import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil;
 import com.intellij.refactoring.rename.ModPlanJavaRenameOptions;
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor;
 import com.intellij.refactoring.rename.RenameUtil;
@@ -254,7 +254,7 @@ public class RenameAliasImportedMethodProcessor extends RenameJavaMethodProcesso
         if (isPropertyAccess(usage)) {
           GrReferenceExpression reference = (GrReferenceExpression)usageElement;
           if (propertyName != null) {
-            List<ModPlanEdit> edits = ModPlanRenameUtil.createReferenceEdits(List.of(usage), propertyName);
+            List<ModPlanEdit> edits = ModPlanRenameEditsUtil.createReferenceEdits(List.of(usage), propertyName);
             if (edits == null) return null;
             propertyAccessEdits.addAll(edits);
           }

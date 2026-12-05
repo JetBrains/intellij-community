@@ -9,8 +9,6 @@ import com.intellij.refactoring.modplan.ModPlanChain;
 import com.intellij.refactoring.modplan.ModPlanChainBuilder;
 import com.intellij.refactoring.modplan.ModPlanQuestion;
 import com.intellij.refactoring.modplan.ModPlanRequest;
-import com.intellij.refactoring.rename.naming.AutomaticRenamer;
-import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
@@ -46,7 +44,7 @@ import java.util.Map;
  *   answers about the search in the storage.</li>
  *   <li>{@link #prepare} of every provider adds what it renames with the target, the owner first. Each added subject gets its owner.</li>
  *   <li>If the related renames are on: {@link #findUsages} of every subject that a renamer factory is applicable to and that has an
- *   owner, then {@link #renamers} of these subjects with their usages. The engine asks one question for each renamer that has something
+ *   owner, then the engine makes the renamers of these subjects with their usages. The engine asks one question for each renamer that has something
  *   to rename. For each chosen element, {@link #prepare} of every provider adds what it renames with it, the owner first.</li>
  *   <li>{@link #findUsages} of every subject that has no usages yet. The engine runs it after the last question. If a
  *   renamer added an element, the engine searches the other subjects again, as a search reads the renamed elements. It also searches a
@@ -167,25 +165,8 @@ public interface ModPlanRenameProvider {
   }
 
   /**
-   * The renamers of {@code subject}, such as the one of the variables named after a renamed class: every factory of {@code factories} that
-   * is applicable to the subject creates one with the usages of the subject, as the legacy rename does. Called for every subject that
-   * this provider owns and a factory is applicable to. The engine asks which of their elements are renamed, and adds the chosen ones. It
-   * searches nothing.
-   *
-   * @param elementsForRename everything that is renamed so far
-   * @param usages the usages that {@link #findUsages} of this provider found for {@code subject}
-   */
-  @RequiresReadLock
-  default @NotNull @Unmodifiable List<AutomaticRenamer> renamers(@NotNull SymbolPointer subject,
-                                                                 @NotNull ElementsForRename elementsForRename,
-                                                                 @NotNull List<AutomaticRenamerFactory> factories,
-                                                                 @NotNull List<UsageInfo> usages) {
-    return List.of();
-  }
-
-  /**
    * The search of the usages of {@code subject}, a subject that this provider owns. The engine runs it for a subject that a
-   * renamer factory is applicable to before the questions of the related renames, see {@link #renamers}. It runs it for another subject
+   * renamer factory is applicable to before the questions of the related renames, as the renamers get the usages. It runs it for another subject
    * after every question. As in the legacy rename, the engine searches a subject once: if a renamer adds an element later, the search
    * does not see it. So a decision that reads every renamed element goes to {@link #analyze}, which gets them all. No PSI writes, no UI,
    * no modal progress, no question. The engine keeps the usages between read actions. If PSI changed since a search, the engine searches
@@ -218,7 +199,7 @@ public interface ModPlanRenameProvider {
    * the analysis runs in the background.
    * <p>
    * The engine gives a place that two subjects found only to the first one, see {@link #findUsages}. The edits of all subjects run in one
-   * copy of each file. A reference is written at its range, see {@link ModPlanRenameUtil#createReferenceEdits}, so the write of an earlier
+   * copy of each file. A reference is written at its range, see {@link ModPlanRenameEditsUtil#createReferenceEdits}, so the write of an earlier
    * subject can move the reference or build its element again.
    *
    * @param elementsForRename everything that the run renames

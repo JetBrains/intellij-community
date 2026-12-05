@@ -14,11 +14,11 @@ import com.intellij.refactoring.modplan.ModPlanEdit
 import com.intellij.refactoring.modplan.ModPlanQuestion
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider
+import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
-import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.refactoring.rename.ResolvableCollisionUsageInfo
 import com.intellij.usageView.UsageInfo
@@ -86,7 +86,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
     /** The legacy rename gives [subject] to the processor. */
     override fun isOwner(subject: SymbolPointer): Boolean {
         val element = subject.element() ?: return false
-        return ModPlanRenameUtil.isGivenToProcessor(element, processor)
+        return ModPlanRenameEditsUtil.isGivenToProcessor(element, processor)
     }
 
     /** The usages in another language, which a [ForeignUsagesRenameProcessor] renames, need the legacy rename. */
@@ -177,7 +177,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
             is RenameKotlinFileProcessor.FileRenamingPsiClassWrapper -> emptyList()
             is KtLightClassForFacade -> RenameLightElementsHelper.createFacadeEdits(element, newName)
             is KtLightMethod -> listOfNotNull(RenameLightElementsHelper.createLightMethodEdit(element, newName))
-            else -> listOf(ModPlanRenameUtil.createDeclarationEdit(declaration, newName))
+            else -> listOf(ModPlanRenameEditsUtil.createDeclarationEdit(declaration, newName))
         }
     }
 
@@ -200,7 +200,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
      * [RenameKotlinPropertyProcessor.getUsageKind] and [RenameKotlinPsiProcessor.MangledJavaRefUsageInfo].
      *
      * As the legacy rename, the imports go first. The references of one name are written together, see
-     * [ModPlanRenameUtil.createReferenceEdits].
+     * [ModPlanRenameEditsUtil.createReferenceEdits].
      * Null refuses the plan: a collision has no edit of its own, or a reference cannot get the new name.
      *
      * A usage of an accessor gets the name of the new accessor, see [computeNewReferenceName]:
@@ -230,7 +230,7 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
             if (declaration is KtParameter && isComponentUsage(usage)) continue
             val reference = usage.reference
             // A bindable reference, which the legacy rename binds after the write, such as a reference of a framework to a class.
-            if (reference == null || !ModPlanRenameUtil.isRenamedByName(reference)) return null
+            if (reference == null || !ModPlanRenameEditsUtil.isRenamedByName(reference)) return null
             val newReferenceName = computeNewReferenceName(element, usage, newName)
             when {
                 // `new AP().getFirst()` in Java gets `getSecond()` when the property first is renamed to second.
@@ -248,9 +248,9 @@ abstract class ModPlanKotlinRenameProvider<P : RenamePsiElementProcessor>(protec
             }
         }
         val result = ArrayList<ModPlanEdit>()
-        result.addAll(ModPlanRenameUtil.createReferenceEdits(importUsages, newName) ?: return null)
+        result.addAll(ModPlanRenameEditsUtil.createReferenceEdits(importUsages, newName) ?: return null)
         for ([name, usagesOfNewName] in usagesByNewName) {
-            result.addAll(ModPlanRenameUtil.createReferenceEdits(usagesOfNewName, name) ?: return null)
+            result.addAll(ModPlanRenameEditsUtil.createReferenceEdits(usagesOfNewName, name) ?: return null)
         }
         result.addAll(importDirectiveEdits)
         return result

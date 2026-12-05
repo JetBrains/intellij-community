@@ -22,10 +22,10 @@ import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.ModPlanRequest
 import com.intellij.refactoring.modplan.ModPlanUiInterpreter
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.ElementsForRename
+import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider.Substitution
-import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil
 import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor
 import com.intellij.refactoring.rename.RenameJavaMethodProcessor.ModPlanJavaMethodRenameProvider
@@ -526,7 +526,7 @@ class ModPlanKotlinAwareJavaMethodRenameProvider : ModPlanJavaMethodRenameProvid
         if (accesses.isEmpty()) return otherEdits
         val (newGetterName, newSetterName) = findAccessorNames(accessor, newName, renamed)
         val mutateService = ApplicationManager.getApplication().getService(KtReferenceMutateService::class.java) as KtReferenceMutateServiceBase
-        val accessEdits = ModPlanRenameUtil.createReferenceEdits(accesses) { reference ->
+        val accessEdits = ModPlanRenameEditsUtil.createReferenceEdits(accesses) { reference ->
             with(mutateService) { (reference as KtReference).renameJavaPropertyAccess(newGetterName, newSetterName) }
         } ?: return null
         return otherEdits + accessEdits

@@ -40,7 +40,7 @@ import com.intellij.refactoring.modplan.ModPlanAnalysisResult;
 import com.intellij.refactoring.modplan.ModPlanConflicts;
 import com.intellij.refactoring.modplan.ModPlanEdit;
 import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider;
-import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil;
 import com.intellij.refactoring.modplan.rename.ModPlanWritableUsageInfo;
 import com.intellij.refactoring.util.NonCodeUsageInfo;
 import com.intellij.usageView.UsageInfo;
@@ -78,7 +78,7 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
   @Override
   public boolean isOwner(@NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
-    return element != null && element.getLanguage().is(JavaLanguage.INSTANCE) && ModPlanRenameUtil.isGivenToProcessor(element, processor());
+    return element != null && element.getLanguage().is(JavaLanguage.INSTANCE) && ModPlanRenameEditsUtil.isGivenToProcessor(element, processor());
   }
 
   /**
@@ -470,14 +470,14 @@ public abstract class ModPlanJavaRenameProvider extends ModPlanBridgeRenameProvi
   protected @NotNull List<ModPlanEdit> createDeclarationEdits(@NotNull PsiElement element, @NotNull String newName) {
     if (element instanceof LightRecordMethod) return List.of();
     if (!(element instanceof PsiClass aClass) || aClass.getNameIdentifier() == null) {
-      return List.of(ModPlanRenameUtil.createDeclarationEdit(element, newName));
+      return List.of(ModPlanRenameEditsUtil.createDeclarationEdit(element, newName));
     }
     String oldName = aClass.getName();
     List<ModPlanEdit> result = new ArrayList<>();
     result.add(ModPlanEdit.update(aClass, copy -> copy.setName(newName)));
     if (aClass.getParent() instanceof PsiFile file && FileUtilRt.getNameWithoutExtension(file.getName()).equals(oldName)) {
       String extension = FileUtilRt.getExtension(file.getName());
-      result.add(ModPlanRenameUtil.createDeclarationEdit(file, extension.isEmpty() ? newName : newName + "." + extension));
+      result.add(ModPlanRenameEditsUtil.createDeclarationEdit(file, extension.isEmpty() ? newName : newName + "." + extension));
     }
     return result;
   }

@@ -37,7 +37,7 @@ import java.util.Map;
  * processor, and it is registered on its own.
  * <p>
  * <b>Refusals:</b> an element whose metadata writes its name, and a usage whose reference binds to the renamed element after the write,
- * see {@link ModPlanRenameUtil#isRenamedByName}.
+ * see {@link ModPlanRenameEditsUtil#isRenamedByName}.
  * <p>
  * <b>To delete the processor of a provider</b>, override the hooks that reach it, each with the static helper that the processor
  * method calls: {@link #isOwner} with the check of {@code canProcessElement}; {@link #core} with an object that implements
@@ -93,7 +93,7 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
   @Override
   public boolean isOwner(@NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
-    return element != null && ModPlanRenameUtil.isGivenToProcessor(element, myProcessor);
+    return element != null && ModPlanRenameEditsUtil.isGivenToProcessor(element, myProcessor);
   }
 
   /** Refuses an element whose metadata writes its name. */
@@ -128,7 +128,7 @@ public class ModPlanBridgeRenameProvider extends ModPlanRenameProviderBase {
                                                optionValues.get(ModPlanRenameOptions.SEARCH_IN_COMMENTS),
                                                optionValues.get(ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES), renamed,
                                                core(element));
-    return ModPlanRenameUtil.ownUsages(element, renamed, List.of(usages));
+    return ModPlanRenameEditsUtil.ownUsages(element, renamed, List.of(usages));
   }
 
   @Override

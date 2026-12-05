@@ -7,7 +7,7 @@
  * The order in which the engine calls a provider is in {@link com.intellij.refactoring.modplan.rename.ModPlanRenameProvider}.
  * <ul>
  *   <li>A provider finds the usages of a subject and describes their edits. It writes no PSI and shows no UI. Only the owner of a
- *   subject prepares it and searches its usages.</li>
+ *   subject searches it. Every provider can add to what a subject is renamed with, the owner first.</li>
  *   <li>A legacy {@code RenamePsiElementProcessor} runs through a registered subclass of
  *   {@link com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider}, a subclass of
  *   {@link com.intellij.refactoring.modplan.rename.ModPlanRenameProviderBase}, which the providers of the legacy {@code UsageInfo}s

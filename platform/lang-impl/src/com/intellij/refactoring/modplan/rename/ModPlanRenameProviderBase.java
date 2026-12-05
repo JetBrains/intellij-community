@@ -21,13 +21,10 @@ import com.intellij.refactoring.modplan.ModPlanRenameableElement;
 import com.intellij.refactoring.modplan.ModPlanRequest;
 import com.intellij.refactoring.rename.RenameUtilBase;
 import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo;
-import com.intellij.refactoring.rename.naming.AutomaticRenamer;
-import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory;
 import com.intellij.refactoring.util.NonCodeUsageInfo;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
-import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.MultiMap;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -156,20 +153,7 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
                                  @NotNull ModPlanOptionValues answers) {
   }
 
-  /** The renamers get the usages of {@code usagesOf} that {@link #findUsages} found. */
-  @Override
-  public @NotNull List<AutomaticRenamer> renamers(@NotNull SymbolPointer subject,
-                                                  @NotNull ElementsForRename elementsForRename,
-                                                  @NotNull List<AutomaticRenamerFactory> factories,
-                                                  @NotNull List<UsageInfo> usages) {
-    PsiElement element = subject.element();
-    String newName = elementsForRename.newNameOf(subject);
-    if (element == null || newName == null) return List.of();
-    List<AutomaticRenamerFactory> applicableFactories = ContainerUtil.filter(factories, factory -> factory.isApplicable(element));
-    return ContainerUtil.map(applicableFactories, factory -> factory.createRenamer(element, newName, usages));
-  }
-
-  /** @return the usages of {@code element}, as the legacy rename finds them with the processor, see {@link ModPlanRenameUtil#ownUsages} */
+  /** @return the usages of {@code element}, as the legacy rename finds them with the processor, see {@link ModPlanRenameEditsUtil#ownUsages} */
   protected abstract @NotNull List<UsageInfo> usagesOf(@NotNull PsiElement element,
                                                        @NotNull String newName,
                                                        @NotNull ModPlanRequest request,
@@ -275,14 +259,14 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
 
   /**
    * @return the edits of {@code references}, the references among the usages, see {@link #filterReferences}: by default each one gets
-   * the new name, see {@link ModPlanRenameUtil#createReferenceEdits}; null to refuse the plan with {@code NOT_SUPPORTED}
+   * the new name, see {@link ModPlanRenameEditsUtil#createReferenceEdits}; null to refuse the plan with {@code NOT_SUPPORTED}
    */
   @RequiresReadLock
   protected @Nullable List<ModPlanEdit> createReferenceEdits(@NotNull PsiElement element,
                                                              @NotNull String newName,
                                                              @NotNull List<UsageInfo> references,
                                                              @NotNull Map<PsiElement, String> renamed) {
-    return ModPlanRenameUtil.createReferenceEdits(references, newName);
+    return ModPlanRenameEditsUtil.createReferenceEdits(references, newName);
   }
 
   /**
@@ -306,13 +290,13 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
    * @return the edits that rename the declaration of {@code element}. An element with no text of its own gets no edit, and its usages
    * get the new name. Such an element is a fake element of no file, such as a path variable. It is also a light element whose source has
    * another name, such as a Lombok getter. The subject of the source renames the source. A model target that declares its name range,
-   * such as a DOM element, gets the edit of {@link ModPlanRenameUtil#createDeclaredTargetEdit}. A {@link ModPlanRenameableElement} gives
+   * such as a DOM element, gets the edit of {@link ModPlanRenameEditsUtil#createDeclaredTargetEdit}. A {@link ModPlanRenameableElement} gives
    * its own edits.
    */
   protected @NotNull List<ModPlanEdit> createDeclarationEdits(@NotNull PsiElement element, @NotNull String newName) {
     if (element instanceof ModPlanRenameableElement renameable) return renameable.createNameEdits(newName);
     if (element instanceof PomTargetPsiElement pomElement && pomElement.getTarget() instanceof PsiDeclaredTarget declaredTarget) {
-      ModPlanEdit edit = ModPlanRenameUtil.createDeclaredTargetEdit(declaredTarget, newName);
+      ModPlanEdit edit = ModPlanRenameEditsUtil.createDeclaredTargetEdit(declaredTarget, newName);
       if (edit != null) return List.of(edit);
     }
     if (element instanceof PomTargetPsiElement && element.getContainingFile() == null) return List.of();
@@ -321,6 +305,6 @@ public abstract class ModPlanRenameProviderBase implements ModPlanRenameProvider
         element instanceof PsiNamedElement named && !Objects.equals(namedSource.getName(), named.getName())) {
       return List.of();
     }
-    return List.of(ModPlanRenameUtil.createDeclarationEdit(element, newName));
+    return List.of(ModPlanRenameEditsUtil.createDeclarationEdit(element, newName));
   }
 }

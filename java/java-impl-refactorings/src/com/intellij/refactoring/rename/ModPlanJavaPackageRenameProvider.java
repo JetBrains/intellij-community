@@ -16,9 +16,9 @@ import com.intellij.refactoring.modplan.ModPlanEdit;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.ModPlanQuestion;
 import com.intellij.refactoring.modplan.ModPlanRequest;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil;
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions;
 import com.intellij.refactoring.modplan.rename.ModPlanRenameProviderBase;
-import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.util.containers.MultiMap;
 import org.jetbrains.annotations.ApiStatus;
@@ -139,7 +139,7 @@ public final class ModPlanJavaPackageRenameProvider extends ModPlanRenameProvide
                                   RenamePsiPackageProcessor.getPackageQualifiedNameAfterRename(psiPackage, newName, false),
                                   RenamePsiPackageProcessor.getPackageQualifiedNameAfterRename(psiPackage, newName, true), null, usages);
     }
-    return ModPlanRenameUtil.ownUsages(element, renamed, usages);
+    return ModPlanRenameEditsUtil.ownUsages(element, renamed, usages);
   }
 
   /** Keeps the search options in the settings of a package, as the rename dialog does. */

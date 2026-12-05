@@ -13,7 +13,7 @@ import com.intellij.refactoring.modplan.ModPlanConflicts;
 import com.intellij.refactoring.modplan.ModPlanEdit;
 import com.intellij.refactoring.modplan.ModPlanOptionValues;
 import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider;
-import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil;
 import com.intellij.refactoring.rename.RenamePsiElementProcessor;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
 import com.intellij.usageView.UsageInfo;
@@ -133,7 +133,7 @@ public final class GrLightElementRenamer extends RenamePsiElementProcessor {
       if (!(element instanceof GroovyScriptClass scriptClass)) return super.createDeclarationEdits(element, newName);
       PsiFile file = scriptClass.getContainingFile();
       String extension = file.getViewProvider().getVirtualFile().getExtension();
-      return List.of(ModPlanRenameUtil.createDeclarationEdit(file, PathUtil.makeFileName(newName, extension)));
+      return List.of(ModPlanRenameEditsUtil.createDeclarationEdit(file, PathUtil.makeFileName(newName, extension)));
     }
   }
 }

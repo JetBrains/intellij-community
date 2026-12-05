@@ -37,7 +37,7 @@ import com.intellij.refactoring.modplan.ModPlanRefactoring;
 import com.intellij.refactoring.modplan.ModPlanRequest;
 import com.intellij.refactoring.modplan.move.ModPlanMoveOptions;
 import com.intellij.refactoring.modplan.move.ModPlanMoveProvider.Analysis;
-import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil;
 import com.intellij.refactoring.util.MoveRenameUsageInfo;
 import com.intellij.refactoring.util.NonCodeUsageInfo;
 import com.intellij.usageView.UsageInfo;
@@ -223,7 +223,7 @@ final class ModPlanJavaClassMove {
         viewsOfReferences.put(usage, view);
       }
     }
-    var bindings = ModPlanRenameUtil.bindingEdits(references, viewsOfReferences::get);
+    var bindings = ModPlanRenameEditsUtil.bindingEdits(references, viewsOfReferences::get);
     if (bindings == null) return refusal(ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, myWholeFiles.getFirst());
     edits.addAll(bindings);
     var stayingBindings = bindingsToStayingClasses(targetPackage);
@@ -268,7 +268,7 @@ final class ModPlanJavaClassMove {
         targets.put(usage, target);
       }
     }
-    return ModPlanRenameUtil.bindingEdits(references, targets::get);
+    return ModPlanRenameEditsUtil.bindingEdits(references, targets::get);
   }
 
   private static boolean hasClass(@NotNull Project project, @NotNull String packageName, @NotNull String name) {

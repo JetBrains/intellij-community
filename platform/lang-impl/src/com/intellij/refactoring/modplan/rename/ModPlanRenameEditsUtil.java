@@ -1,8 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.modplan.rename;
 
-import com.intellij.codeInspection.options.OptMultiSelector;
-import com.intellij.codeInspection.options.OptPane;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.TextRange;
@@ -15,21 +13,17 @@ import com.intellij.psi.PsiFileSystemItem;
 import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.SmartPointerManager;
+import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.SmartPsiFileRange;
 import com.intellij.psi.impl.source.resolve.reference.impl.PsiMultiReference;
 import com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReference;
 import com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReferenceSet;
 import com.intellij.refactoring.modplan.ModPlanEdit;
-import com.intellij.refactoring.modplan.ModPlanOption;
-import com.intellij.refactoring.modplan.ModPlanOptionValues;
-import com.intellij.refactoring.modplan.ModPlanQuestion;
 import com.intellij.refactoring.rename.BindablePsiReference;
 import com.intellij.refactoring.rename.FragmentaryPsiReference;
 import com.intellij.refactoring.rename.RenameProcessor;
 import com.intellij.refactoring.rename.RenamePsiElementProcessor;
 import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo;
-import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory;
-import com.intellij.refactoring.util.TextOccurrencesUtil;
 import com.intellij.usageView.UsageInfo;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.concurrency.annotations.RequiresReadLock;
@@ -42,60 +36,26 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Predicate;
 
 /**
- * Static helpers for the providers that edit with the legacy {@code UsageInfo}s, which the search of the legacy rename or move finds, see
- * {@link #ownUsages}. Every edit here carries out a decision of the analysis.
+ * Static helpers for the providers of the ModPlan rename: the edits of the references and of the declaration, and what a provider checks
+ * before it makes them. The engine does not use them; its own helpers are in {@code ModPlanRenameEngineUtil.kt}. Every edit here carries
+ * out a decision of the analysis.
  * <p>
  * An edit resolves nothing in the copy it writes, with two exceptions. {@link #createReferenceEdits} computes the path of a file reference
  * to its target. {@link #bindingEdits} calls {@link PsiReference#bindToElement}, which resolves in the copy.
  */
 @ApiStatus.Internal
-public final class ModPlanRenameUtil {
-  private ModPlanRenameUtil() {
-  }
-
-  /**
-   * @param searchStorage keeps the answers about the search in comments and in text occurrences, as the rename dialog does; null if no
-   *                      setting keeps them
-   * @return the standard questions of the rename of {@code target}, as the rename dialog shows them: one form of the search in comments,
-   * and in text occurrences where they can be searched; then, if a factory with a checkbox renames something with the target, one form
-   * that chooses the factories, see {@link ModPlanRenameOptions#RENAMERS}, kept in their settings. Which elements a renamer renames, the
-   * engine asks later, with one {@code RelatedRenamesQuestion} for each renamer
-   */
-  @RequiresReadLock
-  public static @NotNull @Unmodifiable List<ModPlanQuestion> renameQuestions(@NotNull PsiElement target,
-                                                                            @Nullable ModPlanQuestion.Storage searchStorage) {
-    List<ModPlanQuestion> questions = new ArrayList<>();
-    List<ModPlanOption<?>> searchOptions = TextOccurrencesUtil.isSearchTextOccurrencesEnabled(target)
-                                           ? List.of(ModPlanRenameOptions.SEARCH_IN_COMMENTS, ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES)
-                                           : List.of(ModPlanRenameOptions.SEARCH_IN_COMMENTS);
-    questions.add(ModPlanQuestion.Form.of(searchOptions, searchStorage));
-    DumbService dumbService = DumbService.getInstance(target.getProject());
-    List<AutomaticRenamerFactory> factoriesWithCheckbox = ContainerUtil.filter(
-      AutomaticRenamerFactory.EP_NAME.getExtensionList(),
-      factory -> factory.getOptionId() != null && factory.getOptionName() != null && dumbService.isUsableInCurrentContext(factory) &&
-                 factory.isApplicable(target));
-    if (factoriesWithCheckbox.isEmpty()) return List.copyOf(questions);
-    Map<String, ModPlanQuestion.Choice> choicesById = new LinkedHashMap<>();
-    for (AutomaticRenamerFactory factory : factoriesWithCheckbox) {
-      String id = Objects.requireNonNull(factory.getOptionId());
-      choicesById.putIfAbsent(id, new ModPlanQuestion.Choice(id, Objects.requireNonNull(factory.getOptionName()), null));
-    }
-    OptPane pane = OptPane.pane(OptPane.multiSelector(ModPlanRenameOptions.RENAMERS.getId(), List.copyOf(choicesById.values()),
-                                                      OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY));
-    questions.add(new ModPlanQuestion.Form(pane, List.of(ModPlanRenameOptions.RENAMERS),
-                                           new RenamersStorage(List.copyOf(choicesById.keySet()), factoriesWithCheckbox)));
-    return List.copyOf(questions);
+public final class ModPlanRenameEditsUtil {
+  private ModPlanRenameEditsUtil() {
   }
 
   /**
@@ -143,23 +103,25 @@ public final class ModPlanRenameUtil {
    */
   @RequiresReadLock
   public static @Nullable List<ModPlanEdit> createReferenceEdits(@NotNull List<UsageInfo> references, @NotNull String newName) {
-    return editsAtPlaces(
-      references, ModPlanRenameUtil::isRenamedByName,
-      usage -> {
-        PsiReference reference = Objects.requireNonNull(usage.getReference());
-        return reference instanceof FileReference && reference.resolve() instanceof PsiFileSystemItem target
-               ? SmartPointerManager.getInstance(reference.getElement().getProject()).createSmartPsiElementPointer(target)
-               : null;
-      },
-      (reference, boundTarget) -> {
-        PsiFileSystemItem target = boundTarget == null ? null : boundTarget.getElement();
-        if (target != null && reference instanceof FileReference fileReference) {
-          bindAndRename(fileReference, target, newName);
-        }
-        else {
-          reference.handleElementRename(newName);
-        }
-      });
+    // An identity map: UsageInfo.equals calls two usage objects equal if they point to one element and range.
+    Map<UsageInfo, SmartPsiElementPointer<PsiFileSystemItem>> fileTargets = new IdentityHashMap<>();
+    for (UsageInfo usage : references) {
+      PsiReference reference = usage.getReference();
+      if (reference == null || !isRenamedByName(reference)) return null;
+      if (reference instanceof FileReference && reference.resolve() instanceof PsiFileSystemItem target) {
+        fileTargets.put(usage, SmartPointerManager.getInstance(reference.getElement().getProject()).createSmartPsiElementPointer(target));
+      }
+    }
+    return createEditsAtPlaces(references, (usage, reference) -> {
+      SmartPsiElementPointer<PsiFileSystemItem> targetPointer = fileTargets.get(usage);
+      PsiFileSystemItem target = targetPointer == null ? null : targetPointer.getElement();
+      if (target != null && reference instanceof FileReference fileReference) {
+        bindAndRename(fileReference, target, newName);
+      }
+      else {
+        reference.handleElementRename(newName);
+      }
+    });
   }
 
   /**
@@ -176,42 +138,56 @@ public final class ModPlanRenameUtil {
   @RequiresReadLock
   public static @Nullable List<ModPlanEdit> createReferenceEdits(@NotNull List<UsageInfo> references,
                                                                  @NotNull Consumer<? super PsiReference> write) {
-    return editsAtPlaces(references, reference -> indexAt(reference) >= 0, usage -> null, (reference, ignored) -> write.accept(reference));
+    return createEditsAtPlaces(references, (usage, reference) -> write.accept(reference));
   }
 
-  private static <T> @Nullable List<ModPlanEdit> editsAtPlaces(@NotNull List<UsageInfo> references,
-                                                               @NotNull Predicate<? super PsiReference> isWritable,
-                                                               @NotNull Function<? super UsageInfo, ? extends T> payloadOf,
-                                                               @NotNull BiConsumer<? super PsiReference, ? super T> write) {
-    Map<Pair<PsiFile, TextRange>, Map<Integer, T>> boundTargetsByPlace = new LinkedHashMap<>();
+  /**
+   * Several references can have one range, and a write changes the range. So the usages are grouped by the range of their reference,
+   * and each range gets one edit that writes all its references.
+   * <p>
+   * For example, {@code a.size++} has two references at the range of {@code size}, to the getter and to the setter. They get one edit.
+   * The edit finds both references in the copy and then calls {@code write} twice.
+   *
+   * @param write writes the reference of the copy that stands where the reference of the usage stood
+   * @return one {@link ModPlanEdit.UpdateRange} for each range; null if a usage has no reference or the copy cannot find the reference
+   * again, see {@link #indexAt}
+   */
+  private static @Nullable List<ModPlanEdit> createEditsAtPlaces(@NotNull List<UsageInfo> references,
+                                                                 @NotNull BiConsumer<? super UsageInfo, ? super PsiReference> write) {
+    Map<Pair<PsiFile, TextRange>, Map<Integer, UsageInfo>> usagesByPlace = new LinkedHashMap<>();
     for (UsageInfo usage : references) {
       PsiReference reference = usage.getReference();
-      if (reference == null || !isWritable.test(reference)) return null;
-      PsiFile file = reference.getElement().getContainingFile();
-      Pair<PsiFile, TextRange> place = Pair.create(file, rangeInFile(reference));
-      T boundTarget = payloadOf.apply(usage);
-      boundTargetsByPlace.computeIfAbsent(place, _ -> new LinkedHashMap<>()).put(indexAt(reference), boundTarget);
+      int index = reference == null ? -1 : indexAt(reference);
+      if (index < 0) return null;
+      Pair<PsiFile, TextRange> place = Pair.create(reference.getElement().getContainingFile(), rangeInFile(reference));
+      usagesByPlace.computeIfAbsent(place, _ -> new LinkedHashMap<>()).put(index, usage);
     }
     List<ModPlanEdit> result = new ArrayList<>();
-    for (Map.Entry<Pair<PsiFile, TextRange>, Map<Integer, T>> entry : boundTargetsByPlace.entrySet()) {
-      PsiFile file = entry.getKey().getFirst();
-      SmartPsiFileRange place =
-        SmartPointerManager.getInstance(file.getProject()).createSmartPsiFileRangePointer(file, entry.getKey().getSecond());
-      Map<Integer, T> boundTargets = new LinkedHashMap<>(entry.getValue());
-      result.add(new ModPlanEdit.UpdateRange(place, (copy, range) -> {
-        List<PsiReference> referencesOfRange = referencesAt(copy, range);
-        Map<PsiReference, T> renamedReferences = new LinkedHashMap<>();
-        for (Map.Entry<Integer, T> indexEntry : boundTargets.entrySet()) {
-          int index = indexEntry.getKey();
-          if (index >= referencesOfRange.size()) {
-            throw new IncorrectOperationException("No reference at " + range + " in " + copy);
-          }
-          renamedReferences.put(referencesOfRange.get(index), indexEntry.getValue());
-        }
-        renamedReferences.forEach(write);
-      }));
-    }
+    usagesByPlace.forEach(
+      (place, usagesByIndex) -> result.add(createEditAtPlace(place.getFirst(), place.getSecond(), usagesByIndex, write)));
     return result;
+  }
+
+  /**
+   * @param usagesByIndex the usages of the place, each by the index of its reference among the references at the place
+   * @return the edit that finds every reference of {@code usagesByIndex} in the copy, and then writes them one by one
+   */
+  private static @NotNull ModPlanEdit createEditAtPlace(@NotNull PsiFile file,
+                                                        @NotNull TextRange range,
+                                                        @NotNull Map<Integer, UsageInfo> usagesByIndex,
+                                                        @NotNull BiConsumer<? super UsageInfo, ? super PsiReference> write) {
+    SmartPsiFileRange place = SmartPointerManager.getInstance(file.getProject()).createSmartPsiFileRangePointer(file, range);
+    return new ModPlanEdit.UpdateRange(place, (copy, rangeInCopy) -> {
+      List<PsiReference> referencesOfCopy = referencesAt(copy, rangeInCopy);
+      Map<PsiReference, UsageInfo> usagesByReference = new LinkedHashMap<>();
+      usagesByIndex.forEach((index, usage) -> {
+        if (index >= referencesOfCopy.size()) {
+          throw new IncorrectOperationException("No reference at " + rangeInCopy + " in " + copy);
+        }
+        usagesByReference.put(referencesOfCopy.get(index), usage);
+      });
+      usagesByReference.forEach((reference, usage) -> write.accept(usage, reference));
+    });
   }
 
   /**
@@ -227,8 +203,7 @@ public final class ModPlanRenameUtil {
   @RequiresReadLock
   public static @Nullable List<ModPlanEdit> bindingEdits(@NotNull List<UsageInfo> references,
                                                          @NotNull Function<? super UsageInfo, ? extends PsiElement> targetOf) {
-    return editsAtPlaces(references, reference -> indexAt(reference) >= 0, usage -> usage,
-                         (reference, usage) -> reference.bindToElement(targetOf.apply(usage)));
+    return createEditsAtPlaces(references, (usage, reference) -> reference.bindToElement(targetOf.apply(usage)));
   }
 
   private static void bindAndRename(@NotNull FileReference reference, @NotNull PsiFileSystemItem target, @NotNull String newName) {
@@ -346,30 +321,5 @@ public final class ModPlanRenameUtil {
       }
     }
     return List.copyOf(result);
-  }
-
-  /**
-   * Keeps the choice of the factories in their settings, as the checkboxes of the rename dialog do. The start value also turns on the
-   * factories with no checkbox, which the form does not show.
-   *
-   * @param askedIds  the ids that the form shows
-   * @param factories the factories with a checkbox of the form
-   */
-  private record RenamersStorage(@NotNull List<String> askedIds, @NotNull List<AutomaticRenamerFactory> factories)
-    implements ModPlanQuestion.Storage {
-    @Override
-    public @NotNull ModPlanOptionValues load(@NotNull ModPlanOptionValues options) {
-      Set<String> enabledIds = ModPlanRenameOptions.renamerIds(AutomaticRenamerFactory::isEnabled);
-      ModPlanOptionValues withEnabledIds = ModPlanRenameOptions.withRenamers(options, enabledIds);
-      return withEnabledIds.withChosenKeys(ModPlanRenameOptions.RENAMERS, askedIds, ContainerUtil.filter(askedIds, enabledIds::contains));
-    }
-
-    @Override
-    public void store(@NotNull ModPlanOptionValues answers) {
-      Set<String> chosenIds = ModPlanRenameOptions.renamerIds(answers);
-      for (AutomaticRenamerFactory factory : factories) {
-        factory.setEnabled(chosenIds.contains(factory.getOptionId()));
-      }
-    }
   }
 }

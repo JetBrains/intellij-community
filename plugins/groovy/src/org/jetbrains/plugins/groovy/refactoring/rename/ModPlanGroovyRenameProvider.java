@@ -4,7 +4,7 @@ package org.jetbrains.plugins.groovy.refactoring.rename;
 import com.intellij.model.SymbolPointer;
 import com.intellij.psi.PsiElement;
 import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider;
-import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil;
+import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil;
 import com.intellij.refactoring.rename.ModPlanJavaRenameProvider;
 import com.intellij.refactoring.rename.RenameJavaVariableProcessor;
 import com.intellij.refactoring.rename.RenamePsiElementProcessor;
@@ -30,7 +30,7 @@ public abstract class ModPlanGroovyRenameProvider extends ModPlanJavaRenameProvi
   @Override
   public boolean isOwner(@NotNull SymbolPointer subject) {
     PsiElement element = subject.element();
-    return element != null && isGroovy(element) && ModPlanRenameUtil.isGivenToProcessor(element, processor());
+    return element != null && isGroovy(element) && ModPlanRenameEditsUtil.isGivenToProcessor(element, processor());
   }
 
   static boolean isGroovy(@NotNull PsiElement element) {

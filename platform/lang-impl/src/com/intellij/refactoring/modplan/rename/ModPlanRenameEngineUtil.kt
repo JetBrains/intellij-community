@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.modplan.rename
 
+import com.intellij.codeInspection.options.OptMultiSelector
+import com.intellij.codeInspection.options.OptPane
 import com.intellij.model.SymbolPointer
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
@@ -34,6 +36,7 @@ import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo
 import com.intellij.refactoring.rename.naming.AutomaticRenamer
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
 import com.intellij.refactoring.util.NonCodeUsageInfo
+import com.intellij.refactoring.util.TextOccurrencesUtil
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.IncorrectOperationException
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -134,6 +137,65 @@ internal fun refusalOfTargetBeforeAnalysis(target: SymbolPointer, newName: Strin
     return notApplicable(message)
   }
   return null
+}
+
+/**
+ * @param searchStorage keeps the answers about the search in comments and in text occurrences, as the rename dialog does; null if no
+ *                      setting keeps them
+ * @return the standard questions of the rename of [target], as the rename dialog shows them: one form of the search in comments,
+ * and in text occurrences where they can be searched; then, if a factory with a checkbox renames something with the target, one form
+ * that chooses the factories, see [ModPlanRenameOptions.RENAMERS], kept in their settings. Which elements a renamer renames, the
+ * engine asks later, with one `RelatedRenamesQuestion` for each renamer
+ */
+@RequiresReadLock
+internal fun createRenameQuestions(target: PsiElement, searchStorage: ModPlanQuestion.Storage?): List<ModPlanQuestion> {
+  val searchOptions = if (TextOccurrencesUtil.isSearchTextOccurrencesEnabled(target)) {
+    listOf(ModPlanRenameOptions.SEARCH_IN_COMMENTS, ModPlanRenameOptions.SEARCH_TEXT_OCCURRENCES)
+  }
+  else {
+    listOf(ModPlanRenameOptions.SEARCH_IN_COMMENTS)
+  }
+  val searchQuestion = ModPlanQuestion.Form.of(searchOptions, searchStorage)
+  val dumbService = DumbService.getInstance(target.project)
+  val factoriesWithCheckbox = AutomaticRenamerFactory.EP_NAME.extensionList.filter { factory ->
+    factory.optionId != null && factory.optionName != null && dumbService.isUsableInCurrentContext(factory) && factory.isApplicable(target)
+  }
+  if (factoriesWithCheckbox.isEmpty()) return listOf(searchQuestion)
+  val choicesById = LinkedHashMap<String, ModPlanQuestion.Choice>()
+  for (factory in factoriesWithCheckbox) {
+    val id = factory.optionId!!
+    choicesById.putIfAbsent(id, ModPlanQuestion.Choice(id, factory.optionName!!, null))
+  }
+  val pane = OptPane.pane(OptPane.multiSelector(ModPlanRenameOptions.RENAMERS.id, choicesById.values.toList(),
+                                                OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY))
+  val renamersQuestion = ModPlanQuestion.Form(pane, listOf(ModPlanRenameOptions.RENAMERS),
+                                              RenamersStorage(choicesById.keys.toList(), factoriesWithCheckbox))
+  return listOf(searchQuestion, renamersQuestion)
+}
+
+/**
+ * Keeps the choice of the factories in their settings, as the checkboxes of the rename dialog do. The start value also turns on the
+ * factories with no checkbox, which the form does not show.
+ *
+ * @param askedIds  the ids that the form shows
+ * @param factories the factories with a checkbox of the form
+ */
+private class RenamersStorage(
+  private val askedIds: List<String>,
+  private val factories: List<AutomaticRenamerFactory>,
+) : ModPlanQuestion.Storage {
+  override fun load(options: ModPlanOptionValues): ModPlanOptionValues {
+    val enabledIds = ModPlanRenameOptions.renamerIds(AutomaticRenamerFactory::isEnabled)
+    val withEnabledIds = ModPlanRenameOptions.withRenamers(options, enabledIds)
+    return withEnabledIds.withChosenKeys(ModPlanRenameOptions.RENAMERS, askedIds, askedIds.filter { it in enabledIds })
+  }
+
+  override fun store(answers: ModPlanOptionValues) {
+    val chosenIds = ModPlanRenameOptions.renamerIds(answers)
+    for (factory in factories) {
+      factory.isEnabled = factory.optionId in chosenIds
+    }
+  }
 }
 
 /** The place of [usage] that a preview shows and the user may exclude; null for a collision that cannot be resolved. */
@@ -279,9 +341,9 @@ private fun factoriesOf(request: ModPlanRequest): List<AutomaticRenamerFactory> 
 }
 
 /**
- * @return the renamers of every subject of [renamedSubjects] that a factory of [request] is applicable to and that has an owner, see
- * [ModPlanRenameProvider.renamers]. The owner gets one factory at a time, so that each renamer keeps the id of its factory. A renamer gets
- * the usages of its subject from [searches]. As in the legacy rename, one with only synthetic elements to rename is not asked about, but
+ * @return the renamers of every subject of [renamedSubjects] that a factory of [request] is applicable to and that has an owner. Each
+ * applicable factory makes one renamer with the usages of the subject from [searches], as the legacy rename does, so each renamer keeps
+ * the id of its factory. As in the legacy rename, one with only synthetic elements to rename is not asked about, but
  * it renames them. A renamer does not suggest an element that [renamedSubjects] renames already, such as an accessor that the preparation
  * of a field adds: a question about it would change nothing.
  */
@@ -302,12 +364,13 @@ private fun renamersOf(
   val usagesOfSubjects = subjectsOfRenamers.map { [subject, owner] ->
     searches.findOrReuseUsages(subject, owner, elementsForRename, request)
   }
-  return subjectsOfRenamers.flatMapIndexed { index, [subject, owner] ->
-    factories.flatMap { factory ->
-      owner.renamers(subject, elementsForRename, listOf(factory), usagesOfSubjects[index]).map { renamer ->
-        renamer.elements.filter { it in renamed && renamer.getNewName(it) != null }.forEach(renamer::doNotRename)
-        RenamerOfFactory(factory.optionId!!, renamer)
-      }
+  return subjectsOfRenamers.flatMapIndexed { index, [subject, _] ->
+    val element = subject.element() ?: return@flatMapIndexed emptyList()
+    val newName = elementsForRename.newNameOf(subject) ?: return@flatMapIndexed emptyList()
+    factories.filter { it.isApplicable(element) }.map { factory ->
+      val renamer = factory.createRenamer(element, newName, usagesOfSubjects[index])
+      renamer.elements.filter { it in renamed && renamer.getNewName(it) != null }.forEach(renamer::doNotRename)
+      RenamerOfFactory(factory.optionId!!, renamer)
     }
   }
 }

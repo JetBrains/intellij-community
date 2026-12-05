@@ -120,18 +120,6 @@ class ModPlanRenameEngineTest {
       return usages
     }
 
-    override fun renamers(
-      subject: SymbolPointer,
-      elementsForRename: ElementsForRename,
-      factories: List<AutomaticRenamerFactory>,
-      usages: List<UsageInfo>,
-    ): List<AutomaticRenamer> {
-      val element = subject.element() ?: return emptyList()
-      val newName = elementsForRename.newNameOf(subject) ?: return emptyList()
-      log.add("renamers ${nameOf(element)} with ${usages.size}")
-      return factories.filter { it.isApplicable(element) }.map { it.createRenamer(element, newName, emptyList()) }
-    }
-
     override fun analyze(subject: SymbolPointer, elementsForRename: ElementsForRename, keptUsages: List<UsageInfo>): ModPlanAnalysisResult {
       val element = subject.element()
       val newName = elementsForRename.newNameOf(subject)
@@ -225,7 +213,7 @@ class ModPlanRenameEngineTest {
   }
 
   /** A factory of the renamers of [target]. Its renamer renames [related] to `related.txt`, or renames nothing if it is null. */
-  private class FakeRenamerFactory(private val target: PsiElement, private val related: PsiNamedElement?) : AutomaticRenamerFactory {
+  private inner class FakeRenamerFactory(private val target: PsiElement, private val related: PsiNamedElement?) : AutomaticRenamerFactory {
     override fun isApplicable(element: PsiElement): Boolean = element == target
 
     override fun getOptionName(): String? = null
@@ -235,8 +223,9 @@ class ModPlanRenameEngineTest {
     override fun setEnabled(enabled: Boolean) {
     }
 
-    override fun createRenamer(element: PsiElement, newName: String, usages: Collection<UsageInfo>): AutomaticRenamer =
-      object : AutomaticRenamer() {
+    override fun createRenamer(element: PsiElement, newName: String, usages: Collection<UsageInfo>): AutomaticRenamer {
+      log.add("renamers ${nameOf(element)} with ${usages.size}")
+      return object : AutomaticRenamer() {
         override fun getElements(): List<PsiNamedElement> = listOfNotNull(related)
 
         override fun getNewName(namedElement: PsiNamedElement): String? = if (namedElement == related) { "related.txt" } else { null }
@@ -249,6 +238,7 @@ class ModPlanRenameEngineTest {
 
         override fun entityName(): String = "Related"
       }
+    }
   }
 
   private fun installRenamerFactories(vararg factories: AutomaticRenamerFactory) {

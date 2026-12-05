@@ -57,7 +57,7 @@ private typealias RenameChain = ModPlanChain<ModPlanFinalStep<ModPlan>>
  *   what it renames with the target. If the target already has the new name, the chain ends with an accepted plan with no write. Then no
  *   refusal, no preparation, no related rename and no search runs;
  * - the related renames: if a renamer factory is on and applicable to a subject, the search of the subject runs first. The
- *   [renamers][ModPlanRenameProvider.renamers] of the subject get its usages. A question for each renamer that has something
+ *   renamers of the subject get its usages. A question for each renamer that has something
  *   to rename. Then the search of every element that the chosen ones add. An element with an unresolvable collision keeps its name. Then
  *   [ModPlanRenameProvider.prepare] of every provider for every element that stays;
  * - the search: [ModPlanRenameProvider.findUsages] of the owner for every subject that has no usages yet. It runs after the last
@@ -114,7 +114,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
       // The owner may rename an element of another provider instead, such as a base method in another language.
       val targetOwner = (if (target === subject) owner else ownerOf(target))
                         ?: return@andThen chainEndingWithRefusedPlan(afterRequested, ModPlanAnalysisResult.RefusedReason.NOT_SUPPORTED, subject)
-      val questions = ModPlanRenameUtil.renameQuestions(targetElement, targetOwner.searchStorage(target))
+      val questions = createRenameQuestions(targetElement, targetOwner.searchStorage(target))
       afterRequested.askAll(questions) { afterQuestions -> renameTarget(afterQuestions, subject, substitution, targetOwner) }
     }
   }
@@ -367,7 +367,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
      * @return the provider that owns [subject]: the first one in the extension order that is applicable to it; null if it is legacy only
      * for [subject], or if the ModPlan rename does not support its language, see [ModPlanRenameLanguages]. A fake element that is not a
      * [ModPlanRenameableElement] has no owner, as its `setName` cannot run on a copy. A [PomTargetPsiElement] is not such a fake element:
-     * the provider writes a declared target on a copy, see [ModPlanRenameUtil.createDeclaredTargetEdit].
+     * the provider writes a declared target on a copy, see [ModPlanRenameEditsUtil.createDeclaredTargetEdit].
      */
     internal fun ownerOf(subject: SymbolPointer): ModPlanRenameProvider? {
       val element = subject.element()

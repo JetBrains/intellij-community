@@ -19,7 +19,7 @@ import com.intellij.psi.util.PsiFormatUtilBase
 import com.intellij.psi.util.parentOfType
 import com.intellij.refactoring.listeners.RefactoringElementListener
 import com.intellij.refactoring.modplan.ModPlanEdit
-import com.intellij.refactoring.modplan.rename.ModPlanRenameUtil
+import com.intellij.refactoring.modplan.rename.ModPlanRenameEditsUtil
 import com.intellij.refactoring.rename.RenameJavaVariableProcessor
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.refactoring.rename.UnresolvableCollisionUsageInfo
@@ -252,7 +252,7 @@ open class ModPlanGrFieldRenameProvider(
       }
       val qualifiedText = expression?.takeIf { isHiddenAfterRename(it, name, renamed) }?.let { qualifiedReferenceText(field, it, name) }
       if (expression == null || qualifiedText == null) {
-        result.addAll(ModPlanRenameUtil.createReferenceEdits(listOf(usage), name) ?: return null)
+        result.addAll(ModPlanRenameEditsUtil.createReferenceEdits(listOf(usage), name) ?: return null)
       }
       else {
         result.add(ModPlanEdit.update(expression) { copy -> replaceWithQualified(copy, qualifiedText) })
