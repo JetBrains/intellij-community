@@ -1,0 +1,155 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+//file:noinspection GrPackage
+
+import com.intellij.gradle.toolingExtension.impl.initScript.util.GradleLifecycleUtil
+import com.intellij.gradle.toolingExtension.impl.util.collectionUtil.GradleCollectionUtil
+import org.gradle.api.tasks.testing.AbstractTestTask
+import org.gradle.api.tasks.testing.junitplatform.JUnitPlatformOptions
+import org.gradle.process.CommandLineArgumentProvider
+
+import java.util.zip.ZipFile
+
+def repeatMode = TEST_REPEAT_MODE
+def repeatCount = TEST_REPEAT_COUNT
+// The jar path is null for a run on a target, because the IDE does not upload the jar there.
+String repeatJarPath = TEST_REPEAT_JAR_PATH
+Map<String, String> repeatWarnings = TEST_REPEAT_WARNINGS
+
+// Gradle runs the `doFirst` action that was added last first.
+// The action is added before the build script runs, so it runs after each `doFirst` action of the build.
+GradleLifecycleUtil.beforeProject(gradle) { Project project ->
+  GradleCollectionUtil.configureEach(project.tasks.withType(AbstractTestTask)) { AbstractTestTask task ->
+    task.doFirst(new TestRepeatAction(repeatMode, repeatCount, repeatJarPath, repeatWarnings))
+  }
+}
+
+GradleLifecycleUtil.afterProject(gradle) { Project project ->
+  GradleCollectionUtil.configureEach(project.tasks.withType(AbstractTestTask)) { AbstractTestTask task ->
+    task.outputs.upToDateWhen { false }
+    // The build can still change the test framework and the classpath, so the action checks them when the task starts.
+    if (task instanceof Test && repeatJarPath != null) {
+      Test testTask = (Test)task
+      // After a plain assignment, the task has the classpath of this moment.
+      // The file collection reads the source set classpath when Gradle resolves it.
+      def classpath = testTask.classpath
+      def sourceSet = project.hasProperty('sourceSets') ? project.sourceSets.find { it.runtimeClasspath.is(classpath) } : null
+      testTask.classpath = project.files({ sourceSet != null ? sourceSet.runtimeClasspath : classpath }, repeatJarPath)
+    }
+  }
+}
+
+/**
+ * Passes the arguments of [TestRepeatAction] to the test JVM.
+ * The action adds the provider when the task starts, so only the jar is added to a task that cannot repeat.
+ * The field is private, because Gradle validates each property of an argument provider as a task input.
+ */
+class TestRepeatArguments implements CommandLineArgumentProvider {
+  private final List<String> arguments
+
+  TestRepeatArguments(List<String> arguments) {
+    this.arguments = arguments
+  }
+
+  @Override
+  Iterable<String> asArguments() {
+    return arguments
+  }
+}
+
+/**
+ * Prints the warnings of a test task before its tests start.
+ * The action changes only `forkEvery` and the argument providers.
+ * A classpath change at execution has no effect with the configuration cache.
+ */
+class TestRepeatAction implements Action<Task> {
+  private static final String LAUNCHER_INTERCEPTOR_CLASS = 'org/junit/platform/launcher/LauncherInterceptor.class'
+
+  private final String repeatMode
+  private final int repeatCount
+  private final String repeatJarPath
+  private final Map<String, String> warnings
+
+  TestRepeatAction(String repeatMode, int repeatCount, String repeatJarPath, Map<String, String> warnings) {
+    this.repeatMode = repeatMode
+    this.repeatCount = repeatCount
+    this.repeatJarPath = repeatJarPath
+    this.warnings = warnings
+  }
+
+  @Override
+  void execute(Task task) {
+    def repeatDirectory = new File(task.temporaryDir, 'testRepeat')
+    // In Until Failure, the interceptor writes this file to stop the other test workers of the task.
+    new File(repeatDirectory, 'stop').delete()
+    def reason = getReason(task)
+    if (reason != null) {
+      warn(task, reason)
+      return
+    }
+    Test testTask = (Test)task
+    def arguments = [
+      '-Djunit.platform.launcher.interceptors.enabled=true',
+      '-Didea.gradle.test.repeat.mode=' + repeatMode,
+      '-Didea.gradle.test.repeat.count=' + repeatCount,
+      '-Didea.gradle.test.repeat.dir=' + repeatDirectory.path
+    ]
+    // With forkEvery, each test JVM repeats only its own classes, and Until Failure does not leave the first JVM.
+    if ((testTask.forkEvery ?: 0) > 0) {
+      testTask.forkEvery = 0
+      warn(task, 'forkEvery')
+    }
+    // The provider is the last one, so its arguments are used in place of the same arguments of the build.
+    testTask.jvmArgumentProviders.add(new TestRepeatArguments(arguments))
+  }
+
+  /**
+   * Returns the warning key of the reason why the task cannot repeat, or null when the task can repeat.
+   */
+  private String getReason(Task task) {
+    if (!(task instanceof Test)) {
+      return 'notTestTask'
+    }
+    if (repeatJarPath == null) {
+      return 'target'
+    }
+    if (!(task.options instanceof JUnitPlatformOptions)) {
+      return 'framework'
+    }
+    return getClasspathReason(task)
+  }
+
+  private String getClasspathReason(Test task) {
+    def classpath = task.classpath.files
+    if (!classpath.contains(new File(repeatJarPath))) {
+      return 'classpath'
+    }
+    return classpath.any { hasLauncherInterceptor(it) } ? null : 'launcher'
+  }
+
+  private static boolean hasLauncherInterceptor(File file) {
+    if (file.isDirectory()) {
+      return new File(file, LAUNCHER_INTERCEPTOR_CLASS).exists()
+    }
+    if (!file.isFile()) {
+      return false
+    }
+    try {
+      return new ZipFile(file).withCloseable { it.getEntry(LAUNCHER_INTERCEPTOR_CLASS) != null }
+    }
+    catch (IOException ignored) {
+      return false
+    }
+  }
+
+  private void warn(Task task, String reason) {
+    task.logger.warn(warnings[reason].replace('{0}', getLabel(task)))
+  }
+
+  /**
+   * The path of a task is relative to its build.
+   * The label of a task of `buildSrc` or of an included build has the build path.
+   */
+  private static String getLabel(Task task) {
+    return (task.hasProperty('identityPath') ? task.identityPath : task.path).toString()
+  }
+}

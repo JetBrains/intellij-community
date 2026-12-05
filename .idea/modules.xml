@@ -588,6 +588,7 @@
       <module fileurl="file://$PROJECT_DIR$/plugins/gradle/java/plugin/intellij.gradle.java.plugin.iml" filepath="$PROJECT_DIR$/plugins/gradle/java/plugin/intellij.gradle.java.plugin.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/gradle/java/properties/intellij.gradle.java.properties.iml" filepath="$PROJECT_DIR$/plugins/gradle/java/properties/intellij.gradle.java.properties.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/gradle/java/testFramework/intellij.gradle.java.testFramework.iml" filepath="$PROJECT_DIR$/plugins/gradle/java/testFramework/intellij.gradle.java.testFramework.iml" />
+      <module fileurl="file://$PROJECT_DIR$/plugins/gradle/java/testRepeat-rt/intellij.gradle.java.testRepeat.rt.iml" filepath="$PROJECT_DIR$/plugins/gradle/java/testRepeat-rt/intellij.gradle.java.testRepeat.rt.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/gradle/java/intellij.gradle.java.tests.iml" filepath="$PROJECT_DIR$/plugins/gradle/java/intellij.gradle.java.tests.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/gradle/java/tests.benchmark/intellij.gradle.java.tests.benchmark.iml" filepath="$PROJECT_DIR$/plugins/gradle/java/tests.benchmark/intellij.gradle.java.tests.benchmark.iml" />
       <module fileurl="file://$PROJECT_DIR$/plugins/gradle/java/tests/integration/intellij.gradle.java.tests.integration.iml" filepath="$PROJECT_DIR$/plugins/gradle/java/tests/integration/intellij.gradle.java.tests.integration.iml" />

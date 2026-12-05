@@ -1,0 +1,37 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.gradle.java.testRepeat.rt` start
+content_module_jar(module = ":gradle-java-testRepeat-rt")
+### auto-generated section `dev intellij.gradle.java.testRepeat.rt` end
+
+### auto-generated section `build intellij.gradle.java.testRepeat.rt` start
+jvm_library(
+    name = "gradle-java-testRepeat-rt",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k8",
+    module_name = "intellij.gradle.java.testRepeat.rt",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = ["@lib//:gradle-java-test_repeat-rt-_j_unit5_launcher-rt-provided"],
+)
+### auto-generated section `build intellij.gradle.java.testRepeat.rt` end
+
+### auto-generated section `iml intellij.gradle.java.testRepeat.rt` start
+jps_module(
+    name = "intellij.gradle.java.testRepeat.rt",
+    descriptors = ["resources/intellij.gradle.java.testRepeat.rt.xml"],
+    target = "gradle-java-testRepeat-rt",
+)
+### auto-generated section `iml intellij.gradle.java.testRepeat.rt` end
