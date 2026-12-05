@@ -1,3 +1,6 @@
+load("//platform/build-scripts/bazel-rules:dist_frontend_application_info_test.bzl", "dist_frontend_application_info_test_suite")
 load("//platform/build-scripts/bazel-rules:dist_product_application_info_test.bzl", "dist_product_application_info_test_suite")
 
 dist_product_application_info_test_suite(name = "dist_product_application_info_tests")
+
+dist_frontend_application_info_test_suite(name = "dist_frontend_application_info_tests")

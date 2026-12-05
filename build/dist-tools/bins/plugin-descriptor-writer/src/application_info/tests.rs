@@ -9,7 +9,7 @@ use appinfo::APPLICATION_INFO_NAMESPACE;
 use testkit::{TempDir, read_text, require_absent, write_file};
 
 use crate::application_info::{ApplicationInfoRequest, parse_application_info_request, resolve_application_info};
-use crate::test_support::{mode_request, path_string, require_refused_request, run_request, testdata};
+use crate::test_support::{lines, mode_request, path_string, require_refused_request, run_request, testdata};
 
 fn application_info_request(output: &Path, client: &str, product: &str) -> Vec<String> {
     vec![
@@ -54,6 +54,101 @@ fn application_info_matches_kotlin() {
     }
 }
 
+/// An installer build stamps the build number and the build date of the frontend, as `computeAppInfoXml` does for the
+/// client template. The product code is the prefix of the build number of the template, as in
+/// `remote-dev/frontend-customization/resources/idea/JetBrainsClientApplicationInfo.xml`.
+#[test]
+fn application_info_stamps_the_build_number_and_the_build_date() {
+    let dir = TempDir::new();
+    let dir = dir.path();
+    let client = dir.join("client.xml");
+    write_file(
+        &client,
+        format!(
+            "<component xmlns=\"{APPLICATION_INFO_NAMESPACE}\">\n  <version major=\"2026\" minor=\"3\" eap=\"true\"/>\n  <build number=\"JBC-__BUILD__\" date=\"__BUILD_DATE__\"/>\n  <names product=\"JetBrainsClient\" fullname=\"JetBrains Client\"/>\n  <note n=\"__BUILD_NUMBER__\"/>\n</component>\n"
+        ),
+    );
+    let build_number = dir.join("build.txt");
+    write_file(&build_number, "271.4478");
+    let output = dir.join("out.xml");
+    let request = |stamps: &[&str]| {
+        let mut request = vec![
+            "--application-info".to_owned(),
+            format!("--out={}", path_string(&output)),
+            format!("--client-application-info={}", path_string(&client)),
+            format!("--product-application-info={}", testdata("application_info/product.xml")),
+        ];
+        request.extend(lines(stamps));
+        request
+    };
+
+    // 2026-12-04T08:59:00Z.
+    let stamped = request(&[
+        &format!("--build-number={}", path_string(&build_number)),
+        "--build-date-seconds=1796374740",
+    ]);
+    assert_eq!(run_request(dir, &stamped), 0);
+    let text = read_text(&output);
+    assert!(text.contains("<build number=\"JBC-271.4478\" date=\"202612040859\" "), "{text}");
+    assert!(text.contains("<note n=\"JBC-271.4478\" />"), "{text}");
+
+    // A build that sets only the build date keeps the markers of the build number.
+    assert_eq!(run_request(dir, &request(&["--build-date-seconds=1796374740"])), 0);
+    let text = read_text(&output);
+    assert!(text.contains("<build number=\"JBC-__BUILD__\" date=\"202612040859\" "), "{text}");
+    assert!(text.contains("<note n=\"__BUILD_NUMBER__\" />"), "{text}");
+
+    // A build without the flags keeps every build marker.
+    assert_eq!(run_request(dir, &request(&[])), 0);
+    let text = read_text(&output);
+    assert!(text.contains("<build number=\"JBC-__BUILD__\" date=\"__BUILD_DATE__\" "), "{text}");
+}
+
+/// A build number needs the product code of the template, as `ApplicationInfoPropertiesImpl` requires one.
+#[test]
+fn application_info_refuses_a_build_number_without_a_product_code() {
+    let dir = TempDir::new();
+    let dir = dir.path();
+    let build_number = dir.join("build.txt");
+    write_file(&build_number, "271.4478");
+    let output = dir.join("out.xml");
+    let mut request = application_info_request(&output, "client", "product");
+    request.push(format!("--build-number={}", path_string(&build_number)));
+    let values: Vec<&str> = request.iter().map(String::as_str).collect();
+    let parsed = mode_request(&values).and_then(parse_application_info_request).unwrap();
+    let error = resolve_application_info(&parsed).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("the build number of the client template has no product code"),
+        "{error:#}"
+    );
+    assert_eq!(run_request(dir, &request), 1);
+    require_absent(&output);
+}
+
+#[test]
+fn application_info_request_with_stamps_is_parsed() {
+    let parsed = mode_request(&[
+        "--application-info",
+        "--out=o",
+        "--client-application-info=c",
+        "--product-application-info=p",
+        "--build-number=build.txt",
+        "--build-date-seconds=1796374740",
+    ])
+    .and_then(parse_application_info_request)
+    .unwrap();
+    assert_eq!(
+        parsed,
+        ApplicationInfoRequest {
+            output: "o".into(),
+            client_application_info: "c".into(),
+            product_application_info: "p".into(),
+            build_number: Some("build.txt".into()),
+            build_date_seconds: Some(1_796_374_740),
+        }
+    );
+}
+
 #[test]
 fn application_info_request_is_parsed() {
     let parsed = mode_request(&[
@@ -70,6 +165,7 @@ fn application_info_request_is_parsed() {
             output: "out/client.xml".into(),
             client_application_info: "a file=1.xml".into(),
             product_application_info: "product.xml".into(),
+            ..ApplicationInfoRequest::default()
         }
     );
 }
@@ -123,7 +219,11 @@ fn application_info_rejects_invalid_requests() {
         (with("--unknown=1"), "unknown option: --unknown"),
         (with("--source=client.xml"), "unknown option: --source"),
         (with("--build-number-file=build.txt"), "unknown option: --build-number-file"),
-        (with("--build-number=build.txt"), "unknown option: --build-number"),
+        (
+            with("--build-date-seconds=soon"),
+            "--build-date-seconds is not a number of seconds: 'soon'",
+        ),
+        (with("--product-code=JBC"), "unknown option: --product-code"),
     ] {
         require_refused_request(&format!("{request:?}"), &request, parse_application_info_request, want);
     }
