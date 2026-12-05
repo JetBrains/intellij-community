@@ -70,6 +70,27 @@ internal class WaitsTest {
   }
 
   @Test
+  fun `waitFor counts a pause on the indicators that ends in its timeout`() {
+    // a getter such as the one of should catches the exception of a pause that timed out
+    val reads = AtomicInteger()
+
+    assertThrows<WaitForException> {
+      waitFor<Boolean>(timeout = 200.milliseconds, interval = 1.milliseconds,
+                       getter = {
+                         reads.incrementAndGet()
+                         try {
+                           countAsPauseOnIndicators { Thread.sleep(300); throw IllegalStateException("the pause timed out") }
+                         }
+                         catch (_: IllegalStateException) {
+                           false
+                         }
+                       },
+                       checker = { it })
+    }
+    assertEquals(1, reads.get())
+  }
+
+  @Test
   fun `waitFor counts the time of the getter outside the pause on the indicators`() {
     assertThrows<WaitForException> {
       waitFor(timeout = 200.milliseconds, interval = 1.milliseconds,

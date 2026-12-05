@@ -46,6 +46,7 @@ fun isPauseOnIndicatorsSuppressed(): Boolean = suppressed.get()
  *
  * A wait leaves this time out of its timeout, see [waitFor].
  * A nested call runs [pause] and leaves the time to the outer call.
+ * A pause that throws, as when it ends in its timeout, adds no time, so the wait still counts it.
  */
 @ApiStatus.Internal
 fun <T> countAsPauseOnIndicators(pause: () -> T): T {
@@ -53,10 +54,11 @@ fun <T> countAsPauseOnIndicators(pause: () -> T): T {
   insidePause.set(true)
   val start = TimeSource.Monotonic.markNow()
   try {
-    return pause()
+    val result = pause()
+    pauseNanos.set(pauseNanos.get() + start.elapsedNow().inWholeNanoseconds)
+    return result
   }
   finally {
-    pauseNanos.set(pauseNanos.get() + start.elapsedNow().inWholeNanoseconds)
     insidePause.set(false)
   }
 }
