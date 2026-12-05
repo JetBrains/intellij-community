@@ -18077,6 +18077,21 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
                     runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/inWhen.kt");
                 }
 
+                @TestMetadata("lambdaInExpressionBody.kt")
+                public void testLambdaInExpressionBody() throws Exception {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/lambdaInExpressionBody.kt");
+                }
+
+                @TestMetadata("lambdaInOneOfReturns.kt")
+                public void testLambdaInOneOfReturns() throws Exception {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/lambdaInOneOfReturns.kt");
+                }
+
+                @TestMetadata("lambdaInReturn.kt")
+                public void testLambdaInReturn() throws Exception {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/lambdaInReturn.kt");
+                }
+
                 @TestMetadata("literalPropertyWithGetter.kt")
                 public void testLiteralPropertyWithGetter() throws Exception {
                     runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/literalPropertyWithGetter.kt");

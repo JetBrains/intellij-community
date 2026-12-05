@@ -150,8 +150,13 @@ internal object ChangeTypeQuickFixFactories {
         return ktType.toFunctionType() ?: ktType.approximateToDenotableSupertypeOrSelf(position)
     }
 
+    /**
+     * The common supertype of [candidateType] and the types of the expressions which this declaration returns.
+     *
+     * @param replacedExpression a returned expression whose new type [candidateType] already is, so its current type is skipped.
+     */
     context(_: KaSession)
-    private fun KtElement.returnTypeWithCandidate(candidateType: KaType): KaType {
+    private fun KtElement.returnTypeWithCandidate(candidateType: KaType, replacedExpression: KtExpression? = null): KaType {
         val (initializers, functionOrGetter) = when (this) {
             is KtNamedFunction -> listOfNotNull(this.initializer) to this
             is KtProperty -> listOfNotNull(this.initializer, this.getter?.initializer) to this.getter
@@ -166,7 +171,7 @@ internal object ChangeTypeQuickFixFactories {
                 .plus(initializers)
         } else {
             initializers
-        }.map { KtPsiUtil.safeDeparenthesize(it) }
+        }.map { KtPsiUtil.safeDeparenthesize(it) }.filter { it != replacedExpression }
 
         returnedExpressions.singleOrNull()?.let {
             if (it.isNull() || this is KtCallableDeclaration && this.typeReference == null || this is KtPropertyAccessor && this.typeReference == null) return candidateType
@@ -257,7 +262,7 @@ internal object ChangeTypeQuickFixFactories {
             return null
 
         val candidateType = getActualType(newExpressionType, enclosingDeclaration)
-        val ktType = enclosingDeclaration.returnTypeWithCandidate(candidateType)
+        val ktType = enclosingDeclaration.returnTypeWithCandidate(candidateType, replacedExpression = expression)
         val typeInfo = createTypeInfo(ktType)
 
         val target =
