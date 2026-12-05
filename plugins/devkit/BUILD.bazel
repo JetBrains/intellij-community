@@ -30,6 +30,7 @@ dist_plugin(
         "intellij.devkit.mcp": "//plugins/devkit/intellij.devkit.mcp:mcp",
         "intellij.devkit.mcp.inspections": "//plugins/devkit/intellij.devkit.mcp.inspections:mcp-inspections",
         "intellij.devkit.threading": "//plugins/devkit/intellij.devkit.threading:threading",
+        "intellij.devkit.icons.inspector": "//plugins/devkit/intellij.devkit.icons.inspector:icons-inspector",
         "intellij.devkit.smartupdate": "//plugins/devkit/intellij.devkit.smartupdate:smartupdate",
         "intellij.devkit.jps": "//plugins/devkit/jps-plugin:jps",
         "intellij.devkit.ide": "//plugins/devkit/intellij.devkit.ide:ide",

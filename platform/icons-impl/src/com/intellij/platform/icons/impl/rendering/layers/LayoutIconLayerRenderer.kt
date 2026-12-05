@@ -3,6 +3,7 @@ package com.intellij.platform.icons.impl.rendering.layers
 
 import com.intellij.platform.icons.impl.layers.LayoutIconLayer
 import com.intellij.platform.icons.impl.rendering.DefaultRenderingContext
+import com.intellij.platform.icons.impl.rendering.debug.IconRenderDebugger
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.LayerPaintingContext
 import com.intellij.platform.icons.rendering.ScalingContext
@@ -65,7 +66,8 @@ class LayoutIconLayerRenderer(private val layoutLayer: LayoutIconLayer, renderin
     /** Renders the nested layers. Each layer takes the space that [pass] measures for it in its nested context. */
     private fun renderLayers(paintingContext: LayerPaintingContext, base: Placement, pass: MeasurePass) {
         var offset = 0
-        for (nestedRenderer in nestedRenderers) {
+        for (index in nestedRenderers.indices) {
+            val nestedRenderer = nestedRenderers[index]
             val nestedLayerContext =
                 when (layoutLayer.direction) {
                     LayoutIconLayer.LayoutDirection.Row ->
@@ -75,7 +77,12 @@ class LayoutIconLayerRenderer(private val layoutLayer: LayoutIconLayer, renderin
                     LayoutIconLayer.LayoutDirection.Box ->
                         paintingContext.createNestedLayer(base.bounds.x, base.bounds.y, base.bounds.width, base.bounds.height, base)
                 }
-            nestedRenderer.render(nestedLayerContext, pass)
+            if (IconRenderDebugger.isActive) {
+                IconRenderDebugger.traceLayer(nestedRenderer, layoutLayer.nestedLayers.getOrNull(index), nestedLayerContext, pass)
+            }
+            else {
+                nestedRenderer.render(nestedLayerContext, pass)
+            }
             val consumed = nestedRenderer.layout.measure(nestedLayerContext.scaling, pass).consumed
             when (layoutLayer.direction) {
                 LayoutIconLayer.LayoutDirection.Row -> offset += consumed.width

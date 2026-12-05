@@ -18,7 +18,7 @@ class CoroutineBasedMutableIconUpdateFlow(
         coroutineScope.launch {
             if (delay != 0L) {
                 delay(delay.milliseconds)
-                if (handleRateLimiting()) return@launch
+                if (!admitDelayedUpdate(value)) return@launch
             }
             emit(value)
             onUpdate?.invoke(value)

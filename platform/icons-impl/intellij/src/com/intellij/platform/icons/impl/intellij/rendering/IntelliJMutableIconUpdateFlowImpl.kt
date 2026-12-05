@@ -12,7 +12,7 @@ internal class IntelliJMutableIconUpdateFlowImpl(
 ) : MutableIconUpdateFlowBase() {
   override fun MutableSharedFlow<Int>.emitDelayed(delay: Long, value: Int) {
     IconUpdateService.getInstance().scheduleDelayedUpdate(delay, value, this@emitDelayed, onUpdate) {
-      handleRateLimiting()
+      admitDelayedUpdate(value)
     }
   }
 
