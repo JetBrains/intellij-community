@@ -5,12 +5,12 @@ import com.intellij.codeInsight.hints.declarative.impl.InlayData
 import com.intellij.codeInsight.hints.declarative.impl.views.CapturedPointInfo
 import com.intellij.codeInsight.hints.declarative.impl.views.InlayPresentationComposite
 import com.intellij.codeInsight.hints.declarative.impl.views.InlayPresentationList
+import com.intellij.codeInsight.hints.measureIndentWithoutMapping
 import com.intellij.codeInsight.hints.presentation.InlayTextMetricsStorage
 import com.intellij.formatting.visualLayer.VirtualFormattingInlaysInfo
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.Inlay
-import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.util.DocumentUtil
 import com.intellij.util.concurrency.annotations.RequiresReadLock
@@ -98,32 +98,13 @@ private fun calcViewIndentMargin(offset: Int, editor: Editor): Int {
   val (lineStartOffset, textStartOffset) = calcIndentAnchorOffset(offset, document)
   val indentMargin = if (editor.inlayModel.isInBatchMode) {
     // avoid coordinate transformations in batch mode
-    measureIndentSafely(text, lineStartOffset, textStartOffset, editor)
+    measureIndentWithoutMapping(text, lineStartOffset, textStartOffset, editor)
   }
   else {
     val vfmtRightShift = VirtualFormattingInlaysInfo.measureVirtualFormattingInlineInlays(editor, textStartOffset, textStartOffset)
     editor.offsetToXY(textStartOffset, false, false).x + vfmtRightShift
   }
   return indentMargin
-}
-
-private fun measureIndentSafely(text: CharSequence, start: Int, end: Int, editor: Editor): Int {
-  val spaceWidth = EditorUtil.getPlainSpaceWidth(editor)
-  val tabSize = EditorUtil.getTabSize(editor)
-  var columns = 0
-  var offset = start
-  while (offset < end) {
-    val c = text[offset++]
-    when (c) {
-      '\t' -> {
-        columns += (columns / tabSize + 1) * tabSize
-      }
-      else -> {
-        columns += 1
-      }
-    }
-  }
-  return columns * spaceWidth
 }
 
 private fun calcIndentAnchorOffset(offset: Int, document: Document): Pair<Int, Int> {
