@@ -4,9 +4,12 @@ package com.intellij.platform.compose.swing.components
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.intellij.openapi.util.text.TextWithMnemonic
+import com.intellij.openapi.wm.ex.IdeFocusTraversalPolicy
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.dsl.builder.DEFAULT_COMMENT_WIDTH
+import com.intellij.ui.dsl.builder.DslComponentProperty
 import com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
 import com.intellij.ui.dsl.builder.components.DslLabel
 import com.intellij.ui.dsl.gridLayout.GridLayout
@@ -14,7 +17,10 @@ import com.intellij.ui.dsl.gridLayout.HorizontalAlign
 import com.intellij.ui.dsl.gridLayout.VerticalAlign
 import com.intellij.util.ThrowableRunnable
 import org.jetbrains.compose.swing.components.Label
+import org.jetbrains.compose.swing.components.text.TextField
+import org.jetbrains.compose.swing.components.text.rememberDocumentState
 import org.jetbrains.compose.swing.modifier.SwingModifier
+import org.jetbrains.compose.swing.modifier.appearance.clientProperty
 import org.jetbrains.compose.swing.modifier.appearance.testTag
 import org.jetbrains.compose.swing.node.SwingNode
 import org.jetbrains.compose.swing.test.ComposeSwingTest
@@ -43,6 +49,15 @@ import kotlin.test.assertTrue
  */
 @TestApplication
 class FormPanelContractTest {
+  private class InteractiveField : JComponent() {
+    val field = JTextField(10)
+
+    init {
+      add(field)
+      putClientProperty(DslComponentProperty.INTERACTIVE_COMPONENT, field)
+    }
+  }
+
   @Test
   fun theRowLabelFollowsItsFirstControlAndPosition() = runComposeSwingTest {
     var firstVisible by mutableStateOf(true)
@@ -113,7 +128,8 @@ class FormPanelContractTest {
     val plain = checkNotNull(layout.getConstraints(onNodeWithTag("plain").fetch<JTextField>()))
     assertEquals(HorizontalAlign.FILL, constraints.horizontalAlign)
     assertEquals(VerticalAlign.FILL, constraints.verticalAlign)
-    assertTrue(constraints.gaps.right > plain.gaps.right, "the column gap is wider than the default one: ${constraints.gaps} vs ${plain.gaps}")
+    assertTrue(constraints.gaps.right > plain.gaps.right,
+               "the column gap is wider than the default one: ${constraints.gaps} vs ${plain.gaps}")
   }
 
   @Test
@@ -244,6 +260,139 @@ class FormPanelContractTest {
       }
     }
     assertEquals("Set by the caller", checkBoxDescription())
+  }
+
+  @Test
+  fun theDescriptionMovesWhenAControlIsInsertedBeforeTheFirstControl() = runComposeSwingTest {
+    var insertFirst by mutableStateOf(false)
+    setContent {
+      FormPanel {
+        FormRow("Name:", comment = "Enter a name") {
+          if (insertFirst) {
+            TextField(state = rememberDocumentState(""), modifier = SwingModifier.testTag("inserted"), columns = 10)
+          }
+          TextField(state = rememberDocumentState(""), modifier = SwingModifier.testTag("original"), columns = 10)
+        }
+      }
+    }
+    val original = onNodeWithTag("original").fetch<JTextField>()
+    assertEquals("Enter a name", original.accessibleContext.accessibleDescription)
+
+    insertFirst = true
+    awaitIdle()
+    val inserted = onNodeWithTag("inserted").fetch<JTextField>()
+    assertEquals("Enter a name", inserted.accessibleContext.accessibleDescription)
+    assertNull(original.accessibleContext.accessibleDescription)
+
+    insertFirst = false
+    awaitIdle()
+    assertEquals("Enter a name", original.accessibleContext.accessibleDescription)
+    assertNull(inserted.accessibleContext.accessibleDescription)
+  }
+
+  @Test
+  fun callerDescriptionsSurviveInsertionAndRemoval() = runComposeSwingTest {
+    var insertFirst by mutableStateOf(false)
+    setContent {
+      FormPanel {
+        FormRow(comment = "Form description") {
+          if (insertFirst) {
+            TextField(state = rememberDocumentState(""), modifier = SwingModifier.testTag("inserted"), columns = 10)
+          }
+          TextField(state = rememberDocumentState(""), modifier = SwingModifier.testTag("original"), columns = 10)
+        }
+      }
+    }
+    val original = onNodeWithTag("original").fetch<JTextField>()
+    original.accessibleContext.accessibleDescription = "Caller description"
+    insertFirst = true
+    awaitIdle()
+    assertEquals("Caller description", original.accessibleContext.accessibleDescription)
+    insertFirst = false
+    awaitIdle()
+    assertEquals("Caller description", original.accessibleContext.accessibleDescription)
+  }
+
+  @Test
+  fun labelTargetsTheInteractiveComponentAndKeepsItsMnemonic() = runComposeSwingTest {
+    setContent {
+      FormPanel(modifier = SwingModifier.testTag("form")) {
+        FormRow("&Name:") {
+          SwingNode(factory = { InteractiveField() }, modifier = SwingModifier.testTag("container"))
+        }
+      }
+    }
+    val label = onNodeWithTag("form").fetch<JComponent>().components.filterIsInstance<JLabel>().single()
+    val field = onNodeWithTag("container").fetch<InteractiveField>().field
+    assertSame(field, label.labelFor)
+    val mnemonic = checkNotNull(TextWithMnemonic.fromMnemonicText(label.text))
+    assertEquals('N', mnemonic.mnemonicChar)
+    assertEquals("Name:", mnemonic.text)
+  }
+
+  @Test
+  fun labelAssignmentCanBeSkipped() = runComposeSwingTest {
+    setContent {
+      FormPanel(modifier = SwingModifier.testTag("form")) {
+        FormRow("Name:") {
+          TextField(
+            state = rememberDocumentState(""),
+            modifier = SwingModifier.testTag("field").clientProperty(DslComponentProperty.SKIP_LABEL_FOR_ASSIGNMENT, true),
+            columns = 10,
+          )
+        }
+      }
+    }
+    val label = onNodeWithTag("form").fetch<JComponent>().components.filterIsInstance<JLabel>().single()
+    val field = onNodeWithTag("field").fetch<JTextField>()
+    assertNull(label.labelFor)
+    assertNull(field.accessibleContext.accessibleName)
+  }
+
+  @Test
+  fun removingARowLabelClearsItsTarget() = runComposeSwingTest {
+    var labelText by mutableStateOf<String?>("Name:")
+    setContent {
+      FormPanel(modifier = SwingModifier.testTag("form")) {
+        FormRow(labelText) { TextField(state = rememberDocumentState(""), modifier = SwingModifier.testTag("field"), columns = 10) }
+      }
+    }
+    val form = onNodeWithTag("form").fetch<JComponent>()
+    val field = onNodeWithTag("field").fetch<JTextField>()
+    val label = form.components.filterIsInstance<JLabel>().single()
+    assertSame(field, label.labelFor)
+    labelText = null
+    awaitIdle()
+    assertNull(label.labelFor)
+    assertNull(field.accessibleContext.accessibleName)
+  }
+
+  @Test
+  fun nestedRowsKeepPreferredFocusWhenTheFirstRowChanges() = runComposeSwingTest {
+    var firstVisible by mutableStateOf(true)
+    setContent {
+      FormPanel(modifier = SwingModifier.testTag("form")) {
+        if (firstVisible) {
+          FormRow("First:") { TextField(state = rememberDocumentState(""), modifier = SwingModifier.testTag("first"), columns = 10) }
+        }
+        FormRow {
+          FormPanel {
+            FormRow("Nested:") { TextField(state = rememberDocumentState(""), modifier = SwingModifier.testTag("nested"), columns = 10) }
+          }
+        }
+      }
+    }
+    val form = onNodeWithTag("form").fetch<JComponent>()
+    val first = onNodeWithTag("first").fetch<JTextField>()
+    val nested = onNodeWithTag("nested").fetch<JTextField>()
+    assertSame(first, IdeFocusTraversalPolicy.getPreferredFocusedComponent(form))
+    firstVisible = false
+    awaitIdle()
+    assertSame(nested, IdeFocusTraversalPolicy.getPreferredFocusedComponent(form))
+    firstVisible = true
+    awaitIdle()
+    assertSame(onNodeWithTag("first").fetch<JTextField>(), IdeFocusTraversalPolicy.getPreferredFocusedComponent(form))
+    assertEquals("Nested:", nested.accessibleContext.accessibleName)
   }
 
   private fun ComposeSwingTest.checkBoxDescription(): String? =

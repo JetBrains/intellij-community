@@ -4,7 +4,6 @@ package com.intellij.platform.compose.swing.components
 import androidx.compose.runtime.Composable
 import com.intellij.icons.AllIcons
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.ui.components.JBLabel
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.BottomGap
@@ -15,9 +14,17 @@ import com.intellij.ui.dsl.builder.RightGap
 import com.intellij.ui.dsl.builder.TopGap
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.util.ui.JBUI
+import org.jetbrains.compose.swing.components.Label
+import org.jetbrains.compose.swing.components.button.CheckBox
+import org.jetbrains.compose.swing.components.layout.ScrollPane
+import org.jetbrains.compose.swing.components.style.icon
+import org.jetbrains.compose.swing.components.text.TextArea
+import org.jetbrains.compose.swing.components.text.TextField
+import org.jetbrains.compose.swing.components.text.rememberDocumentState
 import org.jetbrains.compose.swing.modifier.SwingModifier
 import org.jetbrains.compose.swing.modifier.appearance.testTag
-import org.jetbrains.compose.swing.node.SwingNode
+import org.jetbrains.compose.swing.style.accessibleDescription
+import org.jetbrains.compose.swing.style.accessibleName
 import org.jetbrains.compose.swing.test.runComposeSwingTest
 import org.jetbrains.compose.swing.test.screenshot.assertImagesPixelPerfect
 import org.jetbrains.compose.swing.test.screenshot.captureToImage
@@ -25,6 +32,7 @@ import org.junit.jupiter.api.Test
 import java.awt.Component
 import java.awt.Dimension
 import java.awt.image.BufferedImage
+import javax.swing.Icon
 import javax.swing.JCheckBox
 import javax.swing.JComponent
 import javax.swing.JLabel
@@ -45,9 +53,8 @@ import kotlin.test.assertTrue
  * row, a group or a comment off the children as something other than what the `panel {}` declaration beside
  * it says, which is the only thing the two sides still do separately.
  *
- * Each case is declared twice, once per DSL, out of the same Swing components, so what is compared is the
- * grid and nothing else. Components are paired by their type and the order they were declared in, which
- * the two declarations share.
+ * Each case is declared twice, once per DSL, with equivalent controls. Components are paired by type and
+ * declaration order. Icon labels are paired regardless of the label subclass.
  */
 @TestApplication
 class FormPanelParityTest {
@@ -63,6 +70,20 @@ class FormPanelParityTest {
       FormRow("Name:") { TextFieldControl() }
       FormRow("A rather longer label:") { TextFieldControl() }
       FormRow { CheckBoxControl("A row with no label at all") }
+    },
+  )
+
+  @Test
+  fun mnemonicLabelsAndCallerDescriptions() = assertParity(
+    dsl = {
+      row("&Name:") {
+        cell(newTextField().apply { accessibleContext.accessibleDescription = "Caller description" }).comment("Form description")
+      }
+    },
+    form = {
+      FormRow("&Name:", comment = "Form description") {
+        TextField(state = rememberDocumentState(""), columns = 20, style = { accessibleDescription("Caller description") })
+      }
     },
   )
 
@@ -367,12 +388,12 @@ class FormPanelParityTest {
     dsl = {
       row {
         cell(newTextField())
-        icon(AllIcons.General.Error).gap(RightGap.SMALL)
+        icon(AllIcons.General.Error).gap(RightGap.SMALL).component.accessibleContext.accessibleName = "Error"
         comment("Something is wrong with it", maxLineLength = DEFAULT_COMMENT_WIDTH)
       }
       row {
         cell(newTextField())
-        icon(AllIcons.General.Error)
+        icon(AllIcons.General.Error).component.accessibleContext.accessibleName = "Error"
         cell(newLabel("a whole gap away"))
       }
     },
@@ -585,6 +606,7 @@ class FormPanelParityTest {
    * subclass, so the class a component was declared with is the first one that has a name.
    */
   private fun kindOf(component: Component): Class<*> {
+    if (component is JLabel && component.icon != null) return Icon::class.java
     var kind: Class<*> = component.javaClass
     while (kind.isAnonymousClass) kind = kind.superclass
     return kind
@@ -609,28 +631,30 @@ class FormPanelParityTest {
 
   private fun newScrollPane(): JScrollPane = JScrollPane(JTextArea(4, 20))
 
-  /** What `panel {}`'s `icon(...)` builds, so the two sides compare the same component. */
-  private fun newIcon(): JLabel = JBLabel(AllIcons.General.Error)
-
   @Composable
   private fun TextFieldControl(modifier: SwingModifier = SwingModifier) =
-    SwingNode(factory = { newTextField() }, modifier = modifier)
+    TextField(state = rememberDocumentState(""), modifier = modifier, columns = 20)
 
   @Composable
   private fun CheckBoxControl(text: String, modifier: SwingModifier = SwingModifier) =
-    SwingNode(factory = { newCheckBox(text) }, modifier = modifier)
+    CheckBox(text, false, {}, modifier = modifier)
 
   @Composable
   private fun LabelControl(text: String, modifier: SwingModifier = SwingModifier) =
-    SwingNode(factory = { newLabel(text) }, modifier = modifier)
+    Label(text, modifier = modifier)
 
   @Composable
   private fun ScrollPaneControl(modifier: SwingModifier = SwingModifier) =
-    SwingNode(factory = { newScrollPane() }, modifier = modifier)
+    ScrollPane(modifier = modifier) {
+      Viewport { TextArea(state = rememberDocumentState(""), rows = 4, columns = 20) }
+    }
 
   @Composable
   private fun IconControl(modifier: SwingModifier = SwingModifier) =
-    SwingNode(factory = { newIcon() }, modifier = modifier)
+    Label("", modifier = modifier, style = {
+      icon(AllIcons.General.Error)
+      accessibleName("Error")
+    })
 }
 
 private const val FORM_TAG = "form-under-test"

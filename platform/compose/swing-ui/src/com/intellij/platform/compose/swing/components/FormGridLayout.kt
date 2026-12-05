@@ -84,7 +84,10 @@ internal class FormGridLayout : GridLayout(), MeasurementLayoutManager {
     // The cells the component held go when the grid is built again, which is what leaving them behind here
     // asks for. A component that was never given a cell is nothing to complain about either: it was accepted
     // without one in the first place.
-    marks.remove(checkJComponent(comp))
+    val component = checkJComponent(comp)
+    val childMarks = marks.remove(component)
+    childMarks?.updateAccessibleContextDescription(component, null)
+    if (childMarks?.mark is FormRowMark) (component as JLabel).labelFor = null
     gridOutOfDate = true
   }
 
@@ -154,7 +157,9 @@ internal class FormGridLayout : GridLayout(), MeasurementLayoutManager {
   private fun toRow(row: FormRowContent, spacing: SpacingConfiguration): GridFormRow {
     val comment = row.comment
     // As `cell(c).comment(...)` does, the comment describes the control it stands under.
-    row.cells.firstOrNull()?.component?.let { marks.getValue(it).updateAccessibleContextDescription(it, comment) }
+    row.cells.forEachIndexed { index, cell ->
+      marks.getValue(cell.component).updateAccessibleContextDescription(cell.component, if (index == 0) comment else null)
+    }
     row.label?.let { label ->
       label.labelFor = null
       row.cells.firstOrNull()?.let { labelComponent(label, it.component) }

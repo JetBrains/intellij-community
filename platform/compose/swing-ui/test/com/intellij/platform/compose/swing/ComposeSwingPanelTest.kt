@@ -9,17 +9,24 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.swing.components.Label
+import org.jetbrains.compose.swing.components.button.Button
 import org.jetbrains.compose.swing.foundation.layout.Alignment
 import org.jetbrains.compose.swing.foundation.layout.Column
 import org.jetbrains.compose.swing.foundation.layout.ConstrainedScope
 import org.jetbrains.compose.swing.foundation.layout.wrapContentHeight
 import org.jetbrains.compose.swing.modifier.SwingModifier
+import org.jetbrains.compose.swing.style.accessibleName
 import org.junit.jupiter.api.Test
 import java.awt.Component
 import java.awt.Container
+import javax.accessibility.Accessible
+import javax.accessibility.AccessibleRole
+import javax.swing.JButton
 import javax.swing.JLabel
+import javax.swing.JPanel
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -49,6 +56,9 @@ class ComposeSwingPanelTest {
   private val Container.labels: List<String>
     get() = components.filterIsInstance<JLabel>().map { it.text }
 
+  private val Container.descendants: List<Component>
+    get() = components.flatMap { listOf(it) + ((it as? Container)?.descendants.orEmpty()) }
+
   /** The host answers an IDE layout that asks for the content's height at a given width. */
   @Test
   fun theHeightTheHostAnswersFollowsTheWidthItIsAskedAbout() = timeoutRunBlocking(context = Dispatchers.EDT) {
@@ -71,6 +81,60 @@ class ComposeSwingPanelTest {
       assertEquals(0, label.y)
       assertEquals(label.preferredSize.height, label.height, "the label keeps its own height")
       assertEquals(300, label.width, "the label still fills the width of the host")
+    }
+  }
+
+  @Test
+  fun theAccessibleTreeAndFocusCycleSurviveHostReattachment() = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val content: @Composable ConstrainedScope.() -> Unit = {
+      Column {
+        Button("", {}, style = { accessibleName("first") })
+        Button("", {}, style = { accessibleName("second") })
+      }
+    }
+    withComposedPanel(content) { panel ->
+      val context = panel.accessibleContext
+      context.accessibleName = "settings"
+      context.accessibleDescription = "Compose Swing page"
+      val accessibleChildren = (0 until context.accessibleChildrenCount).map { context.getAccessibleChild(it) }
+      val buttons = panel.descendants.filterIsInstance<JButton>()
+      val swingButtons = listOf("first", "second").map { name ->
+        JButton().apply { accessibleContext.accessibleName = name }
+      }
+      val swingPanel = JPanel().apply {
+        accessibleContext.accessibleName = "settings"
+        accessibleContext.accessibleDescription = "Compose Swing page"
+        add(JPanel().apply { swingButtons.forEach(::add) })
+      }
+      val firstParent = JPanel().apply { isFocusCycleRoot = true }
+      val secondParent = JPanel().apply { isFocusCycleRoot = true }
+      val swingParent = JPanel().apply { isFocusCycleRoot = true }
+
+      assertEquals(AccessibleRole.PANEL, context.accessibleRole)
+      assertEquals("settings", context.accessibleName)
+      assertEquals("Compose Swing page", context.accessibleDescription)
+      assertEquals(AccessibleRole.PANEL, accessibleChildren.single()?.accessibleContext?.accessibleRole)
+      assertEquals(accessibleDescendantRoles(swingPanel), accessibleDescendantRoles(panel))
+      assertEquals(accessibleDescendantNames(swingPanel), accessibleDescendantNames(panel))
+      assertEquals(setOf("first", "second"), buttons.map { it.accessibleContext.accessibleName }.toSet())
+      assertFalse(panel.isFocusCycleRoot)
+      assertFalse(panel.isFocusTraversalPolicyProvider)
+
+      firstParent.add(panel)
+      swingParent.add(swingPanel)
+      assertTrue(buttons.all { it.focusCycleRootAncestor === firstParent })
+      assertTrue(buttons.all { it.isFocusable })
+      assertTrue(swingButtons.all { it.focusCycleRootAncestor === swingParent && it.isFocusable })
+      assertEquals(swingParent.focusTraversalPolicy.javaClass, firstParent.focusTraversalPolicy.javaClass)
+      firstParent.remove(panel)
+      secondParent.add(panel)
+
+      assertSame(context, panel.accessibleContext)
+      assertSame(accessibleChildren[0], context.getAccessibleChild(0))
+      assertEquals(accessibleDescendantRoles(swingPanel), accessibleDescendantRoles(panel))
+      assertEquals(accessibleDescendantNames(swingPanel), accessibleDescendantNames(panel))
+      assertTrue(buttons.all { it.focusCycleRootAncestor === secondParent })
+      assertEquals(swingParent.focusTraversalPolicy.javaClass, secondParent.focusTraversalPolicy.javaClass)
     }
   }
 
@@ -148,6 +212,20 @@ class ComposeSwingPanelTest {
       Disposer.dispose(composition)
     }
   }
+
+  private fun accessibleDescendantNames(accessible: Accessible): List<String> =
+    accessibleDescendants(accessible).mapNotNull { it.accessibleContext.accessibleName }
+
+  private fun accessibleDescendantRoles(accessible: Accessible): List<AccessibleRole> =
+    accessibleDescendants(accessible).map { it.accessibleContext.accessibleRole }
+
+  private fun accessibleDescendants(accessible: Accessible): List<Accessible> {
+    val context = accessible.accessibleContext
+    return (0 until context.accessibleChildrenCount).flatMap { index ->
+      context.getAccessibleChild(index)?.let { listOf(it) + accessibleDescendants(it) } ?: emptyList()
+    }
+  }
+
 
   private companion object {
     const val LONG_TEXT: String =
