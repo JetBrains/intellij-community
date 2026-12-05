@@ -239,17 +239,6 @@ fn product_info_with(builtin_modules: Option<&str>) -> String {
 /// class path states none.
 #[test]
 fn product_info_states_the_builtin_modules_at_the_kotlin_positions() {
-    let builtin_modules = r#"{
-      "layout": [
-        {"name": "com.intellij", "kind": "plugin", "classPath": ["lib/app.jar", "lib/util.jar"]},
-        {"name": "com.intellij.modules.platform", "kind": "pluginAlias"},
-        {"name": "intellij.platform.vcs", "kind": "productModuleV2", "classPath": ["lib/modules/vcs.jar"]},
-        {"name": "com.intellij.modules.lang", "kind": "pluginAlias"},
-        {"name": "intellij.git", "kind": "moduleV2", "classPath": []}
-      ],
-      "plugins": ["com.intellij", "Git4Idea"],
-      "fileExtensions": ["*.java", "*.kt"]
-    }"#;
     let lists = r#",
   "bundledPlugins": [
     "com.intellij",
@@ -293,12 +282,21 @@ fn product_info_states_the_builtin_modules_at_the_kotlin_positions() {
       "kind": "moduleV2"
     }
   ]"#;
+    // The input layout is the expected one, with an empty class path on the item that states none.
+    let mut items: Value = serde_json::from_str(layout.strip_prefix(",\n  \"layout\": ").unwrap()).unwrap();
+    items[4]["classPath"] = serde_json::json!([]);
+    let builtin_modules = serde_json::json!({
+        "layout": items,
+        "plugins": ["com.intellij", "Git4Idea"],
+        "fileExtensions": ["*.java", "*.kt"],
+    })
+    .to_string();
     let without = product_info_with(None);
     let flavors = without.find(",\n  \"flavors\": ").expect("the model states a flavor");
     assert!(without[..flavors].contains("\n  \"customProperties\": "), "{without}");
     let end = without.strip_suffix("\n}").expect("the object ends the text");
     let expected = format!("{}{lists}{}{layout}\n}}", &without[..flavors], &end[flavors..]);
-    assert_eq!(product_info_with(Some(builtin_modules)), expected);
+    assert_eq!(product_info_with(Some(&builtin_modules)), expected);
 }
 
 /// `productInfoJsonWithBuiltinModules` writes no key for an empty list.

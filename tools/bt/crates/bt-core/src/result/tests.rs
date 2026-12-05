@@ -5,7 +5,7 @@ use super::*;
 use crate::bep::parse_bep;
 use crate::fake::{
     AttemptSpec, BUCKETING_XML, FakeRuntime, attempt, bep_lines, case, failing, loading_failure_events, suite, suite_xml,
-    test_result_event, wrapper_xml,
+    test_result_event, timed_report, wrapper_xml,
 };
 
 #[test]
@@ -811,14 +811,6 @@ fn a_shard_timeout_without_an_interrupted_test_still_fails_the_run() {
     assert_eq!(result.timeouts.len(), 1);
     assert_eq!(result.timeouts[0].interrupted, Vec::<String>::new());
     assert_eq!(result.failures, []);
-}
-
-fn timed_report(suites: &[(&str, f64)]) -> String {
-    let body: String = suites
-        .iter()
-        .map(|(name, seconds)| format!(r#"<testsuite name="{name}" tests="1" time="{seconds}"/>"#))
-        .collect();
-    format!("<testsuites>{body}</testsuites>")
 }
 
 /// The fixed seconds of a shard are its wall time less its class seconds, and the target takes the median of its shards.

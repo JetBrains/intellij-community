@@ -110,6 +110,17 @@ fn snapshot(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     files
 }
 
+/// Writes `recipe`, runs the packer on it and answers its error output. The run must fail and change no file of
+/// `base`; `case` names the run in a failure.
+fn refused_run(base: &Path, recipe: &str, case: &str) -> String {
+    write_recipe(base, recipe);
+    let before = snapshot(base);
+    let outcome = run_in(base, &[flag_file_argument(base)]);
+    assert_eq!(outcome.code, FAILURE, "{case}: {}", outcome.stderr);
+    assert_eq!(snapshot(base), before, "{case}: a refused recipe changed the packing files");
+    outcome.stderr
+}
+
 fn file_names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
         .expect("a readable directory")
@@ -248,43 +259,25 @@ fn natives_mode_creates_each_directory_with_mode_0755() {
 #[test]
 fn natives_mode_refuses_a_trace_destination_inside_the_tree() {
     let dir = pack_one_native_jar();
-    write_recipe(
+    let stderr = refused_run(
         dir.path(),
         "output=out/intellij.libraries.jna.jar\nmetadata-file=jna.metadata.json\ntrace-file=out/native\n\
          native-tree=out/native\nnative-variant=darwin_aarch64\nnative-lib=jna\nlibrary=jna-5.14.0.jar\n",
+        "a trace destination in the tree",
     );
-    let before = snapshot(dir.path());
-    let outcome = run_in(dir.path(), &[flag_file_argument(dir.path())]);
-    assert_eq!(outcome.code, FAILURE, "{}", outcome.stderr);
-    assert!(
-        outcome.stderr.contains("a trace destination is another output"),
-        "{}",
-        outcome.stderr
-    );
-    assert_eq!(
-        snapshot(dir.path()),
-        before,
-        "a refused trace destination changed the packing files"
-    );
+    assert!(stderr.contains("a trace destination is another output"), "{stderr}");
 }
 
 #[test]
 fn natives_mode_fails_before_writing_when_the_recipe_is_incomplete() {
     let dir = pack_one_native_jar();
-    write_recipe(
+    let stderr = refused_run(
         dir.path(),
         "output=out/intellij.libraries.jna.jar\nmetadata-file=jna.metadata.json\n\
          native-tree=out/native\nnative-lib=jna\nlibrary=jna-5.14.0.jar\n",
+        "an incomplete natives recipe",
     );
-    let before = snapshot(dir.path());
-    let outcome = run_in(dir.path(), &[flag_file_argument(dir.path())]);
-    assert_eq!(outcome.code, FAILURE, "{}", outcome.stderr);
-    assert!(outcome.stderr.contains("require each other"), "{}", outcome.stderr);
-    assert_eq!(
-        snapshot(dir.path()),
-        before,
-        "an incomplete natives recipe changed the packing files"
-    );
+    assert!(stderr.contains("require each other"), "{stderr}");
 }
 
 #[test]
@@ -303,13 +296,9 @@ fn packing_rejects_absolute_metadata_aliases_before_writing() {
                 base.display(),
                 base.join("module.jar").display()
             );
-            write_recipe(base, &recipe);
-            let before = snapshot(base);
-            let outcome = run_in(base, &[flag_file_argument(base)]);
             let case = format!("{alias}{destination}");
-            assert_eq!(outcome.code, FAILURE, "{case}: {}", outcome.stderr);
-            assert!(outcome.stderr.contains("has a `.` or `..` component"), "{case}: {}", outcome.stderr);
-            assert_eq!(snapshot(base), before, "{case}: a refused metadata alias changed the packing files");
+            let stderr = refused_run(base, &recipe, &case);
+            assert!(stderr.contains("has a `.` or `..` component"), "{case}: {stderr}");
         }
     }
 }
@@ -339,29 +328,22 @@ fn packing_rejects_effective_trace_collisions_before_writing() {
                 "absolute parent" => format!("{}/unused/../{destination}", base.display()),
                 _ => destination.to_owned(),
             };
-            write_recipe(
+            let case = format!("{destination}/{variant}");
+            let stderr = refused_run(
                 base,
                 &format!(
                     "output=out/example.jar\nmetadata-file=example.metadata.json\ntrace-file={trace_file}\n\
                      module=module.jar\nlibrary=library.jar\nfile=resource.txt=resource.txt\npatch=META-INF/plugin.xml=plugin.xml\n"
                 ),
+                &case,
             );
-            let before = snapshot(base);
-            let outcome = run_in(base, &[flag_file_argument(base)]);
-            let case = format!("{destination}/{variant}");
-            assert_eq!(outcome.code, FAILURE, "{case}: {}", outcome.stderr);
             // The Go packer cleaned an alias and then found the collision. The recipe parser refuses the alias itself.
             let refused = if variant.starts_with("absolute ") {
-                outcome.stderr.contains("has a `.` or `..` component")
+                stderr.contains("has a `.` or `..` component")
             } else {
-                outcome.stderr.contains("a trace destination")
+                stderr.contains("a trace destination")
             };
-            assert!(refused, "{case}: expected a trace collision, got {}", outcome.stderr);
-            assert_eq!(
-                snapshot(base),
-                before,
-                "{case}: a refused trace destination changed the packing files"
-            );
+            assert!(refused, "{case}: expected a trace collision, got {stderr}");
         }
     }
 }
@@ -507,10 +489,10 @@ fn the_duplicate_report_comes_before_the_error_of_a_failed_inventory() {
 fn a_recipe_of_two_jars_fails_before_writing() {
     let dir = pack_one_jar("");
     let base = dir.path();
-    write_recipe(base, "output=out/a.jar\nmodule=module.jar\noutput=out/b.jar\nmodule=module.jar\n");
-    let before = snapshot(base);
-    let outcome = run_in(base, &[flag_file_argument(base)]);
-    assert_eq!(outcome.code, FAILURE, "{}", outcome.stderr);
-    assert!(outcome.stderr.contains("a recipe packs one jar"), "{}", outcome.stderr);
-    assert_eq!(snapshot(base), before, "a refused recipe changed the packing files");
+    let stderr = refused_run(
+        base,
+        "output=out/a.jar\nmodule=module.jar\noutput=out/b.jar\nmodule=module.jar\n",
+        "two jars",
+    );
+    assert!(stderr.contains("a recipe packs one jar"), "{stderr}");
 }

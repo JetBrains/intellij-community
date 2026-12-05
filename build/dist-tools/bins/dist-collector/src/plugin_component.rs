@@ -463,28 +463,31 @@ impl PluginComponentSpec {
     /// The files of the component and the classpath record of the plugin. The collector writes the record of both
     /// shapes from the files and the classpath descriptor.
     pub(crate) fn collect(&self, parent: &trace::Span) -> anyhow::Result<(Vec<SourcedFile>, Vec<u8>)> {
-        match self {
-            Self::Prepared(spec) => {
-                let files = in_span(&parent.child("merge plugin component metadata"), || {
-                    let mut files = collect_prepared(spec)?;
-                    spec.executables.apply(&spec.plugin_directory, &mut files)?;
-                    Ok(files)
-                })?;
-                let descriptor = std::fs::read(&spec.descriptor).with_context(|| format!("read {}", spec.descriptor))?;
-                let classpath = crate::plugin_classpath::component_record(&spec.plugin_directory, &descriptor, &files)?;
-                Ok((files, classpath))
-            }
-            Self::Packed(spec) => {
-                let files = in_span(&parent.child("collect packed plugin jars"), || {
-                    let mut files = collect_packed(spec)?;
-                    spec.executables.apply(&spec.plugin_directory, &mut files)?;
-                    Ok(files)
-                })?;
-                let descriptor = std::fs::read(&spec.descriptor).with_context(|| format!("read {}", spec.descriptor))?;
-                let classpath = crate::plugin_classpath::component_record(&spec.plugin_directory, &descriptor, &files)?;
-                Ok((files, classpath))
-            }
-        }
+        let (span, plugin_directory, descriptor_file, executables) = match self {
+            Self::Prepared(spec) => (
+                "merge plugin component metadata",
+                &spec.plugin_directory,
+                &spec.descriptor,
+                &spec.executables,
+            ),
+            Self::Packed(spec) => (
+                "collect packed plugin jars",
+                &spec.plugin_directory,
+                &spec.descriptor,
+                &spec.executables,
+            ),
+        };
+        let files = in_span(&parent.child(span), || {
+            let mut files = match self {
+                Self::Prepared(spec) => collect_prepared(spec)?,
+                Self::Packed(spec) => collect_packed(spec)?,
+            };
+            executables.apply(plugin_directory, &mut files)?;
+            Ok(files)
+        })?;
+        let descriptor = std::fs::read(descriptor_file).with_context(|| format!("read {descriptor_file}"))?;
+        let classpath = crate::plugin_classpath::component_record(plugin_directory, &descriptor, &files)?;
+        Ok((files, classpath))
     }
 }
 

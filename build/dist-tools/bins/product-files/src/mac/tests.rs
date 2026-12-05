@@ -71,17 +71,22 @@ fn template() -> Vec<TemplateFile> {
         .collect()
 }
 
-fn render(model: &LaunchModel, application_info: &ApplicationInfo, platform: &str) -> Vec<(String, String)> {
-    let product = Product {
+/// The product of `model` with no build date and no optional value.
+fn product<'a>(model: &'a LaunchModel, application_info: &'a ApplicationInfo, build_number: &'a str) -> Product<'a> {
+    Product {
         model,
         application_info,
-        build_number: "263.SNAPSHOT",
+        build_number,
         build_date: "",
         core_class_path: None,
         git_revision: None,
         plugin_repository_artifacts_url: None,
         builtin_modules: None,
-    };
+    }
+}
+
+fn render(model: &LaunchModel, application_info: &ApplicationInfo, platform: &str) -> Vec<(String, String)> {
+    let product = product(model, application_info, "263.SNAPSHOT");
     let bundle = model.mac_bundle.as_ref().unwrap();
     render_mac_bundle(
         &product,
@@ -186,16 +191,7 @@ fn the_eap_flag_and_the_minor_version_decide_the_version() {
 fn the_year_is_the_year_of_the_pinned_build_date() {
     let model = mac_model();
     let info = application_info("release");
-    let product = Product {
-        model: &model,
-        application_info: &info,
-        build_number: "263.1",
-        build_date: "",
-        core_class_path: None,
-        git_revision: None,
-        plugin_repository_artifacts_url: None,
-        builtin_modules: None,
-    };
+    let product = product(&model, &info, "263.1");
     let bundle = model.mac_bundle.as_ref().unwrap();
     let platform = parse_platform("darwin_aarch64").unwrap();
     // 2026-12-31T23:59:59Z and 2027-01-01T00:00:00Z.
@@ -289,16 +285,7 @@ fn template_paths_are_the_paths_below_contents() {
 fn the_template_must_hold_one_info_plist() {
     let model = mac_model();
     let info = application_info("idea");
-    let product = Product {
-        model: &model,
-        application_info: &info,
-        build_number: "263.SNAPSHOT",
-        build_date: "",
-        core_class_path: None,
-        git_revision: None,
-        plugin_repository_artifacts_url: None,
-        builtin_modules: None,
-    };
+    let product = product(&model, &info, "263.SNAPSHOT");
     let bundle = model.mac_bundle.as_ref().unwrap();
     let platform = parse_platform("darwin_aarch64").unwrap();
     let strings = || TemplateFile {

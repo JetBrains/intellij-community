@@ -64,6 +64,15 @@ pub fn timing(label: &str, classes: &[(&str, f64)]) -> crate::result::TargetTimi
     }
 }
 
+/// A test.xml with one suite per class and its seconds.
+pub fn timed_report(suites: &[(&str, f64)]) -> String {
+    let body: String = suites
+        .iter()
+        .map(|(name, seconds)| format!(r#"<testsuite name="{name}" tests="1" time="{seconds}"/>"#))
+        .collect();
+    format!("<testsuites>{body}</testsuites>")
+}
+
 /// The fixture lane table [`LANES_TEXT`] after `edit` changed its fast lane, as JSON text.
 pub fn lanes_text_with_fast_lane(edit: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>)) -> String {
     let mut lanes: serde_json::Value = serde_json::from_str(LANES_TEXT).expect("the fixture lane table parses");
