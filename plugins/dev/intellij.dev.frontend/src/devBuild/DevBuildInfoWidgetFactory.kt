@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.openapi.wm.impl.status.dev
+package com.intellij.dev.frontend.devBuild
 
+import com.intellij.dev.frontend.DevFrontendBundle
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeTooltip
 import com.intellij.ide.IdeTooltipManager
@@ -23,7 +24,6 @@ import com.intellij.ui.ColorUtil
 import com.intellij.ui.JBColor
 import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.SimpleTextAttributes
-import com.intellij.ui.UIBundle
 import com.intellij.ui.dsl.builder.Cell
 import com.intellij.ui.dsl.builder.IntelliJSpacingConfiguration
 import com.intellij.ui.dsl.builder.Panel
@@ -59,7 +59,7 @@ private val LOG = logger<DevBuildInfoWidgetFactory>()
 internal class DevBuildInfoWidgetFactory : StatusBarWidgetFactory {
   override fun getId(): String = ID
 
-  override fun getDisplayName(): String = UIBundle.message("status.bar.dev.build.widget.name")
+  override fun getDisplayName(): String = DevFrontendBundle.message("status.bar.dev.build.widget.name")
 
   override fun isAvailable(project: Project): Boolean {
     return AppMode.isRunningFromDevBuild() &&
@@ -91,7 +91,7 @@ private class DevBuildInfoComponent(info: DevBuildInfo) : SimpleColoredComponent
     isOpaque = false
     // the status bar sets the widget border, which gives all the padding
     ipad = JBInsets.emptyInsets()
-    append(UIBundle.message("status.bar.dev.build.widget.text.dev"), SimpleTextAttributes.GRAYED_ATTRIBUTES)
+    append(DevFrontendBundle.message("status.bar.dev.build.widget.text.dev"), SimpleTextAttributes.GRAYED_ATTRIBUTES)
     append(SEPARATOR, SimpleTextAttributes.GRAYED_ATTRIBUTES)
     append(info.branch)
     append(SEPARATOR, SimpleTextAttributes.GRAYED_ATTRIBUTES)
@@ -113,10 +113,10 @@ private const val SEPARATOR: @NlsSafe String = " · "
  */
 private fun createAccessibleDescription(info: DevBuildInfo): @NlsSafe String {
   return listOfNotNull(
-    UIBundle.message("status.bar.dev.build.widget.tooltip.branch") + " " + info.branch,
-    info.commit?.let { UIBundle.message("status.bar.dev.build.widget.tooltip.commit") + " " + it.take(10) },
-    UIBundle.message("status.bar.dev.build.widget.tooltip.built") + " " + DateFormatUtil.formatDateTime(info.buildTimeMillis),
-    UIBundle.message("status.bar.dev.build.widget.tooltip.checkout") + " " + FileUtil.getLocationRelativeToUserHome(info.checkout.toString()),
+    DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.branch") + " " + info.branch,
+    info.commit?.let { DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.commit") + " " + it.take(10) },
+    DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.built") + " " + DateFormatUtil.formatDateTime(info.buildTimeMillis),
+    DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.checkout") + " " + FileUtil.getLocationRelativeToUserHome(info.checkout.toString()),
   ).joinToString(", ")
 }
 
@@ -167,7 +167,7 @@ private fun createTooltipContent(info: DevBuildInfo, service: DevBuildInfoServic
   val content = panel {
     customizeSpacingConfiguration(TOOLTIP_SPACING) {
       row {
-        label(UIBundle.message("status.bar.dev.build.widget.tooltip.title")).bold().applyToComponent {
+        label(DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.title")).bold().applyToComponent {
           foreground = UIUtil.getToolTipForeground()
         }
       }
@@ -186,7 +186,7 @@ private fun createTooltipContent(info: DevBuildInfo, service: DevBuildInfoServic
       infoRow(AllIcons.Nodes.Folder, "status.bar.dev.build.widget.tooltip.checkout") {
         monospacedValue(checkout)
         if (hasParentIde) {
-          link(UIBundle.message("status.bar.dev.build.widget.tooltip.open.in.parent.ide")) {
+          link(DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.open.in.parent.ide")) {
             hideTooltip()
             service.openInParentIde()
           }.applyToComponent { foreground = TOOLTIP_LINK_FOREGROUND }
@@ -198,10 +198,10 @@ private fun createTooltipContent(info: DevBuildInfo, service: DevBuildInfoServic
   return content
 }
 
-private fun Panel.infoRow(icon: Icon, labelKey: @PropertyKey(resourceBundle = "messages.UIBundle") String, value: Row.() -> Unit) {
+private fun Panel.infoRow(icon: Icon, labelKey: @PropertyKey(resourceBundle = "messages.DevFrontendBundle") String, value: Row.() -> Unit) {
   row {
     icon(tooltipIcon(icon)).gap(RightGap.SMALL)
-    label(UIBundle.message(labelKey)).applyToComponent { foreground = TOOLTIP_LABEL_FOREGROUND }
+    label(DevFrontendBundle.message(labelKey)).applyToComponent { foreground = TOOLTIP_LABEL_FOREGROUND }
     value()
   }.layout(RowLayout.PARENT_GRID)
 }

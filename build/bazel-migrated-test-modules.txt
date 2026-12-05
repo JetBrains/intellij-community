@@ -86,6 +86,7 @@ intellij.debugger.logpoints.java.tests
 intellij.debuggerMcp.skills.tests
 intellij.debuggerMcp.skills.tests.devBuild
 intellij.debuggerMcp.tests
+intellij.dev.frontend.tests
 intellij.dev.leakDetection.tests
 intellij.dev.pluginLoading.tests
 intellij.devkit.apiDump.lang.tests

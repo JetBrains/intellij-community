@@ -364,6 +364,7 @@
     <orderEntry type="module" module-name="intellij.platform.discoverability.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.dev.leakDetection.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.dev.pluginLoading.tests" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.dev.frontend.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.mcpserver.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.java.mcp.tests" scope="TEST" />
     <orderEntry type="module" module-name="intellij.kotlin.mcp.tests" scope="TEST" />

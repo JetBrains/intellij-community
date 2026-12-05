@@ -785,6 +785,7 @@ jvm_library(
         "//platform/discoverability:discoverability-tests_test_lib",
         "//plugins/dev/intellij.dev.leakDetection:leakDetection-tests_test_lib",
         "//plugins/dev/intellij.dev.pluginLoading:pluginLoading-tests_test_lib",
+        "//plugins/dev/intellij.dev.frontend:frontend-tests_test_lib",
         "//plugins/mcp-server/tests:tests_test_lib",
         "//java/mcp:mcp-tests_test_lib",
         "//plugins/kotlin/mcp:mcp-tests_test_lib",

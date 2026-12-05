@@ -1363,6 +1363,7 @@ plugins/dev intellij.dev.noJava.plugin.main intellij.dev.plugin.main
 plugins/dev/intellij.dev intellij.dev
 plugins/dev/intellij.dev.codeInsight intellij.dev.codeInsight
 plugins/dev/intellij.dev.core intellij.dev.core
+plugins/dev/intellij.dev.frontend intellij.dev.frontend intellij.dev.frontend.tests
 plugins/dev/intellij.dev.leakDetection intellij.dev.leakDetection intellij.dev.leakDetection.tests
 plugins/dev/intellij.dev.pluginLoading intellij.dev.pluginLoading intellij.dev.pluginLoading.tests
 plugins/dev/intellij.dev.psiViewer intellij.dev.psiViewer

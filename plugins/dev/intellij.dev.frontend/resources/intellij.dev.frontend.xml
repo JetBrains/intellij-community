@@ -1,0 +1,25 @@
+<idea-plugin>
+  <dependencies>
+    <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+    <module name="intellij.platform.buildData"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.core.impl"/>
+    <module name="intellij.platform.core.ui"/>
+    <module name="intellij.platform.editor.ui"/>
+    <module name="intellij.platform.frontend"/>
+    <module name="intellij.platform.ide"/>
+    <module name="intellij.platform.ide.core"/>
+    <module name="intellij.platform.ide.impl"/>
+    <module name="intellij.platform.util.ui"/>
+    <!-- endregion -->
+  </dependencies>
+  <extensions defaultExtensionNs="com.intellij">
+    <statusBarWidgetFactory id="DevBuildInfo" implementation="com.intellij.dev.frontend.devBuild.DevBuildInfoWidgetFactory"
+                            order="before Memory"/>
+  </extensions>
+
+  <applicationListeners>
+    <listener class="com.intellij.dev.frontend.devBuild.DevBuildInfoAppLifecycleListener"
+              topic="com.intellij.ide.AppLifecycleListener" activeInHeadlessMode="false" activeInTestMode="false"/>
+  </applicationListeners>
+</idea-plugin>
