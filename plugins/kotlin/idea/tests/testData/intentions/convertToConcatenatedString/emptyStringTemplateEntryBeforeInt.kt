@@ -1,0 +1,1 @@
+fun foo(i: Int): String = <caret>"${""}$i"

@@ -3497,6 +3497,16 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
             runTest("../../../idea/tests/testData/intentions/convertToConcatenatedString/emptyBraces.kt");
         }
 
+        @TestMetadata("emptyStringTemplateEntry.kt")
+        public void testEmptyStringTemplateEntry() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/convertToConcatenatedString/emptyStringTemplateEntry.kt");
+        }
+
+        @TestMetadata("emptyStringTemplateEntryBeforeInt.kt")
+        public void testEmptyStringTemplateEntryBeforeInt() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/convertToConcatenatedString/emptyStringTemplateEntryBeforeInt.kt");
+        }
+
         @TestMetadata("handlesEscapeString.kt")
         public void testHandlesEscapeString() throws Exception {
             runTest("../../../idea/tests/testData/intentions/convertToConcatenatedString/handlesEscapeString.kt");

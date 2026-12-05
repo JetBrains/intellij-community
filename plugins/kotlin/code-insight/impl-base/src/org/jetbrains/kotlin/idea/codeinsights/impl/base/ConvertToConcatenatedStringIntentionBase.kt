@@ -49,14 +49,17 @@ abstract class ConvertToConcatenatedStringIntentionBase : PsiUpdateModCommandAct
         val psiFactory = KtPsiFactory(element.project)
         val oldPrefixLength = element.entryPrefixLength
 
-        val entries = element.entries.filterNot { it is KtStringTemplateEntryWithExpression && it.expression == null }
-        val convertFirstEntryExplicitly = entries.firstOrNull().needsExplicitToStringConversion()
-        val unmergedOperandsQueue = ArrayDeque<KtExpression>()
-
-        entries.flatMapTo(unmergedOperandsQueue) { topLevelEntry ->
-            topLevelEntry.toOperandExpressions(psiFactory, oldPrefixLength, isSingleQuoted = element.isSingleQuoted())
+        val operandsByEntry = element.entries
+            .map { entry -> entry to entry.toOperandExpressions(psiFactory, oldPrefixLength, isSingleQuoted = element.isSingleQuoted()) }
+            .filter { (_, operands) -> operands.isNotEmpty() }
+        if (operandsByEntry.isEmpty()) {
+            element.replace(createStringTemplate(psiFactory, "", prefixLength = 1, isMultiQuoted = !element.isSingleQuoted()))
+            return
         }
-        if (convertFirstEntryExplicitly) convertFirstToString(unmergedOperandsQueue, psiFactory)
+
+        val unmergedOperandsQueue = ArrayDeque<KtExpression>()
+        operandsByEntry.flatMapTo(unmergedOperandsQueue) { (_, operands) -> operands }
+        if (operandsByEntry.first().first.needsExplicitToStringConversion()) convertFirstToString(unmergedOperandsQueue, psiFactory)
 
         val mergedOperands = mergeStringGroups(unmergedOperandsQueue, psiFactory)
         val replacement = psiFactory
