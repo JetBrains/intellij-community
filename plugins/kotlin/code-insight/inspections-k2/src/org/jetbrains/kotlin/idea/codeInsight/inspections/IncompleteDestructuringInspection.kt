@@ -11,15 +11,19 @@ import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
 import org.jetbrains.kotlin.analysis.api.rendering.renderToString
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
+import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.idea.base.codeInsight.KotlinDeclarationNameValidator
 import org.jetbrains.kotlin.idea.base.codeInsight.KotlinNameSuggestionProvider
+import org.jetbrains.kotlin.idea.base.projectStructure.languageVersionSettings
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinApplicableInspectionBase
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
 import org.jetbrains.kotlin.idea.codeinsight.utils.extractPrimaryParameters
+import org.jetbrains.kotlin.idea.codeinsight.utils.isFullValueClassDestructuring
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.applicators.ApplicabilityRanges
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.extractionEngine.KotlinNameSuggester
 import org.jetbrains.kotlin.idea.util.withShortDenotableSubtypes
+import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
 import org.jetbrains.kotlin.psi.KtPsiFactory
@@ -52,8 +56,17 @@ internal class IncompleteDestructuringInspection :
         val currentEntries = element.entries
         if (currentEntries.size == primaryParameters.size) return null
 
-        val names = generateNames(element, primaryParameters)
-        val types = generateTypesIfNeeded(element, primaryParameters)
+        val (names, types) = if (element.isNameBasedShortForm()) {
+            val usedNames = currentEntries.mapTo(HashSet()) { it.nameAsName }
+            val missingParameters = primaryParameters.filter { it.name !in usedNames }
+            if (missingParameters.isEmpty()) return null
+            val nameValidator = createNameValidator(element)
+            if (missingParameters.any { !nameValidator.validate(it.name.asString()) }) return null
+            missingParameters.map { it.name.render() } to generateTypesIfNeeded(element, missingParameters)
+        } else {
+            generateNames(element, primaryParameters).drop(currentEntries.size) to
+                    generateTypesIfNeeded(element, primaryParameters).drop(currentEntries.size)
+        }
 
         val psiFactory = KtPsiFactory(element.project)
 
@@ -61,7 +74,6 @@ internal class IncompleteDestructuringInspection :
             .zip(types)
             .map { (name, type) -> "$name: $type" }
             .ifEmpty { names }
-            .drop(currentEntries.size)
             .let { psiFactory.createDestructuringDeclaration("val (${it.joinToString(separator = ",")}) = TODO()").entries }
 
         return Context(additionalEntries)
@@ -103,16 +115,31 @@ internal class IncompleteDestructuringInspection :
     }
 }
 
+/**
+ * True when the entries of this destructuring declaration are matched to properties by name, not by position.
+ */
+context(_: KaSession)
+private fun KtDestructuringDeclaration.isNameBasedShortForm(): Boolean {
+    if (hasSquareBrackets() || isFullForm()) return false
+    if (isFullValueClassDestructuring()) return true
+    val settings = languageVersionSettings
+    return settings.supportsFeature(LanguageFeature.NameBasedDestructuring) &&
+            settings.supportsFeature(LanguageFeature.EnableNameBasedDestructuringShortForm)
+}
+
+private fun createNameValidator(element: KtDestructuringDeclaration): KotlinDeclarationNameValidator =
+    KotlinDeclarationNameValidator(
+        visibleDeclarationsContext = element,
+        checkVisibleDeclarationsContext = true,
+        target = KotlinNameSuggestionProvider.ValidatorTarget.VARIABLE
+    )
+
 context(session: KaSession)
 private fun generateNames(
     element: KtDestructuringDeclaration,
     primaryParameters: List<KaValueParameterSymbol>,
 ): List<String> {
-    val nameValidator = KotlinDeclarationNameValidator(
-        visibleDeclarationsContext = element,
-        checkVisibleDeclarationsContext = true,
-        target = KotlinNameSuggestionProvider.ValidatorTarget.VARIABLE
-    )
+    val nameValidator = createNameValidator(element)
 
     return primaryParameters.map { parameter ->
         val baseName = parameter.name.asString()
