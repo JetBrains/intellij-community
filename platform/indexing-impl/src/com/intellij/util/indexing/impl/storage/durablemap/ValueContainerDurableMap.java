@@ -49,7 +49,7 @@ final class ValueContainerDurableMap<Key, Value> implements Closeable, Cleanable
              ChangeTrackingValueContainer<Value> valueContainer) throws IOException {
     if (!valueContainer.needsCompacting() && !keyIsUniqueForIndexedFile) {
 
-      //TODO RC: this is temporary solution -- in final design it should be either 2 different ValueContainerDurableMap
+      //TODO RC: these 2 instanceofs/ifs are a temporary solution -- in final design it should be either 2 different ValueContainerDurableMap
       //         implementations, one per each variant -- or, more likely, the older DurableMapOverBlobStorage variant,
       //         which was really a prototype, not fully-developed solution -- should be dropped entirely
 
@@ -60,12 +60,12 @@ final class ValueContainerDurableMap<Key, Value> implements Closeable, Cleanable
       }
 
       if (durableMap instanceof DurableMapOverBlobStorage<Key, UpdatableValueContainer<Value>> durableMapOverBlobStorage){
-        UnsyncByteArrayOutputStream stream = new UnsyncByteArrayOutputStream();
+        var stream = new UnsyncByteArrayOutputStream();
         try (DataOutputStream dos = new DataOutputStream(stream)) {
           valueContainer.saveDiffTo(dos, valueExternalizer);
         }
 
-        DataExternalizerEx.KnownSizeRecordWriter appender = DataExternalizerEx.fromBytes(stream.toByteArraySequence());
+        var appender = DataExternalizerEx.fromBytes(stream.toByteArraySequence());
         durableMapOverBlobStorage.append(key, appender);
         return;
       }
