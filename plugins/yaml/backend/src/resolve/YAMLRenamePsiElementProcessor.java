@@ -5,10 +5,11 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.util.PsiTreeUtil;
-import com.intellij.refactoring.rename.DelegatingHeadlessRenamePsiElementProcessor;
+import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider;
 import com.intellij.refactoring.rename.RenamePsiElementProcessor;
 import com.intellij.util.containers.MultiMap;
 import one.util.streamex.StreamEx;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.yaml.YAMLBundle;
 import org.jetbrains.yaml.psi.YAMLAnchor;
@@ -20,7 +21,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Predicate;
 
-public class YAMLRenamePsiElementProcessor extends RenamePsiElementProcessor implements DelegatingHeadlessRenamePsiElementProcessor {
+public class YAMLRenamePsiElementProcessor extends RenamePsiElementProcessor {
   @Override
   public void findExistingNameConflicts(final @NotNull PsiElement element, final @NotNull String newName, final @NotNull MultiMap<PsiElement, String> conflicts) {
     assert element instanceof YAMLAnchor;
@@ -84,5 +85,13 @@ public class YAMLRenamePsiElementProcessor extends RenamePsiElementProcessor imp
   @Override
   public boolean canProcessElement(@NotNull PsiElement element) {
     return element instanceof YAMLAnchor;
+  }
+
+  /** Renames an anchor with its aliases on the ModPlan engine, see {@link ModPlanBridgeRenameProvider}. */
+  @ApiStatus.Internal
+  public static final class ModPlanYAMLRenameProvider extends ModPlanBridgeRenameProvider {
+    public ModPlanYAMLRenameProvider() {
+      super(new YAMLRenamePsiElementProcessor());
+    }
   }
 }

@@ -62,8 +62,10 @@
     <renameInputValidator implementation="org.jetbrains.yaml.resolve.YAMLAnchorRenameInputValidator" order="first"/>
     <lang.refactoringSupport language="yaml" implementationClass="org.jetbrains.yaml.resolve.YAMLRefactoringSupportProvider"/>
     <renamePsiElementProcessor implementation="org.jetbrains.yaml.resolve.YAMLRenamePsiElementProcessor"/>
-    <headlessRenamePsiElementProcessor implementation="org.jetbrains.yaml.resolve.YAMLRenamePsiElementProcessor"/>
+    <refactoring.modPlanRenameProvider
+      implementation="org.jetbrains.yaml.resolve.YAMLRenamePsiElementProcessor$ModPlanYAMLRenameProvider"/>
     <headlessRenameSupportedLanguage language="yaml"/>
+    <refactoring.modPlanRenameSupportedLanguage language="yaml"/>
     <languageInjectionContributor implementationClass="org.jetbrains.yaml.schema.YamlJsonSchemaLanguageInjector" language="yaml"
                                   id="yamlJsonSchemaLanguageInjector"/>
     <languageInjectionPerformer implementationClass="org.jetbrains.yaml.YamlLanguageInjectionPerformer" language="yaml"
