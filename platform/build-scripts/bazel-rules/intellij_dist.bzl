@@ -750,6 +750,37 @@ def _replacements(ctx):
         fail("%s: a local launch copies no component file, so it takes no replacement" % ctx.label, attr = "replacement_files" if files else "replacement_trees")
     return struct(files = files, trees = trees)
 
+def _check_class_files(ctx, home):
+    """The validation outputs of the class file check of the export `home`: one file, or none without rule files.
+
+    The check runs `dist check-class-files` of the ultimate distribution tools over the home below `home_prefix`, with
+    the rule files of `class_file_rules`. `readClassFileRules` of the build scripts documents the rule files.
+    """
+    rules = ctx.files.class_file_rules
+    if not rules:
+        if ctx.attr.class_file_checker:
+            fail("%s: class_file_checker needs class_file_rules" % ctx.label, attr = "class_file_checker")
+        return []
+    if ctx.attr.local_launch:
+        fail("%s: a local launch copies no component file, so it takes no class_file_rules" % ctx.label, attr = "class_file_rules")
+    if not ctx.attr.class_file_checker:
+        fail("%s: class_file_rules needs class_file_checker" % ctx.label, attr = "class_file_rules")
+    checked = ctx.actions.declare_file(ctx.label.name + ".class-files")
+    args = ctx.actions.args()
+    args.add("check-class-files")
+    args.add("--dir=" + home.path + ("/" + ctx.attr.home_prefix if ctx.attr.home_prefix else ""))
+    args.add_all(rules, format_each = "--rules=%s")
+    args.add("--out=" + checked.path)
+    ctx.actions.run(
+        executable = ctx.executable.class_file_checker,
+        arguments = [args],
+        inputs = [home] + rules,
+        outputs = [checked],
+        mnemonic = "DistCheckClassFiles",
+        progress_message = "Checking the class files of %{label}",
+    )
+    return [checked]
+
 def _compose(ctx, component_views):
     local_launch = ctx.attr.local_launch
     replacements = _replacements(ctx)
@@ -868,6 +899,8 @@ def _compose(ctx, component_views):
             # Every span file of this distribution in one request: the composition's own and each component's. This is the
             # group a measuring run asks for.
             trace_spans = _spans_output_group([spans], component_views),
+            # Each build of the export runs the class file check.
+            _validation = depset(_check_class_files(ctx, home)),
         ),
     ]
 
@@ -941,6 +974,18 @@ every product of one stamp class.""",
                   "copies that file in place of the bytes of the component file, with the mode of the component file. The " +
                   "fingerprint hashes the bytes of the replacement. The destination must be a component file that is not a " +
                   "Mach-O file. A local launch refuses the attribute.",
+        ),
+        "class_file_rules": attr.label_list(
+            allow_files = [".json"],
+            doc = "The class file rule files of the export, read in order. With them, a validation action checks the class " +
+                  "files of the home as `checkClassFiles` of the build scripts does: their versions and their forbidden " +
+                  "sub-paths. `readClassFileRules` of the build scripts documents the rule files. A local launch refuses " +
+                  "the attribute.",
+        ),
+        "class_file_checker": attr.label(
+            executable = True,
+            cfg = "exec",
+            doc = "The tool of the class file check, `dist` of the ultimate distribution tools. `class_file_rules` needs it.",
         ),
         "replacement_trees": attr.label_list(
             allow_files = True,

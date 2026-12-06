@@ -1019,6 +1019,7 @@ def _declare_components_dist(
     # The export and the local launch share the home prefix, so the runfiles home of a row has the layout of the
     # export.
     prefix = _home_prefix(_plan(tables, product), target_platform)
+    export_attrs = export_attrs | _class_file_check_attrs(tables, product)
     for local_launch in [False, True] if create_local_launch else [False]:
         intellij_components_dist(
             name = name + ("_launch" if local_launch else ""),
@@ -1037,6 +1038,18 @@ def _declare_components_dist(
             home_prefix = prefix,
             **({} if local_launch else export_attrs)
         )
+
+def _class_file_check_attrs(tables, product):
+    """The attributes of the class file check of each export of `product`, or none.
+
+    `tables.class_file_check`, when the half states it, is `struct(checker, rules)`: the label of the check tool, and
+    the rule files of each product that has them.
+    """
+    check = getattr(tables, "class_file_check", None)
+    rules = check.rules.get(product) if check else None
+    if not rules:
+        return {}
+    return {"class_file_checker": check.checker, "class_file_rules": rules}
 
 def _home_prefix(plan, target_platform):
     """The `home_prefix` of a distribution of `plan`: for `target_platform`, or a `select` over the host platforms.
@@ -1347,6 +1360,7 @@ def intellij_dist_declarations(tables):
       `None`. No launcher runs the step.
     - `community`: the community products and the community tables that a distribution of one reads, or `None`.
       See `_community_product` for the fields.
+    - `class_file_check`: optional, `struct(checker, rules)`. See `_class_file_check_attrs`.
 
     Returns a struct of the macros and the helpers below.
     """
