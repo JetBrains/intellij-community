@@ -9,6 +9,8 @@ import com.intellij.psi.PsiElement
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.base.util.KotlinSingleClassFileAnalyzer
 import org.jetbrains.kotlin.idea.projectView.KtDeclarationTreeNode.Companion.tryGetRepresentableText
+import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtCompanionBlock
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtFile
 
@@ -25,7 +27,7 @@ class KotlinNavBarModelExtension : StructureAwareNavBarModelExtension() {
 
     override fun adjustElement(psiElement: PsiElement): PsiElement =
         when {
-            psiElement is KtDeclaration -> {
+            psiElement is KtDeclaration || psiElement is KtCompanionBlock -> {
                 psiElement
             }
             psiElement.containingFile is KtFile -> {
@@ -58,6 +60,7 @@ class KotlinNavBarModelExtension : StructureAwareNavBarModelExtension() {
     override fun getPresentableText(item: Any?): String? =
         when (item) {
             is KtFile -> item.name
+            is KtCompanionBlock -> KtTokens.COMPANION_KEYWORD.value
             is KtDeclaration -> tryGetRepresentableText(
                 item,
                 renderReceiverType = false,

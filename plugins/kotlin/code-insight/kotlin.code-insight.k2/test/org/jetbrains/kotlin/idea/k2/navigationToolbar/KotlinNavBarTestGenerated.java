@@ -39,6 +39,16 @@ public class KotlinNavBarTestGenerated extends AbstractKotlinNavBarTest {
         runTest("../../idea/tests/testData/navigationToolbar/ClassProperty.kt");
     }
 
+    @TestMetadata("CompanionBlock.kt")
+    public void testCompanionBlock() throws Exception {
+        runTest("../../idea/tests/testData/navigationToolbar/CompanionBlock.kt");
+    }
+
+    @TestMetadata("companionBlockInFileWithOtherName.kt")
+    public void testCompanionBlockInFileWithOtherName() throws Exception {
+        runTest("../../idea/tests/testData/navigationToolbar/companionBlockInFileWithOtherName.kt");
+    }
+
     @TestMetadata("ConstructorParameter.kt")
     public void testConstructorParameter() throws Exception {
         runTest("../../idea/tests/testData/navigationToolbar/ConstructorParameter.kt");
