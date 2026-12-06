@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.modplan
 
+import com.intellij.injected.editor.DocumentWindow
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.modcommand.ActionContext
 import com.intellij.modcommand.FutureVirtualFile
@@ -28,11 +29,14 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
+import com.intellij.psi.PsiLanguageInjectionHost
 import com.intellij.psi.SmartPsiFileRange
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings.IndentOptions
 import com.intellij.psi.createSmartFileRange
+import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtilCore
 import com.intellij.refactoring.modplan.ModPlan.Companion.toCommand
+import com.intellij.util.IncorrectOperationException
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.jetbrains.annotations.NonNls
 import java.util.function.BiConsumer
@@ -230,61 +234,78 @@ sealed interface ModPlan {
       if (writes.isEmpty() && textWrites.isEmpty()) return ModCommand.nop()
       if (anchor == null) return null
       return ModCommand.psiUpdate(ActionContext.from(null, anchor)) { updater ->
-        // The copy of an injected fragment shares the copy of its host only if the host has one already, so the hosts get theirs first.
-        val injectionManager = InjectedLanguageManager.getInstance(anchor.project)
-        val hostsOfWrites = writes.map { write ->
-          write.elements.mapNotNull { it.containingFile?.let { file -> injectionManager.getInjectionHost(file)?.containingFile } }.distinct()
-        }
-        val hostCopies = hostsOfWrites.flatten().distinct().associateWith { updater.getWritable(it) }
-        val copies = writes.map { write -> write.elements.map { updater.getWritable(it) } }
+        val copies = writes.map { write -> write.elements.map { findCopy(updater, it) } }
+        val markersOfWrites = writes.mapIndexed { index, write -> createMarkers(write, copies[index]) }
         val textCopies = textWrites.map { updater.getWritable(it.file) }
-        fun createMarker(copy: PsiFile, range: TextRange): RangeMarker {
-          val document = copy.viewProvider.document ?: throw IllegalStateException("No document of $copy")
-          return document.createRangeMarker(range)
-        }
-        val rangeMarkers = writes.mapIndexed { index, write ->
-          (write as? RangeWrite)?.let { createMarker(copies[index][0] as PsiFile, it.range) }
-        }
-        val markersByDocument = LinkedHashMap<Document, MutableList<Pair<RangeMarker, String>>>()
-        textWrites.forEachIndexed { index, write ->
-          val marker = createMarker(textCopies[index], write.range)
-          markersByDocument.getOrPut(marker.document) { ArrayList() }.add(marker to write.newText)
-        }
+        val textMarkersByDocument = textWrites.zip(textCopies) { write, copy -> createMarker(copy, write.range) to write.newText }
+          .groupBy { (marker, _) -> marker.document }
         val files = (copies.flatten().mapNotNull { it.containingFile } + textCopies).distinct()
         keepIndentOfFiles(updater, copies.flatten())
-        val documentManager = PsiDocumentManager.getInstance(anchor.project)
-        writes.forEachIndexed { index, write ->
-          // Another edit may already have removed the element, such as a usage that deletes its parent or an edit that replaces the
-          // deleted element: there is nothing left to write.
-          if (copies[index].all { it.isValid }) {
-            // The copy of an injected fragment writes through to the copy of its host, which an earlier write can leave blocked.
-            for (host in hostsOfWrites[index]) {
-              hostCopies[host]?.viewProvider?.document?.let { documentManager.doPostponedOperationsAndUnblockDocument(it) }
-            }
-            when (write) {
-              is PsiWrite -> write.write.accept(copies[index])
-              is RangeWrite -> {
-                val marker = rangeMarkers[index]!!
-                documentManager.doPostponedOperationsAndUnblockDocument(marker.document)
-                if (marker.isValid) {
-                  write.action.accept(copies[index][0] as PsiFile, marker.textRange)
-                }
-              }
-            }
-          }
-        }
-        for ([document, markers] in markersByDocument) {
-          documentManager.doPostponedOperationsAndUnblockDocument(document)
-          markers.filter { (marker, _) -> marker.isValid }.sortedByDescending { (marker, _) -> marker.startOffset }
-            .distinctBy { (marker, _) -> marker.startOffset }
-            .forEach { (marker, newText) -> document.replaceString(marker.startOffset, marker.endOffset, newText) }
-          documentManager.commitDocument(document)
-        }
+        writes.forEachIndexed { index, write -> writeAt(write, copies[index], markersOfWrites[index]) }
+        replaceTexts(anchor.project, textMarkersByDocument)
         for (file in files) {
           if (file.isValid) {
             ModPlanRefactoringListener.runAfterEdits(file)
           }
         }
+      }
+    }
+
+    private fun createMarker(copy: PsiFile, range: TextRange): RangeMarker {
+      val document = copy.viewProvider.document ?: throw IllegalStateException("No document of $copy")
+      return document.createRangeMarker(range)
+    }
+
+    /**
+     * @return a marker for each element of [write] in its copy of [copies]: the range of a [RangeWrite], and an element of an injected
+     * fragment in the copy of its host, see [findCopy]; null for another element, which its copy holds as it is
+     */
+    private fun createMarkers(write: OrderedWrite, copies: List<PsiElement>): List<RangeMarker?> {
+      return when (write) {
+        // injectedToHost keeps the range of a file that is not injected.
+        is RangeWrite -> {
+          val range = InjectedLanguageManager.getInstance(write.file.project).injectedToHost(write.file, write.range)
+          listOf(createMarker(copies[0].containingFile, range))
+        }
+        is PsiWrite -> write.elements.zip(copies) { element, copy ->
+          val injectionManager = InjectedLanguageManager.getInstance(element.project)
+          element.containingFile?.takeIf { injectionManager.isInjectedFragment(it) }?.let { file ->
+            createMarker(copy as PsiFile, injectionManager.injectedToHost(file, element.textRange))
+          }
+        }
+      }
+    }
+
+    /**
+     * Writes [write] on [copies] at [markers], see [createMarkers]. Another edit may already have removed the element, such as a usage that
+     * deletes its parent or an edit that replaces the deleted element: there is nothing left to write.
+     */
+    private fun writeAt(write: OrderedWrite, copies: List<PsiElement>, markers: List<RangeMarker?>) {
+      // An earlier write can leave the document of a marker blocked.
+      for ([marker, copy] in markers.zip(copies)) {
+        marker?.let { PsiDocumentManager.getInstance(copy.project).doPostponedOperationsAndUnblockDocument(it.document) }
+      }
+      if (copies.any { !it.isValid } || markers.any { it != null && !it.isValid }) return
+      when (write) {
+        is PsiWrite -> write.write.accept(write.elements.indices.map { index ->
+          markers[index]?.let { findElementAt(copies[index], it, write.elements[index]) } ?: copies[index]
+        })
+        is RangeWrite -> {
+          val [file, range] = findPlace(copies[0], markers[0]!!, write.file)
+          write.action.accept(file, range)
+        }
+      }
+    }
+
+    /** Writes the new texts at their markers, from the last place of a document to the first. */
+    private fun replaceTexts(project: Project, markersByDocument: Map<Document, List<Pair<RangeMarker, String>>>) {
+      val documentManager = PsiDocumentManager.getInstance(project)
+      for ([document, markers] in markersByDocument) {
+        documentManager.doPostponedOperationsAndUnblockDocument(document)
+        markers.filter { (marker, _) -> marker.isValid }.sortedByDescending { (marker, _) -> marker.startOffset }
+          .distinctBy { (marker, _) -> marker.startOffset }
+          .forEach { (marker, newText) -> document.replaceString(marker.startOffset, marker.endOffset, newText) }
+        documentManager.commitDocument(document)
       }
     }
 
@@ -299,6 +320,56 @@ sealed interface ModPlan {
         val options = originalFile.viewProvider.document?.let { IndentOptions.retrieveFromAssociatedDocument(it) } ?: continue
         copyFile.viewProvider.document?.let { options.associateWithDocument(it) }
       }
+    }
+
+    /** @return the copy that [element] is written on: the host copy for an element of an injected fragment, see [findInjectedCopy] */
+    private fun findCopy(updater: ModPsiUpdater, element: PsiElement): PsiElement {
+      val host = element.containingFile?.let { InjectedLanguageManager.getInstance(element.project).getInjectionHost(it)?.containingFile }
+      return updater.getWritable(host ?: element)
+    }
+
+    /**
+     * @return the file to write at [marker] of [copy], and the range of the marker in it: for an injected [file], the fragment that the
+     * host copy injects, see [findInjectedCopy]; else [copy]
+     */
+    private fun findPlace(copy: PsiElement, marker: RangeMarker, file: PsiFile): Pair<PsiFile, TextRange> {
+      return if (InjectedLanguageManager.getInstance(file.project).isInjectedFragment(file)) {
+        findInjectedCopy(copy as PsiFile, marker.textRange, file)
+      }
+      else {
+        (copy as PsiFile) to marker.textRange
+      }
+    }
+
+    /** @return the element of the class of [element], an element of an injected fragment, at [marker] in the fragment of [hostCopy] */
+    private fun findElementAt(hostCopy: PsiElement, marker: RangeMarker, element: PsiElement): PsiElement {
+      val [fragmentCopy, range] = findInjectedCopy(hostCopy as PsiFile, marker.textRange, element.containingFile)
+      return PsiTreeUtil.findElementOfClassAtRange(fragmentCopy, range.startOffset, range.endOffset, element.javaClass)
+             ?: throw IncorrectOperationException("No ${element.javaClass.simpleName} at $range in $fragmentCopy")
+    }
+
+    /**
+     * The copy that [ModPsiUpdater.getWritable] gives for an injected fragment is a file of its own, with no host, so it lacks a reference
+     * that its injection host provides, such as the file variable of an HTTP request in `GET https://{{host}}/products`. A range write and
+     * a PSI write in a fragment are written on the fragment that the copy of the host injects, which writes through to the host copy.
+     * Both go there: the own copy would write its whole text over the host, with the old text of a range written before, such as the
+     * references of a JPQL alias `select o from Order o` written before its declaration.
+     *
+     * @return the fragment that [hostCopy] injects at [hostRange], with the language of [fragment], and the range of [hostRange] in it
+     */
+    private fun findInjectedCopy(hostCopy: PsiFile, hostRange: TextRange, fragment: PsiFile): Pair<PsiFile, TextRange> {
+      val host = PsiTreeUtil.getParentOfType(hostCopy.findElementAt(hostRange.startOffset), PsiLanguageInjectionHost::class.java, false)
+      var fragmentCopy: Pair<PsiFile, TextRange>? = null
+      if (host != null) {
+        InjectedLanguageManager.getInstance(hostCopy.project).enumerate(host) { injected, _ ->
+          val document = injected.viewProvider.document as? DocumentWindow
+          if (fragmentCopy == null && injected.language == fragment.language && document != null &&
+              document.containsRange(hostRange.startOffset, hostRange.endOffset)) {
+            fragmentCopy = injected to TextRange(document.hostToInjected(hostRange.startOffset), document.hostToInjected(hostRange.endOffset))
+          }
+        }
+      }
+      return fragmentCopy ?: throw IncorrectOperationException("No fragment of ${fragment.language} at $hostRange in $hostCopy")
     }
 
     /** A light element is written through its source, as its own `delete` does; a physical element is written as it is. */
