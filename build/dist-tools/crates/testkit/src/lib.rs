@@ -347,10 +347,21 @@ fn run_children(name: &str, setups: &[&str]) -> Vec<String> {
             "the run under `{setup}` failed:\n{stdout}\n{}",
             String::from_utf8_lossy(&output.stderr)
         );
-        let reported: Vec<&str> = stdout.lines().filter_map(|line| line.strip_prefix(CHILD_OUTPUT)).collect();
-        outputs.push(reported.join("\n"));
+        outputs.push(reported_output(&stdout));
     }
     outputs
+}
+
+/// The text of each [`report_child_output`] line of the stdout of a child run, one line per report.
+///
+/// A report can start in the middle of a line. With one test thread, libtest writes `test <name> ... ` before the test
+/// runs, and `--nocapture` puts the output of the test after it on the same line.
+fn reported_output(stdout: &str) -> String {
+    let reported: Vec<&str> = stdout
+        .lines()
+        .filter_map(|line| line.find(CHILD_OUTPUT).map(|start| &line[start + CHILD_OUTPUT.len()..]))
+        .collect();
+    reported.join("\n")
 }
 
 #[cfg(test)]

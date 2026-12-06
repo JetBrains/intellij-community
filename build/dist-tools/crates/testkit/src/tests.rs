@@ -107,3 +107,10 @@ fn a_rerun_with_equal_output_compares_the_reports_of_the_children() {
     // The bytes do not depend on the setup, so both children report the same text.
     report_child_output(b"equal bytes");
 }
+
+/// A report counts also after the text that libtest writes before a test on the same line, as it does with one thread.
+#[test]
+fn a_report_after_the_test_name_on_its_line_counts() {
+    let stdout = format!("running 1 test\ntest tests::a ... {CHILD_OUTPUT}first\nok\n{CHILD_OUTPUT}second\n\ntest result: ok. 1 passed;");
+    assert_eq!(reported_output(&stdout), "first\nsecond");
+}
