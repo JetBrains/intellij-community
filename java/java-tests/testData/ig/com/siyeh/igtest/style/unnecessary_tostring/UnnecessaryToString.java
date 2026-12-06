@@ -96,3 +96,12 @@ class GenericClass<T> {
 class NonGenericClass {
   <T> T foo() { return (T)"abc"; }
 }
+class Repro {
+  void write(Object o) {}
+
+  private static void write(int kind, String s) {}
+
+  void test(java.io.File a) {
+    write(1, a.toString());
+  }
+}

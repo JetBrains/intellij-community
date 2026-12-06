@@ -619,9 +619,7 @@ public final class ExpressionUtils {
         }
         return true;
       } else if ("write".equals(name)) {
-        if (isCallToMethodIn(methodCallExpression, JAVA_IO_WRITER) && PsiTypes.charType().equals(type)) {
-          return expressions.length != 1;
-        }
+        return !isCallToMethodIn(methodCallExpression, JAVA_IO_WRITER) || !PsiTypes.charType().equals(type) || expressions.length != 1;
       } else if ("print".equals(name) || "println".equals(name)) {
         return !isCallToMethodIn(methodCallExpression, JAVA_IO_PRINT_STREAM, JAVA_IO_PRINT_WRITER);
       } else if ("trace".equals(name) || "debug".equals(name) || "info".equals(name) || "warn".equals(name) || "error".equals(name)) {

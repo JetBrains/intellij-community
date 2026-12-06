@@ -1,3 +1,4 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.siyeh.ig.style;
 
 import com.intellij.codeInspection.InspectionProfileEntry;
@@ -5,7 +6,7 @@ import com.intellij.testFramework.fixtures.JavaTestProject;
 import com.intellij.testFramework.junit5.AnalysisHostTest;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.siyeh.ig.JavaInspectionFixture;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import static com.intellij.testFramework.fixtures.JavaTestFixtures.javaTestProjectFixture;
@@ -29,8 +30,7 @@ public class UnnecessaryToStringCallInspectionTest {
     inspectionFixture.get().doTest();
   }
 
-  @Nullable
-  private static InspectionProfileEntry getInspection(String testName) {
+  private static @NotNull InspectionProfileEntry getInspection(String testName) {
     UnnecessaryToStringCallInspection inspection = new UnnecessaryToStringCallInspection();
     inspection.notNullQualifierOnly = testName.contains("NotNullOnly");
     return inspection;
