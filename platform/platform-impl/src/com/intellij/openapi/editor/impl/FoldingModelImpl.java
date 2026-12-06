@@ -438,6 +438,10 @@ public final class FoldingModelImpl extends InlayModel.SimpleAdapter
     return myFoldsCache.getCustomRegionsYAdjustment(offset, prevFoldRegionIndex);
   }
 
+  /**
+   * Returns the regions that no collapsed region hides, the region with the greatest end offset first.
+   * Returns null when the folding is disabled or when the regions are not available now.
+   */
   @ApiStatus.Internal
   public @NotNull FoldRegion @Nullable [] fetchVisible() {
     return myFoldsCache.fetchVisible();

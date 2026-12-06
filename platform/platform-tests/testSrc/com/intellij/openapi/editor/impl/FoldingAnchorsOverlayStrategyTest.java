@@ -16,6 +16,7 @@
 package com.intellij.openapi.editor.impl;
 
 import com.intellij.codeInsight.folding.CodeFoldingManager;
+import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.FoldRegion;
 import com.intellij.openapi.editor.FoldingModel;
 import com.intellij.openapi.fileTypes.FileTypes;
@@ -28,6 +29,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static com.intellij.openapi.editor.impl.DisplayedFoldingAnchor.Type;
 
@@ -114,6 +117,44 @@ public class FoldingAnchorsOverlayStrategyTest extends BasePlatformTestCase {
                   0, Type.COLLAPSED_SINGLE_LINE);
   }
 
+  public void testRangeLeavesOutRegionsBeforeItAndKeepsEnclosingRegion() {
+    prepareNestedRegions();
+    verifyAnchorsInRange(lineStart(5), lineEnd(8),
+                         0, Type.EXPANDED_TOP,
+                         6, Type.EXPANDED_TOP,
+                         7, Type.EXPANDED_BOTTOM,
+                         9, Type.EXPANDED_BOTTOM);
+  }
+
+  public void testRangeAfterInsertionKeepsEnclosingRegion() {
+    prepareNestedRegions();
+    WriteCommandAction.runWriteCommandAction(getProject(), () -> myFixture.getEditor().getDocument().insertString(0, "new\n"));
+    verifyAnchorsInRange(lineStart(6), lineEnd(9),
+                         1, Type.EXPANDED_TOP,
+                         7, Type.EXPANDED_TOP,
+                         8, Type.EXPANDED_BOTTOM,
+                         10, Type.EXPANDED_BOTTOM);
+  }
+
+  /**
+   * Lines 0-9 with an enclosing region over all of them and regions over the lines 0-1, 2-3 and 6-7.
+   */
+  private void prepareNestedRegions() {
+    configureByText(IntStream.range(0, 10).mapToObj(i -> "line" + i).collect(Collectors.joining("\n")));
+    EditorTestUtil.addFoldRegion(myFixture.getEditor(), lineStart(0), lineEnd(9), "...", false);
+    EditorTestUtil.addFoldRegion(myFixture.getEditor(), lineStart(0), lineEnd(1), "...", false);
+    EditorTestUtil.addFoldRegion(myFixture.getEditor(), lineStart(2), lineEnd(3), "...", false);
+    EditorTestUtil.addFoldRegion(myFixture.getEditor(), lineStart(6), lineEnd(7), "...", false);
+  }
+
+  private int lineStart(int line) {
+    return myFixture.getEditor().getDocument().getLineStartOffset(line);
+  }
+
+  private int lineEnd(int line) {
+    return myFixture.getEditor().getDocument().getLineEndOffset(line);
+  }
+
   private void configureByText(String text) {
     myFixture.configureByText(FileTypes.PLAIN_TEXT, text);
   }
@@ -137,10 +178,22 @@ public class FoldingAnchorsOverlayStrategyTest extends BasePlatformTestCase {
     doVerifyAnchors(null, false, expectedAnchorParameters);
   }
 
+  private void verifyAnchorsInRange(int startOffset, int endOffset, Object... expectedAnchorParameters) {
+    doVerifyAnchors(startOffset, endOffset, null, true, expectedAnchorParameters);
+  }
+
   private void doVerifyAnchors(FoldRegion activeFoldRegion, boolean foldingEndingsShown, Object[] expectedAnchorParameters) {
+    int textLength = myFixture.getEditor().getDocument().getTextLength();
+    doVerifyAnchors(0, textLength, activeFoldRegion, foldingEndingsShown, expectedAnchorParameters);
+  }
+
+  private void doVerifyAnchors(int startOffset,
+                               int endOffset,
+                               FoldRegion activeFoldRegion,
+                               boolean foldingEndingsShown,
+                               Object[] expectedAnchorParameters) {
     Collection<DisplayedFoldingAnchor> actualAnchors = new FoldingAnchorsOverlayStrategy((EditorImpl)myFixture.getEditor())
-      .getAnchorsToDisplay(0, myFixture.getEditor().getDocument().getTextLength(), Collections.singletonList(activeFoldRegion),
-                           foldingEndingsShown);
+      .getAnchorsToDisplay(startOffset, endOffset, Collections.singletonList(activeFoldRegion), foldingEndingsShown);
     List<DisplayedFoldingAnchor> sortedActualAnchors = new ArrayList<>(actualAnchors);
     Collections.sort(sortedActualAnchors, Comparator.comparingInt(o -> o.visualLine));
 

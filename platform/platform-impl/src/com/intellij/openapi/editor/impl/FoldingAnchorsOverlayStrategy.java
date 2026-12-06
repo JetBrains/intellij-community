@@ -38,10 +38,10 @@ public final class FoldingAnchorsOverlayStrategy {
     if (visibleFoldRegions != null) {
       for (FoldRegion region : visibleFoldRegions) {
         if (!region.isValid() || region.shouldNeverExpand()) continue;
+        final int endOffset = region.getEndOffset();
+        if (endOffset < firstVisibleOffset) break; // the next regions end no later than this one
         final int startOffset = region.getStartOffset();
         if (startOffset > lastVisibleOffset) continue;
-        final int endOffset = region.getEndOffset();
-        if (endOffset < firstVisibleOffset) continue;
 
         boolean singleLine = false;
         int startLogicalLine = myDocument.getLineNumber(startOffset);
