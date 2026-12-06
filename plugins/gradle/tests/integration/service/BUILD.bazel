@@ -81,6 +81,9 @@ jvm_library(
         "//platform/code-style-api:codeStyle",
         "//libraries/junit6",
         "//libraries/junit6-params",
+        "//platform/util/jdom",
+        "//platform/smRunner",
+        "//platform/testRunner",
     ],
 )
 ### auto-generated section `build intellij.gradle.tests.integration.service` end

@@ -75,6 +75,7 @@ val CE_CLASS_VERSIONS: Map<String, String> = mapOf(
   "plugins/junit/lib/modules/intellij.junit.v5.rt.jar" to "1.8",
   "plugins/gradle/lib/intellij.gradle.toolingExtension.jar" to "1.8",
   "plugins/gradle/lib/intellij.gradle.toolingExtension.impl.jar" to "1.8",
+  "plugins/gradle/lib/intellij.gradle.java.testRepeat.rt.jar" to "1.8",
   "plugins/maven/lib/maven-server.jar" to "1.8",
   "plugins/maven/lib/intellij.maven.server3/maven3-server-common.jar" to "1.8",
   "plugins/maven/lib/intellij.maven.server3/maven3-server.jar" to "1.8",

@@ -103,6 +103,7 @@ jvm_library(
         "//platform/execution",
         "//platform/consoleView",
         "//platform/testRunner",
+        "//plugins/gradle/java/testRepeat-rt:gradle-java-testRepeat-rt",
     ],
 )
 ### auto-generated section `build intellij.gradle.java` end

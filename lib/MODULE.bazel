@@ -1996,6 +1996,34 @@ http_file(
 )
 
 http_file(
+    name = "org_junit_platform-junit-platform-launcher-1_14_4_http",
+    downloaded_file_path = "junit-platform-launcher-1.14.4.jar",
+    sha256 = "768d62f1b2a523713b702db53609c230af62bbd645fc2c07a7d794df4da32228",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-launcher/1.14.4/junit-platform-launcher-1.14.4.jar",
+)
+
+http_file(
+    name = "org_junit_platform-junit-platform-engine-1_14_4_http",
+    downloaded_file_path = "junit-platform-engine-1.14.4.jar",
+    sha256 = "3c7f3f84a6747aef0db6bd5fdd2a6c8fe37132e653c939bd67387377af66d91c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-engine/1.14.4/junit-platform-engine-1.14.4.jar",
+)
+
+http_file(
+    name = "org_junit_platform-junit-platform-launcher-1_14_4-sources_http",
+    downloaded_file_path = "junit-platform-launcher-1.14.4-sources.jar",
+    sha256 = "3d0485204bbdb066450715395590ab2cfb21dfb0e531e1693181d6a813a346e1",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-launcher/1.14.4/junit-platform-launcher-1.14.4-sources.jar",
+)
+
+http_file(
+    name = "org_junit_platform-junit-platform-engine-1_14_4-sources_http",
+    downloaded_file_path = "junit-platform-engine-1.14.4-sources.jar",
+    sha256 = "92ef70e63fca6df45ce026b138a1de0b31a7661371fa34a62c4df738a1975466",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-engine/1.14.4/junit-platform-engine-1.14.4-sources.jar",
+)
+
+http_file(
     name = "org_apache_ant-ant-1_10_15_http",
     downloaded_file_path = "ant-1.10.15.jar",
     sha256 = "763acda4a69588c9ea8817a952851ff0c2fc4bffa1d081c2565dc407f29d5794",
@@ -3932,34 +3960,6 @@ http_file(
     downloaded_file_path = "junit-platform-commons-1.14.4-sources.jar",
     sha256 = "d8e0d15694b5a1395d1a803e409b28afbb6ea8a5f3f1625e847c53e0b3589d7d",
     url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-commons/1.14.4/junit-platform-commons-1.14.4-sources.jar",
-)
-
-http_file(
-    name = "org_junit_platform-junit-platform-launcher-1_14_4_http",
-    downloaded_file_path = "junit-platform-launcher-1.14.4.jar",
-    sha256 = "768d62f1b2a523713b702db53609c230af62bbd645fc2c07a7d794df4da32228",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-launcher/1.14.4/junit-platform-launcher-1.14.4.jar",
-)
-
-http_file(
-    name = "org_junit_platform-junit-platform-engine-1_14_4_http",
-    downloaded_file_path = "junit-platform-engine-1.14.4.jar",
-    sha256 = "3c7f3f84a6747aef0db6bd5fdd2a6c8fe37132e653c939bd67387377af66d91c",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-engine/1.14.4/junit-platform-engine-1.14.4.jar",
-)
-
-http_file(
-    name = "org_junit_platform-junit-platform-launcher-1_14_4-sources_http",
-    downloaded_file_path = "junit-platform-launcher-1.14.4-sources.jar",
-    sha256 = "3d0485204bbdb066450715395590ab2cfb21dfb0e531e1693181d6a813a346e1",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-launcher/1.14.4/junit-platform-launcher-1.14.4-sources.jar",
-)
-
-http_file(
-    name = "org_junit_platform-junit-platform-engine-1_14_4-sources_http",
-    downloaded_file_path = "junit-platform-engine-1.14.4-sources.jar",
-    sha256 = "92ef70e63fca6df45ce026b138a1de0b31a7661371fa34a62c4df738a1975466",
-    url = "https://cache-redirector.jetbrains.com/maven-central/org/junit/platform/junit-platform-engine/1.14.4/junit-platform-engine-1.14.4-sources.jar",
 )
 
 http_file(
