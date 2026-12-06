@@ -17,6 +17,7 @@ import com.intellij.ui.Graphics2DDelegate
 import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import java.awt.Graphics2D
@@ -53,22 +54,12 @@ class GutterLineNumbersPaintTest {
         )
         highlighter.gutterIconRenderer = LineNumbersIconRenderer()
         UIUtil.dispatchAllInvocationEvents()
-        val gutter = editor.gutterComponentEx as EditorGutterComponentImpl
-        gutter.setBounds(0, 0, WIDTH, HEIGHT)
-        val image = BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB)
-        val graphics = TextRecordingGraphics(image.createGraphics())
-        graphics.clip(Rectangle(0, 0, WIDTH, HEIGHT))
-        try {
-          gutter.paintComponent(graphics)
-        }
-        finally {
-          graphics.dispose()
-        }
+        val textY = paintLineNumbers(editor, Rectangle(0, 0, WIDTH, HEIGHT))
         // visual lines: 0, the fold of lines 1-2, 3, 4 with the icon, 5
         val iconVisualLine = editor.offsetToVisualLine(document.getLineStartOffset(iconLine))
         val expectedY = (0..4).filter { it != iconVisualLine }.map { editor.visualLineToY(it) + editor.ascent }
         assertEquals(3, iconVisualLine)
-        assertEquals(expectedY, graphics.textY)
+        assertEquals(expectedY, textY)
       }
       finally {
         factory.releaseEditor(editor)
@@ -77,6 +68,68 @@ class GutterLineNumbersPaintTest {
     finally {
       settings.showBreakpointsOverLineNumbers = oldShowBreakpoints
     }
+  }
+
+  @Test
+  fun `focus mode paints the line numbers of the clip only`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    withEditor(MANY_LINES) { editor ->
+      focusFromDocumentStart(editor, editor.document.textLength)
+      val textY = paintLineNumbers(editor, clipOfFocusTestLines(editor))
+      assertEquals(FOCUS_TEST_CLIP_LINES.map { editor.visualLineToY(it) + editor.ascent }, textY)
+    }
+  }
+
+  @Test
+  fun `focus mode above the clip paints no line number`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    withEditor(MANY_LINES) { editor ->
+      focusFromDocumentStart(editor, editor.document.getLineEndOffset(2))
+      val textY = paintLineNumbers(editor, clipOfFocusTestLines(editor))
+      assertEquals(emptyList<Int>(), textY)
+    }
+  }
+
+  private fun withEditor(text: String, action: (EditorImpl) -> Unit) {
+    val factory = EditorFactory.getInstance()
+    val editor = factory.createEditor(factory.createDocument(text)) as EditorImpl
+    try {
+      editor.settings.isLineNumbersShown = true
+      action(editor)
+    }
+    finally {
+      factory.releaseEditor(editor)
+    }
+  }
+
+  private fun focusFromDocumentStart(editor: EditorImpl, endOffset: Int) {
+    val model = editor.focusModeModel
+    model.createFocusRegion(0, endOffset)
+    val caret = editor.caretModel.primaryCaret
+    caret.moveToOffset(0)
+    model.applyFocusMode(caret)
+    assertNotNull(editor.focusModeRange)
+  }
+
+  private fun clipOfFocusTestLines(editor: EditorImpl): Rectangle {
+    val top = editor.visualLineToY(FOCUS_TEST_CLIP_LINES.first)
+    return Rectangle(0, top, WIDTH, editor.visualLineToY(FOCUS_TEST_CLIP_LINES.last + 1) - top)
+  }
+
+  /**
+   * Paints the gutter of [editor] in [clip] and returns the baselines of the drawn line numbers.
+   */
+  private fun paintLineNumbers(editor: EditorImpl, clip: Rectangle): List<Int> {
+    val gutter = editor.gutterComponentEx as EditorGutterComponentImpl
+    gutter.setBounds(0, 0, WIDTH, IMAGE_HEIGHT)
+    val image = BufferedImage(WIDTH, IMAGE_HEIGHT, BufferedImage.TYPE_INT_ARGB)
+    val graphics = TextRecordingGraphics(image.createGraphics())
+    graphics.clip(clip)
+    try {
+      gutter.paintComponent(graphics)
+    }
+    finally {
+      graphics.dispose()
+    }
+    return graphics.textY
   }
 
   private class LineNumbersIconRenderer : GutterIconRenderer() {
@@ -119,6 +172,9 @@ class GutterLineNumbersPaintTest {
   private companion object {
     const val WIDTH = 100
     const val HEIGHT = 200
+    const val IMAGE_HEIGHT = 1000
     const val TEXT = "a\nb\nc\nd\ne\nf"
+    val MANY_LINES = (0 until 30).joinToString("\n") { "line$it" }
+    val FOCUS_TEST_CLIP_LINES = 10..12
   }
 }

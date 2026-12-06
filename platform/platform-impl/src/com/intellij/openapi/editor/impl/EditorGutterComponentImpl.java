@@ -543,40 +543,43 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
     Color backgroundColor = getBackground();
 
-    int startVisualLine;
-    int endVisualLine;
+    int startVisualLine = myEditor.yToVisualLine(clip.y);
+    int endVisualLine = myEditor.yToVisualLine(clip.y + clip.height - 1);
 
-    int firstVisibleOffset;
-    int lastVisibleOffset;
+    int firstVisibleOffset = myEditor.visualLineStartOffset(startVisualLine);
+    int lastVisibleOffset = myEditor.visualLineStartOffset(endVisualLine + 1);
 
     Segment focusModeRange = myEditor.getFocusModeRange();
-    if (focusModeRange == null) {
-      startVisualLine = myEditor.yToVisualLine(clip.y);
-      endVisualLine = myEditor.yToVisualLine(clip.y + clip.height - 1);
-
-      firstVisibleOffset = myEditor.visualLineStartOffset(startVisualLine);
-      lastVisibleOffset = myEditor.visualLineStartOffset(endVisualLine + 1);
-    }
-    else {
-      firstVisibleOffset = focusModeRange.getStartOffset();
-      lastVisibleOffset = focusModeRange.getEndOffset();
-
-      startVisualLine = myEditor.offsetToVisualLine(firstVisibleOffset);
-      endVisualLine = myEditor.offsetToVisualLine(lastVisibleOffset);
-    }
-
     if (firstVisibleOffset > lastVisibleOffset) {
       LOG.error("Unexpected painting range: (" + firstVisibleOffset + ":" + lastVisibleOffset
                 + "), visual line range: (" + startVisualLine + ":" + endVisualLine
                 + "), clip: " + clip + ", focus range: " + focusModeRange);
     }
 
+    int foldingStartOffset = firstVisibleOffset;
+    int foldingEndOffset = lastVisibleOffset;
+    int focusStartVisualLine = startVisualLine;
+    int focusEndVisualLine = endVisualLine;
+    if (focusModeRange != null) {
+      foldingStartOffset = focusModeRange.getStartOffset();
+      foldingEndOffset = focusModeRange.getEndOffset();
+      focusStartVisualLine = myEditor.offsetToVisualLine(foldingStartOffset);
+      focusEndVisualLine = myEditor.offsetToVisualLine(foldingEndOffset);
+      startVisualLine = Math.max(startVisualLine, focusStartVisualLine);
+      endVisualLine = Math.min(endVisualLine, focusEndVisualLine);
+      firstVisibleOffset = Math.max(firstVisibleOffset, foldingStartOffset);
+      lastVisibleOffset = Math.min(lastVisibleOffset, foldingEndOffset);
+    }
+    boolean hasVisibleRange = firstVisibleOffset <= lastVisibleOffset;
+
     // paint all backgrounds
     int gutterSeparatorX = getWhitespaceSeparatorOffset();
     Color caretRowColor = getCaretRowColor();
     paintBackground(g, clip, 0, gutterSeparatorX, backgroundColor, caretRowColor);
     paintBackground(g, clip, gutterSeparatorX, getWidth() - gutterSeparatorX, myEditor.getBackgroundColor(), caretRowColor);
-    paintEditorBackgrounds(g, firstVisibleOffset, lastVisibleOffset);
+    if (hasVisibleRange) {
+      paintEditorBackgrounds(g, firstVisibleOffset, lastVisibleOffset);
+    }
 
     Object hint = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
     if (!JreHiDpiUtil.isJreHiDPI(g)) g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
@@ -585,8 +588,8 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
       paintAnnotations(g, startVisualLine, endVisualLine);
 
       if (focusModeRange != null) {
-        int startY = Math.max(myEditor.visualLineToY(startVisualLine), clip.y);
-        int endY = Math.min(myEditor.visualLineToY(endVisualLine), clip.y + clip.height);
+        int startY = Math.max(myEditor.visualLineToY(focusStartVisualLine), clip.y);
+        int endY = Math.min(myEditor.visualLineToY(focusEndVisualLine), clip.y + clip.height);
         //noinspection GraphicsSetClipInspection
         g.setClip(clip.x, startY, clip.width, endY - startY);
       }
@@ -594,7 +597,9 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
       paintWhitespaceSeparator(g, clip.y, clip.height);
 
       myLineNumberBackgrounds.clear();
-      paintLineMarkers(g, firstVisibleOffset, lastVisibleOffset, startVisualLine, endVisualLine);
+      if (hasVisibleRange) {
+        paintLineMarkers(g, firstVisibleOffset, lastVisibleOffset, startVisualLine, endVisualLine);
+      }
 
       if (focusModeRange != null) {
         //noinspection GraphicsSetClipInspection
@@ -602,7 +607,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
       }
 
       paintFoldingLines(g, clip);
-      paintFoldingTree(g, clip, firstVisibleOffset, lastVisibleOffset);
+      paintFoldingTree(g, clip, foldingStartOffset, foldingEndOffset);
       paintLineNumbers(g, startVisualLine, endVisualLine);
       paintCurrentAccessibleLine(g);
     }
