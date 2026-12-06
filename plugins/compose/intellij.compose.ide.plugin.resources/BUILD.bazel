@@ -165,6 +165,7 @@ jvm_library(
         "//xml/xml-psi-impl:psi-impl",
         "//platform/lang-impl",
         "//platform/lang-api:lang",
+        "//platform/refactoring",
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//libraries/kotlin/test-junit:libraries-kotlin-test-junit",
         "//libraries/junit4",

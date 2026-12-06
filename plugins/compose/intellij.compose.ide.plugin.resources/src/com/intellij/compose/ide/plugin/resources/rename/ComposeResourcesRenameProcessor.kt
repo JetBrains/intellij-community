@@ -9,7 +9,7 @@ import com.intellij.compose.ide.plugin.resources.getResourceItem
 import com.intellij.compose.ide.plugin.resources.isComposeResourceProperty
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.refactoring.rename.DelegatingHeadlessRenamePsiElementProcessor
+import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import org.jetbrains.kotlin.psi.KtProperty
 
@@ -17,7 +17,7 @@ import org.jetbrains.kotlin.psi.KtProperty
  * Given a Compose resource declaration, we rename the associated Kotlin property through the [RenameKotlinPropertyProcessor]
  * and the PSI file/xml attribute value we gather inside [prepareRenaming]
  * */
-internal class ComposeResourcesRenameProcessor : RenamePsiElementProcessor(), DelegatingHeadlessRenamePsiElementProcessor {
+internal class ComposeResourcesRenameProcessor : RenamePsiElementProcessor() {
   override fun canProcessElement(element: PsiElement): Boolean {
     val property = element as? KtProperty ?: return false
     return property.isComposeResourceProperty
@@ -37,4 +37,10 @@ internal class ComposeResourcesRenameProcessor : RenamePsiElementProcessor(), De
       allRenames[it] = if (it is PsiFile) "$newName.${it.virtualFile.extension}" else newName
     }
   }
+
+  /**
+   * Renames a Compose resource property with its resource files on the ModPlan engine, see [ModPlanBridgeRenameProvider]. The ModPlan
+   * engine refuses a string resource, as no provider renames its value in `strings.xml` yet.
+   */
+  internal class ModPlanComposeResourcesRenameProvider : ModPlanBridgeRenameProvider(ComposeResourcesRenameProcessor())
 }
