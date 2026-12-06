@@ -66,6 +66,12 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
+# The declaration of each project library. The product files action of an installer reads a library version from it.
+exports_files(
+    glob([".idea/libraries/*.xml"]),
+    visibility = ["//visibility:public"],
+)
+
 # The community skill sources and their Claude Code copies, which `//tests/agentGuidelines` of the ultimate root checks.
 source_tree_files(
     name = "skills_tree_files",

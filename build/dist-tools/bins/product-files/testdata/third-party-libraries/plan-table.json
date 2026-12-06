@@ -1,0 +1,25 @@
+[ {
+  "name" : "A fast Java JSON schema validator",
+  "url" : "https://github.com/networknt/json-schema-validator",
+  "library" : "json-schema-validator",
+  "license" : "Apache 2.0",
+  "licenseUrl" : "https://github.com/networknt/json-schema-validator/blob/master/LICENSE"
+}, {
+  "name" : "ASM (JetBrains's fork)",
+  "url" : "https://github.com/JetBrains/intellij-deps-asm",
+  "version" : "9.6.1",
+  "license" : "BSD 3-Clause",
+  "licenseUrl" : "https://github.com/JetBrains/intellij-deps-asm/blob/master/LICENSE.txt"
+}, {
+  "name" : "Null Fields",
+  "url" : null,
+  "version" : null,
+  "license" : "MIT",
+  "licenseUrl" : null
+}, {
+  "name" : "zip-signer",
+  "url" : "https://github.com/JetBrains/marketplace-zip-signer",
+  "library" : "zip-signer",
+  "license" : "Apache 2.0",
+  "licenseUrl" : "https://github.com/JetBrains/marketplace-zip-signer/blob/master/LICENSE"
+} ]

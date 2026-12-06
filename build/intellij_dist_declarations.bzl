@@ -537,7 +537,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
         fail("Product '%s' is a community product, so the community half declares its platform set; compose it through platform_components" % product)
     name = name or tables.product(product).platform_set
     plan = _plan(tables, product)
-    if installer and not (_has_runtime_module_repository(tables, product) and getattr(plan, "third_party_libraries", False)):
+    if installer and not (_has_runtime_module_repository(tables, product) and hasattr(plan, "third_party_libraries")):
         fail("The generated distribution plan of '%s' is no installer plan: set `installer` of its `SplitDistribution` and run the plan generator" % product)
     if installer and not target_platform:
         fail("Only a platform set of a target platform is the set of an installer; the host set of '%s' composes the repository for the rows that ask" % product)
@@ -776,6 +776,7 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 platform_payload = None if _modular_loader(tables, product) else ":" + name + "_platform_payload",
                 runtime_module_repository = installer,
                 third_party_libraries = "%s/dist-launch:%s.third-party-libraries.json" % (tables.build_package, tables.case_safe_names.get(product, product)) if installer else None,
+                library_declarations = plan.third_party_libraries if installer else [],
                 third_party_libraries_html = files + "/third-party-libraries.html" if installer else None,
                 third_party_libraries_json = files + "/third-party-libraries.json" if installer else None,
                 mac_app_files = ["%s/Contents/%s" % (files, path) for path in mac_app_paths],

@@ -203,7 +203,18 @@ fn the_tool_writes_the_values_of_an_installer_build() {
         "--git-revision=897abcac7e67d9c3f2b0a1e4d5c6b7a8f9e0d1c2".to_owned(),
         "--plugin-repository-artifacts-url=https://example.com/1:id".to_owned(),
         "--runtime-module-repository".to_owned(),
-        format!("--third-party-libraries={}", testdata("third-party-libraries/table.json").display()),
+        format!(
+            "--third-party-libraries={}",
+            testdata("third-party-libraries/plan-table.json").display()
+        ),
+        format!(
+            "--library-declaration={}",
+            testdata("third-party-libraries/json-schema-validator.iml.xml").display()
+        ),
+        format!(
+            "--library-declaration={}",
+            testdata("third-party-libraries/zip-signer.iml.xml").display()
+        ),
         format!("--third-party-libraries-html-out={}", tool.out("third-party-libraries.html")),
         format!("--third-party-libraries-json-out={}", tool.out("third-party-libraries.json")),
         format!(
@@ -217,23 +228,7 @@ fn the_tool_writes_the_values_of_an_installer_build() {
     args.extend(IDEA.inputs());
     let result = run_tool(&args);
     assert_eq!((result.code, result.errors.as_str()), (0, ""));
-    // The table is the JSON of the installer, and the HTML renders its entries.
-    assert_eq!(
-        std::fs::read_to_string(tool.out("third-party-libraries.json")).unwrap(),
-        read_text(testdata("third-party-libraries/table.json"))
-    );
-    // A final line feed of the checked-in table does not reach the installer, which has none.
-    let table = tool.write(
-        "table.json",
-        &format!("{}\n", read_text(testdata("third-party-libraries/table.json"))),
-    );
-    let mut with_line_feed = args.clone();
-    let index = with_line_feed
-        .iter()
-        .position(|arg| arg.starts_with("--third-party-libraries="))
-        .unwrap();
-    with_line_feed[index] = format!("--third-party-libraries={table}");
-    assert_eq!(run_tool(&with_line_feed).code, 0);
+    // The JSON and the HTML of the installer take the versions of the declarations.
     assert_eq!(
         std::fs::read_to_string(tool.out("third-party-libraries.json")).unwrap(),
         read_text(testdata("third-party-libraries/table.json"))

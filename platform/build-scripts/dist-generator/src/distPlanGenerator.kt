@@ -56,7 +56,7 @@ import org.jetbrains.intellij.build.impl.productInfo.devMacAppIcons
 import org.jetbrains.intellij.build.impl.productInfo.encodeProductLaunchModel
 import org.jetbrains.intellij.build.impl.productInfo.frontendVmOptionsFileName
 import org.jetbrains.intellij.build.impl.productInfo.homeFiles
-import org.jetbrains.intellij.build.impl.thirdPartyLibrariesJson
+import org.jetbrains.intellij.build.impl.computeThirdPartyLibrariesTable
 import org.jetbrains.intellij.build.inferredAutoLayoutChildren
 import org.jetbrains.intellij.build.isTestModule
 import org.jetbrains.intellij.build.mapConcurrent
@@ -510,7 +510,7 @@ internal fun computeDistPlan(
       relocatedContentModuleJarPackage?.let { add(relocatedContentModuleJarPackagePath to it) }
       for (product in sortedProducts) {
         add(product.launchModelRelativePath to encodeProductLaunchModel(product.launchModel))
-        product.thirdPartyLibraries?.let { add(product.thirdPartyLibrariesRelativePath to it) }
+        product.thirdPartyLibraries?.let { add(product.thirdPartyLibrariesRelativePath to it.json) }
       }
     }
     renderSpan.setAttribute("files", contents.size.toLong())
@@ -814,12 +814,11 @@ private data class ProductComponentPlan(
   /** Where [launchModel] lives, under the case-safe name of the product. */
   @JvmField val launchModelRelativePath: String,
   /**
-   * The text of `license/third-party-libraries.json`, as `createBuildThirdPartyLibraryListJob` writes it, or `null` for
-   * a product whose installer does not take its content from the distribution, see [SplitDistribution.installer]. It
-   * lives beside [launchModel], see [thirdPartyLibrariesRelativePath], and the product files action renders the HTML
-   * file from it.
+   * The table of the third-party libraries, or `null` for a product whose installer does not take its content from the
+   * distribution, see [SplitDistribution.installer]. It lives beside [launchModel], see [thirdPartyLibrariesRelativePath].
+   * The product files action writes `license/third-party-libraries.json` and the HTML file from it.
    */
-  @JvmField val thirdPartyLibraries: String? = null,
+  @JvmField val thirdPartyLibraries: ThirdPartyLibrariesPlan? = null,
   /** The label of the base `idea.properties` of [launchModel], see [DistHalf.baseIdeaProperties]. */
   @JvmField val ideaProperties: String,
   /** `WindowsDistributionCustomizer.includeGuiLauncher`, or false for a product without a Windows customizer. */
@@ -1970,6 +1969,7 @@ private fun collectComponentPlan(
         properties = properties,
         project = jpsProject,
         outputProvider = outputProvider,
+        index = index,
       )
     }
     else {
@@ -3785,27 +3785,39 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
     // The module whose descriptor is the core plugin of the repository.
     append(indent).append("application_info_module = \"").append(product.applicationInfoModule).append("\",\n")
   }
-  // The product files action renders `license/third-party-libraries.html` from the table beside the launch model.
-  if (product.thirdPartyLibraries != null) {
-    append(indent).append("third_party_libraries = True,\n")
+  // The product files action writes the license files from the table beside the launch model and these declarations.
+  product.thirdPartyLibraries?.let { table ->
+    append(indent).append("third_party_libraries = [\n")
+    for (label in table.declarations) {
+      append(indent).append("    \"").append(label).append("\",\n")
+    }
+    append(indent).append("],\n")
   }
   if (bodies.containsKey("platform_assets")) appendField("platform_assets") else append(indent).append("platform_assets = {},\n")
   appendField("platform_archives")
   appendField("launch")
 }
 
+/**
+ * The table of the third-party libraries of an installer product and the labels of the library declarations that it reads.
+ *
+ * [json] names a library in place of its version, see `ThirdPartyLibrariesTable`. Each label of [declarations] is an
+ * `.iml` file or a project library file that declares such a library. The product files action reads the version from it.
+ */
+internal class ThirdPartyLibrariesPlan(@JvmField val json: String, @JvmField val declarations: List<String>)
+
 /** Where the table of the third-party libraries of [this] product lives: beside its launch model, under the same name. */
 private val ProductComponentPlan.thirdPartyLibrariesRelativePath: String
   get() = launchModelRelativePath.removeSuffix(LAUNCH_MODEL_SUFFIX) + THIRD_PARTY_LIBRARIES_SUFFIX
 
 /**
- * `license/third-party-libraries.json` of [properties], as `createBuildThirdPartyLibraryListJob` writes it.
+ * The table of the third-party libraries of [properties] and the labels of the files that declare its libraries.
  *
  * The module set is `getIncludedModules` of the bundled content, as `JarPackager` computes the sources of each jar: the
  * modules of the platform [layout], and for each bundled plugin variant of [plugins] the content modules of its descriptor
  * that the product does not refuse, the members of its layout and, for an `auto` layout, the children that
  * `inferredAutoLayoutChildren` adds. The generator writes the JSON with the writer of the build scripts, so the bytes are
- * the bytes of the installer.
+ * the bytes of the installer, except that the table names a library in place of its version.
  */
 private fun thirdPartyLibrariesTable(
   layout: PlatformLayout,
@@ -3813,7 +3825,8 @@ private fun thirdPartyLibrariesTable(
   properties: ProductProperties,
   project: JpsProject,
   outputProvider: ModuleOutputProvider,
-): String {
+  index: DistBazelIndex,
+): ThirdPartyLibrariesPlan {
   val moduleNames = layout.includedModules.mapTo(HashSet()) { it.moduleName }
   // The plan also holds the plugins that the product adds or updates, and only the bundled ones are in the installer.
   val bundledPluginModules = getBundledPluginModules(properties, outputProvider).toHashSet()
@@ -3840,7 +3853,35 @@ private fun thirdPartyLibrariesTable(
       )
     }
   }
-  return thirdPartyLibrariesJson(project = project, properties = properties, usedModulesNames = moduleNames)
+  val table = computeThirdPartyLibrariesTable(project = project, properties = properties, usedModulesNames = moduleNames)
+  val projectLibraryFiles by lazy { projectLibraryFiles(index.projectRoot) }
+  val declarations = table.declarations.entries.mapTo(sortedSetOf()) { (library, module) ->
+    if (module == null) {
+      // A project library is in the root package of the half, which no label of the targets JSON names.
+      val file = requireNotNull(projectLibraryFiles.get(library)) {
+        "No file of $PROJECT_LIBRARIES_DIRECTORY declares the project library '$library'"
+      }
+      "//:$PROJECT_LIBRARIES_DIRECTORY/$file"
+    }
+    else {
+      index.planLabel(requireNotNull(index.imlLabel(module)) { "The module '$module' of the library '$library' has no .iml label" })
+    }
+  }
+  return ThirdPartyLibrariesPlan(json = table.json, declarations = declarations.toList())
+}
+
+private const val PROJECT_LIBRARIES_DIRECTORY: String = ".idea/libraries"
+
+/** The file name of each project library of the half below [PROJECT_LIBRARIES_DIRECTORY], by the library name. */
+private fun projectLibraryFiles(projectRoot: Path): Map<String, String> {
+  val result = HashMap<String, String>()
+  Files.newDirectoryStream(projectRoot.resolve(PROJECT_LIBRARIES_DIRECTORY), "*.xml").use { files ->
+    for (file in files) {
+      val name = JDOMUtil.load(file).getChild("library")?.getAttributeValue("name") ?: continue
+      result.put(name, file.fileName.toString())
+    }
+  }
+  return result
 }
 
 private fun renderComponentInputs(products: List<ProductComponentPlan>, half: DistHalf): String = buildString {

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$MODULE_DIR$" />
+    <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="module-library" exported="">
+      <library name="json-schema-validator" type="repository">
+        <properties maven-id="com.networknt:json-schema-validator:3.0.0-jetbrains.11">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/com/networknt/json-schema-validator/3.0.0-jetbrains.11/json-schema-validator-3.0.0-jetbrains.11.jar">
+              <sha256sum>0000000000000000000000000000000000000000000000000000000000000000</sha256sum>
+            </artifact>
+          </verification>
+        </properties>
+        <CLASSES>
+          <root url="jar://$MAVEN_REPOSITORY$/com/networknt/json-schema-validator/3.0.0-jetbrains.11/json-schema-validator-3.0.0-jetbrains.11.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES />
+      </library>
+    </orderEntry>
+    <orderEntry type="library" name="kotlin-stdlib" level="project" />
+  </component>
+</module>

@@ -6,6 +6,7 @@ import tools.jackson.core.PrettyPrinter
 import tools.jackson.core.json.JsonFactory
 import tools.jackson.core.util.DefaultIndenter
 import tools.jackson.core.util.DefaultPrettyPrinter
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -83,27 +84,40 @@ class LibraryLicensesListGenerator(val libraryLicenses: List<LibraryLicense>) {
 
   fun generateJson(file: Path) {
     Files.createDirectories(file.parent)
-    Files.newOutputStream(file).use { out ->
-      val jsonFactory = JsonFactory()
-      val writeContext = object : ObjectWriteContext.Base() {
-        override fun tokenStreamFactory() = jsonFactory
-        override fun getPrettyPrinter(): PrettyPrinter = DefaultPrettyPrinter().withObjectIndenter(DefaultIndenter("  ", "\n"))
-      }
-      jsonFactory.createGenerator(writeContext, out).use { writer ->
-        writer.writeStartArray()
-        for (entry in libraryLicenses) {
-          writer.writeStartObject()
+    Files.newOutputStream(file).use { writeJson(it) { null } }
+  }
 
-          writer.writeStringProperty("name", entry.presentableName)
-          writer.writeStringProperty("url", entry.url)
+  /**
+   * Writes the JSON of [generateJson] to [out]. For an entry with a non-null [versionLibrary], the entry states
+   * `library` with that name in place of `version`. The product files action then reads the version from the
+   * declaration of that library.
+   */
+  fun writeJson(out: OutputStream, versionLibrary: (LibraryLicense) -> String?) {
+    val jsonFactory = JsonFactory()
+    val writeContext = object : ObjectWriteContext.Base() {
+      override fun tokenStreamFactory() = jsonFactory
+      override fun getPrettyPrinter(): PrettyPrinter = DefaultPrettyPrinter().withObjectIndenter(DefaultIndenter("  ", "\n"))
+    }
+    jsonFactory.createGenerator(writeContext, out).use { writer ->
+      writer.writeStartArray()
+      for (entry in libraryLicenses) {
+        writer.writeStartObject()
+
+        writer.writeStringProperty("name", entry.presentableName)
+        writer.writeStringProperty("url", entry.url)
+        val library = versionLibrary(entry)
+        if (library == null) {
           writer.writeStringProperty("version", entry.version)
-          writer.writeStringProperty("license", entry.license)
-          writer.writeStringProperty("licenseUrl", entry.getLibraryLicenseUrl())
-
-          writer.writeEndObject()
         }
-        writer.writeEndArray()
+        else {
+          writer.writeStringProperty("library", library)
+        }
+        writer.writeStringProperty("license", entry.license)
+        writer.writeStringProperty("licenseUrl", entry.getLibraryLicenseUrl())
+
+        writer.writeEndObject()
       }
+      writer.writeEndArray()
     }
   }
 }

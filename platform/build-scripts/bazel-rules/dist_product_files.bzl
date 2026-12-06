@@ -273,10 +273,12 @@ def _dist_product_files_impl(ctx):
         args.add("--third-party-libraries=" + ctx.file.third_party_libraries.path)
         args.add("--third-party-libraries-html-out=" + ctx.outputs.third_party_libraries_html.path)
         args.add("--third-party-libraries-json-out=" + ctx.outputs.third_party_libraries_json.path)
+        args.add_all(ctx.files.library_declarations, format_each = "--library-declaration=%s")
         inputs.append(ctx.file.third_party_libraries)
+        inputs.extend(ctx.files.library_declarations)
         outputs.extend(licenses)
-    elif licenses != [None, None]:
-        fail("%s: third_party_libraries_html and third_party_libraries_json need third_party_libraries" % ctx.label)
+    elif licenses != [None, None] or ctx.files.library_declarations:
+        fail("%s: third_party_libraries_html, third_party_libraries_json and library_declarations need third_party_libraries" % ctx.label)
     if ctx.file.builtin_modules:
         args.add("--builtin-modules=" + ctx.file.builtin_modules.path)
         inputs.append(ctx.file.builtin_modules)
@@ -415,8 +417,13 @@ dist_product_files = rule(
         "product_info": attr.output(mandatory = True),
         "third_party_libraries": attr.label(
             allow_single_file = [".json"],
-            doc = "The table of the third-party libraries that the plan generator writes for an installer product. It is " +
-                  "`license/third-party-libraries.json`, and the tool renders `license/third-party-libraries.html` from it.",
+            doc = "The table of the third-party libraries that the plan generator writes for an installer product. The tool " +
+                  "writes `license/third-party-libraries.json` and `license/third-party-libraries.html` from it.",
+        ),
+        "library_declarations": attr.label_list(
+            allow_files = [".iml", ".xml"],
+            doc = "The `.iml` files and the project library files that declare the libraries that the table names in place " +
+                  "of a version. The tool reads the version of each such library from its declaration.",
         ),
         "builtin_modules": attr.label(
             allow_single_file = [".json"],

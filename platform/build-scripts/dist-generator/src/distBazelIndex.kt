@@ -79,6 +79,9 @@ class DistBazelIndex(
     }
   }
 
+  /** The label of the `.iml` file of [module] in the recorded form, or `null` when the JSON records none. */
+  fun imlLabel(module: String): String? = imlTargetByModule.get(module)
+
   /** The half, package path and target name of [module], or `null` when the JSON records no library target for it. */
   fun location(module: String): BazelModuleLocation? {
     locations.get(module)?.let { return it.orElse(null) }

@@ -1,11 +1,20 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-//! `license/third-party-libraries.html` of an installer product, rendered from `license/third-party-libraries.json`.
+//! `license/third-party-libraries.json` and `license/third-party-libraries.html` of an installer product, rendered from
+//! the table of the plan generator.
 //!
-//! The plan generator writes the JSON with `LibraryLicensesListGenerator.generateJson`, so the JSON goes to the
-//! distribution as it is. The HTML is `LibraryLicensesListGenerator.generateHtml` over the same entries, byte for byte.
+//! The plan generator writes the table with `LibraryLicensesListGenerator.writeJson`. An entry whose version a
+//! repository library gives states the name of the library in `library` in place of `version`. An `.iml` file or a
+//! project library file of `.idea/libraries` declares the library. The tool reads the version from it, as
+//! `generateLicenses` reads it from the JPS model. So a library update changes no table. The JSON is then `generateJson` and the HTML is `generateHtml` over the same entries, byte for
+//! byte.
+
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::path::PathBuf;
 
 use anyhow::{Context, bail};
+use appinfo::descriptorxml::{self, Element, Node};
 use serde_json::Value;
 
 /// The style block of `generateHtml`, after `trimIndent`.
@@ -15,13 +24,19 @@ padding - bottom: 11px;\n}\n\n  .firstColumn {\n    width: 410px;\n    padding -
 margin - right: 5px;\n  }\n\n  .version {\n    color: #888888;\n    line - height: 1.5em;\n    white - space: nowrap;\n  \
 }\n\n  .licence {\n    color: #779dbd;\n  }\n</style >";
 
-/// One entry of the JSON: the fields that `generateJson` writes, where `url`, `version` and `licenseUrl` can be `null`.
+/// One entry of the table: the fields that `generateJson` writes, where `url`, `version` and `licenseUrl` can be `null`.
 struct Library<'a> {
     name: &'a str,
     url: Option<&'a str>,
     version: Option<&'a str>,
     license: &'a str,
     license_url: Option<&'a str>,
+}
+
+/// The version of a repository library and the file that declares it.
+struct Declared {
+    version: String,
+    file: PathBuf,
 }
 
 fn field<'a>(entry: &'a Value, name: &str, index: usize) -> anyhow::Result<Option<&'a str>> {
@@ -36,7 +51,20 @@ fn required<'a>(entry: &'a Value, name: &str, index: usize) -> anyhow::Result<&'
     field(entry, name, index)?.with_context(|| format!("entry {index} of the table has a null `{name}`"))
 }
 
-fn parse_libraries(table: &Value) -> anyhow::Result<Vec<Library<'_>>> {
+/// The version of the entry: its `version`, or the version of the library that its `library` names.
+fn version<'a>(entry: &'a Value, index: usize, declared: &'a HashMap<String, Declared>) -> anyhow::Result<Option<&'a str>> {
+    match (entry.get("version"), entry.get("library")) {
+        (Some(_), None) => field(entry, "version", index),
+        (None, Some(Value::String(library))) => match declared.get(library) {
+            Some(declared) => Ok(Some(&declared.version)),
+            None => bail!("entry {index} of the table names the library `{library}`, and no library declaration declares it"),
+        },
+        (None, Some(_)) => bail!("entry {index} of the table has no string `library`"),
+        _ => bail!("entry {index} of the table must state one of `version` and `library`"),
+    }
+}
+
+fn parse_libraries<'a>(table: &'a Value, declared: &'a HashMap<String, Declared>) -> anyhow::Result<Vec<Library<'a>>> {
     let Some(entries) = table.as_array() else {
         bail!("the table of the third-party libraries is not an array");
     };
@@ -47,7 +75,7 @@ fn parse_libraries(table: &Value) -> anyhow::Result<Vec<Library<'_>>> {
             Ok(Library {
                 name: required(entry, "name", index)?,
                 url: field(entry, "url", index)?,
-                version: field(entry, "version", index)?,
+                version: version(entry, index, declared)?,
                 license: required(entry, "license", index)?,
                 license_url: field(entry, "licenseUrl", index)?,
             })
@@ -55,13 +83,147 @@ fn parse_libraries(table: &Value) -> anyhow::Result<Vec<Library<'_>>> {
         .collect()
 }
 
-/// Renders the HTML of `generateHtml` from the text of the JSON. The JSON keeps the order of `generateLicenses`.
-pub(crate) fn render_html(json: &str) -> anyhow::Result<String> {
-    let table: Value = serde_json::from_str(json).context("the table of the third-party libraries is not JSON")?;
+/// The repository libraries that the text of a declaration declares, with the version of each `maven-id`, as
+/// `JpsMavenRepositoryLibraryDescriptor` reads them. In an `.iml` file, they are the `<library type="repository">` of
+/// each `module-library` order entry. In a project library file, the root `libraryTable` holds the library.
+fn read_declaration(text: &str) -> anyhow::Result<Vec<(String, String)>> {
+    let root = descriptorxml::read(text)?;
+    let library_parents: Vec<&Element> = match root.name.as_str() {
+        "module" => children(&root, "component")
+            .flat_map(|component| children(component, "orderEntry"))
+            .filter(|entry| entry.attribute("type") == Some("module-library"))
+            .collect(),
+        "component" if root.attribute("name") == Some("libraryTable") => vec![&root],
+        name => bail!("the root element <{name}> is neither a module nor a library table"),
+    };
+    let mut libraries = Vec::new();
+    for parent in library_parents {
+        for library in children(parent, "library").filter(|library| library.attribute("type") == Some("repository")) {
+            let (Some(name), Some(maven_id)) = (
+                library.attribute("name"),
+                library.child("properties").and_then(|it| it.attribute("maven-id")),
+            ) else {
+                continue;
+            };
+            // `JpsMavenRepositoryLibraryDescriptor` splits the id at `:`, and the third part is the version.
+            match maven_id.split(':').nth(2) {
+                Some(version) if !version.is_empty() => libraries.push((name.to_owned(), version.to_owned())),
+                _ => bail!("the library `{name}` has the maven-id `{maven_id}` without a version"),
+            }
+        }
+    }
+    Ok(libraries)
+}
+
+fn children<'a>(element: &'a Element, name: &'a str) -> impl Iterator<Item = &'a Element> {
+    element
+        .children
+        .iter()
+        .filter_map(Node::as_element)
+        .filter(move |child| child.name == name)
+}
+
+/// The version of each library that the declarations declare, by name. One name with two versions fails.
+fn read_declarations(declarations: &[(PathBuf, String)]) -> anyhow::Result<HashMap<String, Declared>> {
+    let mut declared = HashMap::<String, Declared>::new();
+    for (file, text) in declarations {
+        for (name, version) in read_declaration(text).with_context(|| file.display().to_string())? {
+            match declared.entry(name) {
+                Entry::Vacant(vacant) => {
+                    vacant.insert(Declared {
+                        version,
+                        file: file.clone(),
+                    });
+                }
+                Entry::Occupied(occupied) if occupied.get().version != version => bail!(
+                    "the library `{}` has the version {} in {} and {version} in {}",
+                    occupied.key(),
+                    occupied.get().version,
+                    occupied.get().file.display(),
+                    file.display()
+                ),
+                Entry::Occupied(_) => {}
+            }
+        }
+    }
+    Ok(declared)
+}
+
+/// The two license files of an installer product.
+pub(crate) struct Licenses {
+    /// `license/third-party-libraries.json`.
+    pub(crate) json: String,
+    /// `license/third-party-libraries.html`.
+    pub(crate) html: String,
+}
+
+/// Renders the two license files from the text of the table and the path and the text of each library declaration.
+pub(crate) fn render(table: &str, declarations: &[(PathBuf, String)]) -> anyhow::Result<Licenses> {
+    let declared = read_declarations(declarations)?;
+    let table: Value = serde_json::from_str(table).context("the table of the third-party libraries is not JSON")?;
+    let libraries = parse_libraries(&table, &declared)?;
+    Ok(Licenses {
+        json: render_json(&libraries)?,
+        html: render_html(&libraries),
+    })
+}
+
+/// Writes the JSON as the `DefaultPrettyPrinter` of `generateJson` does: `[ {`, the fields at an indent of two spaces,
+/// `}, {` between two entries and `} ]` at the end.
+fn render_json(libraries: &[Library<'_>]) -> anyhow::Result<String> {
+    if libraries.is_empty() {
+        return Ok("[ ]".to_owned());
+    }
+    let mut out = String::from("[ ");
+    for (index, library) in libraries.iter().enumerate() {
+        if index > 0 {
+            out.push_str(", ");
+        }
+        out.push('{');
+        let fields = [
+            ("name", Some(library.name)),
+            ("url", library.url),
+            ("version", library.version),
+            ("license", Some(library.license)),
+            ("licenseUrl", library.license_url),
+        ];
+        for (position, (key, value)) in fields.into_iter().enumerate() {
+            out.push_str(if position == 0 { "\n  \"" } else { ",\n  \"" });
+            out.push_str(key);
+            out.push_str("\" : ");
+            match value {
+                Some(value) => push_json_string(&mut out, value).with_context(|| format!("entry {index} of the table"))?,
+                None => out.push_str("null"),
+            }
+        }
+        out.push_str("\n}");
+    }
+    out.push_str(" ]");
+    Ok(out)
+}
+
+/// Writes `value` as a JSON string with the escapes of the Jackson writer of `generateJson` for `"` and `\`. The table
+/// holds no control character, so the function refuses one.
+fn push_json_string(out: &mut String, value: &str) -> anyhow::Result<()> {
+    out.push('"');
+    for character in value.chars() {
+        match character {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            character if character < ' ' => bail!("the value {value:?} holds a control character"),
+            character => out.push(character),
+        }
+    }
+    out.push('"');
+    Ok(())
+}
+
+/// Renders the HTML of `generateHtml`. The table keeps the order of `generateLicenses`.
+fn render_html(libraries: &[Library<'_>]) -> String {
     let mut out = String::from(HTML_HEADER);
     out.push_str("\n<table>");
     out.push_str("\n<tr><th class=\"firstColumn\">Software</th><th class=\"secondColumn\">License</th></tr>");
-    for library in parse_libraries(&table)? {
+    for library in libraries {
         let version = library.version.unwrap_or("");
         // The id works around IDEA-188262.
         let key = format!("{}_{version}", library.name).replace(' ', "_");
@@ -81,7 +243,7 @@ pub(crate) fn render_html(json: &str) -> anyhow::Result<String> {
         ));
     }
     out.push_str("\n</table>");
-    Ok(out)
+    out
 }
 
 #[cfg(test)]

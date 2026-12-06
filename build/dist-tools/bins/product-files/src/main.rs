@@ -153,6 +153,8 @@ fn take_path(options: &mut cli::Options, name: &str) -> anyhow::Result<Option<Pa
 /// The table of the third-party libraries and the two files that the tool writes from it.
 struct ThirdPartyLibraries {
     table: PathBuf,
+    /// The `.iml` files and the project library files that declare the libraries that the table names in place of a version.
+    declarations: Vec<PathBuf>,
     html_out: PathBuf,
     json_out: PathBuf,
 }
@@ -182,8 +184,9 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
 /// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision`,
 /// `--plugin-repository-artifacts-url`, `--runtime-module-repository`, `--builtin-modules`, the two `--broken-plugins`
-/// options and the three `--third-party-libraries` options is required, and the first missing one fails in this order. A request can state
-/// `--replacement` and `--mac-bundle-template` more than once. A replacement is `KEY=VALUE`.
+/// options, the three `--third-party-libraries` options and `--library-declaration` is required, and the first missing one fails in
+/// this order. A request can state `--replacement`, `--mac-bundle-template` and `--library-declaration` more than once. A
+/// replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
     let mut options = cli::parse(args)?;
     let model = options.require("--model")?.into();
@@ -232,6 +235,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     };
     let plugin_repository_artifacts_url = options.take("--plugin-repository-artifacts-url")?;
     let runtime_module_repository = options.flag("--runtime-module-repository")?;
+    let declarations: Vec<PathBuf> = options.take_all("--library-declaration")?.into_iter().map(PathBuf::from).collect();
     let third_party_libraries = match (
         options.take("--third-party-libraries")?,
         options.take("--third-party-libraries-html-out")?,
@@ -240,11 +244,13 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         (Some(table), Some(html_out), Some(json_out)) if !table.is_empty() && !html_out.is_empty() && !json_out.is_empty() => {
             Some(ThirdPartyLibraries {
                 table: table.into(),
+                declarations,
                 html_out: html_out.into(),
                 json_out: json_out.into(),
             })
         }
-        (None, None, None) => None,
+        (None, None, None) if declarations.is_empty() => None,
+        (None, None, None) => anyhow::bail!("--library-declaration needs --third-party-libraries"),
         _ => anyhow::bail!(
             "--third-party-libraries, --third-party-libraries-html-out and --third-party-libraries-json-out go together and must not be empty"
         ),
@@ -491,20 +497,23 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
         (None, _, Some(_)) => anyhow::bail!("--mac-bundle-out is set, but {} states no macBundle", options.model.display()),
         (Some(_), false, Some(_)) => anyhow::bail!("--mac-bundle-out is set, but {} is not a macOS platform", options.platform),
     };
-    // `createBuildThirdPartyLibraryListJob`: the table is the JSON of the installer, and the HTML renders its entries.
+    // `createBuildThirdPartyLibraryListJob`: the JSON and the HTML of the table, with the versions of the declarations.
     let licenses = match &options.third_party_libraries {
         Some(libraries) => {
-            // `generateJson` ends the table with `]` and no line end. An editor or a patch of a personal build can add a final
-            // line feed to the checked-in table, and the installer must not get it.
-            let json = read_text(&libraries.table)?.trim_end().to_owned();
-            let html = licenses::render_html(&json).with_context(|| libraries.table.display().to_string())?;
-            Some((libraries, json, html))
+            let declarations = libraries
+                .declarations
+                .iter()
+                .map(|file| Ok((file.clone(), read_text(file)?)))
+                .collect::<anyhow::Result<Vec<_>>>()?;
+            let licenses =
+                licenses::render(&read_text(&libraries.table)?, &declarations).with_context(|| libraries.table.display().to_string())?;
+            Some((libraries, licenses))
         }
         None => None,
     };
-    if let Some((libraries, json, html)) = &licenses {
-        outputs.push((&libraries.json_out, json));
-        outputs.push((&libraries.html_out, html));
+    if let Some((libraries, licenses)) = &licenses {
+        outputs.push((&libraries.json_out, &licenses.json));
+        outputs.push((&libraries.html_out, &licenses.html));
     }
     for (path, content) in outputs {
         std::fs::write(path, content).with_context(|| format!("cannot write {}", path.display()))?;

@@ -17,7 +17,7 @@ import org.jetbrains.jps.model.java.JpsJavaExtensionService
 import org.jetbrains.jps.model.library.JpsLibrary
 import org.jetbrains.jps.model.library.JpsRepositoryLibraryType
 import org.jetbrains.jps.model.module.JpsModule
-import java.nio.file.Files
+import java.io.ByteArrayOutputStream
 
 internal fun createLibraryLicensesListGenerator(
   context: BuildContext,
@@ -36,7 +36,7 @@ fun createLibraryLicensesListGenerator(
   usedModulesNames: Set<String>,
   allowEmpty: Boolean = false,
 ): LibraryLicensesListGenerator {
-  val licences = generateLicenses(project = project, licensesList = licenseList, usedModulesNames = usedModulesNames)
+  val licences = generateLicenses(project = project, licensesList = licenseList, usedModulesNames = usedModulesNames).licenses
   check(allowEmpty || !licences.isEmpty()) {
     "Empty licenses table for ${licenseList.size} licenses and ${usedModulesNames.size} used modules names"
   }
@@ -44,24 +44,53 @@ fun createLibraryLicensesListGenerator(
 }
 
 /**
- * The text of `license/third-party-libraries.json` that `createBuildThirdPartyLibraryListJob` writes for [properties] and
- * [usedModulesNames]. The distribution plan generator states it for a product whose installer takes its content from the
- * distribution.
+ * The table of the third-party libraries of an installer product, as the distribution plan generator states it.
+ *
+ * A version of a repository library has one owner: the declaration of the library. So the table names the library in
+ * place of its version, and a library update leaves the table unchanged.
  */
 @ApiStatus.Internal
-fun thirdPartyLibrariesJson(project: JpsProject, properties: ProductProperties, usedModulesNames: Set<String>): String {
-  val generator = createLibraryLicensesListGenerator(project = project, licenseList = properties.allLibraryLicenses, usedModulesNames = usedModulesNames)
-  val file = Files.createTempFile("third-party-libraries", ".json")
-  try {
-    generator.generateJson(file)
-    return Files.readString(file)
+class ThirdPartyLibrariesTable(
+  /**
+   * The JSON of `createBuildThirdPartyLibraryListJob`, with `library` in place of `version` for each entry whose version
+   * a repository library gives. The product files action reads that version from the declaration of the library.
+   */
+  @JvmField val json: String,
+  /** The module whose `.iml` file declares each library that [json] names, by the library name. A project library has `null`. */
+  @JvmField val declarations: Map<String, String?>,
+)
+
+/** The [ThirdPartyLibrariesTable] that `createBuildThirdPartyLibraryListJob` writes for [properties] and [usedModulesNames]. */
+@ApiStatus.Internal
+fun computeThirdPartyLibrariesTable(
+  project: JpsProject,
+  properties: ProductProperties,
+  usedModulesNames: Set<String>,
+): ThirdPartyLibrariesTable {
+  val licenses = generateLicenses(project = project, licensesList = properties.allLibraryLicenses, usedModulesNames = usedModulesNames)
+  check(!licenses.licenses.isEmpty()) {
+    "Empty licenses table for ${properties.allLibraryLicenses.size} licenses and ${usedModulesNames.size} used modules names"
   }
-  finally {
-    Files.delete(file)
+  val declarations = LinkedHashMap<String, String?>()
+  val out = ByteArrayOutputStream()
+  LibraryLicensesListGenerator(licenses.licenses).writeJson(out) { license ->
+    val library = licenses.versionLibraries.get(license) ?: return@writeJson null
+    declarations.put(library.name, library.module)
+    library.name
   }
+  return ThirdPartyLibrariesTable(json = out.toString(Charsets.UTF_8), declarations = declarations)
 }
 
-private fun generateLicenses(project: JpsProject, licensesList: List<LibraryLicense>, usedModulesNames: Set<String>): List<LibraryLicense> {
+/** A repository library: its name, the version of its Maven coordinates, and its module, or `null` for a project library. */
+private class RepositoryLibraryVersion(@JvmField val name: String, @JvmField val version: String, @JvmField val module: String?)
+
+/** The licenses of a table, sorted, and the repository library that gives the version of each license that states none. */
+private class GeneratedLicenses(
+  @JvmField val licenses: List<LibraryLicense>,
+  @JvmField val versionLibraries: Map<LibraryLicense, RepositoryLibraryVersion>,
+)
+
+private fun generateLicenses(project: JpsProject, licensesList: List<LibraryLicense>, usedModulesNames: Set<String>): GeneratedLicenses {
   Span.current().setAttribute(AttributeKey.stringArrayKey("modules"), usedModulesNames.toList())
   val usedModules = project.modules.filterTo(HashSet()) { usedModulesNames.contains(it.name) }
   val usedLibraries = HashMap<String, Pair<JpsLibrary, JpsModule>>()
@@ -87,12 +116,18 @@ private fun generateLicenses(project: JpsProject, licensesList: List<LibraryLice
     }
   }
 
-  val libraryVersions = (project.libraryCollection.libraries.asSequence() +
-                         project.modules.asSequence().flatMap { it.libraryCollection.libraries })
-    .mapNotNull { it.asTyped(JpsRepositoryLibraryType.INSTANCE) }
-    .associate { it.name to it.properties.data.version }
+  // A later library of one name wins: the module libraries win over the project libraries.
+  val libraryVersions = (project.libraryCollection.libraries.asSequence().map { it to null } +
+                         project.modules.asSequence().flatMap { module -> module.libraryCollection.libraries.map { it to module.name } })
+    .mapNotNull { (library, module) ->
+      library.asTyped(JpsRepositoryLibraryType.INSTANCE)?.let {
+        RepositoryLibraryVersion(name = it.name, version = it.properties.data.version, module = module)
+      }
+    }
+    .associateBy { it.name }
 
   val result = HashSet<LibraryLicense>()
+  val versionLibraries = HashMap<LibraryLicense, RepositoryLibraryVersion>()
 
   for (item in licensesList) {
     if (item.license == LibraryLicense.JETBRAINS_OWN) {
@@ -100,16 +135,18 @@ private fun generateLicenses(project: JpsProject, licensesList: List<LibraryLice
     }
 
     @Suppress("NAME_SHADOWING") var item = item
-    if (item.libraryName != null && item.version == null && libraryVersions.containsKey(item.libraryName)) {
+    val versionLibrary = if (item.libraryName != null && item.version == null) libraryVersions.get(item.libraryName) else null
+    if (versionLibrary != null) {
       item = LibraryLicense(name = item.name,
                             url = item.url,
-                            version = libraryVersions.get(item.libraryName)!!,
+                            version = versionLibrary.version,
                             libraryName = item.libraryName,
                             additionalLibraryNames = item.additionalLibraryNames,
                             attachedTo = item.attachedTo,
                             transitiveDependency = item.transitiveDependency,
                             license = item.license,
                             licenseUrl = item.licenseUrl)
+      versionLibraries.put(item, versionLibrary)
     }
 
     if (usedModulesNames.contains(item.attachedTo)) {
@@ -124,5 +161,5 @@ private fun generateLicenses(project: JpsProject, licensesList: List<LibraryLice
       }
     }
   }
-  return result.sortedBy { it.presentableName }
+  return GeneratedLicenses(licenses = result.sortedBy { it.presentableName }, versionLibraries = versionLibraries)
 }
