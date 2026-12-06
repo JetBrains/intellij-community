@@ -1,18 +1,21 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.util.lang.JavaVersion
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.Span
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import org.apache.commons.compress.archivers.zip.ZipFile
 import org.apache.commons.compress.utils.SeekableInMemoryByteChannel
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.intellij.build.forEachConcurrent
 import org.jetbrains.intellij.build.telemetry.TraceManager.spanBuilder
 import org.jetbrains.intellij.build.telemetry.use
-import java.io.DataInputStream
 import java.io.InputStream
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.FileVisitOption
 import java.nio.file.Files
@@ -25,50 +28,98 @@ import java.util.zip.ZipException
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
- * <p>
- *   Recursively checks .class files in directories and .jar/.zip files to ensure that their versions
- *   do not exceed limits specified in the config map.
- * </p>
- * <p>
- *   The config map contains pairs of path prefixes (relative to the check root) to version limits.
- *   The limits are Java version strings (<code>"1.3"</code>, <code>"8"</code> etc.);
- *   empty strings are ignored (making the check always pass).
- *   The map must contain an empty path prefix (<code>""</code>) denoting the default version limit.
- * </p>
- * <p>Example: <code>["": "1.8", "lib/idea_rt.jar": "1.3"]</code>.</p>
+ * The rules of [checkClassFiles]: the version rules and the forbidden sub-paths.
+ *
+ * A key of [versions] is a path prefix relative to the check root, and its value is the highest Java version of a class
+ * file below it, such as `"1.8"` or `"25"`. The path of an entry in a jar is `<jar path>!/<entry name>`, so the prefix of
+ * a jar covers every class in it. The longest prefix wins. The empty prefix `""` is the default rule, and the map must
+ * have it. A rule with the default version is an error. An empty version ignores the classes below the prefix.
+ *
+ * [forbiddenSubPaths] are texts that the path of a class file must not contain, such as `"license"`. For an entry of a
+ * jar, the check reads the entry name. [forbiddenSubPathExceptions] are full class paths or path prefixes that the
+ * forbidden sub-paths do not cover, such as `"plugins/sample/lib/sample.jar!/com/sample/license/"`.
+ *
+ * [readClassFileRules] reads the rules of a product from its rule files.
  */
 @ApiStatus.Internal
-fun checkClassFiles(
-  versionCheckConfig: Map<String, String>,
-  forbiddenSubPaths: List<String>,
-  forbiddenSubPathExceptions: List<String>,
-  root: Path,
+class ClassFileRules(
+  @JvmField val versions: Map<String, String> = emptyMap(),
+  @JvmField val forbiddenSubPaths: List<String> = emptyList(),
+  @JvmField val forbiddenSubPathExceptions: List<String> = emptyList(),
 ) {
+  val isEmpty: Boolean
+    get() = versions.isEmpty() && forbiddenSubPaths.isEmpty()
+}
+
+/**
+ * The form of one rule file. Each key is optional, and another key is an error.
+ *
+ * ```json
+ * {
+ *   "versions": {"": "25", "lib/util_rt.jar": "1.8"},
+ *   "forbiddenSubPaths": ["license"],
+ *   "forbiddenSubPathExceptions": ["plugins/grazie/lib/intellij.grazie.core.jar!/ai/grazie/license/"]
+ * }
+ * ```
+ */
+@Serializable
+private class ClassFileRuleFile(
+  @JvmField val versions: Map<String, String> = emptyMap(),
+  @JvmField val forbiddenSubPaths: List<String> = emptyList(),
+  @JvmField val forbiddenSubPathExceptions: List<String> = emptyList(),
+)
+
+/**
+ * Reads the rule files of a product, in order, into one [ClassFileRules]. The form of a file is that of [ClassFileRuleFile].
+ *
+ * The version rules of all files make one map, and a prefix in two files is an error. The lists of all files are joined.
+ * The Bazel validation of a distribution reads the same files with `dist check-class-files`.
+ */
+@ApiStatus.Internal
+fun readClassFileRules(files: List<Path>): ClassFileRules {
+  val versions = LinkedHashMap<String, String>()
+  val versionFiles = HashMap<String, Path>()
+  val forbiddenSubPaths = ArrayList<String>()
+  val forbiddenSubPathExceptions = ArrayList<String>()
+  for (file in files) {
+    val ruleFile = try {
+      Json.decodeFromString(ClassFileRuleFile.serializer(), Files.readString(file))
+    }
+    catch (e: SerializationException) {
+      throw ClassFileCheckError("$file is not a rule file: ${e.message}")
+    }
+    for ((prefix, version) in ruleFile.versions) {
+      val other = versionFiles.put(prefix, file)
+      if (other != null) {
+        throw ClassFileCheckError("the version rule \"$prefix\" is in two rule files: $other, $file")
+      }
+      versions.put(prefix, version)
+    }
+    forbiddenSubPaths.addAll(ruleFile.forbiddenSubPaths)
+    forbiddenSubPathExceptions.addAll(ruleFile.forbiddenSubPathExceptions)
+  }
+  return ClassFileRules(versions = versions, forbiddenSubPaths = forbiddenSubPaths, forbiddenSubPathExceptions = forbiddenSubPathExceptions)
+}
+
+/**
+ * Checks the `.class` files below [root], in directories and in `.jar` and `.zip` files, also in a jar inside a jar, against
+ * [rules]. [root] can be a directory or one jar. The check follows links.
+ *
+ * The version check skips `module-info.class` and the classes below `META-INF/versions/`. With version rules, it fails when
+ * it finds no class, and when a version rule matches no class.
+ */
+@ApiStatus.Internal
+fun checkClassFiles(rules: ClassFileRules, root: Path) {
   spanBuilder("verify class files")
-    .setAttribute("ruleCount", versionCheckConfig.size.toLong())
-    .setAttribute("forbiddenSubPathCount", forbiddenSubPaths.size.toLong())
-    .setAttribute("forbiddenSubPathExceptionsCount", forbiddenSubPathExceptions.size.toLong())
+    .setAttribute("ruleCount", rules.versions.size.toLong())
+    .setAttribute("forbiddenSubPathCount", rules.forbiddenSubPaths.size.toLong())
+    .setAttribute("forbiddenSubPathExceptionsCount", rules.forbiddenSubPathExceptions.size.toLong())
     .setAttribute("root", root.toString())
     .use { span ->
-      val rules = ArrayList<Rule>(versionCheckConfig.size)
-      for (entry in versionCheckConfig.entries) {
-        rules.add(Rule(path = entry.key, version = classVersion(entry.value)))
-      }
-      rules.sortWith { o1, o2 -> (-o1.path.length).compareTo(-o2.path.length) }
-      check(rules.isEmpty() || rules.last().path.isEmpty()) {
-        throw ClassFileCheckError("Invalid configuration: missing default version $rules")
-      }
-
-      val defaultVersion = rules.lastOrNull()?.version
-      check(defaultVersion == null || rules.dropLast(1).none { it.version == defaultVersion }) {
-        throw ClassFileCheckError("Redundant rules with default version: " + rules.dropLast(1).filter {
-          it.version == defaultVersion
-        })
-      }
-
-      val checker = ClassFileChecker(versionRules = rules,
-                                     forbiddenSubPaths = forbiddenSubPaths,
-                                     forbiddenSubPathExceptions = forbiddenSubPathExceptions)
+      val versionRules = versionRules(rules.versions)
+      val checker = ClassFileChecker(versionRules = versionRules,
+                                     forbiddenSubPaths = rules.forbiddenSubPaths,
+                                     forbiddenSubPathExceptions = rules.forbiddenSubPathExceptions)
       val errors = ConcurrentLinkedQueue<String>()
       if (Files.isDirectory(root)) {
         // follow links, so a symlinked directory is checked like a real one
@@ -81,28 +132,39 @@ fun checkClassFiles(
         checker.visitFile(file = root, relativePath = "", errors = errors)
       }
 
-      check(rules.isEmpty() || checker.checkedClassCount.get() != 0) {
-        throw ClassFileCheckError("No classes found under $root - please check the configuration")
+      if (versionRules.isNotEmpty() && checker.checkedClassCount.get() == 0) {
+        throw ClassFileCheckError("no class file under $root")
       }
 
-      val errorCount = errors.size
-      val errorList = java.util.List.copyOf(errors)
+      val errorList = errors.sorted()
       span
         .setAttribute("checkedClasses", checker.checkedClassCount.get().toLong())
         .setAttribute("checkedJarCount", checker.checkedJarCount.get().toLong())
         .setAttribute(AttributeKey.stringArrayKey("errors"), errorList)
-      check(errorCount == 0) {
-        throw ClassFileCheckError("Failed with $errorCount problems. " +
-                                  "First 5 of them:\n" + errorList.take(5).joinToString("\n") +
-                                  "\n\nConfig: {\n  ${versionCheckConfig.entries.joinToString(separator = "\"\n  \"")}\n}", errorList)
+      if (errorList.isNotEmpty()) {
+        throw ClassFileCheckError("${errorList.size} problems in the class files under $root. The first 5:\n" +
+                                  errorList.take(5).joinToString("\n"), errorList)
       }
 
-      val unusedRules = rules.filter { !it.wasUsed }
-      check(unusedRules.isEmpty()) {
-        throw ClassFileCheckError("Class version check rules for the following paths don't match any files, probably entries in " +
-                                  "ProductProperties::versionCheckerConfig are out of date:\n${unusedRules.joinToString(separator = "\n")}")
+      val unusedRules = versionRules.filter { !it.wasUsed }.map { it.path }.sorted()
+      if (unusedRules.isNotEmpty()) {
+        throw ClassFileCheckError("the version rules match no class file: ${unusedRules.joinToString { "\"$it\"" }}")
       }
     }
+}
+
+/** The version rules, the longest prefix first, after the checks of the rule set. The default rule is the last one. */
+private fun versionRules(versions: Map<String, String>): List<Rule> {
+  if (versions.isEmpty()) {
+    return emptyList()
+  }
+
+  val defaultVersion = versions.get("") ?: throw ClassFileCheckError("the version rules have no default rule \"\"")
+  val redundant = versions.filter { (path, version) -> path.isNotEmpty() && classVersion(path, version) == classVersion("", defaultVersion) }.keys.sorted()
+  if (redundant.isNotEmpty()) {
+    throw ClassFileCheckError("the version rules repeat the default version: ${redundant.joinToString { "\"$it\"" }}")
+  }
+  return versions.map { (path, version) -> Rule(path = path, version = classVersion(path, version)) }.sortedByDescending { it.path.length }
 }
 
 class ClassFileCheckError(message: String, @JvmField val errors: Collection<String> = emptyList()) : Exception(message)
@@ -190,13 +252,14 @@ private class ClassFileChecker(private val versionRules: List<Rule>,
   private fun checkVersion(path: String, stream: InputStream, errors: MutableCollection<String>) {
     checkedClassCount.incrementAndGet()
 
-    val dataStream = DataInputStream(stream)
-    if (dataStream.readInt() != 0xCAFEBABE.toInt() || dataStream.skipBytes(3) != 3) {
+    // the magic number, the minor version and the major version
+    val header = stream.readNBytes(8)
+    if (header.size != 8 || ByteBuffer.wrap(header).getInt() != 0xCAFEBABE.toInt()) {
       errors.add("$path: invalid .class file header")
       return
     }
 
-    val major = dataStream.readUnsignedByte()
+    val major = header[7].toInt() and 0xff
     if (major < 44 || major >= 100) {
       errors.add("$path: suspicious .class file version: $major")
       return
@@ -218,7 +281,18 @@ private fun isMultiVersion(path: String): Boolean {
          (SystemInfoRt.isWindows && path.contains("\\META-INF\\versions\\"))
 }
 
-private fun classVersion(version: String) = if (version.isEmpty()) -1 else JavaVersion.parse(version).feature + 44  // 1.1 = 45
+/** The highest class file major version of the Java version [version] of the rule [path], or -1 for an empty version. Java 1.1 is 45. */
+private fun classVersion(path: String, version: String): Int {
+  if (version.isEmpty()) {
+    return -1
+  }
+  try {
+    return JavaVersion.parse(version).feature + 44
+  }
+  catch (_: IllegalArgumentException) {
+    throw ClassFileCheckError("the version rule \"$path\" has the invalid Java version \"$version\"")
+  }
+}
 
 /** The path of an entry inside a zip that is itself an entry: `outer.jar!/inner.class`. */
 private fun join(prefix: String, suffix: String) = if (prefix.isEmpty()) suffix else "$prefix!/$suffix"

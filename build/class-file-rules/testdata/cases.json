@@ -1,0 +1,195 @@
+[
+  {
+    "name": "a class at the default version passes",
+    "rules": [{"versions": {"": "25"}}],
+    "files": {"lib/a.jar": {"jar": {"a/A.class": {"class": 69}}}}
+  },
+  {
+    "name": "a class above the default version is a problem",
+    "rules": [{"versions": {"": "25"}}],
+    "files": {"lib/a.jar": {"jar": {"a/A.class": {"class": 70}, "a/B.class": {"class": 52}}}},
+    "problems": ["lib/a.jar!/a/A.class: .class file version 70 exceeds expected 69"]
+  },
+  {
+    "name": "the longest prefix wins",
+    "rules": [{"versions": {"": "25", "lib/": "21", "lib/rt.jar": "1.8"}}],
+    "files": {
+      "lib/rt.jar": {"jar": {"r/R.class": {"class": 52}, "r/S.class": {"class": 53}}},
+      "lib/b.jar": {"jar": {"b/B.class": {"class": 65}}},
+      "lib/c.jar": {"jar": {"c/C.class": {"class": 66}}},
+      "plugins/p/lib/p.jar": {"jar": {"p/P.class": {"class": 69}}}
+    },
+    "problems": [
+      "lib/c.jar!/c/C.class: .class file version 66 exceeds expected 65",
+      "lib/rt.jar!/r/S.class: .class file version 53 exceeds expected 52"
+    ]
+  },
+  {
+    "name": "a jar inside a jar and a zip are checked",
+    "rules": [{"versions": {"": "25", "lib/outer.jar!/inner.jar": "1.8"}}],
+    "files": {
+      "lib/outer.jar": {"jar": {
+        "o/O.class": {"class": 69},
+        "inner.jar": {"jar": {"n/N.class": {"class": 53}}},
+        "lib/deep.jar": {"jar": {"d/D.class": {"class": 70}}}
+      }},
+      "lib/archive.zip": {"jar": {"z/Z.class": {"class": 70}}}
+    },
+    "problems": [
+      "lib/archive.zip!/z/Z.class: .class file version 70 exceeds expected 69",
+      "lib/outer.jar!/inner.jar!/n/N.class: .class file version 53 exceeds expected 52",
+      "lib/outer.jar!/lib/deep.jar!/d/D.class: .class file version 70 exceeds expected 69"
+    ]
+  },
+  {
+    "name": "a class file in a directory is checked",
+    "rules": [{"versions": {"": "25"}}],
+    "files": {
+      "plugins/p/classes/a/A.class": {"class": 70},
+      "plugins/p/classes/a/B.class": {"class": 69},
+      "plugins/p/readme.txt": {"text": "not a class"}
+    },
+    "problems": ["plugins/p/classes/a/A.class: .class file version 70 exceeds expected 69"]
+  },
+  {
+    "name": "the version check skips module-info.class and META-INF/versions",
+    "rules": [{"versions": {"": "25"}}],
+    "files": {
+      "lib/a.jar": {"jar": {
+        "a/A.class": {"class": 69},
+        "module-info.class": {"class": 99},
+        "META-INF/versions/26/a/A.class": {"class": 70}
+      }},
+      "plugins/p/classes/module-info.class": {"class": 99},
+      "plugins/p/classes/META-INF/versions/26/a/A.class": {"class": 70}
+    }
+  },
+  {
+    "name": "an empty version ignores the classes below its prefix",
+    "rules": [{"versions": {"": "25", "plugins/java/lib/sa-jdwp": ""}}],
+    "files": {
+      "lib/a.jar": {"jar": {"a/A.class": {"class": 69}}},
+      "plugins/java/lib/sa-jdwp.jar": {"jar": {"s/S.class": {"class": 99}}}
+    }
+  },
+  {
+    "name": "an invalid header and a suspicious version are problems",
+    "rules": [{"versions": {"": "25"}}],
+    "files": {
+      "lib/a.jar": {"jar": {
+        "a/A.class": {"class": 69},
+        "a/Bad.class": {"text": "not a class"},
+        "a/Short.class": {"text": "CA"},
+        "a/Old.class": {"class": 43},
+        "a/Future.class": {"class": 100}
+      }}
+    },
+    "problems": [
+      "lib/a.jar!/a/Bad.class: invalid .class file header",
+      "lib/a.jar!/a/Future.class: suspicious .class file version: 100",
+      "lib/a.jar!/a/Old.class: suspicious .class file version: 43",
+      "lib/a.jar!/a/Short.class: invalid .class file header"
+    ]
+  },
+  {
+    "name": "the rules of several files make one rule set",
+    "rules": [
+      {"versions": {"": "25", "lib/rt.jar": "1.8"}},
+      {"versions": {"plugins/p/lib/rt.jar": "1.8"}}
+    ],
+    "files": {
+      "lib/rt.jar": {"jar": {"r/R.class": {"class": 52}}},
+      "plugins/p/lib/rt.jar": {"jar": {"r/R.class": {"class": 53}}}
+    },
+    "problems": ["plugins/p/lib/rt.jar!/r/R.class: .class file version 53 exceeds expected 52"]
+  },
+  {
+    "name": "a prefix in two rule files fails",
+    "rules": [{"versions": {"": "25"}}, {"versions": {"": "21"}}],
+    "files": {"lib/a.jar": {"jar": {"a/A.class": {"class": 52}}}},
+    "failure": "the version rule \"\" is in two rule files"
+  },
+  {
+    "name": "version rules without the default rule fail",
+    "rules": [{"versions": {"lib/a.jar": "1.8"}}],
+    "files": {"lib/a.jar": {"jar": {"a/A.class": {"class": 52}}}},
+    "failure": "the version rules have no default rule \"\""
+  },
+  {
+    "name": "a rule with the default version fails",
+    "rules": [{"versions": {"": "25", "lib/b.jar": "1.8", "lib/a.jar": "25"}}],
+    "files": {"lib/a.jar": {"jar": {"a/A.class": {"class": 52}}}},
+    "failure": "the version rules repeat the default version: \"lib/a.jar\""
+  },
+  {
+    "name": "an invalid Java version fails",
+    "rules": [{"versions": {"": "eight"}}],
+    "files": {"lib/a.jar": {"jar": {"a/A.class": {"class": 52}}}},
+    "failure": "the version rule \"\" has the invalid Java version \"eight\""
+  },
+  {
+    "name": "version rules that find no class fail",
+    "rules": [{"versions": {"": "25"}}],
+    "files": {"lib/readme.txt": {"text": "no class"}, "lib/a.jar": {"jar": {"a/readme.txt": {"text": "no class"}}}},
+    "failure": "no class file under "
+  },
+  {
+    "name": "a rule that matches no class fails",
+    "rules": [{"versions": {"": "25", "lib/missing.jar": "1.8", "lib/gone/": "21"}}],
+    "files": {"lib/a.jar": {"jar": {"a/A.class": {"class": 69}}}},
+    "failure": "the version rules match no class file: \"lib/gone/\", \"lib/missing.jar\""
+  },
+  {
+    "name": "a default rule that matches no class fails",
+    "rules": [{"versions": {"": "25", "lib/a.jar": "1.8"}}],
+    "files": {"lib/a.jar": {"jar": {"a/A.class": {"class": 52}}}},
+    "failure": "the version rules match no class file: \"\""
+  },
+  {
+    "name": "a problem comes before a rule that matches no class",
+    "rules": [{"versions": {"": "25", "lib/missing.jar": "1.8"}}],
+    "files": {"lib/a.jar": {"jar": {"a/A.class": {"class": 70}}}},
+    "problems": ["lib/a.jar!/a/A.class: .class file version 70 exceeds expected 69"]
+  },
+  {
+    "name": "a forbidden sub-path of an entry name is a problem",
+    "rules": [{"forbiddenSubPaths": ["license", "LicenseHelper"]}],
+    "files": {
+      "lib/a.jar": {"jar": {
+        "com/license/L.class": {"class": 69},
+        "com/a/LicenseHelper.class": {"class": 69},
+        "com/a/license.txt": {"text": "not a class"},
+        "module-info.class": {"class": 69}
+      }},
+      "lib/license-tool.jar": {"jar": {"a/A.class": {"class": 69}}},
+      "plugins/p/classes/license/A.class": {"class": 69}
+    },
+    "problems": [
+      "lib/a.jar!/com/a/LicenseHelper.class: .class file has a forbidden sub-path: LicenseHelper",
+      "lib/a.jar!/com/license/L.class: .class file has a forbidden sub-path: license",
+      "plugins/p/classes/license/A.class: .class file has a forbidden sub-path: license"
+    ]
+  },
+  {
+    "name": "an exception by full path or by prefix allows a forbidden sub-path",
+    "rules": [{
+      "forbiddenSubPaths": ["license"],
+      "forbiddenSubPathExceptions": ["lib/a.jar!/com/license/Allowed.class", "lib/b.jar!/com/license/", "com/shared/license/"]
+    }],
+    "files": {
+      "lib/a.jar": {"jar": {"com/license/Allowed.class": {"class": 69}, "com/license/Other.class": {"class": 69}}},
+      "lib/b.jar": {"jar": {"com/license/Any.class": {"class": 69}}},
+      "lib/c.jar": {"jar": {"com/shared/license/S.class": {"class": 69}}}
+    },
+    "problems": ["lib/a.jar!/com/license/Other.class: .class file has a forbidden sub-path: license"]
+  },
+  {
+    "name": "the version rules and the forbidden sub-paths apply together",
+    "rules": [{"versions": {"": "25"}}, {"forbiddenSubPaths": ["license"]}],
+    "files": {"lib/a.jar": {"jar": {"com/license/L.class": {"class": 70}}}},
+    "problems": [
+      "lib/a.jar!/com/license/L.class: .class file has a forbidden sub-path: license",
+      "lib/a.jar!/com/license/L.class: .class file version 70 exceeds expected 69"
+    ]
+  }
+]

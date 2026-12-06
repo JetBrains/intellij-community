@@ -1,0 +1,10 @@
+{
+  "versions": {
+    "": "25",
+    "lib/forms_rt.jar": "1.8",
+    "lib/intellij.libraries.jetbrains.annotations.jar": "1.8",
+    "lib/util_rt.jar": "1.8",
+    "lib/util-8.jar": "1.8",
+    "lib/external-system-rt.jar": "1.8"
+  }
+}

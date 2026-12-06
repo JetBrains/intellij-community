@@ -3,6 +3,7 @@ package org.jetbrains.intellij.build
 
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
+import org.jetbrains.intellij.build.impl.ClassFileRules
 import org.jetbrains.intellij.build.impl.checkClassFiles
 import org.jetbrains.intellij.build.impl.libraries.isLibraryModule
 import org.jetbrains.intellij.build.impl.maven.GeneratedMavenArtifacts
@@ -71,12 +72,7 @@ object StandaloneMavenArtifacts {
           "No Maven artifact is generated for the module ${module.name} of the layer $coordinates"
         }
         val jar = artifact.files.single { it.name == artifact.coordinates.getFileName(packaging = "jar") }
-        checkClassFiles(
-          versionCheckConfig = mapOf("" to CLASS_FILE_VERSION),
-          forbiddenSubPaths = emptyList(),
-          forbiddenSubPathExceptions = emptyList(),
-          root = jar,
-        )
+        checkClassFiles(rules = ClassFileRules(versions = mapOf("" to CLASS_FILE_VERSION)), root = jar)
       }
     }
   }

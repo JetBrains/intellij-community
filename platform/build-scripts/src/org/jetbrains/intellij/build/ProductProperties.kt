@@ -288,21 +288,11 @@ abstract class ProductProperties {
   }
 
   /**
-   * A config map for [org.jetbrains.intellij.build.impl.ClassFileChecker], when .class file version verification is necessary.
+   * The rule files of the class file check of the distribution, read in order by
+   * [org.jetbrains.intellij.build.impl.readClassFileRules]. The check skips a product without rule files.
+   * The Bazel validation of the distribution of the product reads the same files.
    */
-  var versionCheckerConfig: Map<String, String> = mapOf()
-
-  /**
-   * Strings that are forbidden as a part of the resulting class file path (e.g., "license").
-   */
-  var forbiddenClassFileSubPaths: PersistentList<String> = persistentListOf()
-
-  /**
-   * Exceptions from [forbiddenClassFileSubPaths].
-   * Must contain a full string with the offending class, including the .jar path.
-   * E.g., "plugins/sample/lib/sample.jar!/com/sample/license/ThirdPartyLicensesDialog.class".
-   */
-  var forbiddenClassFileSubPathExceptions: PersistentList<String> = persistentListOf()
+  var classFileRules: List<Path> = emptyList()
 
   /**
    * Paths to files, the content of which should be appended to the 'idea.properties' file.

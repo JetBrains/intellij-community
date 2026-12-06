@@ -1005,24 +1005,11 @@ internal fun checkClassFiles(root: Path, isDistAll: Boolean, context: BuildConte
   }
 
   context.executeStep(spanBuilder("checkClassFiles"), BuildOptions.VERIFY_CLASS_FILE_VERSIONS) { span ->
-    val versionCheckerConfig = context.productProperties.versionCheckerConfig
-    val forbiddenSubPaths = context.productProperties.forbiddenClassFileSubPaths
-    val forbiddenSubPathExceptions = context.productProperties.forbiddenClassFileSubPathExceptions
-    if (forbiddenSubPaths.isNotEmpty()) {
-      val forbiddenString = forbiddenSubPaths.let { "(${it.size}): ${it.joinToString()}" }
-      val exceptionsString = forbiddenSubPathExceptions.let { "(${it.size}): ${it.joinToString()}" }
-      span.addEvent("forbiddenSubPaths $forbiddenString, exceptions $exceptionsString")
-    }
-    else {
-      span.addEvent("forbiddenSubPaths: EMPTY (no scrambling checks will be done)")
-    }
-
-    if (versionCheckerConfig.isNotEmpty() || forbiddenSubPaths.isNotEmpty()) {
-      checkClassFiles(versionCheckConfig = versionCheckerConfig, forbiddenSubPaths = forbiddenSubPaths, forbiddenSubPathExceptions = forbiddenSubPathExceptions, root = root)
-    }
-
-    if (forbiddenSubPaths.isNotEmpty()) {
-      span.addEvent("SUCCESS for forbiddenSubPaths at '$root': ${forbiddenSubPaths.joinToString()}")
+    val ruleFiles = context.productProperties.classFileRules
+    span.setAttribute(AttributeKey.stringArrayKey("ruleFiles"), ruleFiles.map { it.toString() })
+    val rules = readClassFileRules(ruleFiles)
+    if (!rules.isEmpty) {
+      checkClassFiles(rules = rules, root = root)
     }
   }
 }

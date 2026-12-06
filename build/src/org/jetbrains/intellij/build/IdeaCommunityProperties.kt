@@ -111,7 +111,7 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
       StandaloneMavenArtifacts.validate(artifacts)
     }
 
-    versionCheckerConfig = CE_CLASS_VERSIONS
+    classFileRules = ideaCommunityClassFileRules(communityHomeDir)
     baseDownloadUrl = "https://download.jetbrains.com/idea/"
     buildDocAuthoringAssets = true
 
