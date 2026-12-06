@@ -51,12 +51,18 @@ internal class EditorMarkupRepainter(
   private val unresolvedFontFamiliesRecords = AtomicInteger()
 
   override fun afterAdded(highlighter: RangeHighlighterEx) {
+    if (isHiddenByEditorFilter(highlighter)) {
+      return
+    }
     val attributes = highlighter.getTextAttributes(editor.colorsScheme)
     resolveFontFamilies(attributes)
     onHighlighterChanged(highlighter, attributes, editor.canImpactGutterSize(highlighter))
   }
 
   override fun afterRemoved(highlighter: RangeHighlighterEx) {
+    if (isHiddenByEditorFilter(highlighter)) {
+      return
+    }
     val attributes = highlighter.getTextAttributes(editor.colorsScheme)
     onHighlighterChanged(highlighter, attributes, editor.canImpactGutterSize(highlighter))
   }
@@ -145,6 +151,19 @@ internal class EditorMarkupRepainter(
         return // the end of the batch applies the blocked request
       }
     }
+  }
+
+  /**
+   * Returns true when the change comes on the EDT outside a paint of the sticky lines panel,
+   * and the editor filter of [highlighter] hides it in this editor.
+   * The editor does not show, lay out or wrap such a highlighter, see [EditorFilteringMarkupModelEx].
+   * A filter can give another answer while the sticky lines panel paints, see [EditorImpl.isStickyLinePainting].
+   * Any other change of the answer must come through [RangeHighlighterEx.setEditorFilter], which reaches [attributesChanged].
+   */
+  private fun isHiddenByEditorFilter(highlighter: RangeHighlighterEx): Boolean {
+    return EDT.isCurrentThreadEdt() &&
+           !editor.isStickyLinePainting &&
+           !highlighter.editorFilter.avaliableIn(editor)
   }
 
   /**
