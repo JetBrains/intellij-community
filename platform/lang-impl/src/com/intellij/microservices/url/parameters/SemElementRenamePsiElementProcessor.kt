@@ -8,6 +8,7 @@ import com.intellij.find.findUsages.FindUsagesHandlerFactory
 import com.intellij.find.findUsages.FindUsagesOptions
 import com.intellij.microservices.url.references.QueryParameterSemElementSupport
 import com.intellij.microservices.url.references.forbidExpensiveUrlContext
+import com.intellij.model.SymbolPointer
 import com.intellij.model.search.SearchContext
 import com.intellij.model.search.SearchService
 import com.intellij.openapi.application.QueryExecutorBase
@@ -24,7 +25,8 @@ import com.intellij.psi.search.SearchScope
 import com.intellij.psi.search.UseScopeEnlarger
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.util.walkUp
-import com.intellij.refactoring.rename.DelegatingHeadlessRenamePsiElementProcessor
+import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider
+import com.intellij.refactoring.modplan.rename.ModPlanRenameProvider
 import com.intellij.refactoring.rename.RenamePsiElementProcessor
 import com.intellij.usageView.UsageInfo
 import com.intellij.util.Processor
@@ -33,11 +35,8 @@ import com.intellij.util.containers.addIfNotNull
 
 /**
  * Renames a query parameter or a path variable, and every companion of it.
- *
- * It asks the user nothing, so it states the headless rename. Without that statement a headless
- * rename of a companion element keeps the old name, and the engine reports nothing.
  */
-internal class SemElementRenamePsiElementProcessor : RenamePsiElementProcessor(), DelegatingHeadlessRenamePsiElementProcessor {
+internal class SemElementRenamePsiElementProcessor : RenamePsiElementProcessor() {
 
   override fun canProcessElement(element: PsiElement): Boolean = supportedElement(element)
 
@@ -45,6 +44,16 @@ internal class SemElementRenamePsiElementProcessor : RenamePsiElementProcessor()
     for (companion in getCompanions(element)) {
       allRenames[companion] = newName
     }
+  }
+
+  /**
+   * Renames a query parameter or a path variable on the ModPlan engine, see [ModPlanBridgeRenameProvider]. The provider of Java or
+   * Kotlin owns a parameter that holds a path variable, so this provider adds the companions to the rename of an element that it does not
+   * own, as the legacy rename lets every processor of an element add to its rename.
+   */
+  internal class ModPlanSemElementRenameProvider : ModPlanBridgeRenameProvider(SemElementRenamePsiElementProcessor()) {
+    override fun shouldPrepareWith(subject: SymbolPointer, owner: ModPlanRenameProvider): Boolean =
+      subject.element()?.let(::supportedElement) == true
   }
 }
 
