@@ -978,6 +978,8 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     AffineTransform old = setMirrorTransformIfNeeded(g, getLineNumberAreaOffset(), getLineNumberAreaWidth());
     try {
       int caretLogicalLine = myEditor.getCaretModel().getLogicalPosition().line;
+      boolean distractionFreeMode = myEditor.isInDistractionFreeMode();
+      boolean breakpointsOnLineNumbers = myNewUI /*&& EditorUtil.isRealFileEditor(getEditor())*/ && EditorUtil.isBreakPointsOnLineNumbers();
       VisualLinesIterator visLinesIterator = new VisualLinesIterator(myEditor, startVisualLine);
       while (!visLinesIterator.atEnd() && visLinesIterator.getVisualLine() <= endVisualLine) {
         if (!visLinesIterator.isCustomFoldRegionLine() &&
@@ -994,7 +996,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
             int visualLine = visLinesIterator.getVisualLine();
             int yShifted = y + getInterLineShiftForVisualLine(visualLine);
-            if (myEditor.isInDistractionFreeMode()) {
+            if (distractionFreeMode) {
               Color fgColor = myTextFgColors.get(visLinesIterator.getVisualLine());
               g.setColor(fgColor != null ? fgColor : color != null ? color : JBColor.blue);
             }
@@ -1010,9 +1012,9 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
 
             Icon iconOnTheLine = null;
             Icon hoverIcon = null;
-            if (myNewUI /*&& EditorUtil.isRealFileEditor(getEditor())*/ && EditorUtil.isBreakPointsOnLineNumbers()) {
-              VisualPosition visualPosition = myEditor.logicalToVisualPosition(new LogicalPosition(logicalLine, 0));
-              Optional<GutterMark> breakpoint = getGutterRenderers(visualPosition.line).stream()
+            if (breakpointsOnLineNumbers) {
+              int lineStartOffset = myEditor.logicalPositionToOffset(new LogicalPosition(logicalLine, 0));
+              Optional<GutterMark> breakpoint = getGutterRenderers(myEditor.offsetToVisualLine(lineStartOffset)).stream()
                 .filter(r -> r instanceof GutterIconRenderer gutterRenderer &&
                              gutterRenderer.getAlignment() == GutterIconRenderer.Alignment.LINE_NUMBERS &&
                              gutterRenderer.getVerticalAlignment() != GutterIconRenderer.VerticalAlignment.BETWEEN_LINES)
