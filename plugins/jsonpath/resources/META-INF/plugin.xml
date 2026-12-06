@@ -52,6 +52,7 @@
                              implementationClass="com.intellij.jsonpath.psi.JsonPathIdManipulator"/>
     <lang.elementManipulator forClass="com.intellij.jsonpath.psi.JsonPathStringLiteral"
                              implementationClass="com.intellij.jsonpath.psi.JsonPathStringManipulator"/>
+    <refactoring.modPlanRenameSupportedLanguage language="JSONPath"/>
 
     <localInspection language="JSONPath" shortName="JsonPathUnknownFunction"
                      implementationClass="com.intellij.jsonpath.inspections.JsonPathUnknownFunctionInspection"
