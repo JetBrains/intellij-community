@@ -27,7 +27,6 @@ import com.intellij.openapi.editor.impl.zombie.SpawnRecipe
 import com.intellij.openapi.editor.impl.zombie.TurningRecipe
 import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.openapi.editor.markup.MarkupEditorFilter
-import com.intellij.openapi.editor.markup.MarkupModel
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.TextEditor
@@ -123,7 +122,7 @@ open class HighlightingNecromancer(
     recipe: SpawnRecipe,
     limbs: List<HighlightingLimb>,
   ): ((Editor) -> Unit)? {
-    val markupModel = DocumentMarkupModel.forDocument(recipe.document, project, true)
+    val markupModel = DocumentMarkupModel.forDocument(recipe.document, project, true) as MarkupModelEx
 
     // we have to make sure that editor highlighter is created before we start raising zombies
     // because creation of highlighter has a side effect that TextAttributesKey.ourRegistry is filled with corresponding keys
@@ -215,7 +214,7 @@ open class HighlightingNecromancer(
     }
   }
 
-  private suspend fun spawnZombie(markupModel: MarkupModel, recipe: SpawnRecipe, limbs: List<HighlightingLimb>): Int {
+  private suspend fun spawnZombie(markupModel: MarkupModelEx, recipe: SpawnRecipe, limbs: List<HighlightingLimb>): Int {
     var spawned = 0
     if (recipe.isValid()) {
       // restore highlighters with batches to balance between RA duration and RA count
@@ -252,36 +251,35 @@ open class HighlightingNecromancer(
     return spawned
   }
 
-  private fun createRangeHighlighter(markupModel: MarkupModel, limb: HighlightingLimb) {
+  private fun createRangeHighlighter(markupModel: MarkupModelEx, limb: HighlightingLimb) {
     ThreadingAssertions.assertReadAccess()
 
-    val highlighter = if (limb.textAttributesKey != null) {
+    val key = if (limb.textAttributesKey != null) {
       // re-read TextAttributesKey because it might be read too soon, with its myFallbackKey uninitialized.
       // (still store TextAttributesKey by instance, instead of String, to intern its external name)
       // see recipe.highlighterReady()
-      val key = TextAttributesKey.find(limb.textAttributesKey.externalName)
-      markupModel.addRangeHighlighter(
-        key,
-        limb.startOffset,
-        limb.endOffset,
-        limb.layer,
-        limb.targetArea,
-      )
+      TextAttributesKey.find(limb.textAttributesKey.externalName)
     } else {
-      markupModel.addRangeHighlighter(
-        limb.startOffset,
-        limb.endOffset,
-        limb.layer,
-        limb.textAttributes, // TODO: why attributes is null sometimes?
-        limb.targetArea,
-      )
+      null
     }
-    highlighter.putUserData(IS_ZOMBIE, true)
-    if (limb.gutterIcon != null) {
-      highlighter.gutterIconRenderer = ZombieIcon(limb.gutterIcon)
-    }
-    if (StickyLinesModelImpl.isStickyLine(highlighter)) {
-      StickyLinesModelImpl.skipInAllEditors(highlighter)
+    markupModel.addRangeHighlighterAndChangeAttributes(
+      key,
+      limb.startOffset,
+      limb.endOffset,
+      limb.layer,
+      limb.targetArea,
+      false,
+    ) { highlighter ->
+      if (key == null && limb.textAttributes != null) { // TODO: why attributes is null sometimes?
+        highlighter.setTextAttributes(limb.textAttributes)
+      }
+      highlighter.putUserData(IS_ZOMBIE, true)
+      if (limb.gutterIcon != null) {
+        highlighter.gutterIconRenderer = ZombieIcon(limb.gutterIcon)
+      }
+      if (StickyLinesModelImpl.isStickyLine(highlighter)) {
+        StickyLinesModelImpl.skipInAllEditors(highlighter)
+      }
     }
   }
 
