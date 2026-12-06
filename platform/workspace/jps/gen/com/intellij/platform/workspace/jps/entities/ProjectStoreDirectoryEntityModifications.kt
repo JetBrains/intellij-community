@@ -15,7 +15,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface ProjectStoreDirectoryEntityBuilder : WorkspaceEntityBuilder<ProjectStoreDirectoryEntity> {
-  override var entitySource: EntitySource
   var url: VirtualFileUrl
 }
 

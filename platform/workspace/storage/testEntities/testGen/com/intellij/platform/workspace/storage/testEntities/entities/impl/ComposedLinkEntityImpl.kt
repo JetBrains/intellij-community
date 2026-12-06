@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -27,7 +26,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.ComposedLin
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ComposedLinkEntityImpl(private val dataSource: ComposedLinkEntityData) : ComposedLinkEntity,
                                                                                         WorkspaceEntityBase(dataSource) {
-
   override val link: ComposedId
     get() {
       readField("link")
@@ -39,16 +37,11 @@ internal class ComposedLinkEntityImpl(private val dataSource: ComposedLinkEntity
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ComposedLinkEntityData?) :
     ModifiableWorkspaceEntityBase<ComposedLinkEntity, ComposedLinkEntityData>(result), ComposedLinkEntityBuilder {
     internal constructor() : this(ComposedLinkEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -57,11 +50,6 @@ internal class ComposedLinkEntityImpl(private val dataSource: ComposedLinkEntity
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ComposedLinkEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -69,19 +57,12 @@ internal class ComposedLinkEntityImpl(private val dataSource: ComposedLinkEntity
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var link: ComposedId
       get() = getEntityData().link
       set(value) {
         checkModificationAllowed()
         getEntityData(true).link = value
-        changedProperty.add("link")
+        addChangedProperty("link")
       }
 
     override fun getEntityClass(): Class<ComposedLinkEntity> = ComposedLinkEntity::class.java
@@ -140,11 +121,6 @@ internal class ComposedLinkEntityData : WorkspaceEntityData<ComposedLinkEntity>(
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ComposedLinkEntity(link, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

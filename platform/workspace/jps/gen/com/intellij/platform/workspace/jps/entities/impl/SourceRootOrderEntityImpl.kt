@@ -13,14 +13,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -43,8 +41,7 @@ internal class SourceRootOrderEntityImpl(private val dataSource: SourceRootOrder
       return dataSource.orderOfSourceRoots
     }
   override val contentRootEntity: ContentRootEntity
-    get() = snapshot.instrumentation.getParent(CONTENTROOTENTITY_CONNECTION_ID, this) as? ContentRootEntity
-            ?: error("Parent contentRootEntity not found for SourceRootOrderEntity")
+    get() = getParent(CONTENTROOTENTITY_CONNECTION_ID) ?: error("Parent contentRootEntity not found for SourceRootOrderEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -60,22 +57,14 @@ internal class SourceRootOrderEntityImpl(private val dataSource: SourceRootOrder
     internal constructor() : this(SourceRootOrderEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isOrderOfSourceRootsInitialized()) {
         error("Field SourceRootOrderEntity#orderOfSourceRoots should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(CONTENTROOTENTITY_CONNECTION_ID, this) == null) {
-          error("Field SourceRootOrderEntity#contentRootEntity should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, CONTENTROOTENTITY_CONNECTION_ID)] == null) {
-          error("Field SourceRootOrderEntity#contentRootEntity should be initialized")
-        }
+      if (getParent(CONTENTROOTENTITY_CONNECTION_ID) == null) {
+        error("Field SourceRootOrderEntity#contentRootEntity should be initialized")
       }
     }
 
@@ -90,7 +79,6 @@ internal class SourceRootOrderEntityImpl(private val dataSource: SourceRootOrder
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SourceRootOrderEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -98,21 +86,14 @@ internal class SourceRootOrderEntityImpl(private val dataSource: SourceRootOrder
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val orderOfSourceRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("orderOfSourceRoots")
+      addChangedProperty("orderOfSourceRoots")
     }
     override var orderOfSourceRoots: MutableList<VirtualFileUrl>
       get() {
         val collection_orderOfSourceRoots = getEntityData().orderOfSourceRoots
         if (collection_orderOfSourceRoots !is MutableWorkspaceList) return collection_orderOfSourceRoots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_orderOfSourceRoots.setModificationUpdateAction(orderOfSourceRootsUpdater)
         }
         else {
@@ -130,7 +111,7 @@ internal class SourceRootOrderEntityImpl(private val dataSource: SourceRootOrder
               ?: error("contentRootEntity is null for SourceRootOrderEntity")
       set(value) {
         changeParent(value, CONTENTROOTENTITY_CONNECTION_ID)
-        changedProperty.add("contentRootEntity")
+        addChangedProperty("contentRootEntity")
       }
 
     override fun getEntityClass(): Class<SourceRootOrderEntity> = SourceRootOrderEntity::class.java

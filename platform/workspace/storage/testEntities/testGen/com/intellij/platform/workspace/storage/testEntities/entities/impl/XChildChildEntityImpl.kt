@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildChildEntityBuilder
@@ -37,11 +35,9 @@ internal class XChildChildEntityImpl(private val dataSource: XChildChildEntityDa
   }
 
   override val parent1: XParentEntity
-    get() = snapshot.instrumentation.getParent(PARENT1_CONNECTION_ID, this) as? XParentEntity
-            ?: error("Parent parent1 not found for XChildChildEntity")
+    get() = getParent(PARENT1_CONNECTION_ID) ?: error("Parent parent1 not found for XChildChildEntity")
   override val parent2: XChildEntity
-    get() = snapshot.instrumentation.getParent(PARENT2_CONNECTION_ID, this) as? XChildEntity
-            ?: error("Parent parent2 not found for XChildChildEntity")
+    get() = getParent(PARENT2_CONNECTION_ID) ?: error("Parent parent2 not found for XChildChildEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -57,29 +53,14 @@ internal class XChildChildEntityImpl(private val dataSource: XChildChildEntityDa
     internal constructor() : this(XChildChildEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENT1_CONNECTION_ID, this) == null) {
-          error("Field XChildChildEntity#parent1 should be initialized")
-        }
+      if (getParent(PARENT1_CONNECTION_ID) == null) {
+        error("Field XChildChildEntity#parent1 should be initialized")
       }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENT1_CONNECTION_ID)] == null) {
-          error("Field XChildChildEntity#parent1 should be initialized")
-        }
-      }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENT2_CONNECTION_ID, this) == null) {
-          error("Field XChildChildEntity#parent2 should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENT2_CONNECTION_ID)] == null) {
-          error("Field XChildChildEntity#parent2 should be initialized")
-        }
+      if (getParent(PARENT2_CONNECTION_ID) == null) {
+        error("Field XChildChildEntity#parent2 should be initialized")
       }
     }
 
@@ -87,31 +68,23 @@ internal class XChildChildEntityImpl(private val dataSource: XChildChildEntityDa
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as XChildChildEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parent1: XParentEntityBuilder
       get() = getParent(PARENT1_CONNECTION_ID) as? XParentEntityBuilder ?: error("parent1 is null for XChildChildEntity")
       set(value) {
         changeParentOfMany(value, PARENT1_CONNECTION_ID)
-        changedProperty.add("parent1")
+        addChangedProperty("parent1")
       }
     override var parent2: XChildEntityBuilder
       get() = getParent(PARENT2_CONNECTION_ID) as? XChildEntityBuilder ?: error("parent2 is null for XChildChildEntity")
       set(value) {
         changeParentOfMany(value, PARENT2_CONNECTION_ID)
-        changedProperty.add("parent2")
+        addChangedProperty("parent2")
       }
 
     override fun getEntityClass(): Class<XChildChildEntity> = XChildChildEntity::class.java

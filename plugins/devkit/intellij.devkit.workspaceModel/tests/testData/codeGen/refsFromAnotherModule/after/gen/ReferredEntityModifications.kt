@@ -14,7 +14,6 @@ import com.intellij.workspaceModel.test.api.impl.ReferredEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface ReferredEntityBuilder: WorkspaceEntityBuilder<ReferredEntity>{
-override var entitySource: EntitySource
 var version: Int
 var name: String
 var contentRoot: ContentRootEntityBuilder?

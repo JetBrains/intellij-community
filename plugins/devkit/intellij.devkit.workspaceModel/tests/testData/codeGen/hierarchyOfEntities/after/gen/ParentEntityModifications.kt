@@ -12,7 +12,6 @@ import com.intellij.workspaceModel.test.api.impl.ParentEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface ParentEntityBuilder<T: ParentEntity>: WorkspaceEntityBuilder<T>, GrandParentEntityBuilder<T>{
-override var entitySource: EntitySource
 override var data1: String
 var data2: String
 }

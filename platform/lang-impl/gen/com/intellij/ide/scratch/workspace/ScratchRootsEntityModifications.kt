@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface ScratchRootsEntityBuilder : WorkspaceEntityBuilder<ScratchRootsEntity> {
-  override var entitySource: EntitySource
   var roots: MutableList<VirtualFileUrl>
 }
 

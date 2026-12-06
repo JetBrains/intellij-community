@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildAbstractBaseEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildSecondEntity
@@ -41,8 +39,7 @@ internal class ChildSecondEntityImpl(private val dataSource: ChildSecondEntityDa
       return dataSource.commonData
     }
   override val parentEntity: ParentAbEntity
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? ParentAbEntity
-            ?: error("Parent parentEntity not found for ChildAbstractBaseEntity")
+    get() = getParent(PARENTENTITY_CONNECTION_ID) ?: error("Parent parentEntity not found for ChildAbstractBaseEntity")
   override val secondData: String
     get() {
       readField("secondData")
@@ -63,22 +60,14 @@ internal class ChildSecondEntityImpl(private val dataSource: ChildSecondEntityDa
     internal constructor() : this(ChildSecondEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isCommonDataInitialized()) {
         error("Field ChildAbstractBaseEntity#commonData should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENTENTITY_CONNECTION_ID, this) == null) {
-          error("Field ChildAbstractBaseEntity#parentEntity should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENTENTITY_CONNECTION_ID)] == null) {
-          error("Field ChildAbstractBaseEntity#parentEntity should be initialized")
-        }
+      if (getParent(PARENTENTITY_CONNECTION_ID) == null) {
+        error("Field ChildAbstractBaseEntity#parentEntity should be initialized")
       }
       if (!getEntityData().isSecondDataInitialized()) {
         error("Field ChildSecondEntity#secondData should be initialized")
@@ -89,7 +78,6 @@ internal class ChildSecondEntityImpl(private val dataSource: ChildSecondEntityDa
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ChildSecondEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -98,32 +86,25 @@ internal class ChildSecondEntityImpl(private val dataSource: ChildSecondEntityDa
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var commonData: String
       get() = getEntityData().commonData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).commonData = value
-        changedProperty.add("commonData")
+        addChangedProperty("commonData")
       }
     override var parentEntity: ParentAbEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentAbEntityBuilder ?: error("parentEntity is null for ChildAbstractBaseEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
     override var secondData: String
       get() = getEntityData().secondData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).secondData = value
-        changedProperty.add("secondData")
+        addChangedProperty("secondData")
       }
 
     override fun getEntityClass(): Class<ChildSecondEntity> = ChildSecondEntity::class.java

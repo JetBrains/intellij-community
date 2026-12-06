@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.OoChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.OoChildEntityBuilder
@@ -43,9 +42,9 @@ internal class OoParentEntityImpl(private val dataSource: OoParentEntityData) : 
       return dataSource.parentProperty
     }
   override val child: OoChildEntity?
-    get() = snapshot.instrumentation.getOneChild(CHILD_CONNECTION_ID, this) as? OoChildEntity
+    get() = getChild(CHILD_CONNECTION_ID)
   override val anotherChild: OoChildWithNullableParentEntity?
-    get() = snapshot.instrumentation.getOneChild(ANOTHERCHILD_CONNECTION_ID, this) as? OoChildWithNullableParentEntity
+    get() = getChild(ANOTHERCHILD_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -61,7 +60,6 @@ internal class OoParentEntityImpl(private val dataSource: OoParentEntityData) : 
     internal constructor() : this(OoParentEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -74,7 +72,6 @@ internal class OoParentEntityImpl(private val dataSource: OoParentEntityData) : 
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as OoParentEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -82,31 +79,24 @@ internal class OoParentEntityImpl(private val dataSource: OoParentEntityData) : 
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentProperty: String
       get() = getEntityData().parentProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentProperty = value
-        changedProperty.add("parentProperty")
+        addChangedProperty("parentProperty")
       }
     override var child: OoChildEntityBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? OoChildEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        changedProperty.add("child")
+        addChangedProperty("child")
       }
     override var anotherChild: OoChildWithNullableParentEntityBuilder?
       get() = getChild(ANOTHERCHILD_CONNECTION_ID) as? OoChildWithNullableParentEntityBuilder?
       set(value) {
         changeChild(value, ANOTHERCHILD_CONNECTION_ID)
-        changedProperty.add("anotherChild")
+        addChangedProperty("anotherChild")
       }
 
     override fun getEntityClass(): Class<OoParentEntity> = OoParentEntity::class.java
@@ -129,11 +119,6 @@ internal class OoParentEntityData : WorkspaceEntityData<OoParentEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return OoParentEntity(parentProperty, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -22,7 +21,6 @@ import com.intellij.workspaceModel.test.api.ChildEntityBuilder
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ChildEntityImpl(private val dataSource: ChildEntityData): ChildEntity, WorkspaceEntityBase(dataSource){
-
 override val data1: String
 get(){
 readField("data1")
@@ -43,13 +41,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: ChildEntityData?): ModifiableWorkspaceEntityBase<ChildEntity, ChildEntityData>(result), ChildEntityBuilder{
 internal constructor(): this(ChildEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -63,10 +57,6 @@ if (!getEntityData().isData3Initialized()){
 error("Field ChildEntity#data3 should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as ChildEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -75,33 +65,26 @@ if (this.data2 != dataSource.data2) this.data2 = dataSource.data2
 if (this.data3 != dataSource.data3) this.data3 = dataSource.data3
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var data1: String
 get() = getEntityData().data1
 set(value){
 checkModificationAllowed()
 getEntityData(true).data1 = value
-changedProperty.add("data1")
+addChangedProperty("data1")
 }
 override var data2: String
 get() = getEntityData().data2
 set(value){
 checkModificationAllowed()
 getEntityData(true).data2 = value
-changedProperty.add("data2")
+addChangedProperty("data2")
 }
 override var data3: String
 get() = getEntityData().data3
 set(value){
 checkModificationAllowed()
 getEntityData(true).data3 = value
-changedProperty.add("data3")
+addChangedProperty("data3")
 }
 override fun getEntityClass(): Class<ChildEntity> = ChildEntity::class.java
 }
@@ -124,10 +107,6 @@ return ChildEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return ChildEntity(data1, data2, data3, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

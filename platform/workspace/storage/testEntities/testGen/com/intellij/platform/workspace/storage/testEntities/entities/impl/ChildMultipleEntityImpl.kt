@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildMultipleEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildMultipleEntityBuilder
@@ -39,8 +37,7 @@ internal class ChildMultipleEntityImpl(private val dataSource: ChildMultipleEnti
       return dataSource.childData
     }
   override val parentEntity: ParentMultipleEntity
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? ParentMultipleEntity
-            ?: error("Parent parentEntity not found for ChildMultipleEntity")
+    get() = getParent(PARENTENTITY_CONNECTION_ID) ?: error("Parent parentEntity not found for ChildMultipleEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -56,22 +53,14 @@ internal class ChildMultipleEntityImpl(private val dataSource: ChildMultipleEnti
     internal constructor() : this(ChildMultipleEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isChildDataInitialized()) {
         error("Field ChildMultipleEntity#childData should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENTENTITY_CONNECTION_ID, this) == null) {
-          error("Field ChildMultipleEntity#parentEntity should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENTENTITY_CONNECTION_ID)] == null) {
-          error("Field ChildMultipleEntity#parentEntity should be initialized")
-        }
+      if (getParent(PARENTENTITY_CONNECTION_ID) == null) {
+        error("Field ChildMultipleEntity#parentEntity should be initialized")
       }
     }
 
@@ -79,7 +68,6 @@ internal class ChildMultipleEntityImpl(private val dataSource: ChildMultipleEnti
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ChildMultipleEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -87,25 +75,18 @@ internal class ChildMultipleEntityImpl(private val dataSource: ChildMultipleEnti
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var childData: String
       get() = getEntityData().childData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childData = value
-        changedProperty.add("childData")
+        addChangedProperty("childData")
       }
     override var parentEntity: ParentMultipleEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentMultipleEntityBuilder ?: error("parentEntity is null for ChildMultipleEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
 
     override fun getEntityClass(): Class<ChildMultipleEntity> = ChildMultipleEntity::class.java

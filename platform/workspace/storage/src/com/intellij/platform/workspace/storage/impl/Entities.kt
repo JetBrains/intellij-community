@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.workspace.storage.impl
 
 import com.intellij.platform.workspace.storage.ConnectionId
@@ -24,11 +24,19 @@ import org.jetbrains.annotations.ApiStatus
 @WorkspaceEntityInternalApi
 public abstract class WorkspaceEntityBase(private var currentEntityData: WorkspaceEntityData<out WorkspaceEntity>? = null) : WorkspaceEntity {
   internal var id: EntityId = invalidEntityId
-
-  public lateinit var snapshot: EntityStorage
   internal var onRead: ((ReadTrace) -> Unit)? = null
+  internal lateinit var snapshot: EntityStorage
 
-  public abstract fun connectionIdList(): List<ConnectionId>
+  public open fun connectionIdList(): List<ConnectionId> = emptyList()
+
+  @Suppress("UNCHECKED_CAST")
+  protected fun <Parent : WorkspaceEntity> getParent(connectionId: ConnectionId): Parent? = snapshot.instrumentation.getParent(connectionId, this) as? Parent
+
+  @Suppress("UNCHECKED_CAST")
+  protected fun <Child : WorkspaceEntity> getChild(connectionId: ConnectionId): Child? = snapshot.instrumentation.getOneChild(connectionId, this) as? Child
+
+  @Suppress("UNCHECKED_CAST")
+  protected fun <Child : WorkspaceEntity> getChildren(connectionId: ConnectionId): List<Child>? = (snapshot.instrumentation.getManyChildren(connectionId, this) as? Sequence<Child>)?.toList()
 
   /**
    * Record information that some field was read. This function is used only for fields with primitive values.
@@ -41,7 +49,7 @@ public abstract class WorkspaceEntityBase(private var currentEntityData: Workspa
     onRead?.invoke(ReadTrace.SomeFieldAccess(id))
   }
 
-  public open fun <R : WorkspaceEntity> referrers(entityClass: Class<R>): Sequence<R> {
+  internal open fun <R : WorkspaceEntity> referrers(entityClass: Class<R>): Sequence<R> {
     val mySnapshot = snapshot as AbstractEntityStorage
     return getReferences(mySnapshot, entityClass)
   }
@@ -95,7 +103,6 @@ public abstract class WorkspaceEntityBase(private var currentEntityData: Workspa
 
   internal fun getMetadata(): EntityMetadata = getData().getMetadata()
 
-
   override fun toString(): String = id.asString()
 
   override fun equals(other: Any?): Boolean {
@@ -103,7 +110,6 @@ public abstract class WorkspaceEntityBase(private var currentEntityData: Workspa
     if (other !is WorkspaceEntityBase) return false
 
     if (id != other.id) return false
-    @Suppress("RedundantIf")
     if ((this.snapshot as AbstractEntityStorage).entityDataById(id) !==
       (other.snapshot as AbstractEntityStorage).entityDataById(other.id)
     ) return false
@@ -113,6 +119,9 @@ public abstract class WorkspaceEntityBase(private var currentEntityData: Workspa
 
   override fun hashCode(): Int = id.hashCode()
 }
+
+@ApiStatus.Internal
+public fun WorkspaceEntityBase.getSnapshotInternal(): EntityStorage = snapshot
 
 public data class EntityLink(
   val isThisFieldChild: Boolean,
@@ -125,29 +134,41 @@ internal val EntityLink.remote: EntityLink
 @WorkspaceEntityInternalApi
 public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: WorkspaceEntityData<T>>(protected var currentEntityData: E?) : WorkspaceEntity.Builder<T> {
   internal var id: EntityId = invalidEntityId
-  public abstract fun connectionIdList(): List<ConnectionId>
 
   /**
    * In case any of two referred entities is not added to diff, the reference between entities will be stored in this field
    */
-  public val entityLinks: MutableMap<EntityLink, Any?> = HashMap()
+  internal val entityLinks: MutableMap<EntityLink, Any?> = HashMap()
+  internal var diff: MutableEntityStorageInstrumentation? = null
+  internal val modifiable: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
+  internal val changedProperty: MutableSet<String> = mutableSetOf()
 
-  internal lateinit var original: WorkspaceEntityData<T>
-  public var diff: MutableEntityStorage? = null
+  override var entitySource: EntitySource
+    get() = getEntityData().entitySource
+    set(value) {
+      checkModificationAllowed()
+      getEntityData(true).entitySource = value
+      changedProperty.add("entitySource")
+    }
 
-  public val modifiable: ThreadLocal<Boolean> = ThreadLocal.withInitial { false }
-  public val changedProperty: MutableSet<String> = mutableSetOf()
+  protected fun addChangedProperty(propertyName: String) {
+    changedProperty.add(propertyName)
+  }
+
+  public fun outOfDiffOrModifiable(): Boolean = diff == null || modifiable.get()
+
+  protected fun inDiff(): Boolean = diff != null
+
+  public open fun connectionIdList(): List<ConnectionId> = emptyList()
 
   public fun getEntityInterface(): Class<out WorkspaceEntity> = id.clazz.findWorkspaceEntity()
 
   protected fun getParent(connectionId: ConnectionId): WorkspaceEntityBuilder<*>? {
-    return (diff as? MutableEntityStorageInstrumentation)?.getParentBuilder(connectionId, this)
-           ?: (this.entityLinks[EntityLink(false, connectionId)] as? WorkspaceEntityBuilder<*>)
+    return diff?.getParentBuilder(connectionId, this) ?: (this.entityLinks[EntityLink(false, connectionId)] as? WorkspaceEntityBuilder<*>)
   }
 
   protected fun getChild(connectionId: ConnectionId): WorkspaceEntityBuilder<*>? {
-    return (diff as? MutableEntityStorageInstrumentation)?.getOneChildBuilder(connectionId, this)
-           ?: (this.entityLinks[EntityLink(true, connectionId)] as? WorkspaceEntityBuilder<*>)
+    return diff?.getOneChildBuilder(connectionId, this) ?: (this.entityLinks[EntityLink(true, connectionId)] as? WorkspaceEntityBuilder<*>)
   }
   
   protected fun getChildren(connectionId: ConnectionId): List<WorkspaceEntityBuilder<*>> {
@@ -155,7 +176,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     val fromEntityLinks = this.entityLinks[EntityLink(true, connectionId)] as? List<WorkspaceEntityBuilder<*>> ?: emptyList()
     val thisDiff = diff
     if (thisDiff == null) return fromEntityLinks
-    val fromDiff = (thisDiff as MutableEntityStorageInstrumentation).getManyChildrenBuilders(connectionId, this).toList()
+    val fromDiff = thisDiff.getManyChildrenBuilders(connectionId, this).toList()
     return fromDiff + fromEntityLinks
   }
 
@@ -268,7 +289,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
     val idToInterface = parents?.associate { it.asBase().id to it.getEntityInterface() } ?: emptyMap()
 
     val diff = diff as MutableEntityStorageImpl
-    diff.refs.getParentRefsOfChild(childId).forEach { (connectionId, existingParent) ->
+    diff.refs.getParentRefsOfChild(childId).forEach { [connectionId, existingParent] ->
       val interfaceOfParent = idToInterface[existingParent.id]
       if (interfaceOfParent != null) {
         // We're trying to add parent that already exists. Skip it
@@ -282,7 +303,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
       }
     }
     // Update existing references
-    entityInterfaceToEntity.forEach { (parentEntityClass, parentEntity) ->
+    entityInterfaceToEntity.forEach { [parentEntityClass, parentEntity] ->
       val newParent = diff.entityDataByIdOrDie(parentEntity.asBase().id).wrapAsModifiable(diff)
       updateReferenceToEntity(parentEntityClass, false, listOf(newParent))
     }
@@ -487,9 +508,9 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
 
   public abstract fun getEntityClass(): Class<T>
 
-  public abstract fun checkInitialization(): Unit
+  public abstract fun checkInitialization()
 
-  internal fun applyToBuilder(builder: MutableEntityStorage) {
+  internal fun applyToBuilder(builder: MutableEntityStorageInstrumentation) {
     if (this.diff != null) {
       if (existsInBuilder(builder)) {
         this.diff = builder
@@ -518,7 +539,7 @@ public abstract class ModifiableWorkspaceEntityBase<T : WorkspaceEntity, E: Work
 
   public fun processLinkedEntities(builder: MutableEntityStorage) {
     val parentKeysToRemove = ArrayList<EntityLink>()
-    for ((key, entity) in HashMap(entityLinks)) {
+    for ([key, entity] in HashMap(entityLinks)) {
       if (key.isThisFieldChild) {
         processLinkedChildEntity(entity, builder, key.connectionId)
       }
@@ -651,9 +672,10 @@ public interface SoftLinkable {
   public fun updateLink(oldLink: SymbolicEntityId<*>, newLink: SymbolicEntityId<*>): Boolean
 }
 
+@WorkspaceEntityInternalApi
 public abstract class WorkspaceEntityData<E : WorkspaceEntity> : Cloneable {
   public lateinit var entitySource: EntitySource
-  public var id: Int = -1
+  internal var id: Int = -1
 
   public fun isEntitySourceInitialized(): Boolean = ::entitySource.isInitialized
 
@@ -679,7 +701,7 @@ public abstract class WorkspaceEntityData<E : WorkspaceEntity> : Cloneable {
 
   protected abstract fun newBuilderInstance():  ModifiableWorkspaceEntityBase<E, *>
 
-  internal fun wrapAsModifiable(diff: MutableEntityStorage): WorkspaceEntity.Builder<E> {
+  internal fun wrapAsModifiable(diff: MutableEntityStorageInstrumentation): WorkspaceEntity.Builder<E> {
     val modifiable = newBuilderInstance()
     modifiable.diff = diff
     modifiable.id = createEntityId()
@@ -730,6 +752,7 @@ public abstract class WorkspaceEntityData<E : WorkspaceEntity> : Cloneable {
 
   public open fun hashCodeIgnoringEntitySource(): Int {
     return ReflectionUtil.collectFields(this.javaClass)
+      .asSequence()
       .filterNot { it.name == WorkspaceEntityData<*>::id.name }
       .filterNot { it.name == WorkspaceEntityData<*>::entitySource.name }
       .onEach { it.isAccessible = true }
@@ -747,7 +770,5 @@ public abstract class WorkspaceEntityData<E : WorkspaceEntity> : Cloneable {
     throw NotImplementedError()
   }
 
-  public open fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    throw NotImplementedError()
-  }
+  public open fun getRequiredParents(): List<Class<out WorkspaceEntity>> = emptyList()
 }

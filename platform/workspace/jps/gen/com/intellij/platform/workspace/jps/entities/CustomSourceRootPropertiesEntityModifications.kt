@@ -14,7 +14,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface CustomSourceRootPropertiesEntityBuilder : WorkspaceEntityBuilder<CustomSourceRootPropertiesEntity> {
-  override var entitySource: EntitySource
   var propertiesXmlTag: String
   var sourceRoot: SourceRootEntityBuilder
 }

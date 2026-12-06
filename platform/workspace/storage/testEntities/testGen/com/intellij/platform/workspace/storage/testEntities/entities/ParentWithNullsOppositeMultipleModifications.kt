@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Parent
 
 @GeneratedCodeApiVersion(3)
 interface ParentWithNullsOppositeMultipleBuilder : WorkspaceEntityBuilder<ParentWithNullsOppositeMultiple> {
-  override var entitySource: EntitySource
   var parentData: String
 }
 

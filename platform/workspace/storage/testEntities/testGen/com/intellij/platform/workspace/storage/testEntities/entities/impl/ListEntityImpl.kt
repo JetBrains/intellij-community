@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -24,7 +23,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.ListEntityB
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ListEntityImpl(private val dataSource: ListEntityData) : ListEntity, WorkspaceEntityBase(dataSource) {
-
   override val data: List<String>
     get() {
       readField("data")
@@ -36,25 +34,16 @@ internal class ListEntityImpl(private val dataSource: ListEntityData) : ListEnti
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ListEntityData?) : ModifiableWorkspaceEntityBase<ListEntity, ListEntityData>(result), ListEntityBuilder {
     internal constructor() : this(ListEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isDataInitialized()) {
         error("Field ListEntity#data should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -64,7 +53,6 @@ internal class ListEntityImpl(private val dataSource: ListEntityData) : ListEnti
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ListEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -72,21 +60,14 @@ internal class ListEntityImpl(private val dataSource: ListEntityData) : ListEnti
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val dataUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("data")
+      addChangedProperty("data")
     }
     override var data: MutableList<String>
       get() {
         val collection_data = getEntityData().data
         if (collection_data !is MutableWorkspaceList) return collection_data
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_data.setModificationUpdateAction(dataUpdater)
         }
         else {
@@ -127,11 +108,6 @@ internal class ListEntityData : WorkspaceEntityData<ListEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ListEntity(data, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

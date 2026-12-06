@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -22,7 +21,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.Placeholder
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class PlaceholderEntityImpl(private val dataSource: PlaceholderEntityData) : PlaceholderEntity, WorkspaceEntityBase(dataSource) {
-
   override val myId: String
     get() {
       readField("myId")
@@ -34,16 +32,11 @@ internal class PlaceholderEntityImpl(private val dataSource: PlaceholderEntityDa
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: PlaceholderEntityData?) : ModifiableWorkspaceEntityBase<PlaceholderEntity, PlaceholderEntityData>(result),
                                                            PlaceholderEntityBuilder {
     internal constructor() : this(PlaceholderEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -52,11 +45,6 @@ internal class PlaceholderEntityImpl(private val dataSource: PlaceholderEntityDa
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as PlaceholderEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -64,19 +52,12 @@ internal class PlaceholderEntityImpl(private val dataSource: PlaceholderEntityDa
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var myId: String
       get() = getEntityData().myId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myId = value
-        changedProperty.add("myId")
+        addChangedProperty("myId")
       }
 
     override fun getEntityClass(): Class<PlaceholderEntity> = PlaceholderEntity::class.java
@@ -99,11 +80,6 @@ internal class PlaceholderEntityData : WorkspaceEntityData<PlaceholderEntity>() 
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return PlaceholderEntity(myId, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

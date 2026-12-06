@@ -14,12 +14,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -42,8 +40,7 @@ internal class ModuleImlFileEntityImpl(private val dataSource: ModuleImlFileEnti
       return dataSource.url
     }
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for ModuleImlFileEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for ModuleImlFileEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -59,22 +56,14 @@ internal class ModuleImlFileEntityImpl(private val dataSource: ModuleImlFileEnti
     internal constructor() : this(ModuleImlFileEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isUrlInitialized()) {
         error("Field ModuleImlFileEntity#url should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field ModuleImlFileEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field ModuleImlFileEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field ModuleImlFileEntity#module should be initialized")
       }
     }
 
@@ -82,7 +71,6 @@ internal class ModuleImlFileEntityImpl(private val dataSource: ModuleImlFileEnti
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ModuleImlFileEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -94,21 +82,13 @@ internal class ModuleImlFileEntityImpl(private val dataSource: ModuleImlFileEnti
       index(this, "url", this.url)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        changedProperty.add("url")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("url")
+        if (inDiff()) {
           index(this, "url", value)
         }
       }
@@ -116,7 +96,7 @@ internal class ModuleImlFileEntityImpl(private val dataSource: ModuleImlFileEnti
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ModuleImlFileEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
 
     override fun getEntityClass(): Class<ModuleImlFileEntity> = ModuleImlFileEntity::class.java

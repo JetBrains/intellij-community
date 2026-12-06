@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Entity
 
 @GeneratedCodeApiVersion(3)
 interface EntityWithDataClassWithVfuBuilder : WorkspaceEntityBuilder<EntityWithDataClassWithVfu> {
-  override var entitySource: EntitySource
   var singleDataClass: DataClassWithVfus
   var listOfDataClass: MutableList<DataClassWithVfus>
 }

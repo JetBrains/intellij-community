@@ -14,7 +14,6 @@ import org.jetbrains.plugins.gradle.model.projectModel.impl.GradleExternalProjec
 
 @GeneratedCodeApiVersion(3)
 interface GradleExternalProjectEntityBuilder : WorkspaceEntityBuilder<GradleExternalProjectEntity> {
-  override var entitySource: EntitySource
   var externalProject: ExternalProjectEntityBuilder
   var gradleVersion: String
 }

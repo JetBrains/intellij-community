@@ -16,7 +16,6 @@ import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildSampleEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildSampleEntityBuilder
@@ -61,9 +60,7 @@ internal class SampleEntityImpl(private val dataSource: SampleEntityData) : Samp
       return dataSource.fileProperty
     }
   override val children: List<ChildSampleEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<ChildSampleEntity>)?.toList()
-            ?: error("Children list children not found for SampleEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for SampleEntity")
   override val nullableData: String?
     get() {
       readField("nullableData")
@@ -89,7 +86,6 @@ internal class SampleEntityImpl(private val dataSource: SampleEntityData) : Samp
     internal constructor() : this(SampleEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -118,7 +114,6 @@ internal class SampleEntityImpl(private val dataSource: SampleEntityData) : Samp
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SampleEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -132,35 +127,28 @@ internal class SampleEntityImpl(private val dataSource: SampleEntityData) : Samp
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var booleanProperty: Boolean
       get() = getEntityData().booleanProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).booleanProperty = value
-        changedProperty.add("booleanProperty")
+        addChangedProperty("booleanProperty")
       }
     override var stringProperty: String
       get() = getEntityData().stringProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).stringProperty = value
-        changedProperty.add("stringProperty")
+        addChangedProperty("stringProperty")
       }
     private val stringListPropertyUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("stringListProperty")
+      addChangedProperty("stringListProperty")
     }
     override var stringListProperty: MutableList<String>
       get() {
         val collection_stringListProperty = getEntityData().stringListProperty
         if (collection_stringListProperty !is MutableWorkspaceList) return collection_stringListProperty
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_stringListProperty.setModificationUpdateAction(stringListPropertyUpdater)
         }
         else {
@@ -178,35 +166,35 @@ internal class SampleEntityImpl(private val dataSource: SampleEntityData) : Samp
       set(value) {
         checkModificationAllowed()
         getEntityData(true).stringMapProperty = value
-        changedProperty.add("stringMapProperty")
+        addChangedProperty("stringMapProperty")
       }
     override var fileProperty: VirtualFileUrl
       get() = getEntityData().fileProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).fileProperty = value
-        changedProperty.add("fileProperty")
+        addChangedProperty("fileProperty")
       }
     override var children: List<ChildSampleEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildSampleEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
     override var nullableData: String?
       get() = getEntityData().nullableData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).nullableData = value
-        changedProperty.add("nullableData")
+        addChangedProperty("nullableData")
       }
     override var randomUUID: UUID?
       get() = getEntityData().randomUUID
       set(value) {
         checkModificationAllowed()
         getEntityData(true).randomUUID = value
-        changedProperty.add("randomUUID")
+        addChangedProperty("randomUUID")
       }
 
     override fun getEntityClass(): Class<SampleEntity> = SampleEntity::class.java
@@ -248,11 +236,6 @@ internal class SampleEntityData : WorkspaceEntityData<SampleEntity>() {
       this.nullableData = this@SampleEntityData.nullableData
       this.randomUUID = this@SampleEntityData.randomUUID
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

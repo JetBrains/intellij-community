@@ -16,7 +16,6 @@ import org.jetbrains.annotations.ApiStatus.Experimental
 
 @GeneratedCodeApiVersion(3)
 public interface LibraryMavenCoordinateEntityBuilder : WorkspaceEntityBuilder<LibraryMavenCoordinateEntity> {
-  public override var entitySource: EntitySource
   public var library: LibraryEntityBuilder
   public var coordinates: MavenCoordinates
 }

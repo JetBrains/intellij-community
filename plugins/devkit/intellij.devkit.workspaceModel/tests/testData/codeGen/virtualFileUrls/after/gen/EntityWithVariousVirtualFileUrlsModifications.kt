@@ -14,7 +14,6 @@ import com.intellij.workspaceModel.test.api.impl.EntityWithVariousVirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface EntityWithVariousVirtualFileUrlsBuilder: WorkspaceEntityBuilder<EntityWithVariousVirtualFileUrls>{
-override var entitySource: EntitySource
 var name: String
 var version: Int
 var someUrl: VirtualFileUrl

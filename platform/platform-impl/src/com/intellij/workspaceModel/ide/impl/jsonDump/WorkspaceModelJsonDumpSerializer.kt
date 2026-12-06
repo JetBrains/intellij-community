@@ -16,6 +16,7 @@ import com.intellij.platform.workspace.storage.getChildrenConnections
 import com.intellij.platform.workspace.storage.impl.AbstractEntityStorage
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.findWorkspaceEntity
+import com.intellij.platform.workspace.storage.impl.getSnapshotInternal
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
 import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.ExtendableClassMetadata
@@ -60,7 +61,7 @@ class WorkspaceModelJsonDumpSerializer {
             putJsonArray(propertyName) {
               for (value in valueList) {
                 val asJson = finalClassAsJson(value, customTypeMetadata)
-                asJson?.let { add(it) }
+                add(asJson)
               }
             }
           }
@@ -72,7 +73,7 @@ class WorkspaceModelJsonDumpSerializer {
                 }
                 if (thisMetadata != null) {
                   val asJson = finalClassAsJson(value, thisMetadata)
-                  asJson?.let { add(it) }
+                  add(asJson)
                 }
                 else {
                   add("Could not serialize abstract class ${customTypeMetadata.fqName}")
@@ -90,7 +91,7 @@ class WorkspaceModelJsonDumpSerializer {
     }
   }
 
-  private fun finalClassAsJson(value: Any, typeMetadata: FinalClassMetadata): JsonObject? {
+  private fun finalClassAsJson(value: Any, typeMetadata: FinalClassMetadata): JsonObject {
     if (typeMetadata.fqName == VirtualFileUrl::class.qualifiedName) {
       return buildJsonObject {
         put("url", (value as VirtualFileUrl).url)
@@ -155,7 +156,7 @@ class WorkspaceModelJsonDumpSerializer {
         when (val customTypeMetadata = propertyType.typeMetadata) {
           is FinalClassMetadata -> {
             val asJson = finalClassAsJson(propertyValue, customTypeMetadata)
-            asJson?.let { put(propertyName, it) }
+            put(propertyName, asJson)
           }
           is ExtendableClassMetadata.AbstractClassMetadata -> {
             val thisMetadata = propertyValue::class.qualifiedName?.let { classFqn ->
@@ -163,7 +164,7 @@ class WorkspaceModelJsonDumpSerializer {
             }
             if (thisMetadata != null) {
               val asJson = finalClassAsJson(propertyValue, thisMetadata)
-              asJson?.let { put(propertyName, it) }
+              put(propertyName, asJson)
             }
             else {
               put(propertyName, "Could not serialize abstract class ${customTypeMetadata.fqName}")
@@ -198,12 +199,12 @@ class WorkspaceModelJsonDumpSerializer {
   @OptIn(WorkspaceEntityInternalApi::class)
   private fun moduleEntityAsJson(entity: ModuleEntity): JsonObject {
     entity as WorkspaceEntityBase
-    val entityMetadata = entity.getData().getMetadata()
+    (val fqName, val properties) = entity.getData().getMetadata()
 
     return buildJsonObject {
-      put("fqn", entityMetadata.fqName)
+      put("fqn", fqName)
       
-      for (property in entityMetadata.properties) {
+      for (property in properties) {
         if (property.name != "dependencies")
           putProperty(entity, property)
       }
@@ -227,12 +228,12 @@ class WorkspaceModelJsonDumpSerializer {
 
   @OptIn(WorkspaceEntityInternalApi::class)
   private fun entityBaseAsJson(entity: WorkspaceEntityBase): JsonObject {
-    val entityMetadata = entity.getData().getMetadata()
+    (val fqName, val properties) = entity.getData().getMetadata()
 
     return buildJsonObject {
-      put("fqn", entityMetadata.fqName)
+      put("fqn", fqName)
 
-      for (property in entityMetadata.properties) {
+      for (property in properties) {
         putProperty(entity, property)
       }
 
@@ -242,7 +243,7 @@ class WorkspaceModelJsonDumpSerializer {
 
   @OptIn(WorkspaceEntityInternalApi::class, EntityStorageInstrumentationApi::class)
   private fun JsonObjectBuilder.putEntityChildren(entity: WorkspaceEntityBase) {
-    val snapshot = entity.snapshot as AbstractEntityStorage
+    val snapshot = entity.getSnapshotInternal() as AbstractEntityStorage
     val childrenConnections = getChildrenConnections(entity, snapshot).sortedBy { it.childClass }
     for (connectionId in childrenConnections) {
       val childClassName = connectionId.childClass.findWorkspaceEntity().simpleName

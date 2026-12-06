@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface NullableVFUEntityBuilder : WorkspaceEntityBuilder<NullableVFUEntity> {
-  override var entitySource: EntitySource
   var data: String
   var fileProperty: VirtualFileUrl?
 }

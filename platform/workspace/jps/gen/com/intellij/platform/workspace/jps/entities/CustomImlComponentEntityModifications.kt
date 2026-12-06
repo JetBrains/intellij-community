@@ -14,7 +14,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface CustomImlComponentEntityBuilder : WorkspaceEntityBuilder<CustomImlComponentEntity> {
-  override var entitySource: EntitySource
   var module: ModuleEntityBuilder
   var components: Map<String, String>
 }

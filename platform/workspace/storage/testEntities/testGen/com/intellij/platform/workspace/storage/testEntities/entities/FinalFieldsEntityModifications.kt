@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.FinalF
 
 @GeneratedCodeApiVersion(3)
 interface FinalFieldsEntityBuilder : WorkspaceEntityBuilder<FinalFieldsEntity> {
-  override var entitySource: EntitySource
   var descriptor: AnotherDataClass
   var description: String
   var anotherVersion: Int

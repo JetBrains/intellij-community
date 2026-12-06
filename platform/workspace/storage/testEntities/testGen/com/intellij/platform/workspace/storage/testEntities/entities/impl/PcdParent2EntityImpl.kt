@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.PCDId2
 import com.intellij.platform.workspace.storage.testEntities.entities.PcdChildEntity
@@ -33,7 +32,6 @@ internal class PcdParent2EntityImpl(private val dataSource: PcdParent2EntityData
   }
 
   override val symbolicId: PCDId2 = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
@@ -45,9 +43,7 @@ internal class PcdParent2EntityImpl(private val dataSource: PcdParent2EntityData
       return dataSource.version
     }
   override val children: List<PcdChildEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<PcdChildEntity>)?.toList()
-            ?: error("Children list children not found for PcdParent2Entity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for PcdParent2Entity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -63,7 +59,6 @@ internal class PcdParent2EntityImpl(private val dataSource: PcdParent2EntityData
     internal constructor() : this(PcdParent2EntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -76,7 +71,6 @@ internal class PcdParent2EntityImpl(private val dataSource: PcdParent2EntityData
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as PcdParent2Entity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -85,33 +79,26 @@ internal class PcdParent2EntityImpl(private val dataSource: PcdParent2EntityData
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var version: Int
       get() = getEntityData().version
       set(value) {
         checkModificationAllowed()
         getEntityData(true).version = value
-        changedProperty.add("version")
+        addChangedProperty("version")
       }
     override var children: List<PcdChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<PcdChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
 
     override fun getEntityClass(): Class<PcdParent2Entity> = PcdParent2Entity::class.java
@@ -135,11 +122,6 @@ internal class PcdParent2EntityData : WorkspaceEntityData<PcdParent2Entity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return PcdParent2Entity(name, version, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

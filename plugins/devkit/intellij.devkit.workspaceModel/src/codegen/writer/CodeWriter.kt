@@ -109,6 +109,7 @@ object CodeWriter {
 
     val commandName = DevKitWorkspaceModelBundle.message("command.name.generate.code.for.workspace.entities.in", sourceFolder.name)
 
+    val firstByNameSourceFile = ktClasses.values.minByOrNull { it.containingFile.name }?.containingKtFile
     withCopyrightUpdateDisabled(project) {
       withModalProgress(project, commandName) {
         reportRawProgress { reporter ->
@@ -183,7 +184,7 @@ object CodeWriter {
             file.awaitCodeStyleCalculation()
 
             writeCommandActionWithGroupId(project, commandName) {  // same groupId chains them
-              copyHeaderFromSourceFile(file, ktClasses)
+              copyHeaderFromSourceFile(file, ktClasses, firstByNameSourceFile)
               LanguageImportStatements.INSTANCE.forFile(file).forEach { it.processFile(file).run() }
               PsiDocumentManager.getInstance(file.project).doPostponedOperationsAndUnblockDocument(file.viewProvider.document!!)
               CodeStyleManager.getInstance(project).reformat(file)
@@ -204,11 +205,9 @@ object CodeWriter {
     latch.await()
   }
 
-  private fun copyHeaderFromSourceFile(file: KtFile, ktClasses: HashMap<String, KtClassOrObject>) {
+  private fun copyHeaderFromSourceFile(file: KtFile, ktClasses: HashMap<String, KtClassOrObject>, firstByNameSourceFile: KtFile?) {
     if (file.name == GENERATED_METADATA_STORAGE_FILE) {
-      val someEntitySourceFile = ktClasses.values.firstOrNull { it.name?.contains("Entity") ?: false }?.containingKtFile
-      val anySourceFile = someEntitySourceFile ?: ktClasses.values.firstOrNull()?.containingKtFile ?: return
-      copyHeaderComment(anySourceFile, file)
+      firstByNameSourceFile?.let { copyHeaderComment(it, file) }
       return
     }
     val sourceClassName = getSourceClassNameForGeneratedFile(file)

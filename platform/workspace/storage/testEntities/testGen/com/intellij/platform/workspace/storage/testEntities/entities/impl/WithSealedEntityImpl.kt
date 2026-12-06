@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -26,7 +25,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.WithSealedE
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class WithSealedEntityImpl(private val dataSource: WithSealedEntityData) : WithSealedEntity, WorkspaceEntityBase(dataSource) {
-
   override val classes: List<MySealedClass>
     get() {
       readField("classes")
@@ -43,16 +41,11 @@ internal class WithSealedEntityImpl(private val dataSource: WithSealedEntityData
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: WithSealedEntityData?) : ModifiableWorkspaceEntityBase<WithSealedEntity, WithSealedEntityData>(result),
                                                           WithSealedEntityBuilder {
     internal constructor() : this(WithSealedEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -62,10 +55,6 @@ internal class WithSealedEntityImpl(private val dataSource: WithSealedEntityData
       if (!getEntityData().isInterfacesInitialized()) {
         error("Field WithSealedEntity#interfaces should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -79,7 +68,6 @@ internal class WithSealedEntityImpl(private val dataSource: WithSealedEntityData
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as WithSealedEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -88,21 +76,14 @@ internal class WithSealedEntityImpl(private val dataSource: WithSealedEntityData
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val classesUpdater: (value: List<MySealedClass>) -> Unit = { value ->
-      changedProperty.add("classes")
+      addChangedProperty("classes")
     }
     override var classes: MutableList<MySealedClass>
       get() {
         val collection_classes = getEntityData().classes
         if (collection_classes !is MutableWorkspaceList) return collection_classes
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_classes.setModificationUpdateAction(classesUpdater)
         }
         else {
@@ -116,13 +97,13 @@ internal class WithSealedEntityImpl(private val dataSource: WithSealedEntityData
         classesUpdater.invoke(value)
       }
     private val interfacesUpdater: (value: List<MySealedInterface>) -> Unit = { value ->
-      changedProperty.add("interfaces")
+      addChangedProperty("interfaces")
     }
     override var interfaces: MutableList<MySealedInterface>
       get() {
         val collection_interfaces = getEntityData().interfaces
         if (collection_interfaces !is MutableWorkspaceList) return collection_interfaces
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_interfaces.setModificationUpdateAction(interfacesUpdater)
         }
         else {
@@ -166,11 +147,6 @@ internal class WithSealedEntityData : WorkspaceEntityData<WithSealedEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return WithSealedEntity(classes, interfaces, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

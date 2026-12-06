@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface ExtensionChildEntityBuilder : WorkspaceEntityBuilder<ExtensionChildEntity> {
-  override var entitySource: EntitySource
   var extensionChildName: String
   var parent: BaseTestEntityBuilder
   var listOfUrls: MutableList<VirtualFileUrl>

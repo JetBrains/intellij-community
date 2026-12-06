@@ -5,7 +5,6 @@ package com.intellij.platform.workspace.jps.entities.impl
 
 import com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity
 import com.intellij.platform.workspace.jps.entities.SdkId
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -26,7 +25,6 @@ import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ProjectSettingsEntityImpl(private val dataSource: ProjectSettingsEntityData) : ProjectSettingsEntity,
                                                                                               WorkspaceEntityBase(dataSource) {
-
   override val projectSdk: SdkId?
     get() {
       readField("projectSdk")
@@ -38,26 +36,16 @@ internal class ProjectSettingsEntityImpl(private val dataSource: ProjectSettings
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ProjectSettingsEntityData?) :
     ModifiableWorkspaceEntityBase<ProjectSettingsEntity, ProjectSettingsEntityData>(result), ProjectSettingsEntity.Builder {
     internal constructor() : this(ProjectSettingsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ProjectSettingsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -65,19 +53,12 @@ internal class ProjectSettingsEntityImpl(private val dataSource: ProjectSettings
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var projectSdk: SdkId?
       get() = getEntityData().projectSdk
       set(value) {
         checkModificationAllowed()
         getEntityData(true).projectSdk = value
-        changedProperty.add("projectSdk")
+        addChangedProperty("projectSdk")
       }
 
     override fun getEntityClass(): Class<ProjectSettingsEntity> = ProjectSettingsEntity::class.java
@@ -153,11 +134,6 @@ internal class ProjectSettingsEntityData : WorkspaceEntityData<ProjectSettingsEn
     return ProjectSettingsEntity(entitySource) {
       this.projectSdk = this@ProjectSettingsEntityData.projectSdk
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

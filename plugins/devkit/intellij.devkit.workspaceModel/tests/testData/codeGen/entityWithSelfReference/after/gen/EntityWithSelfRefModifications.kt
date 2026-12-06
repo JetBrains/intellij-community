@@ -12,7 +12,6 @@ import com.intellij.workspaceModel.test.api.impl.EntityWithSelfRefImpl
 
 @GeneratedCodeApiVersion(3)
 interface EntityWithSelfRefBuilder: WorkspaceEntityBuilder<EntityWithSelfRef>{
-override var entitySource: EntitySource
 var name: String
 var parentRef: EntityWithSelfRefBuilder?
 var children: List<EntityWithSelfRefBuilder>

@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface ArtifactEntityBuilder : WorkspaceEntityBuilder<ArtifactEntity> {
-  override var entitySource: EntitySource
   var name: String
   var artifactType: String
   var includeInProjectBuild: Boolean

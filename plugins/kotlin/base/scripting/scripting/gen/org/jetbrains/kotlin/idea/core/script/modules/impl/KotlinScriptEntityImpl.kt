@@ -5,7 +5,6 @@ package org.jetbrains.kotlin.idea.core.script.modules.impl
 
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.jps.entities.SdkId
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -34,7 +33,6 @@ import org.jetbrains.kotlin.idea.core.script.modules.ScriptDiagnosticData
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntityData) : KotlinScriptEntity,
     WorkspaceEntityBase(dataSource) {
-
     override val virtualFileUrl: VirtualFileUrl
         get() {
             readField("virtualFileUrl")
@@ -73,16 +71,11 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
             return dataSource.entitySource
         }
 
-    override fun connectionIdList(): List<ConnectionId> {
-        return emptyList()
-    }
-
     internal class Builder(result: KotlinScriptEntityData?) :
         ModifiableWorkspaceEntityBase<KotlinScriptEntity, KotlinScriptEntityData>(result), KotlinScriptEntityBuilder {
         internal constructor() : this(KotlinScriptEntityData())
 
         override fun checkInitialization() {
-            val _diff = diff
             if (!getEntityData().isEntitySourceInitialized()) {
                 error("Field WorkspaceEntity#entitySource should be initialized")
             }
@@ -95,10 +88,6 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
             if (!getEntityData().isDefinitionIdInitialized()) {
                 error("Field KotlinScriptEntity#definitionId should be initialized")
             }
-        }
-
-        override fun connectionIdList(): List<ConnectionId> {
-            return emptyList()
         }
 
         override fun afterModification() {
@@ -116,7 +105,6 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
             }
         }
 
-        // Relabeling code, move information from dataSource to this builder
         override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
             dataSource as KotlinScriptEntity
             if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -136,32 +124,24 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
             index(this, "virtualFileUrl", this.virtualFileUrl)
         }
 
-        override var entitySource: EntitySource
-            get() = getEntityData().entitySource
-            set(value) {
-                checkModificationAllowed()
-                getEntityData(true).entitySource = value
-                changedProperty.add("entitySource")
-            }
         override var virtualFileUrl: VirtualFileUrl
             get() = getEntityData().virtualFileUrl
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).virtualFileUrl = value
-                changedProperty.add("virtualFileUrl")
-                val _diff = diff
-                if (_diff != null) {
+                addChangedProperty("virtualFileUrl")
+                if (inDiff()) {
                     index(this, "virtualFileUrl", value)
                 }
             }
         private val dependenciesUpdater: (value: List<KotlinScriptLibraryEntityId>) -> Unit = { value ->
-            changedProperty.add("dependencies")
+            addChangedProperty("dependencies")
         }
         override var dependencies: MutableList<KotlinScriptLibraryEntityId>
             get() {
                 val collection_dependencies = getEntityData().dependencies
                 if (collection_dependencies !is MutableWorkspaceList) return collection_dependencies
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_dependencies.setModificationUpdateAction(dependenciesUpdater)
                 } else {
                     collection_dependencies.cleanModificationUpdateAction()
@@ -178,37 +158,37 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).definitionId = value
-                changedProperty.add("definitionId")
+                addChangedProperty("definitionId")
             }
         override var definitionFingerprint: Long
             get() = getEntityData().definitionFingerprint
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).definitionFingerprint = value
-                changedProperty.add("definitionFingerprint")
+                addChangedProperty("definitionFingerprint")
             }
         override var sdkId: SdkId?
             get() = getEntityData().sdkId
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).sdkId = value
-                changedProperty.add("sdkId")
+                addChangedProperty("sdkId")
             }
         override var configurationId: ScriptCompilationConfigurationId?
             get() = getEntityData().configurationId
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).configurationId = value
-                changedProperty.add("configurationId")
+                addChangedProperty("configurationId")
             }
         private val relatedModuleIdsUpdater: (value: List<ModuleId>) -> Unit = { value ->
-            changedProperty.add("relatedModuleIds")
+            addChangedProperty("relatedModuleIds")
         }
         override var relatedModuleIds: MutableList<ModuleId>
             get() {
                 val collection_relatedModuleIds = getEntityData().relatedModuleIds
                 if (collection_relatedModuleIds !is MutableWorkspaceList) return collection_relatedModuleIds
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_relatedModuleIds.setModificationUpdateAction(relatedModuleIdsUpdater)
                 } else {
                     collection_relatedModuleIds.cleanModificationUpdateAction()
@@ -221,13 +201,13 @@ internal class KotlinScriptEntityImpl(private val dataSource: KotlinScriptEntity
                 relatedModuleIdsUpdater.invoke(value)
             }
         private val reportsUpdater: (value: List<ScriptDiagnosticData>) -> Unit = { value ->
-            changedProperty.add("reports")
+            addChangedProperty("reports")
         }
         override var reports: MutableList<ScriptDiagnosticData>
             get() {
                 val collection_reports = getEntityData().reports
                 if (collection_reports !is MutableWorkspaceList) return collection_reports
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_reports.setModificationUpdateAction(reportsUpdater)
                 } else {
                     collection_reports.cleanModificationUpdateAction()
@@ -421,11 +401,6 @@ internal class KotlinScriptEntityData : WorkspaceEntityData<KotlinScriptEntity>(
             this.relatedModuleIds = this@KotlinScriptEntityData.relatedModuleIds.toMutableWorkspaceList()
             this.reports = this@KotlinScriptEntityData.reports.toMutableWorkspaceList()
         }
-    }
-
-    override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-        val res = mutableListOf<Class<out WorkspaceEntity>>()
-        return res
     }
 
     override fun equals(other: Any?): Boolean {

@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class NullToNotNullEntityImpl(private val dataSource: NullToNotNullEntityData) : NullToNotNullEntity,
                                                                                           WorkspaceEntityBase(dataSource) {
-
   override val nullString: String?
     get() {
       readField("nullString")
@@ -45,26 +43,16 @@ internal class NullToNotNullEntityImpl(private val dataSource: NullToNotNullEnti
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: NullToNotNullEntityData?) :
     ModifiableWorkspaceEntityBase<NullToNotNullEntity, NullToNotNullEntityData>(result), NullToNotNullEntityBuilder {
     internal constructor() : this(NullToNotNullEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as NullToNotNullEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -74,33 +62,26 @@ internal class NullToNotNullEntityImpl(private val dataSource: NullToNotNullEnti
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var nullString: String?
       get() = getEntityData().nullString
       set(value) {
         checkModificationAllowed()
         getEntityData(true).nullString = value
-        changedProperty.add("nullString")
+        addChangedProperty("nullString")
       }
     override var notNullBoolean: Boolean
       get() = getEntityData().notNullBoolean
       set(value) {
         checkModificationAllowed()
         getEntityData(true).notNullBoolean = value
-        changedProperty.add("notNullBoolean")
+        addChangedProperty("notNullBoolean")
       }
     override var notNullInt: Int
       get() = getEntityData().notNullInt
       set(value) {
         checkModificationAllowed()
         getEntityData(true).notNullInt = value
-        changedProperty.add("notNullInt")
+        addChangedProperty("notNullInt")
       }
 
     override fun getEntityClass(): Class<NullToNotNullEntity> = NullToNotNullEntity::class.java
@@ -126,11 +107,6 @@ internal class NullToNotNullEntityData : WorkspaceEntityData<NullToNotNullEntity
     return NullToNotNullEntity(notNullBoolean, notNullInt, entitySource) {
       this.nullString = this@NullToNotNullEntityData.nullString
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

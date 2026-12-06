@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.SoftLi
 
 @GeneratedCodeApiVersion(3)
 interface SoftLinkReferencedChildBuilder : WorkspaceEntityBuilder<SoftLinkReferencedChild> {
-  override var entitySource: EntitySource
   var parentEntity: EntityWithSoftLinksBuilder
 }
 

@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -27,7 +26,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.WithSoftLin
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class WithSoftLinkEntityImpl(private val dataSource: WithSoftLinkEntityData) : WithSoftLinkEntity,
                                                                                         WorkspaceEntityBase(dataSource) {
-
   override val link: NameId
     get() {
       readField("link")
@@ -39,16 +37,11 @@ internal class WithSoftLinkEntityImpl(private val dataSource: WithSoftLinkEntity
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: WithSoftLinkEntityData?) :
     ModifiableWorkspaceEntityBase<WithSoftLinkEntity, WithSoftLinkEntityData>(result), WithSoftLinkEntityBuilder {
     internal constructor() : this(WithSoftLinkEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -57,11 +50,6 @@ internal class WithSoftLinkEntityImpl(private val dataSource: WithSoftLinkEntity
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as WithSoftLinkEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -69,19 +57,12 @@ internal class WithSoftLinkEntityImpl(private val dataSource: WithSoftLinkEntity
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var link: NameId
       get() = getEntityData().link
       set(value) {
         checkModificationAllowed()
         getEntityData(true).link = value
-        changedProperty.add("link")
+        addChangedProperty("link")
       }
 
     override fun getEntityClass(): Class<WithSoftLinkEntity> = WithSoftLinkEntity::class.java
@@ -140,11 +121,6 @@ internal class WithSoftLinkEntityData : WorkspaceEntityData<WithSoftLinkEntity>(
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return WithSoftLinkEntity(link, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

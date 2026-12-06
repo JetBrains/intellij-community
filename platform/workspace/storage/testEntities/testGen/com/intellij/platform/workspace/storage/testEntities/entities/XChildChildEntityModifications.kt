@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.XChild
 
 @GeneratedCodeApiVersion(3)
 interface XChildChildEntityBuilder : WorkspaceEntityBuilder<XChildChildEntity> {
-  override var entitySource: EntitySource
   var parent1: XParentEntityBuilder
   var parent2: XChildEntityBuilder
 }

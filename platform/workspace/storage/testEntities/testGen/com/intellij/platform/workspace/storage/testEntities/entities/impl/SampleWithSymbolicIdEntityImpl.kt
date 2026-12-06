@@ -16,7 +16,6 @@ import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWpidSampleEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWpidSampleEntityBuilder
@@ -39,7 +38,6 @@ internal class SampleWithSymbolicIdEntityImpl(private val dataSource: SampleWith
   }
 
   override val symbolicId: SampleSymbolicId = super.symbolicId
-
   override val booleanProperty: Boolean
     get() {
       readField("booleanProperty")
@@ -66,9 +64,7 @@ internal class SampleWithSymbolicIdEntityImpl(private val dataSource: SampleWith
       return dataSource.fileProperty
     }
   override val children: List<ChildWpidSampleEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<ChildWpidSampleEntity>)?.toList() ?: error(
-      "Children list children not found for SampleWithSymbolicIdEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for SampleWithSymbolicIdEntity")
   override val nullableData: String?
     get() {
       readField("nullableData")
@@ -89,7 +85,6 @@ internal class SampleWithSymbolicIdEntityImpl(private val dataSource: SampleWith
     internal constructor() : this(SampleWithSymbolicIdEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -118,7 +113,6 @@ internal class SampleWithSymbolicIdEntityImpl(private val dataSource: SampleWith
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SampleWithSymbolicIdEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -131,35 +125,28 @@ internal class SampleWithSymbolicIdEntityImpl(private val dataSource: SampleWith
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var booleanProperty: Boolean
       get() = getEntityData().booleanProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).booleanProperty = value
-        changedProperty.add("booleanProperty")
+        addChangedProperty("booleanProperty")
       }
     override var stringProperty: String
       get() = getEntityData().stringProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).stringProperty = value
-        changedProperty.add("stringProperty")
+        addChangedProperty("stringProperty")
       }
     private val stringListPropertyUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("stringListProperty")
+      addChangedProperty("stringListProperty")
     }
     override var stringListProperty: MutableList<String>
       get() {
         val collection_stringListProperty = getEntityData().stringListProperty
         if (collection_stringListProperty !is MutableWorkspaceList) return collection_stringListProperty
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_stringListProperty.setModificationUpdateAction(stringListPropertyUpdater)
         }
         else {
@@ -177,28 +164,28 @@ internal class SampleWithSymbolicIdEntityImpl(private val dataSource: SampleWith
       set(value) {
         checkModificationAllowed()
         getEntityData(true).stringMapProperty = value
-        changedProperty.add("stringMapProperty")
+        addChangedProperty("stringMapProperty")
       }
     override var fileProperty: VirtualFileUrl
       get() = getEntityData().fileProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).fileProperty = value
-        changedProperty.add("fileProperty")
+        addChangedProperty("fileProperty")
       }
     override var children: List<ChildWpidSampleEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildWpidSampleEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
     override var nullableData: String?
       get() = getEntityData().nullableData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).nullableData = value
-        changedProperty.add("nullableData")
+        addChangedProperty("nullableData")
       }
 
     override fun getEntityClass(): Class<SampleWithSymbolicIdEntity> = SampleWithSymbolicIdEntity::class.java
@@ -240,11 +227,6 @@ internal class SampleWithSymbolicIdEntityData : WorkspaceEntityData<SampleWithSy
     return SampleWithSymbolicIdEntity(booleanProperty, stringProperty, stringListProperty, stringMapProperty, fileProperty, entitySource) {
       this.nullableData = this@SampleWithSymbolicIdEntityData.nullableData
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

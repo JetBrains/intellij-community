@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities
 
-import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
@@ -11,7 +10,6 @@ import com.intellij.platform.workspace.storage.annotations.Parent
 
 @GeneratedCodeApiVersion(3)
 interface AbstractChildWithLinkToParentEntityBuilder<T : AbstractChildWithLinkToParentEntity> : WorkspaceEntityBuilder<T> {
-  override var entitySource: EntitySource
   var data: String
 }
 

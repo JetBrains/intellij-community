@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface VFUEntity2Builder : WorkspaceEntityBuilder<VFUEntity2> {
-  override var entitySource: EntitySource
   var data: String
   var filePath: VirtualFileUrl?
   var directoryPath: VirtualFileUrl

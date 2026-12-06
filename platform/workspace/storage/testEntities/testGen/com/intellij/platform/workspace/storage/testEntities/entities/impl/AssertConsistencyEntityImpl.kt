@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.AssertConsi
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class AssertConsistencyEntityImpl(private val dataSource: AssertConsistencyEntityData) : AssertConsistencyEntity,
                                                                                                   WorkspaceEntityBase(dataSource) {
-
   override val passCheck: Boolean
     get() {
       readField("passCheck")
@@ -35,26 +33,16 @@ internal class AssertConsistencyEntityImpl(private val dataSource: AssertConsist
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: AssertConsistencyEntityData?) :
     ModifiableWorkspaceEntityBase<AssertConsistencyEntity, AssertConsistencyEntityData>(result), AssertConsistencyEntityBuilder {
     internal constructor() : this(AssertConsistencyEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as AssertConsistencyEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -62,19 +50,12 @@ internal class AssertConsistencyEntityImpl(private val dataSource: AssertConsist
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var passCheck: Boolean
       get() = getEntityData().passCheck
       set(value) {
         checkModificationAllowed()
         getEntityData(true).passCheck = value
-        changedProperty.add("passCheck")
+        addChangedProperty("passCheck")
       }
 
     override fun getEntityClass(): Class<AssertConsistencyEntity> = AssertConsistencyEntity::class.java
@@ -96,11 +77,6 @@ internal class AssertConsistencyEntityData : WorkspaceEntityData<AssertConsisten
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return AssertConsistencyEntity(passCheck, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

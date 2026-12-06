@@ -6,7 +6,6 @@ import com.intellij.platform.workspace.storage.annotations.Abstract
 
 @GeneratedCodeApiVersion(3)
 interface BaseEntityBuilder<T: BaseEntity>: WorkspaceEntityBuilder<T>{
-override var entitySource: EntitySource
 var name: String
 var moduleId: SimpleId
 var aBaseEntityProperty: String

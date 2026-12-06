@@ -3,7 +3,6 @@
 
 package com.intellij.util.indexing.testEntities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -26,7 +25,6 @@ import com.intellij.util.indexing.testEntities.IndexingTestEntity2Builder
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class IndexingTestEntity2Impl(private val dataSource: IndexingTestEntity2Data) : IndexingTestEntity2,
                                                                                           WorkspaceEntityBase(dataSource) {
-
   override val roots: List<VirtualFileUrl>
     get() {
       readField("roots")
@@ -43,16 +41,11 @@ internal class IndexingTestEntity2Impl(private val dataSource: IndexingTestEntit
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: IndexingTestEntity2Data?) :
     ModifiableWorkspaceEntityBase<IndexingTestEntity2, IndexingTestEntity2Data>(result), IndexingTestEntity2Builder {
     internal constructor() : this(IndexingTestEntity2Data())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -62,10 +55,6 @@ internal class IndexingTestEntity2Impl(private val dataSource: IndexingTestEntit
       if (!getEntityData().isExcludedRootsInitialized()) {
         error("Field IndexingTestEntity2#excludedRoots should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -79,7 +68,6 @@ internal class IndexingTestEntity2Impl(private val dataSource: IndexingTestEntit
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as IndexingTestEntity2
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -93,24 +81,17 @@ internal class IndexingTestEntity2Impl(private val dataSource: IndexingTestEntit
       index(this, "excludedRoots", this.excludedRoots)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val rootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (diff != null) {
+      if (inDiff()) {
         index(this, "roots", value)
       }
-      changedProperty.add("roots")
+      addChangedProperty("roots")
     }
     override var roots: MutableList<VirtualFileUrl>
       get() {
         val collection_roots = getEntityData().roots
         if (collection_roots !is MutableWorkspaceList) return collection_roots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_roots.setModificationUpdateAction(rootsUpdater)
         }
         else {
@@ -124,16 +105,16 @@ internal class IndexingTestEntity2Impl(private val dataSource: IndexingTestEntit
         rootsUpdater.invoke(value)
       }
     private val excludedRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (diff != null) {
+      if (inDiff()) {
         index(this, "excludedRoots", value)
       }
-      changedProperty.add("excludedRoots")
+      addChangedProperty("excludedRoots")
     }
     override var excludedRoots: MutableList<VirtualFileUrl>
       get() {
         val collection_excludedRoots = getEntityData().excludedRoots
         if (collection_excludedRoots !is MutableWorkspaceList) return collection_excludedRoots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_excludedRoots.setModificationUpdateAction(excludedRootsUpdater)
         }
         else {
@@ -177,11 +158,6 @@ internal class IndexingTestEntity2Data : WorkspaceEntityData<IndexingTestEntity2
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return IndexingTestEntity2(roots, excludedRoots, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

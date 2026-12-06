@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -20,7 +19,6 @@ import com.intellij.workspaceModel.test.api.CustomEntityBuilder
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class CustomEntityImpl(private val dataSource: CustomEntityData): CustomEntity, WorkspaceEntityBase(dataSource){
-
 override val name: String
 get(){
 readField("name")
@@ -46,13 +44,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: CustomEntityData?): ModifiableWorkspaceEntityBase<CustomEntity, CustomEntityData>(result), CustomEntityBuilder{
 internal constructor(): this(CustomEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -63,10 +57,6 @@ if (!getEntityData().isSomethingInitialized()){
 error("Field CustomEntity#something should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as CustomEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -76,40 +66,33 @@ if (this.hasSuperSuper != dataSource.hasSuperSuper) this.hasSuperSuper = dataSou
 if (this.something != dataSource.something) this.something = dataSource.something
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var hasSuper: Boolean
 get() = getEntityData().hasSuper
 set(value){
 checkModificationAllowed()
 getEntityData(true).hasSuper = value
-changedProperty.add("hasSuper")
+addChangedProperty("hasSuper")
 }
 override var hasSuperSuper: Boolean
 get() = getEntityData().hasSuperSuper
 set(value){
 checkModificationAllowed()
 getEntityData(true).hasSuperSuper = value
-changedProperty.add("hasSuperSuper")
+addChangedProperty("hasSuperSuper")
 }
 override var something: String
 get() = getEntityData().something
 set(value){
 checkModificationAllowed()
 getEntityData(true).something = value
-changedProperty.add("something")
+addChangedProperty("something")
 }
 override fun getEntityClass(): Class<CustomEntity> = CustomEntity::class.java
 }
@@ -132,10 +115,6 @@ return CustomEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return CustomEntity(name, hasSuper, hasSuperSuper, something, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

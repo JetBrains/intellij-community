@@ -12,7 +12,6 @@ import com.intellij.util.indexing.testEntities.impl.SiblingEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface SiblingEntityBuilder : WorkspaceEntityBuilder<SiblingEntity> {
-  override var entitySource: EntitySource
   var parent: ParentTestEntityBuilder
   var customSiblingProperty: String
 }

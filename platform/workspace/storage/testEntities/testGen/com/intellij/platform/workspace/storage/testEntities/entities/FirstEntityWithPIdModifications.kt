@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.FirstE
 
 @GeneratedCodeApiVersion(3)
 interface FirstEntityWithPIdBuilder : WorkspaceEntityBuilder<FirstEntityWithPId> {
-  override var entitySource: EntitySource
   var data: String
   val symbolicId: FirstPId
     get() = FirstPId(data)

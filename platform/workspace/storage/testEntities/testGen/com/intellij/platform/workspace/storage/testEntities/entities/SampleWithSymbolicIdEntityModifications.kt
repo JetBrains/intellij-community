@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface SampleWithSymbolicIdEntityBuilder : WorkspaceEntityBuilder<SampleWithSymbolicIdEntity> {
-  override var entitySource: EntitySource
   var booleanProperty: Boolean
   var stringProperty: String
   var stringListProperty: MutableList<String>

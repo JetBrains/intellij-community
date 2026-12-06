@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.workspaceModel.test.api.ChildEntityType1
 import com.intellij.workspaceModel.test.api.ChildEntityType1Builder
@@ -31,16 +30,15 @@ internal val PROPERTYCHILD_CONNECTION_ID: ConnectionId = ConnectionId.create(Ent
 internal val TYPECHILD_CONNECTION_ID: ConnectionId = ConnectionId.create(EntityWithChildren::class.java, ChildEntityType2::class.java, ConnectionId.ConnectionType.ONE_TO_ONE, false)
 private val connections = listOf<ConnectionId>(PROPERTYCHILD_CONNECTION_ID,TYPECHILD_CONNECTION_ID)
 }
-
 override val name: String
 get(){
 readField("name")
 return dataSource.name
 }
 override val propertyChild: ChildEntityType1?
-get() = snapshot.instrumentation.getOneChild(PROPERTYCHILD_CONNECTION_ID, this) as? ChildEntityType1
+get() = getChild(PROPERTYCHILD_CONNECTION_ID)
 override val typeChild: ChildEntityType2?
-get() = snapshot.instrumentation.getOneChild(TYPECHILD_CONNECTION_ID, this) as? ChildEntityType2
+get() = getChild(TYPECHILD_CONNECTION_ID)
 override val entitySource: EntitySource
 get(){
 readField("entitySource")
@@ -52,7 +50,6 @@ return connections
 internal class Builder(result: EntityWithChildrenData?): ModifiableWorkspaceEntityBase<EntityWithChildren, EntityWithChildrenData>(result), EntityWithChildrenBuilder{
 internal constructor(): this(EntityWithChildrenData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -63,38 +60,30 @@ error("Field EntityWithChildren#name should be initialized")
 override fun connectionIdList(): List<ConnectionId>{
 return connections
 }
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as EntityWithChildren
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
 if (this.name != dataSource.name) this.name = dataSource.name
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var propertyChild: ChildEntityType1Builder?
 get() = getChild(PROPERTYCHILD_CONNECTION_ID) as? ChildEntityType1Builder?
 set(value){
 changeChild(value, PROPERTYCHILD_CONNECTION_ID)
-changedProperty.add("propertyChild")
+addChangedProperty("propertyChild")
 }
 override var typeChild: ChildEntityType2Builder?
 get() = getChild(TYPECHILD_CONNECTION_ID) as? ChildEntityType2Builder?
 set(value){
 changeChild(value, TYPECHILD_CONNECTION_ID)
-changedProperty.add("typeChild")
+addChangedProperty("typeChild")
 }
 override fun getEntityClass(): Class<EntityWithChildren> = EntityWithChildren::class.java
 }
@@ -113,10 +102,6 @@ return EntityWithChildren::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return EntityWithChildren(name, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

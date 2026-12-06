@@ -22,7 +22,6 @@ import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -39,7 +38,7 @@ internal class LibraryFilesPackagingElementEntityImpl(private val dataSource: Li
   }
 
   override val parentEntity: CompositePackagingElementEntity?
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? CompositePackagingElementEntity
+    get() = getParent(PARENTENTITY_CONNECTION_ID)
   override val library: LibraryId?
     get() {
       readField("library")
@@ -61,7 +60,6 @@ internal class LibraryFilesPackagingElementEntityImpl(private val dataSource: Li
     internal constructor() : this(LibraryFilesPackagingElementEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -71,7 +69,6 @@ internal class LibraryFilesPackagingElementEntityImpl(private val dataSource: Li
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as LibraryFilesPackagingElementEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -79,27 +76,20 @@ internal class LibraryFilesPackagingElementEntityImpl(private val dataSource: Li
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
     override var library: LibraryId?
       get() = getEntityData().library
       set(value) {
         checkModificationAllowed()
         getEntityData(true).library = value
-        changedProperty.add("library")
+        addChangedProperty("library")
       }
 
     override fun getEntityClass(): Class<LibraryFilesPackagingElementEntity> = LibraryFilesPackagingElementEntity::class.java
@@ -179,11 +169,6 @@ internal class LibraryFilesPackagingElementEntityData : WorkspaceEntityData<Libr
       this.parentEntity =
         parents.filterIsInstance<CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

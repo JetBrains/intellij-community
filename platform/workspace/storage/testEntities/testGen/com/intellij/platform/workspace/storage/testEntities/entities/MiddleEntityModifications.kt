@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Middle
 
 @GeneratedCodeApiVersion(3)
 interface MiddleEntityBuilder : WorkspaceEntityBuilder<MiddleEntity>, BaseEntityBuilder<MiddleEntity> {
-  override var entitySource: EntitySource
   override var parentEntity: CompositeBaseEntityBuilder<out CompositeBaseEntity>?
   var property: String
 }

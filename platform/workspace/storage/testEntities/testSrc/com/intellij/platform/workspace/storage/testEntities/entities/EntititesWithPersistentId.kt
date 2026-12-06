@@ -8,10 +8,7 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityWithSymbolicId
 interface FirstEntityWithPId : WorkspaceEntityWithSymbolicId {
   val data: String
   override val symbolicId: FirstPId
-    get() {
-      return FirstPId(data)
-    }
-
+    get() = FirstPId(data)
 }
 
 data class FirstPId(override val presentableName: String) : SymbolicEntityId<FirstEntityWithPId>

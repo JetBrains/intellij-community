@@ -19,7 +19,6 @@ import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceL
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.Container
 import com.intellij.platform.workspace.storage.testEntities.entities.DeepSealedOne
@@ -110,9 +109,7 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       return dataSource.deepSealedClass
     }
   override val children: List<SoftLinkReferencedChild>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<SoftLinkReferencedChild>)?.toList()
-            ?: error("Children list children not found for EntityWithSoftLinks")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for EntityWithSoftLinks")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -128,7 +125,6 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
     internal constructor() : this(EntityWithSoftLinksData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -191,7 +187,6 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as EntityWithSoftLinks
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -212,28 +207,21 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var link: OneSymbolicId
       get() = getEntityData().link
       set(value) {
         checkModificationAllowed()
         getEntityData(true).link = value
-        changedProperty.add("link")
+        addChangedProperty("link")
       }
     private val manyLinksUpdater: (value: List<OneSymbolicId>) -> Unit = { value ->
-      changedProperty.add("manyLinks")
+      addChangedProperty("manyLinks")
     }
     override var manyLinks: MutableList<OneSymbolicId>
       get() {
         val collection_manyLinks = getEntityData().manyLinks
         if (collection_manyLinks !is MutableWorkspaceList) return collection_manyLinks
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_manyLinks.setModificationUpdateAction(manyLinksUpdater)
         }
         else {
@@ -251,30 +239,30 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).optionalLink = value
-        changedProperty.add("optionalLink")
+        addChangedProperty("optionalLink")
       }
     override var inContainer: Container
       get() = getEntityData().inContainer
       set(value) {
         checkModificationAllowed()
         getEntityData(true).inContainer = value
-        changedProperty.add("inContainer")
+        addChangedProperty("inContainer")
       }
     override var inOptionalContainer: Container?
       get() = getEntityData().inOptionalContainer
       set(value) {
         checkModificationAllowed()
         getEntityData(true).inOptionalContainer = value
-        changedProperty.add("inOptionalContainer")
+        addChangedProperty("inOptionalContainer")
       }
     private val inContainerListUpdater: (value: List<Container>) -> Unit = { value ->
-      changedProperty.add("inContainerList")
+      addChangedProperty("inContainerList")
     }
     override var inContainerList: MutableList<Container>
       get() {
         val collection_inContainerList = getEntityData().inContainerList
         if (collection_inContainerList !is MutableWorkspaceList) return collection_inContainerList
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_inContainerList.setModificationUpdateAction(inContainerListUpdater)
         }
         else {
@@ -288,13 +276,13 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
         inContainerListUpdater.invoke(value)
       }
     private val deepContainerUpdater: (value: List<TooDeepContainer>) -> Unit = { value ->
-      changedProperty.add("deepContainer")
+      addChangedProperty("deepContainer")
     }
     override var deepContainer: MutableList<TooDeepContainer>
       get() {
         val collection_deepContainer = getEntityData().deepContainer
         if (collection_deepContainer !is MutableWorkspaceList) return collection_deepContainer
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_deepContainer.setModificationUpdateAction(deepContainerUpdater)
         }
         else {
@@ -312,16 +300,16 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).sealedContainer = value
-        changedProperty.add("sealedContainer")
+        addChangedProperty("sealedContainer")
       }
     private val listSealedContainerUpdater: (value: List<SealedContainer>) -> Unit = { value ->
-      changedProperty.add("listSealedContainer")
+      addChangedProperty("listSealedContainer")
     }
     override var listSealedContainer: MutableList<SealedContainer>
       get() {
         val collection_listSealedContainer = getEntityData().listSealedContainer
         if (collection_listSealedContainer !is MutableWorkspaceList) return collection_listSealedContainer
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_listSealedContainer.setModificationUpdateAction(listSealedContainerUpdater)
         }
         else {
@@ -339,23 +327,23 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).justProperty = value
-        changedProperty.add("justProperty")
+        addChangedProperty("justProperty")
       }
     override var justNullableProperty: String?
       get() = getEntityData().justNullableProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).justNullableProperty = value
-        changedProperty.add("justNullableProperty")
+        addChangedProperty("justNullableProperty")
       }
     private val justListPropertyUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("justListProperty")
+      addChangedProperty("justListProperty")
     }
     override var justListProperty: MutableList<String>
       get() {
         val collection_justListProperty = getEntityData().justListProperty
         if (collection_justListProperty !is MutableWorkspaceList) return collection_justListProperty
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_justListProperty.setModificationUpdateAction(justListPropertyUpdater)
         }
         else {
@@ -373,14 +361,14 @@ internal class EntityWithSoftLinksImpl(private val dataSource: EntityWithSoftLin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).deepSealedClass = value
-        changedProperty.add("deepSealedClass")
+        addChangedProperty("deepSealedClass")
       }
     override var children: List<SoftLinkReferencedChildBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<SoftLinkReferencedChildBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
 
     override fun getEntityClass(): Class<EntityWithSoftLinks> = EntityWithSoftLinks::class.java
@@ -1066,11 +1054,6 @@ internal class EntityWithSoftLinksData : WorkspaceEntityData<EntityWithSoftLinks
       this.inOptionalContainer = this@EntityWithSoftLinksData.inOptionalContainer
       this.justNullableProperty = this@EntityWithSoftLinksData.justNullableProperty
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

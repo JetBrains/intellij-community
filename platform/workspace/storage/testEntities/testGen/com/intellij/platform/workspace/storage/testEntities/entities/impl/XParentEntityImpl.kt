@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildChildEntityBuilder
@@ -47,18 +46,11 @@ internal class XParentEntityImpl(private val dataSource: XParentEntityData) : XP
       return dataSource.parentProperty
     }
   override val children: List<XChildEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<XChildEntity>)?.toList()
-            ?: error("Children list children not found for XParentEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for XParentEntity")
   override val optionalChildren: List<XChildWithOptionalParentEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(OPTIONALCHILDREN_CONNECTION_ID,
-                                                      this) as? Sequence<XChildWithOptionalParentEntity>)?.toList()
-            ?: error("Children list optionalChildren not found for XParentEntity")
+    get() = getChildren(OPTIONALCHILDREN_CONNECTION_ID) ?: error("Children list optionalChildren not found for XParentEntity")
   override val childChild: List<XChildChildEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDCHILD_CONNECTION_ID, this) as? Sequence<XChildChildEntity>)?.toList()
-            ?: error("Children list childChild not found for XParentEntity")
+    get() = getChildren(CHILDCHILD_CONNECTION_ID) ?: error("Children list childChild not found for XParentEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -74,7 +66,6 @@ internal class XParentEntityImpl(private val dataSource: XParentEntityData) : XP
     internal constructor() : this(XParentEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -87,7 +78,6 @@ internal class XParentEntityImpl(private val dataSource: XParentEntityData) : XP
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as XParentEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -95,40 +85,33 @@ internal class XParentEntityImpl(private val dataSource: XParentEntityData) : XP
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentProperty: String
       get() = getEntityData().parentProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentProperty = value
-        changedProperty.add("parentProperty")
+        addChangedProperty("parentProperty")
       }
     override var children: List<XChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<XChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
     override var optionalChildren: List<XChildWithOptionalParentEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(OPTIONALCHILDREN_CONNECTION_ID) as List<XChildWithOptionalParentEntityBuilder>
       set(value) {
         changeChildren(value, OPTIONALCHILDREN_CONNECTION_ID)
-        changedProperty.add("optionalChildren")
+        addChangedProperty("optionalChildren")
       }
     override var childChild: List<XChildChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDCHILD_CONNECTION_ID) as List<XChildChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDCHILD_CONNECTION_ID)
-        changedProperty.add("childChild")
+        addChangedProperty("childChild")
       }
 
     override fun getEntityClass(): Class<XParentEntity> = XParentEntity::class.java
@@ -151,11 +134,6 @@ internal class XParentEntityData : WorkspaceEntityData<XParentEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return XParentEntity(parentProperty, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

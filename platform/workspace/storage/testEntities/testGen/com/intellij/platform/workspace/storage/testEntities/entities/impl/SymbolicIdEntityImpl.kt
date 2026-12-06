@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -24,7 +23,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.SymbolicIdE
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class SymbolicIdEntityImpl(private val dataSource: SymbolicIdEntityData) : SymbolicIdEntity, WorkspaceEntityBase(dataSource) {
   override val symbolicId: LinkedListEntityId = super.symbolicId
-
   override val data: String
     get() {
       readField("data")
@@ -36,16 +34,11 @@ internal class SymbolicIdEntityImpl(private val dataSource: SymbolicIdEntityData
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: SymbolicIdEntityData?) : ModifiableWorkspaceEntityBase<SymbolicIdEntity, SymbolicIdEntityData>(result),
                                                           SymbolicIdEntityBuilder {
     internal constructor() : this(SymbolicIdEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -54,11 +47,6 @@ internal class SymbolicIdEntityImpl(private val dataSource: SymbolicIdEntityData
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SymbolicIdEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -66,19 +54,12 @@ internal class SymbolicIdEntityImpl(private val dataSource: SymbolicIdEntityData
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
 
     override fun getEntityClass(): Class<SymbolicIdEntity> = SymbolicIdEntity::class.java
@@ -101,11 +82,6 @@ internal class SymbolicIdEntityData : WorkspaceEntityData<SymbolicIdEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return SymbolicIdEntity(data, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

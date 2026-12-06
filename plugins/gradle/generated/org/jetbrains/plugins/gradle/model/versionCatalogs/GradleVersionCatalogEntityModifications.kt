@@ -15,7 +15,6 @@ import org.jetbrains.plugins.gradle.model.versionCatalogs.impl.GradleVersionCata
 
 @GeneratedCodeApiVersion(3)
 interface GradleVersionCatalogEntityBuilder : WorkspaceEntityBuilder<GradleVersionCatalogEntity> {
-  override var entitySource: EntitySource
   var name: String
   var url: VirtualFileUrl
   var build: GradleBuildEntityBuilder

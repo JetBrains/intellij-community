@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class NotNullToNullEntityImpl(private val dataSource: NotNullToNullEntityData) : NotNullToNullEntity,
                                                                                           WorkspaceEntityBase(dataSource) {
-
   override val nullInt: Int?
     get() {
       readField("nullInt")
@@ -47,26 +45,17 @@ internal class NotNullToNullEntityImpl(private val dataSource: NotNullToNullEnti
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: NotNullToNullEntityData?) :
     ModifiableWorkspaceEntityBase<NotNullToNullEntity, NotNullToNullEntityData>(result), NotNullToNullEntityBuilder {
     internal constructor() : this(NotNullToNullEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isNotNullListInitialized()) {
         error("Field NotNullToNullEntity#notNullList should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -76,7 +65,6 @@ internal class NotNullToNullEntityImpl(private val dataSource: NotNullToNullEnti
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as NotNullToNullEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -86,35 +74,28 @@ internal class NotNullToNullEntityImpl(private val dataSource: NotNullToNullEnti
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var nullInt: Int??
       get() = getEntityData().nullInt
       set(value) {
         checkModificationAllowed()
         getEntityData(true).nullInt = value
-        changedProperty.add("nullInt")
+        addChangedProperty("nullInt")
       }
     override var notNullString: String?
       get() = getEntityData().notNullString
       set(value) {
         checkModificationAllowed()
         getEntityData(true).notNullString = value
-        changedProperty.add("notNullString")
+        addChangedProperty("notNullString")
       }
     private val notNullListUpdater: (value: List<Int>) -> Unit = { value ->
-      changedProperty.add("notNullList")
+      addChangedProperty("notNullList")
     }
     override var notNullList: MutableList<Int>
       get() {
         val collection_notNullList = getEntityData().notNullList
         if (collection_notNullList !is MutableWorkspaceList) return collection_notNullList
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_notNullList.setModificationUpdateAction(notNullListUpdater)
         }
         else {
@@ -160,11 +141,6 @@ internal class NotNullToNullEntityData : WorkspaceEntityData<NotNullToNullEntity
       this.nullInt = this@NotNullToNullEntityData.nullInt
       this.notNullString = this@NotNullToNullEntityData.notNullString
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

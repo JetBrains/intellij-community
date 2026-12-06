@@ -34,7 +34,6 @@ import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceL
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -52,7 +51,6 @@ internal class ModuleEntityImpl(private val dataSource: ModuleEntityData) : Modu
   }
 
   override val symbolicId: ModuleId = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
@@ -69,14 +67,9 @@ internal class ModuleEntityImpl(private val dataSource: ModuleEntityData) : Modu
       return dataSource.dependencies
     }
   override val contentRoots: List<ContentRootEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CONTENTROOTS_CONNECTION_ID, this) as? Sequence<ContentRootEntity>)?.toList() ?: error(
-      "Children list contentRoots not found for ModuleEntity")
+    get() = getChildren(CONTENTROOTS_CONNECTION_ID) ?: error("Children list contentRoots not found for ModuleEntity")
   override val moduleSettings: List<ModuleSettingsFacetBridgeEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(MODULESETTINGS_CONNECTION_ID,
-                                                      this) as? Sequence<ModuleSettingsFacetBridgeEntity>)?.toList()
-            ?: error("Children list moduleSettings not found for ModuleEntity")
+    get() = getChildren(MODULESETTINGS_CONNECTION_ID) ?: error("Children list moduleSettings not found for ModuleEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -92,7 +85,6 @@ internal class ModuleEntityImpl(private val dataSource: ModuleEntityData) : Modu
     internal constructor() : this(ModuleEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -115,7 +107,6 @@ internal class ModuleEntityImpl(private val dataSource: ModuleEntityData) : Modu
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ModuleEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -125,35 +116,28 @@ internal class ModuleEntityImpl(private val dataSource: ModuleEntityData) : Modu
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var type: ModuleTypeId?
       get() = getEntityData().type
       set(value) {
         checkModificationAllowed()
         getEntityData(true).type = value
-        changedProperty.add("type")
+        addChangedProperty("type")
       }
     private val dependenciesUpdater: (value: List<ModuleDependencyItem>) -> Unit = { value ->
-      changedProperty.add("dependencies")
+      addChangedProperty("dependencies")
     }
     override var dependencies: MutableList<ModuleDependencyItem>
       get() {
         val collection_dependencies = getEntityData().dependencies
         if (collection_dependencies !is MutableWorkspaceList) return collection_dependencies
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_dependencies.setModificationUpdateAction(dependenciesUpdater)
         }
         else {
@@ -171,14 +155,14 @@ internal class ModuleEntityImpl(private val dataSource: ModuleEntityData) : Modu
       get() = getChildren(CONTENTROOTS_CONNECTION_ID) as List<ContentRootEntityBuilder>
       set(value) {
         changeChildren(value, CONTENTROOTS_CONNECTION_ID)
-        changedProperty.add("contentRoots")
+        addChangedProperty("contentRoots")
       }
     override var moduleSettings: List<ModuleSettingsFacetBridgeEntityBuilder<out ModuleSettingsFacetBridgeEntity>>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(MODULESETTINGS_CONNECTION_ID) as List<ModuleSettingsFacetBridgeEntityBuilder<out ModuleSettingsFacetBridgeEntity>>
       set(value) {
         changeChildren(value, MODULESETTINGS_CONNECTION_ID)
-        changedProperty.add("moduleSettings")
+        addChangedProperty("moduleSettings")
       }
 
     override fun getEntityClass(): Class<ModuleEntity> = ModuleEntity::class.java
@@ -356,11 +340,6 @@ internal class ModuleEntityData : WorkspaceEntityData<ModuleEntity>(), SoftLinka
     return ModuleEntity(name, dependencies, entitySource) {
       this.type = this@ModuleEntityData.type
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

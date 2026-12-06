@@ -3,13 +3,11 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities
 
-import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 
 @GeneratedCodeApiVersion(3)
 interface CompositeAbstractEntityBuilder<T : CompositeAbstractEntity> : WorkspaceEntityBuilder<T>, SimpleAbstractEntityBuilder<T> {
-  override var entitySource: EntitySource
   override var parentInList: CompositeAbstractEntityBuilder<out CompositeAbstractEntity>?
   var children: List<SimpleAbstractEntityBuilder<out SimpleAbstractEntity>>
   var parentEntity: ParentChainEntityBuilder?

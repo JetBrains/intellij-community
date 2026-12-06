@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.FacetT
 
 @GeneratedCodeApiVersion(3)
 interface FacetTestEntityBuilder : WorkspaceEntityBuilder<FacetTestEntity> {
-  override var entitySource: EntitySource
   var data: String
   var moreData: String
   var module: ModuleTestEntityBuilder

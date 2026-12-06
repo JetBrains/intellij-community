@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Parent
 
 @GeneratedCodeApiVersion(3)
 interface ParentWithNullsMultipleBuilder : WorkspaceEntityBuilder<ParentWithNullsMultiple> {
-  override var entitySource: EntitySource
   var parentData: String
   var children: List<ChildWithNullsMultipleBuilder>
 }

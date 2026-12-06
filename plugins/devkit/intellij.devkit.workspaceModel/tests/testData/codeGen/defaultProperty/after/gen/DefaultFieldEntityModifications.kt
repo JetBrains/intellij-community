@@ -12,7 +12,6 @@ import com.intellij.workspaceModel.test.api.impl.DefaultFieldEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface DefaultFieldEntityBuilder: WorkspaceEntityBuilder<DefaultFieldEntity>{
-override var entitySource: EntitySource
 var version: Int
 var data: TestData
 var anotherVersion: Int

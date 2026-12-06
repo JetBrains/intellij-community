@@ -38,6 +38,7 @@ import com.intellij.platform.workspace.storage.MutableEntityStorage
 import com.intellij.platform.workspace.storage.MutableExternalEntityMapping
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
+import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
 import com.intellij.util.EventDispatcher
@@ -175,7 +176,7 @@ class SdkBridgeImpl(
 
   internal fun applyChangesFrom(sdkEntity: SdkEntityBuilder) {
     val modifiableEntity = sdkEntityBuilder as ModifiableWorkspaceEntityBase<*, *>
-    if (modifiableEntity.diff != null && !modifiableEntity.modifiable.get()) {
+    if (!modifiableEntity.outOfDiffOrModifiable()) {
       sdkEntityBuilder = createEmptySdkEntity("", "", "", environmentName = environmentName)
     }
     sdkEntityBuilder.applyChangesFrom(sdkEntity)

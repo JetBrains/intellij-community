@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.WithCu
 
 @GeneratedCodeApiVersion(3)
 interface WithCustomToStringEntityBuilder : WorkspaceEntityBuilder<WithCustomToStringEntity> {
-  override var entitySource: EntitySource
   var myName: String
   var version: Int
 }

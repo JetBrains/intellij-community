@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Compos
 
 @GeneratedCodeApiVersion(3)
 interface ComposedLinkEntityBuilder : WorkspaceEntityBuilder<ComposedLinkEntity> {
-  override var entitySource: EntitySource
   var link: ComposedId
 }
 

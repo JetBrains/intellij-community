@@ -4,7 +4,6 @@
 package com.intellij.platform.workspace.jps.entities.impl
 
 import com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -22,7 +21,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ExcludeUrlEntityImpl(private val dataSource: ExcludeUrlEntityData) : ExcludeUrlEntity, WorkspaceEntityBase(dataSource) {
-
   override val url: VirtualFileUrl
     get() {
       readField("url")
@@ -34,16 +32,11 @@ internal class ExcludeUrlEntityImpl(private val dataSource: ExcludeUrlEntityData
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ExcludeUrlEntityData?) : ModifiableWorkspaceEntityBase<ExcludeUrlEntity, ExcludeUrlEntityData>(result),
                                                           ExcludeUrlEntity.Builder {
     internal constructor() : this(ExcludeUrlEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -52,11 +45,6 @@ internal class ExcludeUrlEntityImpl(private val dataSource: ExcludeUrlEntityData
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ExcludeUrlEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -68,21 +56,13 @@ internal class ExcludeUrlEntityImpl(private val dataSource: ExcludeUrlEntityData
       index(this, "url", this.url)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        changedProperty.add("url")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("url")
+        if (inDiff()) {
           index(this, "url", value)
         }
       }
@@ -107,11 +87,6 @@ internal class ExcludeUrlEntityData : WorkspaceEntityData<ExcludeUrlEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ExcludeUrlEntity(url, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

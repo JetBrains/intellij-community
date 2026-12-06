@@ -14,7 +14,6 @@ import org.jetbrains.plugins.gradle.model.projectModel.impl.GradleModuleEntityIm
 
 @GeneratedCodeApiVersion(3)
 interface GradleModuleEntityBuilder : WorkspaceEntityBuilder<GradleModuleEntity> {
-  override var entitySource: EntitySource
   var module: ModuleEntityBuilder
   var gradleProjectId: GradleProjectEntityId
 }

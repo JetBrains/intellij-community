@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -27,7 +26,6 @@ import com.intellij.workspaceModel.test.api.EntityWithVariousVirtualFileUrlsBuil
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class EntityWithVariousVirtualFileUrlsImpl(private val dataSource: EntityWithVariousVirtualFileUrlsData): EntityWithVariousVirtualFileUrls, WorkspaceEntityBase(dataSource){
-
 override val name: String
 get(){
 readField("name")
@@ -88,13 +86,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: EntityWithVariousVirtualFileUrlsData?): ModifiableWorkspaceEntityBase<EntityWithVariousVirtualFileUrls, EntityWithVariousVirtualFileUrlsData>(result), EntityWithVariousVirtualFileUrlsBuilder{
 internal constructor(): this(EntityWithVariousVirtualFileUrlsData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -126,9 +120,6 @@ if (!getEntityData().isUnindexedDataClassWithVfuInitialized()){
 error("Field EntityWithVariousVirtualFileUrls#unindexedDataClassWithVfu should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 override fun afterModification(){
 val collection_collectionOfVfuCollections = getEntityData().collectionOfVfuCollections
 if (collection_collectionOfVfuCollections is MutableWorkspaceList<*>){
@@ -139,7 +130,6 @@ if (collection_unindexedVfuCollection is MutableWorkspaceList<*>){
 collection_unindexedVfuCollection.cleanModificationUpdateAction()
 }
 }
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as EntityWithVariousVirtualFileUrls
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -171,35 +161,27 @@ index(this, "collectionOfVfuCollections.dataClassCollection.virtualFileUrl", thi
 index(this, "collectionOfVfuCollections.deepVfuListCollection.deepVfuList", this.collectionOfVfuCollections.flatMap { it.deepVfuListCollection.flatMap { it.deepVfuList } })
 index(this, "collectionOfVfuCollections.vfuCollection", this.collectionOfVfuCollections.flatMap { it.vfuCollection })
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var version: Int
 get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-changedProperty.add("version")
+addChangedProperty("version")
 }
 override var someUrl: VirtualFileUrl
 get() = getEntityData().someUrl
 set(value){
 checkModificationAllowed()
 getEntityData(true).someUrl = value
-changedProperty.add("someUrl")
-val _diff = diff
-if (_diff != null) {
+addChangedProperty("someUrl")
+if (inDiff()){
 index(this, "someUrl", value)
 }
 }
@@ -208,9 +190,8 @@ get() = getEntityData().nullableUrl
 set(value){
 checkModificationAllowed()
 getEntityData(true).nullableUrl = value
-changedProperty.add("nullableUrl")
-val _diff = diff
-if (_diff != null) {
+addChangedProperty("nullableUrl")
+if (inDiff()){
 index(this, "nullableUrl", value)
 }
 }
@@ -219,9 +200,8 @@ get() = getEntityData().dataClassWithVfu
 set(value){
 checkModificationAllowed()
 getEntityData(true).dataClassWithVfu = value
-changedProperty.add("dataClassWithVfu")
-val _diff = diff
-if (_diff != null) {
+addChangedProperty("dataClassWithVfu")
+if (inDiff()){
 index(this, "dataClassWithVfu.virtualFileUrl", value.virtualFileUrl)
 }
 }
@@ -230,9 +210,8 @@ get() = getEntityData().dataClassWithDataClassWithVfu
 set(value){
 checkModificationAllowed()
 getEntityData(true).dataClassWithDataClassWithVfu = value
-changedProperty.add("dataClassWithDataClassWithVfu")
-val _diff = diff
-if (_diff != null) {
+addChangedProperty("dataClassWithDataClassWithVfu")
+if (inDiff()){
 index(this, "dataClassWithDataClassWithVfu.dataclassWithVfu.virtualFileUrl", value.dataclassWithVfu.virtualFileUrl)
 index(this, "dataClassWithDataClassWithVfu.virtualFileUrl", value.virtualFileUrl)
 }
@@ -242,9 +221,8 @@ get() = getEntityData().dataClassWithVfuCollection
 set(value){
 checkModificationAllowed()
 getEntityData(true).dataClassWithVfuCollection = value
-changedProperty.add("dataClassWithVfuCollection")
-val _diff = diff
-if (_diff != null) {
+addChangedProperty("dataClassWithVfuCollection")
+if (inDiff()){
 index(this, "dataClassWithVfuCollection.dataClassCollection.dataclassWithVfu.virtualFileUrl", value.dataClassCollection.map { it.dataclassWithVfu.virtualFileUrl })
 index(this, "dataClassWithVfuCollection.dataClassCollection.virtualFileUrl", value.dataClassCollection.map { it.virtualFileUrl })
 index(this, "dataClassWithVfuCollection.deepVfuListCollection.deepVfuList", value.deepVfuListCollection.flatMap { it.deepVfuList })
@@ -252,21 +230,22 @@ index(this, "dataClassWithVfuCollection.vfuCollection", value.vfuCollection)
 }
 }
 private val collectionOfVfuCollectionsUpdater: (value: List<DataClassWithVfuCollections>) -> Unit = { value ->
-if (diff != null) {
+if (inDiff()){
 index(this, "collectionOfVfuCollections.dataClassCollection.dataclassWithVfu.virtualFileUrl", value.flatMap { it.dataClassCollection.map { it.dataclassWithVfu.virtualFileUrl } })
 index(this, "collectionOfVfuCollections.dataClassCollection.virtualFileUrl", value.flatMap { it.dataClassCollection.map { it.virtualFileUrl } })
 index(this, "collectionOfVfuCollections.deepVfuListCollection.deepVfuList", value.flatMap { it.deepVfuListCollection.flatMap { it.deepVfuList } })
 index(this, "collectionOfVfuCollections.vfuCollection", value.flatMap { it.vfuCollection })
 }
-changedProperty.add("collectionOfVfuCollections")
+addChangedProperty("collectionOfVfuCollections")
 }
 override var collectionOfVfuCollections: MutableList<DataClassWithVfuCollections>
 get(){
 val collection_collectionOfVfuCollections = getEntityData().collectionOfVfuCollections
 if (collection_collectionOfVfuCollections !is MutableWorkspaceList) return collection_collectionOfVfuCollections
-if (diff == null || modifiable.get()) {
+if (outOfDiffOrModifiable()){
 collection_collectionOfVfuCollections.setModificationUpdateAction(collectionOfVfuCollectionsUpdater)
-} else {
+}
+else{
 collection_collectionOfVfuCollections.cleanModificationUpdateAction()
 }
 return collection_collectionOfVfuCollections
@@ -281,18 +260,19 @@ get() = getEntityData().unindexedVfu
 set(value){
 checkModificationAllowed()
 getEntityData(true).unindexedVfu = value
-changedProperty.add("unindexedVfu")
+addChangedProperty("unindexedVfu")
 }
 private val unindexedVfuCollectionUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-changedProperty.add("unindexedVfuCollection")
+addChangedProperty("unindexedVfuCollection")
 }
 override var unindexedVfuCollection: MutableList<VirtualFileUrl>
 get(){
 val collection_unindexedVfuCollection = getEntityData().unindexedVfuCollection
 if (collection_unindexedVfuCollection !is MutableWorkspaceList) return collection_unindexedVfuCollection
-if (diff == null || modifiable.get()) {
+if (outOfDiffOrModifiable()){
 collection_unindexedVfuCollection.setModificationUpdateAction(unindexedVfuCollectionUpdater)
-} else {
+}
+else{
 collection_unindexedVfuCollection.cleanModificationUpdateAction()
 }
 return collection_unindexedVfuCollection
@@ -307,7 +287,7 @@ get() = getEntityData().unindexedDataClassWithVfu
 set(value){
 checkModificationAllowed()
 getEntityData(true).unindexedDataClassWithVfu = value
-changedProperty.add("unindexedDataClassWithVfu")
+addChangedProperty("unindexedDataClassWithVfu")
 }
 override fun getEntityClass(): Class<EntityWithVariousVirtualFileUrls> = EntityWithVariousVirtualFileUrls::class.java
 }
@@ -353,10 +333,6 @@ override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): Wor
 return EntityWithVariousVirtualFileUrls(name, version, someUrl, dataClassWithVfu, dataClassWithDataClassWithVfu, dataClassWithVfuCollection, collectionOfVfuCollections, unindexedVfu, unindexedVfuCollection, unindexedDataClassWithVfu, entitySource){
 this.nullableUrl = this@EntityWithVariousVirtualFileUrlsData.nullableUrl
 }
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

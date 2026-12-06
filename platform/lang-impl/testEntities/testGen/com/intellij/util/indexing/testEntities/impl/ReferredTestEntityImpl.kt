@@ -3,7 +3,6 @@
 
 package com.intellij.util.indexing.testEntities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -26,7 +25,6 @@ import com.intellij.util.indexing.testEntities.ReferredTestEntityId
 internal class ReferredTestEntityImpl(private val dataSource: ReferredTestEntityData) : ReferredTestEntity,
                                                                                         WorkspaceEntityBase(dataSource) {
   override val symbolicId: ReferredTestEntityId = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
@@ -43,16 +41,11 @@ internal class ReferredTestEntityImpl(private val dataSource: ReferredTestEntity
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ReferredTestEntityData?) :
     ModifiableWorkspaceEntityBase<ReferredTestEntity, ReferredTestEntityData>(result), ReferredTestEntityBuilder {
     internal constructor() : this(ReferredTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -64,11 +57,6 @@ internal class ReferredTestEntityImpl(private val dataSource: ReferredTestEntity
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ReferredTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -81,28 +69,20 @@ internal class ReferredTestEntityImpl(private val dataSource: ReferredTestEntity
       index(this, "file", this.file)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var file: VirtualFileUrl
       get() = getEntityData().file
       set(value) {
         checkModificationAllowed()
         getEntityData(true).file = value
-        changedProperty.add("file")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("file")
+        if (inDiff()) {
           index(this, "file", value)
         }
       }
@@ -129,11 +109,6 @@ internal class ReferredTestEntityData : WorkspaceEntityData<ReferredTestEntity>(
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ReferredTestEntity(name, file, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

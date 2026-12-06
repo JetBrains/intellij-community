@@ -16,7 +16,6 @@ import org.jetbrains.idea.eclipse.config.impl.EclipseProjectPropertiesEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface EclipseProjectPropertiesEntityBuilder : WorkspaceEntityBuilder<EclipseProjectPropertiesEntity> {
-  override var entitySource: EntitySource
   var module: ModuleEntityBuilder
   var variablePaths: Map<String, String>
   var eclipseUrls: MutableList<VirtualFileUrl>

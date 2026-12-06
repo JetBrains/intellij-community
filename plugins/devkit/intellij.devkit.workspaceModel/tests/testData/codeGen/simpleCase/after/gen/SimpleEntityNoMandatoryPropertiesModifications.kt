@@ -11,7 +11,6 @@ import com.intellij.workspaceModel.test.api.impl.SimpleEntityNoMandatoryProperti
 
 @GeneratedCodeApiVersion(3)
 interface SimpleEntityNoMandatoryPropertiesBuilder: WorkspaceEntityBuilder<SimpleEntityNoMandatoryProperties>{
-override var entitySource: EntitySource
 var optionalProperty: Int?
 }
 internal object SimpleEntityNoMandatoryPropertiesType : EntityType<SimpleEntityNoMandatoryProperties, SimpleEntityNoMandatoryPropertiesBuilder>(){

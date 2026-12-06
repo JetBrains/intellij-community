@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.String
 
 @GeneratedCodeApiVersion(3)
 interface StringEntityBuilder : WorkspaceEntityBuilder<StringEntity> {
-  override var entitySource: EntitySource
   var data: String
 }
 

@@ -1,5 +1,3 @@
-// 2700-2200 BCE fake copyright for test
-// another line of fake copyright
 package com.intellij.workspaceModel.test.api.impl
 
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi

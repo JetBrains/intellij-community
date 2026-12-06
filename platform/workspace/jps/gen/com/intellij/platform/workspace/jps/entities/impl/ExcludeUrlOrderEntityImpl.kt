@@ -13,14 +13,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.annotations.ApiStatus.Internal
@@ -43,8 +41,7 @@ internal class ExcludeUrlOrderEntityImpl(private val dataSource: ExcludeUrlOrder
       return dataSource.order
     }
   override val contentRoot: ContentRootEntity
-    get() = snapshot.instrumentation.getParent(CONTENTROOT_CONNECTION_ID, this) as? ContentRootEntity
-            ?: error("Parent contentRoot not found for ExcludeUrlOrderEntity")
+    get() = getParent(CONTENTROOT_CONNECTION_ID) ?: error("Parent contentRoot not found for ExcludeUrlOrderEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -60,22 +57,14 @@ internal class ExcludeUrlOrderEntityImpl(private val dataSource: ExcludeUrlOrder
     internal constructor() : this(ExcludeUrlOrderEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isOrderInitialized()) {
         error("Field ExcludeUrlOrderEntity#order should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(CONTENTROOT_CONNECTION_ID, this) == null) {
-          error("Field ExcludeUrlOrderEntity#contentRoot should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, CONTENTROOT_CONNECTION_ID)] == null) {
-          error("Field ExcludeUrlOrderEntity#contentRoot should be initialized")
-        }
+      if (getParent(CONTENTROOT_CONNECTION_ID) == null) {
+        error("Field ExcludeUrlOrderEntity#contentRoot should be initialized")
       }
     }
 
@@ -90,7 +79,6 @@ internal class ExcludeUrlOrderEntityImpl(private val dataSource: ExcludeUrlOrder
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ExcludeUrlOrderEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -98,21 +86,14 @@ internal class ExcludeUrlOrderEntityImpl(private val dataSource: ExcludeUrlOrder
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val orderUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("order")
+      addChangedProperty("order")
     }
     override var order: MutableList<VirtualFileUrl>
       get() {
         val collection_order = getEntityData().order
         if (collection_order !is MutableWorkspaceList) return collection_order
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_order.setModificationUpdateAction(orderUpdater)
         }
         else {
@@ -129,7 +110,7 @@ internal class ExcludeUrlOrderEntityImpl(private val dataSource: ExcludeUrlOrder
       get() = getParent(CONTENTROOT_CONNECTION_ID) as? ContentRootEntityBuilder ?: error("contentRoot is null for ExcludeUrlOrderEntity")
       set(value) {
         changeParent(value, CONTENTROOT_CONNECTION_ID)
-        changedProperty.add("contentRoot")
+        addChangedProperty("contentRoot")
       }
 
     override fun getEntityClass(): Class<ExcludeUrlOrderEntity> = ExcludeUrlOrderEntity::class.java

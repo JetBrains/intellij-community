@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.AttachedEnt
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class AttachedEntityToParentImpl(private val dataSource: AttachedEntityToParentData) : AttachedEntityToParent,
                                                                                                 WorkspaceEntityBase(dataSource) {
-
   override val data: String
     get() {
       readField("data")
@@ -35,16 +33,11 @@ internal class AttachedEntityToParentImpl(private val dataSource: AttachedEntity
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: AttachedEntityToParentData?) :
     ModifiableWorkspaceEntityBase<AttachedEntityToParent, AttachedEntityToParentData>(result), AttachedEntityToParentBuilder {
     internal constructor() : this(AttachedEntityToParentData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -53,11 +46,6 @@ internal class AttachedEntityToParentImpl(private val dataSource: AttachedEntity
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as AttachedEntityToParent
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -65,19 +53,12 @@ internal class AttachedEntityToParentImpl(private val dataSource: AttachedEntity
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
 
     override fun getEntityClass(): Class<AttachedEntityToParent> = AttachedEntityToParent::class.java
@@ -100,11 +81,6 @@ internal class AttachedEntityToParentData : WorkspaceEntityData<AttachedEntityTo
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return AttachedEntityToParent(data, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -15,7 +15,6 @@ import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspac
 
 @GeneratedCodeApiVersion(3)
 interface JavaModuleCompilerOptionsEntityBuilder : WorkspaceEntityBuilder<JavaModuleCompilerOptionsEntity> {
-  override var entitySource: EntitySource
   var module: ModuleEntityBuilder
   var additionalOptions: MutableList<String>
 }

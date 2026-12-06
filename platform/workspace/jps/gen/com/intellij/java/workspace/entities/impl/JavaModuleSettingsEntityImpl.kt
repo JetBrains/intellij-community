@@ -13,12 +13,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
@@ -34,8 +32,7 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
   }
 
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for JavaModuleSettingsEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for JavaModuleSettingsEntity")
   override val inheritedCompilerOutput: Boolean
     get() {
       readField("inheritedCompilerOutput")
@@ -77,19 +74,11 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
     internal constructor() : this(JavaModuleSettingsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field JavaModuleSettingsEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field JavaModuleSettingsEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field JavaModuleSettingsEntity#module should be initialized")
       }
     }
 
@@ -97,7 +86,6 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as JavaModuleSettingsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -116,41 +104,33 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
       index(this, "compilerOutputForTests", this.compilerOutputForTests)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var module: ModuleEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for JavaModuleSettingsEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
     override var inheritedCompilerOutput: Boolean
       get() = getEntityData().inheritedCompilerOutput
       set(value) {
         checkModificationAllowed()
         getEntityData(true).inheritedCompilerOutput = value
-        changedProperty.add("inheritedCompilerOutput")
+        addChangedProperty("inheritedCompilerOutput")
       }
     override var excludeOutput: Boolean
       get() = getEntityData().excludeOutput
       set(value) {
         checkModificationAllowed()
         getEntityData(true).excludeOutput = value
-        changedProperty.add("excludeOutput")
+        addChangedProperty("excludeOutput")
       }
     override var compilerOutput: VirtualFileUrl?
       get() = getEntityData().compilerOutput
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compilerOutput = value
-        changedProperty.add("compilerOutput")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("compilerOutput")
+        if (inDiff()) {
           index(this, "compilerOutput", value)
         }
       }
@@ -159,9 +139,8 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compilerOutputForTests = value
-        changedProperty.add("compilerOutputForTests")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("compilerOutputForTests")
+        if (inDiff()) {
           index(this, "compilerOutputForTests", value)
         }
       }
@@ -170,14 +149,14 @@ internal class JavaModuleSettingsEntityImpl(private val dataSource: JavaModuleSe
       set(value) {
         checkModificationAllowed()
         getEntityData(true).languageLevelId = value
-        changedProperty.add("languageLevelId")
+        addChangedProperty("languageLevelId")
       }
     override var manifestAttributes: Map<String, String>
       get() = getEntityData().manifestAttributes
       set(value) {
         checkModificationAllowed()
         getEntityData(true).manifestAttributes = value
-        changedProperty.add("manifestAttributes")
+        addChangedProperty("manifestAttributes")
       }
 
     override fun getEntityClass(): Class<JavaModuleSettingsEntity> = JavaModuleSettingsEntity::class.java

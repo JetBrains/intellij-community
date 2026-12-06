@@ -13,7 +13,6 @@ import com.intellij.workspaceModel.test.api.impl.ChildEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface ChildEntityBuilder: WorkspaceEntityBuilder<ChildEntity>, ParentEntityBuilder<ChildEntity>{
-override var entitySource: EntitySource
 override var data1: String
 override var data2: String
 var data3: String

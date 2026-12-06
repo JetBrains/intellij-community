@@ -11,7 +11,6 @@ import com.intellij.workspaceModel.test.api.impl.InternalEntityImpl
 
 @GeneratedCodeApiVersion(3)
 internal interface InternalEntityBuilder: WorkspaceEntityBuilder<InternalEntity>{
-override var entitySource: EntitySource
 var version: Int
 var name: String
 var isSimple: Boolean

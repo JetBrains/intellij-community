@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.OptionalOneToOneChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.OptionalOneToOneChildEntityBuilder
@@ -40,7 +39,7 @@ internal class OptionalOneToOneChildEntityImpl(private val dataSource: OptionalO
       return dataSource.data
     }
   override val parent: OptionalOneToOneParentEntity?
-    get() = snapshot.instrumentation.getParent(PARENT_CONNECTION_ID, this) as? OptionalOneToOneParentEntity
+    get() = getParent(PARENT_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -57,7 +56,6 @@ internal class OptionalOneToOneChildEntityImpl(private val dataSource: OptionalO
     internal constructor() : this(OptionalOneToOneChildEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -70,7 +68,6 @@ internal class OptionalOneToOneChildEntityImpl(private val dataSource: OptionalO
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as OptionalOneToOneChildEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -78,26 +75,19 @@ internal class OptionalOneToOneChildEntityImpl(private val dataSource: OptionalO
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var parent: OptionalOneToOneParentEntityBuilder?
       get() = getParent(PARENT_CONNECTION_ID) as? OptionalOneToOneParentEntityBuilder?
               ?: error("parent is null for OptionalOneToOneChildEntity")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        changedProperty.add("parent")
+        addChangedProperty("parent")
       }
 
     override fun getEntityClass(): Class<OptionalOneToOneChildEntity> = OptionalOneToOneChildEntity::class.java
@@ -124,11 +114,6 @@ internal class OptionalOneToOneChildEntityData : WorkspaceEntityData<OptionalOne
     return OptionalOneToOneChildEntity(data, entitySource) {
       this.parent = parents.filterIsInstance<OptionalOneToOneParentEntityBuilder>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

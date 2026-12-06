@@ -18,7 +18,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
@@ -36,7 +35,7 @@ internal class DirectoryCopyPackagingElementEntityImpl(private val dataSource: D
   }
 
   override val parentEntity: CompositePackagingElementEntity?
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? CompositePackagingElementEntity
+    get() = getParent(PARENTENTITY_CONNECTION_ID)
   override val filePath: VirtualFileUrl
     get() {
       readField("filePath")
@@ -58,7 +57,6 @@ internal class DirectoryCopyPackagingElementEntityImpl(private val dataSource: D
     internal constructor() : this(DirectoryCopyPackagingElementEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -71,7 +69,6 @@ internal class DirectoryCopyPackagingElementEntityImpl(private val dataSource: D
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as DirectoryCopyPackagingElementEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -83,29 +80,21 @@ internal class DirectoryCopyPackagingElementEntityImpl(private val dataSource: D
       index(this, "filePath", this.filePath)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
     override var filePath: VirtualFileUrl
       get() = getEntityData().filePath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).filePath = value
-        changedProperty.add("filePath")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("filePath")
+        if (inDiff()) {
           index(this, "filePath", value)
         }
       }
@@ -135,11 +124,6 @@ internal class DirectoryCopyPackagingElementEntityData : WorkspaceEntityData<Dir
       this.parentEntity =
         parents.filterIsInstance<CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

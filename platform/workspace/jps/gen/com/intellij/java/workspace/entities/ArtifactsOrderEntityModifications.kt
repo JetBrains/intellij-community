@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspac
 
 @GeneratedCodeApiVersion(3)
 interface ArtifactsOrderEntityBuilder : WorkspaceEntityBuilder<ArtifactsOrderEntity> {
-  override var entitySource: EntitySource
   var orderOfArtifacts: MutableList<String>
 }
 

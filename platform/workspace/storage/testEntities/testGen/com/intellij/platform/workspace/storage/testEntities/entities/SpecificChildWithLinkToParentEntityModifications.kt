@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Specif
 @GeneratedCodeApiVersion(3)
 interface SpecificChildWithLinkToParentEntityBuilder : WorkspaceEntityBuilder<SpecificChildWithLinkToParentEntity>,
                                                        AbstractChildWithLinkToParentEntityBuilder<SpecificChildWithLinkToParentEntity> {
-  override var entitySource: EntitySource
   override var data: String
 }
 

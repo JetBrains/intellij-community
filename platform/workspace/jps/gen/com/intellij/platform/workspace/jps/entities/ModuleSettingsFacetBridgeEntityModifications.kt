@@ -3,13 +3,11 @@
 
 package com.intellij.platform.workspace.jps.entities
 
-import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 
 @GeneratedCodeApiVersion(3)
 interface ModuleSettingsFacetBridgeEntityBuilder<T : ModuleSettingsFacetBridgeEntity> : WorkspaceEntityBuilder<T> {
-  override var entitySource: EntitySource
   var name: String
   var module: ModuleEntityBuilder
 }

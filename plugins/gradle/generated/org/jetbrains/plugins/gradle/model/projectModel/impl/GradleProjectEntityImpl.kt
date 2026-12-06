@@ -11,14 +11,12 @@ import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntity
@@ -40,10 +38,8 @@ internal class GradleProjectEntityImpl(private val dataSource: GradleProjectEnti
   }
 
   override val symbolicId: GradleProjectEntityId = GradleProjectEntityId(dataSource.buildSymbolicId_Synthetic, dataSource.identityPath)
-
   override val build: GradleBuildEntity
-    get() = snapshot.instrumentation.getParent(BUILD_CONNECTION_ID, this) as? GradleBuildEntity
-            ?: error("Parent build not found for GradleProjectEntity")
+    get() = getParent(BUILD_CONNECTION_ID) ?: error("Parent build not found for GradleProjectEntity")
   override val name: String
     get() {
       readField("name")
@@ -84,19 +80,11 @@ internal class GradleProjectEntityImpl(private val dataSource: GradleProjectEnti
     internal constructor() : this(GradleProjectEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(BUILD_CONNECTION_ID, this) == null) {
-          error("Field GradleProjectEntity#build should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, BUILD_CONNECTION_ID)] == null) {
-          error("Field GradleProjectEntity#build should be initialized")
-        }
+      if (getParent(BUILD_CONNECTION_ID) == null) {
+        error("Field GradleProjectEntity#build should be initialized")
       }
       if (!getEntityData().isNameInitialized()) {
         error("Field GradleProjectEntity#name should be initialized")
@@ -122,7 +110,6 @@ internal class GradleProjectEntityImpl(private val dataSource: GradleProjectEnti
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as GradleProjectEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -134,53 +121,46 @@ internal class GradleProjectEntityImpl(private val dataSource: GradleProjectEnti
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var build: GradleBuildEntityBuilder
       get() = getParent(BUILD_CONNECTION_ID) as? GradleBuildEntityBuilder ?: error("build is null for GradleProjectEntity")
       set(value) {
         changeParentOfMany(value, BUILD_CONNECTION_ID)
-        changedProperty.add("build")
+        addChangedProperty("build")
       }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var path: String
       get() = getEntityData().path
       set(value) {
         checkModificationAllowed()
         getEntityData(true).path = value
-        changedProperty.add("path")
+        addChangedProperty("path")
       }
     override var identityPath: String
       get() = getEntityData().identityPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).identityPath = value
-        changedProperty.add("identityPath")
+        addChangedProperty("identityPath")
       }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        changedProperty.add("url")
+        addChangedProperty("url")
       }
     override var linkedProjectId: String
       get() = getEntityData().linkedProjectId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).linkedProjectId = value
-        changedProperty.add("linkedProjectId")
+        addChangedProperty("linkedProjectId")
       }
 
     override fun getEntityClass(): Class<GradleProjectEntity> = GradleProjectEntity::class.java

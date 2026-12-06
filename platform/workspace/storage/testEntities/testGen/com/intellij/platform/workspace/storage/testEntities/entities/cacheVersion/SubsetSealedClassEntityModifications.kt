@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 
 @GeneratedCodeApiVersion(3)
 interface SubsetSealedClassEntityBuilder : WorkspaceEntityBuilder<SubsetSealedClassEntity> {
-  override var entitySource: EntitySource
   var someData: SubsetSealedClass
 }
 

@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Parent
 
 @GeneratedCodeApiVersion(3)
 interface ParentWithExtensionEntityBuilder : WorkspaceEntityBuilder<ParentWithExtensionEntity> {
-  override var entitySource: EntitySource
   var data: String
 }
 

@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.PcdChi
 
 @GeneratedCodeApiVersion(3)
 interface PcdChildReferencerBuilder : WorkspaceEntityBuilder<PcdChildReferencer> {
-  override var entitySource: EntitySource
   var data: String
   var relatedChildEntity: PCDIdChild
 }

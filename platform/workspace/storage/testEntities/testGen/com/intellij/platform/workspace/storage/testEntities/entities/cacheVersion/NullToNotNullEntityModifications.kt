@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 
 @GeneratedCodeApiVersion(3)
 interface NullToNotNullEntityBuilder : WorkspaceEntityBuilder<NullToNotNullEntity> {
-  override var entitySource: EntitySource
   var nullString: String?
   var notNullBoolean: Boolean
   var notNullInt: Int

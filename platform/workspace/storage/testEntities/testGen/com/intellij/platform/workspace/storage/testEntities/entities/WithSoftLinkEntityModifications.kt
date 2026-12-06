@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.WithSo
 
 @GeneratedCodeApiVersion(3)
 interface WithSoftLinkEntityBuilder : WorkspaceEntityBuilder<WithSoftLinkEntity> {
-  override var entitySource: EntitySource
   var link: NameId
 }
 

@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.PCDId1
 import com.intellij.platform.workspace.storage.testEntities.entities.PcdChildEntity
@@ -33,7 +32,6 @@ internal class PcdParent1EntityImpl(private val dataSource: PcdParent1EntityData
   }
 
   override val symbolicId: PCDId1 = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
@@ -45,7 +43,7 @@ internal class PcdParent1EntityImpl(private val dataSource: PcdParent1EntityData
       return dataSource.version
     }
   override val child: PcdChildEntity?
-    get() = snapshot.instrumentation.getOneChild(CHILD_CONNECTION_ID, this) as? PcdChildEntity
+    get() = getChild(CHILD_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -61,7 +59,6 @@ internal class PcdParent1EntityImpl(private val dataSource: PcdParent1EntityData
     internal constructor() : this(PcdParent1EntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -74,7 +71,6 @@ internal class PcdParent1EntityImpl(private val dataSource: PcdParent1EntityData
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as PcdParent1Entity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -83,32 +79,25 @@ internal class PcdParent1EntityImpl(private val dataSource: PcdParent1EntityData
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var version: Int
       get() = getEntityData().version
       set(value) {
         checkModificationAllowed()
         getEntityData(true).version = value
-        changedProperty.add("version")
+        addChangedProperty("version")
       }
     override var child: PcdChildEntityBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? PcdChildEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        changedProperty.add("child")
+        addChangedProperty("child")
       }
 
     override fun getEntityClass(): Class<PcdParent1Entity> = PcdParent1Entity::class.java
@@ -132,11 +121,6 @@ internal class PcdParent1EntityData : WorkspaceEntityData<PcdParent1Entity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return PcdParent1Entity(name, version, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

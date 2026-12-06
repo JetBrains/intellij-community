@@ -13,7 +13,6 @@ import org.jetbrains.plugins.gradle.util.entity.impl.GradleTestEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface GradleTestEntityBuilder : WorkspaceEntityBuilder<GradleTestEntity> {
-  override var entitySource: EntitySource
   var phase: GradleSyncPhase
   val symbolicId: GradleTestEntityId
     get() = GradleTestEntityId(phase)

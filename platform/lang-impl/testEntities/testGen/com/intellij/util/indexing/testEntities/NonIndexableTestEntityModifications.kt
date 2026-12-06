@@ -13,7 +13,6 @@ import com.intellij.util.indexing.testEntities.impl.NonIndexableTestEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface NonIndexableTestEntityBuilder : WorkspaceEntityBuilder<NonIndexableTestEntity> {
-  override var entitySource: EntitySource
   var root: VirtualFileUrl
 }
 

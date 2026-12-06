@@ -22,7 +22,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
@@ -46,7 +45,6 @@ internal class ArtifactEntityImpl(private val dataSource: ArtifactEntityData) : 
   }
 
   override val symbolicId: ArtifactId = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
@@ -68,15 +66,11 @@ internal class ArtifactEntityImpl(private val dataSource: ArtifactEntityData) : 
       return dataSource.outputUrl
     }
   override val rootElement: CompositePackagingElementEntity?
-    get() = snapshot.instrumentation.getOneChild(ROOTELEMENT_CONNECTION_ID, this) as? CompositePackagingElementEntity
+    get() = getChild(ROOTELEMENT_CONNECTION_ID)
   override val customProperties: List<ArtifactPropertiesEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CUSTOMPROPERTIES_CONNECTION_ID,
-                                                      this) as? Sequence<ArtifactPropertiesEntity>)?.toList()
-            ?: error("Children list customProperties not found for ArtifactEntity")
+    get() = getChildren(CUSTOMPROPERTIES_CONNECTION_ID) ?: error("Children list customProperties not found for ArtifactEntity")
   override val artifactOutputPackagingElement: ArtifactOutputPackagingElementEntity?
-    get() = snapshot.instrumentation.getOneChild(ARTIFACTOUTPUTPACKAGINGELEMENT_CONNECTION_ID,
-                                                 this) as? ArtifactOutputPackagingElementEntity
+    get() = getChild(ARTIFACTOUTPUTPACKAGINGELEMENT_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -92,7 +86,6 @@ internal class ArtifactEntityImpl(private val dataSource: ArtifactEntityData) : 
     internal constructor() : this(ArtifactEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -108,7 +101,6 @@ internal class ArtifactEntityImpl(private val dataSource: ArtifactEntityData) : 
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ArtifactEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -119,60 +111,53 @@ internal class ArtifactEntityImpl(private val dataSource: ArtifactEntityData) : 
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var artifactType: String
       get() = getEntityData().artifactType
       set(value) {
         checkModificationAllowed()
         getEntityData(true).artifactType = value
-        changedProperty.add("artifactType")
+        addChangedProperty("artifactType")
       }
     override var includeInProjectBuild: Boolean
       get() = getEntityData().includeInProjectBuild
       set(value) {
         checkModificationAllowed()
         getEntityData(true).includeInProjectBuild = value
-        changedProperty.add("includeInProjectBuild")
+        addChangedProperty("includeInProjectBuild")
       }
     override var outputUrl: VirtualFileUrl?
       get() = getEntityData().outputUrl
       set(value) {
         checkModificationAllowed()
         getEntityData(true).outputUrl = value
-        changedProperty.add("outputUrl")
+        addChangedProperty("outputUrl")
       }
     override var rootElement: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getChild(ROOTELEMENT_CONNECTION_ID) as? CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
       set(value) {
         changeChild(value, ROOTELEMENT_CONNECTION_ID)
-        changedProperty.add("rootElement")
+        addChangedProperty("rootElement")
       }
     override var customProperties: List<ArtifactPropertiesEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CUSTOMPROPERTIES_CONNECTION_ID) as List<ArtifactPropertiesEntityBuilder>
       set(value) {
         changeChildren(value, CUSTOMPROPERTIES_CONNECTION_ID)
-        changedProperty.add("customProperties")
+        addChangedProperty("customProperties")
       }
     override var artifactOutputPackagingElement: ArtifactOutputPackagingElementEntityBuilder?
       get() = getChild(ARTIFACTOUTPUTPACKAGINGELEMENT_CONNECTION_ID) as? ArtifactOutputPackagingElementEntityBuilder?
       set(value) {
         changeChild(value, ARTIFACTOUTPUTPACKAGINGELEMENT_CONNECTION_ID)
-        changedProperty.add("artifactOutputPackagingElement")
+        addChangedProperty("artifactOutputPackagingElement")
       }
 
     override fun getEntityClass(): Class<ArtifactEntity> = ArtifactEntity::class.java
@@ -201,11 +186,6 @@ internal class ArtifactEntityData : WorkspaceEntityData<ArtifactEntity>() {
     return ArtifactEntity(name, artifactType, includeInProjectBuild, entitySource) {
       this.outputUrl = this@ArtifactEntityData.outputUrl
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

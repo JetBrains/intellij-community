@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Entity
 
 @GeneratedCodeApiVersion(3)
 interface EntityWithSoftLinksBuilder : WorkspaceEntityBuilder<EntityWithSoftLinks> {
-  override var entitySource: EntitySource
   var link: OneSymbolicId
   var manyLinks: MutableList<OneSymbolicId>
   var optionalLink: OneSymbolicId?

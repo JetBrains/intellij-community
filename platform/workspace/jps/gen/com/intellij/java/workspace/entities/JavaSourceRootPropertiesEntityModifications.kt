@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 
 @GeneratedCodeApiVersion(3)
 interface JavaSourceRootPropertiesEntityBuilder : WorkspaceEntityBuilder<JavaSourceRootPropertiesEntity> {
-  override var entitySource: EntitySource
   var sourceRoot: SourceRootEntityBuilder
   var generated: Boolean
   var packagePrefix: String

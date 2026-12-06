@@ -13,12 +13,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import org.jetbrains.annotations.ApiStatus.Internal
 
@@ -45,8 +43,7 @@ internal class ModuleCustomImlDataEntityImpl(private val dataSource: ModuleCusto
       return dataSource.customModuleOptions
     }
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for ModuleCustomImlDataEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for ModuleCustomImlDataEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -62,22 +59,14 @@ internal class ModuleCustomImlDataEntityImpl(private val dataSource: ModuleCusto
     internal constructor() : this(ModuleCustomImlDataEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isCustomModuleOptionsInitialized()) {
         error("Field ModuleCustomImlDataEntity#customModuleOptions should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field ModuleCustomImlDataEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field ModuleCustomImlDataEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field ModuleCustomImlDataEntity#module should be initialized")
       }
     }
 
@@ -85,7 +74,6 @@ internal class ModuleCustomImlDataEntityImpl(private val dataSource: ModuleCusto
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ModuleCustomImlDataEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -96,32 +84,25 @@ internal class ModuleCustomImlDataEntityImpl(private val dataSource: ModuleCusto
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var rootManagerTagCustomData: String?
       get() = getEntityData().rootManagerTagCustomData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).rootManagerTagCustomData = value
-        changedProperty.add("rootManagerTagCustomData")
+        addChangedProperty("rootManagerTagCustomData")
       }
     override var customModuleOptions: Map<String, String>
       get() = getEntityData().customModuleOptions
       set(value) {
         checkModificationAllowed()
         getEntityData(true).customModuleOptions = value
-        changedProperty.add("customModuleOptions")
+        addChangedProperty("customModuleOptions")
       }
     override var module: ModuleEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ModuleCustomImlDataEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
 
     override fun getEntityClass(): Class<ModuleCustomImlDataEntity> = ModuleCustomImlDataEntity::class.java

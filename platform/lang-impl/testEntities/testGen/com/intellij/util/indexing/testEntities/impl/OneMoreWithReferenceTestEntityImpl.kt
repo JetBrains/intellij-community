@@ -3,7 +3,6 @@
 
 package com.intellij.util.indexing.testEntities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -30,7 +29,6 @@ import com.intellij.util.indexing.testEntities.ReferredTestEntityId
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class OneMoreWithReferenceTestEntityImpl(private val dataSource: OneMoreWithReferenceTestEntityData) :
   OneMoreWithReferenceTestEntity, WorkspaceEntityBase(dataSource) {
-
   override val references: List<DependencyItem>
     get() {
       readField("references")
@@ -42,27 +40,18 @@ internal class OneMoreWithReferenceTestEntityImpl(private val dataSource: OneMor
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: OneMoreWithReferenceTestEntityData?) :
     ModifiableWorkspaceEntityBase<OneMoreWithReferenceTestEntity, OneMoreWithReferenceTestEntityData>(result),
     OneMoreWithReferenceTestEntityBuilder {
     internal constructor() : this(OneMoreWithReferenceTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isReferencesInitialized()) {
         error("Field OneMoreWithReferenceTestEntity#references should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -72,7 +61,6 @@ internal class OneMoreWithReferenceTestEntityImpl(private val dataSource: OneMor
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as OneMoreWithReferenceTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -80,21 +68,14 @@ internal class OneMoreWithReferenceTestEntityImpl(private val dataSource: OneMor
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val referencesUpdater: (value: List<DependencyItem>) -> Unit = { value ->
-      changedProperty.add("references")
+      addChangedProperty("references")
     }
     override var references: MutableList<DependencyItem>
       get() {
         val collection_references = getEntityData().references
         if (collection_references !is MutableWorkspaceList) return collection_references
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_references.setModificationUpdateAction(referencesUpdater)
         }
         else {
@@ -192,11 +173,6 @@ internal class OneMoreWithReferenceTestEntityData : WorkspaceEntityData<OneMoreW
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return OneMoreWithReferenceTestEntity(references, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -3,7 +3,6 @@
 
 package com.intellij.util.indexing.testEntities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -32,7 +31,6 @@ import com.intellij.util.indexing.testEntities.WithReferenceTestEntityId
 internal class WithReferenceTestEntityImpl(private val dataSource: WithReferenceTestEntityData) : WithReferenceTestEntity,
                                                                                                   WorkspaceEntityBase(dataSource) {
   override val symbolicId: WithReferenceTestEntityId = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
@@ -49,16 +47,11 @@ internal class WithReferenceTestEntityImpl(private val dataSource: WithReference
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: WithReferenceTestEntityData?) :
     ModifiableWorkspaceEntityBase<WithReferenceTestEntity, WithReferenceTestEntityData>(result), WithReferenceTestEntityBuilder {
     internal constructor() : this(WithReferenceTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -70,10 +63,6 @@ internal class WithReferenceTestEntityImpl(private val dataSource: WithReference
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_references = getEntityData().references
       if (collection_references is MutableWorkspaceList<*>) {
@@ -81,7 +70,6 @@ internal class WithReferenceTestEntityImpl(private val dataSource: WithReference
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as WithReferenceTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -90,28 +78,21 @@ internal class WithReferenceTestEntityImpl(private val dataSource: WithReference
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     private val referencesUpdater: (value: List<DependencyItem>) -> Unit = { value ->
-      changedProperty.add("references")
+      addChangedProperty("references")
     }
     override var references: MutableList<DependencyItem>
       get() {
         val collection_references = getEntityData().references
         if (collection_references !is MutableWorkspaceList) return collection_references
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_references.setModificationUpdateAction(referencesUpdater)
         }
         else {
@@ -209,11 +190,6 @@ internal class WithReferenceTestEntityData : WorkspaceEntityData<WithReferenceTe
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return WithReferenceTestEntity(name, references, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

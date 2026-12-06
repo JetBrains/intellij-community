@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 
 @GeneratedCodeApiVersion(3)
 interface SubsetEnumEntityBuilder : WorkspaceEntityBuilder<SubsetEnumEntity> {
-  override var entitySource: EntitySource
   var someEnum: SubsetEnumEnum
 }
 

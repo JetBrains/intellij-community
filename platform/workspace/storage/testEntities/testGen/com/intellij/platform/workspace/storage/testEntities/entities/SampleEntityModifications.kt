@@ -15,7 +15,6 @@ import java.util.UUID
 
 @GeneratedCodeApiVersion(3)
 interface SampleEntityBuilder : WorkspaceEntityBuilder<SampleEntity> {
-  override var entitySource: EntitySource
   var booleanProperty: Boolean
   var stringProperty: String
   var stringListProperty: MutableList<String>

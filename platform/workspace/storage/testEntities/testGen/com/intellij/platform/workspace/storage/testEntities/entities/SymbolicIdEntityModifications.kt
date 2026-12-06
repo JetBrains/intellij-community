@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Symbol
 
 @GeneratedCodeApiVersion(3)
 interface SymbolicIdEntityBuilder : WorkspaceEntityBuilder<SymbolicIdEntity> {
-  override var entitySource: EntitySource
   var data: String
   val symbolicId: LinkedListEntityId
     get() = LinkedListEntityId(data)

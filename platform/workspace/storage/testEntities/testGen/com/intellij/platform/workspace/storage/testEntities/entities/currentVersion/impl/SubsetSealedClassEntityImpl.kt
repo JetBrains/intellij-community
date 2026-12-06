@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -24,7 +23,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class SubsetSealedClassEntityImpl(private val dataSource: SubsetSealedClassEntityData) : SubsetSealedClassEntity,
                                                                                                   WorkspaceEntityBase(dataSource) {
-
   override val someData: SubsetSealedClass
     get() {
       readField("someData")
@@ -36,16 +34,11 @@ internal class SubsetSealedClassEntityImpl(private val dataSource: SubsetSealedC
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: SubsetSealedClassEntityData?) :
     ModifiableWorkspaceEntityBase<SubsetSealedClassEntity, SubsetSealedClassEntityData>(result), SubsetSealedClassEntityBuilder {
     internal constructor() : this(SubsetSealedClassEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -54,11 +47,6 @@ internal class SubsetSealedClassEntityImpl(private val dataSource: SubsetSealedC
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SubsetSealedClassEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -66,19 +54,12 @@ internal class SubsetSealedClassEntityImpl(private val dataSource: SubsetSealedC
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var someData: SubsetSealedClass
       get() = getEntityData().someData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someData = value
-        changedProperty.add("someData")
+        addChangedProperty("someData")
       }
 
     override fun getEntityClass(): Class<SubsetSealedClassEntity> = SubsetSealedClassEntity::class.java
@@ -101,11 +82,6 @@ internal class SubsetSealedClassEntityData : WorkspaceEntityData<SubsetSealedCla
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return SubsetSealedClassEntity(someData, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

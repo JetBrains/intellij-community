@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -21,7 +20,6 @@ import com.intellij.workspaceModel.test.api.WithCustomToStringEntityBuilder
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class WithCustomToStringEntityImpl(private val dataSource: WithCustomToStringEntityData): WithCustomToStringEntity, WorkspaceEntityBase(dataSource){
-
 override val myName: String
 get(){
 readField("myName")
@@ -37,14 +35,10 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 override fun toString() = stringRepresentation
 internal class Builder(result: WithCustomToStringEntityData?): ModifiableWorkspaceEntityBase<WithCustomToStringEntity, WithCustomToStringEntityData>(result), WithCustomToStringEntityBuilder{
 internal constructor(): this(WithCustomToStringEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -52,10 +46,6 @@ if (!getEntityData().isMyNameInitialized()){
 error("Field WithCustomToStringEntity#myName should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as WithCustomToStringEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -63,26 +53,19 @@ if (this.myName != dataSource.myName) this.myName = dataSource.myName
 if (this.version != dataSource.version) this.version = dataSource.version
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var myName: String
 get() = getEntityData().myName
 set(value){
 checkModificationAllowed()
 getEntityData(true).myName = value
-changedProperty.add("myName")
+addChangedProperty("myName")
 }
 override var version: Int
 get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-changedProperty.add("version")
+addChangedProperty("version")
 }
 override fun getEntityClass(): Class<WithCustomToStringEntity> = WithCustomToStringEntity::class.java
 override fun toString()="Custom entity toString: $myName & $version"
@@ -103,10 +86,6 @@ return WithCustomToStringEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return WithCustomToStringEntity(myName, version, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

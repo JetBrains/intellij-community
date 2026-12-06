@@ -15,7 +15,6 @@ import com.intellij.platform.workspace.storage.annotations.Parent
 @GeneratedCodeApiVersion(3)
 interface ArtifactOutputPackagingElementEntityBuilder : WorkspaceEntityBuilder<ArtifactOutputPackagingElementEntity>,
                                                         PackagingElementEntity.Builder<ArtifactOutputPackagingElementEntity> {
-  override var entitySource: EntitySource
   override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
   var artifact: ArtifactId?
 }

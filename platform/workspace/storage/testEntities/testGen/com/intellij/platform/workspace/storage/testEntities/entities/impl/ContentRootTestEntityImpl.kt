@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ContentRootTestEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ContentRootTestEntityBuilder
@@ -46,14 +44,11 @@ internal class ContentRootTestEntityImpl(private val dataSource: ContentRootTest
   }
 
   override val module: ModuleTestEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleTestEntity
-            ?: error("Parent module not found for ContentRootTestEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for ContentRootTestEntity")
   override val sourceRootOrder: SourceRootTestOrderEntity?
-    get() = snapshot.instrumentation.getOneChild(SOURCEROOTORDER_CONNECTION_ID, this) as? SourceRootTestOrderEntity
+    get() = getChild(SOURCEROOTORDER_CONNECTION_ID)
   override val sourceRoots: List<SourceRootTestEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(SOURCEROOTS_CONNECTION_ID, this) as? Sequence<SourceRootTestEntity>)?.toList()
-            ?: error("Children list sourceRoots not found for ContentRootTestEntity")
+    get() = getChildren(SOURCEROOTS_CONNECTION_ID) ?: error("Children list sourceRoots not found for ContentRootTestEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -69,19 +64,11 @@ internal class ContentRootTestEntityImpl(private val dataSource: ContentRootTest
     internal constructor() : this(ContentRootTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field ContentRootTestEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field ContentRootTestEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field ContentRootTestEntity#module should be initialized")
       }
     }
 
@@ -89,38 +76,30 @@ internal class ContentRootTestEntityImpl(private val dataSource: ContentRootTest
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ContentRootTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var module: ModuleTestEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleTestEntityBuilder ?: error("module is null for ContentRootTestEntity")
       set(value) {
         changeParentOfMany(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
     override var sourceRootOrder: SourceRootTestOrderEntityBuilder?
       get() = getChild(SOURCEROOTORDER_CONNECTION_ID) as? SourceRootTestOrderEntityBuilder?
       set(value) {
         changeChild(value, SOURCEROOTORDER_CONNECTION_ID)
-        changedProperty.add("sourceRootOrder")
+        addChangedProperty("sourceRootOrder")
       }
     override var sourceRoots: List<SourceRootTestEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(SOURCEROOTS_CONNECTION_ID) as List<SourceRootTestEntityBuilder>
       set(value) {
         changeChildren(value, SOURCEROOTS_CONNECTION_ID)
-        changedProperty.add("sourceRoots")
+        addChangedProperty("sourceRoots")
       }
 
     override fun getEntityClass(): Class<ContentRootTestEntity> = ContentRootTestEntity::class.java

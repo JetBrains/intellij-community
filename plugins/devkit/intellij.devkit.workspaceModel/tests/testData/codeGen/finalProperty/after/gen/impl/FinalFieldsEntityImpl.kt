@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -22,7 +21,6 @@ import com.intellij.workspaceModel.test.api.FinalFieldsEntityBuilder
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class FinalFieldsEntityImpl(private val dataSource: FinalFieldsEntityData): FinalFieldsEntity, WorkspaceEntityBase(dataSource){
-
 override val descriptor: AnotherDataClass
 get(){
 readField("descriptor")
@@ -33,13 +31,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: FinalFieldsEntityData?): ModifiableWorkspaceEntityBase<FinalFieldsEntity, FinalFieldsEntityData>(result), FinalFieldsEntityBuilder{
 internal constructor(): this(FinalFieldsEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -47,29 +41,18 @@ if (!getEntityData().isDescriptorInitialized()){
 error("Field FinalFieldsEntity#descriptor should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as FinalFieldsEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
 if (this.descriptor != dataSource.descriptor) this.descriptor = dataSource.descriptor
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var descriptor: AnotherDataClass
 get() = getEntityData().descriptor
 set(value){
 checkModificationAllowed()
 getEntityData(true).descriptor = value
-changedProperty.add("descriptor")
+addChangedProperty("descriptor")
 }
 override fun getEntityClass(): Class<FinalFieldsEntity> = FinalFieldsEntity::class.java
 }
@@ -88,10 +71,6 @@ return FinalFieldsEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return FinalFieldsEntity(descriptor, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

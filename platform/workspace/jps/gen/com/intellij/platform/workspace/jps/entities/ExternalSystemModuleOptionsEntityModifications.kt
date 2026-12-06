@@ -14,7 +14,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface ExternalSystemModuleOptionsEntityBuilder : WorkspaceEntityBuilder<ExternalSystemModuleOptionsEntity> {
-  override var entitySource: EntitySource
   var module: ModuleEntityBuilder
   var externalSystem: String?
   var externalSystemModuleVersion: String?

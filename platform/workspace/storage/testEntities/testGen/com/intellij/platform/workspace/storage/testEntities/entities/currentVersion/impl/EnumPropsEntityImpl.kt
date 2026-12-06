@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class EnumPropsEntityImpl(private val dataSource: EnumPropsEntityData) : EnumPropsEntity, WorkspaceEntityBase(dataSource) {
-
   override val someEnum: EnumPropsEnum
     get() {
       readField("someEnum")
@@ -35,16 +33,11 @@ internal class EnumPropsEntityImpl(private val dataSource: EnumPropsEntityData) 
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: EnumPropsEntityData?) : ModifiableWorkspaceEntityBase<EnumPropsEntity, EnumPropsEntityData>(result),
                                                          EnumPropsEntityBuilder {
     internal constructor() : this(EnumPropsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -53,11 +46,6 @@ internal class EnumPropsEntityImpl(private val dataSource: EnumPropsEntityData) 
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as EnumPropsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -65,19 +53,12 @@ internal class EnumPropsEntityImpl(private val dataSource: EnumPropsEntityData) 
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var someEnum: EnumPropsEnum
       get() = getEntityData().someEnum
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someEnum = value
-        changedProperty.add("someEnum")
+        addChangedProperty("someEnum")
       }
 
     override fun getEntityClass(): Class<EnumPropsEntity> = EnumPropsEntity::class.java
@@ -100,11 +81,6 @@ internal class EnumPropsEntityData : WorkspaceEntityData<EnumPropsEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return EnumPropsEntity(someEnum, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

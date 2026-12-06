@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.AttachedEntityBuilder
@@ -33,7 +31,7 @@ internal class AttachedEntityImpl(private val dataSource: AttachedEntityData) : 
   }
 
   override val ref: MainEntity
-    get() = snapshot.instrumentation.getParent(REF_CONNECTION_ID, this) as? MainEntity ?: error("Parent ref not found for AttachedEntity")
+    get() = getParent(REF_CONNECTION_ID) ?: error("Parent ref not found for AttachedEntity")
   override val data: String
     get() {
       readField("data")
@@ -54,19 +52,11 @@ internal class AttachedEntityImpl(private val dataSource: AttachedEntityData) : 
     internal constructor() : this(AttachedEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(REF_CONNECTION_ID, this) == null) {
-          error("Field AttachedEntity#ref should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, REF_CONNECTION_ID)] == null) {
-          error("Field AttachedEntity#ref should be initialized")
-        }
+      if (getParent(REF_CONNECTION_ID) == null) {
+        error("Field AttachedEntity#ref should be initialized")
       }
       if (!getEntityData().isDataInitialized()) {
         error("Field AttachedEntity#data should be initialized")
@@ -77,7 +67,6 @@ internal class AttachedEntityImpl(private val dataSource: AttachedEntityData) : 
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as AttachedEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -85,25 +74,18 @@ internal class AttachedEntityImpl(private val dataSource: AttachedEntityData) : 
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var ref: MainEntityBuilder
       get() = getParent(REF_CONNECTION_ID) as? MainEntityBuilder ?: error("ref is null for AttachedEntity")
       set(value) {
         changeParent(value, REF_CONNECTION_ID)
-        changedProperty.add("ref")
+        addChangedProperty("ref")
       }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
 
     override fun getEntityClass(): Class<AttachedEntity> = AttachedEntity::class.java

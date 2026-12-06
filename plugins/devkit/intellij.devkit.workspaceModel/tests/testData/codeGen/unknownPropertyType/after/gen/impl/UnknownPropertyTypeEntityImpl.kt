@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -21,7 +20,6 @@ import java.util.Date
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class UnknownPropertyTypeEntityImpl(private val dataSource: UnknownPropertyTypeEntityData): UnknownPropertyTypeEntity, WorkspaceEntityBase(dataSource){
-
 override val date: Date
 get(){
 readField("date")
@@ -32,13 +30,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: UnknownPropertyTypeEntityData?): ModifiableWorkspaceEntityBase<UnknownPropertyTypeEntity, UnknownPropertyTypeEntityData>(result), UnknownPropertyTypeEntityBuilder{
 internal constructor(): this(UnknownPropertyTypeEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -46,29 +40,18 @@ if (!getEntityData().isDateInitialized()){
 error("Field UnknownPropertyTypeEntity#date should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as UnknownPropertyTypeEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
 if (this.date != dataSource.date) this.date = dataSource.date
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var date: Date
 get() = getEntityData().date
 set(value){
 checkModificationAllowed()
 getEntityData(true).date = value
-changedProperty.add("date")
+addChangedProperty("date")
 }
 override fun getEntityClass(): Class<UnknownPropertyTypeEntity> = UnknownPropertyTypeEntity::class.java
 }
@@ -87,10 +70,6 @@ return UnknownPropertyTypeEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return UnknownPropertyTypeEntity(date, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

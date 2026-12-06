@@ -15,7 +15,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.workspaceModel.test.api.ReferredEntity
 import com.intellij.workspaceModel.test.api.ReferredEntityBuilder
@@ -28,7 +27,6 @@ private companion object{
 internal val CONTENTROOT_CONNECTION_ID: ConnectionId = ConnectionId.create(ReferredEntity::class.java, ContentRootEntity::class.java, ConnectionId.ConnectionType.ONE_TO_ONE, false)
 private val connections = listOf<ConnectionId>(CONTENTROOT_CONNECTION_ID)
 }
-
 override val version: Int
 get(){
 readField("version")
@@ -40,7 +38,7 @@ readField("name")
 return dataSource.name
 }
 override val contentRoot: ContentRootEntity?
-get() = snapshot.instrumentation.getOneChild(CONTENTROOT_CONNECTION_ID, this) as? ContentRootEntity
+get() = getChild(CONTENTROOT_CONNECTION_ID)
 override val entitySource: EntitySource
 get(){
 readField("entitySource")
@@ -52,7 +50,6 @@ return connections
 internal class Builder(result: ReferredEntityData?): ModifiableWorkspaceEntityBase<ReferredEntity, ReferredEntityData>(result), ReferredEntityBuilder{
 internal constructor(): this(ReferredEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -63,7 +60,6 @@ error("Field ReferredEntity#name should be initialized")
 override fun connectionIdList(): List<ConnectionId>{
 return connections
 }
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as ReferredEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -71,32 +67,25 @@ if (this.version != dataSource.version) this.version = dataSource.version
 if (this.name != dataSource.name) this.name = dataSource.name
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var version: Int
 get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-changedProperty.add("version")
+addChangedProperty("version")
 }
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var contentRoot: ContentRootEntityBuilder?
 get() = getChild(CONTENTROOT_CONNECTION_ID) as? ContentRootEntityBuilder?
 set(value){
 changeChild(value, CONTENTROOT_CONNECTION_ID)
-changedProperty.add("contentRoot")
+addChangedProperty("contentRoot")
 }
 override fun getEntityClass(): Class<ReferredEntity> = ReferredEntity::class.java
 }
@@ -116,10 +105,6 @@ return ReferredEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return ReferredEntity(version, name, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

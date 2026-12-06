@@ -19,14 +19,12 @@ import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -44,15 +42,13 @@ internal class FacetEntityImpl(private val dataSource: FacetEntityData) : FacetE
   }
 
   override val symbolicId: FacetId = FacetId(dataSource.name, dataSource.typeId, dataSource.moduleSymbolicId_Synthetic)
-
   override val name: String
     get() {
       readField("name")
       return dataSource.name
     }
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for ModuleSettingsFacetBridgeEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for ModuleSettingsFacetBridgeEntity")
   override val typeId: FacetEntityTypeId
     get() {
       readField("typeId")
@@ -64,7 +60,7 @@ internal class FacetEntityImpl(private val dataSource: FacetEntityData) : FacetE
       return dataSource.configurationXmlTag
     }
   override val underlyingFacet: FacetEntity?
-    get() = snapshot.instrumentation.getParent(UNDERLYINGFACET_CONNECTION_ID, this) as? FacetEntity
+    get() = getParent(UNDERLYINGFACET_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -80,22 +76,14 @@ internal class FacetEntityImpl(private val dataSource: FacetEntityData) : FacetE
     internal constructor() : this(FacetEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isNameInitialized()) {
         error("Field ModuleSettingsFacetBridgeEntity#name should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field ModuleSettingsFacetBridgeEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field ModuleSettingsFacetBridgeEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field ModuleSettingsFacetBridgeEntity#module should be initialized")
       }
       if (!getEntityData().isTypeIdInitialized()) {
         error("Field FacetEntity#typeId should be initialized")
@@ -109,7 +97,6 @@ internal class FacetEntityImpl(private val dataSource: FacetEntityData) : FacetE
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as FacetEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -119,45 +106,38 @@ internal class FacetEntityImpl(private val dataSource: FacetEntityData) : FacetE
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var module: ModuleEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ModuleSettingsFacetBridgeEntity")
       set(value) {
         changeParentOfMany(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
     override var typeId: FacetEntityTypeId
       get() = getEntityData().typeId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).typeId = value
-        changedProperty.add("typeId")
+        addChangedProperty("typeId")
       }
     override var configurationXmlTag: String?
       get() = getEntityData().configurationXmlTag
       set(value) {
         checkModificationAllowed()
         getEntityData(true).configurationXmlTag = value
-        changedProperty.add("configurationXmlTag")
+        addChangedProperty("configurationXmlTag")
       }
     override var underlyingFacet: FacetEntityBuilder?
       get() = getParent(UNDERLYINGFACET_CONNECTION_ID) as? FacetEntityBuilder? ?: error("underlyingFacet is null for FacetEntity")
       set(value) {
         changeParentOfMany(value, UNDERLYINGFACET_CONNECTION_ID)
-        changedProperty.add("underlyingFacet")
+        addChangedProperty("underlyingFacet")
       }
 
     override fun getEntityClass(): Class<FacetEntity> = FacetEntity::class.java

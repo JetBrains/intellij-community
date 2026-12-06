@@ -5,7 +5,6 @@ package com.intellij.ide.scratch.workspace.impl
 
 import com.intellij.ide.scratch.workspace.ScratchRootsEntity
 import com.intellij.ide.scratch.workspace.ScratchRootsEntityBuilder
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -26,7 +25,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ScratchRootsEntityImpl(private val dataSource: ScratchRootsEntityData) : ScratchRootsEntity,
                                                                                         WorkspaceEntityBase(dataSource) {
-
   override val roots: List<VirtualFileUrl>
     get() {
       readField("roots")
@@ -38,26 +36,17 @@ internal class ScratchRootsEntityImpl(private val dataSource: ScratchRootsEntity
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ScratchRootsEntityData?) :
     ModifiableWorkspaceEntityBase<ScratchRootsEntity, ScratchRootsEntityData>(result), ScratchRootsEntityBuilder {
     internal constructor() : this(ScratchRootsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isRootsInitialized()) {
         error("Field ScratchRootsEntity#roots should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -67,7 +56,6 @@ internal class ScratchRootsEntityImpl(private val dataSource: ScratchRootsEntity
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ScratchRootsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -75,21 +63,14 @@ internal class ScratchRootsEntityImpl(private val dataSource: ScratchRootsEntity
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val rootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("roots")
+      addChangedProperty("roots")
     }
     override var roots: MutableList<VirtualFileUrl>
       get() {
         val collection_roots = getEntityData().roots
         if (collection_roots !is MutableWorkspaceList) return collection_roots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_roots.setModificationUpdateAction(rootsUpdater)
         }
         else {
@@ -130,11 +111,6 @@ internal class ScratchRootsEntityData : WorkspaceEntityData<ScratchRootsEntity>(
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ScratchRootsEntity(roots, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

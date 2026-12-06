@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWithNullsMultiple
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWithNullsMultipleBuilder
@@ -40,9 +39,7 @@ internal class ParentWithNullsMultipleImpl(private val dataSource: ParentWithNul
       return dataSource.parentData
     }
   override val children: List<ChildWithNullsMultiple>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<ChildWithNullsMultiple>)?.toList()
-            ?: error("Children list children not found for ParentWithNullsMultiple")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for ParentWithNullsMultiple")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -58,7 +55,6 @@ internal class ParentWithNullsMultipleImpl(private val dataSource: ParentWithNul
     internal constructor() : this(ParentWithNullsMultipleData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -71,7 +67,6 @@ internal class ParentWithNullsMultipleImpl(private val dataSource: ParentWithNul
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ParentWithNullsMultiple
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -79,26 +74,19 @@ internal class ParentWithNullsMultipleImpl(private val dataSource: ParentWithNul
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentData: String
       get() = getEntityData().parentData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentData = value
-        changedProperty.add("parentData")
+        addChangedProperty("parentData")
       }
     override var children: List<ChildWithNullsMultipleBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildWithNullsMultipleBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
 
     override fun getEntityClass(): Class<ParentWithNullsMultiple> = ParentWithNullsMultiple::class.java
@@ -121,11 +109,6 @@ internal class ParentWithNullsMultipleData : WorkspaceEntityData<ParentWithNulls
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ParentWithNullsMultiple(parentData, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

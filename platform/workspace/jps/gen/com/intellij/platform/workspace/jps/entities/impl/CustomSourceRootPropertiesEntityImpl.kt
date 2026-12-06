@@ -13,12 +13,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import org.jetbrains.annotations.ApiStatus.Internal
 
@@ -42,8 +40,7 @@ internal class CustomSourceRootPropertiesEntityImpl(private val dataSource: Cust
       return dataSource.propertiesXmlTag
     }
   override val sourceRoot: SourceRootEntity
-    get() = snapshot.instrumentation.getParent(SOURCEROOT_CONNECTION_ID, this) as? SourceRootEntity
-            ?: error("Parent sourceRoot not found for CustomSourceRootPropertiesEntity")
+    get() = getParent(SOURCEROOT_CONNECTION_ID) ?: error("Parent sourceRoot not found for CustomSourceRootPropertiesEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -60,22 +57,14 @@ internal class CustomSourceRootPropertiesEntityImpl(private val dataSource: Cust
     internal constructor() : this(CustomSourceRootPropertiesEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isPropertiesXmlTagInitialized()) {
         error("Field CustomSourceRootPropertiesEntity#propertiesXmlTag should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(SOURCEROOT_CONNECTION_ID, this) == null) {
-          error("Field CustomSourceRootPropertiesEntity#sourceRoot should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, SOURCEROOT_CONNECTION_ID)] == null) {
-          error("Field CustomSourceRootPropertiesEntity#sourceRoot should be initialized")
-        }
+      if (getParent(SOURCEROOT_CONNECTION_ID) == null) {
+        error("Field CustomSourceRootPropertiesEntity#sourceRoot should be initialized")
       }
     }
 
@@ -83,7 +72,6 @@ internal class CustomSourceRootPropertiesEntityImpl(private val dataSource: Cust
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as CustomSourceRootPropertiesEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -91,26 +79,19 @@ internal class CustomSourceRootPropertiesEntityImpl(private val dataSource: Cust
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var propertiesXmlTag: String
       get() = getEntityData().propertiesXmlTag
       set(value) {
         checkModificationAllowed()
         getEntityData(true).propertiesXmlTag = value
-        changedProperty.add("propertiesXmlTag")
+        addChangedProperty("propertiesXmlTag")
       }
     override var sourceRoot: SourceRootEntityBuilder
       get() = getParent(SOURCEROOT_CONNECTION_ID) as? SourceRootEntityBuilder
               ?: error("sourceRoot is null for CustomSourceRootPropertiesEntity")
       set(value) {
         changeParent(value, SOURCEROOT_CONNECTION_ID)
-        changedProperty.add("sourceRoot")
+        addChangedProperty("sourceRoot")
       }
 
     override fun getEntityClass(): Class<CustomSourceRootPropertiesEntity> = CustomSourceRootPropertiesEntity::class.java

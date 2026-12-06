@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 @GeneratedCodeApiVersion(3)
 interface ModuleTestOutputPackagingElementEntityBuilder : WorkspaceEntityBuilder<ModuleTestOutputPackagingElementEntity>,
                                                           PackagingElementEntity.Builder<ModuleTestOutputPackagingElementEntity> {
-  override var entitySource: EntitySource
   override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
   var module: ModuleId?
 }

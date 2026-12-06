@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Collec
 
 @GeneratedCodeApiVersion(3)
 interface CollectionFieldEntityBuilder : WorkspaceEntityBuilder<CollectionFieldEntity> {
-  override var entitySource: EntitySource
   var versions: MutableSet<Int>
   var names: MutableList<String>
 }

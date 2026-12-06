@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Simple
 @GeneratedCodeApiVersion(3)
 interface SimpleChildAbstractEntityBuilder : WorkspaceEntityBuilder<SimpleChildAbstractEntity>,
                                              SimpleAbstractEntityBuilder<SimpleChildAbstractEntity> {
-  override var entitySource: EntitySource
   override var parentInList: CompositeAbstractEntityBuilder<out CompositeAbstractEntity>?
 }
 

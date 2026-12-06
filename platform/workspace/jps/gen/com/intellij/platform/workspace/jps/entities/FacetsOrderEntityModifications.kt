@@ -15,7 +15,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface FacetsOrderEntityBuilder : WorkspaceEntityBuilder<FacetsOrderEntity> {
-  override var entitySource: EntitySource
   var orderOfFacets: MutableList<String>
   var moduleEntity: ModuleEntityBuilder
 }

@@ -3,7 +3,6 @@
 
 package org.jetbrains.kotlin.idea.core.script.modules.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -28,7 +27,6 @@ import org.jetbrains.kotlin.idea.core.script.modules.ScriptCompilationConfigurat
 internal class ScriptCompilationConfigurationEntityImpl(private val dataSource: ScriptCompilationConfigurationEntityData) :
     ScriptCompilationConfigurationEntity, WorkspaceEntityBase(dataSource) {
     override val symbolicId: ScriptCompilationConfigurationId = super.symbolicId
-
     override val data: ByteArray
         get() {
             readField("data")
@@ -45,17 +43,12 @@ internal class ScriptCompilationConfigurationEntityImpl(private val dataSource: 
             return dataSource.entitySource
         }
 
-    override fun connectionIdList(): List<ConnectionId> {
-        return emptyList()
-    }
-
     internal class Builder(result: ScriptCompilationConfigurationEntityData?) :
         ModifiableWorkspaceEntityBase<ScriptCompilationConfigurationEntity, ScriptCompilationConfigurationEntityData>(result),
         ScriptCompilationConfigurationEntityBuilder {
         internal constructor() : this(ScriptCompilationConfigurationEntityData())
 
         override fun checkInitialization() {
-            val _diff = diff
             if (!getEntityData().isEntitySourceInitialized()) {
                 error("Field WorkspaceEntity#entitySource should be initialized")
             }
@@ -67,11 +60,6 @@ internal class ScriptCompilationConfigurationEntityImpl(private val dataSource: 
             }
         }
 
-        override fun connectionIdList(): List<ConnectionId> {
-            return emptyList()
-        }
-
-        // Relabeling code, move information from dataSource to this builder
         override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
             dataSource as ScriptCompilationConfigurationEntity
             if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -80,26 +68,19 @@ internal class ScriptCompilationConfigurationEntityImpl(private val dataSource: 
             updateChildToParentReferences(parents)
         }
 
-        override var entitySource: EntitySource
-            get() = getEntityData().entitySource
-            set(value) {
-                checkModificationAllowed()
-                getEntityData(true).entitySource = value
-                changedProperty.add("entitySource")
-            }
         override var data: ByteArray
             get() = getEntityData().data
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).data = value
-                changedProperty.add("data")
+                addChangedProperty("data")
             }
         override var identity: ScriptCompilationConfigurationId
             get() = getEntityData().identity
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).identity = value
-                changedProperty.add("identity")
+                addChangedProperty("identity")
             }
 
         override fun getEntityClass(): Class<ScriptCompilationConfigurationEntity> = ScriptCompilationConfigurationEntity::class.java
@@ -161,11 +142,6 @@ internal class ScriptCompilationConfigurationEntityData : WorkspaceEntityData<Sc
 
     override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
         return ScriptCompilationConfigurationEntity(data, identity, entitySource)
-    }
-
-    override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-        val res = mutableListOf<Class<out WorkspaceEntity>>()
-        return res
     }
 
     override fun equals(other: Any?): Boolean {

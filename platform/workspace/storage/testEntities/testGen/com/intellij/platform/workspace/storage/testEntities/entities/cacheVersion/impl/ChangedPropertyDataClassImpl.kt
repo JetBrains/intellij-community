@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -24,7 +23,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ChangedPropertyDataClassImpl(private val dataSource: ChangedPropertyDataClassData) : ChangedPropertyDataClass,
                                                                                                     WorkspaceEntityBase(dataSource) {
-
   override val text: String
     get() {
       readField("text")
@@ -41,16 +39,11 @@ internal class ChangedPropertyDataClassImpl(private val dataSource: ChangedPrope
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ChangedPropertyDataClassData?) :
     ModifiableWorkspaceEntityBase<ChangedPropertyDataClass, ChangedPropertyDataClassData>(result), ChangedPropertyDataClassBuilder {
     internal constructor() : this(ChangedPropertyDataClassData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -62,11 +55,6 @@ internal class ChangedPropertyDataClassImpl(private val dataSource: ChangedPrope
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ChangedPropertyDataClass
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -75,26 +63,19 @@ internal class ChangedPropertyDataClassImpl(private val dataSource: ChangedPrope
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var text: String
       get() = getEntityData().text
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        changedProperty.add("text")
+        addChangedProperty("text")
       }
     override var propertyToChange: SpecialDataClass
       get() = getEntityData().propertyToChange
       set(value) {
         checkModificationAllowed()
         getEntityData(true).propertyToChange = value
-        changedProperty.add("propertyToChange")
+        addChangedProperty("propertyToChange")
       }
 
     override fun getEntityClass(): Class<ChangedPropertyDataClass> = ChangedPropertyDataClass::class.java
@@ -119,11 +100,6 @@ internal class ChangedPropertyDataClassData : WorkspaceEntityData<ChangedPropert
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ChangedPropertyDataClass(text, propertyToChange, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

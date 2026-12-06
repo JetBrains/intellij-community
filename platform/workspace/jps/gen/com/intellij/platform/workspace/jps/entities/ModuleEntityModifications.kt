@@ -15,7 +15,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 
 @GeneratedCodeApiVersion(3)
 interface ModuleEntityBuilder : WorkspaceEntityBuilder<ModuleEntity> {
-  override var entitySource: EntitySource
   var name: String
   var type: ModuleTypeId?
   var dependencies: MutableList<ModuleDependencyItem>

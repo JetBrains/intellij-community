@@ -21,7 +21,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -46,13 +45,11 @@ internal class ArtifactRootElementEntityImpl(private val dataSource: ArtifactRoo
   }
 
   override val parentEntity: CompositePackagingElementEntity?
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? CompositePackagingElementEntity
+    get() = getParent(PARENTENTITY_CONNECTION_ID)
   override val artifact: ArtifactEntity?
-    get() = snapshot.instrumentation.getParent(ARTIFACT_CONNECTION_ID, this) as? ArtifactEntity
+    get() = getParent(ARTIFACT_CONNECTION_ID)
   override val children: List<PackagingElementEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<PackagingElementEntity>)?.toList()
-            ?: error("Children list children not found for CompositePackagingElementEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for CompositePackagingElementEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -68,7 +65,6 @@ internal class ArtifactRootElementEntityImpl(private val dataSource: ArtifactRoo
     internal constructor() : this(ArtifactRootElementEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -78,40 +74,32 @@ internal class ArtifactRootElementEntityImpl(private val dataSource: ArtifactRoo
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ArtifactRootElementEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
               ?: error("parentEntity is null for PackagingElementEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
     override var artifact: ArtifactEntityBuilder?
       get() = getParent(ARTIFACT_CONNECTION_ID) as? ArtifactEntityBuilder? ?: error("artifact is null for CompositePackagingElementEntity")
       set(value) {
         changeParent(value, ARTIFACT_CONNECTION_ID)
-        changedProperty.add("artifact")
+        addChangedProperty("artifact")
       }
     override var children: List<PackagingElementEntityBuilder<out PackagingElementEntity>>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<PackagingElementEntityBuilder<out PackagingElementEntity>>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
 
     override fun getEntityClass(): Class<ArtifactRootElementEntity> = ArtifactRootElementEntity::class.java
@@ -138,11 +126,6 @@ internal class ArtifactRootElementEntityData : WorkspaceEntityData<ArtifactRootE
         parents.filterIsInstance<CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>>().singleOrNull()
       this.artifact = parents.filterIsInstance<ArtifactEntityBuilder>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -73,8 +73,8 @@ class SyntheticEntitySourceMarker : ProjectDataImportExtension {
     source is GradleEntitySource && source.projectPath == linkedExternalProjectPath
 
   /** This is used for looking up entities without a symbolic ID. */
+  @OptIn(WorkspaceEntityInternalApi::class)
   private class WorkspaceEntityForLookup(entity: WorkspaceEntity) {
-    @OptIn(WorkspaceEntityInternalApi::class)
     val data = (entity as WorkspaceEntityBase).getData()
 
     override fun equals(other: Any?): Boolean {

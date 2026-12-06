@@ -3,7 +3,6 @@
 
 package com.intellij.util.indexing.testEntities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -24,7 +23,6 @@ import com.intellij.util.indexing.testEntities.NonRecursiveTestEntityBuilder
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class NonRecursiveTestEntityImpl(private val dataSource: NonRecursiveTestEntityData) : NonRecursiveTestEntity,
                                                                                                 WorkspaceEntityBase(dataSource) {
-
   override val root: VirtualFileUrl
     get() {
       readField("root")
@@ -36,16 +34,11 @@ internal class NonRecursiveTestEntityImpl(private val dataSource: NonRecursiveTe
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: NonRecursiveTestEntityData?) :
     ModifiableWorkspaceEntityBase<NonRecursiveTestEntity, NonRecursiveTestEntityData>(result), NonRecursiveTestEntityBuilder {
     internal constructor() : this(NonRecursiveTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -54,11 +47,6 @@ internal class NonRecursiveTestEntityImpl(private val dataSource: NonRecursiveTe
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as NonRecursiveTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -70,21 +58,13 @@ internal class NonRecursiveTestEntityImpl(private val dataSource: NonRecursiveTe
       index(this, "root", this.root)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var root: VirtualFileUrl
       get() = getEntityData().root
       set(value) {
         checkModificationAllowed()
         getEntityData(true).root = value
-        changedProperty.add("root")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("root")
+        if (inDiff()) {
           index(this, "root", value)
         }
       }
@@ -109,11 +89,6 @@ internal class NonRecursiveTestEntityData : WorkspaceEntityData<NonRecursiveTest
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return NonRecursiveTestEntity(root, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

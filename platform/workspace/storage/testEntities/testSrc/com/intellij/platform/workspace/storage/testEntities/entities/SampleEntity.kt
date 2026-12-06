@@ -64,8 +64,5 @@ interface ChildSourceEntity : WorkspaceEntity {
 interface SymbolicIdEntity : WorkspaceEntityWithSymbolicId {
   val data: String
   override val symbolicId: LinkedListEntityId
-    get() {
-      return LinkedListEntityId(data)
-    }
-
+    get() = LinkedListEntityId(data)
 }

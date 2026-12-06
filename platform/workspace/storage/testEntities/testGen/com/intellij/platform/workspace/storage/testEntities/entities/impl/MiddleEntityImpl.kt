@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.BaseEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.CompositeBaseEntity
@@ -33,7 +32,7 @@ internal class MiddleEntityImpl(private val dataSource: MiddleEntityData) : Midd
   }
 
   override val parentEntity: CompositeBaseEntity?
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? CompositeBaseEntity
+    get() = getParent(PARENTENTITY_CONNECTION_ID)
   override val property: String
     get() {
       readField("property")
@@ -54,7 +53,6 @@ internal class MiddleEntityImpl(private val dataSource: MiddleEntityData) : Midd
     internal constructor() : this(MiddleEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -67,7 +65,6 @@ internal class MiddleEntityImpl(private val dataSource: MiddleEntityData) : Midd
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as MiddleEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -75,27 +72,20 @@ internal class MiddleEntityImpl(private val dataSource: MiddleEntityData) : Midd
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentEntity: CompositeBaseEntityBuilder<out CompositeBaseEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? CompositeBaseEntityBuilder<out CompositeBaseEntity>?
               ?: error("parentEntity is null for BaseEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
     override var property: String
       get() = getEntityData().property
       set(value) {
         checkModificationAllowed()
         getEntityData(true).property = value
-        changedProperty.add("property")
+        addChangedProperty("property")
       }
 
     override fun getEntityClass(): Class<MiddleEntity> = MiddleEntity::class.java
@@ -120,11 +110,6 @@ internal class MiddleEntityData : WorkspaceEntityData<MiddleEntity>() {
     return MiddleEntity(property, entitySource) {
       this.parentEntity = parents.filterIsInstance<CompositeBaseEntityBuilder<out CompositeBaseEntity>>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

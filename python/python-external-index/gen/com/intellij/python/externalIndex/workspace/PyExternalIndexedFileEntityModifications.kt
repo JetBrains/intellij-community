@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 @file:JvmName("PyExternalIndexedFileEntityModifications")
 
 package com.intellij.python.externalIndex.workspace
@@ -13,7 +13,6 @@ import com.intellij.python.externalIndex.workspace.impl.PyExternalIndexedFileEnt
 
 @GeneratedCodeApiVersion(3)
 internal interface PyExternalIndexedFileEntityBuilder : WorkspaceEntityBuilder<PyExternalIndexedFileEntity> {
-  override var entitySource: EntitySource
   var file: VirtualFileUrl
 }
 

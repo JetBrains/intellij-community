@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Source
 
 @GeneratedCodeApiVersion(3)
 interface SourceRootTestOrderEntityBuilder : WorkspaceEntityBuilder<SourceRootTestOrderEntity> {
-  override var entitySource: EntitySource
   var data: String
   var contentRoot: ContentRootTestEntityBuilder
 }

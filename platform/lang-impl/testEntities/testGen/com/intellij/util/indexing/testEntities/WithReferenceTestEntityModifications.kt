@@ -13,7 +13,6 @@ import com.intellij.util.indexing.testEntities.impl.WithReferenceTestEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface WithReferenceTestEntityBuilder : WorkspaceEntityBuilder<WithReferenceTestEntity> {
-  override var entitySource: EntitySource
   var name: String
   var references: MutableList<DependencyItem>
   val symbolicId: WithReferenceTestEntityId

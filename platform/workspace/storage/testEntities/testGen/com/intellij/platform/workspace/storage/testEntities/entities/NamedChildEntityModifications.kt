@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.NamedC
 
 @GeneratedCodeApiVersion(3)
 interface NamedChildEntityBuilder : WorkspaceEntityBuilder<NamedChildEntity> {
-  override var entitySource: EntitySource
   var childProperty: String
   var parentEntity: NamedEntityBuilder
 }

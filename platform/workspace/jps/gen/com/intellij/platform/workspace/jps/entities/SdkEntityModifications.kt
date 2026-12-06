@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface SdkEntityBuilder : WorkspaceEntityBuilder<SdkEntity> {
-  override var entitySource: EntitySource
   var name: String
   var type: String
   var version: String?

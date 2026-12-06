@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.KeyChild
 import com.intellij.platform.workspace.storage.testEntities.entities.KeyChildBuilder
@@ -38,8 +36,7 @@ internal class KeyChildImpl(private val dataSource: KeyChildData) : KeyChild, Wo
       return dataSource.data
     }
   override val parentEntity: KeyParent
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? KeyParent
-            ?: error("Parent parentEntity not found for KeyChild")
+    get() = getParent(PARENTENTITY_CONNECTION_ID) ?: error("Parent parentEntity not found for KeyChild")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -54,22 +51,14 @@ internal class KeyChildImpl(private val dataSource: KeyChildData) : KeyChild, Wo
     internal constructor() : this(KeyChildData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isDataInitialized()) {
         error("Field KeyChild#data should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENTENTITY_CONNECTION_ID, this) == null) {
-          error("Field KeyChild#parentEntity should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENTENTITY_CONNECTION_ID)] == null) {
-          error("Field KeyChild#parentEntity should be initialized")
-        }
+      if (getParent(PARENTENTITY_CONNECTION_ID) == null) {
+        error("Field KeyChild#parentEntity should be initialized")
       }
     }
 
@@ -77,7 +66,6 @@ internal class KeyChildImpl(private val dataSource: KeyChildData) : KeyChild, Wo
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as KeyChild
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -85,25 +73,18 @@ internal class KeyChildImpl(private val dataSource: KeyChildData) : KeyChild, Wo
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var parentEntity: KeyParentBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? KeyParentBuilder ?: error("parentEntity is null for KeyChild")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
 
     override fun getEntityClass(): Class<KeyChild> = KeyChild::class.java

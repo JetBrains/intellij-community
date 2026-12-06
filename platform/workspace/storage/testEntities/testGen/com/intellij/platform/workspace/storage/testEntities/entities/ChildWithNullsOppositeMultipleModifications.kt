@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.ChildW
 
 @GeneratedCodeApiVersion(3)
 interface ChildWithNullsOppositeMultipleBuilder : WorkspaceEntityBuilder<ChildWithNullsOppositeMultiple> {
-  override var entitySource: EntitySource
   var childData: String
   var parentEntity: ParentWithNullsOppositeMultipleBuilder?
 }

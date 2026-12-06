@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Projec
 
 @GeneratedCodeApiVersion(3)
 interface ProjectModelTestEntityBuilder : WorkspaceEntityBuilder<ProjectModelTestEntity> {
-  override var entitySource: EntitySource
   var info: String
   var descriptor: Descriptor
   var parentEntity: ProjectModelTestEntityBuilder?

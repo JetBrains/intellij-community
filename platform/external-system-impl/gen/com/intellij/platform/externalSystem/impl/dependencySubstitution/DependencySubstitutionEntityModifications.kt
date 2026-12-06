@@ -19,7 +19,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface DependencySubstitutionEntityBuilder : WorkspaceEntityBuilder<DependencySubstitutionEntity> {
-  override var entitySource: EntitySource
   var owner: ModuleEntityBuilder
   var library: LibraryId
   var module: ModuleId

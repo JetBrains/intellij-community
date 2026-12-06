@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.ChildM
 
 @GeneratedCodeApiVersion(3)
 interface ChildMultipleEntityBuilder : WorkspaceEntityBuilder<ChildMultipleEntity> {
-  override var entitySource: EntitySource
   var childData: String
   var parentEntity: ParentMultipleEntityBuilder
 }

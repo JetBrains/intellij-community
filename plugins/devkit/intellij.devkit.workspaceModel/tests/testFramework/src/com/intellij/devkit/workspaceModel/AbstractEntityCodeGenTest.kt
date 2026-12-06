@@ -283,6 +283,16 @@ abstract class AbstractEntityCodeGenTest {
     doTest()
   }
 
+  @Test
+  fun testSymbolicIdNotExpression() {
+    doTestAndCheckErrorMessage("Failed to generate code for symbolicId (SimpleSymbolicIdEntity): Property symbolicId should be defined via expression body 'get() = YourSymbolicIdImpl(...)' but was: { return SimpleId(name) }")
+  }
+
+  @Test
+  fun testHeaderComment() {
+    doTest(formatCode = true)
+  }
+
   private fun doTestAndCheckErrorMessage(expectedMessage: String) {
     val exception = Assertions.assertThrows(IllegalStateException::class.java) {
       doTest()

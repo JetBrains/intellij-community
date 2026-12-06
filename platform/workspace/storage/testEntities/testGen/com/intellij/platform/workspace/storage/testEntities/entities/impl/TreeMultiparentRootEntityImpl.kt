@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.TreeMultiparentLeafEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.TreeMultiparentLeafEntityBuilder
@@ -36,16 +35,13 @@ internal class TreeMultiparentRootEntityImpl(private val dataSource: TreeMultipa
   }
 
   override val symbolicId: TreeMultiparentSymbolicId = super.symbolicId
-
   override val data: String
     get() {
       readField("data")
       return dataSource.data
     }
   override val children: List<TreeMultiparentLeafEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<TreeMultiparentLeafEntity>)?.toList()
-            ?: error("Children list children not found for TreeMultiparentRootEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for TreeMultiparentRootEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -61,7 +57,6 @@ internal class TreeMultiparentRootEntityImpl(private val dataSource: TreeMultipa
     internal constructor() : this(TreeMultiparentRootEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -74,7 +69,6 @@ internal class TreeMultiparentRootEntityImpl(private val dataSource: TreeMultipa
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as TreeMultiparentRootEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -82,26 +76,19 @@ internal class TreeMultiparentRootEntityImpl(private val dataSource: TreeMultipa
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var children: List<TreeMultiparentLeafEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<TreeMultiparentLeafEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
 
     override fun getEntityClass(): Class<TreeMultiparentRootEntity> = TreeMultiparentRootEntity::class.java
@@ -126,11 +113,6 @@ internal class TreeMultiparentRootEntityData : WorkspaceEntityData<TreeMultipare
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return TreeMultiparentRootEntity(data, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

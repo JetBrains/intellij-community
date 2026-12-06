@@ -13,7 +13,6 @@ import com.intellij.workspaceModel.test.api.impl.CollectionFieldEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface CollectionFieldEntityBuilder: WorkspaceEntityBuilder<CollectionFieldEntity>{
-override var entitySource: EntitySource
 var versions: MutableSet<Int>
 var names: MutableList<String>
 var manifestAttributes: Map<String, String>

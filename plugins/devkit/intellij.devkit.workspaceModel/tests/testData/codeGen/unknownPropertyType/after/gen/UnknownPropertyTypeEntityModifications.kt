@@ -12,7 +12,6 @@ import java.util.Date
 
 @GeneratedCodeApiVersion(3)
 interface UnknownPropertyTypeEntityBuilder: WorkspaceEntityBuilder<UnknownPropertyTypeEntity>{
-override var entitySource: EntitySource
 var date: Date
 }
 internal object UnknownPropertyTypeEntityType : EntityType<UnknownPropertyTypeEntity, UnknownPropertyTypeEntityBuilder>(){

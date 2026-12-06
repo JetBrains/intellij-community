@@ -13,7 +13,6 @@ import com.intellij.util.indexing.testEntities.impl.ReferredTestEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface ReferredTestEntityBuilder : WorkspaceEntityBuilder<ReferredTestEntity> {
-  override var entitySource: EntitySource
   var name: String
   var file: VirtualFileUrl
   val symbolicId: ReferredTestEntityId

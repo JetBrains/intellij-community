@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.KeyChi
 
 @GeneratedCodeApiVersion(3)
 interface KeyChildBuilder : WorkspaceEntityBuilder<KeyChild> {
-  override var entitySource: EntitySource
   var data: String
   var parentEntity: KeyParentBuilder
 }

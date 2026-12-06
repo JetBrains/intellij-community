@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.NameId
 import com.intellij.platform.workspace.storage.testEntities.entities.NamedChildEntity
@@ -33,7 +32,6 @@ internal class NamedEntityImpl(private val dataSource: NamedEntityData) : NamedE
   }
 
   override val symbolicId: NameId = super.symbolicId
-
   override val myName: String
     get() {
       readField("myName")
@@ -45,9 +43,7 @@ internal class NamedEntityImpl(private val dataSource: NamedEntityData) : NamedE
       return dataSource.additionalProperty
     }
   override val children: List<NamedChildEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<NamedChildEntity>)?.toList()
-            ?: error("Children list children not found for NamedEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for NamedEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -63,7 +59,6 @@ internal class NamedEntityImpl(private val dataSource: NamedEntityData) : NamedE
     internal constructor() : this(NamedEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -76,7 +71,6 @@ internal class NamedEntityImpl(private val dataSource: NamedEntityData) : NamedE
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as NamedEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -85,33 +79,26 @@ internal class NamedEntityImpl(private val dataSource: NamedEntityData) : NamedE
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var myName: String
       get() = getEntityData().myName
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myName = value
-        changedProperty.add("myName")
+        addChangedProperty("myName")
       }
     override var additionalProperty: String?
       get() = getEntityData().additionalProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).additionalProperty = value
-        changedProperty.add("additionalProperty")
+        addChangedProperty("additionalProperty")
       }
     override var children: List<NamedChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<NamedChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
 
     override fun getEntityClass(): Class<NamedEntity> = NamedEntity::class.java
@@ -137,11 +124,6 @@ internal class NamedEntityData : WorkspaceEntityData<NamedEntity>() {
     return NamedEntity(myName, entitySource) {
       this.additionalProperty = this@NamedEntityData.additionalProperty
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.DataClassX
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildChildEntity
@@ -48,12 +46,9 @@ internal class XChildEntityImpl(private val dataSource: XChildEntityData) : XChi
       return dataSource.dataClass
     }
   override val parentEntity: XParentEntity
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? XParentEntity
-            ?: error("Parent parentEntity not found for XChildEntity")
+    get() = getParent(PARENTENTITY_CONNECTION_ID) ?: error("Parent parentEntity not found for XChildEntity")
   override val childChild: List<XChildChildEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDCHILD_CONNECTION_ID, this) as? Sequence<XChildChildEntity>)?.toList()
-            ?: error("Children list childChild not found for XChildEntity")
+    get() = getChildren(CHILDCHILD_CONNECTION_ID) ?: error("Children list childChild not found for XChildEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -69,22 +64,14 @@ internal class XChildEntityImpl(private val dataSource: XChildEntityData) : XChi
     internal constructor() : this(XChildEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isChildPropertyInitialized()) {
         error("Field XChildEntity#childProperty should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENTENTITY_CONNECTION_ID, this) == null) {
-          error("Field XChildEntity#parentEntity should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENTENTITY_CONNECTION_ID)] == null) {
-          error("Field XChildEntity#parentEntity should be initialized")
-        }
+      if (getParent(PARENTENTITY_CONNECTION_ID) == null) {
+        error("Field XChildEntity#parentEntity should be initialized")
       }
     }
 
@@ -92,7 +79,6 @@ internal class XChildEntityImpl(private val dataSource: XChildEntityData) : XChi
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as XChildEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -101,39 +87,32 @@ internal class XChildEntityImpl(private val dataSource: XChildEntityData) : XChi
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var childProperty: String
       get() = getEntityData().childProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childProperty = value
-        changedProperty.add("childProperty")
+        addChangedProperty("childProperty")
       }
     override var dataClass: DataClassX?
       get() = getEntityData().dataClass
       set(value) {
         checkModificationAllowed()
         getEntityData(true).dataClass = value
-        changedProperty.add("dataClass")
+        addChangedProperty("dataClass")
       }
     override var parentEntity: XParentEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? XParentEntityBuilder ?: error("parentEntity is null for XChildEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
     override var childChild: List<XChildChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDCHILD_CONNECTION_ID) as List<XChildChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDCHILD_CONNECTION_ID)
-        changedProperty.add("childChild")
+        addChangedProperty("childChild")
       }
 
     override fun getEntityClass(): Class<XChildEntity> = XChildEntity::class.java

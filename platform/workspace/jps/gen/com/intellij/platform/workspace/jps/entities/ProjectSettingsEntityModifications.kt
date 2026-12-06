@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 
 @GeneratedCodeApiVersion(3)
 interface ProjectSettingsEntityBuilder : WorkspaceEntityBuilder<ProjectSettingsEntity> {
-  override var entitySource: EntitySource
   var projectSdk: SdkId?
 }
 

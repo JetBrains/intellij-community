@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 
 @GeneratedCodeApiVersion(3)
 interface DefaultPropEntityBuilder : WorkspaceEntityBuilder<DefaultPropEntity> {
-  override var entitySource: EntitySource
   var someString: String
   var someList: MutableList<Int>
   var constInt: Int

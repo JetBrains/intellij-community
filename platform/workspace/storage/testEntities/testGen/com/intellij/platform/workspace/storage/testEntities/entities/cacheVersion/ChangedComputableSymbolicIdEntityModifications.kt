@@ -12,10 +12,9 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 
 @GeneratedCodeApiVersion(3)
 interface ChangedComputableSymbolicIdEntityBuilder : WorkspaceEntityBuilder<ChangedComputableSymbolicIdEntity> {
-  override var entitySource: EntitySource
   var text: String
   val symbolicId: ChangedComputableSymbolicId
-    get() = com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ChangedComputableSymbolicId(text)
+    get() = ChangedComputableSymbolicId(text)
 }
 
 internal object ChangedComputableSymbolicIdEntityType :

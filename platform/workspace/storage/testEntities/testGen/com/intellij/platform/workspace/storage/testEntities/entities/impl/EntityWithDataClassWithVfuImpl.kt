@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -26,7 +25,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.EntityWithD
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class EntityWithDataClassWithVfuImpl(private val dataSource: EntityWithDataClassWithVfuData) : EntityWithDataClassWithVfu,
                                                                                                         WorkspaceEntityBase(dataSource) {
-
   override val singleDataClass: DataClassWithVfus
     get() {
       readField("singleDataClass")
@@ -43,16 +41,11 @@ internal class EntityWithDataClassWithVfuImpl(private val dataSource: EntityWith
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: EntityWithDataClassWithVfuData?) :
     ModifiableWorkspaceEntityBase<EntityWithDataClassWithVfu, EntityWithDataClassWithVfuData>(result), EntityWithDataClassWithVfuBuilder {
     internal constructor() : this(EntityWithDataClassWithVfuData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -64,10 +57,6 @@ internal class EntityWithDataClassWithVfuImpl(private val dataSource: EntityWith
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_listOfDataClass = getEntityData().listOfDataClass
       if (collection_listOfDataClass is MutableWorkspaceList<*>) {
@@ -75,7 +64,6 @@ internal class EntityWithDataClassWithVfuImpl(private val dataSource: EntityWith
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as EntityWithDataClassWithVfu
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -91,37 +79,29 @@ internal class EntityWithDataClassWithVfuImpl(private val dataSource: EntityWith
       index(this, "listOfDataClass.vfus", this.listOfDataClass.flatMap { it.vfus })
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var singleDataClass: DataClassWithVfus
       get() = getEntityData().singleDataClass
       set(value) {
         checkModificationAllowed()
         getEntityData(true).singleDataClass = value
-        changedProperty.add("singleDataClass")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("singleDataClass")
+        if (inDiff()) {
           index(this, "singleDataClass.vfu", value.vfu)
           index(this, "singleDataClass.vfus", value.vfus)
         }
       }
     private val listOfDataClassUpdater: (value: List<DataClassWithVfus>) -> Unit = { value ->
-      if (diff != null) {
+      if (inDiff()) {
         index(this, "listOfDataClass.vfu", value.map { it.vfu })
         index(this, "listOfDataClass.vfus", value.flatMap { it.vfus })
       }
-      changedProperty.add("listOfDataClass")
+      addChangedProperty("listOfDataClass")
     }
     override var listOfDataClass: MutableList<DataClassWithVfus>
       get() {
         val collection_listOfDataClass = getEntityData().listOfDataClass
         if (collection_listOfDataClass !is MutableWorkspaceList) return collection_listOfDataClass
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_listOfDataClass.setModificationUpdateAction(listOfDataClassUpdater)
         }
         else {
@@ -166,11 +146,6 @@ internal class EntityWithDataClassWithVfuData : WorkspaceEntityData<EntityWithDa
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return EntityWithDataClassWithVfu(singleDataClass, listOfDataClass, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 
 @GeneratedCodeApiVersion(3)
 interface ChangedPropertyDataClassBuilder : WorkspaceEntityBuilder<ChangedPropertyDataClass> {
-  override var entitySource: EntitySource
   var text: String
   var propertyToChange: SpecialDataClass
 }

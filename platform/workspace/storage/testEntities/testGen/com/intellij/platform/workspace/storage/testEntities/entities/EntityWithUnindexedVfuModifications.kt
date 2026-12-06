@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface EntityWithUnindexedVfuBuilder : WorkspaceEntityBuilder<EntityWithUnindexedVfu> {
-  override var entitySource: EntitySource
   var indexedVfu: VirtualFileUrl
   var unindexedVfu: VirtualFileUrl
   var indexedDataClass: DataClassWithVfus

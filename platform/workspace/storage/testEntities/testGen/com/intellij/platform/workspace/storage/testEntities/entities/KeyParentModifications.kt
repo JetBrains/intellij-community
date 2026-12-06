@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.KeyPar
 
 @GeneratedCodeApiVersion(3)
 interface KeyParentBuilder : WorkspaceEntityBuilder<KeyParent> {
-  override var entitySource: EntitySource
   var keyField: String
   var notKeyField: String
   var children: List<KeyChildBuilder>

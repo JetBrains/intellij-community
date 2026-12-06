@@ -13,12 +13,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -33,8 +31,7 @@ internal class ArtifactPropertiesEntityImpl(private val dataSource: ArtifactProp
   }
 
   override val artifact: ArtifactEntity
-    get() = snapshot.instrumentation.getParent(ARTIFACT_CONNECTION_ID, this) as? ArtifactEntity
-            ?: error("Parent artifact not found for ArtifactPropertiesEntity")
+    get() = getParent(ARTIFACT_CONNECTION_ID) ?: error("Parent artifact not found for ArtifactPropertiesEntity")
   override val providerType: String
     get() {
       readField("providerType")
@@ -60,19 +57,11 @@ internal class ArtifactPropertiesEntityImpl(private val dataSource: ArtifactProp
     internal constructor() : this(ArtifactPropertiesEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(ARTIFACT_CONNECTION_ID, this) == null) {
-          error("Field ArtifactPropertiesEntity#artifact should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, ARTIFACT_CONNECTION_ID)] == null) {
-          error("Field ArtifactPropertiesEntity#artifact should be initialized")
-        }
+      if (getParent(ARTIFACT_CONNECTION_ID) == null) {
+        error("Field ArtifactPropertiesEntity#artifact should be initialized")
       }
       if (!getEntityData().isProviderTypeInitialized()) {
         error("Field ArtifactPropertiesEntity#providerType should be initialized")
@@ -83,7 +72,6 @@ internal class ArtifactPropertiesEntityImpl(private val dataSource: ArtifactProp
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ArtifactPropertiesEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -92,32 +80,25 @@ internal class ArtifactPropertiesEntityImpl(private val dataSource: ArtifactProp
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var artifact: ArtifactEntityBuilder
       get() = getParent(ARTIFACT_CONNECTION_ID) as? ArtifactEntityBuilder ?: error("artifact is null for ArtifactPropertiesEntity")
       set(value) {
         changeParentOfMany(value, ARTIFACT_CONNECTION_ID)
-        changedProperty.add("artifact")
+        addChangedProperty("artifact")
       }
     override var providerType: String
       get() = getEntityData().providerType
       set(value) {
         checkModificationAllowed()
         getEntityData(true).providerType = value
-        changedProperty.add("providerType")
+        addChangedProperty("providerType")
       }
     override var propertiesXmlTag: String?
       get() = getEntityData().propertiesXmlTag
       set(value) {
         checkModificationAllowed()
         getEntityData(true).propertiesXmlTag = value
-        changedProperty.add("propertiesXmlTag")
+        addChangedProperty("propertiesXmlTag")
       }
 
     override fun getEntityClass(): Class<ArtifactPropertiesEntity> = ArtifactPropertiesEntity::class.java

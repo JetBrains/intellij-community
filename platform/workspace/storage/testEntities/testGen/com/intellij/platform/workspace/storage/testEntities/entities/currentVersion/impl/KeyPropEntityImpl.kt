@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class KeyPropEntityImpl(private val dataSource: KeyPropEntityData) : KeyPropEntity, WorkspaceEntityBase(dataSource) {
-
   override val someInt: Int
     get() {
       readField("someInt")
@@ -45,16 +43,11 @@ internal class KeyPropEntityImpl(private val dataSource: KeyPropEntityData) : Ke
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: KeyPropEntityData?) : ModifiableWorkspaceEntityBase<KeyPropEntity, KeyPropEntityData>(result),
                                                        KeyPropEntityBuilder {
     internal constructor() : this(KeyPropEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -66,11 +59,6 @@ internal class KeyPropEntityImpl(private val dataSource: KeyPropEntityData) : Ke
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as KeyPropEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -80,33 +68,26 @@ internal class KeyPropEntityImpl(private val dataSource: KeyPropEntityData) : Ke
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var someInt: Int
       get() = getEntityData().someInt
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someInt = value
-        changedProperty.add("someInt")
+        addChangedProperty("someInt")
       }
     override var text: String
       get() = getEntityData().text
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        changedProperty.add("text")
+        addChangedProperty("text")
       }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        changedProperty.add("url")
+        addChangedProperty("url")
       }
 
     override fun getEntityClass(): Class<KeyPropEntity> = KeyPropEntity::class.java
@@ -132,11 +113,6 @@ internal class KeyPropEntityData : WorkspaceEntityData<KeyPropEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return KeyPropEntity(someInt, text, url, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

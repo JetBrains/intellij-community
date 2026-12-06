@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class VFUEntityImpl(private val dataSource: VFUEntityData) : VFUEntity, WorkspaceEntityBase(dataSource) {
-
   override val data: String
     get() {
       readField("data")
@@ -40,15 +38,10 @@ internal class VFUEntityImpl(private val dataSource: VFUEntityData) : VFUEntity,
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: VFUEntityData?) : ModifiableWorkspaceEntityBase<VFUEntity, VFUEntityData>(result), VFUEntityBuilder {
     internal constructor() : this(VFUEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -60,11 +53,6 @@ internal class VFUEntityImpl(private val dataSource: VFUEntityData) : VFUEntity,
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as VFUEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -77,28 +65,20 @@ internal class VFUEntityImpl(private val dataSource: VFUEntityData) : VFUEntity,
       index(this, "fileProperty", this.fileProperty)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var fileProperty: VirtualFileUrl
       get() = getEntityData().fileProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).fileProperty = value
-        changedProperty.add("fileProperty")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("fileProperty")
+        if (inDiff()) {
           index(this, "fileProperty", value)
         }
       }
@@ -125,11 +105,6 @@ internal class VFUEntityData : WorkspaceEntityData<VFUEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return VFUEntity(data, fileProperty, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

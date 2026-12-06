@@ -12,14 +12,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.python.community.common.tools.ToolId
@@ -63,8 +61,7 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
       return dataSource.addedSourceRoots
     }
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for PyProjectTomlWorkspaceEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for PyProjectTomlWorkspaceEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -81,7 +78,6 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
     internal constructor() : this(PyProjectTomlWorkspaceEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -100,15 +96,8 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
       if (!getEntityData().isAddedSourceRootsInitialized()) {
         error("Field PyProjectTomlWorkspaceEntity#addedSourceRoots should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field PyProjectTomlWorkspaceEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field PyProjectTomlWorkspaceEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field PyProjectTomlWorkspaceEntity#module should be initialized")
       }
     }
 
@@ -131,7 +120,6 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as PyProjectTomlWorkspaceEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -143,35 +131,28 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var participatedTools: Map<ToolId, ModuleId?>
       get() = getEntityData().participatedTools
       set(value) {
         checkModificationAllowed()
         getEntityData(true).participatedTools = value
-        changedProperty.add("participatedTools")
+        addChangedProperty("participatedTools")
       }
     override var dirWithToml: VirtualFileUrl
       get() = getEntityData().dirWithToml
       set(value) {
         checkModificationAllowed()
         getEntityData(true).dirWithToml = value
-        changedProperty.add("dirWithToml")
+        addChangedProperty("dirWithToml")
       }
     private val dependenciesUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("dependencies")
+      addChangedProperty("dependencies")
     }
     override var dependencies: MutableList<String>
       get() {
         val collection_dependencies = getEntityData().dependencies
         if (collection_dependencies !is MutableWorkspaceList) return collection_dependencies
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_dependencies.setModificationUpdateAction(dependenciesUpdater)
         }
         else {
@@ -185,13 +166,13 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
         dependenciesUpdater.invoke(value)
       }
     private val sourceRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("sourceRoots")
+      addChangedProperty("sourceRoots")
     }
     override var sourceRoots: MutableList<VirtualFileUrl>
       get() {
         val collection_sourceRoots = getEntityData().sourceRoots
         if (collection_sourceRoots !is MutableWorkspaceList) return collection_sourceRoots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_sourceRoots.setModificationUpdateAction(sourceRootsUpdater)
         }
         else {
@@ -205,13 +186,13 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
         sourceRootsUpdater.invoke(value)
       }
     private val addedSourceRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("addedSourceRoots")
+      addChangedProperty("addedSourceRoots")
     }
     override var addedSourceRoots: MutableList<VirtualFileUrl>
       get() {
         val collection_addedSourceRoots = getEntityData().addedSourceRoots
         if (collection_addedSourceRoots !is MutableWorkspaceList) return collection_addedSourceRoots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_addedSourceRoots.setModificationUpdateAction(addedSourceRootsUpdater)
         }
         else {
@@ -228,7 +209,7 @@ internal class PyProjectTomlWorkspaceEntityImpl(private val dataSource: PyProjec
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for PyProjectTomlWorkspaceEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
 
     override fun getEntityClass(): Class<PyProjectTomlWorkspaceEntity> = PyProjectTomlWorkspaceEntity::class.java

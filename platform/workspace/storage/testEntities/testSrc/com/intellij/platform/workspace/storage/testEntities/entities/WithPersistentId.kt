@@ -44,10 +44,7 @@ interface OneEntityWithSymbolicId : WorkspaceEntityWithSymbolicId {
   val myName: String
 
   override val symbolicId: OneSymbolicId
-    get() {
-      return OneSymbolicId(myName)
-    }
-
+    get() = OneSymbolicId(myName)
 }
 
 interface EntityWithSoftLinks : WorkspaceEntity {

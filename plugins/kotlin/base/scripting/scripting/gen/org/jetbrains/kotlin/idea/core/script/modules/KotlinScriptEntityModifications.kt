@@ -16,7 +16,6 @@ import org.jetbrains.kotlin.idea.core.script.modules.impl.KotlinScriptEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface KotlinScriptEntityBuilder : WorkspaceEntityBuilder<KotlinScriptEntity> {
-    override var entitySource: EntitySource
     var virtualFileUrl: VirtualFileUrl
     var dependencies: MutableList<KotlinScriptLibraryEntityId>
     var definitionId: String

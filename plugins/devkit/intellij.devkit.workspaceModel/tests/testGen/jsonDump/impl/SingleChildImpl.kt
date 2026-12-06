@@ -14,12 +14,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -38,8 +36,7 @@ internal class SingleChildImpl(private val dataSource: SingleChildData) : Single
       return dataSource.someData
     }
   override val parent: BaseTestEntity
-    get() = snapshot.instrumentation.getParent(PARENT_CONNECTION_ID, this) as? BaseTestEntity
-            ?: error("Parent parent not found for SingleChild")
+    get() = getParent(PARENT_CONNECTION_ID) ?: error("Parent parent not found for SingleChild")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -55,22 +52,14 @@ internal class SingleChildImpl(private val dataSource: SingleChildData) : Single
     internal constructor() : this(SingleChildData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isSomeDataInitialized()) {
         error("Field SingleChild#someData should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENT_CONNECTION_ID, this) == null) {
-          error("Field SingleChild#parent should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENT_CONNECTION_ID)] == null) {
-          error("Field SingleChild#parent should be initialized")
-        }
+      if (getParent(PARENT_CONNECTION_ID) == null) {
+        error("Field SingleChild#parent should be initialized")
       }
     }
 
@@ -78,7 +67,6 @@ internal class SingleChildImpl(private val dataSource: SingleChildData) : Single
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SingleChild
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -86,25 +74,18 @@ internal class SingleChildImpl(private val dataSource: SingleChildData) : Single
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var someData: String
       get() = getEntityData().someData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someData = value
-        changedProperty.add("someData")
+        addChangedProperty("someData")
       }
     override var parent: BaseTestEntityBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? BaseTestEntityBuilder ?: error("parent is null for SingleChild")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        changedProperty.add("parent")
+        addChangedProperty("parent")
       }
 
     override fun getEntityClass(): Class<SingleChild> = SingleChild::class.java

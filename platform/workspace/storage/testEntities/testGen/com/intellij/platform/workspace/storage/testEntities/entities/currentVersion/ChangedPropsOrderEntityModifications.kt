@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 
 @GeneratedCodeApiVersion(3)
 interface ChangedPropsOrderEntityBuilder : WorkspaceEntityBuilder<ChangedPropsOrderEntity> {
-  override var entitySource: EntitySource
   var version: Int
   var string: String
   var data: ChangedPropsOrderDataClass

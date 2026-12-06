@@ -3,7 +3,6 @@
 
 package org.jetbrains.kotlin.gradle.scripting.workspaceModel.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -28,7 +27,6 @@ import org.jetbrains.kotlin.idea.core.script.modules.ScriptingHostConfigurationE
 internal class GradleScriptDefinitionEntityImpl(private val dataSource: GradleScriptDefinitionEntityData) : GradleScriptDefinitionEntity,
     WorkspaceEntityBase(dataSource) {
     override val symbolicId: GradleScriptDefinitionEntityId = super.symbolicId
-
     override val definitionId: String
         get() {
             readField("definitionId")
@@ -55,17 +53,12 @@ internal class GradleScriptDefinitionEntityImpl(private val dataSource: GradleSc
             return dataSource.entitySource
         }
 
-    override fun connectionIdList(): List<ConnectionId> {
-        return emptyList()
-    }
-
     internal class Builder(result: GradleScriptDefinitionEntityData?) :
         ModifiableWorkspaceEntityBase<GradleScriptDefinitionEntity, GradleScriptDefinitionEntityData>(result),
         GradleScriptDefinitionEntityBuilder {
         internal constructor() : this(GradleScriptDefinitionEntityData())
 
         override fun checkInitialization() {
-            val _diff = diff
             if (!getEntityData().isEntitySourceInitialized()) {
                 error("Field WorkspaceEntity#entitySource should be initialized")
             }
@@ -80,11 +73,6 @@ internal class GradleScriptDefinitionEntityImpl(private val dataSource: GradleSc
             }
         }
 
-        override fun connectionIdList(): List<ConnectionId> {
-            return emptyList()
-        }
-
-        // Relabeling code, move information from dataSource to this builder
         override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
             dataSource as GradleScriptDefinitionEntity
             if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -97,40 +85,33 @@ internal class GradleScriptDefinitionEntityImpl(private val dataSource: GradleSc
             updateChildToParentReferences(parents)
         }
 
-        override var entitySource: EntitySource
-            get() = getEntityData().entitySource
-            set(value) {
-                checkModificationAllowed()
-                getEntityData(true).entitySource = value
-                changedProperty.add("entitySource")
-            }
         override var definitionId: String
             get() = getEntityData().definitionId
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).definitionId = value
-                changedProperty.add("definitionId")
+                addChangedProperty("definitionId")
             }
         override var compilationConfigurationData: ScriptCompilationConfigurationData
             get() = getEntityData().compilationConfigurationData
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).compilationConfigurationData = value
-                changedProperty.add("compilationConfigurationData")
+                addChangedProperty("compilationConfigurationData")
             }
         override var hostConfiguration: ScriptingHostConfigurationEntity
             get() = getEntityData().hostConfiguration
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).hostConfiguration = value
-                changedProperty.add("hostConfiguration")
+                addChangedProperty("hostConfiguration")
             }
         override var evaluationConfiguration: ScriptEvaluationConfigurationEntity?
             get() = getEntityData().evaluationConfiguration
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).evaluationConfiguration = value
-                changedProperty.add("evaluationConfiguration")
+                addChangedProperty("evaluationConfiguration")
             }
 
         override fun getEntityClass(): Class<GradleScriptDefinitionEntity> = GradleScriptDefinitionEntity::class.java
@@ -162,11 +143,6 @@ internal class GradleScriptDefinitionEntityData : WorkspaceEntityData<GradleScri
         return GradleScriptDefinitionEntity(definitionId, compilationConfigurationData, hostConfiguration, entitySource) {
             this.evaluationConfiguration = this@GradleScriptDefinitionEntityData.evaluationConfiguration
         }
-    }
-
-    override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-        val res = mutableListOf<Class<out WorkspaceEntity>>()
-        return res
     }
 
     override fun equals(other: Any?): Boolean {

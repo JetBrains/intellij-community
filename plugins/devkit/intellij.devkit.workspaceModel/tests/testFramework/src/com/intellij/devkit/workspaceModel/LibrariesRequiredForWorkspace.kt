@@ -44,6 +44,7 @@ internal object LibrariesRequiredForWorkspace {
   private val androidGradleModels = ModuleLibrary("intellij.android.projectSystem.gradle.models")
   private val bazelCommons = ModuleLibrary("intellij.bazel.commons")
   private val bazelBackend = ModuleLibrary("intellij.bazel.backend")
+  private val swiftPackageManager = ModuleLibrary("intellij.swift.packageManager")
 
   private val kotlinJpsCommon = JarLibrary("kotlinc-kotlin-jps-common", KotlinModuleKind::class.java)
   private val kotlinScriptingCommon = JarLibrary("kotlinc-kotlin-scripting-common", SourceCode::class.java)
@@ -97,6 +98,9 @@ internal object LibrariesRequiredForWorkspace {
       }
       "intellij.android.projectSystem.gradle" -> {
         listOf(androidProjectSystem, androidGradleModels, androidStudioPlatform, gradle, gradleToolingExtension)
+      }
+      "intellij.kmm.swiftpm.gradle" -> {
+        listOf(swiftPackageManager)
       }
       else -> {
         emptyList()

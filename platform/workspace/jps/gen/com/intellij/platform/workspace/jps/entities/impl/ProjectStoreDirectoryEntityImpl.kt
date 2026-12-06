@@ -5,7 +5,6 @@ package com.intellij.platform.workspace.jps.entities.impl
 
 import com.intellij.platform.workspace.jps.entities.ProjectStoreDirectoryEntity
 import com.intellij.platform.workspace.jps.entities.ProjectStoreDirectoryEntityBuilder
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -26,7 +25,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ProjectStoreDirectoryEntityImpl(private val dataSource: ProjectStoreDirectoryEntityData) : ProjectStoreDirectoryEntity,
                                                                                                           WorkspaceEntityBase(dataSource) {
-
   override val url: VirtualFileUrl
     get() {
       readField("url")
@@ -38,17 +36,12 @@ internal class ProjectStoreDirectoryEntityImpl(private val dataSource: ProjectSt
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ProjectStoreDirectoryEntityData?) :
     ModifiableWorkspaceEntityBase<ProjectStoreDirectoryEntity, ProjectStoreDirectoryEntityData>(result),
     ProjectStoreDirectoryEntityBuilder {
     internal constructor() : this(ProjectStoreDirectoryEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -57,11 +50,6 @@ internal class ProjectStoreDirectoryEntityImpl(private val dataSource: ProjectSt
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ProjectStoreDirectoryEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -69,19 +57,12 @@ internal class ProjectStoreDirectoryEntityImpl(private val dataSource: ProjectSt
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        changedProperty.add("url")
+        addChangedProperty("url")
       }
 
     override fun getEntityClass(): Class<ProjectStoreDirectoryEntity> = ProjectStoreDirectoryEntity::class.java
@@ -106,11 +87,6 @@ internal class ProjectStoreDirectoryEntityData : WorkspaceEntityData<ProjectStor
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ProjectStoreDirectoryEntity(url, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

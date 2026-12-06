@@ -12,12 +12,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import org.jetbrains.plugins.gradle.model.projectModel.GradleExternalProjectEntity
 import org.jetbrains.plugins.gradle.model.projectModel.GradleExternalProjectEntityBuilder
@@ -36,8 +34,7 @@ internal class GradleExternalProjectEntityImpl(private val dataSource: GradleExt
   }
 
   override val externalProject: ExternalProjectEntity
-    get() = snapshot.instrumentation.getParent(EXTERNALPROJECT_CONNECTION_ID, this) as? ExternalProjectEntity
-            ?: error("Parent externalProject not found for GradleExternalProjectEntity")
+    get() = getParent(EXTERNALPROJECT_CONNECTION_ID) ?: error("Parent externalProject not found for GradleExternalProjectEntity")
   override val gradleVersion: String
     get() {
       readField("gradleVersion")
@@ -59,19 +56,11 @@ internal class GradleExternalProjectEntityImpl(private val dataSource: GradleExt
     internal constructor() : this(GradleExternalProjectEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(EXTERNALPROJECT_CONNECTION_ID, this) == null) {
-          error("Field GradleExternalProjectEntity#externalProject should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, EXTERNALPROJECT_CONNECTION_ID)] == null) {
-          error("Field GradleExternalProjectEntity#externalProject should be initialized")
-        }
+      if (getParent(EXTERNALPROJECT_CONNECTION_ID) == null) {
+        error("Field GradleExternalProjectEntity#externalProject should be initialized")
       }
       if (!getEntityData().isGradleVersionInitialized()) {
         error("Field GradleExternalProjectEntity#gradleVersion should be initialized")
@@ -82,7 +71,6 @@ internal class GradleExternalProjectEntityImpl(private val dataSource: GradleExt
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as GradleExternalProjectEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -90,26 +78,19 @@ internal class GradleExternalProjectEntityImpl(private val dataSource: GradleExt
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var externalProject: ExternalProjectEntityBuilder
       get() = getParent(EXTERNALPROJECT_CONNECTION_ID) as? ExternalProjectEntityBuilder
               ?: error("externalProject is null for GradleExternalProjectEntity")
       set(value) {
         changeParent(value, EXTERNALPROJECT_CONNECTION_ID)
-        changedProperty.add("externalProject")
+        addChangedProperty("externalProject")
       }
     override var gradleVersion: String
       get() = getEntityData().gradleVersion
       set(value) {
         checkModificationAllowed()
         getEntityData(true).gradleVersion = value
-        changedProperty.add("gradleVersion")
+        addChangedProperty("gradleVersion")
       }
 
     override fun getEntityClass(): Class<GradleExternalProjectEntity> = GradleExternalProjectEntity::class.java

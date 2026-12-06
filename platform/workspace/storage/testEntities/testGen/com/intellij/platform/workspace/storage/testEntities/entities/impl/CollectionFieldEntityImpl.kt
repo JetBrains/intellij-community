@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -27,7 +26,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.CollectionF
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class CollectionFieldEntityImpl(private val dataSource: CollectionFieldEntityData) : CollectionFieldEntity,
                                                                                               WorkspaceEntityBase(dataSource) {
-
   override val versions: Set<Int>
     get() {
       readField("versions")
@@ -44,16 +42,11 @@ internal class CollectionFieldEntityImpl(private val dataSource: CollectionField
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: CollectionFieldEntityData?) :
     ModifiableWorkspaceEntityBase<CollectionFieldEntity, CollectionFieldEntityData>(result), CollectionFieldEntityBuilder {
     internal constructor() : this(CollectionFieldEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -63,10 +56,6 @@ internal class CollectionFieldEntityImpl(private val dataSource: CollectionField
       if (!getEntityData().isNamesInitialized()) {
         error("Field CollectionFieldEntity#names should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -80,7 +69,6 @@ internal class CollectionFieldEntityImpl(private val dataSource: CollectionField
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as CollectionFieldEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -89,21 +77,14 @@ internal class CollectionFieldEntityImpl(private val dataSource: CollectionField
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val versionsUpdater: (value: Set<Int>) -> Unit = { value ->
-      changedProperty.add("versions")
+      addChangedProperty("versions")
     }
     override var versions: MutableSet<Int>
       get() {
         val collection_versions = getEntityData().versions
         if (collection_versions !is MutableWorkspaceSet) return collection_versions
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_versions.setModificationUpdateAction(versionsUpdater)
         }
         else {
@@ -117,13 +98,13 @@ internal class CollectionFieldEntityImpl(private val dataSource: CollectionField
         versionsUpdater.invoke(value)
       }
     private val namesUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("names")
+      addChangedProperty("names")
     }
     override var names: MutableList<String>
       get() {
         val collection_names = getEntityData().names
         if (collection_names !is MutableWorkspaceList) return collection_names
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_names.setModificationUpdateAction(namesUpdater)
         }
         else {
@@ -167,11 +148,6 @@ internal class CollectionFieldEntityData : WorkspaceEntityData<CollectionFieldEn
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return CollectionFieldEntity(versions, names, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

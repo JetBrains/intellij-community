@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.PcdChi
 
 @GeneratedCodeApiVersion(3)
 interface PcdChildEntityBuilder : WorkspaceEntityBuilder<PcdChildEntity> {
-  override var entitySource: EntitySource
   var data: Boolean
   var parent1: PcdParent1EntityBuilder
   var parent2: PcdParent2EntityBuilder

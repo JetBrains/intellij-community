@@ -11,7 +11,6 @@ import com.intellij.workspaceModel.test.api.impl.FinalFieldsEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface FinalFieldsEntityBuilder: WorkspaceEntityBuilder<FinalFieldsEntity>{
-override var entitySource: EntitySource
 var descriptor: AnotherDataClass
 }
 internal object FinalFieldsEntityType : EntityType<FinalFieldsEntity, FinalFieldsEntityBuilder>(){

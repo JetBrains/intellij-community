@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ChangedValueTypeEntityImpl(private val dataSource: ChangedValueTypeEntityData) : ChangedValueTypeEntity,
                                                                                                 WorkspaceEntityBase(dataSource) {
-
   override val type: String
     get() {
       readField("type")
@@ -47,16 +45,11 @@ internal class ChangedValueTypeEntityImpl(private val dataSource: ChangedValueTy
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ChangedValueTypeEntityData?) :
     ModifiableWorkspaceEntityBase<ChangedValueTypeEntity, ChangedValueTypeEntityData>(result), ChangedValueTypeEntityBuilder {
     internal constructor() : this(ChangedValueTypeEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -71,10 +64,6 @@ internal class ChangedValueTypeEntityImpl(private val dataSource: ChangedValueTy
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_text = getEntityData().text
       if (collection_text is MutableWorkspaceList<*>) {
@@ -82,7 +71,6 @@ internal class ChangedValueTypeEntityImpl(private val dataSource: ChangedValueTy
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ChangedValueTypeEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -92,35 +80,28 @@ internal class ChangedValueTypeEntityImpl(private val dataSource: ChangedValueTy
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var type: String
       get() = getEntityData().type
       set(value) {
         checkModificationAllowed()
         getEntityData(true).type = value
-        changedProperty.add("type")
+        addChangedProperty("type")
       }
     override var someKey: String
       get() = getEntityData().someKey
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someKey = value
-        changedProperty.add("someKey")
+        addChangedProperty("someKey")
       }
     private val textUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("text")
+      addChangedProperty("text")
     }
     override var text: MutableList<String>
       get() {
         val collection_text = getEntityData().text
         if (collection_text !is MutableWorkspaceList) return collection_text
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_text.setModificationUpdateAction(textUpdater)
         }
         else {
@@ -165,11 +146,6 @@ internal class ChangedValueTypeEntityData : WorkspaceEntityData<ChangedValueType
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ChangedValueTypeEntity(type, someKey, text, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

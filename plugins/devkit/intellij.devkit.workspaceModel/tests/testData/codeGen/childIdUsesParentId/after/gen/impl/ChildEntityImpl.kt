@@ -11,14 +11,12 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
 import com.intellij.platform.workspace.storage.WorkspaceEntityWithSymbolicId
 import com.intellij.platform.workspace.storage.annotations.Parent
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.workspaceModel.test.api.ChildEntity
 import com.intellij.workspaceModel.test.api.ChildEntityBuilder
@@ -36,14 +34,13 @@ internal val PARENTENTITY_CONNECTION_ID: ConnectionId = ConnectionId.create(Pare
 private val connections = listOf<ConnectionId>(PARENTENTITY_CONNECTION_ID)
 }
 override val symbolicId: ChildId = ChildId(dataSource.name, dataSource.parentEntitySymbolicId_Synthetic)
-
 override val name: String
 get(){
 readField("name")
 return dataSource.name
 }
 override val parentEntity: ParentEntity
-get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? ParentEntity ?: error("Parent parentEntity not found for ChildEntity")
+get() = getParent(PARENTENTITY_CONNECTION_ID) ?: error("Parent parentEntity not found for ChildEntity")
 override val entitySource: EntitySource
 get(){
 readField("entitySource")
@@ -55,22 +52,14 @@ return connections
 internal class Builder(result: ChildEntityData?): ModifiableWorkspaceEntityBase<ChildEntity, ChildEntityData>(result), ChildEntityBuilder{
 internal constructor(): this(ChildEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
 if (!getEntityData().isNameInitialized()){
 error("Field ChildEntity#name should be initialized")
 }
-if (_diff != null){
-if (_diff.instrumentation.getParentBuilder(PARENTENTITY_CONNECTION_ID, this) == null){
+if (getParent(PARENTENTITY_CONNECTION_ID) == null){
 error("Field ChildEntity#parentEntity should be initialized")
-}
-}
-else{
-if (this.entityLinks[EntityLink(false, PARENTENTITY_CONNECTION_ID)] == null){
-error("Field ChildEntity#parentEntity should be initialized")
-}
 }
 if (!getEntityData().isParentEntitySymbolicId_SyntheticInitialized()){
 error("Field ChildEntity#parentEntity should be initialized")
@@ -79,32 +68,24 @@ error("Field ChildEntity#parentEntity should be initialized")
 override fun connectionIdList(): List<ConnectionId>{
 return connections
 }
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as ChildEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
 if (this.name != dataSource.name) this.name = dataSource.name
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var parentEntity: ParentEntityBuilder
 get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentEntityBuilder ?: error("parentEntity is null for ChildEntity")
 set(value){
 changeParent(value, PARENTENTITY_CONNECTION_ID)
-changedProperty.add("parentEntity")
+addChangedProperty("parentEntity")
 }
 override fun getEntityClass(): Class<ChildEntity> = ChildEntity::class.java
 override fun calculateSymbolicId(){

@@ -27,7 +27,6 @@ import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceL
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -41,7 +40,6 @@ internal class LibraryEntityImpl(private val dataSource: LibraryEntityData) : Li
   }
 
   override val symbolicId: LibraryId = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
@@ -63,9 +61,7 @@ internal class LibraryEntityImpl(private val dataSource: LibraryEntityData) : Li
       return dataSource.roots
     }
   override val excludedRoots: List<ExcludeUrlEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(EXCLUDEDROOTS_CONNECTION_ID, this) as? Sequence<ExcludeUrlEntity>)?.toList() ?: error(
-      "Children list excludedRoots not found for LibraryEntity")
+    get() = getChildren(EXCLUDEDROOTS_CONNECTION_ID) ?: error("Children list excludedRoots not found for LibraryEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -81,7 +77,6 @@ internal class LibraryEntityImpl(private val dataSource: LibraryEntityData) : Li
     internal constructor() : this(LibraryEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -107,7 +102,6 @@ internal class LibraryEntityImpl(private val dataSource: LibraryEntityData) : Li
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as LibraryEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -124,47 +118,40 @@ internal class LibraryEntityImpl(private val dataSource: LibraryEntityData) : Li
       indexJarDirectories(this, jarDirectories)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var tableId: LibraryTableId
       get() = getEntityData().tableId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).tableId = value
-        changedProperty.add("tableId")
+        addChangedProperty("tableId")
       }
     override var typeId: LibraryTypeId?
       get() = getEntityData().typeId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).typeId = value
-        changedProperty.add("typeId")
+        addChangedProperty("typeId")
       }
     private val rootsUpdater: (value: List<LibraryRoot>) -> Unit = { value ->
-      if (diff != null) {
+      if (inDiff()) {
         index(this, "roots.url", value.map { it.url })
         val jarDirectories = value.filter { it.inclusionOptions != LibraryRoot.InclusionOptions.ROOT_ITSELF }.map { it.url }.toHashSet()
         indexJarDirectories(this, jarDirectories)
       }
-      changedProperty.add("roots")
+      addChangedProperty("roots")
     }
     override var roots: MutableList<LibraryRoot>
       get() {
         val collection_roots = getEntityData().roots
         if (collection_roots !is MutableWorkspaceList) return collection_roots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_roots.setModificationUpdateAction(rootsUpdater)
         }
         else {
@@ -182,7 +169,7 @@ internal class LibraryEntityImpl(private val dataSource: LibraryEntityData) : Li
       get() = getChildren(EXCLUDEDROOTS_CONNECTION_ID) as List<ExcludeUrlEntityBuilder>
       set(value) {
         changeChildren(value, EXCLUDEDROOTS_CONNECTION_ID)
-        changedProperty.add("excludedRoots")
+        addChangedProperty("excludedRoots")
       }
 
     override fun getEntityClass(): Class<LibraryEntity> = LibraryEntity::class.java
@@ -298,11 +285,6 @@ internal class LibraryEntityData : WorkspaceEntityData<LibraryEntity>(), SoftLin
     return LibraryEntity(name, tableId, roots, entitySource) {
       this.typeId = this@LibraryEntityData.typeId
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

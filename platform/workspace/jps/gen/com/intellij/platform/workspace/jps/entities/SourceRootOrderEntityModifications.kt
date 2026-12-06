@@ -16,7 +16,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface SourceRootOrderEntityBuilder : WorkspaceEntityBuilder<SourceRootOrderEntity> {
-  override var entitySource: EntitySource
   var orderOfSourceRoots: MutableList<VirtualFileUrl>
   var contentRootEntity: ContentRootEntityBuilder
 }

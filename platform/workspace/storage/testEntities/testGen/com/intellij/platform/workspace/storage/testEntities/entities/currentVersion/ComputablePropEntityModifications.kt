@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 
 @GeneratedCodeApiVersion(3)
 interface ComputablePropEntityBuilder : WorkspaceEntityBuilder<ComputablePropEntity> {
-  override var entitySource: EntitySource
   var list: MutableList<Map<List<Int?>, String>>
   var value: Int
   var computableText: String

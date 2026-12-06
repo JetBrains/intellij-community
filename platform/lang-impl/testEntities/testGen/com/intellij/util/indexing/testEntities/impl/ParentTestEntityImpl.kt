@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.util.indexing.testEntities.ChildTestEntity
@@ -37,9 +36,9 @@ internal class ParentTestEntityImpl(private val dataSource: ParentTestEntityData
   }
 
   override val child: ChildTestEntity?
-    get() = snapshot.instrumentation.getOneChild(CHILD_CONNECTION_ID, this) as? ChildTestEntity
+    get() = getChild(CHILD_CONNECTION_ID)
   override val secondChild: SiblingEntity?
-    get() = snapshot.instrumentation.getOneChild(SECONDCHILD_CONNECTION_ID, this) as? SiblingEntity
+    get() = getChild(SECONDCHILD_CONNECTION_ID)
   override val customParentProperty: String
     get() {
       readField("customParentProperty")
@@ -65,7 +64,6 @@ internal class ParentTestEntityImpl(private val dataSource: ParentTestEntityData
     internal constructor() : this(ParentTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -81,7 +79,6 @@ internal class ParentTestEntityImpl(private val dataSource: ParentTestEntityData
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ParentTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -94,40 +91,32 @@ internal class ParentTestEntityImpl(private val dataSource: ParentTestEntityData
       index(this, "parentEntityRoot", this.parentEntityRoot)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var child: ChildTestEntityBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? ChildTestEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        changedProperty.add("child")
+        addChangedProperty("child")
       }
     override var secondChild: SiblingEntityBuilder?
       get() = getChild(SECONDCHILD_CONNECTION_ID) as? SiblingEntityBuilder?
       set(value) {
         changeChild(value, SECONDCHILD_CONNECTION_ID)
-        changedProperty.add("secondChild")
+        addChangedProperty("secondChild")
       }
     override var customParentProperty: String
       get() = getEntityData().customParentProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).customParentProperty = value
-        changedProperty.add("customParentProperty")
+        addChangedProperty("customParentProperty")
       }
     override var parentEntityRoot: VirtualFileUrl
       get() = getEntityData().parentEntityRoot
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentEntityRoot = value
-        changedProperty.add("parentEntityRoot")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("parentEntityRoot")
+        if (inDiff()) {
           index(this, "parentEntityRoot", value)
         }
       }
@@ -154,11 +143,6 @@ internal class ParentTestEntityData : WorkspaceEntityData<ParentTestEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ParentTestEntity(customParentProperty, parentEntityRoot, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 @GeneratedCodeApiVersion(3)
 interface LibraryFilesPackagingElementEntityBuilder : WorkspaceEntityBuilder<LibraryFilesPackagingElementEntity>,
                                                       PackagingElementEntity.Builder<LibraryFilesPackagingElementEntity> {
-  override var entitySource: EntitySource
   override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
   var library: LibraryId?
 }

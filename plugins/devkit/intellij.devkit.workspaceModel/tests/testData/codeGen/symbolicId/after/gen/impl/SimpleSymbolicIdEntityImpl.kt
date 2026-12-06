@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -27,7 +26,6 @@ import com.intellij.workspaceModel.test.api.SimpleSymbolicIdEntityBuilder
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class SimpleSymbolicIdEntityImpl(private val dataSource: SimpleSymbolicIdEntityData): SimpleSymbolicIdEntity, WorkspaceEntityBase(dataSource){
 override val symbolicId: SimpleId = super.symbolicId
-
 override val version: Int
 get(){
 readField("version")
@@ -53,13 +51,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: SimpleSymbolicIdEntityData?): ModifiableWorkspaceEntityBase<SimpleSymbolicIdEntity, SimpleSymbolicIdEntityData>(result), SimpleSymbolicIdEntityBuilder{
 internal constructor(): this(SimpleSymbolicIdEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -73,10 +67,6 @@ if (!getEntityData().isSealedClassWithLinksInitialized()){
 error("Field SimpleSymbolicIdEntity#sealedClassWithLinks should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as SimpleSymbolicIdEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -86,40 +76,33 @@ if (this.related != dataSource.related) this.related = dataSource.related
 if (this.sealedClassWithLinks != dataSource.sealedClassWithLinks) this.sealedClassWithLinks = dataSource.sealedClassWithLinks
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var version: Int
 get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-changedProperty.add("version")
+addChangedProperty("version")
 }
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var related: SimpleId
 get() = getEntityData().related
 set(value){
 checkModificationAllowed()
 getEntityData(true).related = value
-changedProperty.add("related")
+addChangedProperty("related")
 }
 override var sealedClassWithLinks: SealedClassWithLinks
 get() = getEntityData().sealedClassWithLinks
 set(value){
 checkModificationAllowed()
 getEntityData(true).sealedClassWithLinks = value
-changedProperty.add("sealedClassWithLinks")
+addChangedProperty("sealedClassWithLinks")
 }
 override fun getEntityClass(): Class<SimpleSymbolicIdEntity> = SimpleSymbolicIdEntity::class.java
 }
@@ -328,10 +311,6 @@ return SimpleSymbolicIdEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return SimpleSymbolicIdEntity(version, name, related, sealedClassWithLinks, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

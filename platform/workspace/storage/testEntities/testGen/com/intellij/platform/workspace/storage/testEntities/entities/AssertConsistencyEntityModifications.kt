@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Assert
 
 @GeneratedCodeApiVersion(3)
 interface AssertConsistencyEntityBuilder : WorkspaceEntityBuilder<AssertConsistencyEntity> {
-  override var entitySource: EntitySource
   var passCheck: Boolean
 }
 

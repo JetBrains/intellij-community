@@ -13,12 +13,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -35,8 +33,7 @@ internal class JavaSourceRootPropertiesEntityImpl(private val dataSource: JavaSo
   }
 
   override val sourceRoot: SourceRootEntity
-    get() = snapshot.instrumentation.getParent(SOURCEROOT_CONNECTION_ID, this) as? SourceRootEntity
-            ?: error("Parent sourceRoot not found for JavaSourceRootPropertiesEntity")
+    get() = getParent(SOURCEROOT_CONNECTION_ID) ?: error("Parent sourceRoot not found for JavaSourceRootPropertiesEntity")
   override val generated: Boolean
     get() {
       readField("generated")
@@ -64,19 +61,11 @@ internal class JavaSourceRootPropertiesEntityImpl(private val dataSource: JavaSo
     internal constructor() : this(JavaSourceRootPropertiesEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(SOURCEROOT_CONNECTION_ID, this) == null) {
-          error("Field JavaSourceRootPropertiesEntity#sourceRoot should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, SOURCEROOT_CONNECTION_ID)] == null) {
-          error("Field JavaSourceRootPropertiesEntity#sourceRoot should be initialized")
-        }
+      if (getParent(SOURCEROOT_CONNECTION_ID) == null) {
+        error("Field JavaSourceRootPropertiesEntity#sourceRoot should be initialized")
       }
       if (!getEntityData().isPackagePrefixInitialized()) {
         error("Field JavaSourceRootPropertiesEntity#packagePrefix should be initialized")
@@ -87,7 +76,6 @@ internal class JavaSourceRootPropertiesEntityImpl(private val dataSource: JavaSo
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as JavaSourceRootPropertiesEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -98,40 +86,33 @@ internal class JavaSourceRootPropertiesEntityImpl(private val dataSource: JavaSo
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var sourceRoot: SourceRootEntityBuilder
       get() = getParent(SOURCEROOT_CONNECTION_ID) as? SourceRootEntityBuilder
               ?: error("sourceRoot is null for JavaSourceRootPropertiesEntity")
       set(value) {
         changeParentOfMany(value, SOURCEROOT_CONNECTION_ID)
-        changedProperty.add("sourceRoot")
+        addChangedProperty("sourceRoot")
       }
     override var generated: Boolean
       get() = getEntityData().generated
       set(value) {
         checkModificationAllowed()
         getEntityData(true).generated = value
-        changedProperty.add("generated")
+        addChangedProperty("generated")
       }
     override var packagePrefix: String
       get() = getEntityData().packagePrefix
       set(value) {
         checkModificationAllowed()
         getEntityData(true).packagePrefix = value
-        changedProperty.add("packagePrefix")
+        addChangedProperty("packagePrefix")
       }
     override var packageMatchesDirectory: Boolean
       get() = getEntityData().packageMatchesDirectory
       set(value) {
         checkModificationAllowed()
         getEntityData(true).packageMatchesDirectory = value
-        changedProperty.add("packageMatchesDirectory")
+        addChangedProperty("packageMatchesDirectory")
       }
 
     override fun getEntityClass(): Class<JavaSourceRootPropertiesEntity> = JavaSourceRootPropertiesEntity::class.java

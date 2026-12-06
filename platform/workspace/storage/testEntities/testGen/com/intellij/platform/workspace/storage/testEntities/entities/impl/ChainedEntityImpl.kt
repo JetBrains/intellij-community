@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChainedEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChainedEntityBuilder
@@ -41,11 +40,11 @@ internal class ChainedEntityImpl(private val dataSource: ChainedEntityData) : Ch
       return dataSource.data
     }
   override val parent: ChainedEntity?
-    get() = snapshot.instrumentation.getParent(PARENT_CONNECTION_ID, this) as? ChainedEntity
+    get() = getParent(PARENT_CONNECTION_ID)
   override val child: ChainedEntity?
-    get() = snapshot.instrumentation.getOneChild(CHILD_CONNECTION_ID, this) as? ChainedEntity
+    get() = getChild(CHILD_CONNECTION_ID)
   override val generalParent: ChainedParentEntity?
-    get() = snapshot.instrumentation.getParent(GENERALPARENT_CONNECTION_ID, this) as? ChainedParentEntity
+    get() = getParent(GENERALPARENT_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -61,7 +60,6 @@ internal class ChainedEntityImpl(private val dataSource: ChainedEntityData) : Ch
     internal constructor() : this(ChainedEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -74,7 +72,6 @@ internal class ChainedEntityImpl(private val dataSource: ChainedEntityData) : Ch
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ChainedEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -82,37 +79,30 @@ internal class ChainedEntityImpl(private val dataSource: ChainedEntityData) : Ch
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var parent: ChainedEntityBuilder?
       get() = getParent(PARENT_CONNECTION_ID) as? ChainedEntityBuilder? ?: error("parent is null for ChainedEntity")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        changedProperty.add("parent")
+        addChangedProperty("parent")
       }
     override var child: ChainedEntityBuilder?
       get() = getChild(CHILD_CONNECTION_ID) as? ChainedEntityBuilder?
       set(value) {
         changeChild(value, CHILD_CONNECTION_ID)
-        changedProperty.add("child")
+        addChangedProperty("child")
       }
     override var generalParent: ChainedParentEntityBuilder?
       get() = getParent(GENERALPARENT_CONNECTION_ID) as? ChainedParentEntityBuilder? ?: error("generalParent is null for ChainedEntity")
       set(value) {
         changeParentOfMany(value, GENERALPARENT_CONNECTION_ID)
-        changedProperty.add("generalParent")
+        addChangedProperty("generalParent")
       }
 
     override fun getEntityClass(): Class<ChainedEntity> = ChainedEntity::class.java
@@ -138,11 +128,6 @@ internal class ChainedEntityData : WorkspaceEntityData<ChainedEntity>() {
       this.parent = parents.filterIsInstance<ChainedEntityBuilder>().singleOrNull()
       this.generalParent = parents.filterIsInstance<ChainedParentEntityBuilder>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

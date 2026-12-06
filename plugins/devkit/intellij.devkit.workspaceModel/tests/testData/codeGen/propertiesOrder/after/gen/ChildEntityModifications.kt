@@ -7,7 +7,6 @@ import com.intellij.workspaceModel.test.api.impl.ChildEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface ChildEntityBuilder: WorkspaceEntityBuilder<ChildEntity>, BaseEntityBuilder<ChildEntity>{
-override var entitySource: EntitySource
 override var name: String
 override var moduleId: SimpleId
 override var aBaseEntityProperty: String

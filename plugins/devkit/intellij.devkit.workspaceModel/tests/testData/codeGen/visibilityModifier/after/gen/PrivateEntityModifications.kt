@@ -11,7 +11,6 @@ import com.intellij.workspaceModel.test.api.impl.PrivateEntityImpl
 
 @GeneratedCodeApiVersion(3)
 private interface PrivateEntityBuilder: WorkspaceEntityBuilder<PrivateEntity>{
-override var entitySource: EntitySource
 var name: String
 }
 private object PrivateEntityType : EntityType<PrivateEntity, PrivateEntityBuilder>(){

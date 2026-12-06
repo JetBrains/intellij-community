@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.idea.base.projectStructure.forwardDeclarations.impl.
 
 @GeneratedCodeApiVersion(3)
 interface KotlinForwardDeclarationsWorkspaceEntityBuilder : WorkspaceEntityBuilder<KotlinForwardDeclarationsWorkspaceEntity> {
-    override var entitySource: EntitySource
     var forwardDeclarationRoots: MutableSet<VirtualFileUrl>
     var library: LibraryEntityBuilder
 }

@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.ParentWithN
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ParentWithNullsOppositeMultipleImpl(private val dataSource: ParentWithNullsOppositeMultipleData) :
   ParentWithNullsOppositeMultiple, WorkspaceEntityBase(dataSource) {
-
   override val parentData: String
     get() {
       readField("parentData")
@@ -35,17 +33,12 @@ internal class ParentWithNullsOppositeMultipleImpl(private val dataSource: Paren
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ParentWithNullsOppositeMultipleData?) :
     ModifiableWorkspaceEntityBase<ParentWithNullsOppositeMultiple, ParentWithNullsOppositeMultipleData>(result),
     ParentWithNullsOppositeMultipleBuilder {
     internal constructor() : this(ParentWithNullsOppositeMultipleData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -54,11 +47,6 @@ internal class ParentWithNullsOppositeMultipleImpl(private val dataSource: Paren
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ParentWithNullsOppositeMultiple
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -66,19 +54,12 @@ internal class ParentWithNullsOppositeMultipleImpl(private val dataSource: Paren
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentData: String
       get() = getEntityData().parentData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentData = value
-        changedProperty.add("parentData")
+        addChangedProperty("parentData")
       }
 
     override fun getEntityClass(): Class<ParentWithNullsOppositeMultiple> = ParentWithNullsOppositeMultiple::class.java
@@ -103,11 +84,6 @@ internal class ParentWithNullsOppositeMultipleData : WorkspaceEntityData<ParentW
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ParentWithNullsOppositeMultiple(parentData, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

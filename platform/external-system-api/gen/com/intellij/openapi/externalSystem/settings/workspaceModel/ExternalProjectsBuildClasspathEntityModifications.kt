@@ -13,7 +13,6 @@ import org.jetbrains.annotations.ApiStatus
 
 @GeneratedCodeApiVersion(3)
 interface ExternalProjectsBuildClasspathEntityBuilder : WorkspaceEntityBuilder<ExternalProjectsBuildClasspathEntity> {
-  override var entitySource: EntitySource
   var projectsBuildClasspath: Map<String, ExternalProjectBuildClasspathEntity>
 }
 

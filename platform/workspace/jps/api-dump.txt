@@ -16,12 +16,10 @@ com.intellij.java.workspace.entities.ArchivePackagingElementEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getArtifact():com.intellij.java.workspace.entities.ArtifactEntityBuilder
 - a:getChildren():java.util.List
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getFileName():java.lang.String
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
 - a:setArtifact(com.intellij.java.workspace.entities.ArtifactEntityBuilder):V
 - a:setChildren(java.util.List):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setFileName(java.lang.String):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.ArchivePackagingElementEntityModifications
@@ -58,7 +56,6 @@ com.intellij.java.workspace.entities.ArtifactEntityBuilder
 - a:getArtifactOutputPackagingElement():com.intellij.java.workspace.entities.ArtifactOutputPackagingElementEntityBuilder
 - a:getArtifactType():java.lang.String
 - a:getCustomProperties():java.util.List
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getIncludeInProjectBuild():Z
 - a:getName():java.lang.String
 - a:getOutputUrl():com.intellij.platform.workspace.storage.url.VirtualFileUrl
@@ -67,7 +64,6 @@ com.intellij.java.workspace.entities.ArtifactEntityBuilder
 - a:setArtifactOutputPackagingElement(com.intellij.java.workspace.entities.ArtifactOutputPackagingElementEntityBuilder):V
 - a:setArtifactType(java.lang.String):V
 - a:setCustomProperties(java.util.List):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setIncludeInProjectBuild(Z):V
 - a:setName(java.lang.String):V
 - a:setOutputUrl(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
@@ -123,10 +119,8 @@ com.intellij.java.workspace.entities.ArtifactOutputPackagingElementEntityBuilder
 - com.intellij.java.workspace.entities.PackagingElementEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getArtifact():com.intellij.java.workspace.entities.ArtifactId
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
 - a:setArtifact(com.intellij.java.workspace.entities.ArtifactId):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.ArtifactOutputPackagingElementEntityModifications
 - sf:createArtifactOutputPackagingElementEntity(com.intellij.platform.workspace.storage.EntitySource):com.intellij.java.workspace.entities.ArtifactOutputPackagingElementEntityBuilder
@@ -155,11 +149,9 @@ f:com.intellij.java.workspace.entities.ArtifactPropertiesEntity$Companion
 com.intellij.java.workspace.entities.ArtifactPropertiesEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getArtifact():com.intellij.java.workspace.entities.ArtifactEntityBuilder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getPropertiesXmlTag():java.lang.String
 - a:getProviderType():java.lang.String
 - a:setArtifact(com.intellij.java.workspace.entities.ArtifactEntityBuilder):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setPropertiesXmlTag(java.lang.String):V
 - a:setProviderType(java.lang.String):V
 f:com.intellij.java.workspace.entities.ArtifactPropertiesEntityModifications
@@ -184,11 +176,9 @@ com.intellij.java.workspace.entities.ArtifactRootElementEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getArtifact():com.intellij.java.workspace.entities.ArtifactEntityBuilder
 - a:getChildren():java.util.List
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
 - a:setArtifact(com.intellij.java.workspace.entities.ArtifactEntityBuilder):V
 - a:setChildren(java.util.List):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.ArtifactRootElementEntityModifications
 - sf:createArtifactRootElementEntity(com.intellij.platform.workspace.storage.EntitySource):com.intellij.java.workspace.entities.ArtifactRootElementEntityBuilder
@@ -210,9 +200,7 @@ f:com.intellij.java.workspace.entities.ArtifactsOrderEntity$Companion
 - bs:create$default(com.intellij.java.workspace.entities.ArtifactsOrderEntity$Companion,java.util.List,com.intellij.platform.workspace.storage.EntitySource,kotlin.jvm.functions.Function1,I,java.lang.Object):com.intellij.java.workspace.entities.ArtifactsOrderEntity$Builder
 com.intellij.java.workspace.entities.ArtifactsOrderEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getOrderOfArtifacts():java.util.List
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setOrderOfArtifacts(java.util.List):V
 f:com.intellij.java.workspace.entities.ArtifactsOrderEntityModifications
 - sf:createArtifactsOrderEntity(java.util.List,com.intellij.platform.workspace.storage.EntitySource):com.intellij.java.workspace.entities.ArtifactsOrderEntityBuilder
@@ -232,11 +220,9 @@ com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getArtifact():com.intellij.java.workspace.entities.ArtifactEntityBuilder
 - a:getChildren():java.util.List
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
 - a:setArtifact(com.intellij.java.workspace.entities.ArtifactEntityBuilder):V
 - a:setChildren(java.util.List):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 com.intellij.java.workspace.entities.CustomPackagingElementEntity
 - com.intellij.java.workspace.entities.CompositePackagingElementEntity
@@ -257,13 +243,11 @@ com.intellij.java.workspace.entities.CustomPackagingElementEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getArtifact():com.intellij.java.workspace.entities.ArtifactEntityBuilder
 - a:getChildren():java.util.List
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
 - a:getPropertiesXmlTag():java.lang.String
 - a:getTypeId():java.lang.String
 - a:setArtifact(com.intellij.java.workspace.entities.ArtifactEntityBuilder):V
 - a:setChildren(java.util.List):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 - a:setPropertiesXmlTag(java.lang.String):V
 - a:setTypeId(java.lang.String):V
@@ -287,10 +271,8 @@ f:com.intellij.java.workspace.entities.DirectoryCopyPackagingElementEntity$Compa
 com.intellij.java.workspace.entities.DirectoryCopyPackagingElementEntityBuilder
 - com.intellij.java.workspace.entities.FileOrDirectoryPackagingElementEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getFilePath():com.intellij.platform.workspace.storage.url.VirtualFileUrl
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setFilePath(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.DirectoryCopyPackagingElementEntityModifications
@@ -317,12 +299,10 @@ com.intellij.java.workspace.entities.DirectoryPackagingElementEntityBuilder
 - a:getArtifact():com.intellij.java.workspace.entities.ArtifactEntityBuilder
 - a:getChildren():java.util.List
 - a:getDirectoryName():java.lang.String
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
 - a:setArtifact(com.intellij.java.workspace.entities.ArtifactEntityBuilder):V
 - a:setChildren(java.util.List):V
 - a:setDirectoryName(java.lang.String):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.DirectoryPackagingElementEntityModifications
 - sf:createDirectoryPackagingElementEntity(java.lang.String,com.intellij.platform.workspace.storage.EntitySource):com.intellij.java.workspace.entities.DirectoryPackagingElementEntityBuilder
@@ -345,11 +325,9 @@ f:com.intellij.java.workspace.entities.ExtractedDirectoryPackagingElementEntity$
 com.intellij.java.workspace.entities.ExtractedDirectoryPackagingElementEntityBuilder
 - com.intellij.java.workspace.entities.FileOrDirectoryPackagingElementEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getFilePath():com.intellij.platform.workspace.storage.url.VirtualFileUrl
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
 - a:getPathInArchive():java.lang.String
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setFilePath(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 - a:setPathInArchive(java.lang.String):V
@@ -374,11 +352,9 @@ f:com.intellij.java.workspace.entities.FileCopyPackagingElementEntity$Companion
 com.intellij.java.workspace.entities.FileCopyPackagingElementEntityBuilder
 - com.intellij.java.workspace.entities.FileOrDirectoryPackagingElementEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getFilePath():com.intellij.platform.workspace.storage.url.VirtualFileUrl
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
 - a:getRenamedOutputFileName():java.lang.String
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setFilePath(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 - a:setRenamedOutputFileName(java.lang.String):V
@@ -395,10 +371,8 @@ com.intellij.java.workspace.entities.FileOrDirectoryPackagingElementEntity$Build
 com.intellij.java.workspace.entities.FileOrDirectoryPackagingElementEntityBuilder
 - com.intellij.java.workspace.entities.PackagingElementEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getFilePath():com.intellij.platform.workspace.storage.url.VirtualFileUrl
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setFilePath(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.JavaCompilerOptionsKt
@@ -418,7 +392,6 @@ com.intellij.java.workspace.entities.JavaCompilerProjectSettingsEntityBuilder
 - a:getAdditionalOptions():java.util.List
 - a:getDebuggingInfo():Z
 - a:getDeprecation():Z
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getGenerateNoWarnings():Z
 - a:getMaximumHeapSize():I
 - a:getPreferTargetJdkCompiler():Z
@@ -426,7 +399,6 @@ com.intellij.java.workspace.entities.JavaCompilerProjectSettingsEntityBuilder
 - a:setAdditionalOptions(java.util.List):V
 - a:setDebuggingInfo(Z):V
 - a:setDeprecation(Z):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setGenerateNoWarnings(Z):V
 - a:setMaximumHeapSize(I):V
 - a:setPreferTargetJdkCompiler(Z):V
@@ -445,10 +417,8 @@ com.intellij.java.workspace.entities.JavaModuleCompilerOptionsEntity
 com.intellij.java.workspace.entities.JavaModuleCompilerOptionsEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getAdditionalOptions():java.util.List
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getModule():com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder
 - a:setAdditionalOptions(java.util.List):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setModule(com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder):V
 f:com.intellij.java.workspace.entities.JavaModuleCompilerOptionsEntityModifications
 - sf:createJavaModuleCompilerOptionsEntity(java.util.List,com.intellij.platform.workspace.storage.EntitySource):com.intellij.java.workspace.entities.JavaModuleCompilerOptionsEntityBuilder
@@ -482,7 +452,6 @@ com.intellij.java.workspace.entities.JavaModuleSettingsEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getCompilerOutput():com.intellij.platform.workspace.storage.url.VirtualFileUrl
 - a:getCompilerOutputForTests():com.intellij.platform.workspace.storage.url.VirtualFileUrl
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getExcludeOutput():Z
 - a:getInheritedCompilerOutput():Z
 - a:getLanguageLevelId():java.lang.String
@@ -490,7 +459,6 @@ com.intellij.java.workspace.entities.JavaModuleSettingsEntityBuilder
 - a:getModule():com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder
 - a:setCompilerOutput(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
 - a:setCompilerOutputForTests(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setExcludeOutput(Z):V
 - a:setInheritedCompilerOutput(Z):V
 - a:setLanguageLevelId(java.lang.String):V
@@ -529,12 +497,10 @@ f:com.intellij.java.workspace.entities.JavaProjectSettingsEntity$Companion
 com.intellij.java.workspace.entities.JavaProjectSettingsEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getCompilerOutput():com.intellij.platform.workspace.storage.url.VirtualFileUrl
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getLanguageLevelDefault():java.lang.Boolean
 - a:getLanguageLevelId():java.lang.String
 - a:getProjectSettings():com.intellij.platform.workspace.jps.entities.ProjectSettingsEntityBuilder
 - a:setCompilerOutput(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setLanguageLevelDefault(java.lang.Boolean):V
 - a:setLanguageLevelId(java.lang.String):V
 - a:setProjectSettings(com.intellij.platform.workspace.jps.entities.ProjectSettingsEntityBuilder):V
@@ -569,11 +535,9 @@ f:com.intellij.java.workspace.entities.JavaResourceRootPropertiesEntity$Companio
 - bs:create$default(com.intellij.java.workspace.entities.JavaResourceRootPropertiesEntity$Companion,Z,java.lang.String,com.intellij.platform.workspace.storage.EntitySource,kotlin.jvm.functions.Function1,I,java.lang.Object):com.intellij.java.workspace.entities.JavaResourceRootPropertiesEntity$Builder
 com.intellij.java.workspace.entities.JavaResourceRootPropertiesEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getGenerated():Z
 - a:getRelativeOutputPath():java.lang.String
 - a:getSourceRoot():com.intellij.platform.workspace.jps.entities.SourceRootEntityBuilder
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setGenerated(Z):V
 - a:setRelativeOutputPath(java.lang.String):V
 - a:setSourceRoot(com.intellij.platform.workspace.jps.entities.SourceRootEntityBuilder):V
@@ -617,12 +581,10 @@ f:com.intellij.java.workspace.entities.JavaSourceRootPropertiesEntity$Companion
 - bs:create$default(com.intellij.java.workspace.entities.JavaSourceRootPropertiesEntity$Companion,Z,java.lang.String,com.intellij.platform.workspace.storage.EntitySource,kotlin.jvm.functions.Function1,I,java.lang.Object):com.intellij.java.workspace.entities.JavaSourceRootPropertiesEntity$Builder
 com.intellij.java.workspace.entities.JavaSourceRootPropertiesEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getGenerated():Z
 - a:getPackageMatchesDirectory():Z
 - a:getPackagePrefix():java.lang.String
 - a:getSourceRoot():com.intellij.platform.workspace.jps.entities.SourceRootEntityBuilder
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setGenerated(Z):V
 - a:setPackageMatchesDirectory(Z):V
 - a:setPackagePrefix(java.lang.String):V
@@ -650,10 +612,8 @@ f:com.intellij.java.workspace.entities.LibraryFilesPackagingElementEntity$Compan
 com.intellij.java.workspace.entities.LibraryFilesPackagingElementEntityBuilder
 - com.intellij.java.workspace.entities.PackagingElementEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getLibrary():com.intellij.platform.workspace.jps.entities.LibraryId
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setLibrary(com.intellij.platform.workspace.jps.entities.LibraryId):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.LibraryFilesPackagingElementEntityModifications
@@ -677,10 +637,8 @@ f:com.intellij.java.workspace.entities.ModuleOutputPackagingElementEntity$Compan
 com.intellij.java.workspace.entities.ModuleOutputPackagingElementEntityBuilder
 - com.intellij.java.workspace.entities.PackagingElementEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getModule():com.intellij.platform.workspace.jps.entities.ModuleId
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setModule(com.intellij.platform.workspace.jps.entities.ModuleId):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.ModuleOutputPackagingElementEntityModifications
@@ -704,10 +662,8 @@ f:com.intellij.java.workspace.entities.ModuleSourcePackagingElementEntity$Compan
 com.intellij.java.workspace.entities.ModuleSourcePackagingElementEntityBuilder
 - com.intellij.java.workspace.entities.PackagingElementEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getModule():com.intellij.platform.workspace.jps.entities.ModuleId
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setModule(com.intellij.platform.workspace.jps.entities.ModuleId):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.ModuleSourcePackagingElementEntityModifications
@@ -731,10 +687,8 @@ f:com.intellij.java.workspace.entities.ModuleTestOutputPackagingElementEntity$Co
 com.intellij.java.workspace.entities.ModuleTestOutputPackagingElementEntityBuilder
 - com.intellij.java.workspace.entities.PackagingElementEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getModule():com.intellij.platform.workspace.jps.entities.ModuleId
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setModule(com.intellij.platform.workspace.jps.entities.ModuleId):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 f:com.intellij.java.workspace.entities.ModuleTestOutputPackagingElementEntityModifications
@@ -751,9 +705,7 @@ com.intellij.java.workspace.entities.PackagingElementEntity$Builder
 - setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntity$Builder):V
 com.intellij.java.workspace.entities.PackagingElementEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getParentEntity():com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setParentEntity(com.intellij.java.workspace.entities.CompositePackagingElementEntityBuilder):V
 com.intellij.platform.workspace.jps.CustomModuleEntitySource
 - com.intellij.platform.workspace.storage.EntitySource
@@ -876,13 +828,11 @@ f:com.intellij.platform.workspace.jps.entities.ContentRootEntity$Companion
 - bs:create$default(com.intellij.platform.workspace.jps.entities.ContentRootEntity$Companion,com.intellij.platform.workspace.storage.url.VirtualFileUrl,java.util.List,com.intellij.platform.workspace.storage.EntitySource,kotlin.jvm.functions.Function1,I,java.lang.Object):com.intellij.platform.workspace.jps.entities.ContentRootEntity$Builder
 com.intellij.platform.workspace.jps.entities.ContentRootEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getExcludedPatterns():java.util.List
 - a:getExcludedUrls():java.util.List
 - a:getModule():com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder
 - a:getSourceRoots():java.util.List
 - a:getUrl():com.intellij.platform.workspace.storage.url.VirtualFileUrl
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setExcludedPatterns(java.util.List):V
 - a:setExcludedUrls(java.util.List):V
 - a:setModule(com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder):V
@@ -926,9 +876,7 @@ f:com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity$Companion
 - bs:create$default(com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity$Companion,com.intellij.platform.workspace.storage.url.VirtualFileUrl,com.intellij.platform.workspace.storage.EntitySource,kotlin.jvm.functions.Function1,I,java.lang.Object):com.intellij.platform.workspace.jps.entities.ExcludeUrlEntity$Builder
 com.intellij.platform.workspace.jps.entities.ExcludeUrlEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getUrl():com.intellij.platform.workspace.storage.url.VirtualFileUrl
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setUrl(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
 f:com.intellij.platform.workspace.jps.entities.ExcludeUrlEntityModifications
 - sf:createExcludeUrlEntity(com.intellij.platform.workspace.storage.url.VirtualFileUrl,com.intellij.platform.workspace.storage.EntitySource):com.intellij.platform.workspace.jps.entities.ExcludeUrlEntityBuilder
@@ -968,14 +916,12 @@ com.intellij.platform.workspace.jps.entities.FacetEntityBuilder
 - com.intellij.platform.workspace.jps.entities.ModuleSettingsFacetBridgeEntity$Builder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getConfigurationXmlTag():java.lang.String
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getModule():com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder
 - a:getName():java.lang.String
 - getSymbolicId():com.intellij.platform.workspace.jps.entities.FacetId
 - a:getTypeId():com.intellij.platform.workspace.jps.entities.FacetEntityTypeId
 - a:getUnderlyingFacet():com.intellij.platform.workspace.jps.entities.FacetEntityBuilder
 - a:setConfigurationXmlTag(java.lang.String):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setModule(com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder):V
 - a:setName(java.lang.String):V
 - a:setTypeId(com.intellij.platform.workspace.jps.entities.FacetEntityTypeId):V
@@ -1053,14 +999,12 @@ f:com.intellij.platform.workspace.jps.entities.LibraryEntity$Companion
 - bs:create$default(com.intellij.platform.workspace.jps.entities.LibraryEntity$Companion,java.lang.String,com.intellij.platform.workspace.jps.entities.LibraryTableId,java.util.List,com.intellij.platform.workspace.storage.EntitySource,kotlin.jvm.functions.Function1,I,java.lang.Object):com.intellij.platform.workspace.jps.entities.LibraryEntity$Builder
 com.intellij.platform.workspace.jps.entities.LibraryEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getExcludedRoots():java.util.List
 - a:getName():java.lang.String
 - a:getRoots():java.util.List
 - getSymbolicId():com.intellij.platform.workspace.jps.entities.LibraryId
 - a:getTableId():com.intellij.platform.workspace.jps.entities.LibraryTableId
 - a:getTypeId():com.intellij.platform.workspace.jps.entities.LibraryTypeId
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setExcludedRoots(java.util.List):V
 - a:setName(java.lang.String):V
 - a:setRoots(java.util.List):V
@@ -1197,14 +1141,12 @@ com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getContentRoots():java.util.List
 - a:getDependencies():java.util.List
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getModuleSettings():java.util.List
 - a:getName():java.lang.String
 - getSymbolicId():com.intellij.platform.workspace.jps.entities.ModuleId
 - a:getType():com.intellij.platform.workspace.jps.entities.ModuleTypeId
 - a:setContentRoots(java.util.List):V
 - a:setDependencies(java.util.List):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setModuleSettings(java.util.List):V
 - a:setName(java.lang.String):V
 - a:setType(com.intellij.platform.workspace.jps.entities.ModuleTypeId):V
@@ -1231,10 +1173,8 @@ com.intellij.platform.workspace.jps.entities.ModuleSettingsFacetBridgeEntity$Bui
 - com.intellij.platform.workspace.jps.entities.ModuleSettingsFacetBridgeEntityBuilder
 com.intellij.platform.workspace.jps.entities.ModuleSettingsFacetBridgeEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getModule():com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder
 - a:getName():java.lang.String
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setModule(com.intellij.platform.workspace.jps.entities.ModuleEntityBuilder):V
 - a:setName(java.lang.String):V
 f:com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
@@ -1263,9 +1203,7 @@ f:com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity$Companion
 - bs:create$default(com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity$Companion,com.intellij.platform.workspace.storage.EntitySource,kotlin.jvm.functions.Function1,I,java.lang.Object):com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity$Builder
 com.intellij.platform.workspace.jps.entities.ProjectSettingsEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getProjectSdk():com.intellij.platform.workspace.jps.entities.SdkId
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setProjectSdk(com.intellij.platform.workspace.jps.entities.SdkId):V
 f:com.intellij.platform.workspace.jps.entities.ProjectSettingsEntityKt
 - sf:modifyProjectSettingsEntity(com.intellij.platform.workspace.storage.MutableEntityStorage,com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity,kotlin.jvm.functions.Function1):com.intellij.platform.workspace.jps.entities.ProjectSettingsEntity
@@ -1309,7 +1247,6 @@ f:com.intellij.platform.workspace.jps.entities.SdkEntity$Companion
 com.intellij.platform.workspace.jps.entities.SdkEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getAdditionalData():java.lang.String
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getHomePath():com.intellij.platform.workspace.storage.url.VirtualFileUrl
 - a:getName():java.lang.String
 - a:getRoots():java.util.List
@@ -1317,7 +1254,6 @@ com.intellij.platform.workspace.jps.entities.SdkEntityBuilder
 - a:getType():java.lang.String
 - a:getVersion():java.lang.String
 - a:setAdditionalData(java.lang.String):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setHomePath(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
 - a:setName(java.lang.String):V
 - a:setRoots(java.util.List):V
@@ -1386,11 +1322,9 @@ f:com.intellij.platform.workspace.jps.entities.SourceRootEntity$Companion
 com.intellij.platform.workspace.jps.entities.SourceRootEntityBuilder
 - com.intellij.platform.workspace.storage.WorkspaceEntity$Builder
 - a:getContentRoot():com.intellij.platform.workspace.jps.entities.ContentRootEntityBuilder
-- a:getEntitySource():com.intellij.platform.workspace.storage.EntitySource
 - a:getRootTypeId():com.intellij.platform.workspace.jps.entities.SourceRootTypeId
 - a:getUrl():com.intellij.platform.workspace.storage.url.VirtualFileUrl
 - a:setContentRoot(com.intellij.platform.workspace.jps.entities.ContentRootEntityBuilder):V
-- a:setEntitySource(com.intellij.platform.workspace.storage.EntitySource):V
 - a:setRootTypeId(com.intellij.platform.workspace.jps.entities.SourceRootTypeId):V
 - a:setUrl(com.intellij.platform.workspace.storage.url.VirtualFileUrl):V
 f:com.intellij.platform.workspace.jps.entities.SourceRootEntityModifications

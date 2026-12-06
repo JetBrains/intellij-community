@@ -13,12 +13,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import org.jetbrains.annotations.ApiStatus.Internal
 
@@ -40,8 +38,7 @@ internal class LibraryPropertiesEntityImpl(private val dataSource: LibraryProper
       return dataSource.propertiesXmlTag
     }
   override val library: LibraryEntity
-    get() = snapshot.instrumentation.getParent(LIBRARY_CONNECTION_ID, this) as? LibraryEntity
-            ?: error("Parent library not found for LibraryPropertiesEntity")
+    get() = getParent(LIBRARY_CONNECTION_ID) ?: error("Parent library not found for LibraryPropertiesEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -57,19 +54,11 @@ internal class LibraryPropertiesEntityImpl(private val dataSource: LibraryProper
     internal constructor() : this(LibraryPropertiesEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(LIBRARY_CONNECTION_ID, this) == null) {
-          error("Field LibraryPropertiesEntity#library should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, LIBRARY_CONNECTION_ID)] == null) {
-          error("Field LibraryPropertiesEntity#library should be initialized")
-        }
+      if (getParent(LIBRARY_CONNECTION_ID) == null) {
+        error("Field LibraryPropertiesEntity#library should be initialized")
       }
     }
 
@@ -77,7 +66,6 @@ internal class LibraryPropertiesEntityImpl(private val dataSource: LibraryProper
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as LibraryPropertiesEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -85,25 +73,18 @@ internal class LibraryPropertiesEntityImpl(private val dataSource: LibraryProper
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var propertiesXmlTag: String?
       get() = getEntityData().propertiesXmlTag
       set(value) {
         checkModificationAllowed()
         getEntityData(true).propertiesXmlTag = value
-        changedProperty.add("propertiesXmlTag")
+        addChangedProperty("propertiesXmlTag")
       }
     override var library: LibraryEntityBuilder
       get() = getParent(LIBRARY_CONNECTION_ID) as? LibraryEntityBuilder ?: error("library is null for LibraryPropertiesEntity")
       set(value) {
         changeParent(value, LIBRARY_CONNECTION_ID)
-        changedProperty.add("library")
+        addChangedProperty("library")
       }
 
     override fun getEntityClass(): Class<LibraryPropertiesEntity> = LibraryPropertiesEntity::class.java

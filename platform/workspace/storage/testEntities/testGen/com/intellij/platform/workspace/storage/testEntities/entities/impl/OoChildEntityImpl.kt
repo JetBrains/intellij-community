@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.OoChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.OoChildEntityBuilder
@@ -38,8 +36,7 @@ internal class OoChildEntityImpl(private val dataSource: OoChildEntityData) : Oo
       return dataSource.childProperty
     }
   override val parentEntity: OoParentEntity
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? OoParentEntity
-            ?: error("Parent parentEntity not found for OoChildEntity")
+    get() = getParent(PARENTENTITY_CONNECTION_ID) ?: error("Parent parentEntity not found for OoChildEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -55,22 +52,14 @@ internal class OoChildEntityImpl(private val dataSource: OoChildEntityData) : Oo
     internal constructor() : this(OoChildEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isChildPropertyInitialized()) {
         error("Field OoChildEntity#childProperty should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENTENTITY_CONNECTION_ID, this) == null) {
-          error("Field OoChildEntity#parentEntity should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENTENTITY_CONNECTION_ID)] == null) {
-          error("Field OoChildEntity#parentEntity should be initialized")
-        }
+      if (getParent(PARENTENTITY_CONNECTION_ID) == null) {
+        error("Field OoChildEntity#parentEntity should be initialized")
       }
     }
 
@@ -78,7 +67,6 @@ internal class OoChildEntityImpl(private val dataSource: OoChildEntityData) : Oo
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as OoChildEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -86,25 +74,18 @@ internal class OoChildEntityImpl(private val dataSource: OoChildEntityData) : Oo
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var childProperty: String
       get() = getEntityData().childProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childProperty = value
-        changedProperty.add("childProperty")
+        addChangedProperty("childProperty")
       }
     override var parentEntity: OoParentEntityBuilder
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? OoParentEntityBuilder ?: error("parentEntity is null for OoChildEntity")
       set(value) {
         changeParent(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
 
     override fun getEntityClass(): Class<OoChildEntity> = OoChildEntity::class.java

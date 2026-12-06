@@ -14,7 +14,6 @@ import com.intellij.workspaceModel.test.api.impl.ChildEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface ChildEntityBuilder: WorkspaceEntityBuilder<ChildEntity>{
-override var entitySource: EntitySource
 var name: String
 var parentEntity: ParentEntityBuilder
 val symbolicId: ChildId

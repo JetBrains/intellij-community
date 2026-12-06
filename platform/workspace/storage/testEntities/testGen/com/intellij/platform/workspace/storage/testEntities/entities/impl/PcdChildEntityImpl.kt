@@ -11,14 +11,12 @@ import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.PCDId1
 import com.intellij.platform.workspace.storage.testEntities.entities.PCDId2
@@ -44,18 +42,15 @@ internal class PcdChildEntityImpl(private val dataSource: PcdChildEntityData) : 
 
   override val symbolicId: PCDIdChild =
     PCDIdChild(dataSource.data, dataSource.parent1SymbolicId_Synthetic, dataSource.parent2SymbolicId_Synthetic)
-
   override val data: Boolean
     get() {
       readField("data")
       return dataSource.data
     }
   override val parent1: PcdParent1Entity
-    get() = snapshot.instrumentation.getParent(PARENT1_CONNECTION_ID, this) as? PcdParent1Entity
-            ?: error("Parent parent1 not found for PcdChildEntity")
+    get() = getParent(PARENT1_CONNECTION_ID) ?: error("Parent parent1 not found for PcdChildEntity")
   override val parent2: PcdParent2Entity
-    get() = snapshot.instrumentation.getParent(PARENT2_CONNECTION_ID, this) as? PcdParent2Entity
-            ?: error("Parent parent2 not found for PcdChildEntity")
+    get() = getParent(PARENT2_CONNECTION_ID) ?: error("Parent parent2 not found for PcdChildEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -71,29 +66,14 @@ internal class PcdChildEntityImpl(private val dataSource: PcdChildEntityData) : 
     internal constructor() : this(PcdChildEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENT1_CONNECTION_ID, this) == null) {
-          error("Field PcdChildEntity#parent1 should be initialized")
-        }
+      if (getParent(PARENT1_CONNECTION_ID) == null) {
+        error("Field PcdChildEntity#parent1 should be initialized")
       }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENT1_CONNECTION_ID)] == null) {
-          error("Field PcdChildEntity#parent1 should be initialized")
-        }
-      }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENT2_CONNECTION_ID, this) == null) {
-          error("Field PcdChildEntity#parent2 should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENT2_CONNECTION_ID)] == null) {
-          error("Field PcdChildEntity#parent2 should be initialized")
-        }
+      if (getParent(PARENT2_CONNECTION_ID) == null) {
+        error("Field PcdChildEntity#parent2 should be initialized")
       }
       if (!getEntityData().isParent1SymbolicId_SyntheticInitialized()) {
         error("Field PcdChildEntity#parent1 should be initialized")
@@ -107,7 +87,6 @@ internal class PcdChildEntityImpl(private val dataSource: PcdChildEntityData) : 
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as PcdChildEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -115,31 +94,24 @@ internal class PcdChildEntityImpl(private val dataSource: PcdChildEntityData) : 
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: Boolean
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var parent1: PcdParent1EntityBuilder
       get() = getParent(PARENT1_CONNECTION_ID) as? PcdParent1EntityBuilder ?: error("parent1 is null for PcdChildEntity")
       set(value) {
         changeParent(value, PARENT1_CONNECTION_ID)
-        changedProperty.add("parent1")
+        addChangedProperty("parent1")
       }
     override var parent2: PcdParent2EntityBuilder
       get() = getParent(PARENT2_CONNECTION_ID) as? PcdParent2EntityBuilder ?: error("parent2 is null for PcdChildEntity")
       set(value) {
         changeParentOfMany(value, PARENT2_CONNECTION_ID)
-        changedProperty.add("parent2")
+        addChangedProperty("parent2")
       }
 
     override fun getEntityClass(): Class<PcdChildEntity> = PcdChildEntity::class.java

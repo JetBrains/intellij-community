@@ -13,14 +13,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceSet
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceSet
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.kotlin.idea.base.projectStructure.forwardDeclarations.KotlinForwardDeclarationsWorkspaceEntity
@@ -47,8 +45,7 @@ internal class KotlinForwardDeclarationsWorkspaceEntityImpl(private val dataSour
             return dataSource.forwardDeclarationRoots
         }
     override val library: LibraryEntity
-        get() = snapshot.instrumentation.getParent(LIBRARY_CONNECTION_ID, this) as? LibraryEntity
-            ?: error("Parent library not found for KotlinForwardDeclarationsWorkspaceEntity")
+        get() = getParent(LIBRARY_CONNECTION_ID) ?: error("Parent library not found for KotlinForwardDeclarationsWorkspaceEntity")
     override val entitySource: EntitySource
         get() {
             readField("entitySource")
@@ -65,21 +62,14 @@ internal class KotlinForwardDeclarationsWorkspaceEntityImpl(private val dataSour
         internal constructor() : this(KotlinForwardDeclarationsWorkspaceEntityData())
 
         override fun checkInitialization() {
-            val _diff = diff
             if (!getEntityData().isEntitySourceInitialized()) {
                 error("Field WorkspaceEntity#entitySource should be initialized")
             }
             if (!getEntityData().isForwardDeclarationRootsInitialized()) {
                 error("Field KotlinForwardDeclarationsWorkspaceEntity#forwardDeclarationRoots should be initialized")
             }
-            if (_diff != null) {
-                if (_diff.instrumentation.getParentBuilder(LIBRARY_CONNECTION_ID, this) == null) {
-                    error("Field KotlinForwardDeclarationsWorkspaceEntity#library should be initialized")
-                }
-            } else {
-                if (this.entityLinks[EntityLink(false, LIBRARY_CONNECTION_ID)] == null) {
-                    error("Field KotlinForwardDeclarationsWorkspaceEntity#library should be initialized")
-                }
+            if (getParent(LIBRARY_CONNECTION_ID) == null) {
+                error("Field KotlinForwardDeclarationsWorkspaceEntity#library should be initialized")
             }
         }
 
@@ -94,7 +84,6 @@ internal class KotlinForwardDeclarationsWorkspaceEntityImpl(private val dataSour
             }
         }
 
-        // Relabeling code, move information from dataSource to this builder
         override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
             dataSource as KotlinForwardDeclarationsWorkspaceEntity
             if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -103,21 +92,14 @@ internal class KotlinForwardDeclarationsWorkspaceEntityImpl(private val dataSour
             updateChildToParentReferences(parents)
         }
 
-        override var entitySource: EntitySource
-            get() = getEntityData().entitySource
-            set(value) {
-                checkModificationAllowed()
-                getEntityData(true).entitySource = value
-                changedProperty.add("entitySource")
-            }
         private val forwardDeclarationRootsUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
-            changedProperty.add("forwardDeclarationRoots")
+            addChangedProperty("forwardDeclarationRoots")
         }
         override var forwardDeclarationRoots: MutableSet<VirtualFileUrl>
             get() {
                 val collection_forwardDeclarationRoots = getEntityData().forwardDeclarationRoots
                 if (collection_forwardDeclarationRoots !is MutableWorkspaceSet) return collection_forwardDeclarationRoots
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_forwardDeclarationRoots.setModificationUpdateAction(forwardDeclarationRootsUpdater)
                 } else {
                     collection_forwardDeclarationRoots.cleanModificationUpdateAction()
@@ -134,7 +116,7 @@ internal class KotlinForwardDeclarationsWorkspaceEntityImpl(private val dataSour
                 ?: error("library is null for KotlinForwardDeclarationsWorkspaceEntity")
             set(value) {
                 changeParent(value, LIBRARY_CONNECTION_ID)
-                changedProperty.add("library")
+                addChangedProperty("library")
             }
 
         override fun getEntityClass(): Class<KotlinForwardDeclarationsWorkspaceEntity> =

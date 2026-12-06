@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Parent
 
 @GeneratedCodeApiVersion(3)
 interface ParentWithIdBuilder : WorkspaceEntityBuilder<ParentWithId> {
-  override var entitySource: EntitySource
   var myId: String
   var parent: GrandParentWithIdBuilder
   var children: List<ChildWithIdBuilder>

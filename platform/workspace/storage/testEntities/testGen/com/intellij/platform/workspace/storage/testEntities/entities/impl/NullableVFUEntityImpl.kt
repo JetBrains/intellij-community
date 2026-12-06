@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class NullableVFUEntityImpl(private val dataSource: NullableVFUEntityData) : NullableVFUEntity, WorkspaceEntityBase(dataSource) {
-
   override val data: String
     get() {
       readField("data")
@@ -40,16 +38,11 @@ internal class NullableVFUEntityImpl(private val dataSource: NullableVFUEntityDa
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: NullableVFUEntityData?) : ModifiableWorkspaceEntityBase<NullableVFUEntity, NullableVFUEntityData>(result),
                                                            NullableVFUEntityBuilder {
     internal constructor() : this(NullableVFUEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -58,11 +51,6 @@ internal class NullableVFUEntityImpl(private val dataSource: NullableVFUEntityDa
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as NullableVFUEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -75,28 +63,20 @@ internal class NullableVFUEntityImpl(private val dataSource: NullableVFUEntityDa
       index(this, "fileProperty", this.fileProperty)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var fileProperty: VirtualFileUrl?
       get() = getEntityData().fileProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).fileProperty = value
-        changedProperty.add("fileProperty")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("fileProperty")
+        if (inDiff()) {
           index(this, "fileProperty", value)
         }
       }
@@ -124,11 +104,6 @@ internal class NullableVFUEntityData : WorkspaceEntityData<NullableVFUEntity>() 
     return NullableVFUEntity(data, entitySource) {
       this.fileProperty = this@NullableVFUEntityData.fileProperty
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

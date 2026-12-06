@@ -4,7 +4,6 @@
 package com.intellij.java.workspace.entities.impl
 
 import com.intellij.java.workspace.entities.ArtifactsOrderEntity
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -24,7 +23,6 @@ import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ArtifactsOrderEntityImpl(private val dataSource: ArtifactsOrderEntityData) : ArtifactsOrderEntity,
                                                                                             WorkspaceEntityBase(dataSource) {
-
   override val orderOfArtifacts: List<String>
     get() {
       readField("orderOfArtifacts")
@@ -36,26 +34,17 @@ internal class ArtifactsOrderEntityImpl(private val dataSource: ArtifactsOrderEn
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ArtifactsOrderEntityData?) :
     ModifiableWorkspaceEntityBase<ArtifactsOrderEntity, ArtifactsOrderEntityData>(result), ArtifactsOrderEntity.Builder {
     internal constructor() : this(ArtifactsOrderEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isOrderOfArtifactsInitialized()) {
         error("Field ArtifactsOrderEntity#orderOfArtifacts should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -65,7 +54,6 @@ internal class ArtifactsOrderEntityImpl(private val dataSource: ArtifactsOrderEn
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ArtifactsOrderEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -73,21 +61,14 @@ internal class ArtifactsOrderEntityImpl(private val dataSource: ArtifactsOrderEn
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val orderOfArtifactsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("orderOfArtifacts")
+      addChangedProperty("orderOfArtifacts")
     }
     override var orderOfArtifacts: MutableList<String>
       get() {
         val collection_orderOfArtifacts = getEntityData().orderOfArtifacts
         if (collection_orderOfArtifacts !is MutableWorkspaceList) return collection_orderOfArtifacts
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_orderOfArtifacts.setModificationUpdateAction(orderOfArtifactsUpdater)
         }
         else {
@@ -128,11 +109,6 @@ internal class ArtifactsOrderEntityData : WorkspaceEntityData<ArtifactsOrderEnti
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ArtifactsOrderEntity(orderOfArtifacts, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

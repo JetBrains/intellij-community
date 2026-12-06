@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.SelfLi
 
 @GeneratedCodeApiVersion(3)
 interface SelfLinkedEntityBuilder : WorkspaceEntityBuilder<SelfLinkedEntity> {
-  override var entitySource: EntitySource
   var parentEntity: SelfLinkedEntityBuilder?
 }
 

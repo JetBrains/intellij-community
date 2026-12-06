@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.TreeMu
 
 @GeneratedCodeApiVersion(3)
 interface TreeMultiparentLeafEntityBuilder : WorkspaceEntityBuilder<TreeMultiparentLeafEntity> {
-  override var entitySource: EntitySource
   var data: String
   var mainParent: TreeMultiparentRootEntityBuilder?
   var leafParent: TreeMultiparentLeafEntityBuilder?

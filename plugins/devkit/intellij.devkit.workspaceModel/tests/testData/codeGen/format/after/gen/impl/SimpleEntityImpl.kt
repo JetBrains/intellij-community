@@ -5,7 +5,6 @@
 package com.intellij.workspaceModel.test.api.impl
 
 import com.intellij.another.module.ClassToImport
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import com.intellij.workspaceModel.test.api.SimpleEntityBuilder
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class SimpleEntityImpl(private val dataSource: SimpleEntityData) : SimpleEntity,
     WorkspaceEntityBase(dataSource) {
-
     override val version: Int
         get() {
             readField("version")
@@ -52,16 +50,11 @@ internal class SimpleEntityImpl(private val dataSource: SimpleEntityData) : Simp
             return dataSource.entitySource
         }
 
-    override fun connectionIdList(): List<ConnectionId> {
-        return emptyList()
-    }
-
     internal class Builder(result: SimpleEntityData?) :
         ModifiableWorkspaceEntityBase<SimpleEntity, SimpleEntityData>(result), SimpleEntityBuilder {
         internal constructor() : this(SimpleEntityData())
 
         override fun checkInitialization() {
-            val _diff = diff
             if (!getEntityData().isEntitySourceInitialized()) {
                 error("Field WorkspaceEntity#entitySource should be initialized")
             }
@@ -73,11 +66,6 @@ internal class SimpleEntityImpl(private val dataSource: SimpleEntityData) : Simp
             }
         }
 
-        override fun connectionIdList(): List<ConnectionId> {
-            return emptyList()
-        }
-
-        // Relabeling code, move information from dataSource to this builder
         override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
             dataSource as SimpleEntity
             if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -88,40 +76,33 @@ internal class SimpleEntityImpl(private val dataSource: SimpleEntityData) : Simp
             updateChildToParentReferences(parents)
         }
 
-        override var entitySource: EntitySource
-            get() = getEntityData().entitySource
-            set(value) {
-                checkModificationAllowed()
-                getEntityData(true).entitySource = value
-                changedProperty.add("entitySource")
-            }
         override var version: Int
             get() = getEntityData().version
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).version = value
-                changedProperty.add("version")
+                addChangedProperty("version")
             }
         override var name: String
             get() = getEntityData().name
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).name = value
-                changedProperty.add("name")
+                addChangedProperty("name")
             }
         override var isSimple: Boolean
             get() = getEntityData().isSimple
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).isSimple = value
-                changedProperty.add("isSimple")
+                addChangedProperty("isSimple")
             }
         override var imported: ClassToImport
             get() = getEntityData().imported
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).imported = value
-                changedProperty.add("imported")
+                addChangedProperty("imported")
             }
 
         override fun getEntityClass(): Class<SimpleEntity> = SimpleEntity::class.java
@@ -148,11 +129,6 @@ internal class SimpleEntityData : WorkspaceEntityData<SimpleEntity>() {
 
     override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
         return SimpleEntity(version, name, isSimple, imported, entitySource)
-    }
-
-    override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-        val res = mutableListOf<Class<out WorkspaceEntity>>()
-        return res
     }
 
     override fun equals(other: Any?): Boolean {

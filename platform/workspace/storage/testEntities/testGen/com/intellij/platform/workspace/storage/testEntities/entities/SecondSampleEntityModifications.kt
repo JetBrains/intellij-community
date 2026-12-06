@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Second
 
 @GeneratedCodeApiVersion(3)
 interface SecondSampleEntityBuilder : WorkspaceEntityBuilder<SecondSampleEntity> {
-  override var entitySource: EntitySource
   var intProperty: Int
 }
 

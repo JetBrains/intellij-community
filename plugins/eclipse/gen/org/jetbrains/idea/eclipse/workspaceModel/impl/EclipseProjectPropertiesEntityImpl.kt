@@ -12,14 +12,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.idea.eclipse.config.EclipseProjectPropertiesEntity
@@ -39,8 +37,7 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
   }
 
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for EclipseProjectPropertiesEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for EclipseProjectPropertiesEntity")
   override val variablePaths: Map<String, String>
     get() {
       readField("variablePaths")
@@ -92,19 +89,11 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
     internal constructor() : this(EclipseProjectPropertiesEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field EclipseProjectPropertiesEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field EclipseProjectPropertiesEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field EclipseProjectPropertiesEntity#module should be initialized")
       }
       if (!getEntityData().isVariablePathsInitialized()) {
         error("Field EclipseProjectPropertiesEntity#variablePaths should be initialized")
@@ -142,7 +131,6 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as EclipseProjectPropertiesEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -157,34 +145,27 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var module: ModuleEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for EclipseProjectPropertiesEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
     override var variablePaths: Map<String, String>
       get() = getEntityData().variablePaths
       set(value) {
         checkModificationAllowed()
         getEntityData(true).variablePaths = value
-        changedProperty.add("variablePaths")
+        addChangedProperty("variablePaths")
       }
     private val eclipseUrlsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("eclipseUrls")
+      addChangedProperty("eclipseUrls")
     }
     override var eclipseUrls: MutableList<VirtualFileUrl>
       get() {
         val collection_eclipseUrls = getEntityData().eclipseUrls
         if (collection_eclipseUrls !is MutableWorkspaceList) return collection_eclipseUrls
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_eclipseUrls.setModificationUpdateAction(eclipseUrlsUpdater)
         }
         else {
@@ -198,13 +179,13 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
         eclipseUrlsUpdater.invoke(value)
       }
     private val unknownConsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("unknownCons")
+      addChangedProperty("unknownCons")
     }
     override var unknownCons: MutableList<String>
       get() {
         val collection_unknownCons = getEntityData().unknownCons
         if (collection_unknownCons !is MutableWorkspaceList) return collection_unknownCons
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_unknownCons.setModificationUpdateAction(unknownConsUpdater)
         }
         else {
@@ -218,13 +199,13 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
         unknownConsUpdater.invoke(value)
       }
     private val knownConsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("knownCons")
+      addChangedProperty("knownCons")
     }
     override var knownCons: MutableList<String>
       get() {
         val collection_knownCons = getEntityData().knownCons
         if (collection_knownCons !is MutableWorkspaceList) return collection_knownCons
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_knownCons.setModificationUpdateAction(knownConsUpdater)
         }
         else {
@@ -242,21 +223,21 @@ internal class EclipseProjectPropertiesEntityImpl(private val dataSource: Eclips
       set(value) {
         checkModificationAllowed()
         getEntityData(true).forceConfigureJdk = value
-        changedProperty.add("forceConfigureJdk")
+        addChangedProperty("forceConfigureJdk")
       }
     override var expectedModuleSourcePlace: Int
       get() = getEntityData().expectedModuleSourcePlace
       set(value) {
         checkModificationAllowed()
         getEntityData(true).expectedModuleSourcePlace = value
-        changedProperty.add("expectedModuleSourcePlace")
+        addChangedProperty("expectedModuleSourcePlace")
       }
     override var srcPlace: Map<String, Int>
       get() = getEntityData().srcPlace
       set(value) {
         checkModificationAllowed()
         getEntityData(true).srcPlace = value
-        changedProperty.add("srcPlace")
+        addChangedProperty("srcPlace")
       }
 
     override fun getEntityClass(): Class<EclipseProjectPropertiesEntity> = EclipseProjectPropertiesEntity::class.java

@@ -11,7 +11,6 @@ import com.intellij.workspaceModel.test.api.impl.NoCompatibilityEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface NoCompatibilityEntityBuilder: WorkspaceEntityBuilder<NoCompatibilityEntity>{
-override var entitySource: EntitySource
 var version: Int
 var name: String
 var isSimple: Boolean

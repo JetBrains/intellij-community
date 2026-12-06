@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.FacetTestEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.FacetTestEntityBuilder
@@ -34,7 +32,6 @@ internal class FacetTestEntityImpl(private val dataSource: FacetTestEntityData) 
   }
 
   override val symbolicId: FacetTestEntitySymbolicId = super.symbolicId
-
   override val data: String
     get() {
       readField("data")
@@ -46,8 +43,7 @@ internal class FacetTestEntityImpl(private val dataSource: FacetTestEntityData) 
       return dataSource.moreData
     }
   override val module: ModuleTestEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleTestEntity
-            ?: error("Parent module not found for FacetTestEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for FacetTestEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -63,7 +59,6 @@ internal class FacetTestEntityImpl(private val dataSource: FacetTestEntityData) 
     internal constructor() : this(FacetTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -73,15 +68,8 @@ internal class FacetTestEntityImpl(private val dataSource: FacetTestEntityData) 
       if (!getEntityData().isMoreDataInitialized()) {
         error("Field FacetTestEntity#moreData should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field FacetTestEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field FacetTestEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field FacetTestEntity#module should be initialized")
       }
     }
 
@@ -89,7 +77,6 @@ internal class FacetTestEntityImpl(private val dataSource: FacetTestEntityData) 
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as FacetTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -98,32 +85,25 @@ internal class FacetTestEntityImpl(private val dataSource: FacetTestEntityData) 
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var moreData: String
       get() = getEntityData().moreData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).moreData = value
-        changedProperty.add("moreData")
+        addChangedProperty("moreData")
       }
     override var module: ModuleTestEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleTestEntityBuilder ?: error("module is null for FacetTestEntity")
       set(value) {
         changeParentOfMany(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
 
     override fun getEntityClass(): Class<FacetTestEntity> = FacetTestEntity::class.java

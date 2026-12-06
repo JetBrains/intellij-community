@@ -14,14 +14,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -38,8 +36,7 @@ internal class JavaCompilerProjectSettingsEntityImpl(private val dataSource: Jav
   }
 
   override val projectSettings: ProjectSettingsEntity
-    get() = snapshot.instrumentation.getParent(PROJECTSETTINGS_CONNECTION_ID, this) as? ProjectSettingsEntity
-            ?: error("Parent projectSettings not found for JavaCompilerProjectSettingsEntity")
+    get() = getParent(PROJECTSETTINGS_CONNECTION_ID) ?: error("Parent projectSettings not found for JavaCompilerProjectSettingsEntity")
   override val additionalOptions: List<String>
     get() {
       readField("additionalOptions")
@@ -66,19 +63,11 @@ internal class JavaCompilerProjectSettingsEntityImpl(private val dataSource: Jav
     internal constructor() : this(JavaCompilerProjectSettingsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PROJECTSETTINGS_CONNECTION_ID, this) == null) {
-          error("Field JavaCompilerProjectSettingsEntity#projectSettings should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PROJECTSETTINGS_CONNECTION_ID)] == null) {
-          error("Field JavaCompilerProjectSettingsEntity#projectSettings should be initialized")
-        }
+      if (getParent(PROJECTSETTINGS_CONNECTION_ID) == null) {
+        error("Field JavaCompilerProjectSettingsEntity#projectSettings should be initialized")
       }
       if (!getEntityData().isAdditionalOptionsInitialized()) {
         error("Field JavaCompilerProjectSettingsEntity#additionalOptions should be initialized")
@@ -96,7 +85,6 @@ internal class JavaCompilerProjectSettingsEntityImpl(private val dataSource: Jav
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as JavaCompilerProjectSettingsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -110,28 +98,21 @@ internal class JavaCompilerProjectSettingsEntityImpl(private val dataSource: Jav
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var projectSettings: ProjectSettingsEntityBuilder
       get() = getParent(PROJECTSETTINGS_CONNECTION_ID) as? ProjectSettingsEntityBuilder
               ?: error("projectSettings is null for JavaCompilerProjectSettingsEntity")
       set(value) {
         changeParent(value, PROJECTSETTINGS_CONNECTION_ID)
-        changedProperty.add("projectSettings")
+        addChangedProperty("projectSettings")
       }
     private val additionalOptionsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("additionalOptions")
+      addChangedProperty("additionalOptions")
     }
     override var additionalOptions: MutableList<String>
       get() {
         val collection_additionalOptions = getEntityData().additionalOptions
         if (collection_additionalOptions !is MutableWorkspaceList) return collection_additionalOptions
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_additionalOptions.setModificationUpdateAction(additionalOptionsUpdater)
         }
         else {
@@ -149,35 +130,35 @@ internal class JavaCompilerProjectSettingsEntityImpl(private val dataSource: Jav
       set(value) {
         checkModificationAllowed()
         getEntityData(true).preferTargetJdkCompiler = value
-        changedProperty.add("preferTargetJdkCompiler")
+        addChangedProperty("preferTargetJdkCompiler")
       }
     override var debuggingInfo: Boolean
       get() = getEntityData().debuggingInfo
       set(value) {
         checkModificationAllowed()
         getEntityData(true).debuggingInfo = value
-        changedProperty.add("debuggingInfo")
+        addChangedProperty("debuggingInfo")
       }
     override var generateNoWarnings: Boolean
       get() = getEntityData().generateNoWarnings
       set(value) {
         checkModificationAllowed()
         getEntityData(true).generateNoWarnings = value
-        changedProperty.add("generateNoWarnings")
+        addChangedProperty("generateNoWarnings")
       }
     override var deprecation: Boolean
       get() = getEntityData().deprecation
       set(value) {
         checkModificationAllowed()
         getEntityData(true).deprecation = value
-        changedProperty.add("deprecation")
+        addChangedProperty("deprecation")
       }
     override var maximumHeapSize: Int
       get() = getEntityData().maximumHeapSize
       set(value) {
         checkModificationAllowed()
         getEntityData(true).maximumHeapSize = value
-        changedProperty.add("maximumHeapSize")
+        addChangedProperty("maximumHeapSize")
       }
 
     override fun getEntityClass(): Class<JavaCompilerProjectSettingsEntity> = JavaCompilerProjectSettingsEntity::class.java

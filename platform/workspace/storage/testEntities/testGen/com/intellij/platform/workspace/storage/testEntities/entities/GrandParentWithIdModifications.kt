@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.GrandP
 
 @GeneratedCodeApiVersion(3)
 interface GrandParentWithIdBuilder : WorkspaceEntityBuilder<GrandParentWithId> {
-  override var entitySource: EntitySource
   var myId: String
   val symbolicId: GrandParentWithId.GrandParentId
     get() = GrandParentWithId.GrandParentId(myId)

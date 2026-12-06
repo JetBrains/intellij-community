@@ -15,6 +15,7 @@ import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
 import com.intellij.platform.workspace.storage.impl.VersionedStorageChangeInternal
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
+import com.intellij.platform.workspace.storage.impl.getSnapshotInternal
 import com.intellij.serviceContainer.AlreadyDisposedException
 import com.intellij.testFramework.LeakHunter
 import com.intellij.testFramework.reportSoftAssertFailure
@@ -187,7 +188,7 @@ private fun Project.collectEntityStorages(): List<EntityStorage> {
     storages += event.storageBefore
     storages += event.storageAfter
     storages += (event as? VersionedStorageChangeInternal)?.getAllChanges().orEmpty().mapNotNull {
-      (it.newEntity as? WorkspaceEntityBase)?.snapshot
+      (it.newEntity as? WorkspaceEntityBase)?.getSnapshotInternal()
     }
   }
   storages += workspaceModel.currentSnapshot

@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWithId
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWithIdBuilder
@@ -33,15 +31,13 @@ internal class ChildWithIdImpl(private val dataSource: ChildWithIdData) : ChildW
   }
 
   override val symbolicId: ChildWithId.ChildId = super.symbolicId
-
   override val myId: String
     get() {
       readField("myId")
       return dataSource.myId
     }
   override val parent: ParentWithId
-    get() = snapshot.instrumentation.getParent(PARENT_CONNECTION_ID, this) as? ParentWithId
-            ?: error("Parent parent not found for ChildWithId")
+    get() = getParent(PARENT_CONNECTION_ID) ?: error("Parent parent not found for ChildWithId")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -57,22 +53,14 @@ internal class ChildWithIdImpl(private val dataSource: ChildWithIdData) : ChildW
     internal constructor() : this(ChildWithIdData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isMyIdInitialized()) {
         error("Field ChildWithId#myId should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENT_CONNECTION_ID, this) == null) {
-          error("Field ChildWithId#parent should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENT_CONNECTION_ID)] == null) {
-          error("Field ChildWithId#parent should be initialized")
-        }
+      if (getParent(PARENT_CONNECTION_ID) == null) {
+        error("Field ChildWithId#parent should be initialized")
       }
     }
 
@@ -80,7 +68,6 @@ internal class ChildWithIdImpl(private val dataSource: ChildWithIdData) : ChildW
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ChildWithId
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -88,25 +75,18 @@ internal class ChildWithIdImpl(private val dataSource: ChildWithIdData) : ChildW
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var myId: String
       get() = getEntityData().myId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myId = value
-        changedProperty.add("myId")
+        addChangedProperty("myId")
       }
     override var parent: ParentWithIdBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? ParentWithIdBuilder ?: error("parent is null for ChildWithId")
       set(value) {
         changeParentOfMany(value, PARENT_CONNECTION_ID)
-        changedProperty.add("parent")
+        addChangedProperty("parent")
       }
 
     override fun getEntityClass(): Class<ChildWithId> = ChildWithId::class.java

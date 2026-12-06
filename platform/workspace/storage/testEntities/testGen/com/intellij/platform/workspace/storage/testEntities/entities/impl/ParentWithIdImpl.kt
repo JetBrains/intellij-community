@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWithId
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWithIdBuilder
@@ -37,19 +35,15 @@ internal class ParentWithIdImpl(private val dataSource: ParentWithIdData) : Pare
   }
 
   override val symbolicId: ParentWithId.ParentId = super.symbolicId
-
   override val myId: String
     get() {
       readField("myId")
       return dataSource.myId
     }
   override val parent: GrandParentWithId
-    get() = snapshot.instrumentation.getParent(PARENT_CONNECTION_ID, this) as? GrandParentWithId
-            ?: error("Parent parent not found for ParentWithId")
+    get() = getParent(PARENT_CONNECTION_ID) ?: error("Parent parent not found for ParentWithId")
   override val children: List<ChildWithId>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<ChildWithId>)?.toList()
-            ?: error("Children list children not found for ParentWithId")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for ParentWithId")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -65,22 +59,14 @@ internal class ParentWithIdImpl(private val dataSource: ParentWithIdData) : Pare
     internal constructor() : this(ParentWithIdData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isMyIdInitialized()) {
         error("Field ParentWithId#myId should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENT_CONNECTION_ID, this) == null) {
-          error("Field ParentWithId#parent should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENT_CONNECTION_ID)] == null) {
-          error("Field ParentWithId#parent should be initialized")
-        }
+      if (getParent(PARENT_CONNECTION_ID) == null) {
+        error("Field ParentWithId#parent should be initialized")
       }
     }
 
@@ -88,7 +74,6 @@ internal class ParentWithIdImpl(private val dataSource: ParentWithIdData) : Pare
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ParentWithId
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -96,32 +81,25 @@ internal class ParentWithIdImpl(private val dataSource: ParentWithIdData) : Pare
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var myId: String
       get() = getEntityData().myId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).myId = value
-        changedProperty.add("myId")
+        addChangedProperty("myId")
       }
     override var parent: GrandParentWithIdBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? GrandParentWithIdBuilder ?: error("parent is null for ParentWithId")
       set(value) {
         changeParentOfMany(value, PARENT_CONNECTION_ID)
-        changedProperty.add("parent")
+        addChangedProperty("parent")
       }
     override var children: List<ChildWithIdBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildWithIdBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
 
     override fun getEntityClass(): Class<ParentWithId> = ParentWithId::class.java

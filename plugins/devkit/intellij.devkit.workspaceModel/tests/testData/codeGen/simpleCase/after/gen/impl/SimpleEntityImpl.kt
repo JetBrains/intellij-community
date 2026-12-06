@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -20,7 +19,6 @@ import com.intellij.workspaceModel.test.api.SimpleEntityBuilder
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class SimpleEntityImpl(private val dataSource: SimpleEntityData): SimpleEntity, WorkspaceEntityBase(dataSource){
-
 override val version: Int
 get(){
 readField("version")
@@ -71,13 +69,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: SimpleEntityData?): ModifiableWorkspaceEntityBase<SimpleEntity, SimpleEntityData>(result), SimpleEntityBuilder{
 internal constructor(): this(SimpleEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -85,10 +79,6 @@ if (!getEntityData().isNameInitialized()){
 error("Field SimpleEntity#name should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as SimpleEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -103,75 +93,68 @@ if (this.short != dataSource.short) this.short = dataSource.short
 if (this.byte != dataSource.byte) this.byte = dataSource.byte
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var version: Int
 get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-changedProperty.add("version")
+addChangedProperty("version")
 }
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var isSimple: Boolean
 get() = getEntityData().isSimple
 set(value){
 checkModificationAllowed()
 getEntityData(true).isSimple = value
-changedProperty.add("isSimple")
+addChangedProperty("isSimple")
 }
 override var char: Char
 get() = getEntityData().char
 set(value){
 checkModificationAllowed()
 getEntityData(true).char = value
-changedProperty.add("char")
+addChangedProperty("char")
 }
 override var long: Long
 get() = getEntityData().long
 set(value){
 checkModificationAllowed()
 getEntityData(true).long = value
-changedProperty.add("long")
+addChangedProperty("long")
 }
 override var float: Float
 get() = getEntityData().float
 set(value){
 checkModificationAllowed()
 getEntityData(true).float = value
-changedProperty.add("float")
+addChangedProperty("float")
 }
 override var double: Double
 get() = getEntityData().double
 set(value){
 checkModificationAllowed()
 getEntityData(true).double = value
-changedProperty.add("double")
+addChangedProperty("double")
 }
 override var short: Short
 get() = getEntityData().short
 set(value){
 checkModificationAllowed()
 getEntityData(true).short = value
-changedProperty.add("short")
+addChangedProperty("short")
 }
 override var byte: Byte
 get() = getEntityData().byte
 set(value){
 checkModificationAllowed()
 getEntityData(true).byte = value
-changedProperty.add("byte")
+addChangedProperty("byte")
 }
 override fun getEntityClass(): Class<SimpleEntity> = SimpleEntity::class.java
 }
@@ -198,10 +181,6 @@ return SimpleEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return SimpleEntity(version, name, isSimple, char, long, float, double, short, byte, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

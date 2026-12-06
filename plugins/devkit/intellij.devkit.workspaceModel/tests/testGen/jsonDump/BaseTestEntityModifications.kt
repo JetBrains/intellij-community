@@ -15,7 +15,6 @@ import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspac
 
 @GeneratedCodeApiVersion(3)
 interface BaseTestEntityBuilder : WorkspaceEntityBuilder<BaseTestEntity> {
-  override var entitySource: EntitySource
   var name: String
   var children: List<ChildEntityBuilder>
   var singleChild: SingleChildBuilder?

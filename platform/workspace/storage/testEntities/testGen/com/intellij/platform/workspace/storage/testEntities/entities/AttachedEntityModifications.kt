@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Attach
 
 @GeneratedCodeApiVersion(3)
 interface AttachedEntityBuilder : WorkspaceEntityBuilder<AttachedEntity> {
-  override var entitySource: EntitySource
   var ref: MainEntityBuilder
   var data: String
 }

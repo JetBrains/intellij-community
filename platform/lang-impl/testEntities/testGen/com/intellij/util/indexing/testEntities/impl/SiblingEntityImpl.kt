@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.util.indexing.testEntities.ParentTestEntity
 import com.intellij.util.indexing.testEntities.ParentTestEntityBuilder
@@ -33,8 +31,7 @@ internal class SiblingEntityImpl(private val dataSource: SiblingEntityData) : Si
   }
 
   override val parent: ParentTestEntity
-    get() = snapshot.instrumentation.getParent(PARENT_CONNECTION_ID, this) as? ParentTestEntity
-            ?: error("Parent parent not found for SiblingEntity")
+    get() = getParent(PARENT_CONNECTION_ID) ?: error("Parent parent not found for SiblingEntity")
   override val customSiblingProperty: String
     get() {
       readField("customSiblingProperty")
@@ -55,19 +52,11 @@ internal class SiblingEntityImpl(private val dataSource: SiblingEntityData) : Si
     internal constructor() : this(SiblingEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENT_CONNECTION_ID, this) == null) {
-          error("Field SiblingEntity#parent should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENT_CONNECTION_ID)] == null) {
-          error("Field SiblingEntity#parent should be initialized")
-        }
+      if (getParent(PARENT_CONNECTION_ID) == null) {
+        error("Field SiblingEntity#parent should be initialized")
       }
       if (!getEntityData().isCustomSiblingPropertyInitialized()) {
         error("Field SiblingEntity#customSiblingProperty should be initialized")
@@ -78,7 +67,6 @@ internal class SiblingEntityImpl(private val dataSource: SiblingEntityData) : Si
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SiblingEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -86,25 +74,18 @@ internal class SiblingEntityImpl(private val dataSource: SiblingEntityData) : Si
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parent: ParentTestEntityBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? ParentTestEntityBuilder ?: error("parent is null for SiblingEntity")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        changedProperty.add("parent")
+        addChangedProperty("parent")
       }
     override var customSiblingProperty: String
       get() = getEntityData().customSiblingProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).customSiblingProperty = value
-        changedProperty.add("customSiblingProperty")
+        addChangedProperty("customSiblingProperty")
       }
 
     override fun getEntityClass(): Class<SiblingEntity> = SiblingEntity::class.java

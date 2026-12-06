@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildWithOptionalParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.XChildWithOptionalParentEntityBuilder
@@ -40,7 +39,7 @@ internal class XChildWithOptionalParentEntityImpl(private val dataSource: XChild
       return dataSource.childProperty
     }
   override val optionalParent: XParentEntity?
-    get() = snapshot.instrumentation.getParent(OPTIONALPARENT_CONNECTION_ID, this) as? XParentEntity
+    get() = getParent(OPTIONALPARENT_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -57,7 +56,6 @@ internal class XChildWithOptionalParentEntityImpl(private val dataSource: XChild
     internal constructor() : this(XChildWithOptionalParentEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -70,7 +68,6 @@ internal class XChildWithOptionalParentEntityImpl(private val dataSource: XChild
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as XChildWithOptionalParentEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -78,26 +75,19 @@ internal class XChildWithOptionalParentEntityImpl(private val dataSource: XChild
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var childProperty: String
       get() = getEntityData().childProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).childProperty = value
-        changedProperty.add("childProperty")
+        addChangedProperty("childProperty")
       }
     override var optionalParent: XParentEntityBuilder?
       get() = getParent(OPTIONALPARENT_CONNECTION_ID) as? XParentEntityBuilder?
               ?: error("optionalParent is null for XChildWithOptionalParentEntity")
       set(value) {
         changeParentOfMany(value, OPTIONALPARENT_CONNECTION_ID)
-        changedProperty.add("optionalParent")
+        addChangedProperty("optionalParent")
       }
 
     override fun getEntityClass(): Class<XChildWithOptionalParentEntity> = XChildWithOptionalParentEntity::class.java
@@ -124,11 +114,6 @@ internal class XChildWithOptionalParentEntityData : WorkspaceEntityData<XChildWi
     return XChildWithOptionalParentEntity(childProperty, entitySource) {
       this.optionalParent = parents.filterIsInstance<XParentEntityBuilder>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -14,14 +14,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
@@ -42,8 +40,7 @@ internal class ExtensionChildEntityImpl(private val dataSource: ExtensionChildEn
       return dataSource.extensionChildName
     }
   override val parent: BaseTestEntity
-    get() = snapshot.instrumentation.getParent(PARENT_CONNECTION_ID, this) as? BaseTestEntity
-            ?: error("Parent parent not found for ExtensionChildEntity")
+    get() = getParent(PARENT_CONNECTION_ID) ?: error("Parent parent not found for ExtensionChildEntity")
   override val listOfUrls: List<VirtualFileUrl>
     get() {
       readField("listOfUrls")
@@ -64,22 +61,14 @@ internal class ExtensionChildEntityImpl(private val dataSource: ExtensionChildEn
     internal constructor() : this(ExtensionChildEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isExtensionChildNameInitialized()) {
         error("Field ExtensionChildEntity#extensionChildName should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PARENT_CONNECTION_ID, this) == null) {
-          error("Field ExtensionChildEntity#parent should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PARENT_CONNECTION_ID)] == null) {
-          error("Field ExtensionChildEntity#parent should be initialized")
-        }
+      if (getParent(PARENT_CONNECTION_ID) == null) {
+        error("Field ExtensionChildEntity#parent should be initialized")
       }
       if (!getEntityData().isListOfUrlsInitialized()) {
         error("Field ExtensionChildEntity#listOfUrls should be initialized")
@@ -97,7 +86,6 @@ internal class ExtensionChildEntityImpl(private val dataSource: ExtensionChildEn
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ExtensionChildEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -106,34 +94,27 @@ internal class ExtensionChildEntityImpl(private val dataSource: ExtensionChildEn
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var extensionChildName: String
       get() = getEntityData().extensionChildName
       set(value) {
         checkModificationAllowed()
         getEntityData(true).extensionChildName = value
-        changedProperty.add("extensionChildName")
+        addChangedProperty("extensionChildName")
       }
     override var parent: BaseTestEntityBuilder
       get() = getParent(PARENT_CONNECTION_ID) as? BaseTestEntityBuilder ?: error("parent is null for ExtensionChildEntity")
       set(value) {
         changeParentOfMany(value, PARENT_CONNECTION_ID)
-        changedProperty.add("parent")
+        addChangedProperty("parent")
       }
     private val listOfUrlsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      changedProperty.add("listOfUrls")
+      addChangedProperty("listOfUrls")
     }
     override var listOfUrls: MutableList<VirtualFileUrl>
       get() {
         val collection_listOfUrls = getEntityData().listOfUrls
         if (collection_listOfUrls !is MutableWorkspaceList) return collection_listOfUrls
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_listOfUrls.setModificationUpdateAction(listOfUrlsUpdater)
         }
         else {

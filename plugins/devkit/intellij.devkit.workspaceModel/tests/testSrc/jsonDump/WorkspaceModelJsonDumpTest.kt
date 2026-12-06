@@ -25,7 +25,6 @@ import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.metadata.model.OwnPropertyMetadata
 import com.intellij.platform.workspace.storage.metadata.model.ValueTypeMetadata
-import com.intellij.testFramework.assertEqualsToFile
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -56,7 +55,6 @@ class WorkspaceModelJsonDumpTest {
   private val testFile: Path
     get() = Path.of(PathManagerEx.getCommunityHomePath() + "/plugins/devkit/intellij.devkit.workspaceModel/tests/testData/jsonDump/${testName.get()}.json")
 
-  @OptIn(ExperimentalSerializationApi::class)
   private val json = Json {
     prettyPrint = true
     explicitNulls = true
@@ -121,6 +119,7 @@ class WorkspaceModelJsonDumpTest {
     testEntityJson(sourceRootEntity, sourceRootJson)
   }
 
+  @OptIn(WorkspaceEntityInternalApi::class)
   private fun testEntityJson(entity: WorkspaceEntity, entityJson: JsonObject) {
     val entityData = entity.data
     for ((name) in entityData.getMetadata().properties.filter { it.supported && it.valueType !is ValueTypeMetadata.EntityReference }) {

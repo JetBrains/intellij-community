@@ -6,7 +6,6 @@ package com.intellij.platform.workspace.jps.entities.impl
 import com.intellij.platform.workspace.jps.entities.SdkEntity
 import com.intellij.platform.workspace.jps.entities.SdkId
 import com.intellij.platform.workspace.jps.entities.SdkRoot
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -27,7 +26,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity, WorkspaceEntityBase(dataSource) {
   override val symbolicId: SdkId = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
@@ -64,15 +62,10 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: SdkEntityData?) : ModifiableWorkspaceEntityBase<SdkEntity, SdkEntityData>(result), SdkEntity.Builder {
     internal constructor() : this(SdkEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -90,10 +83,6 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_roots = getEntityData().roots
       if (collection_roots is MutableWorkspaceList<*>) {
@@ -101,7 +90,6 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SdkEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -119,56 +107,48 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
       index(this, "roots.url", this.roots.map { it.url })
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var type: String
       get() = getEntityData().type
       set(value) {
         checkModificationAllowed()
         getEntityData(true).type = value
-        changedProperty.add("type")
+        addChangedProperty("type")
       }
     override var version: String?
       get() = getEntityData().version
       set(value) {
         checkModificationAllowed()
         getEntityData(true).version = value
-        changedProperty.add("version")
+        addChangedProperty("version")
       }
     override var homePath: VirtualFileUrl?
       get() = getEntityData().homePath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).homePath = value
-        changedProperty.add("homePath")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("homePath")
+        if (inDiff()) {
           index(this, "homePath", value)
         }
       }
     private val rootsUpdater: (value: List<SdkRoot>) -> Unit = { value ->
-      if (diff != null) {
+      if (inDiff()) {
         index(this, "roots.url", value.map { it.url })
       }
-      changedProperty.add("roots")
+      addChangedProperty("roots")
     }
     override var roots: MutableList<SdkRoot>
       get() {
         val collection_roots = getEntityData().roots
         if (collection_roots !is MutableWorkspaceList) return collection_roots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_roots.setModificationUpdateAction(rootsUpdater)
         }
         else {
@@ -186,7 +166,7 @@ internal class SdkEntityImpl(private val dataSource: SdkEntityData) : SdkEntity,
       set(value) {
         checkModificationAllowed()
         getEntityData(true).additionalData = value
-        changedProperty.add("additionalData")
+        addChangedProperty("additionalData")
       }
 
     override fun getEntityClass(): Class<SdkEntity> = SdkEntity::class.java
@@ -227,11 +207,6 @@ internal class SdkEntityData : WorkspaceEntityData<SdkEntity>() {
       this.version = this@SdkEntityData.version
       this.homePath = this@SdkEntityData.homePath
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

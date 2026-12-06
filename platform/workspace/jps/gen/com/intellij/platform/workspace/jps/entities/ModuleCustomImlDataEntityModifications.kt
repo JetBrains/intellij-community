@@ -14,7 +14,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface ModuleCustomImlDataEntityBuilder : WorkspaceEntityBuilder<ModuleCustomImlDataEntity> {
-  override var entitySource: EntitySource
   var rootManagerTagCustomData: String?
   var customModuleOptions: Map<String, String>
   var module: ModuleEntityBuilder

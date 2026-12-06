@@ -3,7 +3,6 @@
 
 package org.jetbrains.kotlin.idea.core.script.modules.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -30,7 +29,6 @@ import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptLibraryEntityId
 internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScriptLibraryEntityData) : KotlinScriptLibraryEntity,
     WorkspaceEntityBase(dataSource) {
     override val symbolicId: KotlinScriptLibraryEntityId = super.symbolicId
-
     override val scope: String
         get() {
             readField("scope")
@@ -53,16 +51,11 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
             return dataSource.entitySource
         }
 
-    override fun connectionIdList(): List<ConnectionId> {
-        return emptyList()
-    }
-
     internal class Builder(result: KotlinScriptLibraryEntityData?) :
         ModifiableWorkspaceEntityBase<KotlinScriptLibraryEntity, KotlinScriptLibraryEntityData>(result), KotlinScriptLibraryEntityBuilder {
         internal constructor() : this(KotlinScriptLibraryEntityData())
 
         override fun checkInitialization() {
-            val _diff = diff
             if (!getEntityData().isEntitySourceInitialized()) {
                 error("Field WorkspaceEntity#entitySource should be initialized")
             }
@@ -75,10 +68,6 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
             if (!getEntityData().isUsedInScriptsInitialized()) {
                 error("Field KotlinScriptLibraryEntity#usedInScripts should be initialized")
             }
-        }
-
-        override fun connectionIdList(): List<ConnectionId> {
-            return emptyList()
         }
 
         override fun afterModification() {
@@ -96,7 +85,6 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
             }
         }
 
-        // Relabeling code, move information from dataSource to this builder
         override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
             dataSource as KotlinScriptLibraryEntity
             if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -113,31 +101,24 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
             index(this, "sources", this.sources)
         }
 
-        override var entitySource: EntitySource
-            get() = getEntityData().entitySource
-            set(value) {
-                checkModificationAllowed()
-                getEntityData(true).entitySource = value
-                changedProperty.add("entitySource")
-            }
         override var scope: String
             get() = getEntityData().scope
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).scope = value
-                changedProperty.add("scope")
+                addChangedProperty("scope")
             }
         private val classesUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-            if (diff != null) {
+            if (inDiff()) {
                 index(this, "classes", value)
             }
-            changedProperty.add("classes")
+            addChangedProperty("classes")
         }
         override var classes: MutableList<VirtualFileUrl>
             get() {
                 val collection_classes = getEntityData().classes
                 if (collection_classes !is MutableWorkspaceList) return collection_classes
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_classes.setModificationUpdateAction(classesUpdater)
                 } else {
                     collection_classes.cleanModificationUpdateAction()
@@ -150,16 +131,16 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
                 classesUpdater.invoke(value)
             }
         private val usedInScriptsUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
-            if (diff != null) {
+            if (inDiff()) {
                 index(this, "usedInScripts", value)
             }
-            changedProperty.add("usedInScripts")
+            addChangedProperty("usedInScripts")
         }
         override var usedInScripts: MutableSet<VirtualFileUrl>
             get() {
                 val collection_usedInScripts = getEntityData().usedInScripts
                 if (collection_usedInScripts !is MutableWorkspaceSet) return collection_usedInScripts
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_usedInScripts.setModificationUpdateAction(usedInScriptsUpdater)
                 } else {
                     collection_usedInScripts.cleanModificationUpdateAction()
@@ -172,16 +153,16 @@ internal class KotlinScriptLibraryEntityImpl(private val dataSource: KotlinScrip
                 usedInScriptsUpdater.invoke(value)
             }
         private val sourcesUpdater: (value: Set<VirtualFileUrl>) -> Unit = { value ->
-            if (diff != null) {
+            if (inDiff()) {
                 index(this, "sources", value)
             }
-            changedProperty.add("sources")
+            addChangedProperty("sources")
         }
         override var sources: MutableSet<VirtualFileUrl>
             get() {
                 val collection_sources = getEntityData().sources
                 if (collection_sources !is MutableWorkspaceSet) return collection_sources
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_sources.setModificationUpdateAction(sourcesUpdater)
                 } else {
                     collection_sources.cleanModificationUpdateAction()
@@ -232,11 +213,6 @@ internal class KotlinScriptLibraryEntityData : WorkspaceEntityData<KotlinScriptL
         return KotlinScriptLibraryEntity(scope, classes, usedInScripts, entitySource) {
             this.sources = this@KotlinScriptLibraryEntityData.sources.toMutableWorkspaceSet()
         }
-    }
-
-    override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-        val res = mutableListOf<Class<out WorkspaceEntity>>()
-        return res
     }
 
     override fun equals(other: Any?): Boolean {

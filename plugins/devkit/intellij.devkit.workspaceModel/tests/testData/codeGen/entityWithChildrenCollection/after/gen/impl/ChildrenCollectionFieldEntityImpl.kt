@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.workspaceModel.test.api.ChildrenCollectionFieldEntity
 import com.intellij.workspaceModel.test.api.ChildrenCollectionFieldEntityBuilder
@@ -28,15 +27,13 @@ private companion object{
 internal val CHILDRENENTITIESCOLLECTION_CONNECTION_ID: ConnectionId = ConnectionId.create(ChildrenCollectionFieldEntity::class.java, SimpleEntity::class.java, ConnectionId.ConnectionType.ONE_TO_MANY, false)
 private val connections = listOf<ConnectionId>(CHILDRENENTITIESCOLLECTION_CONNECTION_ID)
 }
-
 override val name: String
 get(){
 readField("name")
 return dataSource.name
 }
 override val childrenEntitiesCollection: List<SimpleEntity>
-@Suppress("UNCHECKED_CAST")
-get() = (snapshot.instrumentation.getManyChildren(CHILDRENENTITIESCOLLECTION_CONNECTION_ID, this) as? Sequence<SimpleEntity>)?.toList() ?: error("Children list childrenEntitiesCollection not found for ChildrenCollectionFieldEntity")
+get() = getChildren(CHILDRENENTITIESCOLLECTION_CONNECTION_ID) ?: error("Children list childrenEntitiesCollection not found for ChildrenCollectionFieldEntity")
 override val entitySource: EntitySource
 get(){
 readField("entitySource")
@@ -48,7 +45,6 @@ return connections
 internal class Builder(result: ChildrenCollectionFieldEntityData?): ModifiableWorkspaceEntityBase<ChildrenCollectionFieldEntity, ChildrenCollectionFieldEntityData>(result), ChildrenCollectionFieldEntityBuilder{
 internal constructor(): this(ChildrenCollectionFieldEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -59,33 +55,25 @@ error("Field ChildrenCollectionFieldEntity#name should be initialized")
 override fun connectionIdList(): List<ConnectionId>{
 return connections
 }
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as ChildrenCollectionFieldEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
 if (this.name != dataSource.name) this.name = dataSource.name
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var childrenEntitiesCollection: List<SimpleEntityBuilder>
 @Suppress("UNCHECKED_CAST")
 get() = getChildren(CHILDRENENTITIESCOLLECTION_CONNECTION_ID) as List<SimpleEntityBuilder>
 set(value){
 changeChildren(value, CHILDRENENTITIESCOLLECTION_CONNECTION_ID)
-changedProperty.add("childrenEntitiesCollection")
+addChangedProperty("childrenEntitiesCollection")
 }
 override fun getEntityClass(): Class<ChildrenCollectionFieldEntity> = ChildrenCollectionFieldEntity::class.java
 }
@@ -104,10 +92,6 @@ return ChildrenCollectionFieldEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return ChildrenCollectionFieldEntity(name, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ContentRootTestEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ContentRootTestEntityBuilder
@@ -54,13 +53,11 @@ internal class ProjectModelTestEntityImpl(private val dataSource: ProjectModelTe
       return dataSource.descriptor
     }
   override val parentEntity: ProjectModelTestEntity?
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? ProjectModelTestEntity
+    get() = getParent(PARENTENTITY_CONNECTION_ID)
   override val childrenEntities: List<ProjectModelTestEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDRENENTITIES_CONNECTION_ID, this) as? Sequence<ProjectModelTestEntity>)?.toList()
-            ?: error("Children list childrenEntities not found for ProjectModelTestEntity")
+    get() = getChildren(CHILDRENENTITIES_CONNECTION_ID) ?: error("Children list childrenEntities not found for ProjectModelTestEntity")
   override val contentRoot: ContentRootTestEntity?
-    get() = snapshot.instrumentation.getOneChild(CONTENTROOT_CONNECTION_ID, this) as? ContentRootTestEntity
+    get() = getChild(CONTENTROOT_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -76,7 +73,6 @@ internal class ProjectModelTestEntityImpl(private val dataSource: ProjectModelTe
     internal constructor() : this(ProjectModelTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -92,7 +88,6 @@ internal class ProjectModelTestEntityImpl(private val dataSource: ProjectModelTe
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ProjectModelTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -101,46 +96,39 @@ internal class ProjectModelTestEntityImpl(private val dataSource: ProjectModelTe
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var info: String
       get() = getEntityData().info
       set(value) {
         checkModificationAllowed()
         getEntityData(true).info = value
-        changedProperty.add("info")
+        addChangedProperty("info")
       }
     override var descriptor: Descriptor
       get() = getEntityData().descriptor
       set(value) {
         checkModificationAllowed()
         getEntityData(true).descriptor = value
-        changedProperty.add("descriptor")
+        addChangedProperty("descriptor")
       }
     override var parentEntity: ProjectModelTestEntityBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ProjectModelTestEntityBuilder?
               ?: error("parentEntity is null for ProjectModelTestEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
     override var childrenEntities: List<ProjectModelTestEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDRENENTITIES_CONNECTION_ID) as List<ProjectModelTestEntityBuilder>
       set(value) {
         changeChildren(value, CHILDRENENTITIES_CONNECTION_ID)
-        changedProperty.add("childrenEntities")
+        addChangedProperty("childrenEntities")
       }
     override var contentRoot: ContentRootTestEntityBuilder?
       get() = getChild(CONTENTROOT_CONNECTION_ID) as? ContentRootTestEntityBuilder?
       set(value) {
         changeChild(value, CONTENTROOT_CONNECTION_ID)
-        changedProperty.add("contentRoot")
+        addChangedProperty("contentRoot")
       }
 
     override fun getEntityClass(): Class<ProjectModelTestEntity> = ProjectModelTestEntity::class.java
@@ -167,11 +155,6 @@ internal class ProjectModelTestEntityData : WorkspaceEntityData<ProjectModelTest
     return ProjectModelTestEntity(info, descriptor, entitySource) {
       this.parentEntity = parents.filterIsInstance<ProjectModelTestEntityBuilder>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

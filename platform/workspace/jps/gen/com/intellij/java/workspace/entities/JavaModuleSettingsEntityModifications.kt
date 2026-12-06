@@ -15,7 +15,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface JavaModuleSettingsEntityBuilder : WorkspaceEntityBuilder<JavaModuleSettingsEntity> {
-  override var entitySource: EntitySource
   var module: ModuleEntityBuilder
   var inheritedCompilerOutput: Boolean
   var excludeOutput: Boolean

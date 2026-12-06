@@ -13,12 +13,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
@@ -36,8 +34,7 @@ internal class JavaProjectSettingsEntityImpl(private val dataSource: JavaProject
   }
 
   override val projectSettings: ProjectSettingsEntity
-    get() = snapshot.instrumentation.getParent(PROJECTSETTINGS_CONNECTION_ID, this) as? ProjectSettingsEntity
-            ?: error("Parent projectSettings not found for JavaProjectSettingsEntity")
+    get() = getParent(PROJECTSETTINGS_CONNECTION_ID) ?: error("Parent projectSettings not found for JavaProjectSettingsEntity")
   override val compilerOutput: VirtualFileUrl?
     get() {
       readField("compilerOutput")
@@ -68,19 +65,11 @@ internal class JavaProjectSettingsEntityImpl(private val dataSource: JavaProject
     internal constructor() : this(JavaProjectSettingsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(PROJECTSETTINGS_CONNECTION_ID, this) == null) {
-          error("Field JavaProjectSettingsEntity#projectSettings should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, PROJECTSETTINGS_CONNECTION_ID)] == null) {
-          error("Field JavaProjectSettingsEntity#projectSettings should be initialized")
-        }
+      if (getParent(PROJECTSETTINGS_CONNECTION_ID) == null) {
+        error("Field JavaProjectSettingsEntity#projectSettings should be initialized")
       }
     }
 
@@ -88,7 +77,6 @@ internal class JavaProjectSettingsEntityImpl(private val dataSource: JavaProject
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as JavaProjectSettingsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -98,40 +86,33 @@ internal class JavaProjectSettingsEntityImpl(private val dataSource: JavaProject
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var projectSettings: ProjectSettingsEntityBuilder
       get() = getParent(PROJECTSETTINGS_CONNECTION_ID) as? ProjectSettingsEntityBuilder
               ?: error("projectSettings is null for JavaProjectSettingsEntity")
       set(value) {
         changeParent(value, PROJECTSETTINGS_CONNECTION_ID)
-        changedProperty.add("projectSettings")
+        addChangedProperty("projectSettings")
       }
     override var compilerOutput: VirtualFileUrl?
       get() = getEntityData().compilerOutput
       set(value) {
         checkModificationAllowed()
         getEntityData(true).compilerOutput = value
-        changedProperty.add("compilerOutput")
+        addChangedProperty("compilerOutput")
       }
     override var languageLevelId: String?
       get() = getEntityData().languageLevelId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).languageLevelId = value
-        changedProperty.add("languageLevelId")
+        addChangedProperty("languageLevelId")
       }
     override var languageLevelDefault: Boolean??
       get() = getEntityData().languageLevelDefault
       set(value) {
         checkModificationAllowed()
         getEntityData(true).languageLevelDefault = value
-        changedProperty.add("languageLevelDefault")
+        addChangedProperty("languageLevelDefault")
       }
 
     override fun getEntityClass(): Class<JavaProjectSettingsEntity> = JavaProjectSettingsEntity::class.java

@@ -5,7 +5,6 @@ package com.intellij.ide.analysisignore.impl
 
 import com.intellij.ide.analysisignore.AnalysisIgnoreEntity
 import com.intellij.ide.analysisignore.AnalysisIgnoreEntityBuilder
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -28,7 +27,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class AnalysisIgnoreEntityImpl(private val dataSource: AnalysisIgnoreEntityData) : AnalysisIgnoreEntity,
                                                                                             WorkspaceEntityBase(dataSource) {
-
   override val baseDir: VirtualFileUrl
     get() {
       readField("baseDir")
@@ -45,16 +43,11 @@ internal class AnalysisIgnoreEntityImpl(private val dataSource: AnalysisIgnoreEn
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: AnalysisIgnoreEntityData?) :
     ModifiableWorkspaceEntityBase<AnalysisIgnoreEntity, AnalysisIgnoreEntityData>(result), AnalysisIgnoreEntityBuilder {
     internal constructor() : this(AnalysisIgnoreEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -66,10 +59,6 @@ internal class AnalysisIgnoreEntityImpl(private val dataSource: AnalysisIgnoreEn
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_patterns = getEntityData().patterns
       if (collection_patterns is MutableWorkspaceList<*>) {
@@ -77,7 +66,6 @@ internal class AnalysisIgnoreEntityImpl(private val dataSource: AnalysisIgnoreEn
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as AnalysisIgnoreEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -86,28 +74,21 @@ internal class AnalysisIgnoreEntityImpl(private val dataSource: AnalysisIgnoreEn
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var baseDir: VirtualFileUrl
       get() = getEntityData().baseDir
       set(value) {
         checkModificationAllowed()
         getEntityData(true).baseDir = value
-        changedProperty.add("baseDir")
+        addChangedProperty("baseDir")
       }
     private val patternsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("patterns")
+      addChangedProperty("patterns")
     }
     override var patterns: MutableList<String>
       get() {
         val collection_patterns = getEntityData().patterns
         if (collection_patterns !is MutableWorkspaceList) return collection_patterns
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_patterns.setModificationUpdateAction(patternsUpdater)
         }
         else {
@@ -150,11 +131,6 @@ internal class AnalysisIgnoreEntityData : WorkspaceEntityData<AnalysisIgnoreEnti
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return AnalysisIgnoreEntity(baseDir, patterns, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

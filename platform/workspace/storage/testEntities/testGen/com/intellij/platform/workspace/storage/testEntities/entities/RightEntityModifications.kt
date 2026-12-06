@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.RightE
 
 @GeneratedCodeApiVersion(3)
 interface RightEntityBuilder : WorkspaceEntityBuilder<RightEntity>, CompositeBaseEntityBuilder<RightEntity> {
-  override var entitySource: EntitySource
   override var parentEntity: CompositeBaseEntityBuilder<out CompositeBaseEntity>?
   override var children: List<BaseEntityBuilder<out BaseEntity>>
   override var parent: HeadAbstractionEntityBuilder?

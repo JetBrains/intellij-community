@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 
 @GeneratedCodeApiVersion(3)
 interface SimplePropsEntityBuilder : WorkspaceEntityBuilder<SimplePropsEntity> {
-  override var entitySource: EntitySource
   var text: String
   var list: MutableList<Int>
   var set: MutableSet<List<String>>

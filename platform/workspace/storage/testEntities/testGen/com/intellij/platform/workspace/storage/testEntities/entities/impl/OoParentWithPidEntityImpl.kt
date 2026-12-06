@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.OoChildAlsoWithPidEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.OoChildAlsoWithPidEntityBuilder
@@ -42,16 +41,15 @@ internal class OoParentWithPidEntityImpl(private val dataSource: OoParentWithPid
   }
 
   override val symbolicId: OoParentEntityId = super.symbolicId
-
   override val parentProperty: String
     get() {
       readField("parentProperty")
       return dataSource.parentProperty
     }
   override val childOne: OoChildForParentWithPidEntity?
-    get() = snapshot.instrumentation.getOneChild(CHILDONE_CONNECTION_ID, this) as? OoChildForParentWithPidEntity
+    get() = getChild(CHILDONE_CONNECTION_ID)
   override val childThree: OoChildAlsoWithPidEntity?
-    get() = snapshot.instrumentation.getOneChild(CHILDTHREE_CONNECTION_ID, this) as? OoChildAlsoWithPidEntity
+    get() = getChild(CHILDTHREE_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -67,7 +65,6 @@ internal class OoParentWithPidEntityImpl(private val dataSource: OoParentWithPid
     internal constructor() : this(OoParentWithPidEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -80,7 +77,6 @@ internal class OoParentWithPidEntityImpl(private val dataSource: OoParentWithPid
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as OoParentWithPidEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -88,31 +84,24 @@ internal class OoParentWithPidEntityImpl(private val dataSource: OoParentWithPid
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentProperty: String
       get() = getEntityData().parentProperty
       set(value) {
         checkModificationAllowed()
         getEntityData(true).parentProperty = value
-        changedProperty.add("parentProperty")
+        addChangedProperty("parentProperty")
       }
     override var childOne: OoChildForParentWithPidEntityBuilder?
       get() = getChild(CHILDONE_CONNECTION_ID) as? OoChildForParentWithPidEntityBuilder?
       set(value) {
         changeChild(value, CHILDONE_CONNECTION_ID)
-        changedProperty.add("childOne")
+        addChangedProperty("childOne")
       }
     override var childThree: OoChildAlsoWithPidEntityBuilder?
       get() = getChild(CHILDTHREE_CONNECTION_ID) as? OoChildAlsoWithPidEntityBuilder?
       set(value) {
         changeChild(value, CHILDTHREE_CONNECTION_ID)
-        changedProperty.add("childThree")
+        addChangedProperty("childThree")
       }
 
     override fun getEntityClass(): Class<OoParentWithPidEntity> = OoParentWithPidEntity::class.java
@@ -135,11 +124,6 @@ internal class OoParentWithPidEntityData : WorkspaceEntityData<OoParentWithPidEn
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return OoParentWithPidEntity(parentProperty, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -20,7 +20,6 @@ import org.jetbrains.kotlin.idea.workspaceModel.impl.KotlinSettingsEntityImpl
 @GeneratedCodeApiVersion(3)
 interface KotlinSettingsEntityBuilder : WorkspaceEntityBuilder<KotlinSettingsEntity>,
     ModuleSettingsFacetBridgeEntity.Builder<KotlinSettingsEntity> {
-    override var entitySource: EntitySource
     override var module: ModuleEntityBuilder
     override var name: String
     var sourceRoots: MutableList<String>

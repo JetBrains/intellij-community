@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ContentRootTestEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ContentRootTestEntityBuilder
@@ -37,20 +36,15 @@ internal class ModuleTestEntityImpl(private val dataSource: ModuleTestEntityData
   }
 
   override val symbolicId: ModuleTestEntitySymbolicId = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
       return dataSource.name
     }
   override val contentRoots: List<ContentRootTestEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CONTENTROOTS_CONNECTION_ID, this) as? Sequence<ContentRootTestEntity>)?.toList()
-            ?: error("Children list contentRoots not found for ModuleTestEntity")
+    get() = getChildren(CONTENTROOTS_CONNECTION_ID) ?: error("Children list contentRoots not found for ModuleTestEntity")
   override val facets: List<FacetTestEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(FACETS_CONNECTION_ID, this) as? Sequence<FacetTestEntity>)?.toList()
-            ?: error("Children list facets not found for ModuleTestEntity")
+    get() = getChildren(FACETS_CONNECTION_ID) ?: error("Children list facets not found for ModuleTestEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -66,7 +60,6 @@ internal class ModuleTestEntityImpl(private val dataSource: ModuleTestEntityData
     internal constructor() : this(ModuleTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -79,7 +72,6 @@ internal class ModuleTestEntityImpl(private val dataSource: ModuleTestEntityData
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ModuleTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -87,33 +79,26 @@ internal class ModuleTestEntityImpl(private val dataSource: ModuleTestEntityData
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var contentRoots: List<ContentRootTestEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CONTENTROOTS_CONNECTION_ID) as List<ContentRootTestEntityBuilder>
       set(value) {
         changeChildren(value, CONTENTROOTS_CONNECTION_ID)
-        changedProperty.add("contentRoots")
+        addChangedProperty("contentRoots")
       }
     override var facets: List<FacetTestEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(FACETS_CONNECTION_ID) as List<FacetTestEntityBuilder>
       set(value) {
         changeChildren(value, FACETS_CONNECTION_ID)
-        changedProperty.add("facets")
+        addChangedProperty("facets")
       }
 
     override fun getEntityClass(): Class<ModuleTestEntity> = ModuleTestEntity::class.java
@@ -136,11 +121,6 @@ internal class ModuleTestEntityData : WorkspaceEntityData<ModuleTestEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ModuleTestEntity(name, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.AnotherOneToOneRefEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.AnotherOneToOneRefEntityBuilder
@@ -44,9 +43,7 @@ internal class OneToOneRefEntityImpl(private val dataSource: OneToOneRefEntityDa
       return dataSource.text
     }
   override val anotherEntity: List<AnotherOneToOneRefEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(ANOTHERENTITY_CONNECTION_ID, this) as? Sequence<AnotherOneToOneRefEntity>)?.toList()
-            ?: error("Children list anotherEntity not found for OneToOneRefEntity")
+    get() = getChildren(ANOTHERENTITY_CONNECTION_ID) ?: error("Children list anotherEntity not found for OneToOneRefEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -62,7 +59,6 @@ internal class OneToOneRefEntityImpl(private val dataSource: OneToOneRefEntityDa
     internal constructor() : this(OneToOneRefEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -75,7 +71,6 @@ internal class OneToOneRefEntityImpl(private val dataSource: OneToOneRefEntityDa
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as OneToOneRefEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -84,33 +79,26 @@ internal class OneToOneRefEntityImpl(private val dataSource: OneToOneRefEntityDa
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var version: Int
       get() = getEntityData().version
       set(value) {
         checkModificationAllowed()
         getEntityData(true).version = value
-        changedProperty.add("version")
+        addChangedProperty("version")
       }
     override var text: String
       get() = getEntityData().text
       set(value) {
         checkModificationAllowed()
         getEntityData(true).text = value
-        changedProperty.add("text")
+        addChangedProperty("text")
       }
     override var anotherEntity: List<AnotherOneToOneRefEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(ANOTHERENTITY_CONNECTION_ID) as List<AnotherOneToOneRefEntityBuilder>
       set(value) {
         changeChildren(value, ANOTHERENTITY_CONNECTION_ID)
-        changedProperty.add("anotherEntity")
+        addChangedProperty("anotherEntity")
       }
 
     override fun getEntityClass(): Class<OneToOneRefEntity> = OneToOneRefEntity::class.java
@@ -134,11 +122,6 @@ internal class OneToOneRefEntityData : WorkspaceEntityData<OneToOneRefEntity>() 
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return OneToOneRefEntity(version, text, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

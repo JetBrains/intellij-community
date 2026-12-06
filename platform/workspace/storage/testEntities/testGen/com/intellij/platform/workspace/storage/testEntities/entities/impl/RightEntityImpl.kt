@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.BaseEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.BaseEntityBuilder
@@ -42,13 +41,11 @@ internal class RightEntityImpl(private val dataSource: RightEntityData) : RightE
   }
 
   override val parentEntity: CompositeBaseEntity?
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? CompositeBaseEntity
+    get() = getParent(PARENTENTITY_CONNECTION_ID)
   override val children: List<BaseEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<BaseEntity>)?.toList()
-            ?: error("Children list children not found for CompositeBaseEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for CompositeBaseEntity")
   override val parent: HeadAbstractionEntity?
-    get() = snapshot.instrumentation.getParent(PARENT_CONNECTION_ID, this) as? HeadAbstractionEntity
+    get() = getParent(PARENT_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -64,7 +61,6 @@ internal class RightEntityImpl(private val dataSource: RightEntityData) : RightE
     internal constructor() : this(RightEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -74,40 +70,32 @@ internal class RightEntityImpl(private val dataSource: RightEntityData) : RightE
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as RightEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentEntity: CompositeBaseEntityBuilder<out CompositeBaseEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? CompositeBaseEntityBuilder<out CompositeBaseEntity>?
               ?: error("parentEntity is null for BaseEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
     override var children: List<BaseEntityBuilder<out BaseEntity>>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<BaseEntityBuilder<out BaseEntity>>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
     override var parent: HeadAbstractionEntityBuilder?
       get() = getParent(PARENT_CONNECTION_ID) as? HeadAbstractionEntityBuilder? ?: error("parent is null for CompositeBaseEntity")
       set(value) {
         changeParent(value, PARENT_CONNECTION_ID)
-        changedProperty.add("parent")
+        addChangedProperty("parent")
       }
 
     override fun getEntityClass(): Class<RightEntity> = RightEntity::class.java
@@ -131,11 +119,6 @@ internal class RightEntityData : WorkspaceEntityData<RightEntity>() {
       this.parentEntity = parents.filterIsInstance<CompositeBaseEntityBuilder<out CompositeBaseEntity>>().singleOrNull()
       this.parent = parents.filterIsInstance<HeadAbstractionEntityBuilder>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

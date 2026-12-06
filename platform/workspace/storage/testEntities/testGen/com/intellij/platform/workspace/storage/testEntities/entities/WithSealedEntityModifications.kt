@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.WithSe
 
 @GeneratedCodeApiVersion(3)
 interface WithSealedEntityBuilder : WorkspaceEntityBuilder<WithSealedEntity> {
-  override var entitySource: EntitySource
   var classes: MutableList<MySealedClass>
   var interfaces: MutableList<MySealedInterface>
 }

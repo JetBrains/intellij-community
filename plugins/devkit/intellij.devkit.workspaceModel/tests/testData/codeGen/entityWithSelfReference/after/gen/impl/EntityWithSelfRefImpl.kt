@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.workspaceModel.test.api.EntityWithSelfRef
 import com.intellij.workspaceModel.test.api.EntityWithSelfRefBuilder
@@ -27,17 +26,15 @@ internal val PARENTREF_CONNECTION_ID: ConnectionId = ConnectionId.create(EntityW
 internal val CHILDREN_CONNECTION_ID: ConnectionId = ConnectionId.create(EntityWithSelfRef::class.java, EntityWithSelfRef::class.java, ConnectionId.ConnectionType.ONE_TO_MANY, true)
 private val connections = listOf<ConnectionId>(PARENTREF_CONNECTION_ID,CHILDREN_CONNECTION_ID)
 }
-
 override val name: String
 get(){
 readField("name")
 return dataSource.name
 }
 override val parentRef: EntityWithSelfRef?
-get() = snapshot.instrumentation.getParent(PARENTREF_CONNECTION_ID, this) as? EntityWithSelfRef
+get() = getParent(PARENTREF_CONNECTION_ID)
 override val children: List<EntityWithSelfRef>
-@Suppress("UNCHECKED_CAST")
-get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<EntityWithSelfRef>)?.toList() ?: error("Children list children not found for EntityWithSelfRef")
+get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for EntityWithSelfRef")
 override val entitySource: EntitySource
 get(){
 readField("entitySource")
@@ -49,7 +46,6 @@ return connections
 internal class Builder(result: EntityWithSelfRefData?): ModifiableWorkspaceEntityBase<EntityWithSelfRef, EntityWithSelfRefData>(result), EntityWithSelfRefBuilder{
 internal constructor(): this(EntityWithSelfRefData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -60,39 +56,31 @@ error("Field EntityWithSelfRef#name should be initialized")
 override fun connectionIdList(): List<ConnectionId>{
 return connections
 }
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as EntityWithSelfRef
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
 if (this.name != dataSource.name) this.name = dataSource.name
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var parentRef: EntityWithSelfRefBuilder?
 get() = getParent(PARENTREF_CONNECTION_ID) as? EntityWithSelfRefBuilder? ?: error("parentRef is null for EntityWithSelfRef")
 set(value){
 changeParentOfMany(value, PARENTREF_CONNECTION_ID)
-changedProperty.add("parentRef")
+addChangedProperty("parentRef")
 }
 override var children: List<EntityWithSelfRefBuilder>
 @Suppress("UNCHECKED_CAST")
 get() = getChildren(CHILDREN_CONNECTION_ID) as List<EntityWithSelfRefBuilder>
 set(value){
 changeChildren(value, CHILDREN_CONNECTION_ID)
-changedProperty.add("children")
+addChangedProperty("children")
 }
 override fun getEntityClass(): Class<EntityWithSelfRef> = EntityWithSelfRef::class.java
 }
@@ -113,10 +101,6 @@ override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): Wor
 return EntityWithSelfRef(name, entitySource){
 this.parentRef = parents.filterIsInstance<EntityWithSelfRefBuilder>().singleOrNull()
 }
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

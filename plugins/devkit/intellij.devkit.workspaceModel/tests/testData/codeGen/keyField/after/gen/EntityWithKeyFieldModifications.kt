@@ -12,7 +12,6 @@ import com.intellij.workspaceModel.test.api.impl.EntityWithKeyFieldImpl
 
 @GeneratedCodeApiVersion(3)
 interface EntityWithKeyFieldBuilder: WorkspaceEntityBuilder<EntityWithKeyField>{
-override var entitySource: EntitySource
 var keyField: String
 var notKeyField: String
 }

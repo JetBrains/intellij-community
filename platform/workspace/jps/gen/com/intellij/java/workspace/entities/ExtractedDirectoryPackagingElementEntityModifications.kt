@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @GeneratedCodeApiVersion(3)
 interface ExtractedDirectoryPackagingElementEntityBuilder : WorkspaceEntityBuilder<ExtractedDirectoryPackagingElementEntity>,
                                                             FileOrDirectoryPackagingElementEntity.Builder<ExtractedDirectoryPackagingElementEntity> {
-  override var entitySource: EntitySource
   override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
   override var filePath: VirtualFileUrl
   var pathInArchive: String

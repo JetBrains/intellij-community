@@ -16,7 +16,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface AnalysisIgnoreEntityBuilder : WorkspaceEntityBuilder<AnalysisIgnoreEntity> {
-  override var entitySource: EntitySource
   var baseDir: VirtualFileUrl
   var patterns: MutableList<String>
 }

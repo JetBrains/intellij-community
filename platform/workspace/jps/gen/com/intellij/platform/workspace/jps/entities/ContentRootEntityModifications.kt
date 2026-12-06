@@ -16,7 +16,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 
 @GeneratedCodeApiVersion(3)
 interface ContentRootEntityBuilder : WorkspaceEntityBuilder<ContentRootEntity> {
-  override var entitySource: EntitySource
   var url: VirtualFileUrl
   var excludedPatterns: MutableList<String>
   var module: ModuleEntityBuilder

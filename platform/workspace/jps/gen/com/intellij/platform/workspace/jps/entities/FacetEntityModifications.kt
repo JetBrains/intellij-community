@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 
 @GeneratedCodeApiVersion(3)
 interface FacetEntityBuilder : WorkspaceEntityBuilder<FacetEntity>, ModuleSettingsFacetBridgeEntity.Builder<FacetEntity> {
-  override var entitySource: EntitySource
   override var name: String
   override var module: ModuleEntityBuilder
   var typeId: FacetEntityTypeId

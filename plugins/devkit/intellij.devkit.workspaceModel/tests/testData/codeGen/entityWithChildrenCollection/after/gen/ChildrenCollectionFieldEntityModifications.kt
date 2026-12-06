@@ -12,7 +12,6 @@ import com.intellij.workspaceModel.test.api.impl.ChildrenCollectionFieldEntityIm
 
 @GeneratedCodeApiVersion(3)
 interface ChildrenCollectionFieldEntityBuilder: WorkspaceEntityBuilder<ChildrenCollectionFieldEntity>{
-override var entitySource: EntitySource
 var name: String
 var childrenEntitiesCollection: List<SimpleEntityBuilder>
 }

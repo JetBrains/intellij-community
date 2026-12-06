@@ -13,7 +13,6 @@ import java.util.Date
 
 @GeneratedCodeApiVersion(3)
 interface UnknownFieldEntityBuilder : WorkspaceEntityBuilder<UnknownFieldEntity> {
-  override var entitySource: EntitySource
   var data: Date
 }
 

@@ -7,7 +7,6 @@ import com.intellij.workspaceModel.test.api.impl.SimpleEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface SimpleEntityBuilder: WorkspaceEntityBuilder<SimpleEntity>{
-override var entitySource: EntitySource
 var name: String
 val symbolicId: SimpleId
 get() = SimpleId(name)

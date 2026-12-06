@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Compos
 
 @GeneratedCodeApiVersion(3)
 interface ComposedIdSoftRefEntityBuilder : WorkspaceEntityBuilder<ComposedIdSoftRefEntity> {
-  override var entitySource: EntitySource
   var myName: String
   var link: NameId
   val symbolicId: ComposedId

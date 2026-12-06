@@ -13,12 +13,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import org.jetbrains.annotations.ApiStatus.Internal
 
@@ -37,8 +35,7 @@ internal class ExternalSystemModuleOptionsEntityImpl(private val dataSource: Ext
   }
 
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for ExternalSystemModuleOptionsEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for ExternalSystemModuleOptionsEntity")
   override val externalSystem: String?
     get() {
       readField("externalSystem")
@@ -90,19 +87,11 @@ internal class ExternalSystemModuleOptionsEntityImpl(private val dataSource: Ext
     internal constructor() : this(ExternalSystemModuleOptionsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field ExternalSystemModuleOptionsEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field ExternalSystemModuleOptionsEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field ExternalSystemModuleOptionsEntity#module should be initialized")
       }
     }
 
@@ -110,7 +99,6 @@ internal class ExternalSystemModuleOptionsEntityImpl(private val dataSource: Ext
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ExternalSystemModuleOptionsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -127,67 +115,60 @@ internal class ExternalSystemModuleOptionsEntityImpl(private val dataSource: Ext
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var module: ModuleEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ExternalSystemModuleOptionsEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
     override var externalSystem: String?
       get() = getEntityData().externalSystem
       set(value) {
         checkModificationAllowed()
         getEntityData(true).externalSystem = value
-        changedProperty.add("externalSystem")
+        addChangedProperty("externalSystem")
       }
     override var externalSystemModuleVersion: String?
       get() = getEntityData().externalSystemModuleVersion
       set(value) {
         checkModificationAllowed()
         getEntityData(true).externalSystemModuleVersion = value
-        changedProperty.add("externalSystemModuleVersion")
+        addChangedProperty("externalSystemModuleVersion")
       }
     override var linkedProjectPath: String?
       get() = getEntityData().linkedProjectPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).linkedProjectPath = value
-        changedProperty.add("linkedProjectPath")
+        addChangedProperty("linkedProjectPath")
       }
     override var linkedProjectId: String?
       get() = getEntityData().linkedProjectId
       set(value) {
         checkModificationAllowed()
         getEntityData(true).linkedProjectId = value
-        changedProperty.add("linkedProjectId")
+        addChangedProperty("linkedProjectId")
       }
     override var rootProjectPath: String?
       get() = getEntityData().rootProjectPath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).rootProjectPath = value
-        changedProperty.add("rootProjectPath")
+        addChangedProperty("rootProjectPath")
       }
     override var externalSystemModuleGroup: String?
       get() = getEntityData().externalSystemModuleGroup
       set(value) {
         checkModificationAllowed()
         getEntityData(true).externalSystemModuleGroup = value
-        changedProperty.add("externalSystemModuleGroup")
+        addChangedProperty("externalSystemModuleGroup")
       }
     override var externalSystemModuleType: String?
       get() = getEntityData().externalSystemModuleType
       set(value) {
         checkModificationAllowed()
         getEntityData(true).externalSystemModuleType = value
-        changedProperty.add("externalSystemModuleType")
+        addChangedProperty("externalSystemModuleType")
       }
 
     override fun getEntityClass(): Class<ExternalSystemModuleOptionsEntity> = ExternalSystemModuleOptionsEntity::class.java

@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.CompositeAbstractEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.CompositeAbstractEntityBuilder
@@ -47,13 +46,11 @@ internal class CompositeChildAbstractEntityImpl(private val dataSource: Composit
   }
 
   override val parentInList: CompositeAbstractEntity?
-    get() = snapshot.instrumentation.getParent(PARENTINLIST_CONNECTION_ID, this) as? CompositeAbstractEntity
+    get() = getParent(PARENTINLIST_CONNECTION_ID)
   override val children: List<SimpleAbstractEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<SimpleAbstractEntity>)?.toList()
-            ?: error("Children list children not found for CompositeAbstractEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for CompositeAbstractEntity")
   override val parentEntity: ParentChainEntity?
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? ParentChainEntity
+    get() = getParent(PARENTENTITY_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -70,7 +67,6 @@ internal class CompositeChildAbstractEntityImpl(private val dataSource: Composit
     internal constructor() : this(CompositeChildAbstractEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -80,41 +76,33 @@ internal class CompositeChildAbstractEntityImpl(private val dataSource: Composit
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as CompositeChildAbstractEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentInList: CompositeAbstractEntityBuilder<out CompositeAbstractEntity>?
       @Suppress("UNCHECKED_CAST")
       get() = getParent(PARENTINLIST_CONNECTION_ID) as? CompositeAbstractEntityBuilder<out CompositeAbstractEntity>?
               ?: error("parentInList is null for SimpleAbstractEntity")
       set(value) {
         changeParentOfMany(value, PARENTINLIST_CONNECTION_ID)
-        changedProperty.add("parentInList")
+        addChangedProperty("parentInList")
       }
     override var children: List<SimpleAbstractEntityBuilder<out SimpleAbstractEntity>>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<SimpleAbstractEntityBuilder<out SimpleAbstractEntity>>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
     override var parentEntity: ParentChainEntityBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? ParentChainEntityBuilder?
               ?: error("parentEntity is null for CompositeAbstractEntity")
       set(value) {
         changeParent(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
 
     override fun getEntityClass(): Class<CompositeChildAbstractEntity> = CompositeChildAbstractEntity::class.java
@@ -140,11 +128,6 @@ internal class CompositeChildAbstractEntityData : WorkspaceEntityData<CompositeC
       this.parentInList = parents.filterIsInstance<CompositeAbstractEntityBuilder<out CompositeAbstractEntity>>().singleOrNull()
       this.parentEntity = parents.filterIsInstance<ParentChainEntityBuilder>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

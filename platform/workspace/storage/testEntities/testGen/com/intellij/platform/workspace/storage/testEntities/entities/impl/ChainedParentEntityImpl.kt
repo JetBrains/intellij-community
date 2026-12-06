@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChainedEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChainedEntityBuilder
@@ -33,9 +32,7 @@ internal class ChainedParentEntityImpl(private val dataSource: ChainedParentEnti
   }
 
   override val child: List<ChainedEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILD_CONNECTION_ID, this) as? Sequence<ChainedEntity>)?.toList()
-            ?: error("Children list child not found for ChainedParentEntity")
+    get() = getChildren(CHILD_CONNECTION_ID) ?: error("Children list child not found for ChainedParentEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -51,7 +48,6 @@ internal class ChainedParentEntityImpl(private val dataSource: ChainedParentEnti
     internal constructor() : this(ChainedParentEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -61,26 +57,18 @@ internal class ChainedParentEntityImpl(private val dataSource: ChainedParentEnti
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ChainedParentEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var child: List<ChainedEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILD_CONNECTION_ID) as List<ChainedEntityBuilder>
       set(value) {
         changeChildren(value, CHILD_CONNECTION_ID)
-        changedProperty.add("child")
+        addChangedProperty("child")
       }
 
     override fun getEntityClass(): Class<ChainedParentEntity> = ChainedParentEntity::class.java
@@ -101,11 +89,6 @@ internal class ChainedParentEntityData : WorkspaceEntityData<ChainedParentEntity
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ChainedParentEntity(entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -10,12 +10,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntity
@@ -47,8 +45,7 @@ internal class GradleVersionCatalogEntityImpl(private val dataSource: GradleVers
       return dataSource.url
     }
   override val build: GradleBuildEntity
-    get() = snapshot.instrumentation.getParent(BUILD_CONNECTION_ID, this) as? GradleBuildEntity
-            ?: error("Parent build not found for GradleVersionCatalogEntity")
+    get() = getParent(BUILD_CONNECTION_ID) ?: error("Parent build not found for GradleVersionCatalogEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -64,7 +61,6 @@ internal class GradleVersionCatalogEntityImpl(private val dataSource: GradleVers
     internal constructor() : this(GradleVersionCatalogEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -74,15 +70,8 @@ internal class GradleVersionCatalogEntityImpl(private val dataSource: GradleVers
       if (!getEntityData().isUrlInitialized()) {
         error("Field GradleVersionCatalogEntity#url should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(BUILD_CONNECTION_ID, this) == null) {
-          error("Field GradleVersionCatalogEntity#build should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, BUILD_CONNECTION_ID)] == null) {
-          error("Field GradleVersionCatalogEntity#build should be initialized")
-        }
+      if (getParent(BUILD_CONNECTION_ID) == null) {
+        error("Field GradleVersionCatalogEntity#build should be initialized")
       }
     }
 
@@ -90,7 +79,6 @@ internal class GradleVersionCatalogEntityImpl(private val dataSource: GradleVers
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as GradleVersionCatalogEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -99,32 +87,25 @@ internal class GradleVersionCatalogEntityImpl(private val dataSource: GradleVers
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        changedProperty.add("url")
+        addChangedProperty("url")
       }
     override var build: GradleBuildEntityBuilder
       get() = getParent(BUILD_CONNECTION_ID) as? GradleBuildEntityBuilder ?: error("build is null for GradleVersionCatalogEntity")
       set(value) {
         changeParentOfMany(value, BUILD_CONNECTION_ID)
-        changedProperty.add("build")
+        addChangedProperty("build")
       }
 
     override fun getEntityClass(): Class<GradleVersionCatalogEntity> = GradleVersionCatalogEntity::class.java

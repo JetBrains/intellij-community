@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -22,7 +21,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntit
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class SampleEntity2Impl(private val dataSource: SampleEntity2Data) : SampleEntity2, WorkspaceEntityBase(dataSource) {
-
   override val data: String
     get() {
       readField("data")
@@ -44,16 +42,11 @@ internal class SampleEntity2Impl(private val dataSource: SampleEntity2Data) : Sa
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: SampleEntity2Data?) : ModifiableWorkspaceEntityBase<SampleEntity2, SampleEntity2Data>(result),
                                                        SampleEntity2Builder {
     internal constructor() : this(SampleEntity2Data())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -62,11 +55,6 @@ internal class SampleEntity2Impl(private val dataSource: SampleEntity2Data) : Sa
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SampleEntity2
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -76,33 +64,26 @@ internal class SampleEntity2Impl(private val dataSource: SampleEntity2Data) : Sa
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var boolData: Boolean
       get() = getEntityData().boolData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).boolData = value
-        changedProperty.add("boolData")
+        addChangedProperty("boolData")
       }
     override var optionalData: String?
       get() = getEntityData().optionalData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).optionalData = value
-        changedProperty.add("optionalData")
+        addChangedProperty("optionalData")
       }
 
     override fun getEntityClass(): Class<SampleEntity2> = SampleEntity2::class.java
@@ -129,11 +110,6 @@ internal class SampleEntity2Data : WorkspaceEntityData<SampleEntity2>() {
     return SampleEntity2(data, boolData, entitySource) {
       this.optionalData = this@SampleEntity2Data.optionalData
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -26,7 +26,6 @@ import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceS
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceSet
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 
 @GeneratedCodeApiVersion(3)
@@ -42,18 +41,15 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
   }
 
   override val symbolicId: TestSymbolicId = super.symbolicId
-
   override val name: String
     get() {
       readField("name")
       return dataSource.name
     }
   override val children: List<ChildEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<ChildEntity>)?.toList()
-            ?: error("Children list children not found for BaseTestEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for BaseTestEntity")
   override val singleChild: SingleChild?
-    get() = snapshot.instrumentation.getOneChild(SINGLECHILD_CONNECTION_ID, this) as? SingleChild
+    get() = getChild(SINGLECHILD_CONNECTION_ID)
   override val listOfAbstract: List<AbstractClass>
     get() {
       readField("listOfAbstract")
@@ -84,7 +80,6 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
     internal constructor() : this(BaseTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -121,7 +116,6 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as BaseTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -132,41 +126,34 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var children: List<ChildEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildEntityBuilder>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
     override var singleChild: SingleChildBuilder?
       get() = getChild(SINGLECHILD_CONNECTION_ID) as? SingleChildBuilder?
       set(value) {
         changeChild(value, SINGLECHILD_CONNECTION_ID)
-        changedProperty.add("singleChild")
+        addChangedProperty("singleChild")
       }
     private val listOfAbstractUpdater: (value: List<AbstractClass>) -> Unit = { value ->
-      changedProperty.add("listOfAbstract")
+      addChangedProperty("listOfAbstract")
     }
     override var listOfAbstract: MutableList<AbstractClass>
       get() {
         val collection_listOfAbstract = getEntityData().listOfAbstract
         if (collection_listOfAbstract !is MutableWorkspaceList) return collection_listOfAbstract
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_listOfAbstract.setModificationUpdateAction(listOfAbstractUpdater)
         }
         else {
@@ -180,13 +167,13 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
         listOfAbstractUpdater.invoke(value)
       }
     private val stringListUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("stringList")
+      addChangedProperty("stringList")
     }
     override var stringList: MutableList<String>
       get() {
         val collection_stringList = getEntityData().stringList
         if (collection_stringList !is MutableWorkspaceList) return collection_stringList
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_stringList.setModificationUpdateAction(stringListUpdater)
         }
         else {
@@ -200,13 +187,13 @@ internal class BaseTestEntityImpl(private val dataSource: BaseTestEntityData) : 
         stringListUpdater.invoke(value)
       }
     private val stringSetUpdater: (value: Set<String>) -> Unit = { value ->
-      changedProperty.add("stringSet")
+      addChangedProperty("stringSet")
     }
     override var stringSet: MutableSet<String>
       get() {
         val collection_stringSet = getEntityData().stringSet
         if (collection_stringSet !is MutableWorkspaceSet) return collection_stringSet
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_stringSet.setModificationUpdateAction(stringSetUpdater)
         }
         else {
@@ -255,11 +242,6 @@ internal class BaseTestEntityData : WorkspaceEntityData<BaseTestEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return BaseTestEntity(name, listOfAbstract, stringList, stringSet, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

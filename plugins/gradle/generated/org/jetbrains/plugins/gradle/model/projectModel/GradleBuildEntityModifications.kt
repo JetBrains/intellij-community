@@ -15,7 +15,6 @@ import org.jetbrains.plugins.gradle.model.projectModel.impl.GradleBuildEntityImp
 
 @GeneratedCodeApiVersion(3)
 interface GradleBuildEntityBuilder : WorkspaceEntityBuilder<GradleBuildEntity> {
-  override var entitySource: EntitySource
   var externalProject: ExternalProjectEntityBuilder
   var name: String
   var url: VirtualFileUrl

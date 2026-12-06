@@ -11,7 +11,6 @@ import com.intellij.workspaceModel.test.api.subpackage.impl.SubSimpleEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface SubSimpleEntityBuilder: WorkspaceEntityBuilder<SubSimpleEntity>{
-override var entitySource: EntitySource
 var version: Int
 var name: String
 var isSimple: Boolean

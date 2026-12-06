@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.currentVersion.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -24,7 +23,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class DefaultPropEntityImpl(private val dataSource: DefaultPropEntityData) : DefaultPropEntity, WorkspaceEntityBase(dataSource) {
-
   override val someString: String
     get() {
       readField("someString")
@@ -46,16 +44,11 @@ internal class DefaultPropEntityImpl(private val dataSource: DefaultPropEntityDa
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: DefaultPropEntityData?) : ModifiableWorkspaceEntityBase<DefaultPropEntity, DefaultPropEntityData>(result),
                                                            DefaultPropEntityBuilder {
     internal constructor() : this(DefaultPropEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -67,10 +60,6 @@ internal class DefaultPropEntityImpl(private val dataSource: DefaultPropEntityDa
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_someList = getEntityData().someList
       if (collection_someList is MutableWorkspaceList<*>) {
@@ -78,7 +67,6 @@ internal class DefaultPropEntityImpl(private val dataSource: DefaultPropEntityDa
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as DefaultPropEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -88,28 +76,21 @@ internal class DefaultPropEntityImpl(private val dataSource: DefaultPropEntityDa
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var someString: String
       get() = getEntityData().someString
       set(value) {
         checkModificationAllowed()
         getEntityData(true).someString = value
-        changedProperty.add("someString")
+        addChangedProperty("someString")
       }
     private val someListUpdater: (value: List<Int>) -> Unit = { value ->
-      changedProperty.add("someList")
+      addChangedProperty("someList")
     }
     override var someList: MutableList<Int>
       get() {
         val collection_someList = getEntityData().someList
         if (collection_someList !is MutableWorkspaceList) return collection_someList
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_someList.setModificationUpdateAction(someListUpdater)
         }
         else {
@@ -127,7 +108,7 @@ internal class DefaultPropEntityImpl(private val dataSource: DefaultPropEntityDa
       set(value) {
         checkModificationAllowed()
         getEntityData(true).constInt = value
-        changedProperty.add("constInt")
+        addChangedProperty("constInt")
       }
 
     override fun getEntityClass(): Class<DefaultPropEntity> = DefaultPropEntity::class.java
@@ -160,11 +141,6 @@ internal class DefaultPropEntityData : WorkspaceEntityData<DefaultPropEntity>() 
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return DefaultPropEntity(someString, someList, constInt, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

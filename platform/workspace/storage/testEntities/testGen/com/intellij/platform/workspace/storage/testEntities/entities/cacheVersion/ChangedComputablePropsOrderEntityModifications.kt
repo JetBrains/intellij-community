@@ -13,12 +13,11 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 
 @GeneratedCodeApiVersion(3)
 interface ChangedComputablePropsOrderEntityBuilder : WorkspaceEntityBuilder<ChangedComputablePropsOrderEntity> {
-  override var entitySource: EntitySource
   var someKey: Int
   var names: MutableList<String>
   var value: Int
   val symbolicId: ChangedComputablePropsOrderEntityId
-    get() = com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ChangedComputablePropsOrderEntityId(names)
+    get() = ChangedComputablePropsOrderEntityId(names)
 }
 
 internal object ChangedComputablePropsOrderEntityType :

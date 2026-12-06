@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface KeyPropEntityBuilder : WorkspaceEntityBuilder<KeyPropEntity> {
-  override var entitySource: EntitySource
   var someInt: Int
   var text: String
   var url: VirtualFileUrl

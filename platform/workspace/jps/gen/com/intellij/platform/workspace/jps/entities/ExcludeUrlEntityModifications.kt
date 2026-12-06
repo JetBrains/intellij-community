@@ -15,7 +15,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface ExcludeUrlEntityBuilder : WorkspaceEntityBuilder<ExcludeUrlEntity> {
-  override var entitySource: EntitySource
   var url: VirtualFileUrl
 }
 

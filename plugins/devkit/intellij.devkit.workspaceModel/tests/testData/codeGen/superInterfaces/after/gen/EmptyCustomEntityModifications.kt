@@ -11,7 +11,6 @@ import com.intellij.workspaceModel.test.api.impl.EmptyCustomEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface EmptyCustomEntityBuilder: WorkspaceEntityBuilder<EmptyCustomEntity>{
-override var entitySource: EntitySource
 var something: String
 var hasSuper: Boolean
 }

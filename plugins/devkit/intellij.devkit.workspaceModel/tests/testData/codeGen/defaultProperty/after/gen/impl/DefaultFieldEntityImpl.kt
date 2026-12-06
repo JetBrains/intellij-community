@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -26,7 +25,6 @@ import com.intellij.workspaceModel.test.api.TestData
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class DefaultFieldEntityImpl(private val dataSource: DefaultFieldEntityData): DefaultFieldEntity, WorkspaceEntityBase(dataSource){
-
 override val version: Int
 get(){
 readField("version")
@@ -47,22 +45,15 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: DefaultFieldEntityData?): ModifiableWorkspaceEntityBase<DefaultFieldEntity, DefaultFieldEntityData>(result), DefaultFieldEntityBuilder{
 internal constructor(): this(DefaultFieldEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
 if (!getEntityData().isDataInitialized()){
 error("Field DefaultFieldEntity#data should be initialized")
 }
-}
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
 }
 override fun afterModification(){
 val collection_defaultSet = getEntityData().defaultSet
@@ -74,7 +65,6 @@ if (collection_defaultList is MutableWorkspaceList<*>){
 collection_defaultList.cleanModificationUpdateAction()
 }
 }
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as DefaultFieldEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -87,51 +77,45 @@ if (this.defaultList != dataSource.defaultList) this.defaultList = dataSource.de
 if (this.defaultMap != dataSource.defaultMap) this.defaultMap = dataSource.defaultMap.toMutableMap()
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var version: Int
 get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-changedProperty.add("version")
+addChangedProperty("version")
 }
 override var data: TestData
 get() = getEntityData().data
 set(value){
 checkModificationAllowed()
 getEntityData(true).data = value
-changedProperty.add("data")
+addChangedProperty("data")
 }
 override var anotherVersion: Int
 get() = getEntityData().anotherVersion
 set(value){
 checkModificationAllowed()
 getEntityData(true).anotherVersion = value
-changedProperty.add("anotherVersion")
+addChangedProperty("anotherVersion")
 }
 override var description: String
 get() = getEntityData().description
 set(value){
 checkModificationAllowed()
 getEntityData(true).description = value
-changedProperty.add("description")
+addChangedProperty("description")
 }
 private val defaultSetUpdater: (value: Set<String>) -> Unit = { value ->
-changedProperty.add("defaultSet")
+addChangedProperty("defaultSet")
 }
 override var defaultSet: MutableSet<String>
 get(){
 val collection_defaultSet = getEntityData().defaultSet
 if (collection_defaultSet !is MutableWorkspaceSet) return collection_defaultSet
-if (diff == null || modifiable.get()) {
+if (outOfDiffOrModifiable()){
 collection_defaultSet.setModificationUpdateAction(defaultSetUpdater)
-} else {
+}
+else{
 collection_defaultSet.cleanModificationUpdateAction()
 }
 return collection_defaultSet
@@ -142,15 +126,16 @@ getEntityData(true).defaultSet = value
 defaultSetUpdater.invoke(value)
 }
 private val defaultListUpdater: (value: List<String>) -> Unit = { value ->
-changedProperty.add("defaultList")
+addChangedProperty("defaultList")
 }
 override var defaultList: MutableList<String>
 get(){
 val collection_defaultList = getEntityData().defaultList
 if (collection_defaultList !is MutableWorkspaceList) return collection_defaultList
-if (diff == null || modifiable.get()) {
+if (outOfDiffOrModifiable()){
 collection_defaultList.setModificationUpdateAction(defaultListUpdater)
-} else {
+}
+else{
 collection_defaultList.cleanModificationUpdateAction()
 }
 return collection_defaultList
@@ -165,7 +150,7 @@ get() = getEntityData().defaultMap
 set(value){
 checkModificationAllowed()
 getEntityData(true).defaultMap = value
-changedProperty.add("defaultMap")
+addChangedProperty("defaultMap")
 }
 override fun getEntityClass(): Class<DefaultFieldEntity> = DefaultFieldEntity::class.java
 }
@@ -203,10 +188,6 @@ this.defaultSet = this@DefaultFieldEntityData.defaultSet.toMutableWorkspaceSet()
 this.defaultList = this@DefaultFieldEntityData.defaultList.toMutableWorkspaceList()
 this.defaultMap = this@DefaultFieldEntityData.defaultMap
 }
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

@@ -5,7 +5,6 @@ package com.intellij.openapi.externalSystem.settings.workspaceModel.impl
 
 import com.intellij.openapi.externalSystem.settings.workspaceModel.ExternalProjectBuildClasspathEntity
 import com.intellij.openapi.externalSystem.settings.workspaceModel.ExternalProjectsBuildClasspathEntity
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ExternalProjectsBuildClasspathEntityImpl(private val dataSource: ExternalProjectsBuildClasspathEntityData) :
   ExternalProjectsBuildClasspathEntity, WorkspaceEntityBase(dataSource) {
-
   override val projectsBuildClasspath: Map<String, ExternalProjectBuildClasspathEntity>
     get() {
       readField("projectsBuildClasspath")
@@ -35,17 +33,12 @@ internal class ExternalProjectsBuildClasspathEntityImpl(private val dataSource: 
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ExternalProjectsBuildClasspathEntityData?) :
     ModifiableWorkspaceEntityBase<ExternalProjectsBuildClasspathEntity, ExternalProjectsBuildClasspathEntityData>(result),
     ExternalProjectsBuildClasspathEntity.Builder {
     internal constructor() : this(ExternalProjectsBuildClasspathEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -54,11 +47,6 @@ internal class ExternalProjectsBuildClasspathEntityImpl(private val dataSource: 
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ExternalProjectsBuildClasspathEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -67,19 +55,12 @@ internal class ExternalProjectsBuildClasspathEntityImpl(private val dataSource: 
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var projectsBuildClasspath: Map<String, ExternalProjectBuildClasspathEntity>
       get() = getEntityData().projectsBuildClasspath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).projectsBuildClasspath = value
-        changedProperty.add("projectsBuildClasspath")
+        addChangedProperty("projectsBuildClasspath")
       }
 
     override fun getEntityClass(): Class<ExternalProjectsBuildClasspathEntity> = ExternalProjectsBuildClasspathEntity::class.java
@@ -104,11 +85,6 @@ internal class ExternalProjectsBuildClasspathEntityData : WorkspaceEntityData<Ex
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ExternalProjectsBuildClasspathEntity(projectsBuildClasspath, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

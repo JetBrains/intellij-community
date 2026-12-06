@@ -13,7 +13,6 @@ import com.intellij.util.indexing.testEntities.impl.NonRecursiveTestEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface NonRecursiveTestEntityBuilder : WorkspaceEntityBuilder<NonRecursiveTestEntity> {
-  override var entitySource: EntitySource
   var root: VirtualFileUrl
 }
 

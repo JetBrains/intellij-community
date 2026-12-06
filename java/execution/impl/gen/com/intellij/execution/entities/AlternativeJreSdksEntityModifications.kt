@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspac
 
 @GeneratedCodeApiVersion(3)
 internal interface AlternativeJreSdksEntityBuilder : WorkspaceEntityBuilder<AlternativeJreSdksEntity> {
-  override var entitySource: EntitySource
   var sdks: MutableList<SdkId>
 }
 

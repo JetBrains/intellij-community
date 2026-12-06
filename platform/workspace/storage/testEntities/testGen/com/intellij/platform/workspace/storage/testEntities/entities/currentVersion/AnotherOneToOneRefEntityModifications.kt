@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 
 @GeneratedCodeApiVersion(3)
 interface AnotherOneToOneRefEntityBuilder : WorkspaceEntityBuilder<AnotherOneToOneRefEntity> {
-  override var entitySource: EntitySource
   var someString: String
   var boolean: Boolean
   var parentEntity: OneToOneRefEntityBuilder

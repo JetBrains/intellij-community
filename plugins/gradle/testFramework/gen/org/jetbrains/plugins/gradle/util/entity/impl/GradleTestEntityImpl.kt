@@ -3,7 +3,6 @@
 
 package org.jetbrains.plugins.gradle.util.entity.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import org.jetbrains.plugins.gradle.util.entity.GradleTestEntityId
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class GradleTestEntityImpl(private val dataSource: GradleTestEntityData) : GradleTestEntity, WorkspaceEntityBase(dataSource) {
   override val symbolicId: GradleTestEntityId = super.symbolicId
-
   override val phase: GradleSyncPhase
     get() {
       readField("phase")
@@ -37,16 +35,11 @@ internal class GradleTestEntityImpl(private val dataSource: GradleTestEntityData
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: GradleTestEntityData?) : ModifiableWorkspaceEntityBase<GradleTestEntity, GradleTestEntityData>(result),
                                                           GradleTestEntityBuilder {
     internal constructor() : this(GradleTestEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -55,11 +48,6 @@ internal class GradleTestEntityImpl(private val dataSource: GradleTestEntityData
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as GradleTestEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -67,19 +55,12 @@ internal class GradleTestEntityImpl(private val dataSource: GradleTestEntityData
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var phase: GradleSyncPhase
       get() = getEntityData().phase
       set(value) {
         checkModificationAllowed()
         getEntityData(true).phase = value
-        changedProperty.add("phase")
+        addChangedProperty("phase")
       }
 
     override fun getEntityClass(): Class<GradleTestEntity> = GradleTestEntity::class.java
@@ -102,11 +83,6 @@ internal class GradleTestEntityData : WorkspaceEntityData<GradleTestEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return GradleTestEntity(phase, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

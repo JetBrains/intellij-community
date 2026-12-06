@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.WithLi
 
 @GeneratedCodeApiVersion(3)
 interface WithListSoftLinksEntityBuilder : WorkspaceEntityBuilder<WithListSoftLinksEntity> {
-  override var entitySource: EntitySource
   var myName: String
   var links: MutableList<NameId>
   val symbolicId: AnotherNameId

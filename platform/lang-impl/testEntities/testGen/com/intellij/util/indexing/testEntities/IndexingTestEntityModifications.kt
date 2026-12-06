@@ -14,7 +14,6 @@ import com.intellij.util.indexing.testEntities.impl.IndexingTestEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface IndexingTestEntityBuilder : WorkspaceEntityBuilder<IndexingTestEntity> {
-  override var entitySource: EntitySource
   var roots: MutableList<VirtualFileUrl>
   var excludedRoots: MutableList<VirtualFileUrl>
 }

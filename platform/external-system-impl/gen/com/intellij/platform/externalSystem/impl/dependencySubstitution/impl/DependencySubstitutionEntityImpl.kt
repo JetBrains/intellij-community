@@ -18,14 +18,12 @@ import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import org.jetbrains.annotations.ApiStatus.Internal
 
@@ -44,8 +42,7 @@ internal class DependencySubstitutionEntityImpl(private val dataSource: Dependen
   }
 
   override val owner: ModuleEntity
-    get() = snapshot.instrumentation.getParent(OWNER_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent owner not found for DependencySubstitutionEntity")
+    get() = getParent(OWNER_CONNECTION_ID) ?: error("Parent owner not found for DependencySubstitutionEntity")
   override val library: LibraryId
     get() {
       readField("library")
@@ -77,19 +74,11 @@ internal class DependencySubstitutionEntityImpl(private val dataSource: Dependen
     internal constructor() : this(DependencySubstitutionEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(OWNER_CONNECTION_ID, this) == null) {
-          error("Field DependencySubstitutionEntity#owner should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, OWNER_CONNECTION_ID)] == null) {
-          error("Field DependencySubstitutionEntity#owner should be initialized")
-        }
+      if (getParent(OWNER_CONNECTION_ID) == null) {
+        error("Field DependencySubstitutionEntity#owner should be initialized")
       }
       if (!getEntityData().isLibraryInitialized()) {
         error("Field DependencySubstitutionEntity#library should be initialized")
@@ -106,7 +95,6 @@ internal class DependencySubstitutionEntityImpl(private val dataSource: Dependen
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as DependencySubstitutionEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -116,39 +104,32 @@ internal class DependencySubstitutionEntityImpl(private val dataSource: Dependen
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var owner: ModuleEntityBuilder
       get() = getParent(OWNER_CONNECTION_ID) as? ModuleEntityBuilder ?: error("owner is null for DependencySubstitutionEntity")
       set(value) {
         changeParentOfMany(value, OWNER_CONNECTION_ID)
-        changedProperty.add("owner")
+        addChangedProperty("owner")
       }
     override var library: LibraryId
       get() = getEntityData().library
       set(value) {
         checkModificationAllowed()
         getEntityData(true).library = value
-        changedProperty.add("library")
+        addChangedProperty("library")
       }
     override var module: ModuleId
       get() = getEntityData().module
       set(value) {
         checkModificationAllowed()
         getEntityData(true).module = value
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
     override var scope: DependencyScope
       get() = getEntityData().scope
       set(value) {
         checkModificationAllowed()
         getEntityData(true).scope = value
-        changedProperty.add("scope")
+        addChangedProperty("scope")
       }
 
     override fun getEntityClass(): Class<DependencySubstitutionEntity> = DependencySubstitutionEntity::class.java

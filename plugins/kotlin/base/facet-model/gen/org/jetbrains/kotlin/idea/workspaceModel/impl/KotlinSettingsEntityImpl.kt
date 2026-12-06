@@ -15,7 +15,6 @@ import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
@@ -26,7 +25,6 @@ import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspac
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceSet
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.util.descriptors.ConfigFileItem
 import org.jetbrains.kotlin.config.KotlinModuleKind
@@ -50,10 +48,8 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
     }
 
     override val symbolicId: KotlinSettingsId = KotlinSettingsId(dataSource.name, dataSource.moduleSymbolicId_Synthetic)
-
     override val module: ModuleEntity
-        get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for ModuleSettingsFacetBridgeEntity")
+        get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for ModuleSettingsFacetBridgeEntity")
     override val name: String
         get() {
             readField("name")
@@ -174,18 +170,11 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
         internal constructor() : this(KotlinSettingsEntityData())
 
         override fun checkInitialization() {
-            val _diff = diff
             if (!getEntityData().isEntitySourceInitialized()) {
                 error("Field WorkspaceEntity#entitySource should be initialized")
             }
-            if (_diff != null) {
-                if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-                    error("Field ModuleSettingsFacetBridgeEntity#module should be initialized")
-                }
-            } else {
-                if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-                    error("Field ModuleSettingsFacetBridgeEntity#module should be initialized")
-                }
+            if (getParent(MODULE_CONNECTION_ID) == null) {
+                error("Field ModuleSettingsFacetBridgeEntity#module should be initialized")
             }
             if (!getEntityData().isNameInitialized()) {
                 error("Field ModuleSettingsFacetBridgeEntity#name should be initialized")
@@ -264,7 +253,6 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
             }
         }
 
-        // Relabeling code, move information from dataSource to this builder
         override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
             dataSource as KotlinSettingsEntity
             if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -297,34 +285,27 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
             updateChildToParentReferences(parents)
         }
 
-        override var entitySource: EntitySource
-            get() = getEntityData().entitySource
-            set(value) {
-                checkModificationAllowed()
-                getEntityData(true).entitySource = value
-                changedProperty.add("entitySource")
-            }
         override var module: ModuleEntityBuilder
             get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ModuleSettingsFacetBridgeEntity")
             set(value) {
                 changeParentOfMany(value, MODULE_CONNECTION_ID)
-                changedProperty.add("module")
+                addChangedProperty("module")
             }
         override var name: String
             get() = getEntityData().name
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).name = value
-                changedProperty.add("name")
+                addChangedProperty("name")
             }
         private val sourceRootsUpdater: (value: List<String>) -> Unit = { value ->
-            changedProperty.add("sourceRoots")
+            addChangedProperty("sourceRoots")
         }
         override var sourceRoots: MutableList<String>
             get() {
                 val collection_sourceRoots = getEntityData().sourceRoots
                 if (collection_sourceRoots !is MutableWorkspaceList) return collection_sourceRoots
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_sourceRoots.setModificationUpdateAction(sourceRootsUpdater)
                 } else {
                     collection_sourceRoots.cleanModificationUpdateAction()
@@ -337,13 +318,13 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
                 sourceRootsUpdater.invoke(value)
             }
         private val configFileItemsUpdater: (value: List<ConfigFileItem>) -> Unit = { value ->
-            changedProperty.add("configFileItems")
+            addChangedProperty("configFileItems")
         }
         override var configFileItems: MutableList<ConfigFileItem>
             get() {
                 val collection_configFileItems = getEntityData().configFileItems
                 if (collection_configFileItems !is MutableWorkspaceList) return collection_configFileItems
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_configFileItems.setModificationUpdateAction(configFileItemsUpdater)
                 } else {
                     collection_configFileItems.cleanModificationUpdateAction()
@@ -360,16 +341,16 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).useProjectSettings = value
-                changedProperty.add("useProjectSettings")
+                addChangedProperty("useProjectSettings")
             }
         private val implementedModuleNamesUpdater: (value: List<String>) -> Unit = { value ->
-            changedProperty.add("implementedModuleNames")
+            addChangedProperty("implementedModuleNames")
         }
         override var implementedModuleNames: MutableList<String>
             get() {
                 val collection_implementedModuleNames = getEntityData().implementedModuleNames
                 if (collection_implementedModuleNames !is MutableWorkspaceList) return collection_implementedModuleNames
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_implementedModuleNames.setModificationUpdateAction(implementedModuleNamesUpdater)
                 } else {
                     collection_implementedModuleNames.cleanModificationUpdateAction()
@@ -382,13 +363,13 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
                 implementedModuleNamesUpdater.invoke(value)
             }
         private val dependsOnModuleNamesUpdater: (value: List<String>) -> Unit = { value ->
-            changedProperty.add("dependsOnModuleNames")
+            addChangedProperty("dependsOnModuleNames")
         }
         override var dependsOnModuleNames: MutableList<String>
             get() {
                 val collection_dependsOnModuleNames = getEntityData().dependsOnModuleNames
                 if (collection_dependsOnModuleNames !is MutableWorkspaceList) return collection_dependsOnModuleNames
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_dependsOnModuleNames.setModificationUpdateAction(dependsOnModuleNamesUpdater)
                 } else {
                     collection_dependsOnModuleNames.cleanModificationUpdateAction()
@@ -401,13 +382,13 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
                 dependsOnModuleNamesUpdater.invoke(value)
             }
         private val additionalVisibleModuleNamesUpdater: (value: Set<String>) -> Unit = { value ->
-            changedProperty.add("additionalVisibleModuleNames")
+            addChangedProperty("additionalVisibleModuleNames")
         }
         override var additionalVisibleModuleNames: MutableSet<String>
             get() {
                 val collection_additionalVisibleModuleNames = getEntityData().additionalVisibleModuleNames
                 if (collection_additionalVisibleModuleNames !is MutableWorkspaceSet) return collection_additionalVisibleModuleNames
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_additionalVisibleModuleNames.setModificationUpdateAction(additionalVisibleModuleNamesUpdater)
                 } else {
                     collection_additionalVisibleModuleNames.cleanModificationUpdateAction()
@@ -424,23 +405,23 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).productionOutputPath = value
-                changedProperty.add("productionOutputPath")
+                addChangedProperty("productionOutputPath")
             }
         override var testOutputPath: String?
             get() = getEntityData().testOutputPath
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).testOutputPath = value
-                changedProperty.add("testOutputPath")
+                addChangedProperty("testOutputPath")
             }
         private val sourceSetNamesUpdater: (value: List<String>) -> Unit = { value ->
-            changedProperty.add("sourceSetNames")
+            addChangedProperty("sourceSetNames")
         }
         override var sourceSetNames: MutableList<String>
             get() {
                 val collection_sourceSetNames = getEntityData().sourceSetNames
                 if (collection_sourceSetNames !is MutableWorkspaceList) return collection_sourceSetNames
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_sourceSetNames.setModificationUpdateAction(sourceSetNamesUpdater)
                 } else {
                     collection_sourceSetNames.cleanModificationUpdateAction()
@@ -457,30 +438,30 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).isTestModule = value
-                changedProperty.add("isTestModule")
+                addChangedProperty("isTestModule")
             }
         override var externalProjectId: String
             get() = getEntityData().externalProjectId
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).externalProjectId = value
-                changedProperty.add("externalProjectId")
+                addChangedProperty("externalProjectId")
             }
         override var isHmppEnabled: Boolean
             get() = getEntityData().isHmppEnabled
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).isHmppEnabled = value
-                changedProperty.add("isHmppEnabled")
+                addChangedProperty("isHmppEnabled")
             }
         private val pureKotlinSourceFoldersUpdater: (value: List<String>) -> Unit = { value ->
-            changedProperty.add("pureKotlinSourceFolders")
+            addChangedProperty("pureKotlinSourceFolders")
         }
         override var pureKotlinSourceFolders: MutableList<String>
             get() {
                 val collection_pureKotlinSourceFolders = getEntityData().pureKotlinSourceFolders
                 if (collection_pureKotlinSourceFolders !is MutableWorkspaceList) return collection_pureKotlinSourceFolders
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_pureKotlinSourceFolders.setModificationUpdateAction(pureKotlinSourceFoldersUpdater)
                 } else {
                     collection_pureKotlinSourceFolders.cleanModificationUpdateAction()
@@ -497,37 +478,37 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).kind = value
-                changedProperty.add("kind")
+                addChangedProperty("kind")
             }
         override var compilerArguments: String?
             get() = getEntityData().compilerArguments
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).compilerArguments = value
-                changedProperty.add("compilerArguments")
+                addChangedProperty("compilerArguments")
             }
         override var compilerSettings: CompilerSettingsData?
             get() = getEntityData().compilerSettings
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).compilerSettings = value
-                changedProperty.add("compilerSettings")
+                addChangedProperty("compilerSettings")
             }
         override var targetPlatform: String?
             get() = getEntityData().targetPlatform
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).targetPlatform = value
-                changedProperty.add("targetPlatform")
+                addChangedProperty("targetPlatform")
             }
         private val externalSystemRunTasksUpdater: (value: List<String>) -> Unit = { value ->
-            changedProperty.add("externalSystemRunTasks")
+            addChangedProperty("externalSystemRunTasks")
         }
         override var externalSystemRunTasks: MutableList<String>
             get() {
                 val collection_externalSystemRunTasks = getEntityData().externalSystemRunTasks
                 if (collection_externalSystemRunTasks !is MutableWorkspaceList) return collection_externalSystemRunTasks
-                if (diff == null || modifiable.get()) {
+                if (outOfDiffOrModifiable()) {
                     collection_externalSystemRunTasks.setModificationUpdateAction(externalSystemRunTasksUpdater)
                 } else {
                     collection_externalSystemRunTasks.cleanModificationUpdateAction()
@@ -544,14 +525,14 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).version = value
-                changedProperty.add("version")
+                addChangedProperty("version")
             }
         override var flushNeeded: Boolean
             get() = getEntityData().flushNeeded
             set(value) {
                 checkModificationAllowed()
                 getEntityData(true).flushNeeded = value
-                changedProperty.add("flushNeeded")
+                addChangedProperty("flushNeeded")
             }
 
         override fun getEntityClass(): Class<KotlinSettingsEntity> = KotlinSettingsEntity::class.java

@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWpidSampleEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildWpidSampleEntityBuilder
@@ -40,7 +39,7 @@ internal class ChildWpidSampleEntityImpl(private val dataSource: ChildWpidSample
       return dataSource.data
     }
   override val parentEntity: SampleWithSymbolicIdEntity?
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? SampleWithSymbolicIdEntity
+    get() = getParent(PARENTENTITY_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -56,7 +55,6 @@ internal class ChildWpidSampleEntityImpl(private val dataSource: ChildWpidSample
     internal constructor() : this(ChildWpidSampleEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -69,7 +67,6 @@ internal class ChildWpidSampleEntityImpl(private val dataSource: ChildWpidSample
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ChildWpidSampleEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -77,26 +74,19 @@ internal class ChildWpidSampleEntityImpl(private val dataSource: ChildWpidSample
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var parentEntity: SampleWithSymbolicIdEntityBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? SampleWithSymbolicIdEntityBuilder?
               ?: error("parentEntity is null for ChildWpidSampleEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
 
     override fun getEntityClass(): Class<ChildWpidSampleEntity> = ChildWpidSampleEntity::class.java
@@ -121,11 +111,6 @@ internal class ChildWpidSampleEntityData : WorkspaceEntityData<ChildWpidSampleEn
     return ChildWpidSampleEntity(data, entitySource) {
       this.parentEntity = parents.filterIsInstance<SampleWithSymbolicIdEntityBuilder>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -6,7 +6,6 @@ package com.intellij.execution.entities.impl
 import com.intellij.execution.entities.AlternativeJreSdksEntity
 import com.intellij.execution.entities.AlternativeJreSdksEntityBuilder
 import com.intellij.platform.workspace.jps.entities.SdkId
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -29,7 +28,6 @@ import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class AlternativeJreSdksEntityImpl(private val dataSource: AlternativeJreSdksEntityData) : AlternativeJreSdksEntity,
                                                                                                     WorkspaceEntityBase(dataSource) {
-
   override val sdks: List<SdkId>
     get() {
       readField("sdks")
@@ -41,26 +39,17 @@ internal class AlternativeJreSdksEntityImpl(private val dataSource: AlternativeJ
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: AlternativeJreSdksEntityData?) :
     ModifiableWorkspaceEntityBase<AlternativeJreSdksEntity, AlternativeJreSdksEntityData>(result), AlternativeJreSdksEntityBuilder {
     internal constructor() : this(AlternativeJreSdksEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isSdksInitialized()) {
         error("Field AlternativeJreSdksEntity#sdks should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -70,7 +59,6 @@ internal class AlternativeJreSdksEntityImpl(private val dataSource: AlternativeJ
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as AlternativeJreSdksEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -78,21 +66,14 @@ internal class AlternativeJreSdksEntityImpl(private val dataSource: AlternativeJ
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val sdksUpdater: (value: List<SdkId>) -> Unit = { value ->
-      changedProperty.add("sdks")
+      addChangedProperty("sdks")
     }
     override var sdks: MutableList<SdkId>
       get() {
         val collection_sdks = getEntityData().sdks
         if (collection_sdks !is MutableWorkspaceList) return collection_sdks
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_sdks.setModificationUpdateAction(sdksUpdater)
         }
         else {
@@ -184,11 +165,6 @@ internal class AlternativeJreSdksEntityData : WorkspaceEntityData<AlternativeJre
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return AlternativeJreSdksEntity(sdks, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

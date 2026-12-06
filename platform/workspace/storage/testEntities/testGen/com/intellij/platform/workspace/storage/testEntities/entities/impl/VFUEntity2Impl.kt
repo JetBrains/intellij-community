@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntity2, WorkspaceEntityBase(dataSource) {
-
   override val data: String
     get() {
       readField("data")
@@ -52,15 +50,10 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: VFUEntity2Data?) : ModifiableWorkspaceEntityBase<VFUEntity2, VFUEntity2Data>(result), VFUEntity2Builder {
     internal constructor() : this(VFUEntity2Data())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -75,10 +68,6 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_notNullRoots = getEntityData().notNullRoots
       if (collection_notNullRoots is MutableWorkspaceList<*>) {
@@ -86,7 +75,6 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as VFUEntity2
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -103,28 +91,20 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
       index(this, "notNullRoots", this.notNullRoots)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     override var filePath: VirtualFileUrl?
       get() = getEntityData().filePath
       set(value) {
         checkModificationAllowed()
         getEntityData(true).filePath = value
-        changedProperty.add("filePath")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("filePath")
+        if (inDiff()) {
           index(this, "filePath", value)
         }
       }
@@ -133,23 +113,22 @@ internal class VFUEntity2Impl(private val dataSource: VFUEntity2Data) : VFUEntit
       set(value) {
         checkModificationAllowed()
         getEntityData(true).directoryPath = value
-        changedProperty.add("directoryPath")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("directoryPath")
+        if (inDiff()) {
           index(this, "directoryPath", value)
         }
       }
     private val notNullRootsUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (diff != null) {
+      if (inDiff()) {
         index(this, "notNullRoots", value)
       }
-      changedProperty.add("notNullRoots")
+      addChangedProperty("notNullRoots")
     }
     override var notNullRoots: MutableList<VirtualFileUrl>
       get() {
         val collection_notNullRoots = getEntityData().notNullRoots
         if (collection_notNullRoots !is MutableWorkspaceList) return collection_notNullRoots
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_notNullRoots.setModificationUpdateAction(notNullRootsUpdater)
         }
         else {
@@ -197,11 +176,6 @@ internal class VFUEntity2Data : WorkspaceEntityData<VFUEntity2>() {
     return VFUEntity2(data, directoryPath, notNullRoots, entitySource) {
       this.filePath = this@VFUEntity2Data.filePath
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

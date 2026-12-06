@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.EntityType
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
@@ -22,7 +21,6 @@ import com.intellij.workspaceModel.test.api.CompatibilityEntityBuilder
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class CompatibilityEntityImpl(private val dataSource: CompatibilityEntityData): CompatibilityEntity, WorkspaceEntityBase(dataSource){
-
 override val version: Int
 get(){
 readField("version")
@@ -43,13 +41,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: CompatibilityEntityData?): ModifiableWorkspaceEntityBase<CompatibilityEntity, CompatibilityEntityData>(result), CompatibilityEntity.Builder{
 internal constructor(): this(CompatibilityEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -57,10 +51,6 @@ if (!getEntityData().isNameInitialized()){
 error("Field CompatibilityEntity#name should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as CompatibilityEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -69,33 +59,26 @@ if (this.name != dataSource.name) this.name = dataSource.name
 if (this.isSimple != dataSource.isSimple) this.isSimple = dataSource.isSimple
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var version: Int
 get() = getEntityData().version
 set(value){
 checkModificationAllowed()
 getEntityData(true).version = value
-changedProperty.add("version")
+addChangedProperty("version")
 }
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var isSimple: Boolean
 get() = getEntityData().isSimple
 set(value){
 checkModificationAllowed()
 getEntityData(true).isSimple = value
-changedProperty.add("isSimple")
+addChangedProperty("isSimple")
 }
 override fun getEntityClass(): Class<CompatibilityEntity> = CompatibilityEntity::class.java
 }
@@ -116,10 +99,6 @@ return CompatibilityEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return CompatibilityEntity(version, name, isSimple, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

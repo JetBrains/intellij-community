@@ -13,7 +13,6 @@ import com.intellij.util.indexing.testEntities.impl.ExcludedTestEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface ExcludedTestEntityBuilder : WorkspaceEntityBuilder<ExcludedTestEntity> {
-  override var entitySource: EntitySource
   var root: VirtualFileUrl
 }
 

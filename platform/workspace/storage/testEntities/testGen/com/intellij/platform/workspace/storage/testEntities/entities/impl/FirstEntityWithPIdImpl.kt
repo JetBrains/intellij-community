@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.FirstPId
 internal class FirstEntityWithPIdImpl(private val dataSource: FirstEntityWithPIdData) : FirstEntityWithPId,
                                                                                         WorkspaceEntityBase(dataSource) {
   override val symbolicId: FirstPId = super.symbolicId
-
   override val data: String
     get() {
       readField("data")
@@ -37,16 +35,11 @@ internal class FirstEntityWithPIdImpl(private val dataSource: FirstEntityWithPId
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: FirstEntityWithPIdData?) :
     ModifiableWorkspaceEntityBase<FirstEntityWithPId, FirstEntityWithPIdData>(result), FirstEntityWithPIdBuilder {
     internal constructor() : this(FirstEntityWithPIdData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -55,11 +48,6 @@ internal class FirstEntityWithPIdImpl(private val dataSource: FirstEntityWithPId
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as FirstEntityWithPId
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -67,19 +55,12 @@ internal class FirstEntityWithPIdImpl(private val dataSource: FirstEntityWithPId
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
 
     override fun getEntityClass(): Class<FirstEntityWithPId> = FirstEntityWithPId::class.java
@@ -102,11 +83,6 @@ internal class FirstEntityWithPIdData : WorkspaceEntityData<FirstEntityWithPId>(
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return FirstEntityWithPId(data, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

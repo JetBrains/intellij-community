@@ -14,7 +14,6 @@ import com.intellij.workspaceModel.test.api.impl.SimpleEntityImpl
 
 @GeneratedCodeApiVersion(3)
 interface SimpleEntityBuilder : WorkspaceEntityBuilder<SimpleEntity> {
-    override var entitySource: EntitySource
     var version: Int
     var name: String
     var isSimple: Boolean

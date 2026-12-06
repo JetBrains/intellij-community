@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 @GeneratedCodeApiVersion(3)
 interface DirectoryPackagingElementEntityBuilder : WorkspaceEntityBuilder<DirectoryPackagingElementEntity>,
                                                    CompositePackagingElementEntity.Builder<DirectoryPackagingElementEntity> {
-  override var entitySource: EntitySource
   override var parentEntity: CompositePackagingElementEntityBuilder<out CompositePackagingElementEntity>?
   override var artifact: ArtifactEntityBuilder?
   override var children: List<PackagingElementEntityBuilder<out PackagingElementEntity>>

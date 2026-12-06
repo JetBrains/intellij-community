@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 
 @GeneratedCodeApiVersion(3)
 interface ArtifactPropertiesEntityBuilder : WorkspaceEntityBuilder<ArtifactPropertiesEntity> {
-  override var entitySource: EntitySource
   var artifact: ArtifactEntityBuilder
   var providerType: String
   var propertiesXmlTag: String?

@@ -13,7 +13,6 @@ import org.jetbrains.idea.maven.importing.workspaceModel.impl.MavenProjectsTreeS
 
 @GeneratedCodeApiVersion(3)
 interface MavenProjectsTreeSettingsEntityBuilder : WorkspaceEntityBuilder<MavenProjectsTreeSettingsEntity> {
-  override var entitySource: EntitySource
   var importedFilePaths: MutableList<String>
 }
 

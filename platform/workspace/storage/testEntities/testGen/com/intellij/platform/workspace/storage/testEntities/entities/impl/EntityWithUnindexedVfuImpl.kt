@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnindexedVfuData) : EntityWithUnindexedVfu,
                                                                                                 WorkspaceEntityBase(dataSource) {
-
   override val indexedVfu: VirtualFileUrl
     get() {
       readField("indexedVfu")
@@ -52,16 +50,11 @@ internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnin
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: EntityWithUnindexedVfuData?) :
     ModifiableWorkspaceEntityBase<EntityWithUnindexedVfu, EntityWithUnindexedVfuData>(result), EntityWithUnindexedVfuBuilder {
     internal constructor() : this(EntityWithUnindexedVfuData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -79,11 +72,6 @@ internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnin
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as EntityWithUnindexedVfu
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -100,21 +88,13 @@ internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnin
       index(this, "indexedDataClass.vfus", this.indexedDataClass.vfus)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var indexedVfu: VirtualFileUrl
       get() = getEntityData().indexedVfu
       set(value) {
         checkModificationAllowed()
         getEntityData(true).indexedVfu = value
-        changedProperty.add("indexedVfu")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("indexedVfu")
+        if (inDiff()) {
           index(this, "indexedVfu", value)
         }
       }
@@ -123,16 +103,15 @@ internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).unindexedVfu = value
-        changedProperty.add("unindexedVfu")
+        addChangedProperty("unindexedVfu")
       }
     override var indexedDataClass: DataClassWithVfus
       get() = getEntityData().indexedDataClass
       set(value) {
         checkModificationAllowed()
         getEntityData(true).indexedDataClass = value
-        changedProperty.add("indexedDataClass")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("indexedDataClass")
+        if (inDiff()) {
           index(this, "indexedDataClass.vfu", value.vfu)
           index(this, "indexedDataClass.vfus", value.vfus)
         }
@@ -142,7 +121,7 @@ internal class EntityWithUnindexedVfuImpl(private val dataSource: EntityWithUnin
       set(value) {
         checkModificationAllowed()
         getEntityData(true).unindexedDataClass = value
-        changedProperty.add("unindexedDataClass")
+        addChangedProperty("unindexedDataClass")
       }
 
     override fun getEntityClass(): Class<EntityWithUnindexedVfu> = EntityWithUnindexedVfu::class.java
@@ -171,11 +150,6 @@ internal class EntityWithUnindexedVfuData : WorkspaceEntityData<EntityWithUninde
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return EntityWithUnindexedVfu(indexedVfu, unindexedVfu, indexedDataClass, unindexedDataClass, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Placeh
 
 @GeneratedCodeApiVersion(3)
 interface PlaceholderEntityBuilder : WorkspaceEntityBuilder<PlaceholderEntity> {
-  override var entitySource: EntitySource
   var myId: String
 }
 

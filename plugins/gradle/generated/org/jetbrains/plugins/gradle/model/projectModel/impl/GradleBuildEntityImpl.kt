@@ -14,14 +14,12 @@ import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import org.jetbrains.plugins.gradle.model.projectModel.GradleBuildEntity
@@ -43,10 +41,8 @@ internal class GradleBuildEntityImpl(private val dataSource: GradleBuildEntityDa
   }
 
   override val symbolicId: GradleBuildEntityId = GradleBuildEntityId(dataSource.externalProjectSymbolicId_Synthetic, dataSource.url)
-
   override val externalProject: ExternalProjectEntity
-    get() = snapshot.instrumentation.getParent(EXTERNALPROJECT_CONNECTION_ID, this) as? ExternalProjectEntity
-            ?: error("Parent externalProject not found for GradleBuildEntity")
+    get() = getParent(EXTERNALPROJECT_CONNECTION_ID) ?: error("Parent externalProject not found for GradleBuildEntity")
   override val name: String
     get() {
       readField("name")
@@ -58,9 +54,7 @@ internal class GradleBuildEntityImpl(private val dataSource: GradleBuildEntityDa
       return dataSource.url
     }
   override val projects: List<GradleProjectEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(PROJECTS_CONNECTION_ID, this) as? Sequence<GradleProjectEntity>)?.toList()
-            ?: error("Children list projects not found for GradleBuildEntity")
+    get() = getChildren(PROJECTS_CONNECTION_ID) ?: error("Children list projects not found for GradleBuildEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -76,19 +70,11 @@ internal class GradleBuildEntityImpl(private val dataSource: GradleBuildEntityDa
     internal constructor() : this(GradleBuildEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(EXTERNALPROJECT_CONNECTION_ID, this) == null) {
-          error("Field GradleBuildEntity#externalProject should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, EXTERNALPROJECT_CONNECTION_ID)] == null) {
-          error("Field GradleBuildEntity#externalProject should be initialized")
-        }
+      if (getParent(EXTERNALPROJECT_CONNECTION_ID) == null) {
+        error("Field GradleBuildEntity#externalProject should be initialized")
       }
       if (!getEntityData().isNameInitialized()) {
         error("Field GradleBuildEntity#name should be initialized")
@@ -105,7 +91,6 @@ internal class GradleBuildEntityImpl(private val dataSource: GradleBuildEntityDa
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as GradleBuildEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -114,40 +99,33 @@ internal class GradleBuildEntityImpl(private val dataSource: GradleBuildEntityDa
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var externalProject: ExternalProjectEntityBuilder
       get() = getParent(EXTERNALPROJECT_CONNECTION_ID) as? ExternalProjectEntityBuilder
               ?: error("externalProject is null for GradleBuildEntity")
       set(value) {
         changeParentOfMany(value, EXTERNALPROJECT_CONNECTION_ID)
-        changedProperty.add("externalProject")
+        addChangedProperty("externalProject")
       }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        changedProperty.add("url")
+        addChangedProperty("url")
       }
     override var projects: List<GradleProjectEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(PROJECTS_CONNECTION_ID) as List<GradleProjectEntityBuilder>
       set(value) {
         changeChildren(value, PROJECTS_CONNECTION_ID)
-        changedProperty.add("projects")
+        addChangedProperty("projects")
       }
 
     override fun getEntityClass(): Class<GradleBuildEntity> = GradleBuildEntity::class.java

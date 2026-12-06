@@ -14,12 +14,10 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
@@ -44,8 +42,7 @@ internal class SourceRootEntityImpl(private val dataSource: SourceRootEntityData
       return dataSource.rootTypeId
     }
   override val contentRoot: ContentRootEntity
-    get() = snapshot.instrumentation.getParent(CONTENTROOT_CONNECTION_ID, this) as? ContentRootEntity
-            ?: error("Parent contentRoot not found for SourceRootEntity")
+    get() = getParent(CONTENTROOT_CONNECTION_ID) ?: error("Parent contentRoot not found for SourceRootEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -61,7 +58,6 @@ internal class SourceRootEntityImpl(private val dataSource: SourceRootEntityData
     internal constructor() : this(SourceRootEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -71,15 +67,8 @@ internal class SourceRootEntityImpl(private val dataSource: SourceRootEntityData
       if (!getEntityData().isRootTypeIdInitialized()) {
         error("Field SourceRootEntity#rootTypeId should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(CONTENTROOT_CONNECTION_ID, this) == null) {
-          error("Field SourceRootEntity#contentRoot should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, CONTENTROOT_CONNECTION_ID)] == null) {
-          error("Field SourceRootEntity#contentRoot should be initialized")
-        }
+      if (getParent(CONTENTROOT_CONNECTION_ID) == null) {
+        error("Field SourceRootEntity#contentRoot should be initialized")
       }
     }
 
@@ -87,7 +76,6 @@ internal class SourceRootEntityImpl(private val dataSource: SourceRootEntityData
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SourceRootEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -100,21 +88,13 @@ internal class SourceRootEntityImpl(private val dataSource: SourceRootEntityData
       index(this, "url", this.url)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        changedProperty.add("url")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("url")
+        if (inDiff()) {
           index(this, "url", value)
         }
       }
@@ -123,13 +103,13 @@ internal class SourceRootEntityImpl(private val dataSource: SourceRootEntityData
       set(value) {
         checkModificationAllowed()
         getEntityData(true).rootTypeId = value
-        changedProperty.add("rootTypeId")
+        addChangedProperty("rootTypeId")
       }
     override var contentRoot: ContentRootEntityBuilder
       get() = getParent(CONTENTROOT_CONNECTION_ID) as? ContentRootEntityBuilder ?: error("contentRoot is null for SourceRootEntity")
       set(value) {
         changeParentOfMany(value, CONTENTROOT_CONNECTION_ID)
-        changedProperty.add("contentRoot")
+        addChangedProperty("contentRoot")
       }
 
     override fun getEntityClass(): Class<SourceRootEntity> = SourceRootEntity::class.java

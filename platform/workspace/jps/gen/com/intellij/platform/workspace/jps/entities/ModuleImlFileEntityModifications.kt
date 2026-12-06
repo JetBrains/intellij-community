@@ -15,7 +15,6 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @Internal
 @GeneratedCodeApiVersion(3)
 interface ModuleImlFileEntityBuilder : WorkspaceEntityBuilder<ModuleImlFileEntity> {
-  override var entitySource: EntitySource
   var url: VirtualFileUrl
   var module: ModuleEntityBuilder
 }

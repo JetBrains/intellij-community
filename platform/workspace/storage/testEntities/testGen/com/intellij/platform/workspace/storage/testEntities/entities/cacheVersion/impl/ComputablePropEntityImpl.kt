@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ComputablePropEntityImpl(private val dataSource: ComputablePropEntityData) : ComputablePropEntity,
                                                                                             WorkspaceEntityBase(dataSource) {
-
   override val list: List<Map<List<Int?>, String>>
     get() {
       readField("list")
@@ -42,26 +40,17 @@ internal class ComputablePropEntityImpl(private val dataSource: ComputablePropEn
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ComputablePropEntityData?) :
     ModifiableWorkspaceEntityBase<ComputablePropEntity, ComputablePropEntityData>(result), ComputablePropEntityBuilder {
     internal constructor() : this(ComputablePropEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isListInitialized()) {
         error("Field ComputablePropEntity#list should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -71,7 +60,6 @@ internal class ComputablePropEntityImpl(private val dataSource: ComputablePropEn
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ComputablePropEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -80,21 +68,14 @@ internal class ComputablePropEntityImpl(private val dataSource: ComputablePropEn
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val listUpdater: (value: List<Map<List<Int?>, String>>) -> Unit = { value ->
-      changedProperty.add("list")
+      addChangedProperty("list")
     }
     override var list: MutableList<Map<List<Int?>, String>>
       get() {
         val collection_list = getEntityData().list
         if (collection_list !is MutableWorkspaceList) return collection_list
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_list.setModificationUpdateAction(listUpdater)
         }
         else {
@@ -112,7 +93,7 @@ internal class ComputablePropEntityImpl(private val dataSource: ComputablePropEn
       set(value) {
         checkModificationAllowed()
         getEntityData(true).value = value
-        changedProperty.add("value")
+        addChangedProperty("value")
       }
 
     override fun getEntityClass(): Class<ComputablePropEntity> = ComputablePropEntity::class.java
@@ -143,11 +124,6 @@ internal class ComputablePropEntityData : WorkspaceEntityData<ComputablePropEnti
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ComputablePropEntity(list, value, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

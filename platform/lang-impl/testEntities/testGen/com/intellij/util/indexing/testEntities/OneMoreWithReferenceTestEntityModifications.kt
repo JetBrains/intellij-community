@@ -13,7 +13,6 @@ import com.intellij.util.indexing.testEntities.impl.OneMoreWithReferenceTestEnti
 
 @GeneratedCodeApiVersion(3)
 interface OneMoreWithReferenceTestEntityBuilder : WorkspaceEntityBuilder<OneMoreWithReferenceTestEntity> {
-  override var entitySource: EntitySource
   var references: MutableList<DependencyItem>
 }
 

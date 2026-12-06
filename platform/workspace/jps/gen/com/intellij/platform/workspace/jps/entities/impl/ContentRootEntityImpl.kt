@@ -17,14 +17,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
@@ -53,16 +51,11 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
       return dataSource.excludedPatterns
     }
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for ContentRootEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for ContentRootEntity")
   override val sourceRoots: List<SourceRootEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(SOURCEROOTS_CONNECTION_ID, this) as? Sequence<SourceRootEntity>)?.toList()
-            ?: error("Children list sourceRoots not found for ContentRootEntity")
+    get() = getChildren(SOURCEROOTS_CONNECTION_ID) ?: error("Children list sourceRoots not found for ContentRootEntity")
   override val excludedUrls: List<ExcludeUrlEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(EXCLUDEDURLS_CONNECTION_ID, this) as? Sequence<ExcludeUrlEntity>)?.toList()
-            ?: error("Children list excludedUrls not found for ContentRootEntity")
+    get() = getChildren(EXCLUDEDURLS_CONNECTION_ID) ?: error("Children list excludedUrls not found for ContentRootEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -78,7 +71,6 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
     internal constructor() : this(ContentRootEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -88,15 +80,8 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
       if (!getEntityData().isExcludedPatternsInitialized()) {
         error("Field ContentRootEntity#excludedPatterns should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field ContentRootEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field ContentRootEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field ContentRootEntity#module should be initialized")
       }
     }
 
@@ -111,7 +96,6 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ContentRootEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -124,32 +108,24 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
       index(this, "url", this.url)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var url: VirtualFileUrl
       get() = getEntityData().url
       set(value) {
         checkModificationAllowed()
         getEntityData(true).url = value
-        changedProperty.add("url")
-        val _diff = diff
-        if (_diff != null) {
+        addChangedProperty("url")
+        if (inDiff()) {
           index(this, "url", value)
         }
       }
     private val excludedPatternsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("excludedPatterns")
+      addChangedProperty("excludedPatterns")
     }
     override var excludedPatterns: MutableList<String>
       get() {
         val collection_excludedPatterns = getEntityData().excludedPatterns
         if (collection_excludedPatterns !is MutableWorkspaceList) return collection_excludedPatterns
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_excludedPatterns.setModificationUpdateAction(excludedPatternsUpdater)
         }
         else {
@@ -166,21 +142,21 @@ internal class ContentRootEntityImpl(private val dataSource: ContentRootEntityDa
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ContentRootEntity")
       set(value) {
         changeParentOfMany(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
     override var sourceRoots: List<SourceRootEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(SOURCEROOTS_CONNECTION_ID) as List<SourceRootEntityBuilder>
       set(value) {
         changeChildren(value, SOURCEROOTS_CONNECTION_ID)
-        changedProperty.add("sourceRoots")
+        addChangedProperty("sourceRoots")
       }
     override var excludedUrls: List<ExcludeUrlEntityBuilder>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(EXCLUDEDURLS_CONNECTION_ID) as List<ExcludeUrlEntityBuilder>
       set(value) {
         changeChildren(value, EXCLUDEDURLS_CONNECTION_ID)
-        changedProperty.add("excludedUrls")
+        addChangedProperty("excludedUrls")
       }
 
     override fun getEntityClass(): Class<ContentRootEntity> = ContentRootEntity::class.java

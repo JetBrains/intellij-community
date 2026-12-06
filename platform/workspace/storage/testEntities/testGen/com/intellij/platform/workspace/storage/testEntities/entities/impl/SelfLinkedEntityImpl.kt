@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.SelfLinkedEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.SelfLinkedEntityBuilder
@@ -30,7 +29,7 @@ internal class SelfLinkedEntityImpl(private val dataSource: SelfLinkedEntityData
   }
 
   override val parentEntity: SelfLinkedEntity?
-    get() = snapshot.instrumentation.getParent(PARENTENTITY_CONNECTION_ID, this) as? SelfLinkedEntity
+    get() = getParent(PARENTENTITY_CONNECTION_ID)
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -46,7 +45,6 @@ internal class SelfLinkedEntityImpl(private val dataSource: SelfLinkedEntityData
     internal constructor() : this(SelfLinkedEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -56,25 +54,17 @@ internal class SelfLinkedEntityImpl(private val dataSource: SelfLinkedEntityData
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as SelfLinkedEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var parentEntity: SelfLinkedEntityBuilder?
       get() = getParent(PARENTENTITY_CONNECTION_ID) as? SelfLinkedEntityBuilder? ?: error("parentEntity is null for SelfLinkedEntity")
       set(value) {
         changeParentOfMany(value, PARENTENTITY_CONNECTION_ID)
-        changedProperty.add("parentEntity")
+        addChangedProperty("parentEntity")
       }
 
     override fun getEntityClass(): Class<SelfLinkedEntity> = SelfLinkedEntity::class.java
@@ -97,11 +87,6 @@ internal class SelfLinkedEntityData : WorkspaceEntityData<SelfLinkedEntity>() {
     return SelfLinkedEntity(entitySource) {
       this.parentEntity = parents.filterIsInstance<SelfLinkedEntityBuilder>().singleOrNull()
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

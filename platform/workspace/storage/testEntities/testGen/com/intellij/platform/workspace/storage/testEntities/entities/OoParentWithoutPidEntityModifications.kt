@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.OoPare
 
 @GeneratedCodeApiVersion(3)
 interface OoParentWithoutPidEntityBuilder : WorkspaceEntityBuilder<OoParentWithoutPidEntity> {
-  override var entitySource: EntitySource
   var parentProperty: String
   var childOne: OoChildWithPidEntityBuilder?
 }

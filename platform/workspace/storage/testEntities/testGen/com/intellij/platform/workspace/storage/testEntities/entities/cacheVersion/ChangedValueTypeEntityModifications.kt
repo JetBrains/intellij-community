@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 
 @GeneratedCodeApiVersion(3)
 interface ChangedValueTypeEntityBuilder : WorkspaceEntityBuilder<ChangedValueTypeEntity> {
-  override var entitySource: EntitySource
   var type: String
   var someKey: Int
   var text: MutableList<String>

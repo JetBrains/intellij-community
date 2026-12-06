@@ -13,14 +13,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import org.jetbrains.annotations.ApiStatus.Internal
 
@@ -41,8 +39,7 @@ internal class FacetsOrderEntityImpl(private val dataSource: FacetsOrderEntityDa
       return dataSource.orderOfFacets
     }
   override val moduleEntity: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULEENTITY_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent moduleEntity not found for FacetsOrderEntity")
+    get() = getParent(MODULEENTITY_CONNECTION_ID) ?: error("Parent moduleEntity not found for FacetsOrderEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -58,22 +55,14 @@ internal class FacetsOrderEntityImpl(private val dataSource: FacetsOrderEntityDa
     internal constructor() : this(FacetsOrderEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isOrderOfFacetsInitialized()) {
         error("Field FacetsOrderEntity#orderOfFacets should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULEENTITY_CONNECTION_ID, this) == null) {
-          error("Field FacetsOrderEntity#moduleEntity should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULEENTITY_CONNECTION_ID)] == null) {
-          error("Field FacetsOrderEntity#moduleEntity should be initialized")
-        }
+      if (getParent(MODULEENTITY_CONNECTION_ID) == null) {
+        error("Field FacetsOrderEntity#moduleEntity should be initialized")
       }
     }
 
@@ -88,7 +77,6 @@ internal class FacetsOrderEntityImpl(private val dataSource: FacetsOrderEntityDa
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as FacetsOrderEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -96,21 +84,14 @@ internal class FacetsOrderEntityImpl(private val dataSource: FacetsOrderEntityDa
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val orderOfFacetsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("orderOfFacets")
+      addChangedProperty("orderOfFacets")
     }
     override var orderOfFacets: MutableList<String>
       get() {
         val collection_orderOfFacets = getEntityData().orderOfFacets
         if (collection_orderOfFacets !is MutableWorkspaceList) return collection_orderOfFacets
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_orderOfFacets.setModificationUpdateAction(orderOfFacetsUpdater)
         }
         else {
@@ -127,7 +108,7 @@ internal class FacetsOrderEntityImpl(private val dataSource: FacetsOrderEntityDa
       get() = getParent(MODULEENTITY_CONNECTION_ID) as? ModuleEntityBuilder ?: error("moduleEntity is null for FacetsOrderEntity")
       set(value) {
         changeParent(value, MODULEENTITY_CONNECTION_ID)
-        changedProperty.add("moduleEntity")
+        addChangedProperty("moduleEntity")
       }
 
     override fun getEntityClass(): Class<FacetsOrderEntity> = FacetsOrderEntity::class.java

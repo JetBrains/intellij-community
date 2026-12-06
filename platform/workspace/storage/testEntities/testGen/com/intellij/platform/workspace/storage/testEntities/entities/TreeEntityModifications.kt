@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.TreeEn
 
 @GeneratedCodeApiVersion(3)
 interface TreeEntityBuilder : WorkspaceEntityBuilder<TreeEntity> {
-  override var entitySource: EntitySource
   var data: String
   var children: List<TreeEntityBuilder>
   var parentEntity: TreeEntityBuilder?

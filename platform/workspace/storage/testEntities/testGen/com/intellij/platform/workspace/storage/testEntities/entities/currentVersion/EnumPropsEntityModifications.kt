@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 
 @GeneratedCodeApiVersion(3)
 interface EnumPropsEntityBuilder : WorkspaceEntityBuilder<EnumPropsEntity> {
-  override var entitySource: EntitySource
   var someEnum: EnumPropsEnum
 }
 

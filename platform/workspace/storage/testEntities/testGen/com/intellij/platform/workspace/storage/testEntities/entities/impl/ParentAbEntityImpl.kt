@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBas
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildAbstractBaseEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.ChildAbstractBaseEntityBuilder
@@ -34,9 +33,7 @@ internal class ParentAbEntityImpl(private val dataSource: ParentAbEntityData) : 
   }
 
   override val children: List<ChildAbstractBaseEntity>
-    @Suppress("UNCHECKED_CAST")
-    get() = (snapshot.instrumentation.getManyChildren(CHILDREN_CONNECTION_ID, this) as? Sequence<ChildAbstractBaseEntity>)?.toList()
-            ?: error("Children list children not found for ParentAbEntity")
+    get() = getChildren(CHILDREN_CONNECTION_ID) ?: error("Children list children not found for ParentAbEntity")
   override val entitySource: EntitySource
     get() {
       readField("entitySource")
@@ -52,7 +49,6 @@ internal class ParentAbEntityImpl(private val dataSource: ParentAbEntityData) : 
     internal constructor() : this(ParentAbEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -62,26 +58,18 @@ internal class ParentAbEntityImpl(private val dataSource: ParentAbEntityData) : 
       return connections
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ParentAbEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var children: List<ChildAbstractBaseEntityBuilder<out ChildAbstractBaseEntity>>
       @Suppress("UNCHECKED_CAST")
       get() = getChildren(CHILDREN_CONNECTION_ID) as List<ChildAbstractBaseEntityBuilder<out ChildAbstractBaseEntity>>
       set(value) {
         changeChildren(value, CHILDREN_CONNECTION_ID)
-        changedProperty.add("children")
+        addChangedProperty("children")
       }
 
     override fun getEntityClass(): Class<ParentAbEntity> = ParentAbEntity::class.java
@@ -102,11 +90,6 @@ internal class ParentAbEntityData : WorkspaceEntityData<ParentAbEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ParentAbEntity(entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

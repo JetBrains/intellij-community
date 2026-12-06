@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ListVFUEntityImpl(private val dataSource: ListVFUEntityData) : ListVFUEntity, WorkspaceEntityBase(dataSource) {
-
   override val data: String
     get() {
       readField("data")
@@ -42,16 +40,11 @@ internal class ListVFUEntityImpl(private val dataSource: ListVFUEntityData) : Li
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: ListVFUEntityData?) : ModifiableWorkspaceEntityBase<ListVFUEntity, ListVFUEntityData>(result),
                                                        ListVFUEntityBuilder {
     internal constructor() : this(ListVFUEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -63,10 +56,6 @@ internal class ListVFUEntityImpl(private val dataSource: ListVFUEntityData) : Li
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
     override fun afterModification() {
       val collection_fileProperty = getEntityData().fileProperty
       if (collection_fileProperty is MutableWorkspaceList<*>) {
@@ -74,7 +63,6 @@ internal class ListVFUEntityImpl(private val dataSource: ListVFUEntityData) : Li
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ListVFUEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -87,31 +75,24 @@ internal class ListVFUEntityImpl(private val dataSource: ListVFUEntityData) : Li
       index(this, "fileProperty", this.fileProperty)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var data: String
       get() = getEntityData().data
       set(value) {
         checkModificationAllowed()
         getEntityData(true).data = value
-        changedProperty.add("data")
+        addChangedProperty("data")
       }
     private val filePropertyUpdater: (value: List<VirtualFileUrl>) -> Unit = { value ->
-      if (diff != null) {
+      if (inDiff()) {
         index(this, "fileProperty", value)
       }
-      changedProperty.add("fileProperty")
+      addChangedProperty("fileProperty")
     }
     override var fileProperty: MutableList<VirtualFileUrl>
       get() {
         val collection_fileProperty = getEntityData().fileProperty
         if (collection_fileProperty !is MutableWorkspaceList) return collection_fileProperty
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_fileProperty.setModificationUpdateAction(filePropertyUpdater)
         }
         else {
@@ -154,11 +135,6 @@ internal class ListVFUEntityData : WorkspaceEntityData<ListVFUEntity>() {
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return ListVFUEntity(data, fileProperty, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

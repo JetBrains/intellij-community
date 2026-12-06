@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.cacheVersio
 
 @GeneratedCodeApiVersion(3)
 interface OneToManyRefEntityBuilder : WorkspaceEntityBuilder<OneToManyRefEntity> {
-  override var entitySource: EntitySource
   var someData: OneToManyRefDataClass
   var anotherEntity: List<AnotherOneToManyRefEntityBuilder>
 }

@@ -10,6 +10,7 @@ import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
 import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
+import com.intellij.platform.workspace.storage.impl.getSnapshotInternal
 import com.intellij.workspaceModel.core.fileIndex.DependencyDescription
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileIndexContributor
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetRegistrar
@@ -52,7 +53,7 @@ internal class PySitePackagesExcludeWorkspaceFileIndexContributor : WorkspaceFil
   @OptIn(WorkspaceEntityInternalApi::class)
   private fun WorkspaceEntity.pythonSdks(): Sequence<SdkEntity> {
     if (isInterpreterLibraryFlowEnabled()) return emptySequence()
-    val snapshot = (this as? WorkspaceEntityBase)?.snapshot ?: return emptySequence()
+    val snapshot = (this as? WorkspaceEntityBase)?.getSnapshotInternal() ?: return emptySequence()
     return snapshot.entities<SdkEntity>().filter { it.type == PyNames.PYTHON_SDK_ID_NAME }
   }
 

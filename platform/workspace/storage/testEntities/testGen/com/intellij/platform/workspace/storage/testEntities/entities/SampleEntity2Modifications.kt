@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Sample
 
 @GeneratedCodeApiVersion(3)
 interface SampleEntity2Builder : WorkspaceEntityBuilder<SampleEntity2> {
-  override var entitySource: EntitySource
   var data: String
   var boolData: Boolean
   var optionalData: String?

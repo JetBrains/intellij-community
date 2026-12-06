@@ -19,7 +19,6 @@ import com.intellij.workspaceModel.test.api.SimpleId
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ChildEntityImpl(private val dataSource: ChildEntityData): ChildEntity, WorkspaceEntityBase(dataSource){
-
 override val name: String
 get(){
 readField("name")
@@ -60,13 +59,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: ChildEntityData?): ModifiableWorkspaceEntityBase<ChildEntity, ChildEntityData>(result), ChildEntityBuilder{
 internal constructor(): this(ChildEntityData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -92,10 +87,6 @@ if (!getEntityData().isCChildEntityPropertyInitialized()){
 error("Field ChildEntity#cChildEntityProperty should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as ChildEntity
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -108,61 +99,54 @@ if (this.sealedDataClassProperty != dataSource.sealedDataClassProperty) this.sea
 if (this.cChildEntityProperty != dataSource.cChildEntityProperty) this.cChildEntityProperty = dataSource.cChildEntityProperty
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var name: String
 get() = getEntityData().name
 set(value){
 checkModificationAllowed()
 getEntityData(true).name = value
-changedProperty.add("name")
+addChangedProperty("name")
 }
 override var moduleId: SimpleId
 get() = getEntityData().moduleId
 set(value){
 checkModificationAllowed()
 getEntityData(true).moduleId = value
-changedProperty.add("moduleId")
+addChangedProperty("moduleId")
 }
 override var aBaseEntityProperty: String
 get() = getEntityData().aBaseEntityProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).aBaseEntityProperty = value
-changedProperty.add("aBaseEntityProperty")
+addChangedProperty("aBaseEntityProperty")
 }
 override var dBaseEntityProperty: String
 get() = getEntityData().dBaseEntityProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).dBaseEntityProperty = value
-changedProperty.add("dBaseEntityProperty")
+addChangedProperty("dBaseEntityProperty")
 }
 override var bBaseEntityProperty: String
 get() = getEntityData().bBaseEntityProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).bBaseEntityProperty = value
-changedProperty.add("bBaseEntityProperty")
+addChangedProperty("bBaseEntityProperty")
 }
 override var sealedDataClassProperty: BaseDataClass
 get() = getEntityData().sealedDataClassProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).sealedDataClassProperty = value
-changedProperty.add("sealedDataClassProperty")
+addChangedProperty("sealedDataClassProperty")
 }
 override var cChildEntityProperty: String
 get() = getEntityData().cChildEntityProperty
 set(value){
 checkModificationAllowed()
 getEntityData(true).cChildEntityProperty = value
-changedProperty.add("cChildEntityProperty")
+addChangedProperty("cChildEntityProperty")
 }
 override fun getEntityClass(): Class<ChildEntity> = ChildEntity::class.java
 }
@@ -225,10 +209,6 @@ return ChildEntity::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return ChildEntity(name, moduleId, aBaseEntityProperty, dBaseEntityProperty, bBaseEntityProperty, sealedDataClassProperty, cChildEntityProperty, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

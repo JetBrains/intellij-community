@@ -3,7 +3,6 @@
 
 package org.jetbrains.idea.maven.importing.workspaceModel.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -25,7 +24,6 @@ import org.jetbrains.idea.maven.importing.workspaceModel.MavenProjectsTreeSettin
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class MavenProjectsTreeSettingsEntityImpl(private val dataSource: MavenProjectsTreeSettingsEntityData) :
   MavenProjectsTreeSettingsEntity, WorkspaceEntityBase(dataSource) {
-
   override val importedFilePaths: List<String>
     get() {
       readField("importedFilePaths")
@@ -37,27 +35,18 @@ internal class MavenProjectsTreeSettingsEntityImpl(private val dataSource: Maven
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: MavenProjectsTreeSettingsEntityData?) :
     ModifiableWorkspaceEntityBase<MavenProjectsTreeSettingsEntity, MavenProjectsTreeSettingsEntityData>(result),
     MavenProjectsTreeSettingsEntityBuilder {
     internal constructor() : this(MavenProjectsTreeSettingsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
       if (!getEntityData().isImportedFilePathsInitialized()) {
         error("Field MavenProjectsTreeSettingsEntity#importedFilePaths should be initialized")
       }
-    }
-
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
     }
 
     override fun afterModification() {
@@ -67,7 +56,6 @@ internal class MavenProjectsTreeSettingsEntityImpl(private val dataSource: Maven
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as MavenProjectsTreeSettingsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -75,21 +63,14 @@ internal class MavenProjectsTreeSettingsEntityImpl(private val dataSource: Maven
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     private val importedFilePathsUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("importedFilePaths")
+      addChangedProperty("importedFilePaths")
     }
     override var importedFilePaths: MutableList<String>
       get() {
         val collection_importedFilePaths = getEntityData().importedFilePaths
         if (collection_importedFilePaths !is MutableWorkspaceList) return collection_importedFilePaths
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_importedFilePaths.setModificationUpdateAction(importedFilePathsUpdater)
         }
         else {
@@ -132,11 +113,6 @@ internal class MavenProjectsTreeSettingsEntityData : WorkspaceEntityData<MavenPr
 
   override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*> {
     return MavenProjectsTreeSettingsEntity(importedFilePaths, entitySource)
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

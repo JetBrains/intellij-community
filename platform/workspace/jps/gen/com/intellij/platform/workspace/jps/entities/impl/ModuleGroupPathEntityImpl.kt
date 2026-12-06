@@ -13,14 +13,12 @@ import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
-import com.intellij.platform.workspace.storage.impl.EntityLink
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
 import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspaceList
 import com.intellij.platform.workspace.storage.instrumentation.EntityStorageInstrumentationApi
-import com.intellij.platform.workspace.storage.instrumentation.instrumentation
 import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 import org.jetbrains.annotations.ApiStatus.Internal
 
@@ -37,8 +35,7 @@ internal class ModuleGroupPathEntityImpl(private val dataSource: ModuleGroupPath
   }
 
   override val module: ModuleEntity
-    get() = snapshot.instrumentation.getParent(MODULE_CONNECTION_ID, this) as? ModuleEntity
-            ?: error("Parent module not found for ModuleGroupPathEntity")
+    get() = getParent(MODULE_CONNECTION_ID) ?: error("Parent module not found for ModuleGroupPathEntity")
   override val path: List<String>
     get() {
       readField("path")
@@ -59,19 +56,11 @@ internal class ModuleGroupPathEntityImpl(private val dataSource: ModuleGroupPath
     internal constructor() : this(ModuleGroupPathEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
-      if (_diff != null) {
-        if (_diff.instrumentation.getParentBuilder(MODULE_CONNECTION_ID, this) == null) {
-          error("Field ModuleGroupPathEntity#module should be initialized")
-        }
-      }
-      else {
-        if (this.entityLinks[EntityLink(false, MODULE_CONNECTION_ID)] == null) {
-          error("Field ModuleGroupPathEntity#module should be initialized")
-        }
+      if (getParent(MODULE_CONNECTION_ID) == null) {
+        error("Field ModuleGroupPathEntity#module should be initialized")
       }
       if (!getEntityData().isPathInitialized()) {
         error("Field ModuleGroupPathEntity#path should be initialized")
@@ -89,7 +78,6 @@ internal class ModuleGroupPathEntityImpl(private val dataSource: ModuleGroupPath
       }
     }
 
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as ModuleGroupPathEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -97,27 +85,20 @@ internal class ModuleGroupPathEntityImpl(private val dataSource: ModuleGroupPath
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var module: ModuleEntityBuilder
       get() = getParent(MODULE_CONNECTION_ID) as? ModuleEntityBuilder ?: error("module is null for ModuleGroupPathEntity")
       set(value) {
         changeParent(value, MODULE_CONNECTION_ID)
-        changedProperty.add("module")
+        addChangedProperty("module")
       }
     private val pathUpdater: (value: List<String>) -> Unit = { value ->
-      changedProperty.add("path")
+      addChangedProperty("path")
     }
     override var path: MutableList<String>
       get() {
         val collection_path = getEntityData().path
         if (collection_path !is MutableWorkspaceList) return collection_path
-        if (diff == null || modifiable.get()) {
+        if (outOfDiffOrModifiable()) {
           collection_path.setModificationUpdateAction(pathUpdater)
         }
         else {

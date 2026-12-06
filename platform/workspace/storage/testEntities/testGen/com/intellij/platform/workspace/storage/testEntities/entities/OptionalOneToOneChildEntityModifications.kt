@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Option
 
 @GeneratedCodeApiVersion(3)
 interface OptionalOneToOneChildEntityBuilder : WorkspaceEntityBuilder<OptionalOneToOneChildEntity> {
-  override var entitySource: EntitySource
   var data: String
   var parent: OptionalOneToOneParentEntityBuilder?
 }

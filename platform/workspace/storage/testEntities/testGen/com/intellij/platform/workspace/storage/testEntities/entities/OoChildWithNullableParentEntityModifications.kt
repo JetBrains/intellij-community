@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.OoChil
 
 @GeneratedCodeApiVersion(3)
 interface OoChildWithNullableParentEntityBuilder : WorkspaceEntityBuilder<OoChildWithNullableParentEntity> {
-  override var entitySource: EntitySource
   var parentEntity: OoParentEntityBuilder?
 }
 

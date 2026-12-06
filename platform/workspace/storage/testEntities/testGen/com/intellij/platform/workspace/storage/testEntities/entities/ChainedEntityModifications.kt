@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.impl.Chaine
 
 @GeneratedCodeApiVersion(3)
 interface ChainedEntityBuilder : WorkspaceEntityBuilder<ChainedEntity> {
-  override var entitySource: EntitySource
   var data: String
   var parent: ChainedEntityBuilder?
   var child: ChainedEntityBuilder?

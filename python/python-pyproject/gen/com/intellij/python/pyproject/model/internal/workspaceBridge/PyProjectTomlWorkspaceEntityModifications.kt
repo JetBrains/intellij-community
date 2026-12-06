@@ -17,7 +17,6 @@ import com.intellij.python.pyproject.model.internal.workspaceBridge.impl.PyProje
 
 @GeneratedCodeApiVersion(3)
 internal interface PyProjectTomlWorkspaceEntityBuilder : WorkspaceEntityBuilder<PyProjectTomlWorkspaceEntity> {
-  override var entitySource: EntitySource
   var participatedTools: Map<ToolId, ModuleId?>
   var dirWithToml: VirtualFileUrl
   var dependencies: MutableList<String>

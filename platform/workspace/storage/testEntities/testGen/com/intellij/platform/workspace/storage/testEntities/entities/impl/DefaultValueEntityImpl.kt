@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.DefaultValu
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class DefaultValueEntityImpl(private val dataSource: DefaultValueEntityData) : DefaultValueEntity,
                                                                                         WorkspaceEntityBase(dataSource) {
-
   override val name: String
     get() {
       readField("name")
@@ -37,16 +35,11 @@ internal class DefaultValueEntityImpl(private val dataSource: DefaultValueEntity
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: DefaultValueEntityData?) :
     ModifiableWorkspaceEntityBase<DefaultValueEntity, DefaultValueEntityData>(result), DefaultValueEntityBuilder {
     internal constructor() : this(DefaultValueEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -55,11 +48,6 @@ internal class DefaultValueEntityImpl(private val dataSource: DefaultValueEntity
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as DefaultValueEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -69,33 +57,26 @@ internal class DefaultValueEntityImpl(private val dataSource: DefaultValueEntity
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var name: String
       get() = getEntityData().name
       set(value) {
         checkModificationAllowed()
         getEntityData(true).name = value
-        changedProperty.add("name")
+        addChangedProperty("name")
       }
     override var isGenerated: Boolean
       get() = getEntityData().isGenerated
       set(value) {
         checkModificationAllowed()
         getEntityData(true).isGenerated = value
-        changedProperty.add("isGenerated")
+        addChangedProperty("isGenerated")
       }
     override var anotherName: String
       get() = getEntityData().anotherName
       set(value) {
         checkModificationAllowed()
         getEntityData(true).anotherName = value
-        changedProperty.add("anotherName")
+        addChangedProperty("anotherName")
       }
 
     override fun getEntityClass(): Class<DefaultValueEntity> = DefaultValueEntity::class.java
@@ -123,11 +104,6 @@ internal class DefaultValueEntityData : WorkspaceEntityData<DefaultValueEntity>(
       this.isGenerated = this@DefaultValueEntityData.isGenerated
       this.anotherName = this@DefaultValueEntityData.anotherName
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

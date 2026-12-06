@@ -13,7 +13,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface VFUWithTwoPropertiesEntityBuilder : WorkspaceEntityBuilder<VFUWithTwoPropertiesEntity> {
-  override var entitySource: EntitySource
   var data: String
   var fileProperty: VirtualFileUrl
   var secondFileProperty: VirtualFileUrl

@@ -3,7 +3,6 @@
 
 package com.intellij.platform.workspace.storage.testEntities.entities.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
 import com.intellij.platform.workspace.storage.GeneratedCodeImplVersion
@@ -23,7 +22,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.FinalFields
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class FinalFieldsEntityImpl(private val dataSource: FinalFieldsEntityData) : FinalFieldsEntity, WorkspaceEntityBase(dataSource) {
-
   override val descriptor: AnotherDataClass
     get() {
       readField("descriptor")
@@ -37,16 +35,11 @@ internal class FinalFieldsEntityImpl(private val dataSource: FinalFieldsEntityDa
       return dataSource.entitySource
     }
 
-  override fun connectionIdList(): List<ConnectionId> {
-    return emptyList()
-  }
-
   internal class Builder(result: FinalFieldsEntityData?) : ModifiableWorkspaceEntityBase<FinalFieldsEntity, FinalFieldsEntityData>(result),
                                                            FinalFieldsEntityBuilder {
     internal constructor() : this(FinalFieldsEntityData())
 
     override fun checkInitialization() {
-      val _diff = diff
       if (!getEntityData().isEntitySourceInitialized()) {
         error("Field WorkspaceEntity#entitySource should be initialized")
       }
@@ -55,11 +48,6 @@ internal class FinalFieldsEntityImpl(private val dataSource: FinalFieldsEntityDa
       }
     }
 
-    override fun connectionIdList(): List<ConnectionId> {
-      return emptyList()
-    }
-
-    // Relabeling code, move information from dataSource to this builder
     override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?) {
       dataSource as FinalFieldsEntity
       if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -69,33 +57,26 @@ internal class FinalFieldsEntityImpl(private val dataSource: FinalFieldsEntityDa
       updateChildToParentReferences(parents)
     }
 
-    override var entitySource: EntitySource
-      get() = getEntityData().entitySource
-      set(value) {
-        checkModificationAllowed()
-        getEntityData(true).entitySource = value
-        changedProperty.add("entitySource")
-      }
     override var descriptor: AnotherDataClass
       get() = getEntityData().descriptor
       set(value) {
         checkModificationAllowed()
         getEntityData(true).descriptor = value
-        changedProperty.add("descriptor")
+        addChangedProperty("descriptor")
       }
     override var description: String
       get() = getEntityData().description
       set(value) {
         checkModificationAllowed()
         getEntityData(true).description = value
-        changedProperty.add("description")
+        addChangedProperty("description")
       }
     override var anotherVersion: Int
       get() = getEntityData().anotherVersion
       set(value) {
         checkModificationAllowed()
         getEntityData(true).anotherVersion = value
-        changedProperty.add("anotherVersion")
+        addChangedProperty("anotherVersion")
       }
 
     override fun getEntityClass(): Class<FinalFieldsEntity> = FinalFieldsEntity::class.java
@@ -123,11 +104,6 @@ internal class FinalFieldsEntityData : WorkspaceEntityData<FinalFieldsEntity>() 
       this.description = this@FinalFieldsEntityData.description
       this.anotherVersion = this@FinalFieldsEntityData.anotherVersion
     }
-  }
-
-  override fun getRequiredParents(): List<Class<out WorkspaceEntity>> {
-    val res = mutableListOf<Class<out WorkspaceEntity>>()
-    return res
   }
 
   override fun equals(other: Any?): Boolean {

@@ -15,7 +15,6 @@ import com.intellij.platform.workspace.storage.impl.containers.toMutableWorkspac
 
 @GeneratedCodeApiVersion(3)
 interface JavaCompilerProjectSettingsEntityBuilder : WorkspaceEntityBuilder<JavaCompilerProjectSettingsEntity> {
-  override var entitySource: EntitySource
   var projectSettings: ProjectSettingsEntityBuilder
   var additionalOptions: MutableList<String>
   var preferTargetJdkCompiler: Boolean

@@ -14,7 +14,6 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 
 @GeneratedCodeApiVersion(3)
 interface SetVFUEntityBuilder : WorkspaceEntityBuilder<SetVFUEntity> {
-  override var entitySource: EntitySource
   var data: String
   var fileProperty: MutableSet<VirtualFileUrl>
 }

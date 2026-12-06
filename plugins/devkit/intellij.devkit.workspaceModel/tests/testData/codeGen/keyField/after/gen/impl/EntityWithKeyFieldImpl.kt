@@ -1,7 +1,6 @@
 @file:OptIn(EntityStorageInstrumentationApi::class)
 package com.intellij.workspaceModel.test.api.impl
 
-import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.EqualsBy
 import com.intellij.platform.workspace.storage.GeneratedCodeApiVersion
@@ -21,7 +20,6 @@ import com.intellij.workspaceModel.test.api.EntityWithKeyFieldBuilder
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class EntityWithKeyFieldImpl(private val dataSource: EntityWithKeyFieldData): EntityWithKeyField, WorkspaceEntityBase(dataSource){
-
 override val keyField: String
 get(){
 readField("keyField")
@@ -37,13 +35,9 @@ get(){
 readField("entitySource")
 return dataSource.entitySource
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
 internal class Builder(result: EntityWithKeyFieldData?): ModifiableWorkspaceEntityBase<EntityWithKeyField, EntityWithKeyFieldData>(result), EntityWithKeyFieldBuilder{
 internal constructor(): this(EntityWithKeyFieldData())
 override fun checkInitialization(){
-val _diff = diff
 if (!getEntityData().isEntitySourceInitialized()){
 error("Field WorkspaceEntity#entitySource should be initialized")
 }
@@ -54,10 +48,6 @@ if (!getEntityData().isNotKeyFieldInitialized()){
 error("Field EntityWithKeyField#notKeyField should be initialized")
 }
 }
-override fun connectionIdList(): List<ConnectionId>{
-return emptyList()
-}
-// Relabeling code, move information from dataSource to this builder
 override fun relabel(dataSource: WorkspaceEntity, parents: Set<WorkspaceEntity>?){
 dataSource as EntityWithKeyField
 if (this.entitySource != dataSource.entitySource) this.entitySource = dataSource.entitySource
@@ -65,26 +55,19 @@ if (this.keyField != dataSource.keyField) this.keyField = dataSource.keyField
 if (this.notKeyField != dataSource.notKeyField) this.notKeyField = dataSource.notKeyField
 updateChildToParentReferences(parents)
 }
-override var entitySource: EntitySource
-get() = getEntityData().entitySource
-set(value){
-checkModificationAllowed()
-getEntityData(true).entitySource = value
-changedProperty.add("entitySource")
-}
 override var keyField: String
 get() = getEntityData().keyField
 set(value){
 checkModificationAllowed()
 getEntityData(true).keyField = value
-changedProperty.add("keyField")
+addChangedProperty("keyField")
 }
 override var notKeyField: String
 get() = getEntityData().notKeyField
 set(value){
 checkModificationAllowed()
 getEntityData(true).notKeyField = value
-changedProperty.add("notKeyField")
+addChangedProperty("notKeyField")
 }
 override fun getEntityClass(): Class<EntityWithKeyField> = EntityWithKeyField::class.java
 }
@@ -105,10 +88,6 @@ return EntityWithKeyField::class.java
 }
 override fun createDetachedEntity(parents: List<WorkspaceEntityBuilder<*>>): WorkspaceEntityBuilder<*>{
 return EntityWithKeyField(keyField, notKeyField, entitySource)
-}
-override fun getRequiredParents(): List<Class<out WorkspaceEntity>>{
-val res = mutableListOf<Class<out WorkspaceEntity>>()
-return res
 }
 override fun equals(other: Any?): Boolean{
 if (other == null) return false

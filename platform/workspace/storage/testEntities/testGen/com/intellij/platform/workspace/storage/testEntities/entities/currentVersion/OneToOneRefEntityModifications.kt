@@ -12,7 +12,6 @@ import com.intellij.platform.workspace.storage.testEntities.entities.currentVers
 
 @GeneratedCodeApiVersion(3)
 interface OneToOneRefEntityBuilder : WorkspaceEntityBuilder<OneToOneRefEntity> {
-  override var entitySource: EntitySource
   var version: Int
   var text: String
   var anotherEntity: List<AnotherOneToOneRefEntityBuilder>
