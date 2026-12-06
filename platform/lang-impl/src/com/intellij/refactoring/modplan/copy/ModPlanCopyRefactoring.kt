@@ -48,6 +48,14 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock
  * A provider copies the files of its language, see [ModPlanCopyProvider]; a file that no provider owns is copied as it is.
  * Unlike the legacy copy, which publishes no refactoring event, the write publishes the start and the end of the refactoring with no
  * data; no refactoring element listener hears about the copy, as in the legacy copy.
+ *
+ * For example, the copy of the directory `source` with `a.txt` and an empty `empty` into `target/deep`, which does not exist:
+ * ```
+ * target/deep               -> created, with its parent `target`
+ * target/deep/source        -> created
+ * target/deep/source/a.txt  -> a copy of the text
+ * target/deep/source/empty  -> created, as an empty directory is copied too
+ * ```
  */
 @Service(Service.Level.APP)
 class ModPlanCopyRefactoring : ModPlanRefactoring {
@@ -104,6 +112,10 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
   private fun askExistingFiles(chainBuilder: ModPlanChainBuilder, target: Target?): ModPlanChain<ModPlanFinalStep<ModPlan>> {
     val elements = findCopiedOriginals(chainBuilder.request) ?: return refuseCopy(chainBuilder, null, null)
     val targetDirectory = target?.let { findTargetDirectory(it.directoryUrl) } ?: return refuseCopy(chainBuilder, elements.first(), null)
+    // A directory is not copied into itself or into its own subdirectory, as in the legacy copy. The target may not exist yet,
+    // so its nearest existing parent is checked.
+    //   `source` into `source/inner`, which does not exist  -> refused: "Cannot place directory into itself."
+    //   `source` into the existing `source/inner`           -> refused: "Cannot place directory into its subdirectory."
     val existingTarget = elements.first().manager.findDirectory(getNearestExistingDirectory(targetDirectory))
     for (directory in elements.filterIsInstance<PsiDirectory>()) {
       try {
@@ -114,6 +126,9 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
       }
     }
     val createdDirectories = ArrayList<FutureVirtualFile>(collectCreatedDirectories(targetDirectory))
+    // A new name applies to the only subject. With several subjects it is ignored.
+    //   [source], new file name c.txt        -> the only file of `source` is copied as c.txt
+    //   [a.txt, b.txt], new file name c.txt  -> both keep their names
     val newDirectoryName = target.newDirectoryName.takeIf { !it.isNullOrEmpty() && elements.size == 1 }
     val newFileName = target.newFileName.takeIf { !it.isNullOrEmpty() && elements.size == 1 }
     val copies = ArrayList<Copy>()
@@ -126,13 +141,18 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
         is PsiFile -> copies.add(createWholeFileCopy(element, targetDirectory, newFileName))
       }
     }
+    // The copied classes or declarations of one file make one copy of that file.
+    //   Foo and Bar, both in Foo.java  -> one copy of Foo.java with the two classes
     val declarationsByFile = elements.filter { it !is PsiFileSystemItem }.groupBy { it.containingFile }
     for ([file, declarations] in declarationsByFile) {
       copies.add(createOwnedFileCopy(file, declarations, targetDirectory, newFileName))
     }
     // Of several copies onto one file, the last one wins, as the legacy copy overwrites the earlier copy with the default answer of its
-    // question about an existing file: the copy of a/x.txt and b/x.txt into target writes target/x.txt with the text of b/x.txt.
+    // question about an existing file:
+    //   a/x.txt and b/x.txt copied into target  -> target/x.txt gets the text of b/x.txt
     val copiesByTarget = copies.associateBy { it.target.path }.values.toList()
+    // A copy of a file onto itself is refused, as in the legacy copy.
+    //   source/a.txt copied into `source`  -> refused: the file already exists in the directory
     copiesByTarget.firstOrNull { it.target == it.original.virtualFile }?.let { copy ->
       val message = RefactoringBundle.message("dialog.message.file.already.exists.in.directory", copy.target.name,
                                               copy.target.parent.presentableUrl)
@@ -145,7 +165,12 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
     return chainBuilder.ask(question) { answered -> analyzeChosenCopies(answered, layout) }
   }
 
-  /** Joins the qualified names of the copies, then runs the analysis of each copy, one after another. */
+  /**
+   * Joins the qualified names of the copies, then runs the analysis of each copy, one after another.
+   *
+   * For example, `a.txt` of one provider and `b.txt` of another are copied from `x` to `y`. Both providers get the same map
+   * `{x.a.txt -> y.a.txt, x.b.txt -> y.b.txt}`, so a reference from one copy to the other can point at the copy.
+   */
   private fun analyzeChosenCopies(chainBuilder: ModPlanChainBuilder, layout: CopyLayout): ModPlanChain<ModPlanFinalStep<ModPlan>> {
     val copies = findChosenCopies(layout, chainBuilder.request)
     val newQualifiedNames = copies.flatMap { copy -> getOwnerProvider(copy).getCopiedQualifiedNames(copy).entries }
@@ -167,7 +192,16 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
     }
   }
 
-  /** The plan: the directories that the copy creates, the edits of the analyses, then the opening of the first copy. */
+  /**
+   * The plan: the directories that the copy creates, the edits of the analyses, then the opening of the first copy.
+   *
+   * For example, the copy of `source/a.txt` into the new directory `target/second`, with [ModPlanCopyOptions.OPEN_IN_EDITOR] on:
+   * ```
+   * CreateDirectory  target/second
+   * Create           target/second/a.txt
+   * Navigate         target/second/a.txt
+   * ```
+   */
   private fun buildCopyPlan(
     request: ModPlanRequest,
     layout: CopyLayout,
@@ -212,10 +246,21 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
   /**
    * Plans the copy of a file that a provider owns, or of its [declarations]. [newName] names the only declaration or the only class of the
    * file, and the copy, with the extension of [file]: `Bar` and `Bar.java` both give `Bar.java` and the class `Bar`.
+   *
+   * For example, `p1/Foo.java` is copied:
+   * ```
+   * new name Bar       -> file Bar.java, class Bar
+   * new name Bar.java  -> file Bar.java, class Bar
+   * new name b.txt     -> file b.txt, no new class name: the name has a dot, but not the extension of the file
+   * no new name        -> file Foo.java, the class keeps its name
+   * ```
+   * The directory `p1` with only `Foo.java` is copied into `p2` with the new name `Bar` in the same way: the copy is `p2/p1/Bar.java` with
+   * `package p2.p1;` and `public class Bar {}`.
    */
   private fun createOwnedFileCopy(file: PsiFile, declarations: List<PsiElement>, targetDirectory: VirtualFile, newName: String?): Copy {
     if (newName == null) return createCopyInDirectory(file, declarations, targetDirectory, file.name, null)
     val extension = file.name.substringAfterLast('.', "")
+    // Only a name with no dot left names a class.
     val declarationName = newName.removeSuffix(".$extension").takeIf { !it.contains('.') }
     val targetName = if (newName.contains('.') || extension.isEmpty()) {
       newName
@@ -250,6 +295,9 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
   /**
    * Plans the copy of [directory] into [parent] under [name], with its files and its subdirectories, also the empty ones.
    * [newFileName] names the only file of the directory, as the legacy copy of classes does: `Bar` names the file and its class.
+   *
+   * For example, `source` with `a.txt` and `nested/b.txt` goes into `target`: `target/source/a.txt` and `target/source/nested/b.txt`.
+   * A directory that exists in the target is not created again; a missing one is added to [createdDirectories], parents first.
    */
   private fun collectDirectoryCopies(
     directory: PsiDirectory,
@@ -272,6 +320,13 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
   /**
    * The question which of [existingFiles] are overwritten; with [appendableFiles], also which of them are appended to, in a group of each
    * option, as the legacy copy of Kotlin declarations asks "Append", "Overwrite" or "Cancel". A file that is chosen in no group is skipped.
+   *
+   * For example, `target/a.txt` and `target/b.txt` exist, and the owner of `a.txt` can append:
+   * ```
+   * group "Append"     -> [target/a.txt]
+   * group "Overwrite"  -> [target/a.txt, target/b.txt]
+   * ```
+   * With no appendable file, the form has only the group of the overwrite. If no target file exists, there is no question.
    */
   private fun findExistingFilesQuestion(existingFiles: List<VirtualFile>, appendableFiles: List<VirtualFile>): ModPlanQuestion? {
     if (existingFiles.isEmpty()) return null
@@ -327,6 +382,9 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
     }
 
     /**
+     * For example, `source` with `a.txt` and `B.java` is copied, and a Java provider owns `.java` files: it owns `B.java`, so it is the
+     * owner of the request and decides the target. If no provider owns a file, the result is null and [askTarget] asks.
+     *
      * @return the first provider that owns a file of [elements], also a file of a directory, as the legacy copy takes the first handler
      * that can copy them; null if no provider owns one
      */
@@ -338,6 +396,9 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
     }
 
     /**
+     * For example, two providers own `a.txt`: the first in the extension order copies it. `image.png` goes to the generic provider,
+     * also if a provider owns every file.
+     *
      * @return the first provider that owns [file]; the generic provider if there is none, or if the file is binary, such as a compiled
      * class, whose PSI a language provider could take for its source
      */
@@ -350,6 +411,15 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
       copy.original.element?.let { getOwnerProvider(it) } ?: ModPlanGenericCopyProvider
 
     /**
+     * For example, `a1.txt`, `a2.txt` and `a3.txt` are copied onto existing files, their owner can append, and the user chose
+     * `target/a1.txt` for the append, and `target/a1.txt` and `target/a2.txt` for the overwrite:
+     * ```
+     * a1.txt  -> appended, the append wins over the overwrite
+     * a2.txt  -> overwritten
+     * a3.txt  -> skipped, chosen for neither
+     * ```
+     * A copy onto a file that does not exist yet is always made.
+     *
      * @return the copies that are made: a copy onto an existing file is appended to it if the user chose its path for the append and its
      * owner can append, else overwrites it if the user chose its path for the overwrite, else is skipped
      */
@@ -385,7 +455,12 @@ class ModPlanCopyRefactoring : ModPlanRefactoring {
       return virtualFiles.map { item.manager.findFile(it) ?: return null }
     }
 
-    /** @return the directory of [url]; a [FutureVirtualFile] under the nearest existing directory if it does not exist; null if none */
+    /**
+     * For example, `/p/src` exists and `/p/src/a` does not: the URL of `/p/src/a/b` gives a [FutureVirtualFile] `b` in a
+     * [FutureVirtualFile] `a` in `src`. The target `target/deep` of a project with no `target` gives `deep` in `target`.
+     *
+     * @return the directory of [url]; a [FutureVirtualFile] under the nearest existing directory if it does not exist; null if none
+     */
     private fun findTargetDirectory(url: String): VirtualFile? {
       if (url.isEmpty()) return null
       val existingFile = VirtualFileManager.getInstance().findFileByUrl(url)

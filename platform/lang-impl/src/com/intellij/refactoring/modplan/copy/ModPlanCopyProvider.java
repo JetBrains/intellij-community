@@ -1,8 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring.modplan.copy;
 
-import com.intellij.model.SymbolPointer;
 import com.intellij.modcommand.FutureVirtualFile;
+import com.intellij.model.SymbolPointer;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -114,6 +114,9 @@ public interface ModPlanCopyProvider {
 
   /**
    * Both names apply only if the request has one subject.
+   * <p>
+   * For example, {@code new Target(targetUrl, null, "c.txt")} copies the directory {@code source/nested/a.txt} into {@code target} as
+   * {@code target/source/nested/c.txt}: the only file is renamed, the directory keeps its name. A directory with two files keeps both names.
    *
    * @param directoryUrl     URL of the target directory, which may not exist
    * @param newDirectoryName new name of the only subject, if it is a directory; null keeps it
@@ -137,7 +140,16 @@ public interface ModPlanCopyProvider {
               @NotNull VirtualFile target,
               @Nullable String newName,
               boolean isAppendedToTarget) {
-    /** @return the edit that writes {@code text} into the copy; null if the overwritten file is gone */
+    /**
+     * For example, the text {@code "b"}:
+     * <pre>{@code
+     * target is a FutureVirtualFile target/a.txt  -> Create(target, "a.txt", "b")
+     * target is the existing file target/a.txt    -> ReplaceText of its whole text with "b"
+     * the existing file is gone                   -> null
+     * }</pre>
+     *
+     * @return the edit that writes {@code text} into the copy; null if the overwritten file is gone
+     */
     @RequiresReadLock
     public @Nullable ModPlanEdit writeText(@NotNull String text) {
       if (target instanceof FutureVirtualFile) return new ModPlanEdit.Create(target.getParent(), target.getName(), text);

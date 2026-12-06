@@ -311,6 +311,9 @@ class CopyKotlinDeclarationsHandler : AbstractCopyKotlinDeclarationsHandler() {
 /**
  * @return the conflicts of the internal usages of the copied [elements], of which [elementsToCopy] are the top-level ones, in
  * [targetDirectory]
+ *
+ * For example, `class A` uses the private `fun secret()` of the same file, and is copied to another package: the conflict is that `secret`
+ * is not visible there. A copy of the whole file has no such conflict, as `secret` is copied too.
  */
 internal fun collectInternalUsageConflicts(
     elementsToCopy: List<KtNamedDeclaration>,
@@ -327,6 +330,33 @@ internal fun collectInternalUsageConflicts(
 /**
  * Gives [copiedFile], the copy of [fileToCopy], the package [targetPackage] if [fileToCopy] matches its directory, then points the internal
  * usages of the copy to their targets.
+ *
+ * For example, `foo/test.kt` uses `helper()` and `B` of `foo/other.kt`, and is copied to `bar`.
+ * The package `bar` is set first, so `helper` and `B` are not of the package of the copy any more and get imports:
+ * ```
+ * // foo/test.kt, before
+ * package foo
+ *
+ * val a = helper()
+ *
+ * fun make(): B = B()
+ *
+ * // foo/other.kt
+ * package foo
+ *
+ * class B
+ *
+ * fun helper() = 1
+ *
+ * // bar/test.kt, after
+ * package bar
+ *
+ * import foo.B
+ * import foo.helper
+ *
+ * val a = helper()
+ * fun make(): B = B()
+ * ```
  */
 internal fun updateCopiedFile(fileToCopy: KtFile, copiedFile: KtFile, targetPackage: FqName?) {
     //set the package statement first to ensure
@@ -340,6 +370,9 @@ internal fun updateCopiedFile(fileToCopy: KtFile, copiedFile: KtFile, targetPack
 /**
  * Adds the copies of [declarations] to [targetFile], then points their internal usages to the copies; a usage of a key of [otherCopies]
  * points to its value.
+ *
+ * For example, `fun use() = "a".twice()` of `foo/test.kt` is copied to `bar`. The extension `twice` of `foo/ext.kt` is not copied, so the
+ * copy gets `import foo.twice`. `class A { val a: A = A() }` copied to `bar` has `val a: A = A()` pointing to the copy, not to `foo.A`.
  *
  * @return the copies of [declarations]
  */

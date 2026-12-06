@@ -77,6 +77,12 @@ public final class ModPlanCopyFilesQuestion implements ModPlanQuestion.Custom {
   /**
    * The path of the target directory, and the new name of one item; the form starts with the path of the initial directory and the name of
    * the item.
+   * <p>
+   * For example, the item is {@code src/source/first.txt}, and the initial directory is the one of the item:
+   * <pre>{@code
+   * one item   -> targetPath "src/source", newName "first.txt"
+   * two items  -> targetPath "src/source", no newName
+   * }</pre>
    */
   @Override
   public @NotNull Form fallback() {

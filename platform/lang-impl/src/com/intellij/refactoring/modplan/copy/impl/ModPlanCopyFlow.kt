@@ -42,7 +42,16 @@ object ModPlanCopyFlow {
     return start(project, elements, defaultTargetDirectory, !ApplicationManager.getApplication().isUnitTestMode)
   }
 
-  /** Like [run], with [ask] chosen by the caller and without the registry key. */
+  /**
+   * Like [run], with [ask] chosen by the caller and without the registry key.
+   *
+   * For example, `defaultTargetDirectory` is `file:///p/target`, the directory of a paste or of a drop:
+   * ```
+   * ask = true   -> INITIAL_DIRECTORY = file:///p/target, the dialog starts there and the user answers
+   * ask = false  -> TARGET_PATH = file:///p/target, no question: the copy goes there
+   * ask = false, no directory  -> false, the legacy copy runs
+   * ```
+   */
   @VisibleForTesting
   @RequiresEdt
   fun start(project: Project, elements: Array<out PsiElement>, defaultTargetDirectory: PsiDirectory?, ask: Boolean): Boolean {

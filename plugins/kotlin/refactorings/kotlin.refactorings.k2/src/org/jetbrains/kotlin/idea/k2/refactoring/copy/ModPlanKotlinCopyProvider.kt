@@ -103,6 +103,18 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
         }
     }
 
+    /**
+     * @return the qualified name of each copied declaration, mapped to its qualified name in the copy. The engine gives this map to the
+     * other copies of the run, so they can point to the new names. A whole file also maps its facade class, which Java code calls.
+     *
+     * For example, `foo/test.kt` with `class A` and `fun f()` is copied as a file to `bar`:
+     * ```
+     * foo.A      -> bar.A
+     * foo.f      -> bar.f
+     * foo.TestKt -> bar.TestKt   // the facade of the file
+     * ```
+     * `class A` of a file, copied to `bar/X.kt` with the new name `X`, gives `foo.A -> bar.X`.
+     */
     override fun getCopiedQualifiedNames(copy: Copy): Map<String, String> {
         val originalFile = copy.original.element as? KtFile ?: return emptyMap()
         val explicitDeclarations = findRequestedDeclarations(copy) ?: return emptyMap()
@@ -131,6 +143,9 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
     /**
      * As in the legacy copy, the declarations that are not their whole file can be appended to an existing Kotlin file. The copy of a whole
      * file goes onto an existing file only as its overwrite; the legacy one fails there.
+     *
+     * For example, `class A` of `foo/test.kt`, which has `class B` too, is copied to `bar`, where `bar/test.kt` exists: the user is asked
+     * to append or to overwrite. The whole file `foo/test.kt` copied there can only overwrite `bar/test.kt`.
      */
     override fun canAppendTo(copy: Copy): Boolean {
         if (copy.target is FutureVirtualFile) return false
@@ -158,6 +173,8 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
         val otherCopiedClasses = collectJavaClassesOfOtherCopies(originalFile.project, otherNewQualifiedNames)
         val newName = copy.newName.takeIf { declarations.isNotEmpty() }
         val markedElements: List<KtElement> = declarations.ifEmpty { listOf(originalFile) }
+        // The usages inside the copied code are marked, so the retargeting of the copy can find them. The marks stay on the original PSI,
+        // so they are removed in `finally`, also after a refusal.
         markedElements.forEach(::markInternalUsages)
         try {
             val targetDirectory = findNearestExistingDirectory(originalFile.project, copy.target.parent)
@@ -170,12 +187,16 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
                 val targetScope = ResolveScopeManager.getInstance(originalFile.project).getResolveScope(targetDirectory)
                 unmarkUsagesOutOfTargetScope(markedElements, otherCopiedClasses.keys, targetScope)
             }
+            // An appended copy goes after the text of the existing file of the target.
             val appendedFile = if (copy.isAppendedToTarget) {
                 originalFile.manager.findFile(copy.target) as? KtFile ?: return refused
             }
             else {
                 null
             }
+            // A whole file is the text of the original with a new package; declarations are added to a new or an appended file.
+            //   foo/test.kt with class A only, copy A            -> the whole file is copied
+            //   foo/test.kt with class A and class Other, copy A -> a new file with A only
             val text = if (isWholeFile) {
                 buildWholeFileCopyText(originalFile, context, newPackage, newName, otherNewQualifiedNames)
             }
@@ -206,7 +227,8 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
      *     val b: B = B() // foo.B, which is not copied
      * }
      * ```
-     * The copy keeps `val b: B = B()` with no `import foo.B`, as the legacy copy does. A copy into a module that sees `foo.B` imports it.
+     * The copy keeps `val b: B = B()` with no `import foo.B`, as the legacy copy does, and the conflict "Class foo.B, referenced in property
+     * A.b, will not be accessible in module B" is reported. A copy into a module that sees `foo.B` imports it.
      */
     private fun unmarkUsagesOutOfTargetScope(
         markedElements: List<KtElement>,
@@ -216,6 +238,7 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
         val copiedElements = markedElements + copiedClasses
         for (usageElement in markedElements.flatMap { it.internalUsageElements() }) {
             val referencedElement = (usageElement.updatableUsageInfo as? K2MoveRenameUsageInfo.Source)?.referencedElement ?: continue
+            // A usage of a copied declaration is kept: `val a: A = A()` in the copy of `A` points to the copy.
             if (copiedElements.any { PsiTreeUtil.isAncestor(it, referencedElement, false) }) continue
             // As K2ReferenceMutateService.bindToFqName, which does not retarget a reference to an element out of its resolve scope
             if (!PsiSearchScopeUtil.isInScope(targetScope, referencedElement)) {
@@ -227,6 +250,9 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
     /**
      * @return the copied declarations that the request names; empty if it copies the whole file, also for an element out of the top-level
      * declarations, such as the white space at the caret, as the legacy copy takes it with [getCopyableElement]; null if one of them is gone
+     *
+     * For example, in a file with `class CopyFile1` and `class CopyFile2`, the white space between the classes is the subject: the whole
+     * file is copied, so the result is empty.
      */
     private fun findRequestedDeclarations(copy: Copy): List<KtNamedDeclaration>? {
         val declarations = ArrayList<KtNamedDeclaration>()
@@ -240,7 +266,12 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
         return declarations.distinct()
     }
 
-    /** As the legacy copy: the declaration that is alone in its file is copied with the file, then renamed. */
+    /**
+     * As the legacy copy: the declaration that is alone in its file is copied with the file, then renamed.
+     *
+     * For example, `foo/test.kt` has `class A` and `class Other`: copying `A` makes a file with `A` only. If `A` is the only declaration,
+     * the whole file is copied.
+     */
     private fun isWholeFileCopy(originalFile: KtFile, declarations: List<KtNamedDeclaration>): Boolean {
         return declarations.isEmpty() || declarations.size == 1 && originalFile.declarations.singleOrNull() == declarations.single()
     }
@@ -298,6 +329,9 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
      * The copies of the Java classes that other copies of the run make, by the original class. The copy of a class is in no index, so the
      * reference of this copy to it cannot resolve to it. A Kotlin declaration of another copy is reached by its import, see
      * [redirectImportsToCopies].
+     *
+     * For example, `foo/J.java` is copied with a declaration of `foo/test.kt` to `bar`: the other new names are `foo.J -> bar.J`, and the
+     * result maps the class `J` to `bar.J`. A Kotlin class is not in the result.
      */
     private fun collectJavaClassesOfOtherCopies(project: Project, otherNewQualifiedNames: Map<String, String>): Map<PsiClass, String> {
         val copiedClasses = LinkedHashMap<PsiClass, String>()
@@ -327,6 +361,8 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
         }
         val targetFile = psiFactory.createFile(targetFileName, initialText)
         runWithPostponedFormatting(targetFile) {
+            // The order matters: the copies of the Java classes first, so the retargeting of `copyDeclarations` can point to them;
+            // the qualifiers that the retargeting writes for them are removed last.
             val javaCopies = HashMap<PsiElement, PsiElement>()
             otherCopiedClasses.forEach { [originalClass, newQualifiedName] ->
                 ModPlanJavaCopyProvider.createCopyOfClass(originalClass, newQualifiedName)?.let { javaCopies[originalClass] = it }
@@ -356,6 +392,13 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
         return fileCopy.text
     }
 
+    /**
+     * Renames the copied declaration and its references inside its own text. The legacy rename searches out of the write action, so this
+     * searches in the declaration only.
+     *
+     * For example, `class A { val a: A = A(); val b: B = B() }` is copied to `foo` with the new name `X`:
+     * `class X { val a: X = X(); val b: B = B() }`.
+     */
     private fun renameDeclaration(renamedDeclaration: KtNamedDeclaration?, newName: String?) {
         if (renamedDeclaration == null || newName == null || newName == renamedDeclaration.name) return
         val selfReferences = ReferencesSearch.search(renamedDeclaration, LocalSearchScope(renamedDeclaration)).findAll()
@@ -372,12 +415,34 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
     /**
      * The imports of the originals of what the other copies of the run copy point to the copies. The retargeting imports an original that
      * is in the old package of the file; the copy is in no index, so the shortener cannot do it.
+     *
+     * For example, `foo/Foo.kt` and `other/User.kt` are copied to `bar`. `User` has `import foo.Foo`, and `foo.Foo` becomes `bar.Foo`,
+     * which is of the package of the copy, so the import is deleted:
+     * ```
+     * // foo/Foo.kt
+     * package foo
+     *
+     * class Foo
+     *
+     * // other/User.kt, before
+     * package other
+     *
+     * import foo.Foo
+     *
+     * class User(val foo: Foo)
+     *
+     * // bar/User.kt, after
+     * package bar
+     *
+     * class User(val foo: Foo)   // no import foo.Foo
+     * ```
      */
     private fun redirectImportsToCopies(file: KtFile, otherNewQualifiedNames: Map<String, String>) {
         val psiFactory = KtPsiFactory(file.project)
         for ([qualifiedName, newQualifiedName] in otherNewQualifiedNames) {
             val newFqName = FqName(newQualifiedName)
             for (importDirective in file.importDirectives.filter { it.importedFqName == FqName(qualifiedName) }) {
+                // The copy is in the package of the file: the import is not needed. In another package, the import points to the copy.
                 if (newFqName.parent() == file.packageFqName) {
                     importDirective.delete()
                 }
@@ -393,7 +458,8 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
      * imports the class when it is in another package.
      *
      * For example, `class A { val j: J = J() }` of `foo` is copied to `bar` together with the Java class `foo.J`. The retargeting writes
-     * `val j: bar.J = bar.J()`, and this function makes it `val j: J = J()`.
+     * `val j: bar.J = bar.J()`, and this function makes it `val j: J = J()`. A member of the class
+     * is the same: `val c = bar.J.CONST` becomes `val c = J.CONST`.
      */
     private fun unqualifyCopiedJavaReferences(file: KtFile, newQualifiedNames: Collection<String>) {
         for (newQualifiedName in newQualifiedNames) {
@@ -401,6 +467,7 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
             val packageText = fqName.parent().asString()
             val shortName = fqName.shortName().asString()
             var qualifiedReferenceFound = false
+            // A type: `bar.J` of `val j: bar.J`
             for (userType in file.collectDescendantsOfType<KtUserType>()) {
                 if (userType.referencedName == shortName && userType.qualifier?.text == packageText) {
                     val unqualifiedType = KtPsiFactory(file.project).createType(userType.text.removePrefix("$packageText.")).typeElement!!
@@ -408,6 +475,7 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
                     qualifiedReferenceFound = true
                 }
             }
+            // An expression: `bar.J()` or the receiver `bar.J` of `bar.J.CONST`
             for (expression in file.collectDescendantsOfType<KtDotQualifiedExpression>()) {
                 val selector = expression.selectorExpression
                 val calleeName = ((selector as? KtCallExpression)?.calleeExpression ?: selector) as? KtSimpleNameExpression
@@ -417,6 +485,7 @@ internal class ModPlanKotlinCopyProvider : ModPlanCopyProvider {
                     qualifiedReferenceFound = true
                 }
             }
+            // A class of another package than the file needs an import: `import bar.J` in a file of another package.
             if (qualifiedReferenceFound && packageText != file.packageFqName.asString()) {
                 file.importList?.add(KtPsiFactory(file.project).createImportDirective(ImportPath(fqName, false)))
             }

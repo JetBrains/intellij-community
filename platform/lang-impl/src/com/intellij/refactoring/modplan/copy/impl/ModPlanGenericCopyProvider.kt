@@ -78,7 +78,15 @@ internal object ModPlanGenericCopyProvider : ModPlanCopyProvider, DumbAware {
     return if (bom == null || ArrayUtil.startsWith(bytes, bom)) bytes else bom + bytes
   }
 
-  /** A file of the bytes; an overwritten file is deleted first, as the legacy copy deletes it, since no edit replaces the bytes of a file. */
+  /**
+   * A file of the bytes; an overwritten file is deleted first, as the legacy copy deletes it, since no edit replaces the bytes of a file.
+   *
+   * For example, `image.png` is copied into `target`:
+   * ```
+   * target/image.png does not exist  -> [CreateBinary]
+   * target/image.png exists          -> [Delete target/image.png, CreateBinary]
+   * ```
+   */
   private fun writeBytes(copy: Copy, bytes: ByteArray): List<ModPlanEdit> {
     val target = copy.target
     val create = ModPlanEdit.CreateBinary(target.parent, target.name, bytes)

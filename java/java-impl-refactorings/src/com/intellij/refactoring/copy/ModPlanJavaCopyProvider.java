@@ -92,6 +92,15 @@ import java.util.Set;
  * <p>
  * The steps work on any {@link PsiClassOwner}, as the legacy ones do: a subclass owns the files of another JVM language, such as Groovy,
  * and removes their unused imports in {@link #removeUnusedImports}.
+ * <p>
+ * For example, {@code p1.Foo} and {@code p1.User} are copied into {@code p2}. Each copy is a text of its own file, and each reference
+ * of it points to the copy of the class, also a reference in a javadoc and a qualified one:
+ * <pre>{@code
+ * // p1/User.java                  ->  p2/User.java
+ * package p1;                      ->  package p2;
+ * Foo foo;                         ->  Foo foo;       // now p2.Foo
+ * p1.Foo qualified;                ->  Foo qualified; // rebound to p2.Foo and shortened
+ * }</pre>
  */
 @ApiStatus.Experimental
 public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
@@ -185,6 +194,13 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
     return StringUtil.isEmpty(directoryUrl) ? null : new Target(directoryUrl, null, newName.isEmpty() ? null : newName);
   }
 
+  /**
+   * @return the qualified name of each class that the copy keeps, with the qualified name of its copy. The new name of the copy names the
+   * class only if the copy has one class.
+   * <p>
+   * For example, {@code p1.Foo} is copied into {@code p2} under the name {@code Bar}: {@code {p1.Foo=p2.Bar}}. Without the new name, the
+   * copy of {@code p1.Foo} and {@code p1.User} is {@code {p1.Foo=p2.Foo, p1.User=p2.User}}.
+   */
   @Override
   public @NotNull Map<String, String> getCopiedQualifiedNames(@NotNull Copy copy) {
     if (!(copy.original().getElement() instanceof PsiClassOwner original)) return Map.of();
@@ -243,7 +259,9 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
     }
     String newPackage = getPackageOfCopy(original, copyInfo);
     if (!newPackage.equals(copy.getPackageName())) {
-      // Keep the references to the classes of the old package, as UpdateAddedFileProcessor.updateAddedFiles does.
+      // A reference to a class of the old package has no import, so it would not find the class in the new package. Encode it before
+      // the new package is set, and decode it after, as UpdateAddedFileProcessor.updateAddedFiles does.
+      //   package p1; class S1 { S2 s2; }   copied into p2  -> S2 keeps pointing to p1.S2, until the rebind gives it p2.S2
       TreeElement tree = (TreeElement)SourceTreeToPsiMap.psiElementToTree(copy);
       if (tree != null) {
         ChangeUtil.encodeInformation(tree);
@@ -265,7 +283,12 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
     }
   }
 
-  /** Deletes the classes of {@code copy} that are not copied, and renames the only copied class to the new name of the copy. */
+  /**
+   * Deletes the classes of {@code copy} that are not copied, and renames the only copied class to the new name of the copy.
+   * <p>
+   * For example, the file {@code class AnotherFoo {} public class Foo {...}} is copied with the class {@code Foo} under the name
+   * {@code Bar}: the copy keeps only {@code public class Bar {...}}.
+   */
   private static void keepCopiedClasses(@NotNull PsiClassOwner original, @NotNull PsiClassOwner copy, @NotNull Copy copyInfo) {
     Map<String, PsiClass> copiedClassByName = new HashMap<>();
     for (PsiClass copiedClass : collectCopiedClasses(original, copyInfo)) {
@@ -306,6 +329,9 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
    * copy of files copies it, and {@link JavaUpdateAddedFileProcessor} sets its package. Only a subclass owns such a file: the synthetic class
    * of a JSP file keeps it out of {@link #isOwner}. A file with an implicit class is copied as a file too, as
    * {@code CopyClassesHandler.getTopLevelClasses} gives no classes for it: such a class has no name to change.
+   * <p>
+   * For example, the file {@code p1/Main.java} with the text {@code void main() {}} is copied as {@code Second.java} with the same text:
+   * the file gets the new name, and no package.
    */
   private static boolean isCopiedAsFile(@NotNull PsiClassOwner original) {
     return ContainerUtil.exists(original.getClasses(), aClass -> aClass instanceof SyntheticElement || aClass instanceof PsiImplicitClass);
@@ -314,6 +340,9 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
   /**
    * @return the classes of {@code original} that the copy keeps: the copied ones, or all for the copy of the whole file; none for a file that
    * is {@linkplain #isCopiedAsFile copied as a file}
+   * <p>
+   * For example, {@code p1/SomeCopyFile.java} has the classes {@code SomeCopyFile} and {@code A}. When the copied declaration is the white
+   * space between them, it is in no class, so both classes are copied. When it is {@code SomeCopyFile}, only that class is.
    */
   private static @NotNull List<PsiClass> collectCopiedClasses(@NotNull PsiClassOwner original, @NotNull Copy copyInfo) {
     if (isCopiedAsFile(original)) return List.of();
@@ -338,6 +367,9 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
   /**
    * @return the package of the copy: the package of its target directory, or the package of {@code original} out of a source root, and for
    * a module file or an implicit class, as {@link JavaUpdateAddedFileProcessor} does
+   * <p>
+   * For example, {@code p1.Foo} copied into the directory {@code <source root>/p3/sub}, which does not exist yet, gets the package
+   * {@code p3.sub}. Copied into a directory out of a source root, it keeps {@code p1}.
    */
   private static @NotNull String getPackageOfCopy(@NotNull PsiClassOwner original, @NotNull Copy copyInfo) {
     if (PsiUtil.isModuleFile(original) || original.getClasses().length > 0 && original.getClasses()[0] instanceof PsiImplicitClass) {
@@ -404,6 +436,15 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
    * only maps each class to its copy, which the legacy copy takes from the files it created. A class of the copy itself is in the new
    * package already, so its original name has {@code originalPackage}. The copy of a class of another file is not created yet, so the
    * references bind to {@link #createCopyOfClass}.
+   * <p>
+   * For example, {@code p1.Foo} is copied into {@code p2}. Its class {@code Foo} has the nested class {@code Inner} with the field
+   * {@code Foo outer;}, and the javadoc {@code See {@link Foo.Inner}}. The class of the copy is {@code p2.Foo} already, so its
+   * original name {@code p1.Foo} is made with {@code originalPackage}, and {@code newQualifiedNames} gives {@code p2.Foo}: the class of
+   * the copy itself. The references of the copy are rebound to it:
+   * <pre>{@code
+   * See {@link Foo.Inner}.   ->   See {@link Inner}.
+   * Foo outer;               ->   Foo outer;   // p2.Foo
+   * }</pre>
    *
    * @return the rebound references
    */
@@ -418,6 +459,8 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
     for (PsiClass aClass : collectReferencedClasses(copy)) {
       if (aClass.getQualifiedName() == null) continue;
       String qualifiedName = aClass.getQualifiedName();
+      // A class of the copy is in the new package already, but the map has it by its original name.
+      //   p1.Foo copied into p2: the class of the copy is p2.Foo  -> the key is p1.Foo
       if (aClass.getContainingFile() == copy && !copyPackage.equals(originalPackage)) {
         String nameInPackage = copyPackage.isEmpty() ? qualifiedName : qualifiedName.substring(copyPackage.length() + 1);
         qualifiedName = StringUtil.getQualifiedName(originalPackage, nameInPackage);
@@ -433,6 +476,8 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
     // removeRedundantImports keeps an import that does not resolve, and the copies do not resolve. For example, for the copy of
     // p1.A and p1.B into p2, the copy of A in p2 gets `import p1.B;` from setPackageName, and decodeRefs rebinds it to
     // `import p2.B;`: B is in the package of the copy, but its copy does not exist yet, so the import is deleted here.
+    // Another example: a.A with `import b.B;` and b.B with `import a.A;` are copied into c. The copy of A has `import b.B;`, then
+    // `import c.B;`, and then no import, as B is in its package.
     PsiImportList importList = copy instanceof PsiJavaFile javaFile ? javaFile.getImportList() : null;
     if (importList != null) {
       for (PsiImportStatement importStatement : importList.getImportStatements()) {
@@ -483,6 +528,10 @@ public class ModPlanJavaCopyProvider implements ModPlanCopyProvider, DumbAware {
    * a light class of Kotlin, a class of the new name alone, since a compiled file does not change its package. A class of another
    * language, such as Groovy, is also a Java class of the new name: a Java reference binds only to a class of a Java file that is in no
    * index, see {@code PsiJavaCodeReferenceElementImpl.isUnindexedTopLevelClass}.
+   * <p>
+   * For example, {@code p1.Foo} and {@code p1.User} are copied into {@code p2}. While the copy of {@code User} is made, the copy of
+   * {@code Foo} is not written yet, so the reference {@code Foo foo;} binds to {@code createCopyOfClass(Foo, "p2.Foo")}: the class
+   * {@code Foo} of a copy of {@code Foo.java} with the package {@code p2}.
    */
   public static @Nullable PsiClass createCopyOfClass(@NotNull PsiClass originalClass, @NotNull String newQualifiedName) {
     String newPackage = StringUtil.getPackageName(newQualifiedName);

@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.impl.source;
 
 import com.intellij.codeInsight.javadoc.JavaDocUtil;
@@ -791,6 +791,14 @@ public class PsiJavaCodeReferenceElementImpl extends CompositePsiElement impleme
    * A {@link com.intellij.modcommand.ModCommand} can create a class in a copy of a directory, and a copy of a class is in a non-physical
    * copy of its file, which has no directory. The index does not know such a class, so {@link JavaPsiFacade#findClass} cannot find it.
    *
+   * <p>
+   * For example:
+   * <pre>{@code
+   * c.Foo of a non-physical file without a directory  -> true, no search
+   * b.Foo that a ModCommand creates in the package b  -> true, the index does not find b.Foo
+   * a nested class, or a class that the index finds   -> false
+   * }</pre>
+   *
    * @return true when the class is a top-level class that the index does not know: a class of a non-physical file, or a class whose
    * qualified name the index does not know
    */
@@ -803,6 +811,14 @@ public class PsiJavaCodeReferenceElementImpl extends CompositePsiElement impleme
 
   /**
    * Adds the import of a class which the index does not know, when the file needs it.
+   * <p>
+   * For example, the type of the field {@code b.Existing foo;} of the file {@code package a;} is bound to a class of no index:
+   * <pre>{@code
+   * bind to c.Foo                     -> Foo foo; and import c.Foo;
+   * bind to Bar of the same file      -> Bar foo; no import
+   * bind to c.Foo, with import b.Foo  -> c.Foo foo; no import
+   * import b.Existing, bind to c.Foo  -> import c.Foo;
+   * }</pre>
    *
    * @return true when the short name of the class refers to the class after this call
    */
