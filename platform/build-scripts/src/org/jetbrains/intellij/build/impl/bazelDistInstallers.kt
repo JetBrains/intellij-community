@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.intellij.build.impl
 
-import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
 import com.intellij.platform.buildScripts.concurrency.taskScope
@@ -43,7 +42,6 @@ import tools.jackson.jr.ob.JSON
 import java.nio.channels.FileChannel
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
-import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption
@@ -109,26 +107,6 @@ class BazelDistInstallerInputs(
   @JvmField val pluginRoot: Path?,
   @JvmField val artifacts: Path? = null,
 )
-
-/**
- * A file that the installer step fetches at build time and writes into each staged home. The installer step is the only
- * producer of such a file, so the Bazel export does not hold its fresh content.
- */
-@ApiStatus.Internal
-sealed interface StagedHomeData {
-  /** The file [relativePath] of the home with [content]. [relativePath] is relative to the home, with `/` as the separator. */
-  class HomeFile(@JvmField val relativePath: String, @JvmField val content: ByteArray) : StagedHomeData
-
-  /** The entry [entryName] of the jar [jarRelativePath] of the home with [content]. The entry replaces an entry of the same name. */
-  class JarEntry(@JvmField val jarRelativePath: String, @JvmField val entryName: String, @JvmField val content: ByteArray) : StagedHomeData
-
-  /**
-   * The files of [sourceDir] in place of the files of the directory [relativeDir] of the home. Each regular file of that
-   * directory takes the bytes of the file of the same name in [sourceDir], which must exist, and keeps its mode. A home
-   * without the directory gets nothing, because the set of files differs per platform.
-   */
-  class DirectoryFiles(@JvmField val relativeDir: String, @JvmField val sourceDir: Path) : StagedHomeData
-}
 
 /**
  * The platform token of [os] and [arch] in the names of the Bazel distributions and of the system properties, for example
@@ -223,29 +201,24 @@ private class StagedHome(
  *
  * The steps run in this order:
  * 1. the steps of every distribution build, see [prepareDistributionBuild];
- * 2. a staged home for each export in its OS and architecture directory, by `dist stage-home`;
- * 3. the data that the installer step fetches at build time: `bin/brokenPlugins.db` and [additionalHomeData];
- * 4. the files of the artifact directory of Bazel, such as the built-in modules and the ZKM logs, see [publishBazelArtifacts];
- * 5. the published plugins and their repository, by `dist plugin-repository`;
- * 6. the signing of the natives inside the jars, once per jar content, and of the Windows natives outside `bin`;
- * 7. the installers of each home, the software bill of materials, the sources archive and the Maven artifacts.
+ * 2. a staged home for each export in its OS and architecture directory, by `dist stage-home`; the export holds the final
+ *    bytes, also `bin/brokenPlugins.db` and the IJent executables that a CI build gives to Bazel;
+ * 3. the files of the artifact directory of Bazel, such as the built-in modules and the ZKM logs, see [publishBazelArtifacts];
+ * 4. the published plugins and their repository, by `dist plugin-repository`;
+ * 5. the signing of the natives inside the jars, once per jar content, and of the Windows natives outside `bin`;
+ * 6. the installers of each home, the software bill of materials, the sources archive and the Maven artifacts.
  *
- * The steps 3-6 change the jars of the homes, so the installers come last. Bazel checks each export for junk files. The
+ * The step 5 changes the jars of the homes, so the installers come last. Bazel checks each export for junk files. The
  * build of each other product keeps [buildDistributions].
  */
 @ApiStatus.Internal
 fun buildDistributionsFromBazelDist(
   context: BuildContext,
   inputs: BazelDistInstallerInputs = readBazelDistInstallerInputs(),
-  additionalHomeData: (BuildContext) -> List<StagedHomeData> = { emptyList() },
 ): Unit = block("build distributions from Bazel dist") {
   prepareDistributionBuild(context)
 
   val homes = stageHomes(inputs, context)
-  val homeData = spanBuilder("fetch the data of the installer step").use {
-    listOfNotNull(fetchBrokenPluginsData(context)) + additionalHomeData(context)
-  }
-  writeStagedHomeData(homes = homes.map { it.home }, data = homeData, tempDir = context.paths.tempDir)
 
   publishBazelArtifacts(context = context, artifacts = inputs.artifacts)
 
@@ -315,90 +288,6 @@ private fun stageHomes(inputs: BazelDistInstallerInputs, context: BuildContext):
       join { tasks.map { it.get() } }
     }
   }
-}
-
-/** The fresh `bin/brokenPlugins.db` of the build number, or `null` when the build skips the step or has no data. */
-private fun fetchBrokenPluginsData(context: BuildContext): StagedHomeData? {
-  return context.executeStep(spanBuilder("build broken plugin list").setAttribute("buildNumber", context.fullBuildNumber), BuildOptions.BROKEN_PLUGINS_LIST_STEP) {
-    buildBrokenPlugins(currentBuildString = context.fullBuildNumber, isInDevelopmentMode = context.options.isInDevelopmentMode, session = context.httpSession)
-      ?.let { StagedHomeData.HomeFile(relativePath = "bin/brokenPlugins.db", content = it) }
-  }
-}
-
-/**
- * Writes [data] into each home of [homes]. A [StagedHomeData.HomeFile] replaces the file of the home, and a
- * [StagedHomeData.JarEntry] replaces the entry of the jar. The jar and the entry must exist.
- */
-internal fun writeStagedHomeData(homes: List<Path>, data: List<StagedHomeData>, tempDir: Path) {
-  if (data.isEmpty()) {
-    return
-  }
-
-  spanBuilder("write the data of the installer step").setAttribute("homeCount", homes.size.toLong()).use {
-    Files.createDirectories(tempDir)
-    val entryFiles = LinkedHashMap<StagedHomeData.JarEntry, Path>()
-    try {
-      for (item in data) {
-        if (item is StagedHomeData.JarEntry) {
-          entryFiles.put(item, Files.createTempFile(tempDir, "staged-home-entry", null).also { Files.write(it, item.content) })
-        }
-      }
-
-      for (home in homes) {
-        for (item in data) {
-          when (item) {
-            is StagedHomeData.HomeFile -> {
-              val file = home.resolve(item.relativePath)
-              Files.createDirectories(file.parent)
-              Files.write(file, item.content)
-            }
-            is StagedHomeData.DirectoryFiles -> replaceDirectoryFiles(dir = home.resolve(item.relativeDir), sourceDir = item.sourceDir)
-            is StagedHomeData.JarEntry -> {
-              val jar = home.resolve(item.jarRelativePath)
-              check(Files.isRegularFile(jar)) { "The home $home has no jar ${item.jarRelativePath}" }
-              check(hasZipEntry(jar, item.entryName)) { "The jar $jar has no entry ${item.entryName}" }
-              copyZipReplacing(origin = jar, entries = mapOf(item.entryName to entryFiles.getValue(item)), lastModifiedTimeInSeconds = null)
-            }
-          }
-        }
-      }
-    }
-    finally {
-      for (file in entryFiles.values) {
-        Files.deleteIfExists(file)
-      }
-    }
-  }
-}
-
-private fun replaceDirectoryFiles(dir: Path, sourceDir: Path) {
-  if (!Files.isDirectory(dir)) {
-    return
-  }
-  val files = Files.newDirectoryStream(dir).use { stream -> stream.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }.sorted() }
-  for (file in files) {
-    val source = sourceDir.resolve(file.fileName.toString())
-    check(Files.isRegularFile(source)) { "The directory $sourceDir has no file ${file.fileName} for $file" }
-    val permissions = if (SystemInfoRt.isUnix) Files.getPosixFilePermissions(file) else null
-    Files.copy(source, file, StandardCopyOption.REPLACE_EXISTING)
-    if (permissions != null) {
-      Files.setPosixFilePermissions(file, permissions)
-    }
-  }
-}
-
-private fun hasZipEntry(zip: Path, entryName: String): Boolean {
-  var found = false
-  readZipFile(zip) { name, _ ->
-    if (name == entryName) {
-      found = true
-      ZipEntryProcessorResult.STOP
-    }
-    else {
-      ZipEntryProcessorResult.CONTINUE
-    }
-  }
-  return found
 }
 
 /**

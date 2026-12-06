@@ -377,6 +377,10 @@ def _runtime_executable_lists(platform):
 # files action renders from the launch model of the product.
 _PLATFORM_RESOURCES_COMPONENT = "platform_resources"
 
+# The Marketplace list of broken plugins that a CI build provides. The product files action of an installer writes
+# `bin/brokenPlugins.db` from it.
+_BROKEN_PLUGINS = Label("@broken_plugins//:list")
+
 # The OS tokens of `platform_parts`, one per launch of a product.
 _OS_TOKENS = ["darwin", "linux", "windows"]
 
@@ -796,7 +800,11 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
                 frontend_windows_launcher_eap_icon = frontend_icon.eap if frontend_icon else None,
             )
 
-        dist_product_files(name = files, **product_files_attrs(files))
+        # An installer gets `bin/brokenPlugins.db` when a CI build provides the Marketplace list. Else the group is empty.
+        broken_plugins = files + "_broken_plugins"
+        dist_product_files(name = files, broken_plugins = _BROKEN_PLUGINS if installer else None, **product_files_attrs(files))
+        if installer:
+            native.filegroup(name = broken_plugins, srcs = [":" + files], output_group = "broken_plugins", tags = ["manual"])
 
         # The installer export takes `product-info.json` with the built-in modules of `listBundledPlugins` from a second
         # target. The run of the lister reads the distribution of this set, so this set cannot place that file itself.
@@ -840,7 +848,10 @@ def _platform_set(tables, product, name, target_platform, visibility, installer 
             ide_build_marker(name = build_marker, product_code = product_code, tags = ["manual"])
 
         def directory_files(platform):
-            return {"lib": ":" + build_marker} if product_code and platform_parts(platform).os == "linux" else {}
+            result = {"lib": ":" + build_marker} if product_code and platform_parts(platform).os == "linux" else {}
+            if installer:
+                result["bin"] = ":" + broken_plugins
+            return result
 
         intellij_packed_jars_component(
             name = name + "_" + _component_suffix(_PLATFORM_RESOURCES_COMPONENT),

@@ -303,6 +303,42 @@ fn the_tool_writes_the_values_of_an_installer_build() {
     }
 }
 
+/// With the Marketplace list of broken plugins, the tool writes `bin/brokenPlugins.db` for the full build number of
+/// `build.txt`. The list and the output go together.
+#[test]
+fn the_tool_writes_the_broken_plugins_of_the_build() {
+    let tool = ToolRun::new();
+    let list = tool.write(
+        "brokenPlugins.json",
+        r#"[{"id": "a", "version": "1.0", "since": "0", "until": "201.0", "originalSince": "0", "originalUntil": "999.99999"}]"#,
+    );
+    let mut args = tool.base_args();
+    args.extend(IDEA.inputs());
+    args.extend([
+        format!("--broken-plugins={list}"),
+        format!("--broken-plugins-out={}", tool.out("brokenPlugins.db")),
+    ]);
+    let result = run_tool(&args);
+    assert_eq!((result.code, result.errors.as_str()), (0, ""));
+    let build = std::fs::read_to_string(tool.out("build.txt")).unwrap();
+    assert_eq!(
+        std::fs::read(tool.out("brokenPlugins.db")).unwrap(),
+        crate::broken_plugins::render_broken_plugins(&std::fs::read(&list).unwrap(), &build).unwrap()
+    );
+    assert!(
+        std::fs::read(tool.out("brokenPlugins.db"))
+            .unwrap()
+            .ends_with(b"\0\x01a\0\x01\0\x031.0")
+    );
+
+    args.pop();
+    let result = run_tool(&args);
+    assert_eq!(
+        (result.code, result.errors.as_str()),
+        (2, "ERROR: --broken-plugins and --broken-plugins-out go together\n")
+    );
+}
+
 /// A model with `frontendVmOptions` needs `--frontend-vmoptions-out`, and a model without it refuses the option.
 #[test]
 fn the_tool_writes_the_frontend_vmoptions_file_when_the_model_states_it() {

@@ -1,6 +1,7 @@
 """The downloads of the platform layout: the JBR of IDE Starter, the bundled runtime, the restart helper and the launcher.
 
-`build/dependencies/dependencies.properties` pins every version.
+`build/dependencies/dependencies.properties` pins every version. The Marketplace list of broken plugins is no download:
+a CI build provides the file, see `broken_plugins`.
 """
 
 load(":download_helpers.bzl", "INTELLIJ_DEPENDENCIES_URL", "INTELLIJ_JBR_URL", "JBR_OS_SUFFIX", "maven_url", "pinned", "read_properties")
@@ -32,6 +33,38 @@ def jbr_runtime_archive_root(platform, runtime_build):
 def jbr_runtime_url(platform, runtime_build):
     """The vanilla runtime that a production distribution bundles as `jbr`, for one [HOST_PLATFORMS] entry."""
     return "%s/%s.tar.gz" % (INTELLIJ_JBR_URL, jbr_runtime_archive_root(platform, runtime_build))
+
+# The environment variable with the absolute path of the Marketplace list `brokenPlugins.json`. An installer build of
+# TeamCity downloads the list before the Bazel step and passes the path with `--repo_env`.
+_BROKEN_PLUGINS_PROVIDED_AT = "BROKEN_PLUGINS_PROVIDED_AT"
+
+def _broken_plugins_impl(repository_ctx):
+    path = repository_ctx.getenv(_BROKEN_PLUGINS_PROVIDED_AT, "")
+    srcs = []
+    if path:
+        source = repository_ctx.path(path)
+        if not source.exists or source.is_dir:
+            fail("%s names no file: %s" % (_BROKEN_PLUGINS_PROVIDED_AT, path))
+        repository_ctx.watch(source)
+        repository_ctx.symlink(source, "brokenPlugins.json")
+        srcs = ["brokenPlugins.json"]
+    repository_ctx.file("BUILD.bazel", """package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "list",
+    srcs = %s,
+)
+""" % repr(srcs))
+
+broken_plugins = repository_rule(
+    doc = """The Marketplace list `brokenPlugins.json` that a CI build provides, or no file.
+
+    The `list` filegroup holds the file of `BROKEN_PLUGINS_PROVIDED_AT`, and nothing when the variable is not set. The
+    product files action of an installer writes `bin/brokenPlugins.db` from it, as `buildBrokenPlugins` does. The
+    repository reads no network, and a local build gets no list.
+    """,
+    implementation = _broken_plugins_impl,
+)
 
 def _platform_downloads_impl(module_ctx):
     dependencies = read_properties(module_ctx, _DEPENDENCIES)
@@ -88,6 +121,8 @@ def _platform_downloads_impl(module_ctx):
             excludes = ["**/.DS_Store"],
             executable_list = platform_parts(platform).os != "windows",
         )
+
+    broken_plugins(name = "broken_plugins")
 
     # the same watched inputs always produce the same repositories, so this stays out of MODULE.bazel.lock
     return module_ctx.extension_metadata(reproducible = True)

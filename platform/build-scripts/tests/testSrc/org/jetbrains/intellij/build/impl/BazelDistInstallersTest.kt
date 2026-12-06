@@ -10,9 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
 import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
@@ -27,79 +25,6 @@ class BazelDistInstallersTest {
     assertThat(bazelDistPlatform(OsFamily.MACOS, JvmArchitecture.aarch64)).isEqualTo("darwin_aarch64")
     assertThat(bazelDistPlatform(OsFamily.LINUX, JvmArchitecture.x64)).isEqualTo("linux_x64")
     assertThat(bazelDistPlatform(OsFamily.WINDOWS, JvmArchitecture.aarch64)).isEqualTo("windows_aarch64")
-  }
-
-  @Test
-  fun `the data of the installer step reaches each home`(@TempDir tempDir: Path) {
-    val homes = listOf("linux", "windows").map { name ->
-      val home = tempDir.resolve(name)
-      writeJar(home.resolve("plugins/air/lib/modules/cost.jar"), "prices.json" to "{\"old\": 1}", "a/A.class" to "class")
-      home.resolve("bin").createDirectories()
-      home
-    }
-
-    writeStagedHomeData(
-      homes = homes,
-      data = listOf(
-        StagedHomeData.HomeFile(relativePath = "bin/brokenPlugins.db", content = byteArrayOf(2, 0, 1)),
-        StagedHomeData.JarEntry(jarRelativePath = "plugins/air/lib/modules/cost.jar", entryName = "prices.json", content = "{\"new\":2}".encodeToByteArray()),
-      ),
-      tempDir = tempDir.resolve("temp"),
-    )
-
-    for (home in homes) {
-      assertThat(Files.readAllBytes(home.resolve("bin/brokenPlugins.db"))).containsExactly(2, 0, 1)
-      val jar = home.resolve("plugins/air/lib/modules/cost.jar")
-      assertThat(readEntry(jar, "prices.json")).isEqualTo("{\"new\":2}")
-      assertThat(readEntry(jar, "a/A.class")).isEqualTo("class")
-    }
-    assertThat(Files.list(tempDir.resolve("temp")).use { it.toList() }).isEmpty()
-  }
-
-  @Test
-  fun `provided files replace the files of a home directory and keep their modes`(@TempDir tempDir: Path) {
-    val provided = tempDir.resolve("provided").createDirectories()
-    provided.resolve("ijent-linux").writeText("new linux")
-    provided.resolve("ijent-windows.exe").writeText("new windows")
-    val linux = tempDir.resolve("linux")
-    linux.resolve("lib/ijent").createDirectories().resolve("ijent-linux").writeText("old linux")
-    Files.setPosixFilePermissions(linux.resolve("lib/ijent/ijent-linux"), PosixFilePermissions.fromString("rwxr-xr-x"))
-    val windows = tempDir.resolve("windows")
-    windows.resolve("lib/ijent").createDirectories().resolve("ijent-windows.exe").writeText("old windows")
-    val withoutDir = tempDir.resolve("other").createDirectories()
-
-    writeStagedHomeData(
-      homes = listOf(linux, windows, withoutDir),
-      data = listOf(StagedHomeData.DirectoryFiles(relativeDir = "lib/ijent", sourceDir = provided)),
-      tempDir = tempDir.resolve("temp"),
-    )
-
-    assertThat(linux.resolve("lib/ijent/ijent-linux")).hasContent("new linux")
-    assertThat(Files.getPosixFilePermissions(linux.resolve("lib/ijent/ijent-linux"))).isEqualTo(PosixFilePermissions.fromString("rwxr-xr-x"))
-    assertThat(linux.resolve("lib/ijent/ijent-windows.exe")).doesNotExist()
-    assertThat(windows.resolve("lib/ijent/ijent-windows.exe")).hasContent("new windows")
-    assertThat(withoutDir.resolve("lib")).doesNotExist()
-
-    windows.resolve("lib/ijent/ijent-unknown").writeText("unknown")
-    assertThatThrownBy {
-      writeStagedHomeData(
-        homes = listOf(windows),
-        data = listOf(StagedHomeData.DirectoryFiles(relativeDir = "lib/ijent", sourceDir = provided)),
-        tempDir = tempDir.resolve("temp"),
-      )
-    }.hasMessageContaining("has no file ijent-unknown")
-  }
-
-  @Test
-  fun `the data of the installer step refuses a jar entry that the home does not have`(@TempDir tempDir: Path) {
-    val home = writeJar(tempDir.resolve("home/lib/app.jar"), "a/A.class" to "class").parent.parent
-    assertThatThrownBy {
-      writeStagedHomeData(
-        homes = listOf(home),
-        data = listOf(StagedHomeData.JarEntry(jarRelativePath = "lib/app.jar", entryName = "prices.json", content = byteArrayOf(1))),
-        tempDir = tempDir.resolve("temp"),
-      )
-    }.hasMessageContaining("has no entry prices.json")
   }
 
   @Test
@@ -215,10 +140,4 @@ private fun writeJar(file: Path, vararg entries: Pair<String, String>): Path {
     }
   }
   return file
-}
-
-private fun readEntry(jar: Path, name: String): String {
-  ZipFile(jar.toFile()).use { zip ->
-    return zip.getInputStream(checkNotNull(zip.getEntry(name)) { "$jar has no $name" }).readAllBytes().decodeToString()
-  }
 }

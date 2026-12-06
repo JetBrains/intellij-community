@@ -3,6 +3,8 @@
 platform_downloads = use_extension("@community//build:platform_downloads.bzl", "platform_downloads")
 use_repo(
     platform_downloads,
+    # The Marketplace list of broken plugins that a CI build provides: the product files action of an installer reads it.
+    "broken_plugins",
     "jbr_darwin_aarch64",
     "jbr_darwin_x64",
     "jbr_linux_aarch64",

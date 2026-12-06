@@ -4,7 +4,7 @@
 //! vmoptions file, `product-info.json` and, for a product with an embedded frontend, the vmoptions file of the frontend.
 //! On macOS, a product whose model states a `macBundle` also gets `Info.plist` and the `InfoPlist.strings` files of its app.
 //! On Windows, the tool also writes the launchers that the caller names, patched with the version info and the icon of the
-//! product.
+//! product. With the Marketplace list of broken plugins, the tool also writes `bin/brokenPlugins.db` for the build.
 //!
 //! The input is the launch model that the distribution plan generator writes for the product (`ProductLaunchModel`
 //! in `community/platform/build-scripts/src/org/jetbrains/intellij/build/impl/productInfo`). The model states the facts
@@ -14,6 +14,7 @@
 //! of the build scripts write, byte for byte. `DistProductLaunchModelTest` checks that for every split product and
 //! every host platform.
 
+mod broken_plugins;
 mod builtin_modules;
 mod home_files;
 mod licenses;
@@ -104,6 +105,9 @@ struct Options {
     /// The file that the IDE command `listBundledPlugins` writes. `product-info.json` then states its lists, see
     /// [`builtin_modules`].
     builtin_modules: Option<PathBuf>,
+    /// The Marketplace list of broken plugins and the `bin/brokenPlugins.db` that the tool writes from it, see
+    /// [`broken_plugins`].
+    broken_plugins: Option<(PathBuf, PathBuf)>,
 }
 
 /// The Windows launchers of the embedded frontend of a product, as `WindowsDistributionBuilder.copyFilesForOsDistribution`
@@ -177,8 +181,8 @@ fn run(args: impl IntoIterator<Item = OsString>, errors: &mut dyn Write) -> u8 {
 
 /// Reads the options. Every option but `--frontend-vmoptions-out`, `--host-application-info`,
 /// `--core-classpath-jar-names`, `--replacement`, `--mac-bundle-template`, `--mac-bundle-out`, `--git-revision`,
-/// `--plugin-repository-artifacts-url`, `--runtime-module-repository`, `--builtin-modules` and the three
-/// `--third-party-libraries` options is required, and the first missing one fails in this order. A request can state
+/// `--plugin-repository-artifacts-url`, `--runtime-module-repository`, `--builtin-modules`, the two `--broken-plugins`
+/// options and the three `--third-party-libraries` options is required, and the first missing one fails in this order. A request can state
 /// `--replacement` and `--mac-bundle-template` more than once. A replacement is `KEY=VALUE`.
 fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Options> {
     let mut options = cli::parse(args)?;
@@ -255,6 +259,14 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
     let frontend_eap_icon = take_path(&mut options, "--frontend-windows-eap-icon")?;
     let frontend_base_file_name = options.take("--frontend-base-file-name")?;
     let builtin_modules = take_path(&mut options, "--builtin-modules")?;
+    let broken_plugins = match (
+        take_path(&mut options, "--broken-plugins")?,
+        take_path(&mut options, "--broken-plugins-out")?,
+    ) {
+        (Some(list), Some(out)) => Some((list, out)),
+        (None, None) => None,
+        _ => anyhow::bail!("--broken-plugins and --broken-plugins-out go together"),
+    };
     options.finish()?;
     let frontend_launchers = match (frontend_application_info, frontend_product_code, frontend_icon, frontend_eap_icon) {
         (Some(application_info), Some(product_code), Some(icon), Some(eap_icon))
@@ -338,6 +350,7 @@ fn parse_options(args: impl IntoIterator<Item = OsString>) -> anyhow::Result<Opt
         frontend_launchers,
         frontend_base_file_name,
         builtin_modules,
+        broken_plugins,
     })
 }
 
@@ -495,6 +508,12 @@ fn render_to_files(options: &Options) -> anyhow::Result<()> {
     }
     for (path, content) in outputs {
         std::fs::write(path, content).with_context(|| format!("cannot write {}", path.display()))?;
+    }
+    if let Some((list, out)) = &options.broken_plugins {
+        let json = std::fs::read(list).with_context(|| format!("cannot read {}", list.display()))?;
+        // `build.txt` holds the full build number, which the IDE compares with the build of the file.
+        let data = broken_plugins::render_broken_plugins(&json, &files.build_txt).with_context(|| list.display().to_string())?;
+        std::fs::write(out, data).with_context(|| format!("cannot write {}", out.display()))?;
     }
     for (path, content) in &mac_bundle {
         fscopy::write_with_parents(path, content.as_ref())?;
