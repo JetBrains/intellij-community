@@ -558,7 +558,17 @@ def rust_tool_sources(*dep_data):
     packages = {package: None for data in dep_data for package in data}
     return [Label("//{}:{}_sources".format(package, package.rsplit("/", 1)[-1])) for package in sorted(packages)]
 
-def rust_tool_binary(name, deps, lints, edition, test_deps = [], testdata_env = None, rustc_flags = None, tags = []):
+def rust_tool_binary(
+        name,
+        deps,
+        lints,
+        edition,
+        test_deps = [],
+        testdata_env = None,
+        rustc_flags = None,
+        tags = [],
+        test_rule = None,
+        test_crate_suffix = ""):
     """Declares one binary of a Rust tool workspace that Bazel builds without a crate hub, its unit test, and its clippy.
 
     Bazel does not read `Cargo.toml` of such a workspace, so `deps` repeats `[dependencies]` of the crate, and
@@ -575,6 +585,8 @@ def rust_tool_binary(name, deps, lints, edition, test_deps = [], testdata_env = 
       testdata_env: the environment variable that gives the test the path of `testdata/`.
       rustc_flags: the `rustc_flags` of the binary, such as a `select` of linker arguments for one OS.
       tags: the tags of every test: `<name>_test`, `<name>-clippy` and `<name>-rustfmt`.
+      test_rule: the rule or the macro of the unit test, as `rust_tool_crate` takes it.
+      test_crate_suffix: the suffix of the `rust_test` that `test_rule` declares, as `rust_tool_crate` takes it.
     """
     _rust_tool_targets(
         name = name,
@@ -590,6 +602,8 @@ def rust_tool_binary(name, deps, lints, edition, test_deps = [], testdata_env = 
         closure = False,
         integration_tests = False,
         tags = tags,
+        test_rule = test_rule,
+        test_crate_suffix = test_crate_suffix,
     )
 
 def _rust_tool_targets(

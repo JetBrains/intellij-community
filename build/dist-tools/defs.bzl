@@ -2,6 +2,7 @@
 
 load("@dt//:defs.bzl", "aliases", "all_crate_deps", "crate_name", "edition", "lint_config")
 load("//build/rust-tools:defs.bzl", "rust_tool_crate", "rust_tool_hub")
+load("//build/rust-tools:rust_test_junit.bzl", "rust_test_junit")
 
 # The lint policy of every crate: `[workspace.lints]` of `Cargo.toml` as `@dt` renders it, plus `-Dwarnings` for
 # clippy. `BUILD.bazel` of this package declares it. A `Label` resolves in this repository when the ultimate root
@@ -10,6 +11,11 @@ _LINTS = Label("//build/dist-tools:lints")
 
 # The tag that the Bazel smoke check of Patronus selects. Every test of a crate carries it, so a Safe Push runs them.
 SMOKE_TAGS = ["ultimate-smoke"]
+
+# The rule of each unit and integration test, and the suffix of the `rust_test` that it declares. The smoke check gives
+# every test `--test_arg=--jvm_flag=...`, which libtest refuses. The wrapper of `rust_test_junit` drops that argument.
+SMOKE_TEST_RULE = rust_test_junit
+SMOKE_TEST_CRATE_SUFFIX = "_libtest"
 
 _HUB = rust_tool_hub(
     aliases = aliases,
@@ -26,7 +32,7 @@ def dist_rust_crate(name, test_data = [], closure = False):
     The targets are the library or the binary, `<name>_test`, a test `<name>_<stem>_test` per `tests/<stem>.rs` of a
     binary, the filegroup `<name>_testdata`, and `<name>-clippy`. A crate under `bins/` is a binary. A test reads
     `testdata/` from `DT_TESTDATA_DIR` under Bazel, and from the run-time `CARGO_MANIFEST_DIR` under `cargo test`.
-    Every test carries `SMOKE_TAGS`.
+    Every test carries `SMOKE_TAGS`, and each unit and integration test runs through `SMOKE_TEST_RULE`.
 
     Args:
       name: the directory name. `@dt` names a local crate by its package label.
@@ -42,6 +48,8 @@ def dist_rust_crate(name, test_data = [], closure = False):
         testdata_env = "DT_TESTDATA_DIR",
         closure = closure,
         tags = SMOKE_TAGS,
+        test_rule = SMOKE_TEST_RULE,
+        test_crate_suffix = SMOKE_TEST_CRATE_SUFFIX,
     )
 
 def dt_crate(name):
