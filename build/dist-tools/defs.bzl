@@ -8,6 +8,9 @@ load("//build/rust-tools:defs.bzl", "rust_tool_crate", "rust_tool_hub")
 # loads this file.
 _LINTS = Label("//build/dist-tools:lints")
 
+# The tag that the Bazel smoke check of Patronus selects. Every test of a crate carries it, so a Safe Push runs them.
+SMOKE_TAGS = ["ultimate-smoke"]
+
 _HUB = rust_tool_hub(
     aliases = aliases,
     all_crate_deps = all_crate_deps,
@@ -23,6 +26,7 @@ def dist_rust_crate(name, test_data = [], closure = False):
     The targets are the library or the binary, `<name>_test`, a test `<name>_<stem>_test` per `tests/<stem>.rs` of a
     binary, the filegroup `<name>_testdata`, and `<name>-clippy`. A crate under `bins/` is a binary. A test reads
     `testdata/` from `DT_TESTDATA_DIR` under Bazel, and from the run-time `CARGO_MANIFEST_DIR` under `cargo test`.
+    Every test carries `SMOKE_TAGS`.
 
     Args:
       name: the directory name. `@dt` names a local crate by its package label.
@@ -37,6 +41,7 @@ def dist_rust_crate(name, test_data = [], closure = False):
         test_data = test_data,
         testdata_env = "DT_TESTDATA_DIR",
         closure = closure,
+        tags = SMOKE_TAGS,
     )
 
 def dt_crate(name):
