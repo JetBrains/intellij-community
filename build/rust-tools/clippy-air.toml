@@ -1,0 +1,9 @@
+# The bans of the Air native workspace. `sync.mjs` adds these entries to the copy of `clippy.toml` in each workspace
+# that `clippyAdditions` names, and so to each crate copy of that workspace. Edit here, then run
+# `bun community/build/rust-tools/sync.mjs`.
+
+disallowed-methods = [
+  # A panic of one holder poisons a `Mutex`, and each later `lock().unwrap()` panics too. `air_core::sync::lock` takes
+  # the guard also after such a panic. A crate that links no Air crate keeps one copy of it with an `expect`.
+  { path = "std::sync::Mutex::lock", reason = "a panic of a holder poisons the mutex; use air_core::sync::lock" },
+]

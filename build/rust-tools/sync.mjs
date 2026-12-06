@@ -44,7 +44,7 @@ export const skippedCopies = {}
  * copy with the text of `--render`.
  */
 export const clippyAdditions = {
-  "plugins/air/native/Cargo.toml": ["clippy-preserve-order.toml"],
+  "plugins/air/native/Cargo.toml": ["clippy-preserve-order.toml", "clippy-air.toml"],
 }
 
 const scriptPath = fileURLToPath(import.meta.url)
