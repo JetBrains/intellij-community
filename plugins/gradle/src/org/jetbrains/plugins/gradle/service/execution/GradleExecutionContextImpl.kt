@@ -36,7 +36,7 @@ open class GradleExecutionContextImpl(
   override val gradleVersion: GradleVersion
     get() = GradleVersion.version(buildEnvironment.gradle.gradleVersion)
 
-  private var _reporter: GradleExecutionReporterImpl = GradleExecutionReporterImpl(projectPath, taskId, listener)
+  private var _reporter: GradleExecutionReporterImpl = GradleExecutionReporterImpl(projectPath, taskId, listener, settings.isDelegatedBuild)
   override val reporter: GradleExecutionReporterImpl by ::_reporter
 
   constructor(context: GradleExecutionContextImpl) :

@@ -39,6 +39,7 @@ class GradleExecutionReporterImpl(
   private val projectPath: String,
   private val taskId: ExternalSystemTaskId,
   private val listener: ExternalSystemTaskNotificationListener,
+  private val delegatedBuild: Boolean,
 ) : GradleExecutionReporter, Closeable {
 
   var buildEnvironment: BuildEnvironment? = null
@@ -97,6 +98,12 @@ class GradleExecutionReporterImpl(
   }
 
   private fun reportBuildEvent(report: GradleExecutionFailureReportImpl) {
+    if (delegatedBuild &&
+        report.group == FailureGroup.RESOURCE_FILTER_MODEL_GROUP &&
+        report.severity == GradleExecutionFailureReport.Severity.WARNING) {
+      return
+    }
+
     when (Registry.`is`("gradle.show.suppressed.failure.events")) {
       true -> {
         reportMessageEvent(report)
