@@ -7,6 +7,7 @@ import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.editor.ex.DocumentText
 import com.intellij.openapi.editor.impl.DocumentImpl
 import com.intellij.openapi.editor.impl.event.DocumentEventImpl
+import com.intellij.util.DocumentInternalUtil
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotSame
@@ -35,6 +36,7 @@ private val READERS_MAX_DURATION = 20.seconds
 
 private val SHORT_PIECES = listOf("a", "b", " ", "\t", "\n", "\n", "\n", "\r", "\r\n", "\uD83D", "\uDE00", SURROGATE_PAIR)
 private val LONG_PIECES = SHORT_PIECES + "x".repeat(700)
+private val COLUMN_PIECES = listOf("a", " ", "\t", "\uD83D", "\uDE00", SURROGATE_PAIR)
 private val EVENT_SOURCE = DocumentImpl("")
 
 internal class LogicalPositionIndexTest {
@@ -73,6 +75,40 @@ internal class LogicalPositionIndexTest {
     assertOffset(index, line = 0, column = 1024 + TAB_SIZE - 1, expectedOffset = 1024)
     assertOffset(index, line = 0, column = 1025 + TAB_SIZE, expectedOffset = 1027)
     index.validateState()
+  }
+
+  @Test
+  fun `cached columns match a walk from the line start`() {
+    for (seed in 1..100) {
+      val random = Random(seed)
+      val separator = if (random.nextBoolean()) {
+        "\n"
+      } else {
+        "\r\n"
+      }
+      val prefix = "p".repeat(random.nextInt(5)) + separator
+      val line = buildString {
+        val length = random.nextInt(1, 1600)
+        while (this.length < length) {
+          if (random.nextInt(8) == 0) {
+            append("x".repeat(random.nextInt(1, 300)))
+          } else {
+            append(COLUMN_PIECES.random(random))
+          }
+        }
+      }
+      val text = DocumentText.createText("$prefix$line\nend")
+      for (tabSize in 1..8) {
+        val index = LogicalPositionIndex(text, tabSize)
+        assertColumnsMatchWalkFromLineStart(
+          index = index,
+          text = text,
+          tabSize = tabSize,
+          line = 1,
+          context = "seed $seed, tab size $tabSize",
+        )
+      }
+    }
   }
 
   @Test
@@ -351,6 +387,37 @@ internal class LogicalPositionIndexTest {
     val position = LogicalPosition(line, random.nextInt(lineLength * version.tabSize + 2))
     val expectedOffset = columns.logicalColumnToOffset(text, version.tabSize, line, position.column)
     assertEquals(expectedOffset, version.index.logicalPositionToOffset(position), "position $position")
+  }
+
+  /**
+   * Checks each offset and each column of [line] against a walk from the line start, which uses no cached column.
+   */
+  @Suppress("SameParameterValue")
+  private fun assertColumnsMatchWalkFromLineStart(
+    index: LogicalPositionIndex,
+    text: DocumentText,
+    tabSize: Int,
+    line: Int,
+    context: String,
+  ) {
+    val chars = text.luckyChars()
+    val lineStart = text.lineStartOffset(line)
+    val lineEnd = text.lineEndOffset(line)
+    for (offset in lineStart..lineEnd) {
+      val expectedColumn = DocumentInternalUtil.calcLogicalColumn(chars, lineStart, 0, offset, tabSize)
+      val actualColumn = index.offsetToLogicalColumn(line, offset - lineStart)
+      assertEquals(expectedColumn, actualColumn) {
+        "$context, offset $offset"
+      }
+    }
+    val lineColumns = DocumentInternalUtil.calcLogicalColumn(chars, lineStart, 0, lineEnd, tabSize)
+    for (column in 0..lineColumns + 1) {
+      val expectedOffset = DocumentInternalUtil.calcLogicalOffset(chars, column, 0, lineStart, lineEnd, tabSize)
+      val actualOffset = index.logicalPositionToOffset(LogicalPosition(line, column))
+      assertEquals(expectedOffset, actualOffset) {
+        "$context, column $column"
+      }
+    }
   }
 
   private fun assertSameAnswers(version: Version) {

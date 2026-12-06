@@ -12,7 +12,7 @@ import java.util.Arrays;
 import java.util.Objects;
 
 final class LogicalColumns {
-  private static final int CACHE_FREQUENCY = 1024; // logical column will be cached for each CACHE_FREQUENCY-th character on the line
+  private static final int CACHE_FREQUENCY = 256; // logical column will be cached for each CACHE_FREQUENCY-th character on the line
   private static final LogicalColumns TRIVIAL = new LogicalColumns(null);
 
   static @NotNull LogicalColumns getTrivial() {
