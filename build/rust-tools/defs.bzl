@@ -565,6 +565,8 @@ def rust_tool_binary(
         edition,
         test_deps = [],
         testdata_env = None,
+        test_data = [],
+        test_env = {},
         rustc_flags = None,
         tags = [],
         test_rule = None,
@@ -583,6 +585,8 @@ def rust_tool_binary(
       edition: the Rust edition of the crate.
       test_deps: the dependencies of the unit test only.
       testdata_env: the environment variable that gives the test the path of `testdata/`.
+      test_data: more run-time data of the unit test, such as a test file of another package.
+      test_env: more environment of the unit test, such as the `$(rootpath)` of a file of `test_data`.
       rustc_flags: the `rustc_flags` of the binary, such as a `select` of linker arguments for one OS.
       tags: the tags of every test: `<name>_test`, `<name>-clippy` and `<name>-rustfmt`.
       test_rule: the rule or the macro of the unit test, as `rust_tool_crate` takes it.
@@ -597,8 +601,9 @@ def rust_tool_binary(
         test_deps = test_deps,
         integration_test_deps = [],
         compile_data = [],
-        test_data = [],
+        test_data = test_data,
         testdata_env = testdata_env,
+        test_env = test_env,
         closure = False,
         integration_tests = False,
         tags = tags,
