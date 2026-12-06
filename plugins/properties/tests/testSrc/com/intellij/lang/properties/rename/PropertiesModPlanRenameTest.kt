@@ -4,33 +4,33 @@ package com.intellij.lang.properties.rename
 import com.intellij.lang.properties.psi.PropertiesFile
 import com.intellij.lang.properties.refactoring.rename.RenamePropertyProcessor
 import com.intellij.psi.PsiElement
-import com.intellij.refactoring.rename.HeadlessRenameProcessor
-import com.intellij.refactoring.rename.HeadlessRenamePsiElementProcessor
-import com.intellij.refactoring.rename.HeadlessRenameResult
+import com.intellij.refactoring.modplan.ModPlan
+import com.intellij.refactoring.modplan.ModPlanOptionValues
+import com.intellij.refactoring.rename.RenamePsiElementProcessor
+import com.intellij.testFramework.ModPlanRenameTestSupport
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
-class PropertiesHeadlessRenameTest : BasePlatformTestCase() {
+class PropertiesModPlanRenameTest : BasePlatformTestCase() {
   fun `test key is renamed in every file of the bundle`() {
     val base = addPropertiesFile("messages.properties", "greeting=Hello\nfarewell=Bye\n")
     val german = addPropertiesFile("messages_de.properties", "greeting=Hallo\nfarewell=Tschuess\n")
     val greeting = findProperty(base, "greeting")
-    assertInstanceOf(HeadlessRenamePsiElementProcessor.processorOf(greeting), RenamePropertyProcessor::class.java)
+    assertInstanceOf(RenamePsiElementProcessor.forElement(greeting), RenamePropertyProcessor::class.java)
 
-    val result = performRename(greeting, "welcome")
+    ModPlanRenameTestSupport.renameOnModPlan(project, greeting, "welcome", ModPlanOptionValues.EMPTY)
 
-    assertInstanceOf(result, HeadlessRenameResult.Applied::class.java)
     assertEquals("welcome=Hello\nfarewell=Bye\n", base.containingFile.text)
     assertEquals("welcome=Hallo\nfarewell=Tschuess\n", german.containingFile.text)
   }
 
-  fun `test key that another property of the bundle holds is refused`() {
+  fun `test key that another property of the bundle holds is a conflict`() {
     val base = addPropertiesFile("messages.properties", "greeting=Hello\n")
     val german = addPropertiesFile("messages_de.properties", "greeting=Hallo\nwelcome=Willkommen\n")
 
-    val result = HeadlessRenameProcessor.analyze(project, findProperty(base, "greeting"), "welcome")
+    val plan = ModPlanRenameTestSupport.planOnModPlan(project, findProperty(base, "greeting"), "welcome", ModPlanOptionValues.EMPTY)
 
-    val refused = assertInstanceOf(result, HeadlessRenameResult.Refused::class.java)
-    assertFalse("a refusal must name its conflict", refused.conflicts.isEmpty())
+    val accepted = assertInstanceOf(plan, ModPlan.AcceptedPlan::class.java)
+    assertTrue("the plan must name the key that the bundle holds", accepted.conflicts.needsConfirmation())
     assertEquals("greeting=Hello\n", base.containingFile.text)
     assertEquals("greeting=Hallo\nwelcome=Willkommen\n", german.containingFile.text)
   }
@@ -40,10 +40,4 @@ class PropertiesHeadlessRenameTest : BasePlatformTestCase() {
 
   private fun findProperty(file: PropertiesFile, key: String): PsiElement =
     file.findPropertyByKey(key)?.psiElement ?: error("no property $key in ${file.name}")
-
-  private fun performRename(element: PsiElement, newName: String): HeadlessRenameResult {
-    val planned = HeadlessRenameProcessor.analyze(project, element, newName)
-    val plan = assertInstanceOf(planned, HeadlessRenameResult.Planned::class.java)
-    return plan.plan.apply()
-  }
 }
