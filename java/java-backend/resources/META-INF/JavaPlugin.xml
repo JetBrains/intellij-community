@@ -654,7 +654,7 @@
     <refactoring.modPlanRenameProvider implementation="com.intellij.refactoring.rename.ModPlanJavaPackageRenameProvider"/>
     <refactoring.modPlanRenameProvider
       implementation="com.intellij.refactoring.rename.RenameJavaModuleProcessor$ModPlanRenameJavaModuleProvider"/>
-    <refactoring.modPlanRenameProvider
+    <refactoring.modPlanRenameProvider id="aliasingPom"
       implementation="com.intellij.refactoring.rename.RenameAliasingPomTargetProcessor$ModPlanRenameAliasingPomTargetProvider"/>
     <refactoring.modPlanRenameProvider
       implementation="com.intellij.refactoring.rename.RenamePsiDirectoryProcessor$ModPlanRenamePsiDirectoryProvider"/>
