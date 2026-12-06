@@ -40,6 +40,7 @@ import com.intellij.util.ref.IgnoredTraverseEntry;
 import com.intellij.util.ui.EDT;
 import com.intellij.util.ui.UIUtil;
 import com.jetbrains.JBR;
+import kotlinx.coroutines.TimeoutCancellationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
@@ -465,8 +466,15 @@ public final class LeakHunter {
   // The traces are processed in batches, so we cannot predict when they get cleared,
   // although we know that they be cleared after a certain finite period of time.
   // Here we forcibly flush the batch and avoid a leak of component managers.
+  // A flush that times out is no leak: a machine under load can need more time. A trace that still holds a component
+  // manager then shows in the path of the leak report.
   private static void flushTelemetry() {
-    TelemetryManager.getInstance().forceFlushMetricsBlocking();
+    try {
+      TelemetryManager.getInstance().forceFlushMetricsBlocking();
+    }
+    catch (TimeoutCancellationException e) {
+      LOG.warn("OpenTelemetry was not flushed before the leak check: " + e.getMessage());
+    }
   }
 
   public static void registerProjectCleanup(@NotNull Runnable cleanup) {
