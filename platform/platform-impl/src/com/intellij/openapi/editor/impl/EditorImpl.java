@@ -2581,9 +2581,22 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
     return myDumbBuffer != null;
   }
 
+  /**
+   * Makes the text area and the gutter fill their clip with a background color, and makes the error stripe paint no track.
+   */
   @ApiStatus.Internal
   public void suppressPainting(boolean suppress) {
+    if (mySuppressPainting == suppress) {
+      return;
+    }
     mySuppressPainting = suppress;
+    if (!suppress) {
+      myPanel.repaint();
+    }
+  }
+
+  boolean isPaintingSuppressed() {
+    return mySuppressPainting;
   }
 
   @ApiStatus.Internal

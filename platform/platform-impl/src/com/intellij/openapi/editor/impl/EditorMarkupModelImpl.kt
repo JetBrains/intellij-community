@@ -1038,7 +1038,7 @@ class EditorMarkupModelImpl internal constructor(private val editor: EditorImpl)
     override fun getThickness(): Int = SCROLLBAR_WIDTH.get() + thinGap + getMinMarkHeight()
 
     override fun paintTrack(g: Graphics, c: JComponent, trackBounds: Rectangle) {
-      if (editor.isDisposed) {
+      if (editor.isDisposed || editor.isPaintingSuppressed) {
         return
       }
       if (transparent()) {

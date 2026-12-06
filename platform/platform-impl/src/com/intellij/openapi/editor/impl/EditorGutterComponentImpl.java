@@ -525,6 +525,11 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
       g.fillRect(clip.x, clip.y, clip.width, clip.height);
       return;
     }
+    if (myEditor.isPaintingSuppressed()) {
+      g.setColor(getBackground());
+      g.fillRect(clip.x, clip.y, clip.width, clip.height);
+      return;
+    }
 
     updateInterLineShiftState();
 
