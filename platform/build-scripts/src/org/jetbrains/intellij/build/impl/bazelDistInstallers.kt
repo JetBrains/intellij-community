@@ -65,6 +65,9 @@ private const val LAUNCH_PROPERTY_PREFIX = "intellij.build.bazel.dist.launch."
 /** The prefix of the system property with the `$(rlocationpath)` of the content of the export of one platform, see [BazelDistContent]. */
 private const val CONTENT_PROPERTY_PREFIX = "intellij.build.bazel.dist.content."
 
+/** The prefix of the system property with the `$(rlocationpath)` of the `.tar.gz` of the export of one Linux platform. */
+private const val LINUX_ARCHIVE_PROPERTY_PREFIX = "intellij.build.bazel.dist.linux.archive."
+
 /** The system property with the `$(rlocationpath)` of the plugin index of the published plugins. */
 private const val PLUGIN_INDEX_PROPERTY = "intellij.build.bazel.dist.plugin.index"
 
@@ -79,7 +82,8 @@ private const val MAC_HOME_DIR_NAME = "Contents"
  *
  * [export] is the export directory `<name>.dist`. [layout] is `local-layout.json` of the local launch `<name>_launch` of the
  * same distribution. It holds the modes and the links of the files of the export. [content] is the runtime module repository
- * layout of the export, see [readBazelDistContent].
+ * layout of the export, see [readBazelDistContent]. [linuxArchive] is the `.tar.gz` of a Linux export, which Bazel writes, or
+ * `null` for another OS.
  */
 @ApiStatus.Internal
 class BazelDistExport(
@@ -89,6 +93,7 @@ class BazelDistExport(
   @JvmField val export: Path,
   @JvmField val layout: Path,
   @JvmField val content: Path,
+  @JvmField val linuxArchive: Path? = null,
 )
 
 /**
@@ -125,8 +130,8 @@ internal fun bazelDistPlatform(os: OsFamily, arch: JvmArchitecture): String {
 /**
  * Reads the [BazelDistInstallerInputs] from the system properties of a `bazel run` target.
  *
- * Each property holds a `$(rlocationpath)`. An export is optional per platform, and the launch metadata and the content of an
- * export are required. The plugin index and the artifact directory are optional.
+ * Each property holds a `$(rlocationpath)`. An export is optional per platform. The launch metadata and the content of an
+ * export are required, and so is the archive of a Linux export. The plugin index and the artifact directory are optional.
  */
 @ApiStatus.Internal
 fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
@@ -140,6 +145,14 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
     val content = requireNotNull(System.getProperty(CONTENT_PROPERTY_PREFIX + platform)) {
       "The property $EXPORT_PROPERTY_PREFIX$platform is set, and $CONTENT_PROPERTY_PREFIX$platform is not"
     }
+    val linuxArchive = if (os == OsFamily.LINUX) {
+      requireNotNull(System.getProperty(LINUX_ARCHIVE_PROPERTY_PREFIX + platform)) {
+        "The property $EXPORT_PROPERTY_PREFIX$platform is set, and $LINUX_ARCHIVE_PROPERTY_PREFIX$platform is not"
+      }
+    }
+    else {
+      null
+    }
     BazelDistExport(
       os = os,
       arch = arch,
@@ -147,6 +160,7 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
       export = BazelRunfiles.resolveRunfilePath(export),
       layout = localLayoutFile(BazelRunfiles.resolveRunfilePath(launch)),
       content = BazelRunfiles.resolveRunfilePath(content),
+      linuxArchive = linuxArchive?.let { BazelRunfiles.resolveRunfilePath(it) },
     )
   }
   val pluginIndexLocation = System.getProperty(PLUGIN_INDEX_PROPERTY)
@@ -206,9 +220,11 @@ private class StagedHome(
  * 3. the files of the artifact directory of Bazel, such as the built-in modules and the ZKM logs, see [publishBazelArtifacts];
  * 4. the published plugins and their repository, by `dist plugin-repository`;
  * 5. the signing of the natives inside the jars, once per jar content, and of the Windows natives outside `bin`;
- * 6. the installers of each home, the software bill of materials, the sources archive and the Maven artifacts.
+ * 6. the installers of each macOS and Windows home, the Linux archive of Bazel with its signed checksums, the software bill
+ *    of materials, the sources archive and the Maven artifacts.
  *
- * The step 5 changes the jars of the homes, so the installers come last. Bazel checks each export for junk files. The
+ * The step 5 changes the jars of the macOS and Windows homes, so their installers come last. The Linux archive holds the jars
+ * of the export, see [LinuxDistributionBuilder.publishBazelArchive]. Bazel checks each export for junk files. The
  * build of each other product keeps [buildDistributions].
  */
 @ApiStatus.Internal
@@ -645,7 +661,8 @@ private fun runPluginRepository(
 
 /**
  * Builds the artifacts of each home, see [OsSpecificDistributionBuilder.buildArtifactsFromHome]. A Windows home first gets
- * the signatures of its natives outside `bin`.
+ * the signatures of its natives outside `bin`. A Linux home publishes the archive of Bazel, see
+ * [LinuxDistributionBuilder.publishBazelArchive].
  */
 private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHome>): List<DistributionForOsTaskResult> {
   return context.executeStep(spanBuilder("build OS-specific distributions from the staged homes"), BuildOptions.OS_SPECIFIC_DISTRIBUTIONS_STEP) {
@@ -664,7 +681,13 @@ private fun buildArtifactsFromHomes(context: BuildContext, homes: List<StagedHom
               signWindowsBinariesOutsideBin(home.home, context)
             }
           }
-          builder.buildArtifactsFromHome(home.home, home.arch)
+          if (builder is LinuxDistributionBuilder) {
+            val archive = checkNotNull(home.export.linuxArchive) { "The Linux export $home has no archive" }
+            builder.publishBazelArchive(archive = archive, home = home.home, arch = home.arch)
+          }
+          else {
+            builder.buildArtifactsFromHome(home.home, home.arch)
+          }
           // the home, not `Contents` of the app on macOS: the software bill of materials names each file relative to it
           DistributionForOsTaskResult(builder = builder, arch = home.arch, libc = home.export.libc, outDir = home.home)
         }

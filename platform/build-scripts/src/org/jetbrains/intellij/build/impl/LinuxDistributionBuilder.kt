@@ -3,11 +3,9 @@ package org.jetbrains.intellij.build.impl
 
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.platform.buildData.productInfo.ProductInfoLaunchData
-import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.Span
 import org.jetbrains.intellij.build.BuildContext
 import org.jetbrains.intellij.build.BuildOptions
-import org.jetbrains.intellij.build.BuildPaths
 import org.jetbrains.intellij.build.JvmArchitecture
 import org.jetbrains.intellij.build.LibcImpl
 import org.jetbrains.intellij.build.LinuxDistributionCustomizer
@@ -107,50 +105,9 @@ class LinuxDistributionBuilder(
   override fun buildArtifacts(osAndArchSpecificDistPath: Path, arch: JvmArchitecture) {
     copyFilesForOsDistribution(osAndArchSpecificDistPath, arch)
     setLastModifiedTime(osAndArchSpecificDistPath, context)
+    val targetLibcImpl = this.targetLibcImpl
     val executableFileMatchers = generateExecutableFilesMatchers(includeRuntime = true, arch, targetLibcImpl).keys
     updateExecutablePermissions(osAndArchSpecificDistPath, executableFileMatchers)
-    buildTarGzArtifacts(
-      arch = arch,
-      contentWithoutRuntime = { suffix -> distTarGzContent(osAndArchSpecificDistPath, runtimeDir = null, arch, suffix) },
-      contentWithRuntime = { suffix ->
-        val runtimeDir = stageRuntimeWithoutExcludedPaths(
-          runtimeDir = context.bundledRuntime.extract(OsFamily.LINUX, arch, targetLibcImpl),
-          excludedRuntimePaths = context.productProperties.excludedRuntimePaths,
-          tempDir = context.paths.tempDir,
-        )
-        updateExecutablePermissions(runtimeDir, executableFileMatchers)
-        distTarGzContent(osAndArchSpecificDistPath, runtimeDir, arch, suffix)
-      },
-    )
-  }
-
-  override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture) {
-    deleteExcludedRuntimePaths(home.resolve(HOME_RUNTIME_DIR_NAME), context.productProperties.excludedRuntimePaths)
-    setLastModifiedTime(home, context)
-    updateExecutablePermissions(home, generateExecutableFilesMatchers(includeRuntime = true, arch, targetLibcImpl).keys)
-    buildTarGzArtifacts(
-      arch = arch,
-      contentWithoutRuntime = { suffix ->
-        val stage = context.paths.tempDir.resolve("linux.home-without-runtime${suffix}")
-        stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, stage, context.options.buildDateInSeconds)
-        TarGzContent(directories = listOf(stage), productJsonFile = stage.resolve(PRODUCT_INFO_FILE_NAME), includeRuntime = false)
-      },
-      contentWithRuntime = { _ ->
-        TarGzContent(directories = listOf(home), productJsonFile = home.resolve(PRODUCT_INFO_FILE_NAME), includeRuntime = true)
-      },
-    )
-  }
-
-  /**
-   * Writes the `.tar.gz` files, the snaps and the repair utility manifest. [contentWithoutRuntime] and [contentWithRuntime] give
-   * the content of the `.tar.gz` files for the name suffix of each.
-   */
-  private fun buildTarGzArtifacts(
-    arch: JvmArchitecture,
-    contentWithoutRuntime: (suffix: String) -> TarGzContent,
-    contentWithRuntime: (suffix: String) -> TarGzContent,
-  ) {
-    val targetLibcImpl = this.targetLibcImpl
     context.executeStep(
       spanBuilder("Build Linux artifacts").setAttribute("arch", arch.name).setAttribute("targetLibcImpl", targetLibcImpl.name),
       BuildOptions.LINUX_ARTIFACTS_STEP
@@ -171,25 +128,29 @@ class LinuxDistributionBuilder(
               createChecksumAndGpgSignFiles(
                 context = context,
                 buildArtifact = {
-                  val suffix = NO_RUNTIME_SUFFIX + suffix(arch, targetLibcImpl)
-                  buildTarGz(arch, contentWithoutRuntime(suffix), suffix)
+                  buildTarGz(arch, runtimeDir = null, osAndArchSpecificDistPath, NO_RUNTIME_SUFFIX + suffix(arch, targetLibcImpl))
                 })
             }
           }
         }
       }
 
-      val suffix = suffix(arch, targetLibcImpl)
-      val contentWithRuntime = contentWithRuntime(suffix)
+      val runtimeDir = stageRuntimeWithoutExcludedPaths(
+        runtimeDir = context.bundledRuntime.extract(OsFamily.LINUX, arch, targetLibcImpl),
+        excludedRuntimePaths = context.productProperties.excludedRuntimePaths,
+        tempDir = context.paths.tempDir,
+      )
+      updateExecutablePermissions(runtimeDir, executableFileMatchers)
       val tarGzPath: Path? = context.executeStep(
         spanBuilder("Build Linux .tar.gz with bundled Runtime")
           .setAttribute("arch", arch.name)
           .setAttribute("targetLibcImpl", targetLibcImpl.name)
-          .setAttribute(AttributeKey.stringArrayKey("directories"), contentWithRuntime.directories.map { it.toString() }),
+          .setAttribute("runtimeDir", runtimeDir.toString()),
         "linux_tar_gz_${arch.name}"
       ) { _ ->
+        val suffix = suffix(arch, targetLibcImpl)
         createChecksumAndGpgSignFiles(context) {
-          buildTarGz(arch, contentWithRuntime, suffix)
+          buildTarGz(arch, runtimeDir, osAndArchSpecificDistPath, suffix)
         }
       }
 
@@ -200,16 +161,68 @@ class LinuxDistributionBuilder(
       }
 
       if (tarGzPath != null) {
-        context.executeStep(spanBuilder("bundle repair utility"), BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) {
-          val tempTar = Files.createTempDirectory(context.paths.tempDir, "tar-")
-          try {
-            unTar(tarGzPath, tempTar)
-            generateInstallationIntegrityManifest(unpackedDistribution = tempTar.resolve(rootDirectoryName), OsFamily.LINUX, arch, context)
-          }
-          finally {
-            NioFiles.deleteRecursively(tempTar)
-          }
+        bundleRepairUtility(tarGzPath, arch)
+      }
+    }
+  }
+
+  /**
+   * Publishes [archive], the `.tar.gz` of a Bazel installer export with the runtime, as the `.tar.gz` of [buildArtifacts]: under
+   * the same name, with `product-info.json` of [home] beside it, the signed checksums, the snaps and the repair utility manifest.
+   * [home] is the staged home of the same export.
+   *
+   * Bazel writes the archive with the modes and the links of the export, see `light_linux_archive` of `build/light_installers.bzl`.
+   * The build checks its root directory, its `product-info.json` and the executable permissions of the patterns. The archive
+   * keeps every runtime file, so the product must exclude no runtime path.
+   */
+  fun publishBazelArchive(archive: Path, home: Path, arch: JvmArchitecture) {
+    check(!customizer.buildArtifactWithoutRuntime) { "A Bazel installer export gives no Linux .tar.gz without the runtime" }
+    check(context.productProperties.excludedRuntimePaths.isEmpty()) { "The Linux archive of Bazel keeps the excluded runtime paths" }
+    context.executeStep(
+      spanBuilder("Build Linux artifacts").setAttribute("arch", arch.name).setAttribute("targetLibcImpl", targetLibcImpl.name),
+      BuildOptions.LINUX_ARTIFACTS_STEP
+    ) {
+      val tarGzPath = context.executeStep(
+        spanBuilder("publish the Linux .tar.gz of the Bazel export").setAttribute("arch", arch.name).setAttribute("archive", "$archive"),
+        "linux_tar_gz_${arch.name}"
+      ) { _ ->
+        createChecksumAndGpgSignFiles(context) {
+          val tarPath = context.paths.artifactDir.resolve(context.productProperties.getBaseArtifactName(context) + suffix(arch, targetLibcImpl) + ".tar.gz")
+          Files.createDirectories(tarPath.parent)
+          Files.copy(archive, tarPath, StandardCopyOption.REPLACE_EXISTING)
+          val root = readTarRootDirectoryName(tarPath)
+          check(root == rootDirectoryName) { "The root directory of $archive is '$root', and the build expects '$rootDirectoryName'" }
+          validateProductJson(tarPath, rootDirectoryName, context)
+          val tarProductInfoJsonPath = tarPath.resolveProductInfoJsonSibling()
+          copyFile(home.resolve(PRODUCT_INFO_FILE_NAME), tarProductInfoJsonPath)
+          context.notifyArtifactBuilt(tarProductInfoJsonPath)
+          context.notifyArtifactBuilt(tarPath)
+          checkExecutablePermissions(distribution = tarPath, root = rootDirectoryName, includeRuntime = true, arch, targetLibcImpl, context)
+          tarPath
         }
+      }
+
+      if (targetLibcImpl != LinuxLibcImpl.MUSL) {
+        fork("build Snap package") {
+          buildSnapPackage(tarGzPath, arch, targetLibcImpl)
+        }
+      }
+
+      if (tarGzPath != null) {
+        bundleRepairUtility(tarGzPath, arch)
+      }
+    }
+  }
+
+  private fun bundleRepairUtility(tarGzPath: Path, arch: JvmArchitecture) {
+    context.executeStep(spanBuilder("bundle repair utility"), BuildOptions.REPAIR_UTILITY_BUNDLE_STEP) {
+      val tempTar = Files.createTempDirectory(context.paths.tempDir, "tar-")
+      try {
+        unTar(tarGzPath, tempTar)
+        generateInstallationIntegrityManifest(unpackedDistribution = tempTar.resolve(rootDirectoryName), OsFamily.LINUX, arch, context)
+      }
+      finally {
+        NioFiles.deleteRecursively(tempTar)
       }
     }
   }
@@ -253,50 +266,34 @@ class LinuxDistributionBuilder(
   private val launcherFileName: String
     get() = context.productProperties.baseFileName
 
-  /**
-   * The content of a Linux `.tar.gz`: the [directories] to pack under the root directory, in order, and the [productJsonFile]
-   * that the [directories] hold. [includeRuntime] tells if the [directories] hold the runtime.
-   */
-  private class TarGzContent(@JvmField val directories: List<Path>, @JvmField val productJsonFile: Path, @JvmField val includeRuntime: Boolean)
-
-  /** The content of a `.tar.gz` from [BuildPaths.distAllDir], [unixDistPath], the [runtimeDir] and a new `product-info.json`. */
-  private fun distTarGzContent(unixDistPath: Path, runtimeDir: Path?, arch: JvmArchitecture, suffix: String): TarGzContent {
-    val productJsonDir = context.paths.tempDir.resolve("linux.dist.product-info.json${suffix}")
-    val productJsonFile = writeProductJsonFile(productJsonDir, arch, withRuntime = runtimeDir != null)
-    return TarGzContent(
-      directories = listOfNotNull(context.paths.distAllDir, unixDistPath, runtimeDir, productJsonDir),
-      productJsonFile = productJsonFile,
-      includeRuntime = runtimeDir != null,
-    )
-  }
-
-  private fun buildTarGz(arch: JvmArchitecture, content: TarGzContent, suffix: String): Path {
+  private fun buildTarGz(arch: JvmArchitecture, runtimeDir: Path?, unixDistPath: Path, suffix: String): Path {
     val tarRoot = rootDirectoryName
     val tarName = context.productProperties.getBaseArtifactName(context) + suffix + ".tar.gz"
     val tarPath = context.paths.artifactDir.resolve(tarName)
     val tarProductInfoJsonPath = tarPath.resolveProductInfoJsonSibling()
+    val dirs = mutableListOf(context.paths.distAllDir, unixDistPath)
 
-    if (content.includeRuntime) {
-      val javaExecutablePath = "$HOME_RUNTIME_DIR_NAME/bin/java"
-      check(content.directories.any { Files.exists(it.resolve(javaExecutablePath)) }) {
-        "$javaExecutablePath was not found under ${content.directories}"
-      }
+    if (runtimeDir != null) {
+      dirs.add(runtimeDir)
+      val javaExecutablePath = "jbr/bin/java"
+      check(Files.exists(runtimeDir.resolve(javaExecutablePath))) { "$javaExecutablePath was not found under $runtimeDir" }
     }
 
+    val productJsonDir = context.paths.tempDir.resolve("linux.dist.product-info.json${suffix}")
+    val productJsonFile = writeProductJsonFile(productJsonDir, arch, withRuntime = runtimeDir != null)
+    dirs.add(productJsonDir)
+
     spanBuilder("build Linux tar.gz")
-      .setAttribute(AttributeKey.stringArrayKey("directories"), content.directories.map { it.toString() })
-      .setAttribute("includeRuntime", content.includeRuntime)
+      .setAttribute("runtimeDir", runtimeDir?.toString() ?: "")
       .setAttribute("targetLibcImpl", targetLibcImpl.name)
       .use {
-        val executableFileMatchers = generateExecutableFilesMatchers(includeRuntime = content.includeRuntime, arch, targetLibcImpl).keys
-        tar(tarPath, tarRoot, content.directories, executableFileMatchers, context.options.buildDateInSeconds)
+        val executableFileMatchers = generateExecutableFilesMatchers(includeRuntime = runtimeDir != null, arch, targetLibcImpl).keys
+        tar(tarPath, tarRoot, dirs, executableFileMatchers, context.options.buildDateInSeconds)
         validateProductJson(tarPath, tarRoot, context)
-        copyFile(content.productJsonFile, tarProductInfoJsonPath)
+        copyFile(productJsonFile, tarProductInfoJsonPath)
         context.notifyArtifactBuilt(tarProductInfoJsonPath)
         context.notifyArtifactBuilt(tarPath)
-        checkExecutablePermissions(
-          distribution = tarPath, root = rootDirectoryName, includeRuntime = content.includeRuntime, arch, targetLibcImpl, context,
-        )
+        checkExecutablePermissions(distribution = tarPath, root = rootDirectoryName, includeRuntime = runtimeDir != null, arch, targetLibcImpl, context)
       }
     return tarPath
   }

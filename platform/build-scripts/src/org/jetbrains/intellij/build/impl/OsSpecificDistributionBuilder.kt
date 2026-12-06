@@ -133,6 +133,7 @@ interface OsSpecificDistributionBuilder {
 
   /**
    * Writes the artifacts of this OS and [arch] from [home], as [buildArtifacts] does: the same files, checksums and signatures.
+   * macOS and Windows implement it. Bazel writes the Linux archive, see [LinuxDistributionBuilder.publishBazelArchive].
    *
    * [home] is a staged IDE home with the final content. It holds the launcher, `product-info.json` and the runtime in
    * [HOME_RUNTIME_DIR_NAME]. On macOS, it is the content of `Contents`. The method does not call [copyFilesForOsDistribution],
