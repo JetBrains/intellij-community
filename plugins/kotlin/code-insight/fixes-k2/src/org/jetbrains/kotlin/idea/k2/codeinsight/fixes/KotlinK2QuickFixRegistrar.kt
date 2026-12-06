@@ -456,6 +456,7 @@ class KotlinK2QuickFixRegistrar : KotlinQuickFixRegistrar() {
         registerFactory(AddExclExclCallFixFactories.unsafeCallableReferenceFactory)
         registerFactory(AddExclExclCallFixFactories.iteratorOnNullableFactory)
         registerFactory(AddNameToArgumentFixFactory.addNameToArgumentFixFactory)
+        registerFactory(AddNameToArgumentFixFactory.addContextParameterNameToArgumentFixFactory)
         registerFactory(TypeMismatchFactories.argumentTypeMismatchFactory)
         registerFactory(TypeMismatchFactories.returnTypeMismatchFactory)
         registerFactory(TypeMismatchFactories.assignmentTypeMismatch)
