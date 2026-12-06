@@ -74,6 +74,10 @@ private class ClassFileRuleFile(
  *
  * The version rules of all files make one map, and a prefix in two files is an error. The lists of all files are joined.
  * The Bazel validation of a distribution reads the same files with `dist check-class-files`.
+ *
+ * Each file must be an absolute path. A build under `bazel run` starts in the runfiles directory, so a relative path
+ * names no rule file of the checkout. A [Path] is also an [Iterable] of its name elements, so `list + path` adds the
+ * names, not the path, and this check refuses them.
  */
 @ApiStatus.Internal
 fun readClassFileRules(files: List<Path>): ClassFileRules {
@@ -82,6 +86,9 @@ fun readClassFileRules(files: List<Path>): ClassFileRules {
   val forbiddenSubPaths = ArrayList<String>()
   val forbiddenSubPathExceptions = ArrayList<String>()
   for (file in files) {
+    if (!file.isAbsolute) {
+      throw ClassFileCheckError("the rule file $file is not an absolute path")
+    }
     val ruleFile = try {
       Json.decodeFromString(ClassFileRuleFile.serializer(), Files.readString(file))
     }

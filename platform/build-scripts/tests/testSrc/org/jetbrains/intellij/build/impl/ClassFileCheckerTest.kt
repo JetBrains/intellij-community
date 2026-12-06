@@ -13,8 +13,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jetbrains.intellij.build.BuildPaths.Companion.COMMUNITY_ROOT
+import org.jetbrains.intellij.build.ideaCommunityClassFileRules
 import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
+import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -40,6 +43,29 @@ class ClassFileCheckerTest {
       val case = element.jsonObject
       DynamicTest.dynamicTest(case.getValue("name").jsonPrimitive.content) { runCase(case) }
     }
+  }
+
+  @Test
+  fun `a relative rule file is refused`() {
+    assertThatThrownBy { readClassFileRules(listOf(Path.of("mnt"))) }
+      .isInstanceOf(ClassFileCheckError::class.java)
+      .hasMessage("the rule file mnt is not an absolute path")
+  }
+
+  @Test
+  fun `the IDEA Community rules read from an absolute home outside the working directory`(@TempDir home: Path) {
+    val files = ideaCommunityClassFileRules(home)
+    assertThat(files).containsExactly(
+      home.resolve("build/class-file-rules/platform.json"),
+      home.resolve("build/class-file-rules/idea-community.json"),
+    )
+    files.get(0).parent.createDirectories()
+    files.get(0).writeText("""{"versions": {"": "25"}}""")
+    files.get(1).writeText("""{"versions": {"plugins/a/lib/rt.jar": "1.8"}, "forbiddenSubPaths": ["license"]}""")
+
+    val rules = readClassFileRules(files)
+    assertThat(rules.versions).containsOnlyKeys("", "plugins/a/lib/rt.jar")
+    assertThat(rules.forbiddenSubPaths).containsExactly("license")
   }
 
   @OptIn(kotlin.io.path.ExperimentalPathApi::class)
