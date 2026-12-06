@@ -4,15 +4,9 @@ package org.jetbrains.plugins.gitlab
 import com.intellij.collaboration.auth.ui.AccountsPanelFactory
 import com.intellij.collaboration.auth.ui.AccountsPanelFactory.Companion.addWarningForEnabledCredentialHelper
 import com.intellij.collaboration.auth.ui.AccountsPanelFactory.Companion.addWarningForMemoryOnlyPasswordSafeAndGet
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
-import com.intellij.openapi.components.SerializablePersistentStateComponent
-import com.intellij.openapi.components.Service
-import com.intellij.openapi.components.SettingsCategory
-import com.intellij.openapi.components.State
-import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.options.NoAutomaticReset
@@ -24,8 +18,6 @@ import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.panel
 import git4idea.config.GitVcsApplicationSettings
 import kotlinx.coroutines.Dispatchers
-import kotlinx.serialization.Serializable
-import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabApiManager
 import org.jetbrains.plugins.gitlab.authentication.GitLabOAuthSettings
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccountManager
@@ -104,32 +96,5 @@ internal class GitLabSettingsConfigurable(private val project: Project) :
   override fun apply() {
     if (panel.validateAll().any { !it.warning }) return
     panel.apply()
-  }
-}
-
-@ApiStatus.Internal
-@Service(Service.Level.APP)
-@State(name = "GitLabSettings", storages = [Storage("gitlab.xml")], category = SettingsCategory.TOOLS)
-class GitLabSettings : SerializablePersistentStateComponent<GitLabSettings.State>(State()) {
-  @Serializable
-  data class State(
-    val isAutomaticallyMarkAsViewed: Boolean = false,
-    val isCloneGitUsingSsh: Boolean = false,
-  )
-
-  var isAutomaticallyMarkAsViewed: Boolean
-    get() = state.isAutomaticallyMarkAsViewed
-    set(value) {
-      updateState { it.copy(isAutomaticallyMarkAsViewed = value) }
-    }
-
-  var isCloneGitUsingSsh: Boolean
-    get() = state.isCloneGitUsingSsh
-    set(value) {
-      updateState { it.copy(isCloneGitUsingSsh = value) }
-    }
-
-  companion object {
-    fun getInstance(): GitLabSettings = ApplicationManager.getApplication().service<GitLabSettings>()
   }
 }
