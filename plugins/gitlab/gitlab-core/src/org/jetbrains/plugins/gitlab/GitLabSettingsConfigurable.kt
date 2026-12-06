@@ -16,7 +16,6 @@ import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.panel
-import git4idea.config.GitVcsApplicationSettings
 import kotlinx.coroutines.Dispatchers
 import org.jetbrains.plugins.gitlab.api.GitLabApiManager
 import org.jetbrains.plugins.gitlab.authentication.GitLabOAuthSettings
@@ -87,7 +86,7 @@ internal class GitLabSettingsConfigurable(private val project: Project) :
         ::panel
       ).align(AlignX.LEFT)
 
-      addWarningForEnabledCredentialHelper(GitVcsApplicationSettings.getInstance().isUseCredentialHelper, ::panel)
+      addWarningForEnabledCredentialHelper(GitLabGitSettings.getInstance().isUseCredentialHelper, ::panel)
         .align(AlignX.LEFT)
     }
     return panel

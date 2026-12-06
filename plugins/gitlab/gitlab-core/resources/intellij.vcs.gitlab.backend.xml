@@ -72,6 +72,8 @@
                         serviceImplementation="org.jetbrains.plugins.gitlab.authentication.BackendGitLabOAuthAuthorizer"/>
     <applicationService serviceInterface="org.jetbrains.plugins.gitlab.mergerequest.ui.details.GitLabCommitMessageFieldFactory"
                         serviceImplementation="org.jetbrains.plugins.gitlab.mergerequest.ui.details.BackendGitLabCommitMessageFieldFactory"/>
+    <applicationService serviceInterface="org.jetbrains.plugins.gitlab.GitLabGitSettings"
+                        serviceImplementation="org.jetbrains.plugins.gitlab.BackendGitLabGitSettings"/>
 
     <projectService serviceInterface="org.jetbrains.plugins.gitlab.GitLabProjectsManager"
                     serviceImplementation="org.jetbrains.plugins.gitlab.GitLabProjectsManagerImpl"/>
