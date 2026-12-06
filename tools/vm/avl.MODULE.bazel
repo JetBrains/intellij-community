@@ -65,5 +65,5 @@ avl_aom_archive(
     build_file = "//tools/vm/aom:aom.BUILD.bazel",
     sha256 = "67bb54b245f33ed98600e08269e6139986e48114e14042474ddd8885801dfddc",
     strip_prefix = "libaom-3.15.2",
-    url = "https://cache-redirector.jetbrains.com/files/p/ij/intellij-build-dependencies/libaom/3.15.2/libaom-3.15.2.tar.gz",
+    url = "https://cache-redirector.jetbrains.com/files/ij/intellij-build-dependencies/libaom/3.15.2/libaom-3.15.2.tar.gz",
 )

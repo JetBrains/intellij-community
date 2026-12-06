@@ -20,7 +20,7 @@ import java.nio.file.StandardCopyOption
  */
 private const val PYTHON_ATTACH_TO_PROCESS_BUILD_PROPERTY: String = "pythonAttachToProcessBuild"
 
-private const val PYDEVD_NATIVE_DEPS_URL: String = "https://cache-redirector.jetbrains.com/files/p/ij/intellij-dependencies/pydevd-native-deps"
+private const val PYDEVD_NATIVE_DEPS_URL: String = "https://cache-redirector.jetbrains.com/files/ij/intellij-dependencies/pydevd-native-deps"
 
 private const val PYTHON_ATTACH_SPACE_FOLDER: String = "python-attach-to-process"
 

@@ -103,7 +103,7 @@ export TOOL_CHECKSUM_MACOS_X64="5c01a518426b7eded25c0eacefbe278ad84c3b94dec1a7fa
 export TOOL_CHECKSUM_MACOS_ARM64="011018e9db048d5be5fed3f99ace05d11eb3dfcb831ca0ce51f6b4e9673d2347"
 
 # Download URLs (intellij-build-dependencies through the cache redirector)
-base="https://cache-redirector.jetbrains.com/files/p/ij/intellij-build-dependencies/accio/${TOOL_VERSION}/accio-${ACCIO_ARCHIVE_VERSION}"
+base="https://cache-redirector.jetbrains.com/files/ij/intellij-build-dependencies/accio/${TOOL_VERSION}/accio-${ACCIO_ARCHIVE_VERSION}"
 export TOOL_URL_LINUX_X64="${base}-linux-x86_64.tar.gz"
 export TOOL_URL_LINUX_ARM64="${base}-linux-aarch64.tar.gz"
 export TOOL_URL_WINDOWS_X64="${base}-windows-x86_64.zip"
@@ -195,7 +195,7 @@ set "TOOL_CHECKSUM_MACOS_X64=5c01a518426b7eded25c0eacefbe278ad84c3b94dec1a7fa9ab
 set "TOOL_CHECKSUM_MACOS_ARM64=011018e9db048d5be5fed3f99ace05d11eb3dfcb831ca0ce51f6b4e9673d2347"
 
 REM Download URLs (intellij-build-dependencies through the cache redirector)
-set "ACCIO_BASE_URL=https://cache-redirector.jetbrains.com/files/p/ij/intellij-build-dependencies/accio/%TOOL_VERSION%/accio-%ACCIO_ARCHIVE_VERSION%"
+set "ACCIO_BASE_URL=https://cache-redirector.jetbrains.com/files/ij/intellij-build-dependencies/accio/%TOOL_VERSION%/accio-%ACCIO_ARCHIVE_VERSION%"
 set "TOOL_URL_LINUX_X64=%ACCIO_BASE_URL%-linux-x86_64.tar.gz"
 set "TOOL_URL_LINUX_ARM64=%ACCIO_BASE_URL%-linux-aarch64.tar.gz"
 set "TOOL_URL_WINDOWS_X64=%ACCIO_BASE_URL%-windows-x86_64.zip"

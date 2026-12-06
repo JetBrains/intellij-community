@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 /// holds them equal to `avl_aom` of `avl.MODULE.bazel`.
 const VERSION: &str = "3.15.2";
 const SHA256: &str = "67bb54b245f33ed98600e08269e6139986e48114e14042474ddd8885801dfddc";
-const URL: &str = "https://cache-redirector.jetbrains.com/files/p/ij/intellij-build-dependencies/libaom/3.15.2/libaom-3.15.2.tar.gz";
+const URL: &str = "https://cache-redirector.jetbrains.com/files/ij/intellij-build-dependencies/libaom/3.15.2/libaom-3.15.2.tar.gz";
 
 /// The options of the recorder's libaom, as in `update.mjs`: an 8-bit AV1 encoder without a decoder.
 const OPTIONS: &[(&str, &str)] = &[
