@@ -38,11 +38,14 @@ import org.jetbrains.plugins.gradle.issue.GradleIssueData
 import org.jetbrains.plugins.gradle.issue.GradleIssueFailure
 import org.jetbrains.plugins.gradle.service.execution.GradleExecutionReporter.GradleExecutionFailureReport
 import org.jetbrains.plugins.gradle.settings.GradleExecutionSettings
+import org.jetbrains.plugins.gradle.statistics.GradleModelBuilderMessageCollector.FailureGroup
 import org.jetbrains.plugins.gradle.util.GradleConstants
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertInstanceOf
 import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
 import kotlin.io.path.createFile
 
@@ -261,6 +264,29 @@ class GradleExecutionReporterTest(gradleVersion: GradleVersion) {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = [true, false])
+  fun `test resource filter warning is shown only for the IDE builder`(delegatedBuild: Boolean) {
+    val fixture = GradleExecutionReporterFixture(projectRoot, projectFixture.get(), gradleFixture.get(), delegatedBuild)
+    val failure = GradleIssueFailure.createIssueFailure("Resource configuration warning", "Unsupported resource filter")
+
+    fixture.reporter.use {
+      it.failure(failure)
+        .withSeverity(GradleExecutionFailureReport.Severity.WARNING)
+        .withGroup(FailureGroup.RESOURCE_FILTER_MODEL_GROUP)
+        .report()
+    }
+
+    if (delegatedBuild) {
+      assertEmpty(fixture.events)
+    }
+    else {
+      assertCollectionOrdered(fixture.events) {
+        messageEvent("Resource configuration warning", "Unsupported resource filter", kind = MessageEvent.Kind.WARNING)
+      }
+    }
+  }
+
   @Test
   fun `test failure handler reports known issues as errors`() {
     val message = issueChecker.markFailureMessage("title", "message")
@@ -466,6 +492,7 @@ class GradleExecutionReporterTest(gradleVersion: GradleVersion) {
     projectRoot: Path,
     project: Project,
     gradle: GradleTestFixture,
+    delegatedBuild: Boolean = true,
   ) {
 
     val events = ArrayList<BuildEvent>()
@@ -482,7 +509,7 @@ class GradleExecutionReporterTest(gradleVersion: GradleVersion) {
       val projectPath = projectRoot.toCanonicalPath()
       val taskId = ExternalSystemTaskId.create(GradleConstants.SYSTEM_ID, ExternalSystemTaskType.RESOLVE_PROJECT, project)
       val cancellationToken = GradleConnector.newCancellationTokenSource().token()
-      val settings = GradleExecutionSettings()
+      val settings = GradleExecutionSettings().apply { isDelegatedBuild = delegatedBuild }
       val context = GradleExecutionContextImpl(projectPath, taskId, settings, listener, cancellationToken)
       context.buildEnvironment = gradle.buildEnvironment
         .withProjectRoot(projectRoot)
