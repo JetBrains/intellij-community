@@ -1,5 +1,6 @@
 """The jars of an IDE export with their searchable options, as a replacement tree of `intellij_components_dist`."""
 
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":intellij_dist.bzl", "IntellijDistInfo", "dist_home_path")
 
 def _injector_resources(_os, _inputs):
@@ -28,7 +29,8 @@ def _dist_searchable_options_impl(ctx):
         outputs = [out],
         mnemonic = "DistSearchableOptions",
         progress_message = "Injecting the searchable options into the jars of %s" % ctx.attr.dist.label,
-        execution_requirements = {"block-network": "1"},
+        # The jars of the export state the build number.
+        execution_requirements = installer_stamps_execution_requirements(ctx, {"block-network": "1"}),
         resource_set = _injector_resources,
     )
     return [DefaultInfo(files = depset([out]))]
@@ -70,5 +72,5 @@ of `base` gets its options there, so one tree replaces each destination once."""
             executable = True,
             cfg = "exec",
         ),
-    },
+    } | INSTALLER_STAMPS_ATTRS,
 )

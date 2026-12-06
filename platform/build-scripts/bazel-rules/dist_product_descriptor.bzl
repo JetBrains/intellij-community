@@ -9,6 +9,7 @@ number and the build date of an installer build. Every product has this target. 
 """
 
 load("@rules_java//java:defs.bzl", "JavaInfo")
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":dist_build_date.bzl", "IDE_BUILD_DATE_ATTR", "ide_build_date_in_seconds")
 load(":dist_embedded_product_descriptor.bzl", "add_product_content_args", "declared_descriptors")
 load(":dist_product_content.bzl", "descriptor_rows", "product_content_attributes")
@@ -125,6 +126,7 @@ def _dist_product_application_info_impl(ctx):
         executable = ctx.executable._resolver,
         tools = dist_tool_inputs(ctx.attr._resolver),
         arguments = [args],
+        execution_requirements = installer_stamps_execution_requirements(ctx),
         progress_message = "Replacing the product markers of the application info of %{label}",
     )
     return [DefaultInfo(files = depset([output]))]
@@ -159,7 +161,7 @@ the build number from `build.txt` then. A product without replacements gives the
             executable = True,
             cfg = "exec",
         ),
-    },
+    } | INSTALLER_STAMPS_ATTRS,
 )
 
 def dist_product_descriptor(

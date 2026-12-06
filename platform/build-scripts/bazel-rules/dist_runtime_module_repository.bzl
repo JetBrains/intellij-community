@@ -8,6 +8,7 @@ project model, see `dist_runtime_module_facts`. `runtime_module_repository_gener
 the layout, the selected facts and the plugin descriptors.
 """
 
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":dev_plugin.bzl", "DistRuntimeLayoutInfo")
 load(":dist_content.bzl", "DistPlatformPayloadInfo")
 load(":dist_platform_jar_order.bzl", "platform_jar_order")
@@ -121,6 +122,8 @@ def _dist_runtime_module_repository_impl(ctx):
         inputs = depset(parts + frontend_parts + inputs + [ctx.file.bazel_targets_json, ctx.file.runtime_module_facts]),
         outputs = [layout, selected_facts],
         arguments = [layout_args],
+        # The layout names the plugin descriptors, and they state the build number.
+        execution_requirements = installer_stamps_execution_requirements(ctx),
         progress_message = "Assembling the runtime module repository layout of %{label}",
     )
 
@@ -240,5 +243,5 @@ the installer build reads it as the jars of an export with their modules and lib
             executable = True,
             cfg = "exec",
         ),
-    },
+    } | INSTALLER_STAMPS_ATTRS,
 )

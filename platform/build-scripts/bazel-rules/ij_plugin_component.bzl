@@ -20,6 +20,7 @@ each configured target, and the component differs for each mode. So a consumer t
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_kotlin//kotlin/internal:defs.bzl", _KtJvmInfo = "KtJvmInfo")
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":content_module_jar.bzl", "declare_spans", "merge_order_jars", "module_output_jar", "pack_jar")
 load(":dist_plugin_descriptor.bzl", "dist_neutral_product_transition")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
@@ -266,6 +267,7 @@ def _write_descriptor(ctx, stem, descriptor_module, content_modules):
         executable = ctx.executable._writer,
         tools = dist_tool_inputs(ctx.attr._writer),
         arguments = [args],
+        execution_requirements = installer_stamps_execution_requirements(ctx),
         progress_message = "Writing the plugin descriptor of %{label}",
     )
     return struct(descriptor = descriptor, classpath_descriptor = classpath_descriptor, layout = layout)
@@ -530,7 +532,7 @@ On an `ij_plugin` target it returns `IjPluginComponentInfo`. It reaches the modu
         "_packer": attr.label(default = "//platform/build-scripts/bazel-rules:content_module_packer", executable = True, cfg = "exec"),
         "_trace_spans": attr.label(default = "//platform/build-scripts/bazel-rules:trace_spans", providers = [BuildSettingInfo]),
         "_writer": attr.label(default = "//platform/build-scripts/bazel-rules:plugin_descriptor_writer", executable = True, cfg = "exec"),
-    },
+    } | INSTALLER_STAMPS_ATTRS,
 )
 
 # The attribute of a consumer that takes `ij_plugin` targets. The reset to no stamp class keeps one configured target

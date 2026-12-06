@@ -1,5 +1,6 @@
 """Produces the application info of an embedded frontend from declared files."""
 
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":dist_build_date.bzl", "IDE_BUILD_DATE_ATTR", "ide_build_date_in_seconds")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
 
@@ -39,6 +40,7 @@ def _dist_frontend_application_info_impl(ctx):
         executable = ctx.executable._resolver,
         tools = dist_tool_inputs(ctx.attr._resolver),
         arguments = [args],
+        execution_requirements = installer_stamps_execution_requirements(ctx),
         progress_message = "Producing the frontend application info of %{label}",
     )
     return [DefaultInfo(files = depset([output]))]
@@ -71,7 +73,7 @@ the build number from `build.txt` then.""",
             executable = True,
             cfg = "exec",
         ),
-    },
+    } | INSTALLER_STAMPS_ATTRS,
 )
 
 def dist_frontend_application_info(

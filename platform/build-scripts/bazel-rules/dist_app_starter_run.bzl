@@ -1,5 +1,6 @@
 """Runs an app starter of a composed IDE export as a Bazel action, for example `traverseUI` or `listBundledPlugins`."""
 
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":intellij_dist.bzl", "IntellijDistInfo", "dist_home_path")
 
 def _app_starter_resources(_os, _inputs):
@@ -39,9 +40,10 @@ def _dist_app_starter_run_impl(ctx):
         mnemonic = "DistAppStarterRun",
         progress_message = "Running %s of %s" % (ctx.attr.command[0], ctx.attr.dist.label),
         # The IDE writes only below its work directory and the output. The remote cache keeps the output of a Linux run,
-        # so an export with the same bytes runs once. A macOS run reaches the keychain and the JetBrains daemon of the
+        # so an export with the same bytes runs once. An export of an installer build states its build number, so its
+        # run stays out of the remote cache. A macOS run reaches the keychain and the JetBrains daemon of the
         # user, so its output can name the account of the user and never enters the remote cache.
-        execution_requirements = {"block-network": "1", "no-remote-cache": "1"} if info.home_prefix == "Contents" else {"block-network": "1"},
+        execution_requirements = {"block-network": "1", "no-remote-cache": "1"} if info.home_prefix == "Contents" else installer_stamps_execution_requirements(ctx, {"block-network": "1"}),
         resource_set = _app_starter_resources,
     )
     return [DefaultInfo(files = depset([output]))]
@@ -91,5 +93,5 @@ and the action keeps it out of the remote cache. A Windows export cannot run: th
             default = ":dist_app_starter_run.sh",
             allow_single_file = True,
         ),
-    },
+    } | INSTALLER_STAMPS_ATTRS,
 )

@@ -1,6 +1,7 @@
 """The launch files of a product, rendered by the tool `product-files` from the launch model of the product."""
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS", "IDE_BUILD_DATE_ATTR", "ide_build_date_in_seconds")
 load(":dist_content.bzl", "DistPlatformPayloadInfo")
 load(":dist_tool_info.bzl", "dist_tool_inputs")
@@ -320,6 +321,7 @@ def _dist_product_files_impl(ctx):
         arguments = [args],
         inputs = inputs,
         outputs = outputs,
+        execution_requirements = installer_stamps_execution_requirements(ctx),
         mnemonic = "DistProductFiles",
         progress_message = "Rendering the launch files of %{label}",
     )
@@ -511,5 +513,5 @@ dist_product_files = rule(
             doc = "The platform payload of the distribution, for its core classpath. Set it for a classic-loader launch, and only then. " +
                   "A modular-loader launch states `platform-loader.jar` in the launch model.",
         ),
-    },
+    } | INSTALLER_STAMPS_ATTRS,
 )

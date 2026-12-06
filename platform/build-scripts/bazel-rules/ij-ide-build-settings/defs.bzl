@@ -1,3 +1,5 @@
+load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
+
 IdeBuildNumberProvider = provider(fields = ["build_number"])
 PluginVersionProvider = provider(fields = ["plugin_version"])
 IdeStabilityLevelProvider = provider(fields = ["stability_level"])
@@ -84,3 +86,57 @@ analysis, when the placement of a distribution names its files.""",
         "_ide_build_number": attr.label(default = ":ide_build_number", providers = [IdeBuildNumberProvider]),
     },
 )
+
+InstallerStampsInfo = provider(
+    doc = "Whether a build sets a flag of an installer build, see `ide_installer_stamps`.",
+    fields = {"stamped": "True when the build sets at least one of the flags."},
+)
+
+def _ide_installer_stamps_impl(ctx):
+    values = [ctx.attr._ide_build_number[IdeBuildNumberProvider].build_number] + [flag[BuildSettingInfo].value for flag in ctx.attr._flags]
+    return [InstallerStampsInfo(stamped = any(values))]
+
+ide_installer_stamps = rule(
+    doc = """Whether a build sets a flag of an installer build: `ide_build_number`, `ide_build_date_in_seconds`,
+`ide_git_revision` or `ide_plugin_repository_artifacts_url`.
+
+Each installer build gives these flags new values. So an action whose key depends on one of them gets a new key in each
+build, and its result in the remote cache never gets a hit. `installer_stamps_execution_requirements` keeps such an
+action out of the remote cache.""",
+    implementation = _ide_installer_stamps_impl,
+    attrs = {
+        "_ide_build_number": attr.label(default = ":ide_build_number", providers = [IdeBuildNumberProvider]),
+        "_flags": attr.label_list(
+            default = [":ide_build_date_in_seconds", ":ide_git_revision", ":ide_plugin_repository_artifacts_url"],
+            providers = [BuildSettingInfo],
+        ),
+    },
+)
+
+# The attribute of a rule whose action reads a flag of an installer build, or a file that such a flag changes.
+INSTALLER_STAMPS_ATTRS = {
+    "_installer_stamps": attr.label(
+        default = Label("//platform/build-scripts/bazel-rules/ij-ide-build-settings:installer_stamps"),
+        providers = [InstallerStampsInfo],
+    ),
+}
+
+def installer_stamps_execution_requirements(ctx, requirements = {}):
+    """`requirements` with `no-remote-cache` when the build sets a flag of an installer build.
+
+    The rule of `ctx` declares `INSTALLER_STAMPS_ATTRS`. Use it for an action whose key depends on such a flag, also
+    through an input. Its result then stays in the disk cache, and the build reads and writes no remote cache entry. A
+    build without the flags keeps the requirements and the action key.
+
+    Args:
+        ctx: the rule context.
+        requirements: the other execution requirements of the action.
+
+    Returns:
+        The execution requirements of the action.
+    """
+    if not ctx.attr._installer_stamps[InstallerStampsInfo].stamped:
+        return requirements
+    result = dict(requirements)
+    result["no-remote-cache"] = "1"
+    return result

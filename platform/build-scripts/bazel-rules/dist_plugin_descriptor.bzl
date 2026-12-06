@@ -17,6 +17,7 @@ load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 load("@rules_java//java:defs.bzl", "JavaInfo")
 load("//build:dist_product_info.bzl", "DIST_MARKETPLACE_NAMES")
 load("//build:host_platforms.bzl", "HOST_PLATFORMS", "platform_parts")
+load("//platform/build-scripts/bazel-rules/ij-ide-build-settings:defs.bzl", "INSTALLER_STAMPS_ATTRS", "installer_stamps_execution_requirements")
 load(":content_module_jar.bzl", "library_entries")
 load(":dist_build_date.bzl", "DIST_PINNED_BUILD_DATE_IN_SECONDS")
 load(":dist_product_content.bzl", "descriptor_rows", "module_descriptor_rows")
@@ -464,7 +465,8 @@ def _descriptor_action(ctx, request, output, tool, mnemonic, progress_message, r
         param_file_format = "multiline",
         param_file_arg = "--flagfile=%s",
         use_param_file_always = True,
-        execution_requirements = {},
+        # The descriptor states the build number.
+        execution_requirements = installer_stamps_execution_requirements(ctx),
     )
     args = ctx.actions.args()
     args.set_param_file_format(action.param_file_format)
@@ -729,7 +731,7 @@ critical path of the build.""",
             doc = "Set by the macro to the separate classpath descriptor target when the leaf embeds no content modules.",
             providers = [DistPluginClasspathDescriptorInfo],
         ),
-    },
+    } | INSTALLER_STAMPS_ATTRS,
 )
 
 def _dist_plugin_classpath_descriptor_impl(ctx):
@@ -821,7 +823,7 @@ _dist_plugin_classpath_descriptor = rule(
             executable = True,
             cfg = "exec",
         ),
-    } | DIST_STAMP_CLASS_FLAG_ATTR | {
+    } | DIST_STAMP_CLASS_FLAG_ATTR | INSTALLER_STAMPS_ATTRS | {
         "_allowlist_function_transition": attr.label(default = Label("@bazel_tools//tools/allowlists/function_transition_allowlist")),
     },
 )
