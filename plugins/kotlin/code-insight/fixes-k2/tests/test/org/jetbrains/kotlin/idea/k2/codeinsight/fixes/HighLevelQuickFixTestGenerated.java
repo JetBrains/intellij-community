@@ -10465,6 +10465,11 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
             runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsNoReturnType.kt");
         }
 
+        @TestMetadata("typedEqualsNullCheck.kt")
+        public void testTypedEqualsNullCheck() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsNullCheck.kt");
+        }
+
         @TestMetadata("typedEqualsOtherTypeCheck.kt")
         public void testTypedEqualsOtherTypeCheck() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsOtherTypeCheck.kt");
@@ -10473,6 +10478,11 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
         @TestMetadata("typedEqualsParameterName.kt")
         public void testTypedEqualsParameterName() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsParameterName.kt");
+        }
+
+        @TestMetadata("typedEqualsSafeCall.kt")
+        public void testTypedEqualsSafeCall() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCall.kt");
         }
 
         @TestMetadata("typedEqualsSafeCast.kt")
