@@ -98,7 +98,7 @@ open class RemoteArchiveProjectInfoBase(
 
   protected open fun String.transformUrlToZipName(): String {
     // A host can serve the mirror under this path. The rest of the url names the archive on each host.
-    val mirrorPath = "/files/p/ij/space-vcs-archive-mirror/"
+    val mirrorPath = "/files/ij/space-vcs-archive-mirror/"
     val spaceVcsArchiveMirrorPrefix = projectURL.indexOf(mirrorPath).takeIf { it >= 0 }
       ?.let { projectURL.substring(0, it + mirrorPath.length) }
     return when {
