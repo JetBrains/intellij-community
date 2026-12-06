@@ -113,6 +113,9 @@
     <renamePsiElementProcessor id="ComposeResourcesFile"
                                implementation="com.intellij.compose.ide.plugin.resources.rename.ComposeResourcesFileRenameProcessor"
                                order="first"/>
+    <refactoring.modPlanRenameProvider
+      implementation="com.intellij.compose.ide.plugin.resources.rename.ComposeResourcesFileRenameProcessor$ModPlanComposeResourcesFileRenameProvider"
+      order="first"/>
     <renamePsiElementProcessor id="ComposeResourcesXml"
                                implementation="com.intellij.compose.ide.plugin.resources.rename.ComposeResourcesXmlRenameProcessor"
                                order="first, before ResourceReference"/>

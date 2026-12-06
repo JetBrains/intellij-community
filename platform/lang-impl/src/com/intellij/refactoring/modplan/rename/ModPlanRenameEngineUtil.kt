@@ -10,6 +10,7 @@ import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.psi.PsiBinaryFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiNamedElement
@@ -127,6 +128,19 @@ internal class RenamedSubjects private constructor(
 }
 
 /**
+ * @return whether the rename cannot write [element], as [ModPlanRefactoring.isInReadOnlyContainer] decides; a binary file itself can be
+ * renamed, as the rename changes only its name and keeps its bytes. For example, the rename of the Compose resource property
+ * `Res.font.test` renames the font `test.ttf` too.
+ */
+internal fun isInReadOnlyContainerForRename(element: PsiElement): Boolean {
+  // A binary file is read-only only in a file system that cannot be written.
+  //   test.ttf in the project  -> false, it gets the new name
+  //   test.ttf in a jar        -> true
+  if (element is PsiBinaryFile) return element.virtualFile?.fileSystem?.isReadOnly != false
+  return ModPlanRefactoring.isInReadOnlyContainer(element)
+}
+
+/**
  * The refusal of the target before its analysis
  */
 internal fun findRefusalOfTargetBeforeAnalysis(target: SymbolPointer, newName: String): ModPlan.RefusedPlan? {
@@ -139,7 +153,7 @@ internal fun findRefusalOfTargetBeforeAnalysis(target: SymbolPointer, newName: S
   //   a package of a library  -> "Selected package is not located inside the project"
   PsiElementRenameHandler.getRenameErrorMessage(element.project, null, element, true)?.let { return notApplicable(it) }
   // A compiled or binary element, or an element in a file system that cannot be written, such as a jar.
-  if (ModPlanRefactoring.isInReadOnlyContainer(element)) return notApplicable()
+  if (isInReadOnlyContainerForRename(element)) return notApplicable()
   // A name that an input validator refuses, with its message.
   //   a file renamed to an ignored name  -> "Trying to create a directory with ignored name, result will not be visible"
   RenameInputValidatorRegistry.getInputErrorValidator(element)?.`fun`(newName)?.let { return notApplicable(it) }
@@ -478,7 +492,7 @@ private fun findElementsThatRenamersRenameWithChoice(
       // A suggested element of a library keeps its name.
       //   foo in /src/Main.java        -> in the result
       //   foo in the sources of a jar  -> not in the result
-      if (!ModPlanRefactoring.isInReadOnlyContainer(element)) {
+      if (!isInReadOnlyContainerForRename(element)) {
         relatedRenames = relatedRenames.plus(SymbolPointer.of(element), newName)
       }
     }

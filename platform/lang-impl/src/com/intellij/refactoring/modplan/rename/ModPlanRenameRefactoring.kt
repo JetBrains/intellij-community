@@ -211,7 +211,7 @@ class ModPlanRenameRefactoring : ModPlanRefactoring {
     for (subject in subjects) {
       val element = subject.element()
       // An element that the rename adds can be one of a library, such as the base method of a method of the project.
-      if (element == null || ModPlanRefactoring.isInReadOnlyContainer(element)) {
+      if (element == null || isInReadOnlyContainerForRename(element)) {
         return endChainWithRefusedPlan(chainBuilder, RefusedReason.NOT_APPLICABLE, subject)
       }
       // The owner was found when the subject joined the run. An element that a provider or a renamer added can have none.

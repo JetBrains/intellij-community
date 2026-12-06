@@ -5,6 +5,7 @@ import com.intellij.compose.ide.plugin.resources.ComposeResourcesFileBase
 import com.intellij.compose.ide.plugin.resources.ComposeResourcesUsageCollector
 import com.intellij.compose.ide.plugin.resources.withoutExtension
 import com.intellij.psi.PsiElement
+import com.intellij.refactoring.modplan.rename.ModPlanBridgeRenameProvider
 import com.intellij.refactoring.rename.RenamePsiFileProcessor
 import org.jetbrains.kotlin.idea.refactoring.rename.RenameKotlinPropertyProcessor
 import org.jetbrains.kotlin.idea.stubindex.KotlinPropertyShortNameIndex
@@ -27,4 +28,7 @@ internal class ComposeResourcesFileRenameProcessor : RenamePsiFileProcessor(), C
 
   override val fusActionType: ComposeResourcesUsageCollector.ActionType
     get() = ComposeResourcesUsageCollector.ActionType.RENAME
+
+  /** Renames a Compose resource file with its resource property on the ModPlan engine, see [ModPlanBridgeRenameProvider]. */
+  internal class ModPlanComposeResourcesFileRenameProvider : ModPlanBridgeRenameProvider(ComposeResourcesFileRenameProcessor())
 }
