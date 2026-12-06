@@ -3,28 +3,31 @@ package com.intellij.util.io;
 
 import org.jetbrains.annotations.ApiStatus;
 
-/**
- * Diagnostics/monitoring trait for indexing storages
- */
+/// Diagnostics/monitoring trait for indexing storages
 @ApiStatus.Internal
 public interface MeasurableIndexStore {
+  /// [#keysCountApproximately()] returns this value if fast and reasonably good size estimation is not possible (by any reason)
   int KEYS_COUNT_UNKNOWN = -1;
 
-  /**
-   * Method was introduced for analytics purposes, and for that it is not required to be precise,
-   * i.e. it is OK to provide estimations, outdated info, include keys just removed, or something like
-   * that -- but it should be fast (ideally O(1), but at least sublinear on size).
-   * <p>
-   * It could be hard/costly to implement this method precisely for data structures with layered caching,
-   * and it is not clear would the method be useful in other contexts there precision is important,
-   * is it worth to define it as precise, and take associated costs.
-   *
-   * @return approximated number of keys in index, or -1 if this index doesn't provide such information
-   */
+  /// Method returns an estimation of record number (`size`) in storage, **in ~O(1) time**.
+  ///
+  /// Exact storage size may be expensive to calculate, but for some purposes (e.g. monitoring/analytics) exactness is not
+  /// important, while speed/non-intrusiveness is very important. If a storage has an expensive `size` implementation (~O(N)),
+  /// but there is a way to calculate a reasonably good approximation of `size` (e.g. slightly outdated, with some removed entries
+  /// still counted, etc) much faster, ideally in O(1) -- the storage should implement this interface, and analytics/monitoring
+  /// methods will prefer to use it instead of `size`.
+  ///
+  /// Implementation **should NOT fall back** to exact (=slow) `size` calculation if fast estimation is not possible -- instead,
+  /// the implementation should return (=[#KEYS_COUNT_UNKNOWN]).
+  /// The method's contract is: it provides **a fast result or gives up** -- it is up to calling code to decide about fallback,
+  /// if needed.
+  ///
+  /// @return approximated size of the storage, or -1 (=[#KEYS_COUNT_UNKNOWN]) if the storage can't provide a reasonably good
+  ///         size approximation fast
   @ApiStatus.Internal
   int keysCountApproximately();
 
-  static int keysCountApproximatelyIfPossible(final Object o) {
+  static int keysCountApproximatelyIfPossible(Object o) {
     if (o instanceof MeasurableIndexStore) {
       return ((MeasurableIndexStore)o).keysCountApproximately();
     }
