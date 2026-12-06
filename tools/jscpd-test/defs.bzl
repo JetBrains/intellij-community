@@ -240,8 +240,8 @@ def accio_unused_test(
       junit_class: the class name of the cases in the JUnit report.
       case: the name of the case that fails when accio gives no complete answer.
       facts: the facts file of the system, `code-gates.json`: its `unusedScopes` are the `--scope` entries, relative to
-        the directory of `anchor` or patterns of accio, and its `unusedGuide` a failure prints. Without it the scope is
-        the directory of `anchor`.
+        the directory of `anchor` or patterns of accio, its `unusedLanguages` the `--lang` entries, and its
+        `unusedGuide` a failure prints. Without it the scope is the directory of `anchor`, with every language.
       tags: the tags of the test.
       **kwargs: the common attributes of a test, such as `size` or `timeout`.
     """

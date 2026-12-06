@@ -15,6 +15,7 @@
 //! then builds the index and asks again.
 
 use crate::accio::{self, RuleInput};
+use crate::facts::Facts;
 use crate::{Case, finish};
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -54,25 +55,27 @@ struct Hit {
 /// Runs the case, prints its failure, writes the report, and answers whether it passed.
 pub(crate) fn run() -> Result<bool, Box<dyn Error>> {
     let input = RuleInput::read(PREFIX)?;
-    let facts = &input.facts;
-    let cases = unused_cases(
-        &input.accio,
-        &input.root,
-        &input.system,
-        &facts.unused_scopes,
-        &input.case,
-        &facts.unused_guide,
-    );
+    let cases = unused_cases(&input.accio, &input.root, &input.system, &input.facts, &input.case);
     Ok(finish(&input.class, &cases)?)
 }
 
-/// The cases of the unused check: `accio` is the wrapper `accio.cmd`, `root` the checkout, and `entries` the scope
-/// entries relative to `base`.
-pub(crate) fn unused_cases(accio: &Path, root: &Path, base: &Path, entries: &[String], case: &str, guide: &str) -> Vec<Case> {
-    match ask(accio, root, &scope_args(base, entries)) {
-        Ok(json) => cases_of(&json, case, guide),
+/// The cases of the unused check: `accio` is the wrapper `accio.cmd`, `root` the checkout, and `base` the directory
+/// that the scope entries of `facts` are relative to.
+pub(crate) fn unused_cases(accio: &Path, root: &Path, base: &Path, facts: &Facts, case: &str) -> Vec<Case> {
+    let mut args = scope_args(base, &facts.unused_scopes);
+    args.extend(language_args(&facts.unused_languages));
+    match ask(accio, root, &args) {
+        Ok(json) => cases_of(&json, case, &facts.unused_guide),
         Err(error) => vec![failed_case(case, error.to_string())],
     }
+}
+
+/// The `--lang` arguments of the languages of the check.
+pub(crate) fn language_args(languages: &[String]) -> Vec<String> {
+    languages
+        .iter()
+        .flat_map(|language| ["--lang".to_owned(), language.to_owned()])
+        .collect()
 }
 
 /// The `--scope` arguments of the scope entries. A path entry is absolute under `base`; an entry that starts with `!`
@@ -91,10 +94,10 @@ pub(crate) fn scope_args(base: &Path, entries: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Runs `accio unused` in `root`.
-fn ask(accio: &Path, root: &Path, scopes: &[String]) -> Result<String, Box<dyn Error>> {
+/// Runs `accio unused` with `args` in `root`.
+fn ask(accio: &Path, root: &Path, args: &[String]) -> Result<String, Box<dyn Error>> {
     let mut unused = vec!["unused".to_owned()];
-    unused.extend_from_slice(scopes);
+    unused.extend_from_slice(args);
     unused.extend(["--limit", LIMIT, "--format", "json"].map(str::to_owned));
     accio::ask(accio, root, &unused, &[])
 }

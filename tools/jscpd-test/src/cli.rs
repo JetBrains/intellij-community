@@ -101,7 +101,7 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
     let accio = tools.join("accio.cmd");
     let cases = match request.gate {
         Gate::CopyPaste => copy_paste(&tools.join("jscpd.cmd"), &root, &config_file, &facts.guide)?,
-        Gate::Unused => unused_cases(&accio, &root, &system, &facts.unused_scopes, UNUSED_CASE, &facts.unused_guide),
+        Gate::Unused => unused_cases(&accio, &root, &system, &facts, UNUSED_CASE),
         Gate::Check => check_cases(&accio, &root, &system, CHECK_CASE, &facts.check_guide),
     };
     let passed = finish(&request.system, &cases)?;
