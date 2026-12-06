@@ -108,6 +108,14 @@ fn a_rerun_with_equal_output_compares_the_reports_of_the_children() {
     report_child_output(b"equal bytes");
 }
 
+/// Only a name that a shell drops becomes an argument of `env`.
+#[test]
+fn only_a_variable_whose_name_is_no_shell_name_is_restored() {
+    let variables = [("PATH", "/bin"), ("_X1", "a"), ("CARGO_BIN_EXE_a-b", "bin/a b"), ("1X", "c")];
+    let restored = variables_that_a_shell_drops(variables.map(|(name, value)| (name.into(), value.into())));
+    assert_eq!(restored, [OsString::from("CARGO_BIN_EXE_a-b=bin/a b"), OsString::from("1X=c")]);
+}
+
 /// A report counts also after the text that libtest writes before a test on the same line, as it does with one thread.
 #[test]
 fn a_report_after_the_test_name_on_its_line_counts() {

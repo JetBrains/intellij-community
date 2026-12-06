@@ -328,16 +328,22 @@ fn child_setup() -> Option<String> {
 ///
 /// The parent holds the lock of [`WorkingDirectory`], so each child starts in the working directory of the process and
 /// not in the directory of another test. A caller must not hold a [`WorkingDirectory`].
+///
+/// The shell passes on only the variables whose names are shell names. dash, the `/bin/sh` of Debian and Ubuntu, drops
+/// a name such as `CARGO_BIN_EXE_plugin-remainder-packer`. So `env` gives each such variable back to the child.
 #[track_caller]
 fn run_children(name: &str, setups: &[&str]) -> Vec<String> {
     let _lock = WORKING_DIRECTORY_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    let restored = variables_that_a_shell_drops(std::env::vars_os());
     let mut outputs = Vec::with_capacity(setups.len());
     for setup in setups {
         let output = std::process::Command::new("/bin/sh")
             .arg("-c")
-            .arg(format!(r#"{setup} && exec "$0" --exact "$1" --nocapture"#))
+            .arg(format!(r#"{setup} && exec env "$@""#))
+            .arg("sh")
+            .args(&restored)
             .arg(std::env::current_exe().expect("the test binary"))
-            .arg(name)
+            .args(["--exact", name, "--nocapture"])
             .env(CHILD_SETUP, setup)
             .output()
             .expect("a child test run");
@@ -350,6 +356,27 @@ fn run_children(name: &str, setups: &[&str]) -> Vec<String> {
         outputs.push(reported_output(&stdout));
     }
     outputs
+}
+
+/// Each variable of `variables` whose name is not a shell name, as a `NAME=VALUE` argument of `env`.
+fn variables_that_a_shell_drops(variables: impl IntoIterator<Item = (OsString, OsString)>) -> Vec<OsString> {
+    variables
+        .into_iter()
+        .filter(|(name, _)| !name.to_str().is_some_and(is_shell_name))
+        .map(|(name, value)| {
+            let mut argument = name;
+            argument.push("=");
+            argument.push(value);
+            argument
+        })
+        .collect()
+}
+
+/// Whether `name` is a name of a shell variable: a letter or `_`, then letters, digits and `_`.
+fn is_shell_name(name: &str) -> bool {
+    let mut characters = name.chars();
+    characters.next().is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+        && characters.all(|character| character.is_ascii_alphanumeric() || character == '_')
 }
 
 /// The text of each [`report_child_output`] line of the stdout of a child run, one line per report.
