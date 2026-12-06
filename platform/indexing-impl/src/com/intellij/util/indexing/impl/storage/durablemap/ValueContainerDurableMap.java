@@ -135,10 +135,10 @@ final class ValueContainerDurableMap<Key, Value> implements Closeable, Cleanable
   @Override
   public int keysCountApproximately() {
     try {
-      return durableMap.size();
+      return MeasurableIndexStore.keysCountApproximatelyIfPossible(durableMap);
     }
-    catch (Exception e) {
-      return -1;
+    catch (Throwable t) {
+      return KEYS_COUNT_UNKNOWN;
     }
   }
 

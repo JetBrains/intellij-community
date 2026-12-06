@@ -22,6 +22,7 @@ import com.intellij.util.Processor;
 import com.intellij.util.containers.hash.EqualityPolicy;
 import com.intellij.util.io.AppendablePersistentMap;
 import com.intellij.util.io.IOUtil;
+import com.intellij.util.io.MeasurableIndexStore;
 import com.intellij.util.io.Unmappable;
 import com.intellij.util.io.blobstorage.StreamlinedBlobStorage;
 import org.jetbrains.annotations.ApiStatus;
@@ -44,7 +45,8 @@ import static com.intellij.platform.util.io.storages.intmultimaps.extendiblehash
  * It works, and has a good performance, but the API design could be better. Use on your own risk.
  */
 @ApiStatus.Internal
-public class DurableMapOverBlobStorage<K, V> implements DurableMap<K, V>, Compactable<DurableMapOverBlobStorage<K, V>>, Unmappable {
+public class DurableMapOverBlobStorage<K, V> implements DurableMap<K, V>, Compactable<DurableMapOverBlobStorage<K, V>>, Unmappable,
+                                                        MeasurableIndexStore {
 
   private final StreamlinedBlobStorage keyValuesStorage;
   private final DurableIntToMultiIntMap keyHashToIdMap;
@@ -273,6 +275,16 @@ public class DurableMapOverBlobStorage<K, V> implements DurableMap<K, V>, Compac
   @Override
   public int size() throws IOException {
     return keyHashToIdMap.size();
+  }
+
+  @Override
+  public int keysCountApproximately() {
+    try {
+      return size(); // keyHashToIdMap.size() is O(1) => should be fast enough
+    }
+    catch (Throwable t) {
+      return KEYS_COUNT_UNKNOWN;
+    }
   }
 
   @Override

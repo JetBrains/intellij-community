@@ -18,6 +18,7 @@ import com.intellij.platform.util.io.storages.intmultimaps.extendiblehashmap.Ext
 import com.intellij.util.Processor;
 import com.intellij.util.containers.hash.EqualityPolicy;
 import com.intellij.util.io.CorruptedException;
+import com.intellij.util.io.MeasurableIndexStore;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2LongMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
@@ -48,7 +49,7 @@ import static com.intellij.util.io.IOUtil.KiB;
 
 /// Stores stable keys in `KEYS` blocks and value histories in `VALUES` blocks.
 @ApiStatus.Internal
-public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V>, UnusedBlocksRetirement {
+public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V>, UnusedBlocksRetirement, MeasurableIndexStore {
   static final int IMPLEMENTATION_VERSION = 1;
 
   public static final int DEFAULT_RECORD_BLOCK_CONTENT_LENGTH = 64 * KiB;
@@ -420,6 +421,27 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
     synchronized (lock) {
       ensureOpenAndNotCorrupted();
       return activeEntryCount.get();
+    }
+  }
+
+  /// @return approximate keys count in the map. It could be an overestimation, including removed keys
+  @Override
+  public int keysCountApproximately() {
+    synchronized (lock) {
+      try {
+        ensureOpenAndNotCorrupted();
+        if (activeEntryCount.hasValue()) {
+          return activeEntryCount.get();
+        }
+        else {
+          //this impl doesn't remove keys from keyHashToRecordRefIndex, but marks removed keys with tombstones in KeyCatalogOverBlocks,
+          // so keyHashToRecordRefIndex.size() is an overestimation for keys#
+          return keyHashToRecordRefIndex.size();
+        }
+      }
+      catch (Throwable e) {
+        return KEYS_COUNT_UNKNOWN;
+      }
     }
   }
 
@@ -812,6 +834,10 @@ public class DurableMapWithKeyCatalogOverBlocks<K, V> implements DurableMap<K, V
         throw new IllegalArgumentException("count(=" + actualValue + ") must be >=0");
       }
       activeEntriesCount = actualValue;
+    }
+
+    boolean hasValue() {
+      return activeEntriesCount >= 0;
     }
 
     /// @throws CorruptedException if the corruption was detected by an earlier [#get] call

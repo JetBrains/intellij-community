@@ -21,6 +21,7 @@ import com.intellij.platform.util.io.storages.intmultimaps.extendiblehashmap.Ext
 import com.intellij.util.Processor;
 import com.intellij.util.containers.hash.EqualityPolicy;
 import com.intellij.util.io.CorruptedException;
+import com.intellij.util.io.MeasurableIndexStore;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -50,7 +51,7 @@ import static com.intellij.util.io.IOUtil.KiB;
 /// - key-value entries in `ENTRIES` blocks
 /// - `key.hash -> RecordRef` index in `LOOKUP` blocks
 @ApiStatus.Internal
-public class DurableMapOverBlocks<K, V> implements DurableMap<K, V>, UnusedBlocksRetirement {
+public class DurableMapOverBlocks<K, V> implements DurableMap<K, V>, UnusedBlocksRetirement, MeasurableIndexStore {
   static final int IMPLEMENTATION_VERSION = 1;
 
   public static final int DEFAULT_ENTRIES_BLOCK_CONTENT_LENGTH = 64 * KiB;
@@ -497,6 +498,16 @@ public class DurableMapOverBlocks<K, V> implements DurableMap<K, V>, UnusedBlock
     synchronized (lock) {
       ensureOpen();
       return keyHashToRecordRefIndex.size();
+    }
+  }
+
+  @Override
+  public int keysCountApproximately() {
+    try {
+      return size(); // keyHashToRecordRefIndex.size is O(1) => fast enough
+    }
+    catch (Throwable t) {
+      return KEYS_COUNT_UNKNOWN;
     }
   }
 
