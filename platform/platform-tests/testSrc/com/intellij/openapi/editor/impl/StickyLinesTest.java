@@ -2,15 +2,20 @@
 package com.intellij.openapi.editor.impl;
 
 import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.LogicalPosition;
+import com.intellij.openapi.editor.ex.MarkupModelEx;
+import com.intellij.openapi.editor.ex.RangeHighlighterEx;
+import com.intellij.openapi.editor.impl.event.MarkupModelListener;
 import com.intellij.openapi.editor.impl.stickyLines.StickyLine;
 import com.intellij.openapi.editor.impl.stickyLines.StickyLinesModel;
 import com.intellij.openapi.editor.impl.stickyLines.VisualStickyLine;
 import com.intellij.openapi.editor.impl.stickyLines.VisualStickyLines;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.DocumentUtil;
@@ -97,6 +102,41 @@ public final class StickyLinesTest {
         lines.size(),
         "expected two sticky line but actual list: " + lines
       );
+    });
+  }
+
+  @Test
+  public void testAddedStickyLineIsHiddenInEditorsWhenItIsAdded() {
+    myFixture.runTest(() -> {
+      initText("""
+                 line0
+                 line1
+                 """);
+      List<Boolean> availableWhenAdded = new ArrayList<>();
+      int[] attributeChanges = {0};
+      Disposable listenerDisposable = Disposer.newDisposable();
+      try {
+        ((MarkupModelEx)editor.getMarkupModel()).addMarkupModelListener(listenerDisposable, new MarkupModelListener() {
+          @Override
+          public void afterAdded(@NotNull RangeHighlighterEx highlighter) {
+            availableWhenAdded.add(highlighter.getEditorFilter().avaliableIn(editor));
+          }
+
+          @Override
+          public void attributesChanged(@NotNull RangeHighlighterEx highlighter,
+                                        boolean renderersChanged,
+                                        boolean fontStyleChanged,
+                                        boolean foregroundColorChanged) {
+            attributeChanges[0]++;
+          }
+        });
+        addStickyLine(0);
+      }
+      finally {
+        Disposer.dispose(listenerDisposable);
+      }
+      assertEquals(List.of(false), availableWhenAdded, "the listeners get the sticky line with its editor filter");
+      assertEquals(0, attributeChanges[0], "the sticky line is complete when it is added");
     });
   }
 

@@ -115,17 +115,18 @@ public final class StickyLinesModelImpl implements StickyLinesModel {
         "sticky line endOffset %s should be less than startOffset %s", startOffset, endOffset
       ));
     }
-    RangeHighlighter highlighter = myMarkupModel.addRangeHighlighter(
+    RangeHighlighter highlighter = myMarkupModel.addRangeHighlighterAndChangeAttributes(
       STICKY_LINE_ATTRIBUTE,
       startOffset,
       endOffset,
       0, // value should be less than SYNTAX because of bug in colors scheme IJPL-149486
-      HighlighterTargetArea.EXACT_RANGE
+      HighlighterTargetArea.EXACT_RANGE,
+      false,
+      StickyLinesModelImpl::skipInAllEditors
     );
     StickyLineImpl stickyLine = new StickyLineImpl(highlighter.getDocument(), highlighter, debugText);
     highlighter.putUserData(STICKY_LINE_IMPL_KEY, stickyLine);
     highlighter.putUserData(STICKY_LINE_SOURCE, source);
-    skipInAllEditors(highlighter);
     myIsCleared = false;
     return stickyLine;
   }
