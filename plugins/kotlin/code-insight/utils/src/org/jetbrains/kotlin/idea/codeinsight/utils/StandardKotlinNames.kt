@@ -194,6 +194,7 @@ object StandardKotlinNames {
     @JvmField val run: FqName = BUILT_INS_PACKAGE_FQ_NAME + "run"
     @JvmField val takeIf: FqName = BUILT_INS_PACKAGE_FQ_NAME + "takeIf"
     @JvmField val takeUnless: FqName = BUILT_INS_PACKAGE_FQ_NAME + "takeUnless"
+    @JvmField val TODO: FqName = BUILT_INS_PACKAGE_FQ_NAME + "TODO"
 
     @JvmField val context: FqName = BUILT_INS_PACKAGE_FQ_NAME + "context"
     @JvmField val WITH_CALLABLE_ID: CallableId = CallableId(BASE_KOTLIN_PACKAGE, Name.identifier("with"))

@@ -20,19 +20,32 @@ import org.jetbrains.kotlin.cfg.UnreachableCode
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinKtDiagnosticBasedInspectionBase
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinModCommandQuickFix
-import org.jetbrains.kotlin.name.FqName
+import org.jetbrains.kotlin.idea.codeinsight.utils.StandardKotlinNames
+import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtElement
+import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression
+import org.jetbrains.kotlin.psi.KtProperty
+import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.jetbrains.kotlin.psi.KtPsiUtil
+import org.jetbrains.kotlin.psi.KtQualifiedExpression
+import org.jetbrains.kotlin.psi.KtStringTemplateExpression
+import org.jetbrains.kotlin.psi.KtThisExpression
 import org.jetbrains.kotlin.psi.KtVisitor
 import org.jetbrains.kotlin.psi.KtVisitorVoid
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 import kotlin.reflect.KClass
 
-private val todoFqName = FqName("kotlin.TODO")
-
 class KotlinUnreachableCodeInspection : KotlinKtDiagnosticBasedInspectionBase<KtElement, KaFirDiagnostic.UnreachableCode, KotlinUnreachableCodeInspection.Context>() {
+    /**
+     * [reachableArgumentPointers] is not `null` when [element][prepareContextByDiagnostic] is an unreachable call with reachable arguments.
+     * The fix then replaces the call with these arguments.
+     */
     data class Context(
-        val unreachableElementPointers: Collection<SmartPsiElementPointer<*>>
+        val unreachableElementPointers: Collection<SmartPsiElementPointer<*>>,
+        val reachableArgumentPointers: List<SmartPsiElementPointer<KtExpression>>? = null,
     )
 
     override val diagnosticType: KClass<KaFirDiagnostic.UnreachableCode>
@@ -65,16 +78,49 @@ class KotlinUnreachableCodeInspection : KotlinKtDiagnosticBasedInspectionBase<Kt
         }
         if (unreachableElementPointers.isEmpty()) return null
 
-        return Context(unreachableElementPointers)
+        return Context(unreachableElementPointers, findReachableArguments(element, reachable)?.map { it.createSmartPointer() })
     }
+
+    /**
+     * Returns the receiver and the arguments of the call [element] that contain reachable code, without the ones that have no side effects.
+     * When [element] is a property, the call is its initializer.
+     * Returns `null` when there is no such call or no argument contains reachable code,
+     * or also when [element] is not a statement of a block and the result is not one expression.
+     */
+    private fun findReachableArguments(element: KtElement, reachable: Set<KtElement>): List<KtExpression>? {
+        val expression = if (element is KtProperty) {
+            element.initializer ?: return null
+        } else {
+            element
+        }
+
+        val qualified = expression as? KtQualifiedExpression
+        val call = (qualified?.selectorExpression ?: expression) as? KtCallExpression ?: return null
+        val arguments = listOfNotNull(qualified?.receiverExpression) + call.valueArguments.mapNotNull { it.getArgumentExpression() }
+
+        val reachableArguments =
+            arguments.filter { arg -> arg in reachable || arg.anyDescendantOfType<KtElement> { it in reachable } }
+        if (reachableArguments.isEmpty()) return null
+
+        return reachableArguments
+            .filterNot { it.hasNoSideEffects() }
+            .takeIf { element.parent is KtBlockExpression || it.size == 1 }
+    }
+
+    private fun KtExpression.hasNoSideEffects(): Boolean =
+        when (val expression = KtPsiUtil.safeDeparenthesize(this)) {
+            is KtConstantExpression, is KtNameReferenceExpression, is KtThisExpression -> true
+            is KtStringTemplateExpression -> !expression.hasInterpolation()
+            else -> false
+        }
 
     context(_: KaSession)
     private fun KtElement.containsTodoCall(): Boolean = anyDescendantOfType<KtCallExpression> { it.isTodoCall() }
 
     context(_: KaSession)
     private fun KtCallExpression.isTodoCall(): Boolean {
-        val symbol = resolveSuccessfulCall()?.symbol as? KaNamedFunctionSymbol ?: return false
-        return symbol.callableId?.asSingleFqName() == todoFqName
+        val symbol = resolveSuccessfulCall()?.symbol as? KaNamedFunctionSymbol
+        return symbol?.callableId?.asSingleFqName() == StandardKotlinNames.TODO
     }
 
     override fun getProblemDescription(
@@ -94,11 +140,30 @@ class KotlinUnreachableCodeInspection : KotlinKtDiagnosticBasedInspectionBase<Kt
             element: KtElement,
             updater: ModPsiUpdater,
         ) {
+            val reachableArgumentPointers = context.reachableArgumentPointers
+            if (reachableArgumentPointers != null) {
+                replaceWithArguments(element, reachableArgumentPointers.mapNotNull { it.element?.let(updater::getWritable) })
+                return
+            }
             context.unreachableElementPointers
                 .mapNotNull {
                     it.element?.takeUnless { e -> e is PsiWhiteSpace }?.let(updater::getWritable)
                 }.forEach(PsiElement::delete)
         }
+    }
+
+    private fun replaceWithArguments(element: KtElement, arguments: List<KtExpression>) {
+        val block = element.parent as? KtBlockExpression
+        if (block == null) {
+            element.replace(arguments.singleOrNull() ?: return)
+            return
+        }
+        val psiFactory = KtPsiFactory(element.project)
+        for (argument in arguments) {
+            block.addBefore(argument, element)
+            block.addBefore(psiFactory.createNewLine(), element)
+        }
+        element.delete()
     }
 
     override fun buildVisitor(

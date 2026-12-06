@@ -28400,6 +28400,31 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/aliasedTodoCallNoWarn.kt");
         }
 
+        @TestMetadata("nothingArgumentAfterReachable.kt")
+        public void testNothingArgumentAfterReachable() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/nothingArgumentAfterReachable.kt");
+        }
+
+        @TestMetadata("nothingArgumentError.kt")
+        public void testNothingArgumentError() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/nothingArgumentError.kt");
+        }
+
+        @TestMetadata("nothingArgumentInInitializer.kt")
+        public void testNothingArgumentInInitializer() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/nothingArgumentInInitializer.kt");
+        }
+
+        @TestMetadata("nothingArgumentNamed.kt")
+        public void testNothingArgumentNamed() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/nothingArgumentNamed.kt");
+        }
+
+        @TestMetadata("nothingArgumentThrow.kt")
+        public void testNothingArgumentThrow() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/nothingArgumentThrow.kt");
+        }
+
         @TestMetadata("qualifiedTodoCallNoWarn.kt")
         public void testQualifiedTodoCallNoWarn() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/qualifiedTodoCallNoWarn.kt");
