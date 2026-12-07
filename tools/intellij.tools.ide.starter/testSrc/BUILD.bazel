@@ -5,6 +5,7 @@ load("//build:compiler-options.bzl", "create_kotlinc_options")
 
 jps_test(
     name = "tools-ide-starter-tests_test",
+    tags = ["ide-starter-tests"],
     runtime_deps = [":tools-ide-starter-tests_test_lib"],
 )
 
