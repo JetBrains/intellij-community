@@ -75,7 +75,7 @@ class JarHttpDownloaderJps(val project: Project, val coroutineScope: CoroutineSc
 
       // a collection of edge cases where the actual maven local repository root can be
       // 1. canonical path (symlinks can be resolved or not resolved)
-      // 2. in tests, JarRepositoryManager.localRepositoryPath can be overridden
+      // 2. in tests, the MAVEN_REPOSITORY path macro can be overridden
       val possibleMavenLocalRepositoryRoots = listOfNotNull(
 
         // could be overridden, like in tests

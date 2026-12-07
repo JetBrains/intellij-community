@@ -35,7 +35,6 @@ import org.eclipse.aether.version.Version;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.annotations.Unmodifiable;
 import org.jetbrains.idea.maven.aether.ArtifactKind;
 import org.jetbrains.idea.maven.aether.ArtifactRepositoryManager;
@@ -69,7 +68,7 @@ public final class RepositoryLibraryResolver {
   private static final Logger LOG = Logger.getInstance(RepositoryLibraryResolver.class);
 
   /**
-   * * @deprecated Do not use it. See description for getLocalRepositoryPath
+   * Do not use it. See the description of {@link #getLocalRepositoryPath()}.
    */
   @ApiStatus.Obsolete
   public static final String MAVEN_REPOSITORY_MACRO = "$MAVEN_REPOSITORY$";
@@ -96,26 +95,15 @@ public final class RepositoryLibraryResolver {
   }
 
   /**
-   * @deprecated Do not use it. See description for getLocalRepositoryPath
-   */
-  @Deprecated
-  private static volatile File ourLocalRepositoryPath;
-
-  /**
    * @deprecated Do not use it. There is no such thing like Local repository path without a project.
    * Actually, there is no such thing even for idea project, should be per-linked project
    * use getJPSLocalMavenRepositoryForIdeaProject
    */
   @Deprecated
   public static @NotNull File getLocalRepositoryPath() {
-    File repoPath = ourLocalRepositoryPath;
-    if (repoPath != null) {
-      slf4jLogger.debug("RepositoryPath: return cached application-wide repo: " + repoPath );
-      return repoPath;
-    }
     final String expanded = PathMacroManager.getInstance(ApplicationManager.getApplication()).expandPath(MAVEN_REPOSITORY_MACRO);
     if (!MAVEN_REPOSITORY_MACRO.equals(expanded) && !expanded.isEmpty()) {
-      repoPath = new File(expanded);
+      File repoPath = new File(expanded);
       if (repoPath.exists()) {
         try {
           repoPath = repoPath.getCanonicalFile();
@@ -123,29 +111,19 @@ public final class RepositoryLibraryResolver {
         catch (IOException ignored) {
         }
       }
-      ourLocalRepositoryPath = repoPath;
       slf4jLogger.debug("RepositoryPath: return expanded application-wide repo: " + repoPath );
       return repoPath;
     }
 
 
-    ourLocalRepositoryPath = getDefaultMavenLocalRepositoryPathNoRespectToSettings();
+    File repoPath = getDefaultMavenLocalRepositoryPathNoRespectToSettings();
     slf4jLogger.debug("RepositoryPath: return default application-wide repo: " + repoPath );
-    return ourLocalRepositoryPath;
+    return repoPath;
   }
 
   private static File getDefaultMavenLocalRepositoryPathNoRespectToSettings() {
     final String userHome = System.getProperty("user.home", null);
     return userHome != null ? new File(userHome, DEFAULT_REPOSITORY_PATH) : new File(DEFAULT_REPOSITORY_PATH);
-  }
-
-  /**
-   * @deprecated Do not use it. See description for getLocalRepositoryPath
-   */
-  @TestOnly
-  @Deprecated
-  public static void setLocalRepositoryPath(File localRepo) {
-    ourLocalRepositoryPath = localRepo;
   }
 
   /**

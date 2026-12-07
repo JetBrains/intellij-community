@@ -37,7 +37,6 @@ import com.intellij.util.concurrency.AppExecutorUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.TestOnly;
 import org.jetbrains.annotations.Unmodifiable;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jetbrains.concurrency.AsyncPromise;
@@ -74,7 +73,7 @@ public final class JarRepositoryManager {
   private static final Logger LOG = Logger.getInstance(JarRepositoryManager.class);
 
   /**
-   * * @deprecated Do not use it. See description for getLocalRepositoryPath
+   * Do not use it. See the description of {@link #getLocalRepositoryPath()}.
    */
   @ApiStatus.Internal
   @ApiStatus.Obsolete
@@ -195,16 +194,6 @@ public final class JarRepositoryManager {
   @Deprecated
   public static @NotNull File getLocalRepositoryPath() {
     return RepositoryLibraryResolver.getLocalRepositoryPath();
-  }
-
-  /**
-   * @deprecated Do not use it. See description for getLocalRepositoryPath
-   */
-  @TestOnly
-  @ApiStatus.Internal
-  @Deprecated
-  public static void setLocalRepositoryPath(File localRepo) {
-    RepositoryLibraryResolver.setLocalRepositoryPath(localRepo);
   }
 
   public static Collection<OrderRoot> loadDependenciesModal(@NotNull Project project,
