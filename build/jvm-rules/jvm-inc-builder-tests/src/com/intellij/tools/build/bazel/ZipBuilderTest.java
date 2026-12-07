@@ -215,4 +215,50 @@ public class ZipBuilderTest {
     Files.deleteIfExists(zipFile);
     Files.deleteIfExists(zipFileWrite);
   }
+
+  @Test
+  public void testSaveChangesOverExistingOutput() throws IOException {
+    Path zipFile = myRootDir.resolve("test-archive-read.zip");
+    Path zipFileWrite = myRootDir.resolve("test-archive-write.zip");
+    Path zipFileOther = myRootDir.resolve("test-archive-other.zip");
+
+    // creation
+    try (ZipOutputBuilder builder = new ZipOutputBuilderImpl(zipFile)) {
+      builder.putEntry("com/sys1/api/service1.class", new byte[] {41});
+      builder.close(true);
+    }
+    try (ZipOutputBuilder builder = new ZipOutputBuilderImpl(zipFileOther)) {
+      builder.putEntry("com/sys2/api/service2.class", new byte[] {42});
+      builder.close(true);
+    }
+    byte[] otherContent = Files.readAllBytes(zipFileOther);
+
+    // the write path holds a file that is not the read file, and this file has one more link
+    Files.createLink(zipFileWrite, zipFileOther);
+    assertTrue(Files.isSameFile(zipFileOther, zipFileWrite));
+    assertFalse(Files.isSameFile(zipFile, zipFileWrite));
+
+    // modifying
+    try (ZipOutputBuilder builder = new ZipOutputBuilderImpl(zipFile, zipFileWrite)) {
+      builder.putEntry("com/sys3/api/service3.class", new byte[] {43});
+      builder.close(true);
+    }
+
+    // the builder must replace the file at the write path, it must not write into this file
+    assertFalse(Files.isSameFile(zipFileOther, zipFileWrite));
+    assertArrayEquals(otherContent, Files.readAllBytes(zipFileOther));
+    assertFalse(Files.isSameFile(zipFile, zipFileWrite));
+    try (ZipOutputBuilder builder = new ZipOutputBuilderImpl(zipFile)) {
+      assertEquals(List.of("com/sys1/api/service1.class"), collect(builder.getEntryNames(), new ArrayList<>()));
+    }
+    try (ZipOutputBuilder builder = new ZipOutputBuilderImpl(zipFileWrite)) {
+      assertEquals(List.of("com/sys1/api/service1.class", "com/sys3/api/service3.class"), collect(builder.getEntryNames(), new ArrayList<>()));
+      assertArrayEquals(new byte[] {41}, builder.getContent("com/sys1/api/service1.class"));
+      assertArrayEquals(new byte[] {43}, builder.getContent("com/sys3/api/service3.class"));
+    }
+
+    Files.deleteIfExists(zipFile);
+    Files.deleteIfExists(zipFileWrite);
+    Files.deleteIfExists(zipFileOther);
+  }
 }

@@ -195,7 +195,7 @@ public class ZipOutputBuilderImpl implements ZipOutputBuilder {
         }
       }
       else {
-        boolean useTempOutput = myReadZipFile != null /*srcZip exists*/ && Files.exists(myWriteZipPath) && Files.isSameFile(myReadZipPath, myWriteZipPath);
+        boolean useTempOutput = Files.exists(myWriteZipPath);
         Path outputPath = useTempOutput? getTempOutputPath() : myWriteZipPath;
         try {
           if (myCreateIndex) {
