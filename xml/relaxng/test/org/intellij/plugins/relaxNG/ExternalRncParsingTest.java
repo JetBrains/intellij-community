@@ -16,41 +16,58 @@
 
 package org.intellij.plugins.relaxNG;
 
-public class ExternalRncParsingTest extends HighlightingTestBase {
-  @Override
-  public String getTestDataPath() {
-    return "parsing";
-  }
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
+
+@TestApplication
+public class ExternalRncParsingTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "parsing");
+
+  @Test
   public void testParseSimple() {
     doTestHighlighting("simple.rnc");
   }
 
+  @Test
   public void testParseEscaped() {
     doTestHighlighting("escaped.rnc");
   }
 
+  @Test
   public void testParseEscapedBroken1() {
     doTestHighlighting("escaped-broken-1.rnc");
   }
 
+  @Test
   public void testParseEscapedBroken2() {
     doTestHighlighting("escaped-broken-2.rnc");
   }
 
+  @Test
   public void testParseEscapedBroken3() {
     doTestHighlighting("escaped-broken-3.rnc");
   }
 
+  @Test
   public void testParseEscapedBroken4() {
     doTestHighlighting("escaped-broken-4.rnc");
   }
 
+  @Test
   public void testParseEscapedBroken5() {
     doTestHighlighting("escaped-broken-5.rnc");
   }
 
   private void doTestHighlighting(String s) {
-    doExternalToolHighlighting(s);
+    relaxNg.get().doExternalToolHighlighting(s);
   }
 }

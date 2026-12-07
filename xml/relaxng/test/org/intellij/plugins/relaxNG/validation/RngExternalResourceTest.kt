@@ -1,11 +1,21 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.plugins.relaxNG.validation
 
+import com.intellij.openapi.application.readAction
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.psi.PsiFile
 import com.intellij.psi.xml.XmlFile
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.intellij.testFramework.fixtures.TempDirTestFixture
-import com.intellij.testFramework.fixtures.impl.TempDirTestFixtureImpl
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.sun.net.httpserver.HttpServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.kohsuke.rngom.digested.DPattern
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -14,14 +24,19 @@ import java.util.Collections
 /**
  * Checks that the validation of a RELAX NG schema does not load a resource that is not a local file.
  */
-class RngExternalResourceTest : BasePlatformTestCase() {
+@TestApplication
+class RngExternalResourceTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
   private lateinit var server: HttpServer
   private val requests: MutableList<String> = Collections.synchronizedList(ArrayList())
 
-  override fun createTempDirTestFixture(): TempDirTestFixture = TempDirTestFixtureImpl()
-
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
     server.createContext("/") { exchange ->
       requests.add(exchange.requestURI.toString())
@@ -33,21 +48,17 @@ class RngExternalResourceTest : BasePlatformTestCase() {
     server.start()
   }
 
-  override fun tearDown() {
-    try {
+  @AfterEach
+  fun tearDown() {
+    if (::server.isInitialized) {
       server.stop(0)
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
     }
   }
 
   private val baseUrl: String
     get() = "http://${server.address.hostString}:${server.address.port}"
 
+  @Test
   fun testRngInclude() {
     doTestNoRequest("schema.rng", """
       <grammar xmlns="http://relaxng.org/ns/structure/1.0">
@@ -56,6 +67,7 @@ class RngExternalResourceTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testRngExternalRef() {
     doTestNoRequest("schema.rng", """
       <grammar xmlns="http://relaxng.org/ns/structure/1.0">
@@ -64,6 +76,7 @@ class RngExternalResourceTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testRngExternalDtd() {
     doTestNoRequest("schema.rng", """
       <!DOCTYPE grammar SYSTEM "$baseUrl/external.dtd">
@@ -73,6 +86,7 @@ class RngExternalResourceTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testRngExternalEntities() {
     val secret = myFixture.tempDirFixture.createFile("secret.txt", "secret").url
     doTestNoRequest("schema.rng", """
@@ -87,14 +101,17 @@ class RngExternalResourceTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testRncInclude() {
     doTestNoRequest("schema.rnc", """include "$baseUrl/include.rnc"""")
   }
 
+  @Test
   fun testRncExternal() {
     doTestNoRequest("schema.rnc", """start = external "$baseUrl/external.rnc"""")
   }
 
+  @Test
   fun testLocalRngIncludeIsLoaded() {
     myFixture.addFileToProject("include.rng", """
       <grammar xmlns="http://relaxng.org/ns/structure/1.0">
@@ -107,20 +124,26 @@ class RngExternalResourceTest : BasePlatformTestCase() {
       </grammar>
     """.trimIndent())
 
-    val pattern: DPattern? = RngParser.parsePattern(file, RngParser.DEFAULT_HANDLER, false)
-    assertNotNull(pattern)
-    assertNotNull(RngParser.getCachedSchema(file as XmlFile))
+    assertSchemaLoaded(file)
   }
 
+  @Test
   fun testLocalRncIncludeIsLoaded() {
     myFixture.addFileToProject("include.rnc", """start = element local { empty }""")
     val file = myFixture.configureByText("schema.rnc", """include "include.rnc"""")
 
-    val pattern: DPattern? = RngParser.parsePattern(file, RngParser.DEFAULT_HANDLER, false)
-    assertNotNull(pattern)
-    assertNotNull(RngParser.getCachedSchema(file as XmlFile))
+    assertSchemaLoaded(file)
   }
 
+  private fun assertSchemaLoaded(file: PsiFile): Unit = timeoutRunBlocking {
+    readAction {
+      val pattern: DPattern? = RngParser.parsePattern(file, RngParser.DEFAULT_HANDLER, false)
+      assertNotNull(pattern)
+      assertNotNull(RngParser.getCachedSchema(file as XmlFile))
+    }
+  }
+
+  @Test
   fun testIsLocalUri() {
     assertTrue(LocalOnlyXmlReaderCreator.isLocalUri("file:/home/user/schema.rng"))
     assertTrue(LocalOnlyXmlReaderCreator.isLocalUri("file:///home/user/schema.rng"))
@@ -142,11 +165,15 @@ class RngExternalResourceTest : BasePlatformTestCase() {
   private fun doTestNoRequest(fileName: String, text: String) {
     val file = myFixture.configureByText(fileName, text)
 
-    RngParser.parsePattern(file, RngParser.DEFAULT_HANDLER, true)
-    RngParser.parsePattern(file, RngParser.DEFAULT_HANDLER, false)
-    RngParser.getCachedSchema(file as XmlFile)
+    timeoutRunBlocking {
+      readAction {
+        RngParser.parsePattern(file, RngParser.DEFAULT_HANDLER, true)
+        RngParser.parsePattern(file, RngParser.DEFAULT_HANDLER, false)
+        RngParser.getCachedSchema(file as XmlFile)
+      }
+    }
     myFixture.doHighlighting()
 
-    assertEmpty(requests)
+    assertEquals(emptyList<String>(), requests.toList())
   }
 }

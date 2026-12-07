@@ -16,75 +16,100 @@
 package org.intellij.plugins.relaxNG;
 
 import com.intellij.javaee.ExternalResourceManagerExBase;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.plugins.testUtil.CopyFile;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class RngXmlValidationTest extends HighlightingTestBase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
+
+@TestApplication
+public class RngXmlValidationTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "validation");
+
+  @Test
   public void testValidDocument() {
     doTest("xslt.rng");
   }
 
   @CopyFile("broken.rng")
+  @Test
   public void testPartiallyBrokenRng() {
-    myTestFixture.testHighlighting("broken-rng.xml");
+    relaxNg.get().getFixture().testHighlighting("broken-rng.xml");
   }
 
   @CopyFile("broken.rnc")
+  @Test
   public void testPartiallyBrokenRnc() {
-    myTestFixture.testHighlighting("broken-rnc.xml");
+    relaxNg.get().getFixture().testHighlighting("broken-rnc.xml");
   }
 
   @CopyFile("entity-included.xml")
+  @Test
   public void testEntityRef1() {
     doTest("entity-test-1.xml");
   }
 
   @CopyFile("entity-included.xml")
+  @Test
   public void testEntityRef2() {
     doTest("entity-test-2.xml");
   }
 
+  @Test
   public void testEntityRef3() {
     doTest("entity-test-3.xml");
   }
 
+  @Test
   public void testTextContent() {
     doTest("text-content.xml");
   }
 
+  @Test
   public void testCDATA() {
     doTest("cdata-test.xml");
   }
 
+  @Test
   public void testMissingElement() {
     doTest("missing-element.xml");
   }
 
+  @Test
   public void testInvalidElement() {
     doTest("invalid-element.xml");
   }
 
+  @Test
   public void testInvalidElementRnc() {
     doTest("invalid-element-rnc.xml");
   }
 
+  @Test
   public void testMissingElementRnc() {
     doTest("missing-element-rnc.xml");
   }
 
   private void doTest(String name) {
-    doExternalToolHighlighting(name);
+    relaxNg.get().doExternalToolHighlighting(name);
   }
 
-  @Override
-  protected void init() {
-    super.init();
-
-    ExternalResourceManagerExBase.registerResourceTemporarily("urn:test:simple.rng", toAbsolutePath("validation/simple.rng"), getTestRootDisposable());
-    ExternalResourceManagerExBase.registerResourceTemporarily("urn:test:simple.rnc", toAbsolutePath("validation/simple.rnc"), getTestRootDisposable());
-  }
-
-  @Override
-  public String getTestDataPath() {
-    return "validation";
+  @BeforeEach
+  void setUp(@TestDisposable Disposable disposable) {
+    WriteAction.runAndWait(() -> {
+      ExternalResourceManagerExBase.registerResourceTemporarily("urn:test:simple.rng", RelaxNgTestFixture.toAbsolutePath("validation/simple.rng"), disposable);
+      ExternalResourceManagerExBase.registerResourceTemporarily("urn:test:simple.rnc", RelaxNgTestFixture.toAbsolutePath("validation/simple.rnc"), disposable);
+    });
   }
 }

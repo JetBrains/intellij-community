@@ -17,33 +17,46 @@
 package org.intellij.plugins.relaxNG;
 
 import com.intellij.application.options.editor.WebEditorOptions;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.plugins.testUtil.CopyFile;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
 
 @CopyFile("element-completion.rng")
-public class ElementCompletionTest extends HighlightingTestBase {
-  @Override
-  public String getTestDataPath() {
-    return "completion";
-  }
+@TestApplication
+public class ElementCompletionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "completion");
 
+  @Test
   public void testElementCompletionRoot() {
-    doTestCompletion("element-completion-root.xml", "?xml version=\"1.0\" encoding=\"\" ?>", "bar", "baz", "completion-1", "completion-2", "completion-3", "foo", "x");
+    relaxNg.get().doTestCompletion("element-completion-root.xml", "?xml version=\"1.0\" encoding=\"\" ?>", "bar", "baz", "completion-1", "completion-2", "completion-3", "foo", "x");
   }
 
+  @Test
   public void testElementCompletion1() {
-    doTestCompletion("element-completion-1.xml", new String[]{ "foo" });
+    relaxNg.get().doTestCompletion("element-completion-1.xml", new String[]{ "foo" });
   }
 
+  @Test
   public void testElementCompletion2() {
-    doTestCompletion("element-completion-2.xml", "foo", "bar", "baz");
+    relaxNg.get().doTestCompletion("element-completion-2.xml", "foo", "bar", "baz");
   }
 
+  @Test
   public void testElementCompletion3() {
     final WebEditorOptions options = WebEditorOptions.getInstance();
     final boolean oldValue = options.isAutomaticallyInsertRequiredAttributes();
     try {
       options.setAutomaticallyInsertRequiredAttributes(false);
-      doTestCompletion("element-completion-3", "xml");
+      relaxNg.get().doTestCompletion("element-completion-3", "xml");
     }
     finally {
       options.setAutomaticallyInsertRequiredAttributes(oldValue);

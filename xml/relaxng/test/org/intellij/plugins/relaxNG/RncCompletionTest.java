@@ -17,42 +17,59 @@
 package org.intellij.plugins.relaxNG;
 
 import com.intellij.codeInsight.completion.impl.CamelHumpMatcher;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.plugins.testUtil.CopyFile;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class RncCompletionTest extends HighlightingTestBase {
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    CamelHumpMatcher.forceStartMatching(getTestRootDisposable());
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
+
+@TestApplication
+public class RncCompletionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "completion/rnc");
+
+  @BeforeEach
+  void setUp(@TestDisposable Disposable disposable) {
+    CamelHumpMatcher.forceStartMatching(disposable);
   }
 
-  @Override
-  public String getTestDataPath() {
-    return "completion/rnc";
-  }
-
+  @Test
   public void testCompleteKeyword1() {
-    doTestCompletion("complete-keyword-1", "rnc");
+    relaxNg.get().doTestCompletion("complete-keyword-1", "rnc");
   }
 
+  @Test
   public void testCompleteKeyword2() {
-    doTestCompletion("complete-keyword-2", "rnc");
+    relaxNg.get().doTestCompletion("complete-keyword-2", "rnc");
   }
 
+  @Test
   public void testCompleteRef1() {
-    doTestCompletion("complete-ref-1", "rnc");
+    relaxNg.get().doTestCompletion("complete-ref-1", "rnc");
   }
 
+  @Test
   public void testCompleteRef2() {
-    doTestCompletion("complete-ref-2", "rnc");
+    relaxNg.get().doTestCompletion("complete-ref-2", "rnc");
   }
 
   @CopyFile("included.rnc")
+  @Test
   public void testCompleteRef3() {
-    doTestCompletion("complete-ref-3", "rnc");
+    relaxNg.get().doTestCompletion("complete-ref-3", "rnc");
   }
 
+  @Test
   public void testCompleteRef4() {
-    doTestCompletion("complete-ref-4", "rnc");
+    relaxNg.get().doTestCompletion("complete-ref-4", "rnc");
   }
 }

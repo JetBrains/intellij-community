@@ -16,34 +16,47 @@
 
 package org.intellij.plugins.relaxNG;
 
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.plugins.testUtil.CopyFile;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
 
 @CopyFile("*.rnc")
-public class RncIndexHighlightingTest extends AbstractIndexTest {
+@TestApplication
+public class RncIndexHighlightingTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "highlighting/rnc");
 
-  @Override
-  public String getTestDataPath() {
-    return "highlighting/rnc";
-  }
-
+  @Test
   public void testBackwardIncludeRef() {
-    doHighlightingTest("backward-include-ref.rnc");
+    relaxNg.get().doHighlightingTest("backward-include-ref.rnc");
   }
 
+  @Test
   public void testInspectionUnusedDefine() {
-    doHighlightingTest("unused-define.rnc");
+    relaxNg.get().doHighlightingTest("unused-define.rnc");
   }
 
+  @Test
   public void testInspectionSuppressedUnusedDefine() {
-    doHighlightingTest("suppressed-unused-define.rnc");
+    relaxNg.get().doHighlightingTest("suppressed-unused-define.rnc");
   }
 
+  @Test
   public void testInspectionUsedDefine() {
-    doHighlightingTest("used-define.rnc");
+    relaxNg.get().doHighlightingTest("used-define.rnc");
   }
 
+  @Test
   public void testInclude1() {
-    myTestFixture.configureByFiles("include1.rnc", "include1_1.rnc", "include1_2.rnc");
-    doCustomHighlighting(true, false);
+    relaxNg.get().getFixture().configureByFiles("include1.rnc", "include1_1.rnc", "include1_2.rnc");
+    relaxNg.get().doCustomHighlighting(true, false);
   }
 }

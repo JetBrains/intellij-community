@@ -16,39 +16,46 @@
 
 package org.intellij.plugins.relaxNG;
 
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.plugins.testUtil.CopyFile;
+import org.junit.jupiter.api.Test;
 
-public class RncExternalHighlightingTest extends HighlightingTestBase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
 
-  @Override
-  public String getTestDataPath() {
-    return "highlighting/rnc";
-  }
+@TestApplication
+public class RncExternalHighlightingTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "highlighting/rnc", false);
 
-  @Override
-  protected void init() {
-//    new ProjectLoader(myTestFixture.getProject()).initComponent();
-//    ExternalResourceManager.getInstance().addResource("http://relaxng.org/ns/structure/1.0", new File("highlighting/relaxng.rng").getAbsolutePath());
-  }
-
+  @Test
   public void testAddressBook() {
-    doExternalToolHighlighting("addressbook.rnc");
+    relaxNg.get().doExternalToolHighlighting("addressbook.rnc");
   }
 
+  @Test
   public void testMissingContent() {
-    doExternalToolHighlighting("missing-content.rnc");
+    relaxNg.get().doExternalToolHighlighting("missing-content.rnc");
   }
 
   @CopyFile("included.rnc")
+  @Test
   public void testMissingStart() {
-    doExternalToolHighlighting("missing-start.rnc");
+    relaxNg.get().doExternalToolHighlighting("missing-start.rnc");
   }
 
+  @Test
   public void testUndefinedRef() {
-    doExternalToolHighlighting("undefined-ref-ok.rnc");
+    relaxNg.get().doExternalToolHighlighting("undefined-ref-ok.rnc");
   }
 
+  @Test
   public void testRngSchema() {
-    doExternalToolHighlighting("rng-schema.rnc");
+    relaxNg.get().doExternalToolHighlighting("rng-schema.rnc");
   }
 }

@@ -16,26 +16,28 @@
 
 package org.intellij.plugins.relaxNG;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
-import com.intellij.testFramework.fixtures.IdeaTestFixtureFactory;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
-public class RngRenameTest extends HighlightingTestBase {
-  @Override
-  protected CodeInsightTestFixture createFixture(@NotNull IdeaTestFixtureFactory factory) {
-    return createContentFixture(factory);
-  }
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
 
-  @Override
-  public String getTestDataPath() {
-    return "rename/rng";
-  }
+@TestApplication
+public class RngRenameTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "rename/rng");
 
+  @Test
   public void testRenameRef1() {
     doTestRename("rename-ref-1", "start");
   }
 
   private void doTestRename(String name, String newName) {
-    doTestRename(name, "rng", newName);
+    relaxNg.get().doTestRename(name, "rng", newName);
   }
 }

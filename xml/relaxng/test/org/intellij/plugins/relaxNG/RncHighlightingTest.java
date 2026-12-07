@@ -16,110 +16,142 @@
 
 package org.intellij.plugins.relaxNG;
 
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.plugins.testUtil.CopyFile;
+import org.junit.jupiter.api.Test;
 
-public class RncHighlightingTest extends HighlightingTestBase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
 
-  @Override
-  public String getTestDataPath() {
-    return "highlighting/rnc";
-  }
+@TestApplication
+public class RncHighlightingTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "highlighting/rnc");
 
+  @Test
   public void testRef3() {
-    doHighlightingTest("ref-3.rnc");
+    relaxNg.get().doHighlightingTest("ref-3.rnc");
   }
 
+  @Test
   public void testUndefinedRef() {
-    doHighlightingTest("undefined-ref.rnc");
+    relaxNg.get().doHighlightingTest("undefined-ref.rnc");
   }
 
+  @Test
   public void testCreateDefintion1() {
-    doTestQuickFix("create-definition-1", "rnc");
+    relaxNg.get().doTestQuickFix("create-definition-1", "rnc");
   }
 
+  @Test
   public void testCreateDefintion2() {
-    doTestQuickFix("create-definition-2", "rnc");
+    relaxNg.get().doTestQuickFix("create-definition-2", "rnc");
   }
 
+  @Test
   public void testNsPrefix() {
-    doHighlightingTest("ns-prefix.rnc");
+    relaxNg.get().doHighlightingTest("ns-prefix.rnc");
   }
 
+  @Test
   public void testNsPrefixKeyword() {
-    doHighlightingTest("ns-prefix-keyword.rnc");
+    relaxNg.get().doHighlightingTest("ns-prefix-keyword.rnc");
   }
 
+  @Test
   public void testUnresolvedNsPrefix1() {
-    doHighlightingTest("unresolved-ns-prefix-1.rnc");
+    relaxNg.get().doHighlightingTest("unresolved-ns-prefix-1.rnc");
   }
 
+  @Test
   public void testUnresolvedNsPrefix2() {
-    doHighlightingTest("unresolved-ns-prefix-2.rnc");
+    relaxNg.get().doHighlightingTest("unresolved-ns-prefix-2.rnc");
   }
 
+  @Test
   public void testUnresolvedNsPrefix3() {
-    doHighlightingTest("unresolved-ns-prefix-3.rnc");
+    relaxNg.get().doHighlightingTest("unresolved-ns-prefix-3.rnc");
   }
 
+  @Test
   public void testCreateNsPrefix() {
-    doTestQuickFix("create-ns-prefix-1", "rnc");
+    relaxNg.get().doTestQuickFix("create-ns-prefix-1", "rnc");
   }
 
+  @Test
   public void testDatatypePrefix() {
-    doHighlightingTest("datatype-prefix.rnc");
+    relaxNg.get().doHighlightingTest("datatype-prefix.rnc");
   }
 
+  @Test
   public void testUnresolvedDatatypePrefix1() {
-    doHighlightingTest("unresolved-datatype-prefix-1.rnc");
+    relaxNg.get().doHighlightingTest("unresolved-datatype-prefix-1.rnc");
   }
 
+  @Test
   public void testUnresolvedDatatypePrefix2() {
-    doHighlightingTest("unresolved-datatype-prefix-2.rnc");
+    relaxNg.get().doHighlightingTest("unresolved-datatype-prefix-2.rnc");
   }
 
+  @Test
   public void testCreateDatatypesPrefix() {
-    doTestQuickFix("create-datatypes-prefix-1", "rnc");
+    relaxNg.get().doTestQuickFix("create-datatypes-prefix-1", "rnc");
   }
 
+  @Test
   public void testUnresolvedInclude() {
-    doHighlightingTest("unresolved-include.rnc");
+    relaxNg.get().doHighlightingTest("unresolved-include.rnc");
   }
 
+  @Test
   public void testUnresolvedExternal() {
-    doHighlightingTest("unresolved-external.rnc");
+    relaxNg.get().doHighlightingTest("unresolved-external.rnc");
   }
 
+  @Test
   public void testParentRef() {
-    doHighlightingTest("parent-ref.rnc");
+    relaxNg.get().doHighlightingTest("parent-ref.rnc");
   }
 
+  @Test
   public void testBadParentRef1() {
-    doHighlightingTest("bad-parent-ref-1.rnc");
+    relaxNg.get().doHighlightingTest("bad-parent-ref-1.rnc");
   }
 
+  @Test
   public void testAnnotation() {
-    doHighlightingTest("annotation.rnc");
+    relaxNg.get().doHighlightingTest("annotation.rnc");
   }
 
   @CopyFile("fo/*.rnc")
+  @Test
   public void testFoMain() {
-    doHighlightingTest("fo/main.rnc");
+    relaxNg.get().doHighlightingTest("fo/main.rnc");
   }
 
   @CopyFile("fo/*.rnc")
+  @Test
   public void testFoElements() {
-    doHighlightingTest("fo/elements.rnc");
+    relaxNg.get().doHighlightingTest("fo/elements.rnc");
   }
 
+  @Test
   public void testFoDatatype() {
-    doHighlightingTest("fo/datatype.rnc");
+    relaxNg.get().doHighlightingTest("fo/datatype.rnc");
   }
 
+  @Test
   public void testRngSchema() {
-    doHighlightingTest("rng-schema.rnc");
+    relaxNg.get().doHighlightingTest("rng-schema.rnc");
   }
 
+  @Test
   public void testDocbook() {
-    doHighlightingTest("docbook.rnc");
+    relaxNg.get().doHighlightingTest("docbook.rnc");
   }
 }

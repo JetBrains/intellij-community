@@ -146,7 +146,6 @@ jvm_library(
         "//platform/core-impl",
         "//xml/xml-analysis-api:analysis",
         "//xml/relaxng",
-        "//libraries/junit4",
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",

@@ -16,40 +16,56 @@
 
 package org.intellij.plugins.relaxNG;
 
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.plugins.testUtil.CopyFile;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
 
 @CopyFile("*.rng")
-public class AttributeCompletionTest extends HighlightingTestBase {
-  @Override
-  public String getTestDataPath() {
-    return "completion";
-  }
+@TestApplication
+public class AttributeCompletionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "completion");
 
+  @Test
   public void testAttributeCompletion1() {
-    doTestCompletion("attribute-completion-1.xml", new String[]{ "foo" });
+    relaxNg.get().doTestCompletion("attribute-completion-1.xml", new String[]{ "foo" });
   }
 
+  @Test
   public void testAttributeCompletion2() {
-    doTestCompletion("attribute-completion-2.xml", new String[]{ "1.0" });
+    relaxNg.get().doTestCompletion("attribute-completion-2.xml", new String[]{ "1.0" });
   }
 
+  @Test
   public void testAttributeCompletion3() {
-    doTestCompletion("attribute-completion-3.xml", "1.0", "2.0");
+    relaxNg.get().doTestCompletion("attribute-completion-3.xml", "1.0", "2.0");
   }
 
+  @Test
   public void testAttributeCompletion4() {
-    doTestCompletion("attribute-completion-4.xml", "1.0", "2.0");
+    relaxNg.get().doTestCompletion("attribute-completion-4.xml", "1.0", "2.0");
   }
 
+  @Test
   public void testAttributeCompletion5() {
-    doTestCompletion("attribute-completion-5.xml", "foo", "bar");
+    relaxNg.get().doTestCompletion("attribute-completion-5.xml", "foo", "bar");
   }
 
+  @Test
   public void testAttributeCompletion6() {
-    doTestCompletion("attribute-completion-6.xml", "p:foo", "p:bar");
+    relaxNg.get().doTestCompletion("attribute-completion-6.xml", "p:foo", "p:bar");
   }
 
+  @Test
   public void testAttrCombine() {
-    doTestCompletion("attr-combine.xml", "foo", "bar");
+    relaxNg.get().doTestCompletion("attr-combine.xml", "foo", "bar");
   }
 }

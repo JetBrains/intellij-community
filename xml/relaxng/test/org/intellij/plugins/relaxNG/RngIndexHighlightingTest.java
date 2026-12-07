@@ -16,47 +16,63 @@
 
 package org.intellij.plugins.relaxNG;
 
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.plugins.testUtil.CopyFile;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.intellij.plugins.relaxNG.RelaxNgTestFixtureKt.relaxNgFixture;
 
 @CopyFile("*.rng")
-public class RngIndexHighlightingTest extends AbstractIndexTest {
+@TestApplication
+public class RngIndexHighlightingTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private final TestFixture<RelaxNgTestFixture> relaxNg = relaxNgFixture(codeInsightFixture, "highlighting/rng");
 
-  @Override
-  public String getTestDataPath() {
-    return "highlighting/rng";
-  }
-
+  @Test
   public void testInspectionUnusedDefine1() {
-    doHighlightingTest("unused-define-1.rng");
+    relaxNg.get().doHighlightingTest("unused-define-1.rng");
   }
 
+  @Test
   public void testInspectionUnusedDefine2() {
-    doHighlightingTest("unused-define-2.rng");
+    relaxNg.get().doHighlightingTest("unused-define-2.rng");
   }
 
+  @Test
   public void testInspectionDefine1() {
-    doHighlightingTest("used-define-1.rng");
+    relaxNg.get().doHighlightingTest("used-define-1.rng");
   }
 
+  @Test
   public void testInspectionDefine2() {
-    doHighlightingTest("used-define-2.rng");
+    relaxNg.get().doHighlightingTest("used-define-2.rng");
   }
 
+  @Test
   public void testInspectionDefine3() {
-    doHighlightingTest("used-define-3-include.rng");
+    relaxNg.get().doHighlightingTest("used-define-3-include.rng");
   }
 
+  @Test
   public void testIncludedGrammarWithoutStart() {
     // adding a <weak_warning> tag doesn't work because it seems to prevent the index to recognize the file
     // because the replacement is done *after* building the index :(
-    doCustomHighlighting("included-grammar.rng", false, false);
+    relaxNg.get().doCustomHighlighting("included-grammar.rng", false, false);
   }
 
+  @Test
   public void testBackwardIncludeRef() {
-    doHighlightingTest("backward-include-ref.rng");
+    relaxNg.get().doHighlightingTest("backward-include-ref.rng");
   }
 
+  @Test
   public void testUnrelatedBackwardIncludeRef() {
-    doHighlightingTest("backward-with-include.rng");
+    relaxNg.get().doHighlightingTest("backward-with-include.rng");
   }
 }
