@@ -182,6 +182,18 @@ class TerminalEmulatorSnapshotTest {
   }
 
   @Test
+  fun keepsUnfinishedClipboardWrite() = continuationSession(maxContinuationBytes = 64) { session ->
+    val payload = base64("hello")
+    session.write("$ESC_STR]52;c;${payload.take(4)}") // an OSC 52 that stops inside its payload
+
+    session.restore().use { restored ->
+      restored.write("${payload.drop(4)}$BELL_CHAR")
+      restored.assertClipboardWrites(TerminalClipboardWrite(TerminalClipboardLocation.STANDARD, "hello"))
+    }
+    session.assertClipboardWrites()
+  }
+
+  @Test
   fun noSnapshotInsideEscapeSequenceWithoutContinuationLimit() = session(10, 3) { session ->
     session.write(csi("3"))
     assertThat(session.emulator.encodeSnapshot()).isNull()

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.emulator.impl.ghostty.bindings
 
+import com.intellij.terminal.emulator.impl.ghostty.GhosttyClipboardWrite
 import com.intellij.terminal.emulator.impl.ghostty.GhosttySizeHandler
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -15,7 +16,8 @@ import java.lang.foreign.MemoryLayout.PathElement.groupElement
 /**
  * Verifies every hand-written struct layout against `ghostty_type_json()`, the layout
  * description compiled into the bundled library: the layouts in [GhosttyLayouts] and
- * the ones a feature class owns, such as [GhosttySizeHandler.SIZE_REPORT_SIZE].
+ * the ones a feature class owns, such as [GhosttySizeHandler.SIZE_REPORT_SIZE] and
+ * [GhosttyClipboardWrite.WRITE].
  *
  * A library release can reorder or resize fields. Without this check, a
  * library upgrade whose layouts drifted would not fail anywhere, and the bridge
@@ -73,6 +75,33 @@ internal class GhosttyStructLayoutsTest {
     assertThat(GhosttySizeHandler.OFF_COLUMNS).isEqualTo(size.offset("columns"))
     assertThat(GhosttySizeHandler.OFF_CELL_WIDTH).isEqualTo(size.offset("cell_width"))
     assertThat(GhosttySizeHandler.OFF_CELL_HEIGHT).isEqualTo(size.offset("cell_height"))
+  }
+
+  @Test
+  fun clipboardWrite() {
+    val write = struct("GhosttyClipboardWrite")
+    assertLayoutMatches(GhosttyClipboardWrite.WRITE, write,
+                        "location", "contents", "contents_len", "name", "granted", "can_remember", "ctx", "reply")
+    assertThat(GhosttyClipboardWrite.OFF_WRITE_LOCATION).isEqualTo(write.offset("location"))
+    assertThat(GhosttyClipboardWrite.OFF_WRITE_CONTENTS).isEqualTo(write.offset("contents"))
+    assertThat(GhosttyClipboardWrite.OFF_WRITE_CONTENTS_LEN).isEqualTo(write.offset("contents_len"))
+    assertThat(GhosttyClipboardWrite.OFF_WRITE_REPLY).isEqualTo(write.offset("reply"))
+  }
+
+  @Test
+  fun clipboardContent() {
+    val content = struct("GhosttyClipboardContent")
+    assertLayoutMatches(GhosttyClipboardWrite.CONTENT, content, "mime", "data")
+    assertThat(GhosttyClipboardWrite.OFF_CONTENT_MIME).isEqualTo(content.offset("mime"))
+    assertThat(GhosttyClipboardWrite.OFF_CONTENT_DATA).isEqualTo(content.offset("data"))
+  }
+
+  @Test
+  fun clipboardWriteReply() {
+    val reply = struct("GhosttyClipboardWriteReply")
+    assertLayoutMatches(GhosttyClipboardWrite.REPLY, reply, "size", "result", "remember")
+    assertThat(GhosttyClipboardWrite.OFF_REPLY_SIZE).isEqualTo(reply.offset("size"))
+    assertThat(GhosttyClipboardWrite.OFF_REPLY_RESULT).isEqualTo(reply.offset("result"))
   }
 
   @Test
