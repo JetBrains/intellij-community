@@ -41,6 +41,7 @@ com.intellij.lang.javascript.ProjectFileIndexSupport
 com.intellij.lang.javascript.StubIndexSupport
 com.intellij.lang.javascript.ecmascript6.TypeScriptServiceResolveFacade
 com.intellij.lang.javascript.findUsages.JSFindUsagesFusService
+com.intellij.lang.javascript.flex.ActionScriptPsiExtensions
 com.intellij.lang.javascript.flow.flowconfig.FlowJSConfigService
 com.intellij.lang.javascript.index.JSIndexContentSupport
 com.intellij.lang.javascript.index.JSIndexedRootProviderSupport
