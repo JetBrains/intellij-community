@@ -4,6 +4,7 @@ package com.intellij.openapi.vcs.changes.ui
 import com.intellij.ide.ui.search.SearchUtil
 import com.intellij.openapi.observable.properties.AtomicBooleanProperty
 import com.intellij.openapi.options.UiDslUnnamedConfigurable
+import com.intellij.openapi.project.DumbUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vcs.CheckinProjectPanel
 import com.intellij.openapi.vcs.VcsBundle
@@ -73,7 +74,10 @@ open class BooleanCommitOption(
     setSelected(getter())
     if (disableWhenDumb && !isInSettings) {
       CheckinHandlerUtil.disableWhenDumb(project, checkBox,
-                                         VcsBundle.message("changes.impossible.until.indices.are.up.to.date"))
+                                         DumbUtil.dumbModeMessage(
+                                           VcsBundle.message("changes.impossible.until.indices.are.up.to.date"),
+                                           VcsBundle.message("changes.impossible.in.light.mode"),
+                                         ))
     }
   }
 

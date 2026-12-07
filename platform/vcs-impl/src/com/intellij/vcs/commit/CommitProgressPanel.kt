@@ -309,7 +309,8 @@ open class CommitProgressPanel(project: Project, parentDisposable: Disposable) :
           announceCommitErrorAlarm?.cancelAndRequest()
         }
       }
-      isDumbMode && shouldWarnAboutDumbMode -> label.setWarning(message("label.commit.checks.not.available.during.indexing"))
+      isDumbMode && shouldWarnAboutDumbMode ->
+        label.setWarning(message("label.commit.checks.not.available.during.indexing"))
       else -> label.isVisible = false
     }
     revalidatePanel()

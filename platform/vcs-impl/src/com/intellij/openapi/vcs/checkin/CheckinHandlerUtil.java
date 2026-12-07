@@ -4,6 +4,7 @@ package com.intellij.openapi.vcs.checkin;
 import com.intellij.openapi.components.impl.stores.IProjectStore;
 import com.intellij.openapi.fileTypes.FileTypeRegistry;
 import com.intellij.openapi.project.DumbService;
+import com.intellij.openapi.project.DumbUtil;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.OutOfSourcesChecker;
 import com.intellij.openapi.roots.GeneratedSourcesFilter;
@@ -64,7 +65,8 @@ public final class CheckinHandlerUtil {
   }
 
   public static void disableWhenDumb(@NotNull Project project, @NotNull JCheckBox checkBox, @NotNull @Nls String tooltip) {
-    boolean dumb = DumbService.isDumb(project);
+    // A startup activity starts the hold of an endless dumb mode, so isDumb(project) can read false for a moment after the open.
+    boolean dumb = DumbService.isDumb(project) || DumbUtil.getInstance().isDumbModeEndless(project);
     checkBox.setEnabled(!dumb);
     checkBox.setToolTipText(dumb ? tooltip : "");
   }

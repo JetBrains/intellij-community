@@ -20,6 +20,7 @@ import com.intellij.openapi.options.UnnamedConfigurable
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.DumbService.Companion.isDumb
 import com.intellij.openapi.project.DumbService.DumbModeListener
+import com.intellij.openapi.project.DumbUtil
 import com.intellij.openapi.roots.ex.ProjectRootManagerEx
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.HtmlBuilder
@@ -434,7 +435,8 @@ abstract class NonModalCommitWorkflowHandler<W : NonModalCommitWorkflow, U : Non
       !dumbService.isUsableInCurrentContext(commitCheck)
     }
 
-    if (hasBlockedSmartChecks) {
+    // In an endless dumb mode, a blocked check is unavailable, not late. runCommitCheck skips it, so the commit needs no "commit anyway".
+    if (hasBlockedSmartChecks && !DumbUtil.getInstance().isDumbModeEndless(project)) {
       smartChecksWereBlocked = true
       ui.commitProgressUi.showWarningAboutDumbMode()
       CommitSessionCollector.getInstance(project).logSmartCommitCheckBlocked()

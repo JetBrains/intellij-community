@@ -12,6 +12,7 @@ import com.intellij.openapi.progress.coroutineToIndicator
 import com.intellij.openapi.project.DumbModeBlockedFunctionality
 import com.intellij.openapi.project.DumbModeBlockedFunctionalityCollector
 import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.project.DumbUtil
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.HtmlBuilder
 import com.intellij.openapi.util.text.HtmlChunk
@@ -160,7 +161,9 @@ class PostCommitChecksHandler(val project: Project) {
   ): List<CommitProblem> {
     val problems = mutableListOf<CommitProblem>()
 
-    if (commitChecks.any { !DumbService.getInstance(project).isUsableInCurrentContext(it) }) {
+    // In an endless dumb mode, a blocked check is unavailable, not a problem to report. runCommitCheck skips it.
+    if (!DumbUtil.getInstance().isDumbModeEndless(project) &&
+        commitChecks.any { !DumbService.getInstance(project).isUsableInCurrentContext(it) }) {
       problems += TextCommitProblem(VcsBundle.message("before.checkin.post.commit.error.dumb.mode"))
       DumbModeBlockedFunctionalityCollector.logFunctionalityBlocked(project, DumbModeBlockedFunctionality.PostCommitCheck)
     }
