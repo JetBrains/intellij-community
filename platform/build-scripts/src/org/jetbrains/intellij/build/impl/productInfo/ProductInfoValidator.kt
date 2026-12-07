@@ -40,10 +40,7 @@ internal fun validateProductJson(archiveFile: Path, pathInArchive: String, conte
  * (the first part specifies a path to the archive, the second part - a path inside the archive)
  */
 internal fun validateProductJson(jsonText: String, installationDirectories: List<Path>, installationArchives: List<Pair<Path, String>>, context: BuildContext) {
-  val schemaPath = context.paths.communityHomeDir.resolve("platform/buildData/resources/product-info.schema.json")
-  verifyJsonBySchema(jsonText, schemaPath, context.messages)
-
-  val productJson = jsonEncoder.decodeFromString<ProductInfoData>(jsonText)
+  val productJson = decodeProductJson(jsonText, context)
   val installation = Installation(installationDirectories, installationArchives)
   if (!context.isLanguageServer) {
     installation.checkFileExists(productJson.svgIconPath, description = "svg icon")
@@ -60,6 +57,15 @@ internal fun validateProductJson(jsonText: String, installationDirectories: List
       installation.checkDirectoryExists(directory, description = "${os} native library directory")
     }
   }
+}
+
+/**
+ * Checks [jsonText] against the schema of `product-info.json`, and decodes it. The function checks no path of the file.
+ */
+internal fun decodeProductJson(jsonText: String, context: BuildContext): ProductInfoData {
+  val schemaPath = context.paths.communityHomeDir.resolve("platform/buildData/resources/product-info.schema.json")
+  verifyJsonBySchema(jsonText, schemaPath, context.messages)
+  return jsonEncoder.decodeFromString<ProductInfoData>(jsonText)
 }
 
 /**

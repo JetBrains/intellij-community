@@ -21,6 +21,7 @@ import org.jetbrains.intellij.build.impl.productInfo.generateEmbeddedFrontendLau
 import org.jetbrains.intellij.build.impl.productInfo.generateIjLightLaunchData
 import org.jetbrains.intellij.build.impl.productInfo.generateProductInfoJson
 import org.jetbrains.intellij.build.impl.productInfo.resolveProductInfoJsonSibling
+import org.jetbrains.intellij.build.impl.productInfo.decodeProductJson
 import org.jetbrains.intellij.build.impl.productInfo.validateProductJson
 import org.jetbrains.intellij.build.impl.productInfo.writeProductInfoJson
 import org.jetbrains.intellij.build.impl.qodana.generateQodanaLaunchData
@@ -172,8 +173,9 @@ class LinuxDistributionBuilder(
    * [home] is the staged home of the same export.
    *
    * Bazel writes the archive with the modes and the links of the export, see `light_linux_archive` of `build/light_installers.bzl`.
-   * The build checks its root directory, its `product-info.json` and the executable permissions of the patterns. The archive
-   * keeps every runtime file, so the product must exclude no runtime path.
+   * The validation action `dist check-linux-archive` of the rule compares the archive with the export and checks the paths of
+   * its `product-info.json`. This method checks the root directory against [rootDirectoryName] and `product-info.json` against
+   * its schema. The archive keeps every runtime file, so the product must exclude no runtime path.
    */
   fun publishBazelArchive(archive: Path, home: Path, arch: JvmArchitecture) {
     check(!customizer.buildArtifactWithoutRuntime) { "A Bazel installer export gives no Linux .tar.gz without the runtime" }
@@ -192,12 +194,11 @@ class LinuxDistributionBuilder(
           Files.copy(archive, tarPath, StandardCopyOption.REPLACE_EXISTING)
           val root = readTarRootDirectoryName(tarPath)
           check(root == rootDirectoryName) { "The root directory of $archive is '$root', and the build expects '$rootDirectoryName'" }
-          validateProductJson(tarPath, rootDirectoryName, context)
           val tarProductInfoJsonPath = tarPath.resolveProductInfoJsonSibling()
           copyFile(home.resolve(PRODUCT_INFO_FILE_NAME), tarProductInfoJsonPath)
+          decodeProductJson(Files.readString(tarProductInfoJsonPath), context)
           context.notifyArtifactBuilt(tarProductInfoJsonPath)
           context.notifyArtifactBuilt(tarPath)
-          checkExecutablePermissions(distribution = tarPath, root = rootDirectoryName, includeRuntime = true, arch, targetLibcImpl, context)
           tarPath
         }
       }
