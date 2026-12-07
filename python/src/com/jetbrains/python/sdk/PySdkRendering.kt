@@ -116,7 +116,7 @@ private val Sdk.renderedSdkType: PyRenderedSdkType
  * [value] is whatever the heterogeneous list holds: a [PyInterpreterItem], a [PySdkToInstall] offer, a plain label, or
  * `null` for the "project default" row. Everything an item needs was computed off the EDT, so this only reads.
  *
- * @param nullItem the interpreter the "project default" row stands for, or `null` to show [nullLabel] alone.
+ * @param nullItem the interpreter the "project default" row stands for, which gives the row its icon, or `null`.
  */
 internal fun SimpleColoredComponent.customizeWithSdkValue(
   value: Any?,
@@ -129,13 +129,10 @@ internal fun SimpleColoredComponent.customizeWithSdkValue(
     }
     is PyInterpreterItem -> appendItem(value)
     is String -> append(value)
+    // The label says that the row stands for the project default, so it differs from the row of the same interpreter.
     null -> {
-      if (nullItem != null) {
-        appendItem(nullItem)
-      }
-      else {
-        append(nullLabel)
-      }
+      nullItem?.let { icon = it.icon.icon() }
+      append(nullLabel)
     }
     // A list that still holds SDKs would otherwise draw empty rows and say nothing about why.
     else -> {

@@ -62,8 +62,12 @@ class PySdkComboBox(
     }
   }
 
+  /**
+   * Writes the selection to [config]. The "Project Default" row stores no SDK, as in 2026.2: the configuration runs the
+   * SDK of its module, and an `SDK_NAME` of one machine would change the shared file on each other machine.
+   */
   fun apply(config: AbstractPythonRunConfigurationParams) {
-    config.sdk = getSelectedSdk()
+    config.sdk = if (isUseModuleSdk()) null else getSelectedSdk()
     config.isUseModuleSdk = isUseModuleSdk()
   }
 
