@@ -651,7 +651,7 @@ internal class MultipleFileMergeModel(
    */
   @RequiresEdt
   fun finishResolution() {
-    runWithModalProgressBlocking(modalTaskOwner, VcsBundle.message("multiple.file.merge.dialog.progress.title.applying.resolutions")) {
+    runWithModalProgressBlocking(modalTaskOwner, "") {
       applyResolvedFiles()
     }
   }
@@ -662,16 +662,22 @@ internal class MultipleFileMergeModel(
    */
   private suspend fun applyResolvedFiles() {
     val resolvedFiles = withContext(Dispatchers.EDT) { dataHolder.getResolvedFilesAndModels() }
-    resolvedFiles.forEach { [file, mergeModel] ->
-      if (!edtWriteAction { saveDocument(file) }) return@forEach
-      checkMarkModifiedProject(project, file)
-      try {
-        markFilesProcessed(listOf(file), mergeModel.chosenSide.toMergeResolution())
-      }
-      catch (e: Exception) {
-        // The merge session runs the code of the VCS, and it declares no exception
-        rethrowControlFlowException(e)
-        LOG.error("Cannot mark ${file.presentableUrl} as resolved", e)
+    withProgressText(VcsBundle.message("multiple.file.merge.modal.progress.applying.resolutions")) {
+      reportSequentialProgress(resolvedFiles.size) { reporter ->
+        resolvedFiles.entries.forEachIndexed { index, [file, mergeModel] ->
+          reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, resolvedFiles.size)) {
+            if (!edtWriteAction { saveDocument(file) }) return@itemStep
+            checkMarkModifiedProject(project, file)
+            try {
+              markFilesProcessed(listOf(file), mergeModel.chosenSide.toMergeResolution())
+            }
+            catch (e: Exception) {
+              // The merge session runs the code of the VCS, and it declares no exception
+              rethrowControlFlowException(e)
+              LOG.error("Cannot mark ${file.presentableUrl} as resolved", e)
+            }
+          }
+        }
       }
     }
   }
