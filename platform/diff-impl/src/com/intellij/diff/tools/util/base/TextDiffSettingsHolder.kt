@@ -16,6 +16,7 @@ import com.intellij.util.EventDispatcher
 import com.intellij.util.xmlb.annotations.OptionTag
 import com.intellij.util.xmlb.annotations.Transient
 import com.intellij.util.xmlb.annotations.XMap
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.NonNls
 import java.util.EventListener
 import java.util.TreeMap
@@ -30,6 +31,7 @@ class TextDiffSettingsHolder : PersistentStateComponent<TextDiffSettingsHolder.S
     @JvmField val CONTEXT_RANGE_MODE_LABELS: Array<String> = arrayOf("1", "2", "4", "8", DiffBundle.message("configurable.diff.collapse.unchanged.ranges.disable"))
   }
 
+  @ApiStatus.Internal
   data class SharedSettings(
     var MERGE_AUTO_APPLY_NON_CONFLICTED_CHANGES: Boolean = false,
     var MERGE_AUTO_RESOLVE_IMPORT_CONFLICTS: Boolean = false,
@@ -40,6 +42,7 @@ class TextDiffSettingsHolder : PersistentStateComponent<TextDiffSettingsHolder.S
     val eventDispatcher: EventDispatcher<TextDiffSettings.Listener> = EventDispatcher.create(TextDiffSettings.Listener::class.java)
   }
 
+  @ApiStatus.Internal
   data class PlaceSettings(
     // Diff settings
     var HIGHLIGHT_POLICY: HighlightPolicy = HighlightPolicy.BY_WORD,
@@ -223,6 +226,7 @@ class TextDiffSettingsHolder : PersistentStateComponent<TextDiffSettingsHolder.S
   }
 
 
+  @ApiStatus.Internal
   class State {
     @OptionTag
     @XMap
@@ -232,10 +236,12 @@ class TextDiffSettingsHolder : PersistentStateComponent<TextDiffSettingsHolder.S
 
   private var myState: State = State()
 
+  @ApiStatus.Internal
   override fun getState(): State {
     return copyStateWithoutDefaults()
   }
 
+  @ApiStatus.Internal
   override fun loadState(state: State) {
     myState = state
   }
