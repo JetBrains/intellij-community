@@ -69,7 +69,7 @@ class UvPipPackageManager internal constructor(
   }
 
   override suspend fun listDeclaredPackages(): PyResult<List<PythonPackage>>? =
-    getRootDependenciesFile()?.readDeclaredPackages()
+    getRootDependenciesFile()?.readDeclaredPackages(interpreter)
 
   /**
    * The tree in the shape `uv tree` gives a project. The requirements file stands for the project: the packages it

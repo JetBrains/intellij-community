@@ -106,7 +106,7 @@ open class PipPythonPackageManager(interpreter: PythonInterpreter) : PythonPacka
   override suspend fun loadPackagesCommand(): PyResult<List<PythonPackage>> = engine.loadPackagesCommand()
 
   override suspend fun listDeclaredPackages(): PyResult<List<PythonPackage>>? =
-    getRootDependenciesFile()?.readDeclaredPackages()
+    getRootDependenciesFile()?.readDeclaredPackages(interpreter)
 
   override val dependenciesFilesRelativePaths: List<Path>
     get() = listOf(

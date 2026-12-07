@@ -6,6 +6,7 @@ import com.intellij.codeInspection.ex.InspectionProfileImpl
 import com.intellij.idea.TestFor
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.application.EDT
+import com.intellij.python.sdk.backend.PythonInterpreterDetails
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.python.PyBundle
@@ -21,6 +22,9 @@ import com.jetbrains.python.packaging.common.PythonPackage
 import com.jetbrains.python.packaging.management.PythonPackageManager
 import com.jetbrains.python.packaging.management.RequirementsProviderType
 import com.jetbrains.python.packaging.management.TestPackageManagerProvider
+import com.jetbrains.python.packaging.requirement.PyRequirementEnvMarkerType
+import com.jetbrains.python.packaging.requirementsTxt.readDeclaredPackages
+import com.jetbrains.python.getOrThrow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
@@ -203,6 +207,52 @@ class DependenciesInspectionTest {
                                configuredFile = "dev-requirements.txt")
 
     assertThat(highlights).isEmpty()
+  }
+
+  /**
+   * A requirement whose environment marker does not match the interpreter is not for it, as pip skips it. The
+   * requirement on the second line shows that the file is inspected at all.
+   */
+  @TestFor(issues = ["PY-94737"])
+  @Test
+  fun testARequirementWhoseMarkerDoesNotMatchTheInterpreterIsNotReported(): Unit = timeoutRunBlocking {
+    writeMarkers(mapOf(PyRequirementEnvMarkerType.SYS_PLATFORM to "win32"))
+
+    val highlights = highlight(TestPackageManagerProvider(), "send2trash; sys_platform != 'win32'\nmypy\n")
+
+    assertEquals(PyBundle.message("INSP.dependencies.package.not.installed", "mypy"), highlights.single().description)
+  }
+
+  @TestFor(issues = ["PY-94737"])
+  @Test
+  fun testARequirementWhoseMarkerMatchesTheInterpreterIsReported(): Unit = timeoutRunBlocking {
+    writeMarkers(mapOf(PyRequirementEnvMarkerType.SYS_PLATFORM to "linux"))
+
+    val highlights = highlight(TestPackageManagerProvider(), "send2trash; sys_platform != 'win32'\n")
+
+    assertEquals(PyBundle.message("INSP.dependencies.package.not.installed", "send2trash"), highlights.single().description)
+  }
+
+  /**
+   * The declared packages of a requirements file leave out a requirement whose marker does not match the interpreter.
+   * The "Unsatisfied package requirements" inspection of a Python file reads them.
+   */
+  @TestFor(issues = ["PY-94737"])
+  @Test
+  fun testTheDeclaredPackagesLeaveOutARequirementWhoseMarkerDoesNotMatch(): Unit = timeoutRunBlocking {
+    writeMarkers(mapOf(PyRequirementEnvMarkerType.SYS_PLATFORM to "win32"))
+    val file = py.fixture.addFileToProject("declared.txt", "send2trash; sys_platform != 'win32'\nmypy\n").virtualFile
+    val interpreter = checkNotNull(findPythonInterpreterForTests(py.module))
+
+    val declared = RequirementsTxtFile(file).readDeclaredPackages(interpreter).getOrThrow()
+
+    assertThat(declared.map { it.name }).containsExactly("mypy")
+  }
+
+  /** Gives the interpreter of the module [markers], as the probe of its facts does. */
+  private suspend fun writeMarkers(markers: Map<PyRequirementEnvMarkerType, String>) {
+    val interpreter = checkNotNull(findPythonInterpreterForTests(py.module))
+    assertThat(PythonInterpreterDetails.getInstance(py.module.project).writeMarkers(interpreter, markers)).isTrue()
   }
 
   private fun packageManager(): PythonPackageManager =

@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.jetbrains.python.inspections.dependencies
 
+import com.intellij.python.sdk.backend.appliesTo
 import com.intellij.python.pyproject.model.evolution.findEvoPyProjectIfReady
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.LocalInspectionToolSession
@@ -110,7 +111,8 @@ class DependenciesInspection : LocalInspectionTool() {
       val reservedNames = NonModulePackageName.moduleNames(project)
 
       for ((pyRequirement, psiElement) in dependencyMap) {
-        if (pyRequirement.name in reservedNames) {
+        // A requirement whose environment marker does not match the interpreter is not for it, as pip skips it.
+        if (pyRequirement.name in reservedNames || !interpreter.appliesTo(pyRequirement)) {
           continue
         }
 
