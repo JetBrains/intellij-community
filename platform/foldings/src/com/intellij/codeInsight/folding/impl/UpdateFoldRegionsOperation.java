@@ -221,7 +221,7 @@ final class UpdateFoldRegionsOperation implements Runnable {
         ZOMBIE_REGION_KEY.set(region, null); // bless a zombie for a new life
       }
       else {
-        foldingModel.removeFoldRegion(zombieFoldRegion);
+        removeZombieGroup(foldingModel, zombieFoldRegion);
       }
     }
 
@@ -229,7 +229,20 @@ final class UpdateFoldRegionsOperation implements Runnable {
       region = foldingModel.createFoldRegion(range.getStartOffset(), range.getEndOffset(), placeholder, group, shouldNeverExpand);
     }
     return region;
-  } 
+  }
+
+  /**
+   * Removes the zombie and the other zombies of its group.
+   */
+  private static void removeZombieGroup(FoldingModelEx foldingModel, FoldRegion zombie) {
+    FoldingGroup group = zombie.getGroup();
+    List<FoldRegion> regions = group == null ? List.of(zombie) : List.copyOf(foldingModel.getGroupedRegions(group));
+    for (FoldRegion region : regions) {
+      if (ZOMBIE_REGION_KEY.isIn(region)) {
+        foldingModel.removeFoldRegion(region);
+      }
+    }
+  }
 
   static boolean caretInsideRange(int caretOffset, @NotNull TextRange range) {
     return range.contains(caretOffset) && range.getStartOffset() != caretOffset;
