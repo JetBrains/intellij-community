@@ -12,9 +12,7 @@ import com.intellij.openapi.actionSystem.toolbarLayout.autoLayoutStrategy
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.project.DumbAwareAction
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.Balloon
-import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.registry.Registry
@@ -37,7 +35,6 @@ import com.intellij.util.ui.components.BorderLayoutPanel
 import com.intellij.vcs.log.CommitId
 import com.intellij.vcs.log.VcsRef
 import com.intellij.vcs.log.ui.VcsLogInternalDataKeys
-import com.intellij.vcs.log.ui.details.commit.CommitMessagePopup
 import com.intellij.vcs.log.ui.frame.CommitPresentationUtil.CommitPresentation
 import com.intellij.vcs.log.ui.frame.CommitPresentationUtil.getBranchesLinkText
 import com.intellij.vcs.log.ui.frame.CommitPresentationUtil.isGoToHash
@@ -139,15 +136,6 @@ class CommitDetailsPanel @JvmOverloads constructor(private val navigate: (Commit
     messagePanel.updateMessage(presentation)
     hashAndAuthorPanel.presentation = presentation
     toolbar.updateActionsAsync()
-  }
-
-  /**
-   * Creates a popup with the message of the shown commit.
-   * Returns null when the panel has no commit.
-   */
-  fun createMessagePopup(project: Project): JBPopup? {
-    val presentation = commitPresentation ?: return null
-    return CommitMessagePopup.createPopup(project, listOf(presentation), navigate)
   }
 
   fun setRefs(references: List<VcsRef>?) {

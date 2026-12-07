@@ -425,6 +425,10 @@ public final class CommitPresentationUtil {
       return formatCommitText(myProject, myCommitId, myRawMessage, myResolvedHashes.keySet());
     }
 
+    public @NotNull CommitId getCommitId() {
+      return myCommitId;
+    }
+
     public @NotNull @Nls String getHashAndAuthor() {
       return myHashAndAuthor;
     }
