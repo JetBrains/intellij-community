@@ -2,6 +2,14 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "kotlin-gradle-multiplatform-tests_test",
+    sandbox = True,
+    tags = ["kotlin-mpp-smoke"],
+    runtime_deps = [":kotlin-gradle-multiplatform-tests_test_lib"],
+)
+### skip generation section `test intellij.kotlin.gradle.multiplatform.tests`
+
 ### auto-generated section `build intellij.kotlin.gradle.multiplatform.tests` start
 jvm_library(
     name = "kotlin-gradle-multiplatform-tests_test_lib",
@@ -77,10 +85,3 @@ jps_module(
     target = "kotlin-gradle-multiplatform-tests_test_lib",
 )
 ### auto-generated section `iml intellij.kotlin.gradle.multiplatform.tests` end
-
-### auto-generated section `test intellij.kotlin.gradle.multiplatform.tests` start
-jps_test(
-    name = "kotlin-gradle-multiplatform-tests_test",
-    runtime_deps = [":kotlin-gradle-multiplatform-tests_test_lib"],
-)
-### auto-generated section `test intellij.kotlin.gradle.multiplatform.tests` end
