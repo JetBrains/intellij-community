@@ -57,7 +57,8 @@ private const val RECENT_LIMIT = "max.recent.run.configurations"
 
 /**
  * The rows of the Run widget popup for a frame with guests: the pinned and the recent configurations of all run projects,
- * a directory for each run project, and the flat rows that a search shows. A frame with one run project has the rows of before.
+ * a directory for each run project with a configuration, and the flat rows that a search shows.
+ * A frame with one run project has the rows of before.
  */
 @TestApplication
 internal class FrameRunConfigurationsPopupTest {
@@ -88,21 +89,23 @@ internal class FrameRunConfigurationsPopupTest {
   }
 
   @Test
-  fun `each run project has a directory with the count of its configurations`(): Unit = timeoutRunBlocking {
+  fun `each run project with a configuration has a directory with the count of its configurations`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
+    val empty = openGuest("empty", owner)
     val first = openGuest("first", owner)
-    val second = openGuest("second", owner)
     addConfiguration(owner, "owner-app")
     addConfiguration(first, "first-app")
     addConfiguration(first, "first-test")
     addConfiguration(first, "first-service", folder = "Services")
+    assertThat(FrameRunConfigurations.runProjectsOf(first)).describedAs("a project without a configuration is a run project").contains(empty)
 
     val directories = popupRows(first).filter { it.tag == TAG_DIRECTORY && it.isPopupGroup }
 
-    assertThat(directories.map { it.text to it.greyText }).containsExactly("owner" to "1", "first" to "3", "second" to "0")
-    assertThat(directories.map { it.isEnabled }).describedAs("a project without a configuration has a disabled row").containsExactly(true, true, false)
+    assertThat(directories.map { it.text to it.greyText })
+      .describedAs("a run project without a configuration has no directory")
+      .containsExactly("owner" to "1", "first" to "3")
     assertThat(directories.map { it.action.isDumbAware }).describedAs("a directory shows in a dumb project").containsOnly(true)
-    val content = rowsOf(directories[1].action as ActionGroup)
+    val content = rowsOf(directories.single { it.text == "first" }.action as ActionGroup)
     assertThat(configurationNames(content.filter { it.tag != TAG_HIDDEN })).containsExactlyInAnyOrder("first-app", "first-test")
     assertThat(content.filter { it.isPopupGroup }.map { it.text }).describedAs("a folder is a sub-group of the directory").containsExactly("Services")
     assertThat(content.mapNotNull { it.greyText }).describedAs("a row of a directory needs no project text").isEmpty()
@@ -276,12 +279,6 @@ internal class FrameRunConfigurationsPopupTest {
     val tag: String? get() = action.templatePresentation.getClientProperty(ActionUtil.SEARCH_TAG)
     val greyText: String? get() = action.templatePresentation.getClientProperty(ROW_GREY_TEXT)
     val isPopupGroup: Boolean get() = action.templatePresentation.isPopupGroup
-    val isEnabled: Boolean
-      get() {
-        val event = AnActionEvent.createEvent(action, DataContext.EMPTY_CONTEXT, null, ActionPlaces.MAIN_MENU, ActionUiKind.NONE, null)
-        action.update(event)
-        return event.presentation.isEnabled
-      }
     val configuration: RunnerAndConfigurationSettings? get() = (action as? SelectConfigAction)?.configuration
     val text: String? get() = configuration?.name ?: action.templatePresentation.text
     val synonyms: List<String> get() = action.synonyms.map { it.get() }

@@ -12,7 +12,6 @@ import com.intellij.execution.impl.RunManagerImpl
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.Separator
@@ -25,7 +24,8 @@ import kotlin.math.max
 
 /**
  * The rows of the Run widget popup for a frame with several run projects, see [FrameRunConfigurations.runProjectsOf]:
- * the pinned configurations, at most [recentLimit] recent configurations of all [projects], then one directory for each project.
+ * the pinned configurations, at most [recentLimit] recent configurations of all [projects], then one directory for each project
+ * that has a configuration.
  *
  * A pinned or a recent row shows its project as grey text. Each configuration also has a flat row that only a search shows,
  * and the search finds a row by the name of its project too.
@@ -78,6 +78,7 @@ internal fun createFrameRunConfigurationsActionGroup(
 
   // the directory, its count and the rows of a search show the same configurations: the run lists hide some unknown configurations
   val directories = projects.map { it to RunManagerImpl.getInstanceImpl(it).getConfigurationsGroupedByTypeAndFolder(true) }
+    .filter { (_, configurations) -> configurations.flatSettings().isNotEmpty() }
   for ((project, configurations) in directories) {
     actions.add(createProjectDirectory(project, configurations) {
       createRunConfigurationWithInlines(project, it, runExecutor, debugExecutor, false)
@@ -132,6 +133,7 @@ private fun ConfigurationsByTypeAndFolder.flatSettings(): List<RunnerAndConfigur
 /**
  * The directory of [project]: a row with the count of [configurations], and a sub-popup with what the popup of one project shows.
  * [configurations] are the configurations of the run lists of the project, see [RunManagerImpl.getConfigurationsGroupedByTypeAndFolder].
+ * The caller gives at least one configuration.
  */
 private fun createProjectDirectory(
   project: Project,
@@ -152,11 +154,5 @@ private fun createProjectDirectory(
     }
 
     override fun getChildren(e: AnActionEvent?): Array<out AnAction> = arrayOf(content)
-
-    override fun update(e: AnActionEvent) {
-      e.presentation.isEnabled = count > 0
-    }
-
-    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
   }
 }
