@@ -127,7 +127,7 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
     assertThat(tabs).hasSize(2)
     for (tab in tabs) {
       assertThat(tab.`object`).isInstanceOf(EditorTabKey::class.java)
-      assertThat((tab.`object` as EditorTabKey).project).isSameAs(project)
+      assertThat(tab.editorTabKeyImpl!!.composite.project).isSameAs(project)
     }
 
     val tabOfFirst = tabs.first { it.editorTabKeyImpl?.composite?.file == getSourceFile("1.txt") }
