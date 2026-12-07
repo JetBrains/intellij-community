@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.folding.impl
 
+import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
+import com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerEx
 import com.intellij.codeInsight.folding.CodeFoldingManager
 import com.intellij.formatting.visualLayer.visualFormattingElementKey
 import com.intellij.openapi.application.EDT
@@ -14,14 +16,18 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.impl.FoldingKeys.ZOMBIE_REGION_KEY
 import com.intellij.openapi.editor.impl.zombie.CleaverNecromancer
+import com.intellij.openapi.editor.impl.zombie.CodeFoldingZombieUtils
 import com.intellij.openapi.editor.impl.zombie.Necromancer
 import com.intellij.openapi.editor.impl.zombie.NecromancerAwaker
 import com.intellij.openapi.editor.impl.zombie.Recipe
 import com.intellij.openapi.editor.impl.zombie.SpawnRecipe
 import com.intellij.openapi.editor.impl.zombie.TurningRecipe
+import com.intellij.openapi.fileEditor.FileEditor
+import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.blockingContextToIndicator
+import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.ide.diagnostic.startUpPerformanceReporter.FUSProjectHotStartUpMeasurer
@@ -29,27 +35,83 @@ import com.intellij.platform.ide.diagnostic.startUpPerformanceReporter.FUSProjec
 import com.intellij.psi.PsiCompiledFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.util.SlowOperations
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.CancellationException
 
 
 internal class CodeFoldingNecromancerAwaker : NecromancerAwaker<CodeFoldingZombie> {
   override fun awake(project: Project, coroutineScope: CoroutineScope): Necromancer<CodeFoldingZombie> {
-    return CodeFoldingNecromancer(project, coroutineScope)
+    val necromancer = CodeFoldingNecromancer(project, coroutineScope)
+    necromancer.subscribeDaemonFinished()
+    return necromancer
   }
 }
 
 private class CodeFoldingNecromancer(
-  project: Project,
-  coroutineScope: CoroutineScope,
+  private val project: Project,
+  private val coroutineScope: CoroutineScope,
 ) : CleaverNecromancer<CodeFoldingZombie, FoldLimb>(
   project,
   coroutineScope,
   "graved-code-folding",
   CodeFoldingNecromancy,
 ) {
+
+  /**
+   * Removes the zombies of the folding passes from an editor when the daemon completes the highlighting of its file.
+   * The other zombies stay until [CodeFoldingZombieUtils.postponeAndScheduleCleanupZombieRegions] removes them.
+   */
+  fun subscribeDaemonFinished() {
+    project.messageBus.connect(coroutineScope).subscribe(
+      DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC,
+      object : DaemonCodeAnalyzer.DaemonListener {
+        override fun daemonFinished(fileEditors: Collection<FileEditor>) {
+          val editors = fileEditors
+            .mapNotNull { (it as? TextEditor)?.editor }
+            .filter { canRemoveZombiesOfFoldingPasses(it) }
+          if (editors.isNotEmpty()) {
+            coroutineScope.launch(Dispatchers.EDT) {
+              for (editor in editors) {
+                removeZombiesOfFoldingPasses(editor)
+              }
+            }
+          }
+        }
+      },
+    )
+  }
+
+  private fun canRemoveZombiesOfFoldingPasses(editor: Editor): Boolean {
+    return !editor.isDisposed &&
+           CodeFoldingZombieUtils.isZombieRaised(editor) &&
+           !DumbService.getInstance(project).isDumb &&
+           CodeFoldingManagerImpl.isFoldingsInitializedInEditor(editor) &&
+           DaemonCodeAnalyzerEx.isHighlightingCompleted(editor, project)
+  }
+
+  @RequiresEdt
+  private fun removeZombiesOfFoldingPasses(editor: Editor) {
+    if (editor.isDisposed) {
+      return
+    }
+    val zombies = CodeFoldingZombieUtils.getZombieRegions(editor, false) { CodeFoldingManagerImpl.isFrontendCreated(it) }
+    if (zombies.isNotEmpty()) {
+      editor.foldingModel.runBatchFoldingOperationDoNotCollapseCaret {
+        for (zombie in zombies) {
+          if (zombie.isValid) {
+            editor.foldingModel.removeFoldRegion(zombie)
+          }
+        }
+      }
+    }
+    if (CodeFoldingZombieUtils.getZombieRegions(editor, false) { true }.isEmpty()) {
+      CodeFoldingZombieUtils.setZombieRaised(editor, false)
+    }
+  }
 
   override fun enoughMana(recipe: Recipe): Boolean {
     return true
