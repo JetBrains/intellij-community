@@ -523,7 +523,6 @@ class FilePathField(ChoiceField):
         recursive: bool = False,
         allow_files: bool = True,
         allow_folders: bool = False,
-        choices: _ChoicesInput | _ChoicesCallable = ...,
         required: bool = ...,
         widget: Widget | type[Widget] | None = ...,
         label: _StrOrPromise | None = ...,

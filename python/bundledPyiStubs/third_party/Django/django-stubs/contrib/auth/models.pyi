@@ -9,7 +9,6 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.db.models import QuerySet
 from django.db.models.base import Model
-from django.db.models.expressions import Combinable
 from django.db.models.manager import EmptyManager
 from django.utils.functional import _StrOrPromise
 from typing_extensions import TypeVar
@@ -24,35 +23,39 @@ _UserModel: TypeAlias = type[_User]
 _AnyUser: TypeAlias = _User | AnonymousUser
 
 # These are only needed for generic classes in order to bind to a specific implementation
-_AnyUserType = TypeVar("_AnyUserType", bound=_AnyUser)  # noqa: PYI018
+_AnyUserType = TypeVar("_AnyUserType", bound=_AnyUser)  # ruff: ignore[unused-private-type-var]
 
 # do not use the alias `_User` so the bound remains at `AbstractBaseUser`
 _UserType = TypeVar("_UserType", bound=AbstractBaseUser)
 
 def update_last_login(sender: _UserModel, user: _User, **kwargs: Any) -> None: ...
 
-class PermissionManager(models.Manager[Permission]):
-    def get_by_natural_key(self, codename: str, app_label: str, model: str) -> Permission: ...
+_PermissionT = TypeVar("_PermissionT", bound=Permission)
+
+class PermissionManager(models.Manager[_PermissionT]):
+    def get_by_natural_key(self, codename: str, app_label: str, model: str) -> _PermissionT: ...
 
 class Permission(models.Model):
     content_type_id: int
-    objects: ClassVar[PermissionManager]
+    objects: ClassVar[PermissionManager[Self]]
 
-    name: models.CharField[str | int | Combinable, str]
-    content_type: models.ForeignKey[ContentType | Combinable, ContentType]
-    codename: models.CharField[str | int | Combinable, str]
+    name: models.CharField[str | int, str]
+    content_type: models.ForeignKey[ContentType, ContentType]
+    codename: models.CharField[str | int, str]
     @property
     def user_perm_str(self) -> str: ...
     def natural_key(self) -> tuple[str, str, str]: ...
 
-class GroupManager(models.Manager[Group]):
-    def get_by_natural_key(self, name: str) -> Group: ...
-    async def aget_by_natural_key(self, name: str) -> Group: ...
+_GroupT = TypeVar("_GroupT", bound=Group)
+
+class GroupManager(models.Manager[_GroupT]):
+    def get_by_natural_key(self, name: str) -> _GroupT: ...
+    async def aget_by_natural_key(self, name: str) -> _GroupT: ...
 
 class Group(models.Model):
-    objects: ClassVar[GroupManager]
+    objects: ClassVar[GroupManager[Self]]
 
-    name: models.CharField[str | int | Combinable, str]
+    name: models.CharField[str | int, str]
     permissions = models.ManyToManyField(Permission)
     def natural_key(self) -> tuple[str]: ...
 
@@ -79,7 +82,7 @@ class UserManager(BaseUserManager[_UserType]):
     ) -> QuerySet[_UserType]: ...
 
 class PermissionsMixin(models.Model):
-    is_superuser: models.BooleanField[bool | Combinable, bool]
+    is_superuser: models.BooleanField[bool, bool]
     groups = models.ManyToManyField(Group)
     user_permissions = models.ManyToManyField(Permission)
 
@@ -104,16 +107,16 @@ class AbstractUser(AbstractBaseUser, PermissionsMixin):
 
     class Meta:
         abstract: ClassVar[bool]
-        verbose_name: ClassVar[str]
-        verbose_name_plural: ClassVar[str]
+        verbose_name: ClassVar[_StrOrPromise]
+        verbose_name_plural: ClassVar[_StrOrPromise]
 
-    username: models.CharField[str | int | Combinable, str]
-    first_name: models.CharField[str | int | Combinable, str]
-    last_name: models.CharField[str | int | Combinable, str]
-    email: models.EmailField[str | Combinable, str]
-    is_staff: models.BooleanField[bool | Combinable, bool]
-    is_active: models.BooleanField[bool | Combinable, bool]
-    date_joined: models.DateTimeField[str | dt.datetime | dt.date | Combinable, dt.datetime]
+    username: models.CharField[str | int, str]
+    first_name: models.CharField[str | int, str]
+    last_name: models.CharField[str | int, str]
+    email: models.EmailField[str, str]
+    is_staff: models.BooleanField[bool, bool]
+    is_active: models.BooleanField[bool, bool]
+    date_joined: models.DateTimeField[str | dt.datetime | dt.date, dt.datetime]
 
     objects: ClassVar[UserManager[Self]]
 
@@ -136,18 +139,18 @@ class AnonymousUser:
     is_active: Literal[False]
     is_superuser: Literal[False]
     def __int__(self) -> Never: ...
-    def save(self) -> None: ...
-    def delete(self) -> None: ...
-    def set_password(self, raw_password: str | None) -> None: ...
-    def check_password(self, raw_password: str | None) -> bool: ...
+    def save(self) -> Never: ...
+    def delete(self) -> Never: ...
+    def set_password(self, raw_password: str | None) -> Never: ...
+    def check_password(self, raw_password: str | None) -> Never: ...
     @property
     def groups(self) -> EmptyManager[Group]: ...
     @property
     def user_permissions(self) -> EmptyManager[Permission]: ...
     def get_user_permissions(self, obj: Model | None = ...) -> set[str]: ...
     async def aget_user_permissions(self, obj: Model | None = ...) -> set[str]: ...
-    def get_group_permissions(self, obj: Model | None = ...) -> set[Any]: ...
-    async def aget_group_permissions(self, obj: Model | None = ...) -> set[Any]: ...
+    def get_group_permissions(self, obj: Model | None = ...) -> set[str]: ...
+    async def aget_group_permissions(self, obj: Model | None = ...) -> set[str]: ...
     def get_all_permissions(self, obj: Model | None = ...) -> set[str]: ...
     async def aget_all_permissions(self, obj: Model | None = ...) -> set[str]: ...
     def has_perm(self, perm: str, obj: Model | None = ...) -> bool: ...

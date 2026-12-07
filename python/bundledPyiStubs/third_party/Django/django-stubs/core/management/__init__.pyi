@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal, overload
 
 from .base import BaseCommand as BaseCommand
 from .base import CommandError as CommandError
@@ -8,7 +8,24 @@ from .base import handle_default_options as handle_default_options
 def find_commands(management_dir: str) -> list[str]: ...
 def load_command_class(app_name: str, name: str) -> BaseCommand: ...
 def get_commands() -> dict[str, str]: ...
-def call_command(command_name: BaseCommand | str, *args: Any, **options: Any) -> str: ...
+
+# Built-in commands whose `handle()` always returns a string
+@overload
+def call_command(
+    command_name: Literal[
+        "changepassword",
+        "diffsettings",
+        "findstatic",
+        "ogrinspect",
+        "sqlflush",
+        "sqlmigrate",
+        "sqlsequencereset",
+    ],
+    *args: Any,
+    **options: Any,
+) -> str: ...
+@overload
+def call_command(command_name: BaseCommand | str, *args: Any, **options: Any) -> str | None: ...
 
 class ManagementUtility:
     argv: list[str]

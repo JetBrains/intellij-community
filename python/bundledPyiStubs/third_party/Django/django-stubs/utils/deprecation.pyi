@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from types import FunctionType, MethodType
 from typing import Any, ClassVar, Protocol, TypeAlias, type_check_only
 
-from _typeshed import Self as MetaclassSelf  # noqa: TID251
+from _typeshed import Self as MetaclassSelf  # ruff: ignore[banned-api]
 from django.http.request import HttpRequest
 from django.http.response import HttpResponseBase
 from typing_extensions import TypeVar
@@ -12,9 +12,10 @@ _C = TypeVar("_C", bound=Callable[..., Any])
 def django_file_prefixes() -> tuple[str, ...]: ...
 
 class RemovedInNextVersionWarning(DeprecationWarning): ...
-class RemovedInDjango70Warning(PendingDeprecationWarning): ...
+class RemovedInDjango2028Warning(PendingDeprecationWarning): ...
 
-RemovedAfterNextVersionWarning: TypeAlias = RemovedInDjango70Warning
+RemovedAfterNextVersionWarning: TypeAlias = RemovedInDjango2028Warning
+RemovedInDjango70Warning: TypeAlias = RemovedInDjango2028Warning
 
 def warn_about_external_use(
     message: str,
