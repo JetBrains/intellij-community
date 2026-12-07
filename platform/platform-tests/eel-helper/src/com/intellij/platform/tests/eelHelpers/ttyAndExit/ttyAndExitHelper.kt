@@ -4,6 +4,10 @@ package com.intellij.platform.tests.eelHelpers.ttyAndExit
 import org.jetbrains.annotations.TestOnly
 import org.jline.terminal.Terminal
 import org.jline.terminal.TerminalBuilder
+import com.sun.jna.Function
+import com.sun.jna.Native
+import com.sun.jna.NativeLibrary
+import com.sun.jna.Platform
 import sun.misc.Signal
 import sun.misc.SignalHandler
 import kotlin.system.exitProcess
@@ -41,6 +45,24 @@ internal fun startTtyAndExitHelper() {
 
   // Exit once SIGINT sent with terminal
   terminal.handle(Terminal.Signal.INT, OnSigint)
+
+  // Bazel's Windows test wrapper uses WaitableProcess::Create with handle_signals=false.
+  // That path sets CREATE_NEW_PROCESS_GROUP:
+  // https://github.com/bazelbuild/bazel/blob/9.0.0/src/main/native/windows/process.cc#L67-L185
+  // Windows disables Ctrl+C for a new process group:
+  // https://learn.microsoft.com/en-us/windows/win32/procthread/process-creation-flags#CREATE_NEW_PROCESS_GROUP
+  // Child processes inherit the ignore setting, so a helper can ignore Ctrl+C even with a signal handler.
+  //
+  // SetConsoleCtrlHandler(NULL, FALSE) clears the ignore setting without installing a handler:
+  // https://learn.microsoft.com/en-us/windows/console/setconsolectrlhandler#parameters
+  // Reset it before tests create child processes so that they inherit enabled Ctrl+C handling.
+  // Keep this opt-in because it also enables Ctrl+C for the test process itself.
+  if (Platform.isWindows()) {
+    val setConsoleCtrlHandler = NativeLibrary.getInstance("kernel32").getFunction("SetConsoleCtrlHandler", Function.ALT_CONVENTION)
+    check(setConsoleCtrlHandler.invokeInt(arrayOf(null, false)) != 0) {
+      "Failed to enable Ctrl+C: Windows error ${Native.getLastError()}"
+    }
+  }
 
   // The first thing to do is to print this to the stderr
   // print as chunks to emulate a slow process

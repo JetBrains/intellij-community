@@ -27,6 +27,7 @@ intellij.platform.testFramework.tests.smoke
 intellij.platform.tests.lowLevelPerformance
 intellij.platform.tests.wslPyEnv
 intellij.platform.tests.editorStress
+intellij.platform.tests.eelLocalApi
 intellij.platform.tests.wsl
 intellij.platform.vcs.impl.shared.tests
 intellij.platform.vcs.impl.tests

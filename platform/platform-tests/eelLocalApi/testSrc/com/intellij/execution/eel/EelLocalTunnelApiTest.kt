@@ -60,18 +60,16 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Creates a temp directory with a short path for Unix socket tests.
- *
- * Bazel sets java.io.tmpdir under the test tree. That path can be too long for Unix socket files.
- * Use /tmp on Unix to keep the socket path below the platform limit.
  */
 private class ShortUnixSocketTempDirFactory : TempDirFactory {
   override fun createTempDirectory(elementContext: AnnotatedElementContext, extensionContext: ExtensionContext): Path {
-    return if (SystemInfoRt.isWindows) {
-      Files.createTempDirectory("eel-test-sockets-")
+    val baseDir = if (SystemInfoRt.isWindows) {
+      Path.of(System.getenv("SystemRoot"), "Temp")
     }
     else {
-      Files.createTempDirectory(Path.of("/tmp"), "eel-test-sockets-")
+      Path.of("/tmp")
     }
+    return Files.createTempDirectory(baseDir, "eel-test-sockets-")
   }
 }
 

@@ -1,6 +1,35 @@
+load("@community//build:bazel_targets_json.bzl", "current_bazel_targets_json")
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+BAZEL_TARGETS_JSON = current_bazel_targets_json()
+
+jps_test(
+    name = "eelLocalApi_test",
+    data = [
+        "@lib//:com.fasterxml.jackson.core/jackson-annotations-2.22.jar",
+        "@lib//:net.java.dev.jna/jna-5.15.0.jar",
+        "@lib//:org.fusesource.jansi/jansi-2.4.1.jar",
+        "@lib//:org.jetbrains.kotlin/kotlin-reflect-2.5.0.jar",
+        "@lib//:org.jetbrains.kotlin/kotlin-stdlib-2.5.0.jar",
+        "@lib//:org.jetbrains/annotations-26.1.0.jar",
+        "@lib//:org.jline/jline-native-3.27.0.jar",
+        "@lib//:org.jline/jline-terminal-3.27.0.jar",
+        "@lib//:org.jline/jline-terminal-jansi-3.27.0.jar",
+        "@lib//:org.jline/jline-terminal-jna-3.27.0.jar",
+        "@lib//:tools.jackson.core/jackson-core-3.2.3.jar",
+        "@lib//:tools.jackson.core/jackson-databind-3.2.3.jar",
+        "@lib//:tools.jackson.module/jackson-module-kotlin-3.2.3.jar",
+        BAZEL_TARGETS_JSON,
+    ],
+    jvm_flags = [
+        "-Dintellij.build.bazel.targets.json.file=$(rlocationpath %s)" % BAZEL_TARGETS_JSON,
+    ],
+    tags = ["eel-local-api-tests"],
+    runtime_deps = [":eelLocalApi_test_lib"],
+)
+### skip generation section `test intellij.platform.tests.eelLocalApi`
 
 ### auto-generated section `build intellij.platform.tests.eelLocalApi` start
 jvm_library(
@@ -231,10 +260,3 @@ jps_module(
     target = "eelLocalApi_test_lib",
 )
 ### auto-generated section `iml intellij.platform.tests.eelLocalApi` end
-
-### auto-generated section `test intellij.platform.tests.eelLocalApi` start
-jps_test(
-    name = "eelLocalApi_test",
-    runtime_deps = [":eelLocalApi_test_lib"],
-)
-### auto-generated section `test intellij.platform.tests.eelLocalApi` end

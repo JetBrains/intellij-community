@@ -6,6 +6,7 @@ import com.intellij.openapi.application.ArchivedCompilationContextUtil
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.platform.bazel.runfiles.BazelLabel
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
 import com.intellij.platform.eel.EelExecApi
@@ -100,21 +101,18 @@ internal class JavaMainClassExecutor(clazz: Class<*>, vararg args: String) {
     private fun getJpsModuleNameForClass(clazz: Class<*>): String {
       val jarPathForClass = PathUtil.getJarPathForClass(clazz)
       val path = Path.of(jarPathForClass)
-      val relevantJarsRoot = ArchivedCompilationContextUtil.archivedCompiledClassesLocation
+      val mapping = ArchivedCompilationContextUtil.archivedCompiledClassesMapping
 
       if (Files.isDirectory(path)) {
         // plain compilation output
         return path.name
       }
-      else if (relevantJarsRoot != null && jarPathForClass.startsWith(relevantJarsRoot)) {
+      else if (mapping != null) {
         // archived compilation output
-        val mapping = ArchivedCompilationContextUtil.archivedCompiledClassesMapping
-        checkNotNull(mapping) { "Mapping cannot be null at this point" }
         // Under Bazel the class can be loaded from a runfiles symlink while the mapping stores the canonical bazel-out path.
-        // ./bazel.cmd test --cache_test_results=no //platform/platform-tests:tests_test --test_filter=com.intellij.execution.eel.EelLocalTunnelApiTest
         val jarRealPathForClass = path.toRealPath().pathString
         val key = mapping.entries.firstOrNull { (_, value) ->
-          value == jarPathForClass || value == jarRealPathForClass
+          FileUtil.pathsEqual(value, jarPathForClass) || FileUtil.pathsEqual(value, jarRealPathForClass)
         }?.key
         if (key == null) {
           throw IllegalStateException("Cannot find path '$jarPathForClass' in mapping values:'$mapping'")
@@ -130,16 +128,14 @@ internal class JavaMainClassExecutor(clazz: Class<*>, vararg args: String) {
     private fun getJpsModulesOutput(clazz: Class<*>, moduleNames: List<@NlsSafe String>): List<Path> {
       val jarPathForClass = PathUtil.getJarPathForClass(clazz)
       val path = Path.of(jarPathForClass)
-      val relevantJarsRoot = ArchivedCompilationContextUtil.archivedCompiledClassesLocation
+      val mapping = ArchivedCompilationContextUtil.archivedCompiledClassesMapping
 
       if (Files.isDirectory(path)) {
         // plain compilation output
         return moduleNames.map { path.parent.resolve(it) }
       }
-      else if (relevantJarsRoot != null && jarPathForClass.startsWith(relevantJarsRoot)) {
+      else if (mapping != null) {
         // archived compilation output, assume we need 'production' output
-        val mapping = ArchivedCompilationContextUtil.archivedCompiledClassesMapping
-        checkNotNull(mapping) { "Mapping cannot be null at this point" }
         return moduleNames.mapNotNull {
           val key = "production/$it"
           val value = mapping[key]

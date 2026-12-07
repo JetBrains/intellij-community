@@ -11,7 +11,9 @@ jps_test(
     jvm_flags = [
         "-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider",
     ],
-    tags = ["community-aggregator"],
+    tags = [
+        "eel-local-api-tests",
+    ],
     runtime_deps = [":eel-tests_test_lib"],
 )
 
