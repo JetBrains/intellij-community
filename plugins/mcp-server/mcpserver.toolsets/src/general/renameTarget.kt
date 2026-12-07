@@ -13,6 +13,7 @@ import com.intellij.psi.PsiRecursiveElementWalkingVisitor
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.DocumentUtil
 import com.intellij.util.concurrency.annotations.RequiresReadLock
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * How the caller pointed at the symbol to rename.
@@ -25,7 +26,8 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock
  * earlier call reported, so it runs on the branch the other fields select. See
  * [resolveRenameTarget].
  */
-internal class RenameTargetRequest(
+@ApiStatus.Internal
+class RenameTargetRequest(
   val symbolName: String,
   val contextSnippet: String? = null,
   val line: Int? = null,
@@ -33,7 +35,8 @@ internal class RenameTargetRequest(
   val targetIndex: Int? = null,
 )
 
-internal sealed interface RenameTargetResolution {
+@ApiStatus.Internal
+sealed interface RenameTargetResolution {
   /**
    * @property element the declaration to rename
    * @property startOffset the offset of the name that the caller pointed at, such as `count` in `bean.count` for the Java getter `getCount`;
@@ -47,7 +50,8 @@ internal sealed interface RenameTargetResolution {
   class Unresolved(val kind: RenameTargetProblem, val hint: String) : RenameTargetResolution
 }
 
-internal enum class RenameTargetProblem {
+@ApiStatus.Internal
+enum class RenameTargetProblem {
   SYMBOL_NOT_FOUND,
   SNIPPET_NOT_FOUND,
   SNIPPET_NOT_UNIQUE,
@@ -65,7 +69,8 @@ internal enum class RenameTargetProblem {
  * never saw.
  */
 @RequiresReadLock
-internal fun resolveRenameTarget(psiFile: PsiFile, document: Document, request: RenameTargetRequest): RenameTargetResolution {
+@ApiStatus.Internal
+fun resolveRenameTarget(psiFile: PsiFile, document: Document, request: RenameTargetRequest): RenameTargetResolution {
   val resolution = resolveTarget(psiFile, document, request)
   val index = request.targetIndex ?: return resolution
   return when (resolution) {

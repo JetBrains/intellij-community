@@ -5,16 +5,25 @@
     <module name="intellij.java.impl"/>
     <module name="intellij.java.indexing"/>
     <module name="intellij.java.psi"/>
+    <module name="intellij.libraries.kotlinx.coroutines.core"/>
+    <module name="intellij.libraries.kotlinx.serialization.core"/>
+    <module name="intellij.libraries.kotlinx.serialization.json"/>
     <module name="intellij.mcpserver"/>
+    <module name="intellij.mcpserver.toolsets"/>
     <module name="intellij.platform.analysis"/>
     <module name="intellij.platform.backend"/>
     <module name="intellij.platform.codeStyle"/>
     <module name="intellij.platform.core"/>
+    <module name="intellij.platform.ide.progress"/>
     <module name="intellij.platform.indexing"/>
+    <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.projectModel"/>
+    <module name="intellij.platform.refactoring"/>
+    <module name="intellij.platform.usageView"/>
   </dependencies>
   <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij.mcpServer">
     <missingImportProvider language="JAVA" implementationClass="com.intellij.java.mcp.imports.JavaMissingImportProvider"/>
+    <mcpToolset implementation="com.intellij.java.mcp.safeDelete.JVMRefactoringToolSet"/>
   </extensions>
 </idea-plugin>

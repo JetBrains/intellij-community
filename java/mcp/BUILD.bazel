@@ -34,13 +34,13 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "@lib//:kotlin-stdlib",
         "//platform/indexing-api:indexing",
         "//java/java-indexing-api:indexing",
         "//platform/backend",
     ],
     deps = [
         # do not sort,
+        "@lib//:kotlin-stdlib",
         "//plugins/mcp-server:mcpserver",
         "//java/java-impl:impl",
         "//java/java-psi-api:psi",
@@ -50,6 +50,14 @@ jvm_library(
         "//platform/util",
         "//java/java-frontback-psi-api:frontback-psi",
         "//platform/code-style-api:codeStyle",
+        "//plugins/mcp-server/mcpserver.toolsets",
+        "//platform/refactoring",
+        "//platform/lang-impl",
+        "//platform/usageView",
+        "//platform/progress/shared:ide-progress",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlinx/serialization/core",
+        "//libraries/kotlinx/serialization/json",
     ],
 )
 ### auto-generated section `build intellij.java.mcp` end
@@ -82,7 +90,6 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
-        "//java/mcp",
         "//plugins/mcp-server/mcpserver.plugin",
         "//platform/structure-view-impl/plugin",
         "//aether-dependency-resolver/plugin",
@@ -94,12 +101,14 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
+        "//java/mcp",
         "//java/testFramework",
         "//libraries/junit6",
         "//libraries/junit6-jupiter",
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//libraries/kotlin/test-assertions-core-jvm:libraries-kotlinTestAssertionsCoreJvm",
         "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlinx/serialization/core",
         "//libraries/kotlinx/serialization/json",
         "//libraries/mcp-kotlin-sdk",
         "//plugins/mcp-server:mcpserver",

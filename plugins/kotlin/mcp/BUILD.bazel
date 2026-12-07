@@ -120,6 +120,7 @@ jvm_library(
     deps = [
         # do not sort,
         "@lib//:kotlin-stdlib",
+        "//java/mcp",
         "//plugins/kotlin/formatter/minimal",
         "//platform/code-style-api:codeStyle",
         "//libraries/junit6",
@@ -127,6 +128,7 @@ jvm_library(
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//libraries/kotlin/test-assertions-core-jvm:libraries-kotlinTestAssertionsCoreJvm",
         "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlinx/serialization/core",
         "//libraries/kotlinx/serialization/json",
         "//libraries/mcp-kotlin-sdk",
         "//plugins/mcp-server:mcpserver",
