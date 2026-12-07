@@ -28,6 +28,7 @@
   <content namespace="jetbrains">
     <module name="intellij.grazie.core" loading="embedded"/>
     <module name="intellij.grazie.frontend"/>
+    <module name="intellij.grazie.backend"/>
     <module name="intellij.grazie.todo" loading="optional"/>
     <module name="intellij.grazie.java"/>
     <module name="intellij.grazie.json"/>
@@ -117,9 +118,6 @@
     </extensionPoint>
     <extensionPoint qualifiedName="com.intellij.grazie.cloudConnector"
                     interface="com.intellij.grazie.cloud.GrazieCloudConnector"
-                    dynamic="true"/>
-    <extensionPoint qualifiedName="com.intellij.grazie.llmEndpointProvider"
-                    interface="com.intellij.grazie.cloud.GrazieLlmEndpointProvider"
                     dynamic="true"/>
     <extensionPoint qualifiedName="com.intellij.grazie.commitMessageDetector"
                     interface="com.intellij.grazie.text.CommitMessageDetector"

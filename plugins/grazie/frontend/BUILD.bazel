@@ -24,7 +24,20 @@ jvm_library(
     ),
     visibility = ["//visibility:public"],
     runtime_deps = ["//platform/platform-frontend:frontend"],
-    deps = ["@lib//:kotlin-stdlib"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//libraries/kotlinx/coroutines/core",
+        "//plugins/grazie/src:core",
+        "//fleet/rpc",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/util/base",
+        "//platform/platform-api:ide",
+        "//platform/eel",
+        "//platform/eel-provider",
+    ],
 )
 ### auto-generated section `build intellij.grazie.frontend` end
 

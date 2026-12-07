@@ -1,0 +1,47 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.grazie.backend` start
+content_module_jar(module = ":backend")
+### auto-generated section `dev intellij.grazie.backend` end
+
+### auto-generated section `build intellij.grazie.backend` start
+jvm_library(
+    name = "backend",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.grazie.backend",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/backend"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//libraries/kotlinx/coroutines/core",
+        "//plugins/grazie/src:core",
+        "//fleet/rpc",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/kernel/rpc.backend",
+    ],
+)
+### auto-generated section `build intellij.grazie.backend` end
+
+### auto-generated section `iml intellij.grazie.backend` start
+jps_module(
+    name = "intellij.grazie.backend",
+    descriptors = ["resources/intellij.grazie.backend.xml"],
+    target = "backend",
+)
+### auto-generated section `iml intellij.grazie.backend` end

@@ -352,5 +352,8 @@
     <orderEntry type="module" module-name="intellij.relaxng" scope="TEST" />
     <orderEntry type="module" module-name="intellij.grazie.testFramework" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.bazel.runfiles" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.grazie.frontend" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.grazie.backend" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.platform.eel" scope="TEST" />
   </component>
 </module>

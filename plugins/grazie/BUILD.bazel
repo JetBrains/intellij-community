@@ -7,6 +7,7 @@ dist_plugin(
     content_modules = {
         "intellij.grazie.core": "//plugins/grazie/src:core",
         "intellij.grazie.frontend": "//plugins/grazie/frontend",
+        "intellij.grazie.backend": "//plugins/grazie/backend",
         "intellij.grazie.todo": "//plugins/grazie/todo",
         "intellij.grazie.java": "//plugins/grazie/java",
         "intellij.grazie.json": "//plugins/grazie/json",
@@ -77,6 +78,7 @@ dist_plugin(
     main_module = "intellij.grazie",
     mode_refused_content_modules = {
         "frontend": [
+            "intellij.grazie.backend",
             "intellij.grazie.java",
             "intellij.grazie.markdown.specification",
             "intellij.grazie.properties",
@@ -114,6 +116,7 @@ jvm_library(
         "//plugins/grazie/xml",
         "//plugins/grazie/yaml",
         "//plugins/grazie/frontend",
+        "//plugins/grazie/backend",
         "//plugins/grazie/backend-baseline",
     ],
 )

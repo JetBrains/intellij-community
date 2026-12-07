@@ -120,6 +120,9 @@ jvm_library(
         "//xml/relaxng",
         "//plugins/grazie/src/test/testFramework",
         "//platform/bazel-runfiles",
+        "//plugins/grazie/frontend",
+        "//plugins/grazie/backend",
+        "//platform/eel",
     ],
 )
 ### auto-generated section `build intellij.grazie.tests` end

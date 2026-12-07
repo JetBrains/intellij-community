@@ -1,0 +1,18 @@
+<idea-plugin visibility="internal">
+  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+  <dependencies>
+    <module name="fleet.rpc"/>
+    <module name="intellij.grazie.core"/>
+    <module name="intellij.libraries.jetbrains.annotations"/>
+    <module name="intellij.libraries.kotlinx.coroutines.core"/>
+    <module name="intellij.platform.backend"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.rpc.backend"/>
+  </dependencies>
+  <!-- endregion -->
+  <extensions defaultExtensionNs="com.intellij">
+    <grazie.llmEndpointProvider implementation="com.intellij.grazie.backend.GrazieRelayedLlmEndpointProvider"/>
+    <platform.rpc.backend.remoteApiProvider implementation="com.intellij.grazie.backend.GrazieLlmEndpointApiProvider"
+                                            apiInterfaces="com.intellij.grazie.cloud.GrazieLlmEndpointApi"/>
+  </extensions>
+</idea-plugin>

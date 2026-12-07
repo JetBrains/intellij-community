@@ -2,6 +2,7 @@ package com.intellij.grazie.cloud
 
 import com.intellij.openapi.extensions.ExtensionPointName
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 
@@ -28,6 +29,8 @@ interface GrazieLlmEndpointProvider {
    *
    * [GrazieLlmEndpointState] collects the flow and keeps the current value, so a provider needs no state of its own.
    * The first collection is the demand of Grazie for the endpoint.
+   *
+   * A provider of the frontend process also serves the backend process, see [GrazieLlmEndpointApi].
    */
   val endpoint: Flow<GrazieLlmEndpoint?>
 
@@ -43,6 +46,7 @@ interface GrazieLlmEndpointProvider {
  * [toString] prints no header value, because a header can carry a secret.
  */
 @ApiStatus.Internal
+@Serializable
 class GrazieLlmEndpoint(
   /**
    * The base URL of the proxy route. Grazie appends the path of the gateway operation, so the provider

@@ -1503,6 +1503,7 @@ plugins/gradle/tooling-extension-impl/tests/integration intellij.gradle.toolingE
 plugins/gradle/tooling-extension-impl/tests/util intellij.gradle.toolingExtension.tests.util
 plugins/gradle/tooling-proxy intellij.gradle.toolingProxy intellij.gradle.toolingProxy.tests
 plugins/grazie intellij.grazie
+plugins/grazie/backend intellij.grazie.backend
 plugins/grazie/backend-baseline intellij.grazie.backend.baseline
 plugins/grazie/frontend intellij.grazie.frontend
 plugins/grazie/java intellij.grazie.java

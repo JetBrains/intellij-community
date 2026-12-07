@@ -780,5 +780,7 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlin.logging" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.credentialStore" />
     <orderEntry type="module" module-name="intellij.libraries.jackson.dataformat.yaml" scope="RUNTIME" />
+    <orderEntry type="module" module-name="fleet.rpc" />
+    <orderEntry type="module" module-name="intellij.platform.rpc" />
   </component>
 </module>
