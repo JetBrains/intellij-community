@@ -59,6 +59,7 @@ import org.jetbrains.intellij.build.impl.productInfo.homeFiles
 import org.jetbrains.intellij.build.impl.computeThirdPartyLibrariesTable
 import org.jetbrains.intellij.build.inferredAutoLayoutChildren
 import org.jetbrains.intellij.build.isTestModule
+import org.jetbrains.intellij.build.loadDevDistributionApplicationInfo
 import org.jetbrains.intellij.build.mapConcurrent
 import org.jetbrains.intellij.build.productLayout.COMPOSE_PLUGIN_MODULE
 import org.jetbrains.intellij.build.productLayout.JNA_NATIVE_DIR
@@ -819,6 +820,8 @@ private data class ProductComponentPlan(
    * The product files action writes `license/third-party-libraries.json` and the HTML file from it.
    */
   @JvmField val thirdPartyLibraries: ThirdPartyLibrariesPlan? = null,
+  /** The names of the installer artifacts, or `null` for a product without [SplitDistribution.installer]. */
+  @JvmField val installerArtifactNames: InstallerArtifactNames? = null,
   /** The label of the base `idea.properties` of [launchModel], see [DistHalf.baseIdeaProperties]. */
   @JvmField val ideaProperties: String,
   /** `WindowsDistributionCustomizer.includeGuiLauncher`, or false for a product without a Windows customizer. */
@@ -1930,6 +1933,7 @@ private fun collectComponentPlan(
   val macCustomizer = properties.createMacCustomizer(index.projectRoot)
   val windowsCustomizer = properties.createWindowsCustomizer(index.projectRoot)
   val linuxCustomizer = properties.createLinuxCustomizer(index.projectRoot)
+  val installerArtifactNames = if (config.installer) installerArtifactNames(properties, linuxCustomizer, jpsProject) else null
   val launchModel = computeDevProductLaunchModel(
     properties = properties,
     outputProvider = outputProvider,
@@ -1975,6 +1979,7 @@ private fun collectComponentPlan(
     else {
       null
     },
+    installerArtifactNames = installerArtifactNames,
     ideaProperties = index.planLabel(half.baseIdeaProperties(product.name, languageServerBase = launchModel.ideaProperties.languageServerBase)),
     windowsGuiLauncher = windowsCustomizer?.includeGuiLauncher == true,
     windowsConsoleLauncher = windowsCustomizer?.includeConsoleLauncher == true,
@@ -3793,6 +3798,12 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
     }
     append(indent).append("],\n")
   }
+  // The installer targets name the published files and the root directory of the Linux archive with these names.
+  product.installerArtifactNames?.let { names ->
+    append(indent).append("installer_artifacts = struct(base_name = ").append(quoteStarlarkString(names.baseName))
+    names.linuxRootDirectory?.let { append(", linux_root_directory = ").append(quoteStarlarkString(it)) }
+    append("),\n")
+  }
   if (bodies.containsKey("platform_assets")) appendField("platform_assets") else append(indent).append("platform_assets = {},\n")
   appendField("platform_archives")
   appendField("launch")
@@ -3805,6 +3816,47 @@ private fun renderPlanFields(product: ProductComponentPlan, indent: String, shar
  * `.iml` file or a project library file that declares such a library. The product files action reads the version from it.
  */
 internal class ThirdPartyLibrariesPlan(@JvmField val json: String, @JvmField val declarations: List<String>)
+
+/**
+ * The names of the artifacts of an installer product. [INSTALLER_BUILD_NUMBER_PLACEHOLDER] stands for the build number,
+ * and the installer actions replace it.
+ */
+internal data class InstallerArtifactNames(
+  /** `ProductProperties.getBaseArtifactName`, the start of the name of each published file. */
+  @JvmField val baseName: String,
+  /** `LinuxDistributionCustomizer.getRootDirectoryName`, or `null` for a product without a Linux distribution. */
+  @JvmField val linuxRootDirectory: String?,
+)
+
+/** The text of an installer artifact name that the build number takes the place of, as `dist artifact-directory` reads it. */
+private const val INSTALLER_BUILD_NUMBER_PLACEHOLDER = "@BUILD_NUMBER@"
+
+/**
+ * The names of the artifacts of [properties], with [INSTALLER_BUILD_NUMBER_PLACEHOLDER] as the build number.
+ *
+ * The application info is the one of the dev distribution. A name must change only with the build number, so the
+ * generator refuses a name without the placeholder, such as a Linux root directory name with the version of a release.
+ */
+private fun installerArtifactNames(
+  properties: ProductProperties,
+  linuxCustomizer: LinuxDistributionCustomizer?,
+  project: JpsProject,
+): InstallerArtifactNames {
+  val appInfo = loadDevDistributionApplicationInfo(project, properties, PINNED_BUILD_DATE_IN_SECONDS)
+  fun checked(kind: String, name: String): String {
+    check(name.contains(INSTALLER_BUILD_NUMBER_PLACEHOLDER)) {
+      "The $kind '$name' of the installer product ${properties.platformPrefix} does not hold the build number. " +
+      "The installer targets take only the build number at build time."
+    }
+    return name
+  }
+  return InstallerArtifactNames(
+    baseName = checked("base artifact name", properties.getBaseArtifactName(appInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER)),
+    linuxRootDirectory = linuxCustomizer?.let {
+      checked("Linux root directory name", it.getRootDirectoryName(appInfo, INSTALLER_BUILD_NUMBER_PLACEHOLDER))
+    },
+  )
+}
 
 /** Where the table of the third-party libraries of [this] product lives: beside its launch model, under the same name. */
 private val ProductComponentPlan.thirdPartyLibrariesRelativePath: String
