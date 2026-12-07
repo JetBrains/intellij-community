@@ -50,11 +50,16 @@ import java.util.concurrent.atomic.AtomicInteger
  *   set-up, mirroring `AbstractKotlinMavenImporterTest(createStdProjectFolders = true)`.
  */
 abstract class KotlinMavenImportingTestBase(
-  mavenVersion: String,
-  modelVersion: String,
-  private val createStdProjectFolders: Boolean = true,
+    mavenVersion: String,
+    modelVersion: String,
+    private val createStdProjectFolders: Boolean = true,
+    withJdkSources: Boolean = true
 ) {
-  protected val maven: MavenImportingTestFixture by mavenImportingFixture(mavenVersion = mavenVersion, modelVersion = modelVersion)
+    protected val maven: MavenImportingTestFixture by mavenImportingFixture(
+        mavenVersion = mavenVersion,
+        modelVersion = modelVersion,
+        withJdkSources = withJdkSources
+    )
 
   protected val project: Project get() = maven.project
 

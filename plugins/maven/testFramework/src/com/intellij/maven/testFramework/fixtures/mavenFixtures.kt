@@ -62,6 +62,7 @@ private class MavenBaseTestFixtureImpl(
  * @param initialPom the pom imported during fixture set-up; pass `null` to skip the initial import.
  * @param useCleanLocalRepository when `true`, Maven uses an empty local repository. The fixture creates it before the
  *   initial import and deletes it after the test. When `false`, Maven uses the default local repository.
+ * @param withJdkSources whether to attach JDK sources to the project SDK.
  */
 fun mavenImportingFixture(
   mavenVersion: String = "bundled",
@@ -69,8 +70,16 @@ fun mavenImportingFixture(
   skipPluginResolution: Boolean = true,
   @Language(value = "XML", prefix = "<project>", suffix = "</project>") initialPom: String? = null,
   useCleanLocalRepository: Boolean = false,
+  withJdkSources: Boolean = true,
 ): TestFixture<MavenImportingTestFixture> {
-  return mavenFixtureImpl(mavenVersion, modelVersion, skipPluginResolution, initialPom, false, null, useCleanLocalRepository)
+  return mavenFixtureImpl(
+    mavenVersion = mavenVersion,
+    modelVersion = modelVersion,
+    skipPluginResolution = skipPluginResolution,
+    initialPom = initialPom,
+    useCleanLocalRepository = useCleanLocalRepository,
+    withJdkSources = withJdkSources,
+  )
 }
 
 /**
@@ -104,6 +113,7 @@ private fun mavenFixtureImpl(
   useCodeInsight: Boolean = false,
   indices: MavenDomTestFixtureIndices? = null,
   useCleanLocalRepository: Boolean = false,
+  withJdkSources: Boolean = true,
 ): TestFixture<MavenDomTestFixture> {
   val projectRoot = getTestProjectRoot()
   val dirFixture = tempPathFixture(root = projectRoot, subdirName = "project")
@@ -131,6 +141,7 @@ private fun mavenFixtureImpl(
       skipPluginResolution,
       indices,
       localRepositoryFixture?.init(),
+      withJdkSources,
     )
     try {
       if (useCodeInsight) {

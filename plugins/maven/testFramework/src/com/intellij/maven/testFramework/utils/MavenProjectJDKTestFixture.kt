@@ -8,6 +8,7 @@ import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.ProjectJdkTable
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.projectRoots.impl.SdkConfigurationUtil
+import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -21,7 +22,11 @@ import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import org.junit.jupiter.api.fail
 import java.nio.file.Path
 
-class MavenProjectJDKTestFixture(val project: Project, val jdkName: String) : IdeaTestFixture, Disposable {
+class MavenProjectJDKTestFixture(
+  val project: Project,
+  val jdkName: String,
+  private val withSources: Boolean = true,
+) : IdeaTestFixture, Disposable {
   private lateinit var jdk: Sdk
 
   @RequiresWriteLock
@@ -38,6 +43,11 @@ class MavenProjectJDKTestFixture(val project: Project, val jdkName: String) : Id
           ?: fail { "Cannot create JDK for $myJdkHome" }
     if (jdk.name != jdkName) {
       LOG.warn("Created JDK name '${jdk.name}' differs from expected '$jdkName'")
+    }
+    if (!withSources) {
+      val modificator = jdk.sdkModificator
+      modificator.removeRoots(OrderRootType.SOURCES)
+      modificator.commitChanges()
     }
     ProjectJdkTable.getInstance(project).addJdk(jdk)
     val projectRootManager = ProjectRootManager.getInstance(project)

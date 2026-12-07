@@ -48,7 +48,7 @@ import kotlin.time.Duration.Companion.seconds
 @ParameterizedClass
 @ArgumentsSource(MavenVersionArguments::class)
 class KotlinJavaMavenConfiguratorCompilerLevelTest(mavenVersion: String, modelVersion: String) :
-    KotlinMavenImportingTestBase(mavenVersion, modelVersion) {
+    KotlinMavenImportingTestBase(mavenVersion, modelVersion, withJdkSources = false) {
 
     // Kotlin 2.3+ automatically enables extensions, so use 2.2.20 for cases without extensions.
     private val kotlinVersionWithoutExtensions = IdeKotlinVersion.get("2.2.20")
