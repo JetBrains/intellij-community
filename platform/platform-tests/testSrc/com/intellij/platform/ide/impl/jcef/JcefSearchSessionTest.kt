@@ -2,8 +2,11 @@
 package com.intellij.platform.ide.impl.jcef
 
 import com.intellij.idea.TestFor
+import com.intellij.openapi.actionSystem.KeyboardShortcut
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.EDT
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.TestApplication
@@ -17,9 +20,12 @@ import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.cef.browser.CefBrowser
 import org.junit.jupiter.api.Test
+import java.awt.event.KeyEvent
 import java.lang.reflect.Proxy
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.swing.JComponent
 import javax.swing.JPanel
+import javax.swing.KeyStroke
 
 @TestApplication
 class JcefSearchSessionTest {
@@ -91,13 +97,36 @@ class JcefSearchSessionTest {
     }
   }
 
+  @Test
+  @TestFor(issues = ["IJPL-180518"])
+  fun `escape in the page closes the search bar`(): Unit = timeoutRunBlocking {
+    val page = JPanel()
+    withSession(targetComponent = page) { session ->
+      val (enabledWhenHidden, visibleAfterEscape) = withContext(Dispatchers.EDT) {
+        val escape = ActionUtil.getActions(page).single { action ->
+          action.shortcutSet.shortcuts.any { (it as? KeyboardShortcut)?.firstKeyStroke == KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0) }
+        }
+        val hiddenEvent = TestActionEvent.createTestEvent(escape)
+        escape.update(hiddenEvent)
+        session.showSearchBar()
+        val shownEvent = TestActionEvent.createTestEvent(escape)
+        escape.update(shownEvent)
+        if (shownEvent.presentation.isEnabled) escape.actionPerformed(shownEvent)
+        hiddenEvent.presentation.isEnabled to session.component.isVisible
+      }
+      assertThat(enabledWhenHidden).isFalse()
+      assertThat(visibleAfterEscape).isFalse()
+    }
+  }
+
   private suspend fun withSession(
+    targetComponent: JComponent = JPanel(),
     pageMatches: suspend (query: String, matchCase: Boolean) -> Boolean = { _, _ -> true },
     test: suspend (JcefSearchSession) -> Unit,
   ): Unit = coroutineScope {
     val sessionScope = childScope("JcefSearchSessionTest")
     try {
-      test(JcefSearchSession.create(projectFixture.get(), browser.cefBrowser, JPanel(), sessionScope, pageMatches))
+      test(JcefSearchSession.create(projectFixture.get(), browser.cefBrowser, targetComponent, sessionScope, pageMatches))
     }
     finally {
       sessionScope.cancel()

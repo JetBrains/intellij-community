@@ -10,10 +10,14 @@ import com.intellij.find.editorHeaderActions.NextOccurrenceAction
 import com.intellij.find.editorHeaderActions.PrevOccurrenceAction
 import com.intellij.find.editorHeaderActions.ToggleMatchCase
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.keymap.KeymapUtil
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.wm.IdeFocusManager
@@ -77,6 +81,7 @@ class JcefSearchSession private constructor(
   private val searchComponent: SearchReplaceComponent = createSearchComponent()
 
   init {
+    registerCloseOnEscape()
     coroutineScope.launch(Dispatchers.EDT) {
       matchUpdates.receiveAsFlow().collectLatest { showMatches() }
     }
@@ -190,6 +195,18 @@ class JcefSearchSession private constructor(
     registerTextComponentActionShortcuts(component.searchTextComponent)
 
     return component
+  }
+
+  private fun registerCloseOnEscape() {
+    object : DumbAwareAction() {
+      override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
+      override fun update(e: AnActionEvent) {
+        e.presentation.isEnabled = searchComponent.isVisible
+      }
+
+      override fun actionPerformed(e: AnActionEvent) = close()
+    }.registerCustomShortcutSet(KeymapUtil.getActiveKeymapShortcuts(IdeActions.ACTION_EDITOR_ESCAPE), targetComponent)
   }
 
   private fun registerTextComponentActionShortcuts(component: JTextComponent) {
