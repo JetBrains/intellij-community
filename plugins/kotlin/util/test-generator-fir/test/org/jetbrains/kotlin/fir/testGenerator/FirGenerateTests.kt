@@ -655,10 +655,10 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
         testClass<AbstractK2InplaceRenameConflictOnModPlanTest>(junit5 = Junit5Suite()) {
             model("rename/companionConflicts", pattern = Patterns.KT_OR_JAVA, flatten = true)
         }
-        testClass<AbstractFirMultiModuleRenameTest> {
+        testClass<AbstractFirMultiModuleRenameTest>(junit5 = Junit5Suite()) {
             model("renameMultiModule", pattern = TEST, flatten = true)
         }
-        testClass<AbstractFirMultiModuleRenameOnModPlanTest> {
+        testClass<AbstractFirMultiModuleRenameOnModPlanTest>(junit5 = Junit5Suite()) {
             model("renameMultiModule", pattern = TEST, flatten = true)
         }
         testClass<AbstractK2ModPlanRenameTest>(junit5 = Junit5Suite()) {

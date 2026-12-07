@@ -164,7 +164,6 @@ jvm_library(
         "//java/testFramework",
         "//plugins/kotlin/base/analysis-api/analysis-api-utils:kotlin-base-analysis-utils",
         "//plugins/kotlin/intellij.kotlin.base.test:base-test_test_lib",
-        "//libraries/junit4",
         "//platform/scratch/plugin",
         "//java/java-impl-refactorings:impl-refactorings",
         "//plugins/kotlin/refactorings/kotlin.refactorings.common:kotlin-refactorings-base",
