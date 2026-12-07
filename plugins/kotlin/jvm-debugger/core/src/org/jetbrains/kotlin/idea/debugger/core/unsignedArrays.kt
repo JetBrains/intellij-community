@@ -28,9 +28,11 @@ import com.intellij.debugger.ui.tree.NodeDescriptorFactory
 import com.intellij.debugger.ui.tree.ValueDescriptor
 import com.intellij.debugger.ui.tree.render.ArrayRenderer
 import com.intellij.debugger.ui.tree.render.ChildrenBuilder
+import com.intellij.debugger.ui.tree.render.CompoundReferenceRenderer
 import com.intellij.debugger.ui.tree.render.DescriptorLabelListener
 import com.intellij.debugger.ui.tree.render.NodeRenderer
 import com.intellij.debugger.ui.tree.render.NodeRendererImpl
+import com.intellij.debugger.ui.tree.render.ValueLabelRenderer
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
@@ -49,6 +51,7 @@ import com.sun.jdi.PrimitiveValue
 import com.sun.jdi.ShortValue
 import com.sun.jdi.Type
 import com.sun.jdi.Value
+import java.util.Objects
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -128,22 +131,41 @@ enum class UnsignedArrayKind(val arrayClassFqName: String, val elementClassFqNam
 /**
  * Makes [descriptor] show its value, the underlying array of [kind], as an array of unsigned elements.
  * The debugger does not create an instance of the unsigned array class for it, so it invokes no methods.
- * A renderer that the user selects replaces this one.
+ * "Auto" and the platform "Array" of "View As" show the unsigned elements.
+ * A renderer with its own label and the elements of "Array", such as "String", keeps its label and shows the unsigned elements.
+ * Another renderer that the user selects replaces this one.
  */
 fun setUnsignedArrayRenderer(descriptor: ValueDescriptorImpl, kind: UnsignedArrayKind) {
-    if (descriptor.lastRenderer == null) {
+    val arrayRenderer = NodeRendererSettings.getInstance().arrayRenderer
+    val lastRenderer = descriptor.lastRenderer
+    if (lastRenderer == null || lastRenderer === arrayRenderer) {
         descriptor.setRenderer(UnsignedArrayRenderer(kind))
+    } else if (lastRenderer is CompoundReferenceRenderer && lastRenderer.childrenRenderer === arrayRenderer) {
+        descriptor.setRenderer(UnsignedArrayRenderer(kind, lastRenderer.name, lastRenderer.labelRenderer))
     }
 }
 
 /**
  * Renders the underlying array of an unsigned array class as an array of unsigned elements, see [setUnsignedArrayRenderer].
+ * If [labelRenderer] is not `null`, it renders the label, and [name] is the name of the renderer that the user selected.
  */
-class UnsignedArrayRenderer(private val kind: UnsignedArrayKind) : ArrayRenderer() {
+class UnsignedArrayRenderer(
+    internal val kind: UnsignedArrayKind,
+    private val name: String? = null,
+    private val labelRenderer: ValueLabelRenderer? = null,
+) : ArrayRenderer() {
+    override fun getName(): String = name ?: KotlinDebuggerCoreBundle.message("renderer.kotlin.unsigned.array")
+
     override fun getUniqueId(): String = "KotlinUnsignedArrayRenderer"
 
     override fun calcLabel(descriptor: ValueDescriptor, evaluationContext: EvaluationContext, listener: DescriptorLabelListener): String {
+        labelRenderer?.let { return it.calcLabel(descriptor, evaluationContext, listener) }
         val array = descriptor.value as? ArrayReference ?: return super.calcLabel(descriptor, evaluationContext, listener)
+        return valueLabel(array)
+    }
+
+    /** The unsigned elements of [array], for example `[253, 254, 255]`. */
+    internal fun valueLabel(array: ArrayReference): String {
         val length = array.length()
         val shownLength = minOf(length, Registry.intValue("debugger.renderers.arrays.max.primitives"))
         val elements = array.getValues(0, shownLength).map { kind.toUnsignedString(it as PrimitiveValue) }
@@ -159,16 +181,23 @@ class UnsignedArrayRenderer(private val kind: UnsignedArrayKind) : ArrayRenderer
     override fun calcIdLabel(descriptor: ValueDescriptor, process: DebugProcess, labelListener: DescriptorLabelListener): String? {
         val array = descriptor.value as? ArrayReference ?: return super.calcIdLabel(descriptor, process, labelListener)
         if (!isShowType) return null
+        return idLabel(array.length(), array.uniqueID())
+    }
+
+    /** The type label of an unsigned array of [length] elements, for example `UByteArray[3]@1097` for the object [uniqueId]. */
+    internal fun idLabel(length: Int, uniqueId: Long): String {
         val classRenderer = NodeRendererSettings.getInstance().classRenderer
         return buildString {
             append(classRenderer.renderTypeName(kind.arrayClassFqName))
-            append('[').append(array.length()).append(']')
+            append('[').append(length).append(']')
             if (classRenderer.SHOW_OBJECT_ID) {
                 append('@')
-                append(if (ApplicationManager.getApplication().isUnitTestMode) "uniqueID" else array.uniqueID().toString())
+                append(if (ApplicationManager.getApplication().isUnitTestMode) "uniqueID" else uniqueId.toString())
             }
         }
     }
+
+    private val elementRenderer = UnsignedElementRenderer(kind)
 
     override fun buildChildren(value: Value?, builder: ChildrenBuilder, evaluationContext: EvaluationContext) {
         super.buildChildren(value, UnsignedElementsBuilder(builder), evaluationContext)
@@ -180,7 +209,7 @@ class UnsignedArrayRenderer(private val kind: UnsignedArrayKind) : ArrayRenderer
     private inner class UnsignedElementsBuilder(private val builder: ChildrenBuilder) : ChildrenBuilder by builder {
         override fun getDescriptorManager(): NodeDescriptorFactory = object : NodeDescriptorFactory by builder.descriptorManager {
             override fun getArrayItemDescriptor(parent: NodeDescriptor?, array: ArrayReference, index: Int): ArrayElementDescriptor =
-                (builder.nodeManager as NodeManagerImpl).getDescriptor(parent, UnsignedArrayItemData(array, index, kind))
+                (builder.nodeManager as NodeManagerImpl).getDescriptor(parent, UnsignedArrayItemData(array, index, kind, elementRenderer))
         }
 
         override fun addChildren(children: List<DebuggerTreeNode>, last: Boolean) {
@@ -189,13 +218,20 @@ class UnsignedArrayRenderer(private val kind: UnsignedArrayKind) : ArrayRenderer
     }
 }
 
-private data class UnsignedArrayItemData(
+private class UnsignedArrayItemData(
     val array: ArrayReference,
     val index: Int,
-    val kind: UnsignedArrayKind
+    val kind: UnsignedArrayKind,
+    private val elementRenderer: NodeRenderer,
 ) : DescriptorData<ArrayElementDescriptorImpl>() {
     override fun createDescriptorImpl(project: Project): ArrayElementDescriptorImpl =
-        UnsignedArrayElementDescriptorImpl(project, array, index, kind)
+        UnsignedArrayElementDescriptorImpl(project, array, index, kind, elementRenderer)
+
+    // The renderer does not identify the element
+    override fun equals(other: Any?): Boolean =
+        other is UnsignedArrayItemData && array == other.array && index == other.index && kind == other.kind
+
+    override fun hashCode(): Int = Objects.hash(array, index, kind)
 
     override fun getDisplayKey(): DisplayKey<ArrayElementDescriptorImpl> = SimpleDisplayKey(kind.elementClassFqName + "#" + index)
 }
@@ -208,12 +244,17 @@ private class UnsignedArrayElementDescriptorImpl(
     project: Project,
     array: ArrayReference,
     index: Int,
-    private val kind: UnsignedArrayKind
+    private val kind: UnsignedArrayKind,
+    private val elementRenderer: NodeRenderer,
 ) : ArrayElementDescriptorImpl(project, array, index) {
     override fun getDeclaredType(): String = kind.elementClassFqName
 
-    override fun getRenderer(debugProcess: DebugProcessImpl): CompletableFuture<NodeRenderer> =
-        CompletableFuture.completedFuture(UnsignedElementRenderer(kind))
+    // "Auto" and the platform "Primitive" show the unsigned value. "Hex" and "Binary" show the bits of the underlying value.
+    override fun getRenderer(debugProcess: DebugProcessImpl): CompletableFuture<NodeRenderer> {
+        val renderer = lastRenderer as? NodeRenderer
+        val isUnsignedView = renderer == null || renderer === NodeRendererSettings.getInstance().primitiveRenderer
+        return CompletableFuture.completedFuture(if (isUnsignedView) elementRenderer else renderer)
+    }
 
     /**
      * Accepts a new value as an unsigned number, for example `255u`, and stores its underlying value in the array.
@@ -242,7 +283,8 @@ private class UnsignedArrayElementDescriptorImpl(
     }
 }
 
-private class UnsignedElementRenderer(private val kind: UnsignedArrayKind) : NodeRendererImpl() {
+private class UnsignedElementRenderer(private val kind: UnsignedArrayKind) :
+    NodeRendererImpl(KotlinDebuggerCoreBundle.message("renderer.kotlin.unsigned.number")) {
     override fun getUniqueId(): String = "KotlinUnsignedElementRenderer"
 
     override fun isApplicable(type: Type?): Boolean = type is PrimitiveType

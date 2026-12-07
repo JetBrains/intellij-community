@@ -34,6 +34,7 @@ internal class KotlinUnsignedNumberRenderer private constructor(classRenderer: K
     override fun isExpandableAsync(value: Value?, evaluationContext: EvaluationContext?, parentDescriptor: NodeDescriptor?): CompletableFuture<Boolean> =
         CompletableFuture.completedFuture(false)
 
+    // An expanded node asks for children after a switch from a renderer with children, so the answer must come
     override fun buildChildren(value: Value?, builder: ChildrenBuilder, evaluationContext: EvaluationContext?) {
         builder.setChildren(emptyList())
     }

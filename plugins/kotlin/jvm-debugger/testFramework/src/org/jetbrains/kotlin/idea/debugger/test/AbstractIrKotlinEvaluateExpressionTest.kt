@@ -18,7 +18,6 @@ import com.intellij.debugger.impl.DebuggerUtilsImpl
 import com.intellij.debugger.memory.utils.InstanceJavaValue
 import com.intellij.debugger.memory.utils.InstanceValueDescriptor
 import com.intellij.debugger.settings.DebuggerSettings
-import com.intellij.debugger.settings.NodeRendererSettings
 import com.intellij.debugger.ui.impl.watch.NodeDescriptorImpl
 import com.intellij.debugger.ui.tree.render.NodeRenderer
 import com.intellij.execution.process.ProcessOutputTypes
@@ -78,6 +77,8 @@ private class EvaluationTestData(
 
 abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCaseWithStepping(), FramePrinterDelegate {
     private companion object {
+        /** The renderer name in `VIEW_AS` that resets the choice of the user. */
+        const val AUTO_RENDERER_NAME = "Auto"
         private val ID_PART_REGEX = "id=[0-9]*".toRegex()
         private val NON_WORD_REGEX = "\\W".toRegex()
     }
@@ -241,10 +242,14 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
             }
             for ((variableName, rendererName) in rendererChoices) {
                 mayThrow("$variableName as $rendererName") {
-                    val renderer = NodeRendererSettings.getInstance().getAllRenderers(project).find { it.name == rendererName }
-                        ?: error("Cannot find the renderer $rendererName")
                     val variable = findVariable(variables, variableName) as JavaValue
                     XDebuggerTestUtil.computePresentation(variable)
+                    val options = viewAsOptions(suspendContext, variable)
+                    print("View As options of $variableName: ${options.joinToString { it.name }}\n", ProcessOutputTypes.SYSTEM)
+                    // "Auto" resets the choice, as the Auto action of View As does
+                    val renderer = if (rendererName == AUTO_RENDERER_NAME) null
+                    else options.find { it.name == rendererName }
+                        ?: error("View As does not offer the renderer $rendererName, only ${options.map { it.name }}")
                     selectRenderer(suspendContext, variable, renderer)
                     print("View as $rendererName:\n" + FramePrinter(suspendContext).print(variable), ProcessOutputTypes.SYSTEM)
                 }
@@ -259,11 +264,27 @@ abstract class AbstractIrKotlinEvaluateExpressionTest : KotlinDescriptorTestCase
         }
     }
 
+    /** Returns the renderers that the View As action of the variables view offers for [variable]. */
+    private fun viewAsOptions(suspendContext: SuspendContextImpl, variable: JavaValue): List<NodeRenderer> {
+        val options = CompletableFuture<List<NodeRenderer>>()
+        suspendContext.managerThread.schedule(object : SuspendContextCommandImpl(suspendContext) {
+            override fun contextAction(suspendContext: SuspendContextImpl) {
+                variable.evaluationContext.debugProcess.getApplicableRenderers(variable.descriptor.type)
+                    .whenComplete { renderers, error -> if (error != null) options.completeExceptionally(error) else options.complete(renderers) }
+            }
+
+            override fun commandCancelled() {
+                options.completeExceptionally(IllegalStateException("The command was cancelled"))
+            }
+        })
+        return options.get(XDebuggerTestUtil.TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+    }
+
     /**
      * Selects [renderer] for [variable] with the View As action of the variables view.
      * Then the debugger computes the value again, as it does after a step.
      */
-    private fun selectRenderer(suspendContext: SuspendContextImpl, variable: JavaValue, renderer: NodeRenderer) {
+    private fun selectRenderer(suspendContext: SuspendContextImpl, variable: JavaValue, renderer: NodeRenderer?) {
         val done = CompletableFuture<Unit>()
         suspendContext.managerThread.schedule(object : SuspendContextCommandImpl(suspendContext) {
             override fun contextAction(suspendContext: SuspendContextImpl) {

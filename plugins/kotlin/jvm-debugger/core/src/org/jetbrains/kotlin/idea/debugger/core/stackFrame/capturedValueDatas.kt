@@ -21,6 +21,8 @@ import com.intellij.xdebugger.frame.XValueModifier
 import com.sun.jdi.Field
 import com.sun.jdi.ObjectReference
 import com.sun.jdi.Value
+import org.jetbrains.kotlin.idea.debugger.core.UnsignedArrayRenderer
+import org.jetbrains.kotlin.idea.debugger.core.setUnsignedArrayRenderer
 import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 
 /**
@@ -74,9 +76,11 @@ class DelegateDescriptor(
 
     override fun calcValue(evaluationContext: EvaluationContextImpl?): Value? {
         val value = delegate.calcValue(evaluationContext)
-        // The delegate can select a renderer for its value, see [setUnsignedArrayRenderer]
+        // The delegate can select a renderer for its value. "View As" selects a renderer for this descriptor, not for the delegate.
         val renderer = delegate.lastRenderer
-        if (renderer is NodeRenderer && lastRenderer == null) {
+        if (renderer is UnsignedArrayRenderer) {
+            setUnsignedArrayRenderer(this, renderer.kind)
+        } else if (renderer is NodeRenderer && lastRenderer == null) {
             setRenderer(renderer)
         }
         return value
