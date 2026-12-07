@@ -657,27 +657,40 @@ internal class MultipleFileMergeModel(
   }
 
   /**
-   * Saves each resolved file and marks it processed. A file that stays unsaved stays unprocessed. A file that the merge session fails
-   * to mark also stays unprocessed, and the run goes on with the next file. Thus the close of the dialog always ends.
+   * Saves each resolved file, then marks the saved files processed. A file that stays unsaved stays unprocessed. The merge session marks
+   * the files of each resolution in one call. When the call fails, its files stay unprocessed, and the close goes on with the other
+   * resolutions. Thus the close of the dialog always ends.
    */
   private suspend fun applyResolvedFiles() {
     val resolvedFiles = withContext(Dispatchers.EDT) { dataHolder.getResolvedFilesAndModels() }
     withProgressText(VcsBundle.message("multiple.file.merge.modal.progress.applying.resolutions")) {
-      reportSequentialProgress(resolvedFiles.size) { reporter ->
-        resolvedFiles.entries.forEachIndexed { index, [file, mergeModel] ->
-          reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, resolvedFiles.size)) {
-            if (!edtWriteAction { saveDocument(file) }) return@itemStep
-            checkMarkModifiedProject(project, file)
-            try {
-              markFilesProcessed(listOf(file), mergeModel.chosenSide.toMergeResolution())
-            }
-            catch (e: Exception) {
-              // The merge session runs the code of the VCS, and it declares no exception
-              rethrowControlFlowException(e)
-              LOG.error("Cannot mark ${file.presentableUrl} as resolved", e)
-            }
-          }
+      val savedFiles = saveResolvedFiles(resolvedFiles)
+      // The saves fill the progress. A mark is one command of the VCS for the files of a resolution, and the progress cannot move
+      // during it, so the marks run after the progress is full.
+      savedFiles.groupBy({ it.value.chosenSide.toMergeResolution() }, { it.key }).forEach { [resolution, files] ->
+        try {
+          markFilesProcessed(files, resolution)
         }
+        catch (e: Exception) {
+          // The merge session runs the code of the VCS, and it declares no exception
+          rethrowControlFlowException(e)
+          LOG.error("Cannot mark ${files.joinToString { it.presentableUrl }} as resolved", e)
+        }
+      }
+    }
+  }
+
+  /**
+   * Saves the [resolvedFiles], and returns the saved ones. Each file is a step of the progress.
+   */
+  private suspend fun saveResolvedFiles(
+    resolvedFiles: Map<VirtualFile, MergeConflictModel>,
+  ): List<Map.Entry<VirtualFile, MergeConflictModel>> = reportSequentialProgress(resolvedFiles.size) { reporter ->
+    resolvedFiles.entries.filterIndexed { index, entry ->
+      reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, resolvedFiles.size)) {
+        val isSaved = edtWriteAction { saveDocument(entry.key) }
+        if (isSaved) checkMarkModifiedProject(project, entry.key)
+        isSaved
       }
     }
   }

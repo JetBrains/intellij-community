@@ -519,7 +519,9 @@ internal class MultipleFileMergeModelTest {
       val failure = IllegalStateException("The VCS cannot mark the file")
       val provider = TestMergeProvider(mergeable = setOf(failing, other), markErrors = mapOf(failing to failure))
       val model = createModel(listOf(failing, other), provider, disposable)
-      model.runOperation { acceptSide(listOf(failing, other), Side.LEFT, SideAppliedFrom.BUTTON) }
+      // The close marks the files of each resolution in one call, so the files go into two calls
+      model.runOperation { acceptSide(listOf(failing), Side.LEFT, SideAppliedFrom.BUTTON) }
+      model.runOperation { acceptSide(listOf(other), Side.RIGHT, SideAppliedFrom.BUTTON) }
       assertTrue(model.state.value.areUnprocessedFilesResolved)
 
       val loggedErrors = CopyOnWriteArrayList<Throwable>()
@@ -534,6 +536,30 @@ internal class MultipleFileMergeModelTest {
       assertEquals(listOf<Throwable>(failure), loggedErrors)
       assertFalse(model.state.value[failing]!!.isProcessed)
       assertTrue(model.state.value[other]!!.isProcessed)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun closeMarksTheFilesOfEachResolutionInOneCall(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val first = LightVirtualFile("a.txt", "")
+      val second = LightVirtualFile("b.txt", "")
+      val third = LightVirtualFile("c.txt", "")
+      val provider = TestMergeProvider(mergeable = setOf(first, second, third))
+      val model = createModel(listOf(first, second, third), provider, disposable)
+      model.runOperation { acceptSide(listOf(first, second), Side.LEFT, SideAppliedFrom.BUTTON) }
+      model.runOperation { acceptSide(listOf(third), Side.RIGHT, SideAppliedFrom.BUTTON) }
+
+      withContext(Dispatchers.EDT) { model.finishResolution() }
+
+      assertEquals(setOf(setOf(first, second) to MergeSession.Resolution.AcceptedYours,
+                         setOf(third) to MergeSession.Resolution.AcceptedTheirs),
+                   provider.markCalls.map { [files, resolution] -> files.toSet() to resolution }.toSet())
+      assertTrue(model.state.value.files.all { it.isProcessed })
     }
     finally {
       withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
@@ -616,6 +642,9 @@ private class TestMergeProvider(
   /** The files whose revisions loaded, once for each load. */
   val loadedFiles: MutableList<VirtualFile> = CopyOnWriteArrayList()
 
+  /** The files and the resolution of each call of the merge session that marks files processed. */
+  val markCalls: MutableList<Pair<List<VirtualFile>, MergeSession.Resolution>> = CopyOnWriteArrayList()
+
   override fun loadRevisions(file: VirtualFile): MergeData {
     check(file in mergeable) { "A file that cannot be merged must not load revisions: ${file.name}" }
     onLoad(file)
@@ -638,7 +667,12 @@ private class TestMergeProvider(
     override fun canMerge(file: VirtualFile): Boolean = file in mergeable
 
     override fun conflictResolvedForFile(file: VirtualFile, resolution: MergeSession.Resolution) {
-      markErrors[file]?.let { throw it }
+      conflictResolvedForFiles(listOf(file), resolution)
+    }
+
+    override fun conflictResolvedForFiles(files: List<VirtualFile>, resolution: MergeSession.Resolution) {
+      markCalls.add(files.toList() to resolution)
+      files.forEach { file -> markErrors[file]?.let { throw it } }
     }
   }
 }
