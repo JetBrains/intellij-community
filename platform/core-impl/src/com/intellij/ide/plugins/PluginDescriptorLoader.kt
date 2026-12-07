@@ -257,19 +257,23 @@ fun loadPluginSubDescriptors(
       val subRaw = parsePluginXml(createXmlStreamReader(module.descriptorContent), loadingContext.readContext, null)
       val subDescriptor = descriptor.createContentModule(subRaw, subDescriptorFile, module)
       if (subRaw.`package` == null || subRaw.isSeparateJar) {
-        val customRoots = pathResolver.resolveCustomModuleClassesRoots(module.moduleId)
-        if (customRoots.isNotEmpty()) {
-          subDescriptor.ownClassPath = customRoots
-        }
-        else {
-          subDescriptor.ownClassPath = Collections.singletonList(pluginDir.resolve("lib/modules/${module.moduleId.name}.jar"))
-        }
+        subDescriptor.ownClassPath = pathResolver.resolveCustomModuleClassesRoots(module.moduleId)
+          .ifEmpty { getDefaultModuleClassPath(pluginDir, module) }
       }
       module.assignDescriptor(subDescriptor)
     }
   }
 
   loadPluginDependencyDescriptors(descriptor = descriptor, loadingContext = loadingContext, pathResolver = pathResolver, dataLoader = dataLoader)
+}
+
+private fun getDefaultModuleClassPath(pluginDir: Path, module: PluginContentDescriptor.ModuleItem): List<Path>? {
+  return when (module.defaultLoadingRule) {
+    ModuleLoadingRule.EMBEDDED -> null
+    ModuleLoadingRule.REQUIRED,
+    ModuleLoadingRule.OPTIONAL,
+    ModuleLoadingRule.ON_DEMAND -> Collections.singletonList(pluginDir.resolve("lib/modules/${module.moduleId.name}.jar"))
+  }
 }
 
 @TestOnly
@@ -797,7 +801,7 @@ private fun loadPluginDescriptor(
         throw IllegalArgumentException("Cannot parse module descriptor for $module in $descriptor.", e)
       }
       if (subRaw.`package` == null || subRaw.isSeparateJar) {
-        classPath = Collections.singletonList(pluginDir.resolve("lib/modules/${module.moduleId.name}.jar"))
+        classPath = getDefaultModuleClassPath(pluginDir, module)
       }
     }
 

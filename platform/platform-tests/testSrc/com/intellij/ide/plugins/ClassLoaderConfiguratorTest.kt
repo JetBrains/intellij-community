@@ -5,10 +5,13 @@ package com.intellij.ide.plugins
 import com.intellij.ide.plugins.cl.PluginAwareClassLoader
 import com.intellij.ide.plugins.cl.PluginClassLoader
 import com.intellij.openapi.extensions.PluginId
+import com.intellij.platform.ide.bootstrap.ZipFilePoolImpl
 import com.intellij.platform.pluginSystem.parser.impl.PluginDescriptorBuilder
 import com.intellij.platform.pluginSystem.parser.impl.elements.ModuleLoadingRuleValue
 import com.intellij.platform.pluginSystem.testFramework.PluginSetTestBuilder
 import com.intellij.platform.pluginSystem.testFramework.buildPluginSet
+import com.intellij.platform.testFramework.plugins.ContentModuleSpec
+import com.intellij.platform.testFramework.plugins.PluginPackagingConfig
 import com.intellij.platform.testFramework.plugins.PluginSpec
 import com.intellij.platform.testFramework.plugins.content
 import com.intellij.platform.testFramework.plugins.depends
@@ -17,12 +20,18 @@ import com.intellij.platform.testFramework.plugins.installAt
 import com.intellij.platform.testFramework.plugins.module
 import com.intellij.platform.testFramework.plugins.plugin
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.rules.InMemoryFsExtension
 import org.assertj.core.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import java.io.DataOutputStream
+import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.ZipFile
 
 internal class ClassLoaderConfiguratorTest {
   @RegisterExtension
@@ -149,6 +158,96 @@ internal class ClassLoaderConfiguratorTest {
       .containsExactly("com.example.sub.xml", null)
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = [false, true])
+  fun `inline embedded content uses the main classpath and loader`(useClasspathIndex: Boolean, @TempDir dir: Path) {
+    val pluginDir = installInlineEmbeddedPlugin(dir)
+    val embeddedJar = pluginDir.resolve("lib/inline.embedded.jar")
+    if (useClasspathIndex) {
+      writeClasspathIndex(dir, pluginDir, embeddedJar)
+    }
+    val pluginSet = PluginSetTestBuilder.fromDescriptors { loadingContext ->
+      val discoveredPlugins = ZipFilePoolImpl().use { pool ->
+        timeoutRunBlocking {
+          loadBundledPluginDescriptorsForPathBasedLoader(loadingContext, pool, dir).await()
+        }
+      }
+      val expectedSource = if (useClasspathIndex) PluginsSourceContext.ClassPathProvided else PluginsSourceContext.Bundled
+      assertThat(discoveredPlugins.source).isSameAs(expectedSource)
+      discoveredPlugins.plugins
+    }.build()
+    val descriptor = pluginSet.getEnabledPlugin("inline-embedded-plugin") as PluginMainDescriptor
+    val module = descriptor.contentModules.single()
+    val mainLoader = descriptor.pluginClassLoader as PluginClassLoader
+
+    Assertions.assertThat(descriptor.ownClassPath).contains(embeddedJar)
+    assertThat(module.pluginClassLoader).isSameAs(mainLoader)
+    val className = InlineEmbeddedLoaderProbe::class.java.name
+    val loadedClass = mainLoader.loadClass(className)
+    assertThat(loadedClass.classLoader).isSameAs(mainLoader)
+    assertThat(module.pluginClassLoader!!.loadClass(className)).isSameAs(loadedClass)
+    assertThat(mainLoader.getResource("inline.embedded.xml")).isNotNull()
+    Assertions.assertThat(mainLoader.files).containsExactlyInAnyOrderElementsOf(descriptor.ownClassPath!!)
+    Assertions.assertThat(module.ownClassPath).isNull()
+  }
+
+  @Test
+  fun `inline embedded content contributes custom roots to the main classpath`(@TempDir dir: Path) {
+    val pluginDir = installInlineEmbeddedPlugin(dir)
+    val mainJar = pluginDir.resolve("lib/inline-embedded-plugin.jar")
+    val embeddedJar = pluginDir.resolve("lib/inline.embedded.jar")
+    val pathResolver = object : PathResolver by PluginXmlPathResolver.DEFAULT_PATH_RESOLVER {
+      override fun resolveCustomModuleClassesRoots(moduleId: PluginModuleId): List<Path> {
+        assertThat(moduleId.name).isEqualTo("inline.embedded")
+        return listOf(embeddedJar)
+      }
+    }
+    val pluginSet = PluginSetTestBuilder.fromDescriptors { loadingContext ->
+      ZipFilePoolImpl().use { pool ->
+        listOf(checkNotNull(loadDescriptorFromJar(mainJar, loadingContext, pool, pathResolver, isEssential = true)))
+      }
+    }.build()
+    val descriptor = pluginSet.getEnabledPlugin("inline-embedded-plugin") as PluginMainDescriptor
+    val module = descriptor.contentModules.single()
+    val mainLoader = descriptor.pluginClassLoader as PluginClassLoader
+
+    Assertions.assertThat(descriptor.ownClassPath).containsExactly(mainJar)
+    Assertions.assertThat(module.ownClassPath).containsExactly(embeddedJar)
+    Assertions.assertThat(mainLoader.files).containsExactly(mainJar, embeddedJar)
+    assertThat(module.pluginClassLoader).isSameAs(mainLoader)
+    assertThat(mainLoader.getResource("inline.embedded.xml")).isNotNull()
+  }
+
+  private fun installInlineEmbeddedPlugin(dir: Path): Path {
+    return plugin("inline-embedded-plugin") {
+      content {
+        module("inline.embedded", loadingRule = ModuleLoadingRuleValue.EMBEDDED) {
+          includeClassFile<InlineEmbeddedLoaderProbe>()
+        }
+      }
+    }.installAt(dir, object : PluginPackagingConfig() {
+      override val ContentModuleSpec.embedToPluginXml: Boolean get() = true
+    })
+  }
+
+  private fun writeClasspathIndex(dir: Path, pluginDir: Path, embeddedJar: Path) {
+    val mainJar = pluginDir.resolve("lib/inline-embedded-plugin.jar")
+    val pluginXml = ZipFile(mainJar.toFile()).use { jar ->
+      jar.getInputStream(jar.getEntry("META-INF/plugin.xml")).use { it.readBytes() }
+    }
+    DataOutputStream(Files.newOutputStream(dir.resolve("plugin-classpath.txt"))).use { index ->
+      index.writeByte(3)
+      index.writeInt(0) // Core descriptor size.
+      index.writeShort(1) // Plugin count.
+      index.writeShort(2) // JAR count.
+      index.writeUTF(pluginDir.fileName.toString())
+      index.writeInt(pluginXml.size)
+      index.write(pluginXml)
+      index.writeUTF("lib/${mainJar.fileName}")
+      index.writeUTF("lib/${embeddedJar.fileName}")
+    }
+  }
+
   // The JNA cases use a real directory: the class path opens a jar with `ZipFile`, and `ZipFile` needs the default file system.
 
   @Test
@@ -240,3 +339,5 @@ private fun jnaModuleLoader(pluginSet: PluginSet): ClassLoader {
 
 /** Loads the probe class without its static initializer. */
 private fun loadJnaClass(loader: ClassLoader): Class<*> = Class.forName(JNA_PROBE_CLASS, false, loader)
+
+private class InlineEmbeddedLoaderProbe
