@@ -11,7 +11,7 @@ import com.intellij.ui.awt.RelativePoint
 
 /** The key of the tab of a composite in a window. */
 internal class EditorTabKeyImpl(
-  private val window: EditorWindow,
+  @JvmField internal val window: EditorWindow,
   @JvmField internal val composite: EditorComposite,
 ) : EditorTabKey {
   override val project: Project
