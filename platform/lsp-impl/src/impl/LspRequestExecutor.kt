@@ -18,6 +18,7 @@ import com.intellij.platform.lsp.impl.features.navigation.LspDefinitionCache
 import com.intellij.platform.lsp.impl.features.navigation.TextRangeAndLocationLinks
 import com.intellij.platform.lsp.impl.features.workspaceSymbol.toWorkspaceSymbol
 import com.intellij.platform.lsp.impl.util.decodeLocationLinksChunk
+import com.intellij.platform.lsp.impl.util.decodeTypedChunk
 import com.intellij.platform.lsp.impl.util.toLocationLink
 import com.intellij.util.Processor
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
@@ -271,9 +272,16 @@ class LspRequestExecutor(
   internal fun getDocumentHighlightsCaching(file: VirtualFile, offset: Int): List<TextRangeAndHighlightKind>? {
     return documentHighlightCache.getOrCompute(file, offset) {
       documentMapping.withDocumentAtFileOffset(file, offset) { lspDocument, position ->
-        val params = DocumentHighlightParams(lspDocument.id, position)
-        val highlights = sendRequestSync { it.textDocumentService.documentHighlight(params) }
-                         ?: return@withDocumentAtFileOffset null
+        val result = collectPartialResultsSync(
+          idleTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+          chunkDecoder = { decodeTypedChunk(it, Array<DocumentHighlight>::class.java) },
+        ) { server, partialResultToken ->
+          val params = DocumentHighlightParams(lspDocument.id, position)
+          params.partialResultToken = partialResultToken
+          server.textDocumentService.documentHighlight(params)
+        }
+        if (result.response == null && result.chunkItems.isEmpty()) return@withDocumentAtFileOffset null
+        val highlights = (result.chunkItems + result.response.orEmpty()).distinct()
         val document = FileDocumentManager.getInstance().getDocument(file)
                        ?: return@withDocumentAtFileOffset null
         val hostMappedHighlights = highlights.map { DocumentHighlight(lspDocument.toHostRange(it.range), it.kind) }
