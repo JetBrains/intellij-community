@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi;
 
 import com.intellij.codeInsight.AnnotationTargetUtil;
@@ -1280,9 +1280,20 @@ public final class LambdaUtil {
     return actualClass;
   }
 
+  public static @Nullable String createMethodParameterList(PsiType functionalInterfaceType, PsiLambdaExpression lambdaExpression) {
+    return createLambdaParameterListWithFormalTypes(functionalInterfaceType, lambdaExpression, false, true);
+  }
+
   public static @Nullable String createLambdaParameterListWithFormalTypes(PsiType functionalInterfaceType,
                                                                           PsiLambdaExpression lambdaExpression,
                                                                           boolean checkApplicability) {
+    return createLambdaParameterListWithFormalTypes(functionalInterfaceType, lambdaExpression, checkApplicability, false);
+  }
+
+  private static @Nullable String createLambdaParameterListWithFormalTypes(PsiType functionalInterfaceType,
+                                                                          PsiLambdaExpression lambdaExpression,
+                                                                          boolean checkApplicability,
+                                                                          boolean checkParameterNames) {
     final PsiClassType.ClassResolveResult resolveResult = PsiUtil.resolveGenericsClassInType(functionalInterfaceType);
     final StringBuilder buf = new StringBuilder();
     buf.append("(");
@@ -1290,6 +1301,10 @@ public final class LambdaUtil {
     if (interfaceMethod == null) return null;
     final PsiParameter[] parameters = interfaceMethod.getParameterList().getParameters();
     final PsiParameter[] lambdaParameters = lambdaExpression.getParameterList().getParameters();
+    boolean useInterfaceMethodParameterNames = false;
+    if (checkParameterNames) {
+      useInterfaceMethodParameterNames = ContainerUtil.exists(lambdaParameters, PsiVariable::isUnnamed);
+    }
     if (parameters.length != lambdaParameters.length) return null;
     final PsiSubstitutor substitutor = getSubstitutor(interfaceMethod, resolveResult);
     for (int i = 0; i < parameters.length; i++) {
@@ -1312,7 +1327,7 @@ public final class LambdaUtil {
       }
       buf.append(checkApplicability ? psiType.getPresentableText(true) : psiType.getCanonicalText(true))
         .append(" ")
-        .append(lambdaParameter.getName());
+        .append(useInterfaceMethodParameterNames ? parameters[i].getName() : lambdaParameter.getName());
       if (i < parameters.length - 1) {
         buf.append(", ");
       }

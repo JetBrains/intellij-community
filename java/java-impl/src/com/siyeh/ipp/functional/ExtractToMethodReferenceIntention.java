@@ -127,8 +127,7 @@ public final class ExtractToMethodReferenceIntention extends BaseElementAtCaretI
       PsiElementFactory elementFactory = JavaPsiFacade.getElementFactory(targetClass.getProject());
       PsiType functionalInterfaceType = lambdaExpression.getFunctionalInterfaceType();
 
-      String parameters =
-        LambdaUtil.createLambdaParameterListWithFormalTypes(functionalInterfaceType, lambdaExpression, false) + "{}";
+      String parameters = LambdaUtil.createMethodParameterList(functionalInterfaceType, lambdaExpression) + "{}";
       String targetMethodName = getUniqueMethodName(targetClass, elementFactory, functionalInterfaceType, parameters);
 
       PsiType returnType = LambdaUtil.getFunctionalInterfaceReturnType(lambdaExpression);
