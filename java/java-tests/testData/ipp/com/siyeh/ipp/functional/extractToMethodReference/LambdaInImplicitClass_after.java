@@ -2,6 +2,11 @@ void main(String[] args) throws IOException {
   List.of("1").forEach(this::<caret>accept);
 }
 
+private void accept(String line) {
+  Person person = new Person(line);
+  IO.println(person);
+}
+
 private record Person(String name) {
   @Override
   public String toString() {
@@ -9,9 +14,4 @@ private record Person(String name) {
            "name='" + name + '\'' +
            '}';
   }
-}
-
-private void accept(String line) {
-  Person person = new Person(line);
-  IO.println(person);
 }

@@ -12,4 +12,5 @@ class MyClass {
     private boolean test(String s) {
         return s.startsWith(myStr);
     }
+
 }

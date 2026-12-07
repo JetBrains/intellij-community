@@ -1,5 +1,4 @@
-
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.siyeh.ipp.functional;
 
 import com.intellij.codeInsight.CodeInsightUtilCore;
@@ -21,6 +20,7 @@ import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiIdentifier;
 import com.intellij.psi.PsiImplicitClass;
 import com.intellij.psi.PsiLambdaExpression;
+import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiMethodReferenceExpression;
 import com.intellij.psi.PsiModifier;
@@ -146,8 +146,12 @@ public final class ExtractToMethodReferenceIntention extends BaseElementAtCaretI
       LOG.assertTrue(targetMethodBody != null);
       targetMethodBody.replace(body);
 
+      PsiMember anchor = PsiTreeUtil.getParentOfType(lambdaExpression, PsiMember.class);
+      while (anchor != null && anchor.getContainingClass() != targetClass) {
+        anchor = PsiTreeUtil.getParentOfType(anchor, PsiMember.class);
+      }
       PsiMethod method = (PsiMethod)CodeStyleManager.getInstance(project)
-        .reformat(JavaCodeStyleManager.getInstance(project).shortenClassReferences(targetClass.add(emptyMethod)));
+        .reformat(JavaCodeStyleManager.getInstance(project).shortenClassReferences(targetClass.addAfter(emptyMethod, anchor)));
       PsiMethodReferenceExpression methodReference =
         (PsiMethodReferenceExpression)elementFactory
           .createExpressionFromText((canBeStatic ? targetClass.getName() : "this") + "::" + targetMethodName, lambdaExpression);
