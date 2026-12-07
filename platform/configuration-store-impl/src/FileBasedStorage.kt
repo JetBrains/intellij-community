@@ -20,8 +20,6 @@ import com.intellij.openapi.vfs.newvfs.NewVirtualFile
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
 import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
-import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.util.LineSeparator
 import com.intellij.util.ui.EDT
 import org.jdom.Element
@@ -98,38 +96,14 @@ abstract class FileBasedStorage internal constructor(
       }
     }
 
-    override fun remove(events: MutableList<VFileEvent>?) {
-      val virtualFile = if (events == null) null else storage.getVirtualFile()
-      Files.deleteIfExists(storage.file)
-      storage.cachedVirtualFile = null
-      if (events != null && virtualFile != null && virtualFile.isValid) {
-        events.add(VFileDeleteEvent(/*requestor =*/ this, virtualFile))
-      }
+    override suspend fun remove(fileWriter: StorageFileWriter) {
+      fileWriter.delete(storage::file, requestor = this)
+      fileWriter.afterSave { storage.cachedVirtualFile = null }
     }
 
-    override fun saveLocally(dataWriter: DataWriter, events: MutableList<VFileEvent>?) {
-      val lineSeparator = getOrCacheLineSeparator()
-
-      if (events != null && storage.cachedVirtualFile == null) {
-        NioFiles.createDirectories(storage.file.parent)
-      }
-      val virtualFile = if (events == null) null else storage.getVirtualFile()
-      val parentVirtualFile = if (events != null && virtualFile == null) {
-        findFileByNioPathRefreshIfNeeded(storage.file.parent, requestor = this)
-      }
-      else {
-        null
-      }
-      writeFile(file = storage.file, requestor = this, dataWriter = dataWriter, lineSeparator = lineSeparator, prependXmlProlog = storage.isUseXmlProlog)
-      if (events != null) {
-        if (virtualFile == null) {
-          if (parentVirtualFile != null) {
-            events.add(creationEvent(storage.file, parentVirtualFile))
-          }
-        }
-        else {
-          events.add(updatingEvent(storage.file, virtualFile))
-        }
+    override suspend fun saveLocally(dataWriter: DataWriter, fileWriter: StorageFileWriter) {
+      fileWriter.write(storage::file, requestor = this) {
+        dataWriter.writeXml(it, getOrCacheLineSeparator(), useXmlProlog = storage.isUseXmlProlog)
       }
     }
 
@@ -270,27 +244,19 @@ internal fun findFileByNioPathRefreshIfNeeded(path: Path, requestor: Any?): Virt
   return FileNavigator.navigate(LocalFileSystem.getInstance(), path.toAbsolutePath().toString(), navigator).resolvedFileOr(null)
 }
 
-internal fun writeFile(
-  file: Path,
-  requestor: StorageManagerFileWriteRequestor,
-  dataWriter: DataWriter,
-  lineSeparator: LineSeparator,
-  prependXmlProlog: Boolean
-) {
-  LOG.debug { "Save $file" }
-  try {
-    dataWriter.writeTo(file = file, requestor = requestor, lineSeparator = lineSeparator, useXmlProlog = prependXmlProlog)
-  }
-  catch (e: Throwable) {
-    throw RuntimeException("Cannot write $file", e)
-  }
-}
-
+/**
+ * Reports file creation after an NIO write. Scheme saves use this event independently of the registry key.
+ * Local storage saves use it when the caller requests events and `ide.configuration.store.use.legacy.nio.write` is true.
+ */
 internal fun creationEvent(file: Path, dir: VirtualFile): VFileCreateEvent {
   val attributes = FileAttributes.fromNio(file, NioFiles.readAttributes(file))
   return VFileCreateEvent(RELOADING_STORAGE_WRITE_REQUESTOR, dir, file.fileName.toString(), attributes.isDirectory, attributes, /*symlinkTarget =*/ null, /*children =*/ null)
 }
 
+/**
+ * Reports a content change after an NIO write. Scheme saves use this event independently of the registry key.
+ * Local storage saves use it when the caller requests events and `ide.configuration.store.use.legacy.nio.write` is true.
+ */
 internal fun updatingEvent(file: Path, vFile: VirtualFile): VFileContentChangeEvent {
   val attributes = FileAttributes.fromNio(file, NioFiles.readAttributes(file))
   return VFileContentChangeEvent(

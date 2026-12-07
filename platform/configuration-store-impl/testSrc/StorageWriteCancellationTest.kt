@@ -51,7 +51,7 @@ internal class StorageWriteCancellationTest {
 
   private val requestor = object : StorageManagerFileWriteRequestor {}
 
-  /** The project save path: the file is written with NIO, and the collected events are applied by the refresh queue. */
+  /** Models how the refresh queue applies events after a project save with `ide.configuration.store.use.legacy.nio.write` set to true. */
   @Test
   fun `NIO write followed by refresh queue events`(): Unit = timeoutRunBlocking {
     val file = tempDir.resolve("test.xml")

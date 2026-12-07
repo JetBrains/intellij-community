@@ -13,7 +13,6 @@ import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.WriteExternalException
-import com.intellij.openapi.vfs.LargeFileWriteRequestor
 import com.intellij.openapi.vfs.SafeWriteRequestor
 import com.intellij.platform.settings.GetResult
 import com.intellij.platform.settings.JsonElementSettingSerializerDescriptor
@@ -139,7 +138,7 @@ abstract class StateStorageBase<T : Any> : StateStorage {
 }
 
 @Internal
-abstract class SaveSessionProducerBase : SaveSessionProducer, SafeWriteRequestor, LargeFileWriteRequestor {
+abstract class SaveSessionProducerBase : SaveSessionProducer, SafeWriteRequestor {
   abstract val controller: SettingsController?
   abstract val roamingType: RoamingType?
 

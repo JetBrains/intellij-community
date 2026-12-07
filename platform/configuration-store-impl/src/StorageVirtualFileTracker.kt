@@ -100,9 +100,6 @@ internal class StorageVirtualFileTracker {
           if (storage is FileBasedStorage) {
             storage.setFile(null, null)
           }
-          else {
-            (storage as DirectoryBasedStorage).setVirtualDir(null)
-          }
         }
         is VFileCopyEvent -> continue@eventLoop
       }

@@ -16,9 +16,7 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.buildNsUnawareJdomAndClose
-import com.intellij.openapi.vfs.LargeFileWriteRequestor
 import com.intellij.openapi.vfs.SafeWriteRequestor
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.platform.settings.SettingsController
 import com.intellij.util.LineSeparator
 import com.intellij.util.SmartList
@@ -219,7 +217,7 @@ abstract class XmlElementStorage protected constructor(
 
       // during beforeElementSaved() elements can be modified and so,
       // even if our save() never returns empty list, at this point, elements can be an empty list
-      return XmlSaveSession(elements = elements, writer = writer, stateMap = stateMap)
+      return XmlSaveSession(writer = writer, stateMap = stateMap)
     }
 
     private fun save(states: StateMap, newLiveStates: Map<String, Element>): MutableList<Element>? {
@@ -269,55 +267,64 @@ abstract class XmlElementStorage protected constructor(
     }
 
     private inner class XmlSaveSession(
-      private val elements: MutableList<Element>?,
-      // null only when an element list is null
       private val writer: DataWriter?,
       private val stateMap: StateMap
-    ) : SaveSession, SafeWriteRequestor, LargeFileWriteRequestor {
-      override suspend fun save(events: MutableList<VFileEvent>?) {
-        var isSavedLocally = false
+    ) : StorageSaveSession, SafeWriteRequestor {
+      override suspend fun prepareSave(fileWriter: StorageFileWriter) {
         val provider = storage.provider
         val listener = storage.listener
 
-        if (elements == null) {
-          if (provider != null && provider.delete(storage.fileSpec, storage.roamingType)) {
-            listener?.onDelete(storage.fileSpec, storage.roamingType)
-          }
-          else {
-            isSavedLocally = true
-            removeOrSaveLocally(events)
-          }
+        if (provider == null || (writer != null && !provider.isApplicable(storage.fileSpec, storage.roamingType))) {
+          removeOrSaveLocally(fileWriter, listener)
+          return
         }
-        else if (provider != null && provider.isApplicable(storage.fileSpec, storage.roamingType)) {
-          // we should use standard line-separator (\n) - stream provider can share file content on any OS
-          val content = writer!!.toBufferExposingByteArray(LineSeparator.LF).toByteArray()
-          provider.write(
-            fileSpec = storage.fileSpec,
-            content = content,
-            roamingType = storage.roamingType,
-          )
-          listener?.onWrite(storage.fileSpec, content, storage.roamingType)
+
+        if (writer == null) {
+          fileWriter.defer {
+            if (provider.delete(storage.fileSpec, storage.roamingType)) {
+              listener?.onDelete(storage.fileSpec, storage.roamingType)
+              completeProviderSave()
+            }
+            else {
+              removeOrSaveLocally(fileWriter, listener)
+            }
+          }
         }
         else {
-          isSavedLocally = true
-          removeOrSaveLocally(events)
+          // Stream providers share file content across platforms and use LF.
+          val content = writer.toBufferExposingByteArray(LineSeparator.LF).toByteArray()
+          fileWriter.defer {
+            provider.write(storage.fileSpec, content, storage.roamingType)
+            listener?.onWrite(storage.fileSpec, content, storage.roamingType)
+            completeProviderSave()
+          }
         }
+      }
 
-        if (!isSavedLocally) {
-          storage.providerDataStateChanged(writer = writer, type = DataStateChanged.SAVED)
-        }
-
+      /** Updates the provider data state and the cached storage state after a successful provider operation. */
+      private fun completeProviderSave() {
+        storage.providerDataStateChanged(writer = writer, type = DataStateChanged.SAVED)
         storage.setStates(originalStates, stateMap)
       }
 
-      private fun removeOrSaveLocally(events: MutableList<VFileEvent>?) {
-        if (writer == null) {
-          remove(events)
-          storage.listener?.onDelete(storage.fileSpec, storage.roamingType)
+      /** Queues the local write or deletion. Notifies the listener and updates the cached state after the operation succeeds. */
+      private suspend fun removeOrSaveLocally(fileWriter: StorageFileWriter, listener: OperationListener?) {
+        val content = if (writer == null) {
+          remove(fileWriter)
+          null
         }
         else {
-          saveLocally(dataWriter = writer, events = events)
-          storage.listener?.onWrite(storage.fileSpec, writer.toBufferExposingByteArray(LineSeparator.LF).toByteArray(), storage.roamingType)
+          saveLocally(dataWriter = writer, fileWriter = fileWriter)
+          listener?.let { writer.toBufferExposingByteArray(LineSeparator.LF).toByteArray() }
+        }
+        fileWriter.afterSave {
+          if (content == null) {
+            listener?.onDelete(storage.fileSpec, storage.roamingType)
+          }
+          else {
+            listener?.onWrite(storage.fileSpec, content, storage.roamingType)
+          }
+          storage.setStates(originalStates, stateMap)
         }
       }
     }
@@ -333,9 +340,11 @@ abstract class XmlElementStorage protected constructor(
       }
     }
 
-    protected abstract fun remove(events: MutableList<VFileEvent>?)
+    /** Queues removal of the local state. Use [StorageFileWriter.defer] for storage outside the VFS. */
+    protected abstract suspend fun remove(fileWriter: StorageFileWriter)
 
-    protected abstract fun saveLocally(dataWriter: DataWriter, events: MutableList<VFileEvent>?)
+    /** Prepares and queues a local write. Use [StorageFileWriter.defer] for storage outside the VFS. */
+    protected abstract suspend fun saveLocally(dataWriter: DataWriter, fileWriter: StorageFileWriter)
   }
 
   protected open fun beforeElementLoaded(element: Element) {}

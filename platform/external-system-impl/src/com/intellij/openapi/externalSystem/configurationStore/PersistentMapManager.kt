@@ -7,6 +7,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.externalSystem.service.project.manage.ExternalProjectsDataStorage
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.JDOMUtil
+import com.intellij.openapi.util.io.BufferExposingByteArrayOutputStream
 import com.intellij.util.LineSeparator
 import com.intellij.util.io.basicAttributesIfExists
 import com.intellij.util.io.directoryStreamIfExists
@@ -27,7 +28,11 @@ internal interface ExternalSystemStorage {
 
   fun read(name: String): Element?
 
-  fun write(name: String, dataWriter: DataWriter?, filter: DataWriterFilter? = null)
+  /**
+   * Serializes the content and returns the operation that changes storage.
+   * The operation resolves [name] when it runs. It deletes the file if [dataWriter] is null or the [filter] leaves no data.
+   */
+  fun prepareWrite(name: () -> String, dataWriter: DataWriter?, filter: DataWriterFilter? = null): suspend () -> Unit
 
   fun rename(oldName: String, newName: String)
 }
@@ -93,14 +98,17 @@ internal abstract class FileSystemExternalSystemStorage(dirName: String, project
     }
   }
 
-  override fun write(name: String, dataWriter: DataWriter?, filter: DataWriterFilter?) {
+  override fun prepareWrite(name: () -> String, dataWriter: DataWriter?, filter: DataWriterFilter?): suspend () -> Unit {
     if (dataWriter == null || (filter != null && !dataWriter.hasData(filter))) {
-      remove(name)
-      return
+      return { remove(name()) }
     }
 
-    hasSomeData = true
-    nameToPath(name).outputStream().use { dataWriter.writeTo(it, LineSeparator.LF, filter) }
+    val content = BufferExposingByteArrayOutputStream(1024)
+    dataWriter.writeTo(content, LineSeparator.LF, filter)
+    return {
+      hasSomeData = true
+      nameToPath(name()).outputStream().use { content.writeTo(it) }
+    }
   }
 
   override fun rename(oldName: String, newName: String) {

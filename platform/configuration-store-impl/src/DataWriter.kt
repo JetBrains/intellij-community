@@ -20,14 +20,7 @@ interface DataWriter {
   fun hasData(filter: DataWriterFilter): Boolean
 
   fun writeTo(file: Path, requestor: Any?, lineSeparator: LineSeparator, useXmlProlog: Boolean) {
-    val safe = SafeWriteRequestor.shouldUseSafeWrite(requestor)
-    (if (safe) file.safeOutputStream() else file.outputStream()).use { out ->
-      if (useXmlProlog) {
-        out.write(XML_PROLOG)
-        out.write(lineSeparator.separatorBytes)
-      }
-      writeTo(out, lineSeparator)
-    }
+    file.writeStorageFile(requestor) { writeXml(it, lineSeparator, useXmlProlog) }
   }
 
   fun toBufferExposingByteArray(lineSeparator: LineSeparator): BufferExposingByteArrayOutputStream {
@@ -35,6 +28,19 @@ interface DataWriter {
     out.use { writeTo(it, lineSeparator) }
     return out
   }
+}
+
+internal fun Path.writeStorageFile(requestor: Any?, write: (OutputStream) -> Unit) {
+  val output = if (SafeWriteRequestor.shouldUseSafeWrite(requestor)) safeOutputStream() else outputStream()
+  output.use(write)
+}
+
+internal fun DataWriter.writeXml(output: OutputStream, lineSeparator: LineSeparator, useXmlProlog: Boolean) {
+  if (useXmlProlog) {
+    output.write(XML_PROLOG)
+    output.write(lineSeparator.separatorBytes)
+  }
+  writeTo(output, lineSeparator)
 }
 
 @Internal

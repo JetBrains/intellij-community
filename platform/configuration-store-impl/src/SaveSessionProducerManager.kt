@@ -7,7 +7,6 @@ import com.intellij.openapi.vfs.newvfs.RefreshQueue
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.util.ExceptionUtil
 import com.intellij.util.ui.EDT
-import kotlinx.coroutines.CancellationException
 import java.nio.file.AccessDeniedException
 import java.util.Collections
 
@@ -48,26 +47,20 @@ internal suspend fun saveSessions(saveSessions: Collection<SaveSession>, saveRes
 
   val threadUnsafeEventList = if (collectVfsEvents) ArrayList<VFileEvent>() else null
   val events = if (threadUnsafeEventList == null) null else Collections.synchronizedList(threadUnsafeEventList)
-  for (saveSession in saveSessions) {
-    try {
-      saveSession.save(events)
-    }
-    catch (e: CancellationException) {
-      throw e
-    }
-    catch (e: Exception) {
-      val sessionAndFile = processAccessDeniedException(saveSession, e)
-      if (sessionAndFile == null) {
-        saveResult.addError(e)
-      }
-      else {
-        saveResult.addReadOnlyFile(sessionAndFile)
-      }
-    }
-  }
-
+  saveStorageSessions(saveSessions, events) { session, error -> reportSaveError(saveResult, session, error) }
   if (!threadUnsafeEventList.isNullOrEmpty()) {
     RefreshQueue.getInstance().processEvents(threadUnsafeEventList)
+  }
+}
+
+/** Records a retryable read-only file if the failure identifies one. Records the exception as a save error otherwise. */
+private fun reportSaveError(saveResult: SaveResult, saveSession: SaveSession, error: Exception) {
+  val sessionAndFile = processAccessDeniedException(saveSession, error)
+  if (sessionAndFile == null) {
+    saveResult.addError(error)
+  }
+  else {
+    saveResult.addReadOnlyFile(sessionAndFile)
   }
 }
 

@@ -9,6 +9,7 @@ import com.intellij.configurationStore.ExternalStorageWithInternalPart
 import com.intellij.configurationStore.SaveSessionProducer
 import com.intellij.configurationStore.StateMap
 import com.intellij.configurationStore.StateStorageManager
+import com.intellij.configurationStore.StorageFileWriter
 import com.intellij.configurationStore.StreamProviderFactory
 import com.intellij.configurationStore.XmlElementStorage
 import com.intellij.configurationStore.XmlElementStorage.XmlElementStorageSaveSessionProducer
@@ -17,7 +18,6 @@ import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.platform.settings.SettingsController
 import org.jdom.Element
 import org.jetbrains.jps.model.serialization.SerializationConstants
@@ -37,7 +37,7 @@ internal class ExternalModuleStorage(private val module: Module, storageManager:
   override fun loadLocalData(): Element? = manager.readModuleData(module.name)
 
   override fun createSaveSession(states: StateMap): SaveSessionProducer {
-    return ExternalStorageSaveSessionProducer(states = states, storage = this, fileStorage = manager.moduleStorage, name = module.name)
+    return ExternalStorageSaveSessionProducer(states = states, storage = this, fileStorage = manager.moduleStorage, name = { module.name })
   }
 }
 
@@ -55,7 +55,7 @@ internal open class ExternalProjectStorage(
   override fun loadLocalData(): Element? = manager.fileStorage.read(fileSpec)
 
   override fun createSaveSession(states: StateMap): SaveSessionProducer {
-    return ExternalStorageSaveSessionProducer(states = states, storage = this, fileStorage = manager.fileStorage, name = fileSpec)
+    return ExternalStorageSaveSessionProducer(states = states, storage = this, fileStorage = manager.fileStorage, name = { fileSpec })
   }
 
   override fun toString(): String = "ExternalProjectStorage(fileSpec=${fileSpec})"
@@ -91,7 +91,7 @@ internal class ExternalProjectFilteringStorage(
       states = states,
       storage = this,
       fileStorage = manager.fileStorage,
-      name = fileSpec,
+      name = { fileSpec },
       filter = filter,
     )
   }
@@ -106,14 +106,14 @@ private class ExternalStorageSaveSessionProducer(
   states: StateMap,
   storage: XmlElementStorage,
   private val fileStorage: FileSystemExternalSystemStorage,
-  private val name: String,
+  private val name: () -> String,
   private val filter: DataWriterFilter? = null
 ) : XmlElementStorageSaveSessionProducer<XmlElementStorage>(states, storage) {
-  override fun remove(events: MutableList<VFileEvent>?) {
-    fileStorage.write(name, null, filter)
+  override suspend fun remove(fileWriter: StorageFileWriter) {
+    fileWriter.defer(fileStorage.prepareWrite(name, null, filter))
   }
 
-  override fun saveLocally(dataWriter: DataWriter, events: MutableList<VFileEvent>?) {
-    fileStorage.write(name, dataWriter, filter)
+  override suspend fun saveLocally(dataWriter: DataWriter, fileWriter: StorageFileWriter) {
+    fileWriter.defer(fileStorage.prepareWrite(name, dataWriter, filter))
   }
 }

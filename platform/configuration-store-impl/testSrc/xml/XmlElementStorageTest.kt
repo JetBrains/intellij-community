@@ -3,11 +3,11 @@ package com.intellij.configurationStore.xml
 
 import com.intellij.configurationStore.DataWriter
 import com.intellij.configurationStore.StateMap
+import com.intellij.configurationStore.StorageFileWriter
 import com.intellij.configurationStore.XmlElementStorage
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.components.RoamingType
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.platform.settings.SettingsController
 import com.intellij.util.LineSeparator
 import kotlinx.coroutines.runBlocking
@@ -69,12 +69,13 @@ class XmlElementStorageTest {
 
     override fun createSaveSession(states: StateMap): XmlElementStorageSaveSessionProducer<MyXmlElementStorage> {
       return object : XmlElementStorageSaveSessionProducer<MyXmlElementStorage>(states, this) {
-        override fun remove(events: MutableList<VFileEvent>?) {
-          savedElement = null
+        override suspend fun remove(fileWriter: StorageFileWriter) {
+          fileWriter.defer { savedElement = null }
         }
 
-        override fun saveLocally(dataWriter: DataWriter, events: MutableList<VFileEvent>?) {
-          savedElement = JDOMUtil.load(dataWriter.toBufferExposingByteArray(LineSeparator.LF).toByteArray().inputStream())
+        override suspend fun saveLocally(dataWriter: DataWriter, fileWriter: StorageFileWriter) {
+          val content = dataWriter.toBufferExposingByteArray(LineSeparator.LF).toByteArray()
+          fileWriter.defer { savedElement = JDOMUtil.load(content.inputStream()) }
         }
       }
     }

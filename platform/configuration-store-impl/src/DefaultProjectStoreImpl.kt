@@ -14,7 +14,6 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.impl.stores.stateStore
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.platform.settings.SettingsController
 import org.jdom.Element
 import org.jetbrains.annotations.ApiStatus
@@ -119,7 +118,7 @@ internal class DefaultProjectStoreImpl(override val project: Project) : Componen
 
     override fun createSaveSession(states: StateMap): FileSaveSessionProducer {
       return object : FileSaveSessionProducer(storageData = states, storage = this) {
-        override fun saveLocally(dataWriter: DataWriter, events: MutableList<VFileEvent>?) {
+        override suspend fun saveLocally(dataWriter: DataWriter, fileWriter: StorageFileWriter) {
           super.saveLocally(
             dataWriter = object : StringDataWriter() {
               override fun hasData(filter: DataWriterFilter): Boolean = dataWriter.hasData(filter)
@@ -134,7 +133,7 @@ internal class DefaultProjectStoreImpl(override val project: Project) : Componen
                 writer.append("</application>")
               }
             },
-            events = events,
+            fileWriter = fileWriter,
           )
         }
       }

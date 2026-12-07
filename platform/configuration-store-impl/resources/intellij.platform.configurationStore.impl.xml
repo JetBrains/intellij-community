@@ -44,6 +44,8 @@
     <extensionPoint qualifiedName="com.intellij.obsoleteStorage" beanClass="com.intellij.configurationStore.ObsoleteStorageBean" dynamic="true"/>
   </extensionPoints>
   <extensions defaultExtensionNs="com.intellij">
+    <registryKey key="ide.configuration.store.use.legacy.nio.write" defaultValue="false" restartRequired="false"
+                 description="Write configuration files with NIO and refresh the VFS after the write."/>
     <applicationService serviceInterface="com.intellij.configurationStore.ProjectStorePathManager"
                         serviceImplementation="com.intellij.configurationStore.NestedProjectStorePathManager"/>
     <applicationService serviceInterface="com.intellij.openapi.project.impl.ProjectStoreFactory" open="true"

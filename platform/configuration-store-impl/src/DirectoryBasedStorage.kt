@@ -10,9 +10,6 @@ import com.intellij.openapi.components.StateSplitterEx
 import com.intellij.openapi.components.TrackingPathMacroSubstitutor
 import com.intellij.openapi.components.impl.stores.ComponentStorageUtil
 import com.intellij.openapi.util.io.NioFiles
-import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
-import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.platform.settings.SettingsController
 import com.intellij.util.LineSeparator
 import org.jdom.Element
@@ -34,7 +31,6 @@ open class DirectoryBasedStorage(
 ) : StateStorageBase<StateMap>() {
   private var componentName: String? = null
   @Volatile private var nameToLineSeparatorMap: Map<String, LineSeparator> = @Suppress("RemoveRedundantQualifierName") java.util.Map.of()
-  @Volatile private var cachedVirtualFile: VirtualFile? = null
 
   override val roamingType: RoamingType?
     get() = null
@@ -87,19 +83,6 @@ open class DirectoryBasedStorage(
     return state
   }
 
-  private fun getVirtualFile(): VirtualFile? {
-    var result = cachedVirtualFile
-    if (result == null) {
-      result = findFileByNioPathRefreshIfNeeded(dir, requestor = RELOADING_STORAGE_WRITE_REQUESTOR)
-      cachedVirtualFile = result
-    }
-    return result
-  }
-
-  internal fun setVirtualDir(dir: VirtualFile?) {
-    cachedVirtualFile = dir
-  }
-
   override fun createSaveSessionProducer(): SaveSessionProducer? {
     return if (checkIsSavingDisabled()) null else DirectorySaveSessionProducer(storage = this, originalStates = getStorageData())
   }
@@ -107,7 +90,7 @@ open class DirectoryBasedStorage(
   private class DirectorySaveSessionProducer(
     private val storage: DirectoryBasedStorage,
     private val originalStates: StateMap
-  ) : SaveSessionProducerBase(), SaveSession, DirectoryBasedSaveSessionProducer {
+  ) : SaveSessionProducerBase(), StorageSaveSession, DirectoryBasedSaveSessionProducer {
     private var copiedStorageData: MutableMap<String, Any>? = null
 
     override val controller: SettingsController?
@@ -179,78 +162,51 @@ open class DirectoryBasedStorage(
 
     override fun createSaveSession(): SaveSession? = if (storage.checkIsSavingDisabled() || copiedStorageData == null) null else this
 
-    override suspend fun save(events: MutableList<VFileEvent>?) {
-      val stateMap = StateMap.fromMap(copiedStorageData!!)
-
-      if (copiedStorageData!!.isEmpty()) {
-        val dir = storage.getVirtualFile()
-        if (dir != null && dir.exists()) {
-          NioFiles.deleteRecursively(storage.dir)
-          events?.add(VFileDeleteEvent(/*requestor =*/ this, dir))
-        }
+    override suspend fun prepareSave(fileWriter: StorageFileWriter) {
+      val states = StateMap.fromMap(copiedStorageData!!)
+      if (states.isEmpty()) {
+        fileWriter.delete({ storage.dir }, requestor = this, recursive = true)
       }
       else {
         if (dirtyFileNames.isNotEmpty()) {
-          saveStates(stateMap, events)
+          saveStates(states, fileWriter)
         }
         if (isSomeFileRemoved) {
-          deleteFiles(events)
+          deleteFiles(fileWriter)
         }
       }
 
-      storage.storageDataRef.set(stateMap)
+      fileWriter.afterSave { storage.storageDataRef.set(states) }
     }
 
-    private fun saveStates(states: StateMap, events: MutableList<VFileEvent>?) {
+    /** Queues writes for dirty files that still have state. Uses each file's line separator when known. */
+    private fun saveStates(states: StateMap, fileWriter: StorageFileWriter) {
       val macroManager = (storage.pathMacroSubstitutor as? TrackingPathMacroSubstitutorImpl)?.macroManager
-
-      NioFiles.createDirectories(storage.dir)
-      val dir = storage.getVirtualFile()
-
-      for (fileName in states.keys()) {
-        if (!dirtyFileNames.contains(fileName)) {
-          continue
-        }
-
+      val rootAttributes = mapOf(ComponentStorageUtil.NAME to storage.componentName!!)
+      for (fileName in dirtyFileNames) {
         val element = states.getElement(fileName) ?: continue
-
-        val rootAttributes = mapOf(ComponentStorageUtil.NAME to storage.componentName!!)
-        val debugString = storage.dir.toString()
         val dataWriter = XmlDataWriter(
           rootElementName = ComponentStorageUtil.COMPONENT,
           elements = listOf(element),
           rootAttributes = rootAttributes,
           macroManager = macroManager,
-          storageFilePathForDebugPurposes = debugString,
+          storageFilePathForDebugPurposes = storage.dir.toString(),
         )
 
-        try {
-          val file = storage.dir.resolve(fileName)
-          writeFile(file = file, requestor = this, dataWriter = dataWriter, lineSeparator = storage.getLineSeparator(fileName), prependXmlProlog = false)
-          if (events != null) {
-            val vFile = dir?.findChild(fileName)
-            when {
-              vFile != null -> events.add(updatingEvent(file, vFile))
-              dir != null -> events.add(creationEvent(file, dir))
-            }
-          }
-        }
-        catch (e: IOException) {
-          LOG.error(e)
+        val file = storage.dir.resolve(fileName)
+        fileWriter.write({ file }, requestor = this) {
+          dataWriter.writeXml(it, storage.getLineSeparator(fileName), useXmlProlog = false)
         }
       }
     }
 
-    private fun deleteFiles(events: MutableList<VFileEvent>?) {
+    /** Queues deletion of XML files that have no entry in the updated state map. */
+    private fun deleteFiles(fileWriter: StorageFileWriter) {
       val copiedStorageData = copiedStorageData!!
-      val dir = storage.getVirtualFile()
       for (file in NioFiles.list(storage.dir)) {
         val fileName = file.fileName.toString()
-        if (fileName.endsWith(ComponentStorageUtil.DEFAULT_EXT) && !copiedStorageData.containsKey(fileName)) {
-          Files.deleteIfExists(file)
-          if (events != null) {
-            dir?.findChild(fileName)?.let { events.add(VFileDeleteEvent(/*requestor =*/ this, it)) }
-          }
+        if (fileName.endsWith(ComponentStorageUtil.DEFAULT_EXT) && !copiedStorageData.containsKey(fileName) && !Files.isDirectory(file)) {
+          fileWriter.delete({ file }, requestor = this)
         }
       }
     }
