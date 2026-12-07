@@ -81,6 +81,7 @@ import com.intellij.refactoring.util.JavaNameSuggestionUtil;
 import com.intellij.refactoring.util.RefactoringUtil;
 import com.intellij.refactoring.util.VariableData;
 import com.intellij.refactoring.util.occurrences.ExpressionOccurrenceManager;
+import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.ui.components.JBList;
 import com.intellij.usageView.UsageInfo;
@@ -586,6 +587,9 @@ public class IntroduceParameterHandler extends IntroduceHandlerBase {
       final PsiFile copy = PsiFileFactory.getInstance(project)
         .createFileFromText(file.getName(), file.getFileType(), file.getText(), file.getModificationStamp(), false);
       ((PsiFileImpl)copy).setOriginalFile(file);
+      if (copy.getViewProvider().getVirtualFile() instanceof LightVirtualFile lightFile) {
+        lightFile.setOriginalFile(file.getViewProvider().getVirtualFile());
+      }
       final TextRange range = new TextRange(elements[0].getTextRange().getStartOffset(),
                                             elements[elements.length - 1].getTextRange().getEndOffset());
       final PsiExpression exprInRange = CodeInsightUtil.findExpressionInRange(copy, range.getStartOffset(), range.getEndOffset());

@@ -3,7 +3,13 @@ package com.intellij.java.refactoring;
 
 import com.intellij.pom.java.LanguageLevel;
 import com.intellij.refactoring.extractMethod.ExtractMethodProcessor;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiStatement;
+import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.refactoring.extractMethod.InputVariables;
+import com.intellij.refactoring.introduceParameter.IntroduceParameterHandler;
 import com.intellij.refactoring.introduceVariable.IntroduceFunctionalVariableHandler;
 import com.intellij.refactoring.util.CommonRefactoringUtil;
 import com.intellij.testFramework.MapDataContext;
@@ -18,6 +24,8 @@ import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaC
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaProjectFixture;
 import static com.intellij.testFramework.fixtures.LightJavaFixturesKt.lightJavaTestDescriptor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 @TestDataPath("$CONTENT_ROOT/testData")
@@ -103,6 +111,20 @@ public class IntroduceFunctionalVariableTest {
   @Test
   public void testFieldFromSuperClassPreserveContext() {
     doTest();
+  }
+
+  @Test
+  public void testResolveScopeOfCopyOfElementsInCopy() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.runInCommand(() -> {
+      PsiFile file = myFixture.configureByText("A.java", "class A { void foo() { System.out.println(); } }");
+      PsiStatement statement = PsiTreeUtil.findChildOfType(file, PsiStatement.class);
+      assertNotNull(statement);
+      PsiElement[] elementsInCopy = IntroduceParameterHandler.getElementsInCopy(myFixture.getProject(), file, new PsiElement[]{statement});
+      PsiFile copyOfCopy = (PsiFile)elementsInCopy[0].getContainingFile().copy();
+      GlobalSearchScope scope = copyOfCopy.getResolveScope();
+      assertTrue(scope.contains(file.getVirtualFile()));
+    });
   }
 
   private void doTest(int... disableParams) {
