@@ -31514,6 +31514,26 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
                 runTest("../../../idea/tests/testData/inspectionsLocal/redundantNullableReturnType/function/returnNullableInElvis.kt");
             }
 
+            @TestMetadata("safeCallInParenthesizedElvis.kt")
+            public void testSafeCallInParenthesizedElvis() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/redundantNullableReturnType/function/safeCallInParenthesizedElvis.kt");
+            }
+
+            @TestMetadata("safeCallWithIndexAccess.kt")
+            public void testSafeCallWithIndexAccess() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/redundantNullableReturnType/function/safeCallWithIndexAccess.kt");
+            }
+
+            @TestMetadata("safeCallWithIndexAccessInReturn.kt")
+            public void testSafeCallWithIndexAccessInReturn() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/redundantNullableReturnType/function/safeCallWithIndexAccessInReturn.kt");
+            }
+
+            @TestMetadata("safeCallWithNestedIndexAccess.kt")
+            public void testSafeCallWithNestedIndexAccess() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/redundantNullableReturnType/function/safeCallWithNestedIndexAccess.kt");
+            }
+
             @TestMetadata("singleExpressionBody.kt")
             public void testSingleExpressionBody() throws Exception {
                 runTest("../../../idea/tests/testData/inspectionsLocal/redundantNullableReturnType/function/singleExpressionBody.kt");
@@ -31570,6 +31590,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             @TestMetadata("returnNullableInElvis.kt")
             public void testReturnNullableInElvis() throws Exception {
                 runTest("../../../idea/tests/testData/inspectionsLocal/redundantNullableReturnType/property/returnNullableInElvis.kt");
+            }
+
+            @TestMetadata("safeCallWithIndexAccess.kt")
+            public void testSafeCallWithIndexAccess() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/redundantNullableReturnType/property/safeCallWithIndexAccess.kt");
             }
 
             @TestMetadata("var.kt")

@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.idea.search.KotlinSearchUsagesSupport.SearchUtils.is
 import org.jetbrains.kotlin.load.java.JSPECIFY_NULLABLE_ANNOTATION_FQ_NAME
 import org.jetbrains.kotlin.load.java.JSPECIFY_OLD_NULLABLE_ANNOTATION_FQ_NAME
 import org.jetbrains.kotlin.name.JvmStandardClassIds.TRANSIENT_ANNOTATION_FQ_NAME
+import org.jetbrains.kotlin.psi.KtArrayAccessExpression
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -19,6 +20,7 @@ import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtReturnExpression
+import org.jetbrains.kotlin.psi.KtSafeQualifiedExpression
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 
 object ReturnTypeNullabilityUtil {
@@ -48,10 +50,27 @@ object ReturnTypeNullabilityUtil {
         }
 
         if (actualReturnTypes.isEmpty()) return false
-        if (actualReturnTypes.any { it.isNullable || it.carriesJSpecifyNullableAnnotation() }) return false
+        if (actualReturnTypes.any { (expression, type) ->
+                type.isNullable || type.carriesJSpecifyNullableAnnotation() || expression.isIndexAccessOnSafeCall()
+            }) return false
 
         return true
     }
+}
+
+/**
+ * Whether this expression is an index access on a safe call, as in `a?.b[0]` or `a?.b[0][1]`.
+ */
+private fun KtExpression.isIndexAccessOnSafeCall(): Boolean {
+    var current: KtExpression? = this
+    while (current != null) {
+        current = when (current) {
+            is KtSafeQualifiedExpression -> return true
+            is KtArrayAccessExpression -> current.arrayExpression
+            else -> null
+        }
+    }
+    return false
 }
 
 context(_: KaSession)
@@ -64,18 +83,13 @@ context(_: KaSession)
 private fun actualReturnTypes(
     expression: KtExpression,
     declaration: KtDeclaration,
-): List<KaType> {
-    val returnTypes = expression.collectDescendantsOfType<KtReturnExpression> {
+): List<Pair<KtExpression, KaType>> {
+    val returnedExpressions = expression.collectDescendantsOfType<KtReturnExpression> {
         it.resolveSuccessfulSymbol() == declaration.symbol
-    }.map {
-        it.returnedExpression?.expressionType
-    }
+    }.mapNotNull { it.returnedExpression }
 
-    return if (expression is KtBlockExpression) {
-        returnTypes
-    } else {
-        returnTypes + expression.expressionType
-    }.filterNotNull()
+    val expressions = if (expression is KtBlockExpression) returnedExpressions else returnedExpressions + expression
+    return expressions.mapNotNull { returned -> returned.expressionType?.let { returned to it } }
 }
 
 context(_: KaSession)
