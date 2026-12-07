@@ -2224,6 +2224,11 @@ public abstract class SharedK2IntentionTestGenerated extends AbstractSharedK2Int
         public void testWithReceiverContext3() throws Exception {
             runTest("testData/intentions/operatorToFunction/withReceiverContext3.kt");
         }
+
+        @TestMetadata("withReceiverContextEscapedFunctionName.kt")
+        public void testWithReceiverContextEscapedFunctionName() throws Exception {
+            runTest("testData/intentions/operatorToFunction/withReceiverContextEscapedFunctionName.kt");
+        }
     }
 
     @RunWith(JUnit3RunnerWithInners.class)

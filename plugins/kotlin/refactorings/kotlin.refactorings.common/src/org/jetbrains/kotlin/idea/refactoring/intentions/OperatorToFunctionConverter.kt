@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.idea.util.CommentSaver
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.BuilderByPattern
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression
 import org.jetbrains.kotlin.psi.KtBinaryExpression
@@ -48,6 +49,7 @@ import org.jetbrains.kotlin.psi.buildExpression
 import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.findLabelAndCall
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedElementSelector
+import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import org.jetbrains.kotlin.resolve.calls.util.getCalleeExpressionIfAny
 import org.jetbrains.kotlin.util.OperatorNameConventions
 
@@ -362,10 +364,10 @@ object OperatorToFunctionConverter {
         }
         return when (owner) {
             is KtFunctionLiteral -> {
-                val label = owner.findLabelAndCall().first?.asString()
+                val label = owner.findLabelAndCall().first?.render()
                 "this" + (if (label != null) "@$label" else "")
             }
-            is KtNamedDeclaration -> owner.name?.let { "this@$it" }
+            is KtNamedDeclaration -> owner.name?.quoteIfNeeded()?.let { "this@$it" }
             else -> null
         }
     }
