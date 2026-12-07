@@ -2,6 +2,7 @@
 package org.jetbrains.plugins.gitlab.ui
 
 import com.intellij.openapi.components.Service
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.gitlab.api.GitLabRateLimitExceededException
 import org.jetbrains.plugins.gitlab.authentication.accounts.GitLabAccount
 import java.util.concurrent.ConcurrentHashMap
@@ -24,7 +25,8 @@ private val COMPLETION_NOTIFICATION_INTERVAL: Duration = 1.minutes
  * Each server and account has its own timer.
  */
 @Service(Service.Level.PROJECT)
-internal class GitLabCompletionRateLimitWarnings {
+@ApiStatus.Internal
+class GitLabCompletionRateLimitWarnings {
   private val timers = ConcurrentHashMap<CompletionScope, AtomicReference<Instant?>>()
 
   fun shouldWarn(account: GitLabAccount, error: GitLabRateLimitExceededException): Boolean {
