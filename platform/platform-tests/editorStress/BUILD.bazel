@@ -2,6 +2,14 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "editorStress_test",
+    sandbox = True,
+    tags = ["editor-stress-tests"],
+    runtime_deps = [":editorStress_test_lib"],
+)
+### skip generation section `test intellij.platform.tests.editorStress`
+
 ### auto-generated section `build intellij.platform.tests.editorStress` start
 jvm_library(
     name = "editorStress_test_lib",
@@ -230,10 +238,3 @@ jps_module(
     target = "editorStress_test_lib",
 )
 ### auto-generated section `iml intellij.platform.tests.editorStress` end
-
-### auto-generated section `test intellij.platform.tests.editorStress` start
-jps_test(
-    name = "editorStress_test",
-    runtime_deps = [":editorStress_test_lib"],
-)
-### auto-generated section `test intellij.platform.tests.editorStress` end
