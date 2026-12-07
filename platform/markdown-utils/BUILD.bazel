@@ -41,6 +41,7 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//libraries/markdown",
         "//platform/lang-impl",
+        "//libraries/jsoup",
     ],
 )
 ### auto-generated section `build intellij.platform.markdown.utils` end
@@ -78,6 +79,7 @@ jvm_library(
         "//libraries/kotlin/test:libraries-kotlinTest",
         "//platform/lang-impl",
         "//platform/markdown-utils",
+        "//libraries/assertj-core",
     ],
 )
 ### auto-generated section `build intellij.platform.markdown.utils.tests` end

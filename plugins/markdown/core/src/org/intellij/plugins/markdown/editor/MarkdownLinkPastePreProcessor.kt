@@ -32,34 +32,32 @@ internal class MarkdownLinkPastePreProcessor : CopyPastePreProcessor {
   override fun isReformatCodeBeforePaste(): Boolean {
     return false
   }
+}
 
-  private fun isInIgnoredContext(file: PsiFile, selectionRange: TextRange): Boolean {
-    val contextFile = file.viewProvider.getPsi(MarkdownLanguage.INSTANCE) ?: file
-    val startElement = contextFile.findElementAt(selectionRange.startOffset) ?: return false
-    val endElement = contextFile.findElementAt(selectionRange.endOffset - 1) ?: return false
-    return sequenceOf(startElement, endElement).any { element ->
-      // Markdown PSI can return an embedded HTML element at the requested offset.
-      !element.supportsMarkdown() || element.parents(withSelf = true).any { it.elementType in ignoredElementTypes }
-    }
-  }
-
-  companion object {
-    private val ignoredElementTypes = setOf(
-      MarkdownElementTypes.CODE_FENCE,
-      MarkdownElementTypes.CODE_BLOCK,
-      MarkdownElementTypes.CODE_SPAN,
-      MarkdownElementTypes.HTML_BLOCK,
-      MarkdownElementTypes.LINK_TEXT,
-      MarkdownElementTypes.LINK_DESTINATION,
-      MarkdownElementTypes.LINK_DEFINITION,
-      MarkdownElementTypes.INLINE_LINK,
-      MarkdownElementTypes.FULL_REFERENCE_LINK,
-      MarkdownElementTypes.SHORT_REFERENCE_LINK,
-      MarkdownElementTypes.IMAGE,
-      MarkdownElementTypes.TEST_LINK,
-      MarkdownElementTypes.AUTOLINK,
-      MarkdownElementTypes.FRONT_MATTER_HEADER,
-      MarkdownTokenTypes.GFM_AUTOLINK,
-    )
+internal fun isInIgnoredContext(file: PsiFile, selectionRange: TextRange): Boolean {
+  val contextFile = file.viewProvider.getPsi(MarkdownLanguage.INSTANCE) ?: file
+  val startElement = contextFile.findElementAt(selectionRange.startOffset) ?: return false
+  val endElement = contextFile.findElementAt(selectionRange.endOffset - 1) ?: return false
+  return sequenceOf(startElement, endElement).any { element ->
+    // Markdown PSI can return an embedded HTML element at the requested offset.
+    !element.supportsMarkdown() || element.parents(withSelf = true).any { it.elementType in ignoredElementTypes }
   }
 }
+
+private val ignoredElementTypes = setOf(
+  MarkdownElementTypes.CODE_FENCE,
+  MarkdownElementTypes.CODE_BLOCK,
+  MarkdownElementTypes.CODE_SPAN,
+  MarkdownElementTypes.HTML_BLOCK,
+  MarkdownElementTypes.LINK_TEXT,
+  MarkdownElementTypes.LINK_DESTINATION,
+  MarkdownElementTypes.LINK_DEFINITION,
+  MarkdownElementTypes.INLINE_LINK,
+  MarkdownElementTypes.FULL_REFERENCE_LINK,
+  MarkdownElementTypes.SHORT_REFERENCE_LINK,
+  MarkdownElementTypes.IMAGE,
+  MarkdownElementTypes.TEST_LINK,
+  MarkdownElementTypes.AUTOLINK,
+  MarkdownElementTypes.FRONT_MATTER_HEADER,
+  MarkdownTokenTypes.GFM_AUTOLINK,
+)
