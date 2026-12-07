@@ -13,8 +13,9 @@ import com.intellij.ui.CollectionComboBoxModel
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBTextField
-import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.COLUMNS_LARGE
+import com.intellij.ui.dsl.builder.COLUMNS_MEDIUM
+import com.intellij.ui.dsl.builder.MAX_LINE_LENGTH_WORD_WRAP
 import com.intellij.ui.dsl.builder.Panel
 import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.selected
@@ -124,11 +125,12 @@ internal abstract class CliParameterEditor(
         automatic = checkBox(automaticText).selected(initial.automatic).component
       }
       row(executableLabel) {
-        executable = textField().text(initial.executable).columns(COLUMNS_LARGE).align(AlignX.FILL).component
+        executable = textField().text(initial.executable).columns(COLUMNS_LARGE).shrinkable()
+          .applyToComponent { showCutText() }.component
       }.enabledIf(!automatic.selected)
       row(selectorLabel) {
-        val selectorCell = comboBox(choices).applyToComponent { isEditable = true }.columns(COLUMNS_LARGE).align(AlignX.FILL)
-          .comment(selectorComment)
+        val selectorCell = comboBox(choices).applyToComponent { isEditable = true }.columns(COLUMNS_MEDIUM).shrinkable()
+          .comment(selectorComment, MAX_LINE_LENGTH_WORD_WRAP)
         selector = selectorCell.component
         selectorCommentPane = selectorCell.comment
       }

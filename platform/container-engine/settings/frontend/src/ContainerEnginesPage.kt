@@ -3,12 +3,16 @@ package com.intellij.platform.containerEngine.settings.frontend
 
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.icons.AllIcons
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.observable.properties.AtomicBooleanProperty
 import com.intellij.openapi.options.ConfigurationException
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.util.text.HtmlChunk
 import com.intellij.platform.containerEngine.settings.shared.AccessEnvironmentDto
@@ -20,14 +24,12 @@ import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.CollectionListModel
-import com.intellij.ui.OnePixelSplitter
-import com.intellij.ui.ScrollPaneFactory
+import com.intellij.ui.CommonActionsPanel
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.ToolbarDecorator
 import com.intellij.ui.components.JBList
-import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.AlignY
-import com.intellij.ui.dsl.builder.COLUMNS_LARGE
+import com.intellij.ui.dsl.builder.COLUMNS_MEDIUM
 import com.intellij.ui.dsl.builder.RightGap
 import com.intellij.ui.dsl.builder.Row
 import com.intellij.ui.dsl.builder.columns
@@ -36,6 +38,7 @@ import com.intellij.ui.dsl.builder.text
 import com.intellij.ui.dsl.listCellRenderer.listCellRenderer
 import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.StatusText
 import com.intellij.util.ui.components.BorderLayoutPanel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,10 +46,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
+import java.awt.event.ActionListener
 import javax.swing.JComponent
 import javax.swing.ListSelectionModel
 
 private val LOG = logger<ContainerEnginesPage>()
+
+private val NO_BREAK_SPACE = 0xA0.toChar()
 
 /**
  * The Swing part of the Container Engines page: the connection list and the detail editor of the selected row.
@@ -68,10 +74,11 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
   private var applyCount = 0
   private val listModel = CollectionListModel<EngineRow>()
   private val list = JBList(listModel)
-  private val detailHolder = BorderLayoutPanel().withBorder(JBUI.Borders.empty(5, 10))
+  private val detailHolder = DetailHolder().apply { border = JBUI.Borders.empty(5, 10) }
   private val noticeHolder = BorderLayoutPanel()
   private var detail: Detail? = null
   private var updatingList = false
+  private var rowsKnown = false
 
   val component: JComponent
 
@@ -102,15 +109,15 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
     }
     val decorated = ToolbarDecorator.createDecorator(list)
       .setAddAction { addDraft() }
-      .setAddActionUpdater { providers.isNotEmpty() && localEnvironment() != null }
+      .setAddActionUpdater { canAdd() }
       .setRemoveAction { removeSelected() }
       .setRemoveActionUpdater { canRemove(list.selectedValue) }
       .disableUpDownActions()
       .createPanel()
-    component = OnePixelSplitter(false, "ContainerEngines.splitter.proportion", 0.3f).apply {
-      firstComponent = BorderLayoutPanel().addToCenter(decorated).addToBottom(noticeHolder)
-      secondComponent = ScrollPaneFactory.createScrollPane(detailHolder, true)
-    }
+    val detailScroll = DetailScrollPane(detailHolder)
+    component = createPageSplitter(BorderLayoutPanel().addToCenter(decorated).addToBottom(noticeHolder), detailScroll)
+    AddConnectionAction().registerCustomShortcutSet(CommonActionsPanel.getCommonShortcut(CommonActionsPanel.Buttons.ADD), detailScroll)
+    renderEmptyState()
   }
 
   val isModified: Boolean
@@ -175,20 +182,33 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
         when {
           started != applyCount -> Unit
           state != null -> onLoaded(state)
-          else -> list.emptyText.setText(ContainerEngineSettingsBundle.message("error.load.failed"), SimpleTextAttributes.ERROR_ATTRIBUTES)
+          else -> showLoadFailure()
         }
       }
     }
   }
 
+  /** Shows the error of a failed read. The detail area shows no text then. */
+  internal fun showLoadFailure() {
+    list.emptyText.setText(ContainerEngineSettingsBundle.message("error.load.failed"), SimpleTextAttributes.ERROR_ATTRIBUTES)
+    rowsKnown = false
+    renderEmptyState()
+  }
+
   /** Shows [state] and starts the discovery in the local environment, when it did not start before. */
   private fun show(state: EngineSettingsStateDto) {
+    showState(state)
+    localEnvironment()?.let(::startDiscovery)
+  }
+
+  /** Shows [state] without the discovery. */
+  internal fun showState(state: EngineSettingsStateDto) {
     list.emptyText.text = ContainerEngineSettingsBundle.message("list.empty")
     providers = state.providers
     environments = state.accessEnvironments
     model.load(state.connections)
+    rowsKnown = true
     renderList()
-    localEnvironment()?.let(::startDiscovery)
   }
 
   private fun localEnvironment(): AccessEnvironmentDto? = environments.firstOrNull { it.isLocal }
@@ -250,14 +270,15 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
     updatingList = true
     try {
       listModel.replaceAll(rows)
-      val index = rows.indexOfFirst { it.key == selectKey }
+      val target = defaultSelection(rows, selectKey)
+      val index = rows.indexOfFirst { it.key == target }
       if (index >= 0) list.selectedIndex = index else list.clearSelection()
     }
     finally {
       updatingList = false
     }
     val selected = list.selectedValue?.key
-    if (rebuildDetail || selected != detail?.key) showDetail(selected)
+    if (rebuildDetail || selected != detail?.key) showDetail(selected) else renderEmptyState()
   }
 
   /** Rebuilds the detail editor after the current Swing event. A combo box of the old editor sends that event. */
@@ -271,15 +292,58 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
   private fun showDetail(key: EngineRowKey?) {
     detail?.scope?.cancel()
     detail = null
-    detailHolder.removeAll()
     val row = key?.let(model::row)
     if (row != null) {
       val shown = Detail(row, scope.childScope("Container engine detail"))
       detail = shown
-      detailHolder.addToCenter(shown.panel)
+      detailHolder.showDetail(shown.panel)
     }
-    detailHolder.revalidate()
-    detailHolder.repaint()
+    else {
+      renderEmptyState()
+    }
+  }
+
+  /** Adds a connection with the shortcut of the Add button of the list, while the focus is in the detail area. */
+  private inner class AddConnectionAction : DumbAwareAction() {
+    override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
+    override fun update(e: AnActionEvent) {
+      e.presentation.isEnabled = canAdd()
+    }
+
+    override fun actionPerformed(e: AnActionEvent) {
+      addDraft()
+    }
+  }
+
+  private fun canAdd(): Boolean = providers.isNotEmpty() && localEnvironment() != null
+
+  /**
+   * Shows the placeholder of the detail area while no detail is shown.
+   * The placeholder has no text until the page knows its rows.
+   */
+  private fun renderEmptyState() {
+    if (detail != null) return
+    detailHolder.showPlaceholder { emptyText ->
+      if (rowsKnown) fillEmptyText(emptyText)
+    }
+  }
+
+  /** Sets the text of the empty state. The link adds a connection, as the Add button of the list does. */
+  private fun fillEmptyText(emptyText: StatusText) {
+    val noRows = listModel.isEmpty
+    if (noRows) emptyText.appendText(ContainerEngineSettingsBundle.message("detail.empty"))
+    if (!canAdd()) return
+    val link = ContainerEngineSettingsBundle.message("detail.empty.add")
+    val onClick = ActionListener { addDraft() }
+    if (noRows) {
+      emptyText.appendLine(link, SimpleTextAttributes.LINK_PLAIN_ATTRIBUTES, onClick)
+    }
+    else {
+      emptyText.appendText(link, SimpleTextAttributes.LINK_PLAIN_ATTRIBUTES, onClick)
+    }
+    val shortcut = KeymapUtil.getShortcutText(CommonActionsPanel.getCommonShortcut(CommonActionsPanel.Buttons.ADD))
+    if (shortcut.isNotEmpty()) emptyText.appendText("${NO_BREAK_SPACE}$shortcut", SimpleTextAttributes.GRAYED_ATTRIBUTES)
   }
 
   private fun addDraft() {
@@ -314,20 +378,23 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
     val panel: DialogPanel = panel {
       rowsRange {
         row(ContainerEngineSettingsBundle.message("detail.name.label")) {
-          textField().text(row.name).columns(COLUMNS_LARGE).align(AlignX.FILL).onChanged {
-            model.setName(key, it.text)
-            renderList()
-          }
+          textField().text(row.name).columns(COLUMNS_MEDIUM).shrinkable()
+            .applyToComponent { showCutText() }
+            .onChanged {
+              model.setName(key, it.text)
+              renderList()
+            }
         }
         row(ContainerEngineSettingsBundle.message("detail.environment.label")) {
           if (isManualDraft(row)) {
             comboBox(environments(row.accessEnvironment), textListCellRenderer<AccessEnvironmentDto?> { it?.name })
               .applyToComponent { selectedItem = row.accessEnvironment }
-              .columns(COLUMNS_LARGE)
+              .columns(COLUMNS_MEDIUM)
+              .shrinkable()
               .onChanged { combo -> (combo.selectedItem as AccessEnvironmentDto?)?.let(::selectEnvironment) }
           }
           else {
-            readOnlyText(row.accessEnvironment.name)
+            readOnlyText(row.accessEnvironment.name, COLUMNS_MEDIUM)
           }
         }
         row(ContainerEngineSettingsBundle.message("detail.engine.label")) {
@@ -338,11 +405,12 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
               text(provider?.displayName ?: "")
             })
               .applyToComponent { selectedItem = providers.firstOrNull { it.id == row.providerId } }
-              .columns(COLUMNS_LARGE)
+              .columns(COLUMNS_MEDIUM)
+              .shrinkable()
               .onChanged { combo -> (combo.selectedItem as EngineProviderDto?)?.let(::selectProvider) }
           }
           else {
-            readOnlyText(providerName(row.providerId))
+            readOnlyText(providerName(row.providerId), COLUMNS_MEDIUM)
           }
         }
         EngineParameterEditor.find(row.providerId)?.let { editor ->
@@ -359,8 +427,11 @@ internal class ContainerEnginesPage(private val scope: CoroutineScope) {
       }.visibleIf(detected)
     }
 
-    private fun Row.readOnlyText(text: String) {
-      textField().text(text).columns(COLUMNS_LARGE).align(AlignX.FILL).applyToComponent { isEditable = false }
+    private fun Row.readOnlyText(text: String, columns: Int) {
+      textField().text(text).columns(columns).shrinkable().applyToComponent {
+        isEditable = false
+        showCutText()
+      }
     }
 
     private fun adopt() {

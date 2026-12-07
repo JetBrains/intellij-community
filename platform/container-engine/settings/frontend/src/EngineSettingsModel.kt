@@ -312,3 +312,7 @@ internal class EngineSettingsModel(private val newId: () -> String = { UUID.rand
     if (index >= 0) drafts[index] = change(drafts[index])
   }
 }
+
+/** Returns [selected] when [rows] has it, else the key of the first row, or null when [rows] is empty. */
+internal fun defaultSelection(rows: List<EngineRow>, selected: EngineRowKey?): EngineRowKey? =
+  selected?.takeIf { key -> rows.any { it.key == key } } ?: rows.firstOrNull()?.key
