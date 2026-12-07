@@ -1,5 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 ### auto-generated section `dev intellij.libraries.coil` start
@@ -15,13 +15,19 @@ content_module_jar(
 ### auto-generated section `dev intellij.libraries.coil` end
 
 ### auto-generated section `build intellij.libraries.coil` start
-jvm_library(
+ij_plugin_module(
     name = "coil",
     srcs = glob(
         [],
         allow_empty = True,
     ),
     module_name = "intellij.libraries.coil",
+    packed_deps = [
+        # do not sort,
+        "@lib//:libraries-coil-io-coil-kt-coil3-network-ktor3-jvm",
+        "@lib//:libraries-coil-io-coil-kt-coil3-svg-jvm",
+        "@lib//:libraries-coil-io-coil-kt-coil3-compose-jvm",
+    ],
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],

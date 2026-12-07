@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
@@ -33,7 +34,7 @@ create_kotlinc_options(
     x_explicit_api_mode = "strict",
 )
 
-jvm_library(
+ij_plugin_module(
     name = "autolink",
     srcs = glob(
         [
@@ -45,6 +46,7 @@ jvm_library(
     ),
     kotlinc_opts = ":custom_autolink",
     module_name = "intellij.platform.jewel.markdown.extensions.autolink",
+    packed_deps = ["@lib//:platform-jewel-markdown-extensions-autolink-commonmark-ext-autolink"],
     resource_strip_prefix = "src/main/resources",
     resources = glob(
         ["src/main/resources/**/*"],

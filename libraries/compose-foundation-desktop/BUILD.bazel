@@ -1,5 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 ### auto-generated section `dev intellij.libraries.compose.foundation.desktop` start
@@ -15,13 +15,19 @@ content_module_jar(
 ### auto-generated section `dev intellij.libraries.compose.foundation.desktop` end
 
 ### auto-generated section `build intellij.libraries.compose.foundation.desktop` start
-jvm_library(
+ij_plugin_module(
     name = "compose-foundation-desktop",
     srcs = glob(
         [],
         allow_empty = True,
     ),
     module_name = "intellij.libraries.compose.foundation.desktop",
+    packed_deps = [
+        # do not sort,
+        "@lib//:libraries-compose-foundation-desktop-compose-foundation-desktop",
+        "@lib//:libraries-compose-foundation-desktop-androidx-navigationevent-navigationevent-desktop",
+        "@lib//:libraries-compose-foundation-desktop-androidx-navigationevent-navigationevent-compose-desktop",
+    ],
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],

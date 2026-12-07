@@ -1,5 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
@@ -23,7 +23,7 @@ create_kotlinc_options(
     x_explicit_api_mode = "strict",
 )
 
-jvm_library(
+ij_plugin_module(
     name = "gfm-strikethrough",
     srcs = glob(
         [
@@ -35,6 +35,7 @@ jvm_library(
     ),
     kotlinc_opts = ":custom_gfm-strikethrough",
     module_name = "intellij.platform.jewel.markdown.extensions.gfmStrikethrough",
+    packed_deps = ["@lib//:platform-jewel-markdown-extensions-gfm_strikethrough-commonmark-ext-gfm-strikethrough"],
     resource_strip_prefix = "src/main/resources",
     resources = glob(
         ["src/main/resources/**/*"],

@@ -1,5 +1,6 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 load("//build:compiler-options.bzl", "create_kotlinc_options")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
@@ -40,7 +41,7 @@ create_kotlinc_options(
     x_explicit_api_mode = "strict",
 )
 
-jvm_library(
+ij_plugin_module(
     name = "ui",
     srcs = glob(
         [
@@ -56,6 +57,11 @@ jvm_library(
     ),
     kotlinc_opts = ":custom_ui",
     module_name = "intellij.platform.jewel.ui",
+    packed_deps = [
+        # do not sort,
+        "@lib//:platform-jewel-ui-org-jetbrains-compose-components-components-resources",
+        "@lib//:platform-jewel-ui-org-jetbrains-compose-components-components-resources-desktop",
+    ],
     resource_strip_prefix = "src/main/resources",
     resources = glob(
         ["src/main/resources/**/*"],
