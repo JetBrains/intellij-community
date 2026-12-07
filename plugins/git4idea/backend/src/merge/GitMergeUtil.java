@@ -117,9 +117,16 @@ public final class GitMergeUtil {
                                  @NotNull FilePath path,
                                  boolean isReversed,
                                  @NotNull GitMergeRevisions revisions) throws VcsException {
-    byte[] originalContent = loadRevisionCatchingErrors(project, root, path, ORIGINAL_REVISION_NUM);
-    byte[] yoursContent = loadRevisionCatchingErrors(project, root, path, YOURS_REVISION_NUM);
-    byte[] theirsContent = loadRevisionCatchingErrors(project, root, path, THEIRS_REVISION_NUM);
+    GitConflictSides sides = Registry.is("git.merge.load.sides.in.batch")
+                             ? GitConflictSidesKt.loadConflictSidesInBatch(project, root, path, revisions)
+                             : null;
+    if (sides == null) {
+      sides = loadConflictSidesOneByOne(project, root, path, revisions);
+    }
+
+    byte[] originalContent = sides.getOriginal().getContent();
+    byte[] yoursContent = sides.getYours().getContent();
+    byte[] theirsContent = sides.getTheirs().getContent();
 
     ConflictType conflictType = getConflictType(isReversed, originalContent != null, yoursContent != null, theirsContent != null);
 
@@ -127,12 +134,9 @@ public final class GitMergeUtil {
     GitRevisionNumber theirsRevision = revisions.getTheirs();
     GitRevisionNumber originalRevision = revisions.getOriginal();
 
-
-    Trinity<String, String, String> blobs = getAffectedBlobs(project, root, path);
-
-    FilePath originalPath = getBlobPathInRevision(project, root, path, blobs.getFirst(), originalRevision);
-    FilePath yoursPath = getBlobPathInRevision(project, root, path, blobs.getSecond(), yoursRevision);
-    FilePath theirsPath = getBlobPathInRevision(project, root, path, blobs.getThird(), theirsRevision);
+    FilePath originalPath = sides.getOriginal().getPath();
+    FilePath yoursPath = sides.getYours().getPath();
+    FilePath theirsPath = sides.getTheirs().getPath();
 
     if (originalContent == null) {
       // Unable to load original revision, read file content from disk (should have git-generated '>>>>>' marks)
@@ -178,6 +182,28 @@ public final class GitMergeUtil {
     GitRevisionNumber theirsRevision = resolveMergeHead(project, root);
     GitRevisionNumber originalRevision = findOriginalRevisionNumber(project, root, yoursRevision, theirsRevision);
     return new GitMergeRevisions(yoursRevision, theirsRevision, originalRevision);
+  }
+
+  /**
+   * Loads each side of the conflict of the {@code path} with git processes of its own.
+   */
+  private static @NotNull GitConflictSides loadConflictSidesOneByOne(@NotNull Project project,
+                                                                     @NotNull VirtualFile root,
+                                                                     @NotNull FilePath path,
+                                                                     @NotNull GitMergeRevisions revisions) throws VcsException {
+    byte[] originalContent = loadRevisionCatchingErrors(project, root, path, ORIGINAL_REVISION_NUM);
+    byte[] yoursContent = loadRevisionCatchingErrors(project, root, path, YOURS_REVISION_NUM);
+    byte[] theirsContent = loadRevisionCatchingErrors(project, root, path, THEIRS_REVISION_NUM);
+
+    Trinity<String, String, String> blobs = getAffectedBlobs(project, root, path);
+
+    FilePath originalPath = getBlobPathInRevision(project, root, path, blobs.getFirst(), revisions.getOriginal());
+    FilePath yoursPath = getBlobPathInRevision(project, root, path, blobs.getSecond(), revisions.getYours());
+    FilePath theirsPath = getBlobPathInRevision(project, root, path, blobs.getThird(), revisions.getTheirs());
+
+    return new GitConflictSides(new GitConflictSide(originalContent, originalPath),
+                                new GitConflictSide(yoursContent, yoursPath),
+                                new GitConflictSide(theirsContent, theirsPath));
   }
 
   private static @Nullable GitRevisionNumber findOriginalRevisionNumber(@NotNull Project project,
@@ -385,11 +411,11 @@ public final class GitMergeUtil {
     return doGetBlobPathInRevision(project, root, blob, revision, null);
   }
 
-  private static @Nullable FilePath doGetBlobPathInRevision(@NotNull Project project,
-                                                            final @NotNull VirtualFile root,
-                                                            final @NotNull String blob,
-                                                            @NotNull VcsRevisionNumber revision,
-                                                            @Nullable FilePath path) {
+  static @Nullable FilePath doGetBlobPathInRevision(@NotNull Project project,
+                                                    final @NotNull VirtualFile root,
+                                                    final @NotNull String blob,
+                                                    @NotNull VcsRevisionNumber revision,
+                                                    @Nullable FilePath path) {
     final FilePath[] result = new FilePath[1];
     final boolean[] pathAmbiguous = new boolean[1];
 
