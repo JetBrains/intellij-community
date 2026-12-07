@@ -5,7 +5,12 @@ import com.intellij.codeInsight.hints.declarative.HintFormat
 import com.intellij.codeInsight.hints.declarative.InlayTreeSink
 import com.intellij.codeInsight.hints.declarative.InlineInlayPosition
 import com.intellij.codeInsight.hints.declarative.SharedBypassCollector
+import com.intellij.codeInsight.hints.declarative.impl.DeclarativeHintsSettingsProvider
 import com.intellij.codeInsight.hints.declarative.impl.inlineDeclarativeHintInlays
+import com.intellij.codeInsight.hints.settings.InlaySettingsProvider
+import com.intellij.codeInsight.hints.settings.language.ParameterInlayProviderSettingsModel
+import com.intellij.codeInsight.hints.settings.providers.NewInlaySettingsProvider
+import com.intellij.codeInsight.hints.settings.providers.ParameterInlaySettingsProvider
 import com.intellij.codeInsight.daemon.impl.ParameterHintsPresentationManager
 import com.intellij.codeInsight.hints.presentation.PresentationFactory
 import com.intellij.lang.LanguageExtensionPoint
@@ -73,10 +78,14 @@ internal class InlayHintsTechnologiesTest {
       val filter = installFilter(disposable)
 
       assertThat(highlightAndGetHints { editor.inlineDeclarativeHintInlays.size }).isEqualTo(1)
+      assertThat(settingsModelIds(DeclarativeHintsSettingsProvider())).contains(DECLARATIVE_PROVIDER_ID)
+      assertThat(DeclarativeHintsSettingsProvider().getSupportedLanguages(project)).contains(PlainTextLanguage.INSTANCE)
 
       filter.changeApplicable(false)
       assertThat(highlightAndGetHints { editor.inlineDeclarativeHintInlays.size }).isEqualTo(0)
       assertThat(DeclarativeInlayHintsProviderFactory.getProviderInfo(PlainTextLanguage.INSTANCE, DECLARATIVE_PROVIDER_ID, project)).isNull()
+      assertThat(settingsModelIds(DeclarativeHintsSettingsProvider())).doesNotContain(DECLARATIVE_PROVIDER_ID)
+      assertThat(DeclarativeHintsSettingsProvider().getSupportedLanguages(project)).doesNotContain(PlainTextLanguage.INSTANCE)
 
       filter.changeApplicable(true)
       assertThat(highlightAndGetHints { editor.inlineDeclarativeHintInlays.size }).isEqualTo(1)
@@ -96,9 +105,13 @@ internal class InlayHintsTechnologiesTest {
       val filter = installFilter(disposable)
 
       assertThat(highlightAndGetHints { markingHints() }).isEqualTo(1)
+      assertThat(settingsModelIds(NewInlaySettingsProvider())).contains(MARKING_PROVIDER_KEY.id)
+      assertThat(NewInlaySettingsProvider().getSupportedLanguages(project)).contains(PlainTextLanguage.INSTANCE)
 
       filter.changeApplicable(false)
       assertThat(highlightAndGetHints { markingHints() }).isEqualTo(0)
+      assertThat(settingsModelIds(NewInlaySettingsProvider())).doesNotContain(MARKING_PROVIDER_KEY.id)
+      assertThat(NewInlaySettingsProvider().getSupportedLanguages(project)).doesNotContain(PlainTextLanguage.INSTANCE)
 
       filter.changeApplicable(true)
       assertThat(highlightAndGetHints { markingHints() }).isEqualTo(1)
@@ -115,11 +128,15 @@ internal class InlayHintsTechnologiesTest {
 
       highlight()
       assertThat(parameterHints()).isEqualTo(1)
+      assertThat(settingsModelIds(ParameterInlaySettingsProvider())).containsExactly(ParameterInlayProviderSettingsModel.ID)
+      assertThat(ParameterInlaySettingsProvider().getSupportedLanguages(project)).contains(PlainTextLanguage.INSTANCE)
 
       filter.changeApplicable(false)
       highlight()
       assertThat(parameterHints()).isEqualTo(0)
       assertThat(InlayParameterHintsExtension.forLanguage(PlainTextLanguage.INSTANCE, project)).isNull()
+      assertThat(settingsModelIds(ParameterInlaySettingsProvider())).isEmpty()
+      assertThat(ParameterInlaySettingsProvider().getSupportedLanguages(project)).doesNotContain(PlainTextLanguage.INSTANCE)
 
       filter.changeApplicable(true)
       highlight()
@@ -131,6 +148,11 @@ internal class InlayHintsTechnologiesTest {
     val filter = OneModuleTechnologyFilter(project, providerModule)
     ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
     return filter
+  }
+
+  /** The ids of the models that the settings page shows for plain text in the project. */
+  private fun settingsModelIds(settingsProvider: InlaySettingsProvider): List<String> {
+    return settingsProvider.createModels(project, PlainTextLanguage.INSTANCE).map { it.id }
   }
 
   private fun markingHints(): Int {

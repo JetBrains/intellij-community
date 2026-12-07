@@ -11,8 +11,9 @@ import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
 class DeclarativeHintsSettingsProvider : InlaySettingsProvider {
+
   override fun createModels(project: Project, language: Language): List<InlayProviderSettingsModel> {
-    val providerDescriptions = InlayHintsProviderExtensionBean.EP.extensionList
+    val providerDescriptions = InlayHintsProviderExtensionBean.TECHNOLOGY_AWARE_EP.extensionList(project)
     val settings = DeclarativeInlayHintsSettings.getInstance()
     return providerDescriptions
       .filter { Language.findLanguageByID(it.language) == language }
@@ -23,7 +24,7 @@ class DeclarativeHintsSettingsProvider : InlaySettingsProvider {
   }
 
   override fun getSupportedLanguages(project: Project): Collection<Language> {
-    return InlayHintsProviderExtensionBean.EP.extensionList.asSequence()
+    return InlayHintsProviderExtensionBean.TECHNOLOGY_AWARE_EP.extensionList(project).asSequence()
       .mapNotNull { Language.findLanguageByID(it.language!!) ?: error("Language with id ${it.language} not found") }
       .toHashSet()
   }

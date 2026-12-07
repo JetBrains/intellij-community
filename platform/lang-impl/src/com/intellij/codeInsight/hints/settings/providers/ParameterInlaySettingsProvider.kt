@@ -13,7 +13,7 @@ import com.intellij.openapi.project.Project
 
 class ParameterInlaySettingsProvider : InlaySettingsProvider {
   override fun createModels(project: Project, language: Language): List<InlayProviderSettingsModel> {
-    val provider = InlayParameterHintsExtension.forLanguage(language)
+    val provider = InlayParameterHintsExtension.forLanguage(language, project)
     if (provider != null) {
       return listOf(ParameterInlayProviderSettingsModel(provider, language))
     }
@@ -21,7 +21,7 @@ class ParameterInlaySettingsProvider : InlaySettingsProvider {
   }
 
   override fun getSupportedLanguages(project: Project): Collection<Language> {
-    return getBaseLanguagesWithProviders()
+    return getBaseLanguagesWithProviders().filter { InlayParameterHintsExtension.forLanguage(it, project) != null }
   }
 
   override fun getDependencies(): Collection<BaseExtensionPointName<*>> {

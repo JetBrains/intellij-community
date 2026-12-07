@@ -23,6 +23,14 @@ internal object HintUtils {
     return languages
   }
 
+  /** The languages of [getLanguagesWithNewInlayHints] that have a provider of [getHintProvidersForLanguage] with [project]. */
+  fun getLanguagesWithNewInlayHints(project: Project): Set<Language> {
+    val factories = TECHNOLOGY_AWARE_FACTORY_EP.extensionList(project)
+    return getLanguagesWithNewInlayHints().filterTo(HashSet()) { language ->
+      factories.any { factory -> factory.getProvidersInfoForLanguage(language, project).any { it.isLanguageSupported(language) } }
+    }
+  }
+
   fun getHintProvidersForLanguage(language: Language): List<ProviderWithSettings<*>> {
     return withSettings(language, InlayHintsProviderFactory.EP.extensionList.asSequence().flatMap { it.getProvidersInfoForLanguage(language) })
   }
