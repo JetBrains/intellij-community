@@ -1,15 +1,20 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend.session.ghostty
 
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.emulator.CellPixelSize
+import com.intellij.terminal.emulator.TerminalClipboardLocation
+import com.intellij.terminal.emulator.TerminalClipboardWrite
 import com.intellij.terminal.emulator.TerminalColor
 import com.intellij.terminal.emulator.TerminalEmulator
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalSize
 import com.intellij.terminal.emulator.createTerminalEmulator
+import com.intellij.terminal.frontend.session.TerminalClipboardWriter
 import com.intellij.terminal.frontend.session.TerminalShellIntegrationController
 import com.intellij.terminal.frontend.session.ghostty.GhosttyEmulatorConfiguration
 import com.intellij.terminal.frontend.session.ghostty.GhosttyTerminalSession
@@ -25,6 +30,8 @@ import com.intellij.terminal.tests.reworked.util.shellIntegrationInitializedOsc
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.replaceService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -70,6 +77,8 @@ import kotlin.time.Duration.Companion.seconds
  */
 @TestApplication
 internal class GhosttyTerminalSessionSnapshotTest {
+  @TestDisposable
+  private lateinit var testDisposable: Disposable
 
   // ---- the content ----
 
@@ -117,6 +126,23 @@ internal class GhosttyTerminalSessionSnapshotTest {
     connector.send(TerminalProcessOutput.Text("\r\nnew3"))
     collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("new3") }
     assertThat(collector.documentText()).isEqualTo("new1\nnew2\nnew3")
+  }
+
+  @Test
+  fun `a clipboard write before a snapshot and a clipboard write after it each go to the writer once`() {
+    val writer = RecordingClipboardWriter()
+    // Before the session starts: a holder takes the writer when the session creates it.
+    ApplicationManager.getApplication().replaceService(TerminalClipboardWriter::class.java, writer, testDisposable)
+    runSnapshotTest { _, connector, collector ->
+      connector.send(TerminalProcessOutput.Text(osc52("c", "before")))
+      connector.send(snapshotOf("new"))
+      connector.send(TerminalProcessOutput.Text(osc52("c", "after") + "!"))
+      collector.awaitEvent<TerminalContentUpdatedEvent> { it.text.contains("new!") }
+
+      assertThat(writer.awaitWrite()).isEqualTo(TerminalClipboardWrite(TerminalClipboardLocation.STANDARD, "before"))
+      assertThat(writer.awaitWrite()).isEqualTo(TerminalClipboardWrite(TerminalClipboardLocation.STANDARD, "after"))
+      assertThat(writer.takeWriteIfPresent()).isNull()
+    }
   }
 
   @Test

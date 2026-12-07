@@ -66,6 +66,10 @@
                     serviceImplementation="com.intellij.terminal.frontend.toolwindow.impl.TerminalToolWindowTabsManagerImpl"/>
     <applicationService serviceInterface="com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicy"
                         serviceImplementation="com.intellij.terminal.frontend.session.persistentSessions.TerminalPersistentSessionsPolicyImpl"/>
+    <applicationService serviceInterface="com.intellij.terminal.frontend.session.TerminalClipboardWriter"
+                        serviceImplementation="com.intellij.terminal.frontend.session.TerminalClipboardWriterImpl"/>
+    <advancedSetting id="terminal.allow.program.clipboard.write" default="true"
+                     bundle="messages.TerminalBundle" groupKey="group.advanced.settings.terminal"/>
     <toolWindowEditorTabSupport key="Terminal"
                                 implementationClass="com.intellij.terminal.frontend.TerminalToolWindowEditorTabSupport"/>
     <toolWindowEditorTabPersistenceProvider key="Terminal"

@@ -42,7 +42,8 @@ The parts:
   with its own forwarder. `Write`, `Resize` and `ClearBuffer` keep their order in it.
 - **The frontend session.** `GhosttyTerminalSession` reads and writes the process only through `TerminalProcessConnector`. A
   `TerminalProcessOutput.Snapshot` triggers a swap in `onSnapshot`. Then `TerminalShellIntegrationController.restore` applies the shell
-  integration state of the snapshot.
+  integration state of the snapshot. A clipboard write of the program goes to the clipboard writer during the write of text to the
+  emulator (see clipboard.md). So a holder has no clipboard write at a swap.
 - **The reattach.** The persistent connector attaches again in `durable` after a lost connection, and in its own loop after a lag detach.
 - **The end.** `TerminalSessionsManager` owns the connector. At the cancellation of the session scope, it calls `close()`, except for a
   persistent connector at a project close. `close()` calls `terminateSession` once, through `TerminalProcessTerminator`. A pending tab has
@@ -66,7 +67,8 @@ The parts:
 - The read loop of the backend always ends with `terminate`. Without the read loop, nothing reads the output.
 - After the backend mark of a project close, no start begins. `launchStart` checks the mark under the mutex that `terminateAllSessions` takes.
 - A tab calls `getRequestedProcessOptions` once. Each call makes a new id for a tab without a stored id, and two ids lose the session.
-- The mirror has no `TerminalEmulator.listener`. So only the emulator of the client answers the queries of the program.
+- The mirror has no `TerminalEmulator.listener`. So only the emulator of the client answers the queries of the program, and only the
+  client writes a clipboard for the program.
 - The mirror and the holder resize the emulator only to another grid. A resize to the same grid ends a synchronized-output block.
 - `ClearBuffer` goes into the input channel before the Ctrl+L byte, so the mirror clears before the shell redraws.
 - The input forwarder of the persistent connector runs on `Dispatchers.Default`, not on the read dispatcher. A blocked emission must not
@@ -273,6 +275,8 @@ Rejected: drop the newest item. Then each key of the user is lost after the buff
 - Not measured: the snapshot size. A slow link with a long history and continuous output can loop on full snapshots.
 - A hard reconnect loses the buffered input, because the project close disposes the connector. A reattach can repeat or lose one item.
 - The sessions that no tab claims have no list, no limit and no UI.
+- A clipboard write that the program sends while no client is attached is lost. The output then goes only into the mirror, and a
+  snapshot carries no clipboard write.
 - A close that stops after `projectClosingBeforeSave` leaves the frontend mark. Then no tab close in that project ends its backend process.
 - A built tab with a stored id that closes before `TerminalSessionsManager.startSession` ends no session. This happens while the view waits
   for its show or its layout, and after a failed `createTerminalSession` in the attach branch.
