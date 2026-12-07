@@ -8,12 +8,15 @@ import java.nio.file.Path
  * The git branch, the commit, the checkout and the build time of a dev build.
  *
  * [commit] is `null` if the branch has no commit yet.
+ * [buildTime] is the time of the build, and [buildDateTime] is its date and time.
+ * They are formatted texts, because the format reads its settings from a file, and the widget must not read it on the EDT.
  */
 internal class DevBuildInfo(
   @NlsSafe val branch: String,
   @NlsSafe val commit: String?,
   val checkout: Path,
-  val buildTimeMillis: Long,
+  @NlsSafe val buildTime: String,
+  @NlsSafe val buildDateTime: String,
 )
 
 /**

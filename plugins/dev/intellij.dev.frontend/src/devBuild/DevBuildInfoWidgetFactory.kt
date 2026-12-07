@@ -33,7 +33,6 @@ import com.intellij.ui.dsl.builder.RowLayout
 import com.intellij.ui.dsl.builder.SpacingConfiguration
 import com.intellij.ui.dsl.builder.TopGap
 import com.intellij.ui.dsl.builder.panel
-import com.intellij.util.text.DateFormatUtil
 import com.intellij.util.ui.JBInsets
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
@@ -95,7 +94,7 @@ private class DevBuildInfoComponent(info: DevBuildInfo) : SimpleColoredComponent
     append(SEPARATOR, SimpleTextAttributes.GRAYED_ATTRIBUTES)
     append(info.branch)
     append(SEPARATOR, SimpleTextAttributes.GRAYED_ATTRIBUTES)
-    append(DateFormatUtil.formatTime(info.buildTimeMillis))
+    append(info.buildTime)
     // the getter creates the context. The protected field `accessibleContext` is null until the first call
     getAccessibleContext().accessibleDescription = createAccessibleDescription(info)
     IdeTooltipManager.getInstance().setCustomTooltip(this, DevBuildInfoTooltip(this, info))
@@ -115,7 +114,7 @@ private fun createAccessibleDescription(info: DevBuildInfo): @NlsSafe String {
   return listOfNotNull(
     DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.branch") + " " + info.branch,
     info.commit?.let { DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.commit") + " " + it.take(10) },
-    DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.built") + " " + DateFormatUtil.formatDateTime(info.buildTimeMillis),
+    DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.built") + " " + info.buildDateTime,
     DevFrontendBundle.message("status.bar.dev.build.widget.tooltip.checkout") + " " + FileUtil.getLocationRelativeToUserHome(info.checkout.toString()),
   ).joinToString(", ")
 }
@@ -181,7 +180,7 @@ private fun createTooltipContent(info: DevBuildInfo, service: DevBuildInfoServic
         commitSubject?.let { commitSubjectRow(it) }
       }
       infoRow(AllIcons.Vcs.History, "status.bar.dev.build.widget.tooltip.built") {
-        value(DateFormatUtil.formatDateTime(info.buildTimeMillis))
+        value(info.buildDateTime)
       }
       infoRow(AllIcons.Nodes.Folder, "status.bar.dev.build.widget.tooltip.checkout") {
         monospacedValue(checkout)

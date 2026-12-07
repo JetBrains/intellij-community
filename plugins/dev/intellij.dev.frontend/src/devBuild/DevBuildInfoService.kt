@@ -15,6 +15,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.io.toNioPathOrNull
 import com.intellij.platform.ide.productInfo.IdeProductInfo
+import com.intellij.util.text.DateFormatUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -133,7 +134,13 @@ private fun readDevBuildInfo(): DevBuildInfo? {
    return null
  } ?: return null
   val startTimeMillis = (StartUpMeasurer.getStartTime() + StartUpMeasurer.getStartTimeUnixNanoDiff()) / 1_000_000
-  return DevBuildInfo(head.branch, head.commit, checkout, startTimeMillis)
+  return DevBuildInfo(
+    branch = head.branch,
+    commit = head.commit,
+    checkout = checkout,
+    buildTime = DateFormatUtil.formatTime(startTimeMillis),
+    buildDateTime = DateFormatUtil.formatDateTime(startTimeMillis),
+  )
 }
 
 /**
