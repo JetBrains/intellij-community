@@ -42,6 +42,8 @@ fun kotlinProjectFixture(
  * The directives of the main file select the descriptor with [kotlinProjectDescriptorFromFileDirective].
  * Without a directive, the test gets [defaultDescriptor]. Give the descriptor of [projectFixture] here,
  * so that such a test uses the module of the class.
+ * When [descriptor] is set, each test gets it, and the directives select no descriptor.
+ * Use it for a JUnit 3 base that overrides `getProjectDescriptor()` with a constant.
  * A `WITH_LIBRARY` directive adds the compiled library to the module for the test.
  *
  * The fixture sets the Kotlin official code style for the test and resets it after the test.
@@ -60,15 +62,16 @@ fun kotlinProjectFixture(
 fun kotlinLightCodeInsightFixture(
     projectFixture: TestFixture<LightJavaProject>,
     defaultDescriptor: LightProjectDescriptor = KotlinLightProjectDescriptor.INSTANCE,
+    descriptor: LightProjectDescriptor? = null,
 ): TestFixture<LightJavaCodeInsightTestFixture> = testFixture("kotlinLightCodeInsightFixture") { context ->
     val testClass = context.extensionContext.requiredTestClass
     val testMethod = context.extensionContext.requiredTestMethod
     val testDataDirectory = File(TestMetadataUtil.getTestDataPath(testClass))
     val mainFileName = KotlinTestUtils.getMethodMetadata(testMethod) ?: (PlatformTestUtil.getTestName(testMethod.name, false) + ".kt")
     val mainFile = File(testDataDirectory, mainFileName)
-    val descriptor = kotlinProjectDescriptorFromFileDirective(mainFile, defaultDescriptor)
+    val testDescriptor = descriptor ?: kotlinProjectDescriptorFromFileDirective(mainFile, defaultDescriptor)
 
-    val fixture = lightJavaCodeInsightFixture(projectFixture, { descriptor }).init()
+    val fixture = lightJavaCodeInsightFixture(projectFixture, { testDescriptor }).init()
     fixture.testDataPath = testDataDirectory.slashedPath
     val project = fixture.project
     enableKotlinOfficialCodeStyle(project)
