@@ -1185,7 +1185,7 @@ internal val TabInfo.composite: EditorComposite
   get() = (component as EditorCompositePanel).composite
 
 /** The key of an editor tab. `null` for a tab that is not an editor tab. */
-internal val TabInfo.editorTabKey: EditorTabKeyImpl?
+internal val TabInfo.editorTabKeyImpl: EditorTabKeyImpl?
   get() = `object` as? EditorTabKeyImpl
 
 /**

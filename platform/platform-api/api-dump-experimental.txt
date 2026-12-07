@@ -600,6 +600,10 @@ c:com.intellij.ui.popup.list.SelectablePanel
 - *f:setAccessibleContextProvider(java.awt.Component):V
 *:com.intellij.ui.speedSearch.SpeedSearchSupply$SpeedSearchLocator
 - a:getSizeAndLocation(javax.swing.JComponent):com.intellij.ui.awt.RelativeRectangle
+f:com.intellij.ui.tabs.TabInfo
+- com.intellij.openapi.ui.Queryable
+- com.intellij.ui.PlaceProvider
+- *f:getEditorTabKey():com.intellij.openapi.fileEditor.EditorTabKey
 *:com.intellij.ui.tree.ui.CustomBoundsTreeUI
 - a:getActualPathBounds(javax.swing.JTree,javax.swing.tree.TreePath):java.awt.Rectangle
 com.intellij.ui.treeStructure.BgtAwareTreeModel
