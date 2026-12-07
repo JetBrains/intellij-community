@@ -7,11 +7,14 @@ import com.intellij.terminal.JBTerminalSystemSettingsProviderBase
 import com.intellij.terminal.emulator.ColorScheme
 import com.intellij.terminal.emulator.CursorShape
 import com.intellij.terminal.emulator.ScreenChange
+import com.intellij.terminal.emulator.TerminalClipboardWrite
+import com.intellij.terminal.emulator.TerminalClipboardWriteResult
 import com.intellij.terminal.emulator.TerminalColor
 import com.intellij.terminal.emulator.TerminalCustomCommandListener
 import com.intellij.terminal.emulator.TerminalEmulator
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalListener
+import com.intellij.terminal.frontend.session.TerminalClipboardWriter
 import com.intellij.terminal.frontend.session.TerminalShellIntegrationController
 import org.jetbrains.plugins.terminal.session.impl.TerminalBeepEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalCursorPositionChangedEvent
@@ -43,6 +46,8 @@ internal class GhosttyTerminalEmulatorHolder(
   private val shellIntegrationController: TerminalShellIntegrationController,
   settings: JBTerminalSystemSettingsProviderBase,
 ) : AutoCloseable {
+  // A field: the listener then needs no service lookup under the lock of the session.
+  private val clipboardWriter: TerminalClipboardWriter = TerminalClipboardWriter.getInstance()
 
   /** The configuration after the last setter. */
   var configuration: GhosttyEmulatorConfiguration = configuration
@@ -99,6 +104,19 @@ internal class GhosttyTerminalEmulatorHolder(
       // Fires synchronously inside emulator.write.
       override fun onBell() {
         pendingEvents.add(TerminalBeepEvent)
+      }
+
+      // Fires synchronously inside emulator.write. The result is the status that the program gets, so it must be final here.
+      // The write goes to [clipboardWriter] here and not into [pendingEvents]: a one-shot output event waits for
+      // a projection and for a collector. See clipboard.md, CW-D1. No queue as for [pendingResponses]:
+      // [TerminalClipboardWriter.write] does not block, so the lock of the session is no problem.
+      override fun onClipboardWrite(write: TerminalClipboardWrite): TerminalClipboardWriteResult {
+        val result = clipboardWriter.check(write.location)
+        when (result) {
+          TerminalClipboardWriteResult.ACCEPTED -> clipboardWriter.write(write)
+          TerminalClipboardWriteResult.DENIED, TerminalClipboardWriteResult.UNSUPPORTED -> Unit
+        }
+        return result
       }
     }
 
