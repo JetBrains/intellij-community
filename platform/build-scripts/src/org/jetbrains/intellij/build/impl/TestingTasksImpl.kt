@@ -869,24 +869,27 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
     val messages = context.messages
     messages.analyzeAndLogTags(systemProperties.get(testIncludeTagsSystemPropertyKey), systemProperties.get(testExcludeTagsSystemPropertyKey))
     if (options.testSimplePatterns != null) {
-      val exitCode = blockWithDefaultFlowId("running tests w/ simple patterns") {
-        runJUnit5Engine(
-          mainModule = mainModule,
-          systemProperties = systemProperties,
-          jvmArgs = jvmArgs,
-          envVariables = envVariables,
-          bootstrapClasspath = bootstrapClasspath,
-          modulePath = modulePath,
-          testClasspath = testClasspath,
-          suiteName = "__class__",
-          methodName = options.testSimplePatterns,
-          devBuildSettings = devBuildServerSettings,
-        )
+      repeatTestRuns { runNumber ->
+        val spanNameSuffix = if (options.repeatCount > 1) " (run $runNumber/${options.repeatCount})" else ""
+        val directoryProperties = createTestProcessDirectories(systemProperties)
+        val exitCode = blockWithDefaultFlowId("running tests w/ simple patterns${spanNameSuffix}") {
+          runJUnit5Engine(
+            mainModule = mainModule,
+            systemProperties = systemProperties + directoryProperties,
+            jvmArgs = jvmArgs,
+            envVariables = envVariables,
+            bootstrapClasspath = bootstrapClasspath,
+            modulePath = modulePath,
+            testClasspath = testClasspath,
+            suiteName = "__class__",
+            methodName = options.testSimplePatterns,
+            devBuildSettings = devBuildServerSettings,
+          )
+        }
+        checkExitCode(exitCode, isFirstProcess = runNumber == 1)
+        deleteTestProcessDirectories(directoryProperties)
+        exitCode
       }
-
-      if (exitCode == EXIT_FAILURE) throw RuntimeException("Tests failed")
-      else if (exitCode == NO_TESTS_ERROR) throw NoTestsFound()
-      else if (exitCode != 0) throw RuntimeException("Unexpected exit code $exitCode when running tests w/ simple patterns")
     }
     else if (options.isDedicatedTestRuntime != "false") {
       if (options.isDedicatedTestRuntime != "class" && options.isDedicatedTestRuntime != "package") {
@@ -1005,12 +1008,7 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
       }
     }
     else {
-      if (options.repeatCount > 1) {
-        messages.info("Will run selected tests ${options.repeatCount} times")
-      }
-      var hadAnyFailures = false
-
-      for (runNumber in 1..options.repeatCount) {
+      val hadAnyFailures = repeatTestRuns { runNumber ->
         val additionalProperties = mutableMapOf<String, String>()
 
         // save failed tests to retry
@@ -1021,24 +1019,8 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
         var exitCode = 0
 
         for (attempt in 1..options.attemptCount) {
-          // use separate config, system, and log directories per test process
-          val ideaLogPath = let {
-            val old = Path.of(systemProperties[PathManager.PROPERTY_LOG_PATH] ?: error("'${PathManager.PROPERTY_LOG_PATH}' is not set"))
-
-            old.createDirectories()
-            val testProcessName = systemProperties["intellij.build.test.process.name"] ?: error("'intellij.build.test.process.name' is not set")
-            FileUtil.createTempDirectory(old.toFile(), "junit-$testProcessName-", null, false).toPath()
-          }
-          val ideaConfigPath = Path.of(systemProperties[PathManager.PROPERTY_CONFIG_PATH] ?: error("'${PathManager.PROPERTY_CONFIG_PATH}' is not set")).resolve(ideaLogPath.fileName)  // reuse the same junit-* name
-          ideaConfigPath.deleteRecursively()
-          val ideaSystemPath = Path.of(systemProperties[PathManager.PROPERTY_SYSTEM_PATH] ?: error("'${PathManager.PROPERTY_SYSTEM_PATH}' is not set")).resolve(ideaLogPath.fileName)
-          ideaSystemPath.deleteRecursively()
-          additionalProperties.putAll(listOf(
-            PathManager.PROPERTY_CONFIG_PATH to ideaConfigPath.absolutePathString(),
-            PathManager.PROPERTY_SYSTEM_PATH to ideaSystemPath.absolutePathString(),
-            PathManager.PROPERTY_LOG_PATH to ideaLogPath.absolutePathString(),
-          ))
-          context.messages.info("Test process log directory: $ideaLogPath")
+          val directoryProperties = createTestProcessDirectories(systemProperties)
+          additionalProperties.putAll(directoryProperties)
 
           val spanNameSuffix = buildString {
             if (options.repeatCount > 1) {
@@ -1072,17 +1054,7 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
             if (failedClassesListFile != null) Files.deleteIfExists(failedClassesListFile)
           }
 
-          if (exitCode == NO_TESTS_ERROR &&
-              // only check on the first full run
-              attempt == 1 &&
-              runNumber == 1 &&
-              // a bucket might be empty for run configurations with too few tests due to imperfect tests balancing
-              options.bucketsCount < 2) {
-            throw NoTestsFound()
-          }
-          if (exitCode != 0 && exitCode != EXIT_FAILURE && exitCode != NO_TESTS_ERROR) {
-            throw RuntimeException("Unexpected exit code $exitCode when running tests")
-          }
+          checkExitCode(exitCode, isFirstProcess = attempt == 1 && runNumber == 1)
 
           if (options.attemptCount > 1) {
             if (failedClasses!!.isNotEmpty()) {
@@ -1096,28 +1068,98 @@ internal class TestingTasksImpl(context: CompilationContext, private val options
             }
           }
 
-          // clean up, don't remove the test process logs
-          try {
-            ideaConfigPath.deleteRecursively()
-            ideaSystemPath.deleteRecursively()
-          } catch (e: java.nio.file.FileSystemException) {
-            messages.warning("Can't delete config or system path: ${e.stackTraceToString()}")
-          }
+          deleteTestProcessDirectories(directoryProperties)
         }
 
-        val hadRunFailures = exitCode == EXIT_FAILURE
-        hadAnyFailures = hadAnyFailures || hadRunFailures
-
-        // On TeamCity test failures themselves control the build status, no need to report them as additional errors
-        if (hadRunFailures && !TeamCityHelper.isUnderTeamCity) {
-          val runSuffix = if (options.repeatCount > 1) " on run $runNumber/${options.repeatCount}" else ""
-          throw RuntimeException("Tests failed$runSuffix (exit code: $exitCode, $NO_TESTS_ERROR means no tests found)")
-        }
+        exitCode
       }
 
       if (!TeamCityHelper.isUnderTeamCity && !hadAnyFailures) {
         println("*** All tests passed ***")
       }
+    }
+  }
+
+  /**
+   * Runs [runOnce] [TestingOptions.repeatCount] times. [runOnce] returns the exit code of the run.
+   * Outside TeamCity, the first failed run throws.
+   * Returns `true` when a run failed.
+   */
+  private inline fun repeatTestRuns(runOnce: (runNumber: Int) -> Int): Boolean {
+    val messages = context.messages
+    if (options.repeatCount > 1) {
+      messages.info("Will run selected tests ${options.repeatCount} times")
+    }
+    var hadAnyFailures = false
+
+    for (runNumber in 1..options.repeatCount) {
+      val exitCode = runOnce(runNumber)
+
+      val hadRunFailures = exitCode == EXIT_FAILURE
+      hadAnyFailures = hadAnyFailures || hadRunFailures
+
+      // On TeamCity test failures themselves control the build status, no need to report them as additional errors
+      if (hadRunFailures && !TeamCityHelper.isUnderTeamCity) {
+        val runSuffix = if (options.repeatCount > 1) " on run $runNumber/${options.repeatCount}" else ""
+        throw RuntimeException("Tests failed$runSuffix (exit code: $exitCode, $NO_TESTS_ERROR means no tests found)")
+      }
+    }
+
+    return hadAnyFailures
+  }
+
+  /**
+   * Creates separate config, system, and log directories for one test process.
+   * Returns the system properties that point the test process to them.
+   */
+  @OptIn(ExperimentalPathApi::class)
+  private fun createTestProcessDirectories(systemProperties: Map<String, String>): Map<String, String> {
+    val ideaLogPath = let {
+      val old = Path.of(systemProperties[PathManager.PROPERTY_LOG_PATH] ?: error("'${PathManager.PROPERTY_LOG_PATH}' is not set"))
+
+      old.createDirectories()
+      val testProcessName = systemProperties["intellij.build.test.process.name"] ?: error("'intellij.build.test.process.name' is not set")
+      FileUtil.createTempDirectory(old.toFile(), "junit-$testProcessName-", null, false).toPath()
+    }
+    val ideaConfigPath = Path.of(systemProperties[PathManager.PROPERTY_CONFIG_PATH] ?: error("'${PathManager.PROPERTY_CONFIG_PATH}' is not set")).resolve(ideaLogPath.fileName)  // reuse the same junit-* name
+    ideaConfigPath.deleteRecursively()
+    val ideaSystemPath = Path.of(systemProperties[PathManager.PROPERTY_SYSTEM_PATH] ?: error("'${PathManager.PROPERTY_SYSTEM_PATH}' is not set")).resolve(ideaLogPath.fileName)
+    ideaSystemPath.deleteRecursively()
+    context.messages.info("Test process log directory: $ideaLogPath")
+    return mapOf(
+      PathManager.PROPERTY_CONFIG_PATH to ideaConfigPath.absolutePathString(),
+      PathManager.PROPERTY_SYSTEM_PATH to ideaSystemPath.absolutePathString(),
+      PathManager.PROPERTY_LOG_PATH to ideaLogPath.absolutePathString(),
+    )
+  }
+
+  /**
+   * Deletes the config and system directories from [createTestProcessDirectories]. Keeps the test process logs.
+   */
+  @OptIn(ExperimentalPathApi::class)
+  private fun deleteTestProcessDirectories(directoryProperties: Map<String, String>) {
+    try {
+      Path.of(directoryProperties.getValue(PathManager.PROPERTY_CONFIG_PATH)).deleteRecursively()
+      Path.of(directoryProperties.getValue(PathManager.PROPERTY_SYSTEM_PATH)).deleteRecursively()
+    }
+    catch (e: java.nio.file.FileSystemException) {
+      context.messages.warning("Can't delete config or system path: ${e.stackTraceToString()}")
+    }
+  }
+
+  /**
+   * Throws [NoTestsFound] when the first test process finds no tests, and throws on an unexpected exit code.
+   */
+  private fun checkExitCode(exitCode: Int, isFirstProcess: Boolean) {
+    if (exitCode == NO_TESTS_ERROR &&
+        // only check on the first full run
+        isFirstProcess &&
+        // a bucket might be empty for run configurations with too few tests due to imperfect tests balancing
+        options.bucketsCount < 2) {
+      throw NoTestsFound()
+    }
+    if (exitCode != 0 && exitCode != EXIT_FAILURE && exitCode != NO_TESTS_ERROR) {
+      throw RuntimeException("Unexpected exit code $exitCode when running tests")
     }
   }
 
