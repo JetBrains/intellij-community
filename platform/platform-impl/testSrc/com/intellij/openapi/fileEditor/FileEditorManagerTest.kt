@@ -151,6 +151,8 @@ import com.intellij.util.ui.EDT as EdtUtil
 @TestApplication
 @Suppress("DEPRECATION")
 class FileEditorManagerTest : FileEditorManagerTestBase() {
+  private val tempDirFixture = tempPathFixture()
+
   @ParameterizedTest
   @ValueSource(booleans = [false, true])
   fun testOpeningShowsTabDuringDocumentPreparation(navigate: Boolean): Unit = timeoutRunBlocking {
@@ -1029,6 +1031,39 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     }
 
     assertNull(FileDocumentManager.getInstance().getOrLoadDocumentUnderProgress(file))
+  }
+
+  @Test
+  fun testTextEditorIsNotModifiedAfterSave(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
+    val io = tempDirFixture.get().resolve("saved.txt")
+    io.write("text")
+    val file = assertThatNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(io), "Can't find $io")
+    val textEditor = assertThatIsInstanceOf<TextEditor>(manager.openFile(file, false).single())
+    EditorTestUtil.waitForLoading(textEditor.editor)
+    val document = textEditor.editor.document
+    writeIntentReadAction {
+      WriteCommandAction.runWriteCommandAction(project) { document.insertString(0, "new ") }
+    }
+    executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
+    assertThat(textEditor.isModified).isTrue()
+
+    val saved = CompletableDeferred<Unit>()
+    val listener = PropertyChangeListener { event ->
+      if (event.propertyName == FileEditor.getPropModified() && event.oldValue == true && event.newValue == false) {
+        saved.complete(Unit)
+      }
+    }
+    textEditor.addPropertyChangeListener(listener)
+    try {
+      writeIntentReadAction {
+        FileDocumentManager.getInstance().saveDocument(document)
+      }
+      saved.await()
+      assertThat(textEditor.isModified).isFalse()
+    }
+    finally {
+      textEditor.removePropertyChangeListener(listener)
+    }
   }
 
   @Test
