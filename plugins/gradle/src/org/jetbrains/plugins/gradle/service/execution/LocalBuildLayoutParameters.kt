@@ -11,6 +11,7 @@ import org.gradle.util.GradleVersion
 import org.gradle.wrapper.PathAssembler
 import org.gradle.wrapper.WrapperConfiguration
 import org.jetbrains.plugins.gradle.execution.target.maybeGetLocalValue
+import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
 import org.jetbrains.plugins.gradle.service.GradleInstallationManager
 import org.jetbrains.plugins.gradle.settings.DistributionType
 import org.jetbrains.plugins.gradle.settings.GradleLocalSettings
@@ -50,7 +51,7 @@ internal open class LocalBuildLayoutParameters(
     when (distributionType) {
       DistributionType.DEFAULT_WRAPPED -> GradleUtil.getWrapperConfiguration(projectPath)
       DistributionType.BUNDLED -> WrapperConfiguration().apply {
-        distribution = GradleUtil.getWrapperDistributionUri(GradleVersion.current())
+        distribution = GradleUtil.getWrapperDistributionUri(GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea())
       }
       else -> null
     }
@@ -93,7 +94,7 @@ internal open class LocalBuildLayoutParameters(
   private fun guessGradleVersion(): GradleVersion? {
     val distributionType = getGradleProjectSettings()?.distributionType ?: return null
     when (distributionType) {
-      DistributionType.BUNDLED -> return GradleVersion.current()
+      DistributionType.BUNDLED -> return GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea()
       DistributionType.LOCAL -> {
         return GradleInstallationManager.getGradleVersion(gradleHome?.maybeGetLocalValue())?.run {
           GradleInstallationManager.getGradleVersionSafe(this)

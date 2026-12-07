@@ -185,7 +185,7 @@ internal class IdeaGradleDefaultProjectSettingsControl : GradleSettingsControl()
   private fun suggestGradleVersion(): String {
     val gradleVersion = suggestGradleVersion {
       dontCheckDefaultProjectSettingsVersion()
-    } ?: GradleVersion.current()
+    } ?: GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea()
     return gradleVersion.version
   }
 
