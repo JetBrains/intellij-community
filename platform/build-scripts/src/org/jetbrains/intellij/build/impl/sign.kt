@@ -413,11 +413,13 @@ private fun detectFileType(byteChannel: SeekableByteChannel): Pair<FileType, Enu
 }
 
 /**
- * Assumes [isMacBinary].
+ * Returns whether each architecture of the Mach-O binary in [byteChannel] has a valid signature that the notarization
+ * accepts. The signature of an executable must also enable the hardened runtime, see [hasHardenedRuntime]. Assumes
+ * [isMacBinary].
  */
 internal fun isSigned(byteChannel: SeekableByteChannel, binaryId: String): Boolean {
   val binaries = MachoArch(byteChannel).Extract()
-  return binaries.all { binary ->
+  val hasValidSignatures = binaries.all { binary ->
     val signatureData = try {
       binary.GetSignatureData()
     }
@@ -426,7 +428,31 @@ internal fun isSigned(byteChannel: SeekableByteChannel, binaryId: String): Boole
     }
     isValidSignature(signatureData, binaryId)
   }
+  return hasValidSignatures && (!isMacExecutable(byteChannel) || hasHardenedRuntime(byteChannel))
 }
+
+private fun isMacExecutable(byteChannel: SeekableByteChannel): Boolean {
+  return FileProperties.ExecutableType in byteChannel.DetectFileType().second
+}
+
+/**
+ * Returns whether the code directory of each architecture of the Mach-O binary in [byteChannel] has the flag `CS_RUNTIME`.
+ * The flag enables the hardened runtime, and the notarization requires it for an executable.
+ */
+internal fun hasHardenedRuntime(byteChannel: SeekableByteChannel): Boolean {
+  return MachoArch(byteChannel).Extract().all { binary ->
+    val codeDirectory = try {
+      binary.GetSignatureData().SignedData
+    }
+    catch (_: InvalidDataException) {
+      null
+    }
+    // `CS_CodeDirectory` is big-endian: magic, length, version, then flags
+    codeDirectory != null && codeDirectory.size >= 16 && (ByteBuffer.wrap(codeDirectory).getInt(12) and CS_RUNTIME) != 0
+  }
+}
+
+private const val CS_RUNTIME = 0x10000
 
 /**
  * Collects the `.exe` and `.dll` files under [root], outside [excludedDir], that are Windows PE files without a valid signature.
