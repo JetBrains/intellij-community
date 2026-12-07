@@ -100,7 +100,13 @@ public class XMLCatalogManagerTest extends BasePlatformTestCase {
   }
 
   public void testConfigurable() {
-    assertFalse(new XMLCatalogConfigurable(getProject()).isModified());
+    XMLCatalogConfigurable configurable = new XMLCatalogConfigurable(getProject());
+    try {
+      assertFalse(configurable.isModified());
+    }
+    finally {
+      configurable.disposeUIResources();
+    }
   }
 
   private XMLCatalogManager getManager() {
