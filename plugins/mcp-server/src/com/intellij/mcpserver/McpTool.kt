@@ -46,9 +46,30 @@ interface McpTool {
   suspend fun call(args: JsonObject): McpToolCallResult
 }
 
+/**
+ * One block of the content of a [McpToolCallResult].
+ *
+ * A later version can add a kind of block. A reader in a plugin that builds against an older version must accept a kind
+ * that it does not know, for example with an `else` branch. An exhaustive `when` then throws `NoWhenBranchMatchedException`.
+ */
 sealed interface McpToolCallResultContent {
   class Text(val text: String) : McpToolCallResultContent {
     override fun toString(): String = text
+  }
+
+  /**
+   * An image block. An MCP client gets it as an image content block.
+   *
+   * [data] is the image in base64. [mimeType] is the media type of the image, such as `image/png`.
+   * [toString] gives `[image <mimeType>, <n> bytes]` with the decoded size, never the data.
+   */
+  class Image(val data: String, val mimeType: String) : McpToolCallResultContent {
+    override fun toString(): String = "[image $mimeType, ${decodedSize()} bytes]"
+
+    private fun decodedSize(): Int {
+      val padding = data.takeLastWhile { it == '=' }.length
+      return data.length / 4 * 3 - padding
+    }
   }
 }
 

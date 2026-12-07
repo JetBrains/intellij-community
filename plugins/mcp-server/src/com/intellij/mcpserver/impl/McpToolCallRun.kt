@@ -198,6 +198,7 @@ private fun McpToolCallResult.deepCopy(): McpToolCallResult {
   val copiedContent: Array<McpToolCallResultContent> = content.map { content ->
     when (content) {
       is McpToolCallResultContent.Text -> McpToolCallResultContent.Text(content.text)
+      is McpToolCallResultContent.Image -> McpToolCallResultContent.Image(content.data, content.mimeType)
     }
   }.toTypedArray()
   val copiedStructuredContent = structuredContent?.let {

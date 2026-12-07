@@ -131,6 +131,32 @@ class McpInProcessToolCallTest : GeneralMcpToolsetTestBase() {
     }
   }
 
+  /** The router keeps the image of a routed tool after its text, so an in-process caller gets the image data. */
+  @Test
+  fun the_router_keeps_the_image_of_a_routed_tool(): Unit = runBlocking(Dispatchers.Default) {
+    withRegisteredTestTools(this@McpInProcessToolCallTest::shows_a_screenshot) {
+      val result = callRouted("shows_a_screenshot")
+
+      assertThat(result.isError).isFalse()
+      assertThat(result.content).hasSize(2)
+      assertThat((result.content[0] as McpToolCallResultContent.Text).text).isEqualTo("the screenshot")
+      val image = result.content[1] as McpToolCallResultContent.Image
+      assertThat(image.data).isEqualTo(IMAGE_DATA)
+      assertThat(image.mimeType).isEqualTo("image/png")
+    }
+  }
+
+  /** An answer of the router with an image and no text has no empty text block. */
+  @Test
+  fun the_router_adds_no_empty_text_to_an_image(): Unit = runBlocking(Dispatchers.Default) {
+    withRegisteredTestTools(this@McpInProcessToolCallTest::shows_only_an_image) {
+      val result = callRouted("shows_only_an_image")
+
+      assertThat(result.isError).isFalse()
+      assertThat(result.content.single()).isInstanceOf(McpToolCallResultContent.Image::class.java)
+    }
+  }
+
   /** A tool that the session calls directly is no dispatched tool. */
   @Test
   fun a_direct_tool_is_no_dispatched_tool(): Unit = runBlocking(Dispatchers.Default) {
@@ -147,6 +173,17 @@ class McpInProcessToolCallTest : GeneralMcpToolsetTestBase() {
       assertThat(result.text()).isEqualTo("none: declined")
     }
   }
+
+  @McpTool(title = "Shows a screenshot")
+  @McpDescription("Answers with a text and an image.")
+  suspend fun shows_a_screenshot(): McpToolCallResult = McpToolCallResult(arrayOf(
+    McpToolCallResultContent.Text("the screenshot"),
+    McpToolCallResultContent.Image(IMAGE_DATA, "image/png"),
+  ))
+
+  @McpTool(title = "Shows only an image")
+  @McpDescription("Answers with an image and no text.")
+  suspend fun shows_only_an_image(): McpToolCallResult = McpToolCallResult(arrayOf(McpToolCallResultContent.Image(IMAGE_DATA, "image/png")))
 
   @McpTool(title = "Asks the user")
   @McpDescription("Asks the user one question.")
@@ -180,6 +217,17 @@ class McpInProcessToolCallTest : GeneralMcpToolsetTestBase() {
       .callTool(options, checkNotNull(project.basePath), CALLER, toolName, JsonObject(emptyMap()), elicitationProvider)
   }
 
+  private suspend fun callRouted(toolName: String): McpToolCallResult {
+    val options = McpServerService.McpSessionOptions(
+      commandExecutionMode = McpServerService.AskCommandExecutionMode.DONT_ASK,
+      toolFilter = McpToolFilter.AllowList(setOf(toolName)),
+      localAgentId = null,
+      invocationMode = McpSessionInvocationMode.VIA_ROUTER,
+    )
+    return McpServerService.getInstanceAsync()
+      .callTool(options, checkNotNull(project.basePath), CALLER, UniversalToolset::execute_tool.name, command(toolName))
+  }
+
   private suspend fun call(toolName: String, arguments: JsonObject): McpToolCallResult {
     val options = McpServerService.McpSessionOptions(
       commandExecutionMode = McpServerService.AskCommandExecutionMode.DONT_ASK,
@@ -193,6 +241,9 @@ class McpInProcessToolCallTest : GeneralMcpToolsetTestBase() {
 }
 
 private val CALLER = ClientInfo("test caller", "1.0")
+
+/** The base64 of the bytes `PNG`. */
+private const val IMAGE_DATA = "UE5H"
 
 /** Declines each request and keeps its message as plain text. */
 private class DecliningProvider : McpElicitationProvider {

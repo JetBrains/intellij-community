@@ -36,6 +36,7 @@ import io.modelcontextprotocol.kotlin.sdk.server.ServerSession
 import io.modelcontextprotocol.kotlin.sdk.shared.currentRequestHandlerExtra
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
+import io.modelcontextprotocol.kotlin.sdk.types.ImageContent
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.RootsListChangedNotification
@@ -421,10 +422,11 @@ private suspend fun ServerSession.rootsOrNull(): Set<String>? =
 private val ServerSession.isClosed: Boolean
   get() = transport == null
 
-private fun McpToolCallResult.toSdkToolCallResult(): CallToolResult {
+internal fun McpToolCallResult.toSdkToolCallResult(): CallToolResult {
   val contents = content.map { content ->
     when (content) {
       is McpToolCallResultContent.Text -> TextContent(content.text)
+      is McpToolCallResultContent.Image -> ImageContent(content.data, content.mimeType)
     }
   }
   val structuredContent = if (structuredToolOutputEnabled && !isError) structuredContent else null

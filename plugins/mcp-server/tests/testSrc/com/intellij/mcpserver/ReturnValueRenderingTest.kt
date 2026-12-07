@@ -1,9 +1,14 @@
 package com.intellij.mcpserver
 
+import com.intellij.mcpserver.impl.toSdkToolCallResult
 import com.intellij.mcpserver.impl.util.asTool
+import com.intellij.testFramework.junit5.TestApplication
+import io.modelcontextprotocol.kotlin.sdk.types.ImageContent
+import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -23,7 +28,9 @@ fun returnNull(): Any? { return null }
 fun returnResult(): McpToolCallResult { return McpToolCallResult(arrayOf(McpToolCallResultContent.Text("text1"), McpToolCallResultContent.Text("text2"))) }
 fun returnErrorResult(): McpToolCallResult { return McpToolCallResult(arrayOf(McpToolCallResultContent.Text("text1"), McpToolCallResultContent.Text("text2")), isError = true) }
 fun returnResultContent(): McpToolCallResultContent { return McpToolCallResultContent.Text("content") }
+fun returnResultWithImage(): McpToolCallResult { return McpToolCallResult(arrayOf(McpToolCallResultContent.Text("text1"), McpToolCallResultContent.Image("iVBORw==", "image/png"))) }
 
+@TestApplication
 class ReturnValueRenderingTest {
   companion object {
     @JvmStatic
@@ -42,6 +49,7 @@ class ReturnValueRenderingTest {
       Arguments.of(::returnResult,"text1\ntext2"),
       Arguments.of(::returnErrorResult,"[error]: text1\ntext2"),
       Arguments.of(::returnResultContent,"content"),
+      Arguments.of(::returnResultWithImage,"text1\n[image image/png, 4 bytes]"),
     )
   }
 
@@ -51,5 +59,12 @@ class ReturnValueRenderingTest {
     val asTool = callable.asTool()
     val actualResult = asTool.call(buildJsonObject {})
     assertThat(actualResult.toString()).isEqualTo(expected)
+  }
+
+  @Test
+  fun an_image_block_reaches_the_sdk_result_as_image_content() = runBlocking<Unit> {
+    val result = ::returnResultWithImage.asTool().call(buildJsonObject {}).toSdkToolCallResult()
+
+    assertThat(result.content).containsExactly(TextContent("text1"), ImageContent("iVBORw==", "image/png"))
   }
 }

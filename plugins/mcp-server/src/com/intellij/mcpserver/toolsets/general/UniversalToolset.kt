@@ -6,6 +6,8 @@ import com.intellij.mcpserver.McpDispatchedToolElement
 import com.intellij.mcpserver.McpExpectedError
 import com.intellij.mcpserver.McpServerBundle
 import com.intellij.mcpserver.McpToolCallId
+import com.intellij.mcpserver.McpToolCallResult
+import com.intellij.mcpserver.McpToolCallResultContent
 import com.intellij.mcpserver.McpToolset
 import com.intellij.mcpserver.annotations.McpDescription
 import com.intellij.mcpserver.annotations.McpTool
@@ -120,7 +122,7 @@ class UniversalToolset : McpToolset {
   suspend fun execute_tool(
     @McpDescription("Command-line string with tool name and arguments")
     command: String,
-  ): String {
+  ): McpToolCallResult {
     val dispatchEvent = ExecuteToolDispatchEvent(currentCoroutineContext().mcpToolCallIdOrNull)
     try {
       currentCoroutineContext().reportToolActivity(
@@ -132,7 +134,7 @@ class UniversalToolset : McpToolset {
         .also { dispatchEvent.recordFound(it.descriptor.name) }
 
       val result = when (tool.apiVersion) {
-        McpToolApiVersion.V1 -> invokeTool(tool, buildArguments(tool, parsedCommand.args, dispatchEvent))
+        McpToolApiVersion.V1 -> invokeTool(tool, buildArguments(tool, parsedCommand.args, dispatchEvent)).let { routedResult(it.text(), it) }
         McpToolApiVersion.V2 -> executeV2(tool, command, dispatchEvent)
       }
 
@@ -194,11 +196,11 @@ class UniversalToolset : McpToolset {
       .toList()
   }
 
-  private suspend fun executeV2(tool: McpToolDef, command: String, dispatchEvent: ExecuteToolDispatchEvent): String {
+  private suspend fun executeV2(tool: McpToolDef, command: String, dispatchEvent: ExecuteToolDispatchEvent): McpToolCallResult {
     val properties = tool.descriptor.inputSchema.propertiesSchema
     val (args, format) = try {
       val tokens = ExecuteToolV2.tokenizeArgs(command)
-      if (ExecuteToolV2.wantsDescription(properties, tokens)) return ExecuteToolV2.describeTool(tool)
+      if (ExecuteToolV2.wantsDescription(properties, tokens)) return McpToolCallResult.text(ExecuteToolV2.describeTool(tool))
       ExecuteToolV2.extractFormat(properties, tokens)
     }
     catch (e: McpExpectedError) {
@@ -219,8 +221,23 @@ class UniversalToolset : McpToolset {
                                  else McpDispatchRejectReason.ARGUMENTS_NOT_PARSEABLE)
       mcpFail(ExecuteToolV2.usageError(tool, passed = jsonArgs.keys, unknown = unknown, missing = missing))
     }
-    return ExecuteToolV2.render(tool, format, invokeTool(tool, jsonArgs))
+    val result = invokeTool(tool, jsonArgs)
+    return routedResult(ExecuteToolV2.render(tool, format, result.text()), result)
   }
+
+  /**
+   * The answer of the router: [text] in one text block, then the other blocks of [result], such as an image. An answer
+   * with images and an empty text has no text block.
+   */
+  private fun routedResult(text: String, result: McpToolCallResult): McpToolCallResult {
+    val others = result.content.filter { it !is McpToolCallResultContent.Text }
+    if (others.isEmpty()) return McpToolCallResult.text(text)
+    val textBlock = if (text.isEmpty()) emptyList() else listOf(McpToolCallResultContent.Text(text))
+    return McpToolCallResult((textBlock + others).toTypedArray())
+  }
+
+  private fun McpToolCallResult.text(): String =
+    content.filterIsInstance<McpToolCallResultContent.Text>().joinToString("\n") { it.text }
 
   private fun buildArguments(tool: McpToolDef, rawArgs: List<String>, dispatchEvent: ExecuteToolDispatchEvent): JsonObject {
     val jsonArgs = try {
@@ -245,7 +262,7 @@ class UniversalToolset : McpToolset {
    * routed call produced a dispatch row and no call row. The tool sees itself as
    * [com.intellij.mcpserver.mcpDispatchedToolOrNull], so an elicitation can name it.
    */
-  private suspend fun invokeTool(tool: McpToolDef, jsonArgs: JsonObject): String {
+  private suspend fun invokeTool(tool: McpToolDef, jsonArgs: JsonObject): McpToolCallResult {
     val callMark = TimeSource.Monotonic.markNow()
     var outcome = McpToolCallOutcome.SUCCESS
     var resultBytes: Int? = null
@@ -256,7 +273,7 @@ class UniversalToolset : McpToolset {
         outcome = McpToolCallOutcome.RESULT_ERROR
         mcpFail("Tool execution failed: $result")
       }
-      return result.toString()
+      return result
     }
     catch (e: McpExpectedError) {
       if (outcome == McpToolCallOutcome.SUCCESS) outcome = McpToolCallOutcome.EXPECTED_ERROR
