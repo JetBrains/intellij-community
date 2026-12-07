@@ -5,22 +5,25 @@ import java.nio.ByteBuffer
 import java.nio.channels.SeekableByteChannel
 import kotlin.math.min
 
-internal class ByteBufferChannel(private val source: ByteBuffer) : SeekableByteChannel {
-  private val size = source.remaining().toLong()
+/**
+ * A read-only channel over the bytes of [source] from its position to its limit. The position 0 of the channel is the
+ * position of [source], so a seek to the position 0 goes to the first byte of the data. The channel never changes [source].
+ */
+internal class ByteBufferChannel(source: ByteBuffer) : SeekableByteChannel {
+  private val buffer = source.slice()
+  private var position = 0L
 
   @Synchronized
-  override fun read(destionation: ByteBuffer): Int {
-    if (!source.hasRemaining()) {
+  override fun read(destination: ByteBuffer): Int {
+    val size = buffer.limit()
+    if (position >= size) {
       return -1
     }
 
-    val count = min(destionation.remaining(), source.remaining())
-    if (count > 0) {
-      val sourcePosition = source.position()
-      destionation.put(destionation.position(), source, sourcePosition, count)
-      destionation.position(destionation.position() + count)
-      source.position(sourcePosition + count)
-    }
+    val count = min(destination.remaining().toLong(), size - position).toInt()
+    destination.put(destination.position(), buffer, position.toInt(), count)
+    destination.position(destination.position() + count)
+    position += count
     return count
   }
 
@@ -30,17 +33,16 @@ internal class ByteBufferChannel(private val source: ByteBuffer) : SeekableByteC
   }
 
   @Synchronized
-  override fun position(): Long = source.position().toLong()
+  override fun position(): Long = position
 
   @Synchronized
   override fun position(newPosition: Long): ByteBufferChannel {
-    require(newPosition or Int.MAX_VALUE - newPosition >= 0)
-    source.position(newPosition.toInt())
+    require(newPosition >= 0) { "Negative position: $newPosition" }
+    position = newPosition
     return this
   }
 
-  @Synchronized
-  override fun size(): Long = size
+  override fun size(): Long = buffer.limit().toLong()
 
   @Synchronized
   override fun truncate(size: Long): ByteBufferChannel {
