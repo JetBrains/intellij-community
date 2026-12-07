@@ -27,6 +27,7 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtForExpression
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtPsiFactory
+import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 import org.jetbrains.kotlin.resolve.calls.util.isSingleUnderscore
 
 private val MAP_ENTRY_NAMES: List<Name> = listOf(Name.identifier("key"), Name.identifier("value"))
@@ -158,7 +159,7 @@ private fun getNewEntriesText(entryMappings: List<EntryMapping>, perEntryKeyword
                 append(perEntryKeyword)
                 append(" ")
             }
-            append(mapping.usedName)
+            append(mapping.usedName.quoteIfNeeded())
             mapping.psiEntry.typeReference?.let {
                 append(": ")
                 append(it.text)

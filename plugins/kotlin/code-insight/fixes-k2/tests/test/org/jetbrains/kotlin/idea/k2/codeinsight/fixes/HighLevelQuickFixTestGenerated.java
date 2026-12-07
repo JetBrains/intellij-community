@@ -8888,6 +8888,16 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
             runTest("../../../idea/tests/testData/quickfix/destructingShortForm/entryUsedInLambda.kt");
         }
 
+        @TestMetadata("escapedEntryNameOnlySyntaxOption.kt")
+        public void testEscapedEntryNameOnlySyntaxOption() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/destructingShortForm/escapedEntryNameOnlySyntaxOption.kt");
+        }
+
+        @TestMetadata("escapedEntryNamesCompleteOption.kt")
+        public void testEscapedEntryNamesCompleteOption() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/destructingShortForm/escapedEntryNamesCompleteOption.kt");
+        }
+
         @TestMetadata("escapedPropertiesOnlySyntaxOption.kt")
         public void testEscapedPropertiesOnlySyntaxOption() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/destructingShortForm/escapedPropertiesOnlySyntaxOption.kt");
