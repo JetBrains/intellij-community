@@ -3,14 +3,19 @@ package com.intellij.find.actions
 
 import com.intellij.internal.statistic.eventLog.events.EventPair
 import com.intellij.lang.Language
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.application.backgroundWriteAction
 import com.intellij.openapi.application.ex.ApplicationManagerEx
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.project.Project
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.SearchScope
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.ui.popup.AbstractPopup
 import com.intellij.usageView.UsageInfo
@@ -24,6 +29,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.awt.Point
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Future
@@ -36,11 +45,18 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val TIMEOUT_SECONDS = 30L
 
-class ShowUsagesPopupWriteActionDeadlockTest : BasePlatformTestCase() {
-  fun testPopupRebuildDoesNotDeadlockWithPendingWriteAction() {
+@TestApplication
+class ShowUsagesPopupWriteActionDeadlockTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+  private val project: Project get() = projectFixture.get()
+
+  @Test
+  fun testPopupRebuildDoesNotDeadlockWithPendingWriteAction(): Unit = timeoutRunBlocking(timeout = (3 * TIMEOUT_SECONDS).seconds) {
     val file = myFixture.configureByText("a.txt", "usage")
-    val firstUsage = UsageInfo2UsageAdapter(UsageInfo(file))
-    val secondUsage = UsageInfo2UsageAdapter(UsageInfo(file))
+    val (firstUsage, secondUsage) = readAction {
+      UsageInfo2UsageAdapter(UsageInfo(file)) to UsageInfo2UsageAdapter(UsageInfo(file))
+    }
 
     val firstUsageAdded = CountDownLatch(1)
     val secondUsageAllowed = CountDownLatch(1)
@@ -55,41 +71,43 @@ class ShowUsagesPopupWriteActionDeadlockTest : BasePlatformTestCase() {
       processor.process(secondUsage)
     }
 
-    val scope = CoroutineScope(Dispatchers.Default)
-    val watchdogFired = AtomicBoolean()
-    lateinit var result: Future<Collection<Usage>>
-    try {
-      // The EDT holds write-intent while it runs the popup rebuild, so the pending write action waits for the EDT.
-      WriteIntentReadAction.run {
-        val parameters = ShowUsagesParameters.initial(project, null, RelativePoint(JPanel(), Point()))
-        result = ShowUsagesAction.showElementUsagesWithResult(parameters, handler, handler.createUsageView(project))
-        // The first usage pings the popup rebuild. The EDT does not dispatch events until the cycle is set up.
-        assertTrue(firstUsageAdded.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+    withContext(Dispatchers.EDT) {
+      val scope = CoroutineScope(Dispatchers.Default)
+      val watchdogFired = AtomicBoolean()
+      lateinit var result: Future<Collection<Usage>>
+      try {
+        // The EDT holds write-intent while it runs the popup rebuild, so the pending write action waits for the EDT.
+        WriteIntentReadAction.run {
+          val parameters = ShowUsagesParameters.initial(project, null, RelativePoint(JPanel(), Point()))
+          result = ShowUsagesAction.showElementUsagesWithResult(parameters, handler, handler.createUsageView(project))
+          // The first usage pings the popup rebuild. The EDT does not dispatch events until the cycle is set up.
+          assertTrue(firstUsageAdded.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
 
-        val writeAction = scope.launch { backgroundWriteAction {} }
-        waitUntil { ApplicationManagerEx.getApplicationEx().isWriteActionPending }
+          val writeAction = scope.launch { backgroundWriteAction {} }
+          waitUntil { ApplicationManagerEx.getApplicationEx().isWriteActionPending }
 
-        secondUsageAllowed.countDown()
-        waitUntil { producer.get()?.let { it.state == Thread.State.WAITING } == true }
+          secondUsageAllowed.countDown()
+          waitUntil { producer.get()?.let { it.state == Thread.State.WAITING } == true }
 
-        val watchdog = scope.launch {
-          delay(TIMEOUT_SECONDS.seconds)
-          watchdogFired.set(true)
-          writeAction.cancel()
+          val watchdog = scope.launch {
+            delay(TIMEOUT_SECONDS.seconds)
+            watchdogFired.set(true)
+            writeAction.cancel()
+          }
+          val earlierEventsDispatched = AtomicBoolean()
+          SwingUtilities.invokeLater { earlierEventsDispatched.set(true) }
+          while (!earlierEventsDispatched.get()) {
+            PlatformTestUtil.dispatchNextEventIfAny()
+          }
+          watchdog.cancel()
         }
-        val earlierEventsDispatched = AtomicBoolean()
-        SwingUtilities.invokeLater { earlierEventsDispatched.set(true) }
-        while (!earlierEventsDispatched.get()) {
-          PlatformTestUtil.dispatchNextEventIfAny()
-        }
-        watchdog.cancel()
+        assertFalse(watchdogFired.get(), "Deadlock detected")
+        PlatformTestUtil.waitForFuture(result, TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
       }
-      assertFalse("Deadlock detected", watchdogFired.get())
-      PlatformTestUtil.waitForFuture(result, TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
-    }
-    finally {
-      scope.cancel()
-      handler.popup?.cancel()
+      finally {
+        scope.cancel()
+        handler.popup?.cancel()
+      }
     }
   }
 

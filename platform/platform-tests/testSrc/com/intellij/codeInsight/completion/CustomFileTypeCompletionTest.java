@@ -15,29 +15,35 @@
  */
 package com.intellij.codeInsight.completion;
 
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.fileTypes.MockLanguageFileType;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiFileFactory;
-import com.intellij.testFramework.UsefulTestCase;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
-import junit.framework.TestCase;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Maxim.Mossienko
  */
-public class CustomFileTypeCompletionTest extends BasePlatformTestCase {
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/platform/platform-tests/testData/codeInsight/completion/customFileType")
+public class CustomFileTypeCompletionTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
 
-  @Override
-  protected String getBasePath() {
-    return "platform/platform-tests/testData/codeInsight/completion/customFileType/";
-  }
-
-  @Override
-  protected boolean isCommunity() {
-    return true;
-  }
-
+  @Test
   public void testKeyWordCompletion() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFile("1.cs");
     myFixture.complete(CompletionType.BASIC);
     myFixture.checkResultByFile("1_after.cs");
@@ -47,27 +53,36 @@ public class CustomFileTypeCompletionTest extends BasePlatformTestCase {
     myFixture.checkResultByFile("2_after.cs");
   }
 
+  @Test
   public void testWordCompletion() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFile("WordCompletion.cs");
     myFixture.complete(CompletionType.BASIC);
     myFixture.assertPreferredCompletionItems(0, "while", "whiwhiwhi");
   }
 
+  @Test
   public void testComment() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFile("foo.cs");
     myFixture.complete(CompletionType.BASIC);
-    UsefulTestCase.assertEmpty(myFixture.getLookupElements());
+    assertThat(myFixture.getLookupElements()).isEmpty();
   }
 
+  @Test
   public void testEmptyFile() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("a.cs", "<caret>");
     myFixture.complete(CompletionType.BASIC);
-    TestCase.assertTrue(myFixture.getLookupElementStrings().contains("abstract"));
-    TestCase.assertFalse(myFixture.getLookupElementStrings().contains("x"));
+    assertTrue(myFixture.getLookupElementStrings().contains("abstract"));
+    assertFalse(myFixture.getLookupElementStrings().contains("x"));
   }
 
+  @Test
   public void testPlainTextSubstitution() {
-    PsiFile file = PsiFileFactory.getInstance(getProject()).createFileFromText("a.xxx", MockLanguageFileType.INSTANCE, "aaa a<caret>", 0, true);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    PsiFile file = ReadAction.computeBlocking(() -> PsiFileFactory.getInstance(projectFixture.get())
+      .createFileFromText("a.xxx", MockLanguageFileType.INSTANCE, "aaa a<caret>", 0, true));
     myFixture.configureFromExistingVirtualFile(file.getViewProvider().getVirtualFile());
     myFixture.complete(CompletionType.BASIC);
     myFixture.checkResult("aaa aaa<caret>");

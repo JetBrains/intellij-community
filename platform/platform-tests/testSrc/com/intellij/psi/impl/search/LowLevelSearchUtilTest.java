@@ -7,25 +7,33 @@ import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.text.StringSearcher;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class LowLevelSearchUtilTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class LowLevelSearchUtilTest {
+  @Test
   public void testBackslashBeforeSequence() {
     assertEquals(-1, doTest("n", "\\n"));
   }
 
+  @Test
   public void testEscapedBackslashBeforeSequence() {
     assertEquals(2, doTest("n", "\\\\n"));
   }
 
+  @Test
   public void testTwoBackslashesBeforeSequence() {
     assertEquals(-1, doTest("n", "\\\\\\n"));
   }
 
+  @Test
   public void testBackslashNBeforeSequence() {
     assertEquals(2, doTest("n", "\\nn"));
   }
 
+  @Test
   public void testBackslashBeforeSequenceNotBeginning() {
     assertEquals(-1, doTest("n", "%d\\n"));
   }
@@ -41,6 +49,7 @@ public class LowLevelSearchUtilTest extends TestCase {
   }
 
   @PerformanceUnitTest
+  @Test
   public void testProcessTextOccurrencesNeverScansBeyondStartEndOffsetIfNeverAskedTo() {
     StringSearcher searcher = new StringSearcher("xxx", true, true);
     IntList found = new IntArrayList(new int[]{-1});
@@ -56,7 +65,7 @@ public class LowLevelSearchUtilTest extends TestCase {
           return true;
         });
         assertTrue(success);
-        assertEquals(startOffset + "," + endOffset, 1, found.size());
+        assertEquals(1, found.size(), startOffset + "," + endOffset);
       }
     })
       .runAsStressTest()

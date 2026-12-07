@@ -16,43 +16,56 @@
 package com.intellij.codeInsight;
 
 import com.intellij.openapi.actionSystem.IdeActions;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.PlatformTestUtil;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class CommentInCustomFileTypesTest extends LightPlatformCodeInsightTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return PlatformTestUtil.getPlatformTestDataPath();
+@TestApplication
+public class CommentInCustomFileTypesTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(PlatformTestUtil.getPlatformTestDataPath());
   }
 
+  @Test
   public void testBlockComment() {
-    configureByFile("/codeInsight/commentInCustomFileType/block1.cs");
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile("/codeInsight/commentInCustomFileType/block1.cs");
     performBlockCommentAction();
-    checkResultByFile("/codeInsight/commentInCustomFileType/block1_after.cs");
+    myFixture.checkResultByFile("/codeInsight/commentInCustomFileType/block1_after.cs");
 
-    configureByFile("/codeInsight/commentInCustomFileType/block1_after.cs");
+    myFixture.configureByFile("/codeInsight/commentInCustomFileType/block1_after.cs");
     performBlockCommentAction();
-    checkResultByFile("/codeInsight/commentInCustomFileType/block1_after2.cs");
+    myFixture.checkResultByFile("/codeInsight/commentInCustomFileType/block1_after2.cs");
   }
 
+  @Test
   public void testLineComment() {
-    configureByFile("/codeInsight/commentInCustomFileType/line1.cs");
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile("/codeInsight/commentInCustomFileType/line1.cs");
     performLineCommentAction();
-    checkResultByFile("/codeInsight/commentInCustomFileType/line1_after.cs");
+    myFixture.checkResultByFile("/codeInsight/commentInCustomFileType/line1_after.cs");
 
-    configureByFile("/codeInsight/commentInCustomFileType/line2.cs");
+    myFixture.configureByFile("/codeInsight/commentInCustomFileType/line2.cs");
     performLineCommentAction();
-    checkResultByFile("/codeInsight/commentInCustomFileType/line2_after.cs");
+    myFixture.checkResultByFile("/codeInsight/commentInCustomFileType/line2_after.cs");
   }
 
-  private static void performBlockCommentAction() {
-    PlatformTestUtil.invokeNamedAction(IdeActions.ACTION_COMMENT_BLOCK);
+  private void performBlockCommentAction() {
+    codeInsightFixture.get().performEditorAction(IdeActions.ACTION_COMMENT_BLOCK);
   }
 
-  private static void performLineCommentAction() {
-    PlatformTestUtil.invokeNamedAction(IdeActions.ACTION_COMMENT_LINE);
+  private void performLineCommentAction() {
+    codeInsightFixture.get().performEditorAction(IdeActions.ACTION_COMMENT_LINE);
   }
 }

@@ -15,7 +15,7 @@
  */
 package com.intellij.codeInsight.actions;
 
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
@@ -27,6 +27,7 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.impl.file.PsiDirectoryFactory;
+import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import org.jetbrains.annotations.NotNull;
 
@@ -86,23 +87,26 @@ public class TestFileStructure {
   }
 
   private PsiFile createFile(final Module module, final VirtualFile vDir, final String fileName, final String text) throws IOException {
-    return WriteAction.computeAndWait(() -> {
+    VirtualFile vFile = WriteAction.computeAndWait(() -> {
       if (!ModuleRootManager.getInstance(module).getFileIndex().isInSourceContent(vDir)) {
         PsiTestUtil.addSourceContentToRoots(module, vDir);
       }
 
-      final VirtualFile vFile = vDir.createChildData(vDir, fileName);
-      VfsUtil.saveText(vFile, text);
+      final VirtualFile result = vDir.createChildData(vDir, fileName);
+      VfsUtil.saveText(result, text);
       PsiDocumentManager.getInstance(myProject).commitAllDocuments();
-      final PsiFile file = PsiManager.getInstance(myProject).findFile(vFile);
-      assert (file != null);
-      return file;
+      return result;
     });
+    // The file properties of a new file are pushed asynchronously, and the push recreates the PSI of a Java file.
+    IndexingTestUtil.waitUntilIndexesAreReady(myProject);
+    final PsiFile file = ReadAction.computeBlocking(() -> PsiManager.getInstance(myProject).findFile(vFile));
+    assert (file != null);
+    return file;
   }
 
   public static PsiDirectory createDirectory(@NotNull Project project, @NotNull final VirtualFile parent, @NotNull final String name) {
     final VirtualFile[] dir = new VirtualFile[1];
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    WriteAction.runAndWait(() -> {
       try {
         dir[0] = parent.createChildDirectory(null, name);
       }
@@ -111,16 +115,5 @@ public class TestFileStructure {
       }
     });
     return PsiDirectoryFactory.getInstance(project).createDirectory(dir[0]);
-  }
-
-  public static void delete(@NotNull final VirtualFile file) {
-    ApplicationManager.getApplication().runWriteAction(() -> {
-      try {
-        file.delete(null);
-      }
-      catch (IOException e) {
-        e.printStackTrace();
-      }
-    });
   }
 }

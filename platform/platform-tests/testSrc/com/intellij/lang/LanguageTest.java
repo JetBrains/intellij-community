@@ -3,9 +3,10 @@ package com.intellij.lang;
 
 import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.openapi.extensions.DefaultPluginDescriptor;
-import com.intellij.testFramework.UsefulTestCase;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 public class LanguageTest {
   @Test
@@ -35,20 +36,20 @@ public class LanguageTest {
     MyLangDialect11 MY_LANG_DIALECT11 = new MyLangDialect11();
 
     try {
-      UsefulTestCase.assertSameElements(MY_LANG.getDialects(), MY_LANG_DIALECT1);
-      UsefulTestCase.assertSameElements(MY_LANG_DIALECT1.getDialects(), MY_LANG_DIALECT11);
-      UsefulTestCase.assertSameElements(MY_LANG_DIALECT11.getDialects());
+      assertThat(MY_LANG.getDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT1);
+      assertThat(MY_LANG_DIALECT1.getDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT11);
+      assertThat(MY_LANG_DIALECT11.getDialects()).isEmpty();
 
-      UsefulTestCase.assertSameElements(MY_LANG.getTransitiveDialects(), MY_LANG_DIALECT1, MY_LANG_DIALECT11);
-      UsefulTestCase.assertSameElements(MY_LANG_DIALECT1.getTransitiveDialects(), MY_LANG_DIALECT11);
-      UsefulTestCase.assertSameElements(MY_LANG_DIALECT11.getTransitiveDialects());
+      assertThat(MY_LANG.getTransitiveDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT1, MY_LANG_DIALECT11);
+      assertThat(MY_LANG_DIALECT1.getTransitiveDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT11);
+      assertThat(MY_LANG_DIALECT11.getTransitiveDialects()).isEmpty();
 
       MY_LANG_DIALECT11.unregisterLanguage(new DefaultPluginDescriptor(PluginManagerCore.CORE_PLUGIN_ID));
-      UsefulTestCase.assertSameElements(MY_LANG.getDialects(), MY_LANG_DIALECT1);
-      UsefulTestCase.assertSameElements(MY_LANG_DIALECT1.getDialects());
+      assertThat(MY_LANG.getDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT1);
+      assertThat(MY_LANG_DIALECT1.getDialects()).isEmpty();
 
-      UsefulTestCase.assertSameElements(MY_LANG.getTransitiveDialects(), MY_LANG_DIALECT1);
-      UsefulTestCase.assertSameElements(MY_LANG_DIALECT1.getTransitiveDialects());
+      assertThat(MY_LANG.getTransitiveDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT1);
+      assertThat(MY_LANG_DIALECT1.getTransitiveDialects()).isEmpty();
 
 
       class MyLangDialect12 extends Language {
@@ -58,20 +59,20 @@ public class LanguageTest {
       }
       MyLangDialect12 MY_LANG_DIALECT12 = new MyLangDialect12();
       MY_LANG_DIALECT1.registerDialect(MY_LANG_DIALECT12);
-      UsefulTestCase.assertSameElements(MY_LANG.getDialects(), MY_LANG_DIALECT1);
-      UsefulTestCase.assertSameElements(MY_LANG_DIALECT1.getDialects(), MY_LANG_DIALECT12);
+      assertThat(MY_LANG.getDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT1);
+      assertThat(MY_LANG_DIALECT1.getDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT12);
 
-      UsefulTestCase.assertSameElements(MY_LANG.getTransitiveDialects(), MY_LANG_DIALECT1, MY_LANG_DIALECT12);
-      UsefulTestCase.assertSameElements(MY_LANG_DIALECT1.getTransitiveDialects(), MY_LANG_DIALECT12);
+      assertThat(MY_LANG.getTransitiveDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT1, MY_LANG_DIALECT12);
+      assertThat(MY_LANG_DIALECT1.getTransitiveDialects()).containsExactlyInAnyOrder(MY_LANG_DIALECT12);
 
       MY_LANG_DIALECT12.unregisterLanguage(new DefaultPluginDescriptor(PluginManagerCore.CORE_PLUGIN_ID));
       // MyLangDialect12 might leak because of leaky "MY_LANG_DIALECT1.registerDialect(MY_LANG_DIALECT12);" API, so the manual "unregisterDialect" is needed
       MY_LANG_DIALECT1.unregisterDialect(MY_LANG_DIALECT12);
 
       MY_LANG_DIALECT1.unregisterLanguage(new DefaultPluginDescriptor(PluginManagerCore.CORE_PLUGIN_ID));
-      UsefulTestCase.assertSameElements(MY_LANG.getDialects());
+      assertThat(MY_LANG.getDialects()).isEmpty();
 
-      UsefulTestCase.assertSameElements(MY_LANG.getTransitiveDialects());
+      assertThat(MY_LANG.getTransitiveDialects()).isEmpty();
     }
     finally {
       MY_LANG.unregisterLanguage(new DefaultPluginDescriptor(PluginManagerCore.CORE_PLUGIN_ID));

@@ -2,8 +2,10 @@
 package com.intellij.lexer;
 
 import com.intellij.psi.tree.IElementType;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Test for {@link LayeredLexer#start} clearing the layer-end-gap transient state.
@@ -17,11 +19,12 @@ import org.jetbrains.annotations.NotNull;
  * otherwise the next reported token carries stale offsets and an element type from the previous
  * buffer.
  */
-public class LayeredLexerStartResetTest extends TestCase {
+public class LayeredLexerStartResetTest {
 
   private static final IElementType OUTER = new IElementType("OUTER", null);
   private static final IElementType INNER = new IElementType("INNER", null);
 
+  @Test
   public void testSecondStartClearsLayerEndGapState() {
     LayeredLexer lexer = new LayeredLexer(new OuterLexer());
     lexer.registerSelfStoppingLayer(new OneCharLayerLexer(),

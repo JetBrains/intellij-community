@@ -21,22 +21,32 @@ import com.intellij.ide.util.treeView.smartTree.Group;
 import com.intellij.ide.util.treeView.smartTree.SmartTreeStructure;
 import com.intellij.ide.util.treeView.smartTree.Sorter;
 import com.intellij.ide.util.treeView.smartTree.TreeElement;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Queryable;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Comparator;
 
-public class SmartTreeStructureTest extends BasePlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class SmartTreeStructureTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
   private final Queryable.PrintInfo myPrintInfo = new Queryable.PrintInfo();
   private TestTreeModel myModel;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
     TestTreeModel.StringTreeElement root = new TestTreeModel.StringTreeElement("root");
     myModel = new TestTreeModel(root);
     root.addChild("abc").addChild("abc_de");
@@ -48,6 +58,7 @@ public class SmartTreeStructureTest extends BasePlatformTestCase {
     root.addChild("xxx").addChild("aaa").addChild("bbb");
   }
 
+  @Test
   public void testGrouping() {
     assertStructureEqual("""
                            root
@@ -81,6 +92,7 @@ public class SmartTreeStructureTest extends BasePlatformTestCase {
                            """, PlatformTestUtil.createComparator(myPrintInfo));
   }
 
+  @Test
   public void testFiltering() {
     myModel.addFlter(new Filter() {
       @Override
@@ -124,6 +136,7 @@ public class SmartTreeStructureTest extends BasePlatformTestCase {
                            """, PlatformTestUtil.createComparator(myPrintInfo));
   }
 
+  @Test
   public void testSorting() {
     myModel.addSorter(new Sorter() {
       @NotNull
@@ -211,7 +224,8 @@ public class SmartTreeStructureTest extends BasePlatformTestCase {
                            """, null);
   }
 
-  public void testUnsorted(){
+  @Test
+  public void testUnsorted() {
     TestTreeModel.StringTreeElement root = new TestTreeModel.StringTreeElement("root");
     myModel = new TestTreeModel(root);
     root.addChild("xxx");
@@ -238,8 +252,9 @@ public class SmartTreeStructureTest extends BasePlatformTestCase {
   }
 
   private void assertStructureEqual(@NonNls String expected, @Nullable Comparator comparator) {
-    SmartTreeStructure structure = new SmartTreeStructure(myFixture.getProject(), myModel);
-    String actual = PlatformTestUtil.print(structure, structure.getRootElement(), 0, comparator, -1, '.', null).toString();
+    SmartTreeStructure structure = new SmartTreeStructure(projectFixture.get(), myModel);
+    String actual = ReadAction.computeBlocking(
+      () -> PlatformTestUtil.print(structure, structure.getRootElement(), 0, comparator, -1, '.', null).toString());
     assertEquals(expected, actual);
   }
 }

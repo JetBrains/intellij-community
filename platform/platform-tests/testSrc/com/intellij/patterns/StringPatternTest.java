@@ -15,18 +15,22 @@
  */
 package com.intellij.patterns;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import static com.intellij.patterns.StandardPatterns.string;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class StringPatternTest extends TestCase {
+public class StringPatternTest {
 
+  @Test
   public void testString() {
     final ElementPattern pattern = string();
     assertFalse(string().accepts(new Object()));
     assertTrue(pattern.accepts(""));
   }
 
+  @Test
   public void testStartsWith() {
     final ElementPattern pattern = string().startsWith("abc");
     assertFalse(pattern.accepts(""));
@@ -36,6 +40,7 @@ public class StringPatternTest extends TestCase {
     assertFalse(string().startsWith("abc").accepts(new Object()));
   }
 
+  @Test
   public void testEndsWith() {
     final ElementPattern pattern = string().endsWith("abc");
     assertFalse(pattern.accepts(""));
@@ -43,6 +48,7 @@ public class StringPatternTest extends TestCase {
     assertTrue(pattern.accepts("abc"));
   }
 
+  @Test
   public void testLongerThan() {
     final ElementPattern pattern = string().longerThan(2);
     assertFalse(pattern.accepts(""));
@@ -50,6 +56,7 @@ public class StringPatternTest extends TestCase {
     assertTrue(pattern.accepts("012"));
   }
 
+  @Test
   public void testShorterThan() {
     final ElementPattern pattern = string().shorterThan(2);
     assertTrue(pattern.accepts(""));
@@ -57,6 +64,7 @@ public class StringPatternTest extends TestCase {
     assertFalse(pattern.accepts("12"));
   }
 
+  @Test
   public void testWithLength() {
     final ElementPattern pattern = string().withLength(2);
     assertFalse(pattern.accepts(""));
@@ -64,6 +72,7 @@ public class StringPatternTest extends TestCase {
     assertTrue(pattern.accepts("12"));
   }
 
+  @Test
   public void testContains() {
     final ElementPattern pattern = string().contains("abc");
     assertFalse(pattern.accepts(""));
@@ -72,6 +81,7 @@ public class StringPatternTest extends TestCase {
     assertTrue(pattern.accepts("01abcd"));
   }
 
+  @Test
   public void testContainsChars() {
     final ElementPattern pattern = string().containsChars("abc");
     assertFalse(pattern.accepts(""));
@@ -81,6 +91,7 @@ public class StringPatternTest extends TestCase {
     assertTrue(pattern.accepts("01b"));
   }
 
+  @Test
   public void testOneOfIgnoreCase() {
     final ElementPattern pattern = string().oneOfIgnoreCase("a", "B");
     assertFalse(pattern.accepts(""));

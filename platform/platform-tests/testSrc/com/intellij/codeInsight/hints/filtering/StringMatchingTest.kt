@@ -15,10 +15,10 @@
  */
 package com.intellij.codeInsight.hints.filtering
 
-import junit.framework.TestCase
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 
-class StringMatchingTest : TestCase() {
+class StringMatchingTest {
 
   fun com.intellij.codeInsight.hints.filtering.StringMatcher.assertMatches(vararg matched: String) {
     matched.forEach { assertThat(isMatching(it)).isTrue() }
@@ -28,6 +28,7 @@ class StringMatchingTest : TestCase() {
     unmatched.forEach { assertThat(isMatching(it)).isFalse() }
   }
   
+  @Test
   fun `test simple`() {
     val matcher = StringMatcherBuilder.create("aaa")!!
     
@@ -35,6 +36,7 @@ class StringMatchingTest : TestCase() {
     matcher.assertNotMatches("aaaa", "aab", "", "*", "a", "baaa")
   }
   
+  @Test
   fun `test asterisks before`() {
     val matcher = StringMatcherBuilder.create("aaa*")!!
     
@@ -42,6 +44,7 @@ class StringMatchingTest : TestCase() {
     matcher.assertNotMatches("baaa", "nnaaa", "qweaaa")
   }
 
+  @Test
   fun `test asterisks after`() {
     val matcher = StringMatcherBuilder.create("*aaa")!!
     
@@ -49,6 +52,7 @@ class StringMatchingTest : TestCase() {
     matcher.assertNotMatches("aaab", "aaabaa")
   }
   
+  @Test
   fun `test multiple asterisks`() {
     val matcher = StringMatcherBuilder.create("*aax*")!!
     matcher.assertMatches("qaaxq", "qqaaxqqq")

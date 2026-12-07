@@ -1,38 +1,61 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.codeInsight.actions;
 
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.lang.LanguageFormatting;
 import com.intellij.lang.LanguageImportStatements;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.LangDataKeys;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileTypes.PlainTextLanguage;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.FilePath;
 import com.intellij.openapi.vcs.actions.VcsContextFactory;
 import com.intellij.openapi.vcs.changes.Change;
 import com.intellij.openapi.vcs.changes.ChangeListManager;
 import com.intellij.openapi.vcs.changes.ContentRevision;
 import com.intellij.openapi.vcs.changes.SimpleContentRevision;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.codeStyle.CodeStyleManager;
 import com.intellij.testFramework.IndexingTestUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.testFramework.TestActionEvent;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.vcs.MockChangeListManager;
 import com.intellij.testFramework.vcs.MockVcsContextFactory;
 import com.intellij.vcsUtil.VcsUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
-import static org.junit.Assert.assertArrayEquals;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.sourceRootFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
+@TestApplication
+public class ReformatOnlyVcsChangedTextTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private static final TestFixture<Module> moduleFixture = moduleFixture(projectFixture);
+
+  private final TestFixture<PsiDirectory> sourceRootFixture = sourceRootFixture(moduleFixture, false, tempPathFixture(null, "IJ", "src"));
+
   private static final String TEMP_DIR_NAME = "dir";
   private PsiDirectory myWorkingDirectory;
 
@@ -40,8 +63,6 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
   private MockCodeStyleManager myMockCodeStyleManager;
   private MockPlainTextImportOptimizer myMockPlainTextImportOptimizer;
 
-  private ChangeListManager myRealChangeListManager;
-  private CodeStyleManager myRealCodeStyleManger;
 
   private final static String COMMITTED =
     """
@@ -65,50 +86,30 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
   private final static ChangedLines[] CHANGED_LINES = new ChangedLines[] { line(2, 4), line(6, 7) };
   private final static ChangedLines[] NO_CHANGED_LINES = new ChangedLines[0];
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myWorkingDirectory = TestFileStructure.createDirectory(getProject(), getSourceRoot(), TEMP_DIR_NAME);
-    IndexingTestUtil.waitUntilIndexesAreReady(getProject());
+  @BeforeEach
+  void setUp(@TestDisposable Disposable testRootDisposable) {
+    Project project = projectFixture.get();
+    VirtualFile sourceRoot = sourceRootFixture.get().getVirtualFile();
+    myWorkingDirectory = TestFileStructure.createDirectory(project, sourceRoot, TEMP_DIR_NAME);
+    IndexingTestUtil.waitUntilIndexesAreReady(project);
 
-    myRealChangeListManager = ChangeListManager.getInstance(getProject());
     myMockChangeListManager = new MockChangeListManager();
-    registerChangeListManager(myMockChangeListManager);
+    ServiceContainerUtil.replaceService(project, ChangeListManager.class, myMockChangeListManager, testRootDisposable);
 
-    myRealCodeStyleManger = CodeStyleManager.getInstance(getProject());
     myMockCodeStyleManager = new MockCodeStyleManager();
-    registerCodeStyleManager(myMockCodeStyleManager);
+    ServiceContainerUtil.replaceService(project, CodeStyleManager.class, myMockCodeStyleManager, testRootDisposable);
 
-    registerVcsContextFactory(new MockVcsContextFactory(getSourceRoot().getFileSystem()));
+    ServiceContainerUtil.replaceService(ApplicationManager.getApplication(), VcsContextFactory.class,
+                                        new MockVcsContextFactory(sourceRoot.getFileSystem()), testRootDisposable);
 
     LanguageFormatting.INSTANCE.addExplicitExtension(PlainTextLanguage.INSTANCE, new MockPlainTextFormattingModelBuilder(),
-                                                     getTestRootDisposable());
+                                                     testRootDisposable);
 
     myMockPlainTextImportOptimizer = new MockPlainTextImportOptimizer();
-    LanguageImportStatements.INSTANCE.addExplicitExtension(PlainTextLanguage.INSTANCE, myMockPlainTextImportOptimizer, getTestRootDisposable());
+    LanguageImportStatements.INSTANCE.addExplicitExtension(PlainTextLanguage.INSTANCE, myMockPlainTextImportOptimizer, testRootDisposable);
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      registerChangeListManager(myRealChangeListManager);
-      registerCodeStyleManager(myRealCodeStyleManger);
-
-      TestFileStructure.delete(myWorkingDirectory.getVirtualFile());
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      myRealChangeListManager = null;
-      myRealCodeStyleManger = null;
-      myMockChangeListManager = null;
-      myMockCodeStyleManager = null;
-      myMockPlainTextImportOptimizer = null;
-      super.tearDown();
-    }
-  }
-
+  @Test
   public void testInsertion() {
     doTest(
       """
@@ -135,6 +136,7 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     return new ChangedLines(from, to);
   }
 
+  @Test
   public void testDeletion() {
     doTest(
       """
@@ -156,6 +158,7 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     );
   }
 
+  @Test
   public void testNoReformatOn_DeletionModification() {
     doTest(
       """
@@ -176,6 +179,7 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     );
   }
 
+  @Test
   public void testModification() {
     doTest(
       """
@@ -200,6 +204,7 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     );
   }
 
+  @Test
   public void testModificationCRLF() {
     doTest(
       """
@@ -224,6 +229,7 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     );
   }
 
+  @Test
   public void testReformatFiles() {
     ChangedFilesStructure fs = new ChangedFilesStructure(myWorkingDirectory);
 
@@ -234,12 +240,13 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     PsiFile m2 = fs.createFile("Test3.java", COMMITTED, MODIFIED);
     PsiFile u2 = fs.createFile("Test4.java", COMMITTED, COMMITTED);
 
-    new ReformatCodeProcessor(getProject(), new PsiFile[] {m1, m2, u1, u2}, null, true).run();
+    runInEdtAndWait(() -> new ReformatCodeProcessor(projectFixture.get(), new PsiFile[] {m1, m2, u1, u2}, null, true).run());
 
     assertFormattedLines(CHANGED_LINES, m1, m2);
     assertFormattedLines(NO_CHANGED_LINES, u1, u2);
   }
 
+  @Test
   public void testNoChangesNoFormatting() {
     ChangedFilesStructure fs = new ChangedFilesStructure(myWorkingDirectory);
 
@@ -252,6 +259,7 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
   }
 
 
+  @Test
   public void testReformatOnlyChanged() {
     ChangedFilesStructure fs = new ChangedFilesStructure(myWorkingDirectory);
 
@@ -269,6 +277,7 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     assertFormattedLines(NO_CHANGED_LINES, untouched1, untouched2);
   }
 
+  @Test
   public void testReformatInAllSubtree() {
     ChangedFilesStructure fs = new ChangedFilesStructure(myWorkingDirectory);
     PsiFile modified11 = fs.createFile("Test4.java", COMMITTED, MODIFIED);
@@ -289,6 +298,7 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     assertFormattedLines(NO_CHANGED_LINES, modified11, modified12);
   }
 
+  @Test
   public void testOptimizeImportsInModule() {
     ChangedFilesStructure fs = new ChangedFilesStructure(myWorkingDirectory);
 
@@ -302,15 +312,15 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     OptimizeImportsAction optimizeImports = new OptimizeImportsAction();
     OptimizeImportsAction.setProcessVcsChangedFilesInTests(true);
     try {
-      optimizeImports.actionPerformed(TestActionEvent.createTestEvent(dataId -> {
+      runInEdtAndWait(() -> optimizeImports.actionPerformed(TestActionEvent.createTestEvent(dataId -> {
         if (CommonDataKeys.PROJECT.is(dataId)) {
-          return getProject();
+          return projectFixture.get();
         }
         if (LangDataKeys.MODULE_CONTEXT.is(dataId)) {
-          return getModule();
+          return moduleFixture.get();
         }
         return null;
-      }));
+      })));
     }
     finally {
       OptimizeImportsAction.setProcessVcsChangedFilesInTests(false);
@@ -320,18 +330,6 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     assertTrue(isImportsOptimized(toModify2));
     assertFalse(isImportsOptimized(toKeep));
     assertFalse(isImportsOptimized(toKeep2));
-  }
-
-  private void registerChangeListManager(@NotNull ChangeListManager manager) {
-    ServiceContainerUtil.replaceService(getProject(), ChangeListManager.class, manager, getTestRootDisposable());
-  }
-
-  private void registerCodeStyleManager(@NotNull CodeStyleManager manager) {
-    ServiceContainerUtil.replaceService(getProject(), CodeStyleManager.class, manager, getTestRootDisposable());
-  }
-
-  private void registerVcsContextFactory(@NotNull VcsContextFactory factory) {
-    ServiceContainerUtil.replaceService(ApplicationManager.getApplication(), VcsContextFactory.class, factory, getTestRootDisposable());
   }
 
   private void doTest(@NotNull String committed, @NotNull String modified, ChangedLines @NotNull ... lines) {
@@ -353,7 +351,7 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
     Arrays.sort(expected, cmp);
     Arrays.sort(formatted, cmp);
 
-    assertArrayEquals(getErrorMessage(expected, formatted), expected, formatted);
+    assertArrayEquals(expected, formatted, getErrorMessage(expected, formatted));
   }
 
   private boolean isImportsOptimized(@NotNull PsiFile file) {
@@ -366,15 +364,15 @@ public class ReformatOnlyVcsChangedTextTest extends LightPlatformTestCase {
   }
 
   private void reformatDirectory(@NotNull PsiDirectory dir) {
-    ReformatCodeProcessor processor = new ReformatCodeProcessor(getProject(), dir, true, true);
-    processor.run();
+    ReformatCodeProcessor processor = new ReformatCodeProcessor(projectFixture.get(), dir, true, true);
+    runInEdtAndWait(() -> processor.run());
   }
 
   class ChangedFilesStructure {
     private final TestFileStructure myFileStructure;
 
     ChangedFilesStructure(@NotNull PsiDirectory directory) {
-      myFileStructure = new TestFileStructure(getModule(), directory);
+      myFileStructure = new TestFileStructure(moduleFixture.get(), directory);
     }
 
     public void createDirectoryAndMakeItCurrent() {

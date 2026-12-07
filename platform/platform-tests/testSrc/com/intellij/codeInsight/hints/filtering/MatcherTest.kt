@@ -15,10 +15,10 @@
  */
 package com.intellij.codeInsight.hints.filtering
 
-import junit.framework.TestCase
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 
-class MatcherTest : TestCase() {
+class MatcherTest {
 
   fun Matcher.assertIsMatching(fullyQualifiedMethodName: String, vararg params: String) {
     assertThat(isMatching(fullyQualifiedMethodName, listOf(*params))).isTrue()
@@ -28,6 +28,7 @@ class MatcherTest : TestCase() {
     assertThat(isMatching(fullyQualifiedMethodName, listOf(*params))).isFalse()
   }
 
+  @Test
   fun `test simple matcher`() {
     val matcher = MatcherConstructor.createMatcher("*.String(old*, new*)")!!
 
@@ -38,6 +39,7 @@ class MatcherTest : TestCase() {
     matcher.assertNotMatching("Boolean", "old", "new")
   }
 
+  @Test
   fun `test any single param method matcher`() {
     val matchers = listOf(MatcherConstructor.createMatcher("*(*)")!!, MatcherConstructor.createMatcher("(*)")!!)
     
@@ -49,6 +51,7 @@ class MatcherTest : TestCase() {
     }
   }
 
+  @Test
   fun `test any with key value`() {
     val matcher = MatcherConstructor.createMatcher("*(key, value)")!!
     matcher.assertIsMatching("java.util.Map.put", "key", "value")
@@ -56,6 +59,7 @@ class MatcherTest : TestCase() {
     matcher.assertIsMatching("java.util.HashMap.putIfNeeded", "key", "value")
   }
 
+  @Test
   fun `test couple contains`() {
     val matcher = MatcherConstructor.createMatcher("*(first*, last*)")!!
 
@@ -63,6 +67,7 @@ class MatcherTest : TestCase() {
     matcher.assertIsMatching("java.util.Str.subs", "first", "last")
   }
 
+  @Test
   fun `test setter matching`() {
     val matcher = MatcherConstructor.createMatcher("*.set*(*)")!!
     matcher.assertIsMatching("com.intellij.S.setProportion", "value")

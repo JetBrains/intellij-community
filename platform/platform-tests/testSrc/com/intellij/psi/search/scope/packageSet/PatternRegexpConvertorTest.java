@@ -2,9 +2,12 @@
 
 package com.intellij.psi.search.scope.packageSet;
 
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class PatternRegexpConvertorTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class PatternRegexpConvertorTest {
+   @Test
    public void testConvertToRegexp() {
      assertEquals("a\\.[^\\.]*", FilePatternPackageSet.convertToRegexp("a.*", '.'));
      assertEquals("a\\.(.*\\.)?[^\\.]*", FilePatternPackageSet.convertToRegexp("a..*", '.'));

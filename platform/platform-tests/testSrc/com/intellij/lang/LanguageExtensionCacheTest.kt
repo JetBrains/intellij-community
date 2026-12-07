@@ -14,11 +14,22 @@ import com.intellij.openapi.fileTypes.PlainTextLanguage
 import com.intellij.openapi.fileTypes.impl.FileTypeManagerImpl
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.registerExtension
 import com.intellij.util.KeyedLazyInstance
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class LanguageExtensionCacheTest : LightPlatformTestCase() {
+@TestApplication
+class LanguageExtensionCacheTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   @Suppress("UnresolvedPluginConfigReference")
   private val myExtensionPointName = ExtensionPointName<KeyedLazyInstance<String>>("testLangExt")
   @Suppress("UnresolvedPluginConfigReference")
@@ -39,9 +50,11 @@ class LanguageExtensionCacheTest : LightPlatformTestCase() {
   private lateinit var area: ExtensionsAreaImpl
   private lateinit var extension: LanguageExtension<String>
   private lateinit var completionExtension: LanguageExtensionWithAny<String>
+  private lateinit var testName: String
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, false)
     area = ApplicationManager.getApplication().extensionArea as ExtensionsAreaImpl
     area.registerExtensionPoints(descriptor, listOf(JDOMUtil.load(myExtensionPointXML), JDOMUtil.load(myCompletionExtensionPointXML)))
     Disposer.register(testRootDisposable, Disposable {
@@ -61,25 +74,26 @@ class LanguageExtensionCacheTest : LightPlatformTestCase() {
     return disposable
   }
 
+  @Test
   fun `test extensions are cleared when explicit extension is added`() {
     val language = PlainTextLanguage.INSTANCE
 
-    val unregisterDialectDisposable = Disposer.newDisposable(testRootDisposable, getTestName(false))
+    val unregisterDialectDisposable = Disposer.newDisposable(testRootDisposable, testName)
     val plainTextDialect = registerLanguageDialect(unregisterDialectDisposable)
 
     val extensionRegistrationDisposable = registerExtension(myExtensionPointName, language.id, String::class.java.name)   // emulate registration via plugin.xml
-    assertSize(1, extension.allForLanguage(language))
+    assertThat(extension.allForLanguage(language)).hasSize(1)
     assertEquals("", extension.forLanguage(language))       // empty because created with new String(); it is cached within forLanguage()
 
     extension.addExplicitExtension(language, "hello")
-    assertSize(2, extension.allForLanguage(language))
+    assertThat(extension.allForLanguage(language)).hasSize(2)
     assertEquals("hello", extension.forLanguage(language))  // explicit extension takes precedence over extension from plugin.xml
 
-    assertSize(2, extension.allForLanguage(plainTextDialect))
+    assertThat(extension.allForLanguage(plainTextDialect)).hasSize(2)
 
     extension.removeExplicitExtension(language, "hello")
-    assertSize(1, extension.allForLanguage(language))
-    assertSize(1, extension.allForLanguage(plainTextDialect))
+    assertThat(extension.allForLanguage(language)).hasSize(1)
+    assertThat(extension.allForLanguage(plainTextDialect)).hasSize(1)
     assertEquals("", extension.forLanguage(language))
 
     Disposer.dispose(unregisterDialectDisposable)
@@ -88,7 +102,7 @@ class LanguageExtensionCacheTest : LightPlatformTestCase() {
   }
 
   private fun registerLanguageDialect(parentDisposable: Disposable): Language {
-    val language: Language = object : Language(PlainTextLanguage.INSTANCE, "PlainTextDialect" + getTestName(false)) {
+    val language: Language = object : Language(PlainTextLanguage.INSTANCE, "PlainTextDialect" + testName) {
       override fun getDisplayName(): String = "unique blah-blah" + System.identityHashCode(this)
     }
     val plainTextDialectFileType = MyMockLanguageFileType(language)
@@ -100,16 +114,17 @@ class LanguageExtensionCacheTest : LightPlatformTestCase() {
     override fun getDescription(): String = "blah-blah" + System.identityHashCode(this)
   }
 
+  @Test
   fun `test CompletionExtension extensions are cleared when explicit extension is added`() {
-    val unregisterDialectDisposable = Disposer.newDisposable(testRootDisposable, getTestName(false))
+    val unregisterDialectDisposable = Disposer.newDisposable(testRootDisposable, testName)
     val plainTextDialect = registerLanguageDialect(unregisterDialectDisposable)
 
     val extensionRegistrationDisposable = registerExtension(myCompletionExtensionPointName, PlainTextLanguage.INSTANCE.id, String::class.java.name)
-    assertSize(1, completionExtension.forKey(PlainTextLanguage.INSTANCE))
-    assertSize(1, completionExtension.forKey(plainTextDialect))
+    assertThat(completionExtension.forKey(PlainTextLanguage.INSTANCE)).hasSize(1)
+    assertThat(completionExtension.forKey(plainTextDialect)).hasSize(1)
 
     Disposer.dispose(unregisterDialectDisposable)
     Disposer.dispose(extensionRegistrationDisposable)
-    assertSize(0, completionExtension.forKey(plainTextDialect))
+    assertThat(completionExtension.forKey(plainTextDialect)).hasSize(0)
   }
 }

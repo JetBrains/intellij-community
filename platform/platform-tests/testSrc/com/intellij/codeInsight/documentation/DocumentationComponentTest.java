@@ -10,18 +10,38 @@ import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.ToggleAction;
 import com.intellij.openapi.actionSystem.impl.ActionButton;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ObjectUtils;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
-public class DocumentationComponentTest extends BasePlatformTestCase {
-  public void testShowPopupAutomaticallyAction() {
-    DocumentationComponent component = createDocumentationComponent();
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class DocumentationComponentTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  @Test
+  public void testShowPopupAutomaticallyAction(@TestDisposable Disposable disposable) {
+    runInEdtAndWait(() -> doTestShowPopupAutomaticallyAction(disposable));
+  }
+
+  private void doTestShowPopupAutomaticallyAction(Disposable disposable) {
+    DocumentationComponent component = createDocumentationComponent(disposable);
     String actionText = CodeInsightBundle.message("javadoc.show.popup.automatically");
     ToggleAction showPopupAction = ObjectUtils.tryCast(findAction(component, actionText), ToggleAction.class);
     assertNotNull(showPopupAction);
@@ -42,21 +62,21 @@ public class DocumentationComponentTest extends BasePlatformTestCase {
     }
   }
 
-  private @NotNull DocumentationComponent createDocumentationComponent() {
-    DocumentationManager manager = DocumentationManager.getInstance(getProject());
+  private static @NotNull DocumentationComponent createDocumentationComponent(Disposable disposable) {
+    DocumentationManager manager = DocumentationManager.getInstance(projectFixture.get());
     DocumentationComponent component = new DocumentationComponent(manager);
-    Disposer.register(getTestRootDisposable(), component);
+    Disposer.register(disposable, component);
     return component;
   }
 
-  private @NotNull AnActionEvent createEvent() {
+  private static @NotNull AnActionEvent createEvent() {
     DataContext context = SimpleDataContext.builder()
-      .add(CommonDataKeys.PROJECT, getProject())
+      .add(CommonDataKeys.PROJECT, projectFixture.get())
       .build();
     return AnActionEvent.createFromDataContext("", null, context);
   }
 
-  private @Nullable AnAction findAction(DocumentationComponent component, String actionText) {
+  private static @Nullable AnAction findAction(DocumentationComponent component, String actionText) {
     ActionButton gearIcon = UIUtil.findComponentOfType(component, ActionButton.class);
     assertNotNull(gearIcon);
     AnAction group = gearIcon.getAction();

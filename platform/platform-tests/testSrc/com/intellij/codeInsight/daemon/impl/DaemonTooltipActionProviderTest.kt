@@ -3,6 +3,7 @@ package com.intellij.codeInsight.daemon.impl
 
 import com.intellij.codeInsight.intention.AbstractIntentionAction
 import com.intellij.codeInsight.intention.IntentionAction
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.editor.Editor
@@ -17,10 +18,22 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
-import com.intellij.testFramework.HeavyPlatformTestCase
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.moduleFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
+import java.nio.file.Files
 
 /**
  * The hover tooltip must offer only a quick fix that it can invoke later.
@@ -29,34 +42,27 @@ import java.io.File
  * [DumbAware]. The invocation path applies that check in `ShowIntentionsPass.addAvailableFixesForGroups`. The tooltip
  * must apply it too, or it shows a fix that does nothing.
  */
-class DaemonTooltipActionProviderTest : HeavyPlatformTestCase() {
-  private val myEditors = mutableListOf<Editor>()
+@TestApplication
+class DaemonTooltipActionProviderTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val moduleFixture = projectFixture.moduleFixture()
+  private val tempDirFixture = tempPathFixture()
 
-  override fun tearDown() {
-    try {
-      val editorFactory = EditorFactory.getInstance()
-      myEditors.forEach(editorFactory::releaseEditor)
-      myEditors.clear()
-    }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
-  }
+  private val project: Project get() = projectFixture.get()
 
-  fun testFixOutsideContentRootIsOfferedOnlyWhenItIsDumbAware() {
+  @Test
+  fun testFixOutsideContentRootIsOfferedOnlyWhenItIsDumbAware(): Unit = timeoutRunBlocking {
     val file = createFileOutsideContentRoot()
-    assertFalse("The premise of the test needs a file that is not indexable", isIndexable(file))
+    assertFalse(isIndexable(file), "The premise of the test needs a file that is not indexable")
 
     assertNull(extractTooltipFix(file, PlainFix()))
     assertEquals(DumbAwareFix.TEXT, extractTooltipFix(file, DumbAwareFix())?.text)
   }
 
-  fun testFixInsideContentRootIsAlwaysOffered() {
+  @Test
+  fun testFixInsideContentRootIsAlwaysOffered(): Unit = timeoutRunBlocking {
     val file = createFileInsideContentRoot()
-    assertTrue("The premise of the test needs a file that is indexable", isIndexable(file))
+    assertTrue(isIndexable(file), "The premise of the test needs a file that is indexable")
 
     assertEquals(PlainFix.TEXT, extractTooltipFix(file, PlainFix())?.text)
     assertEquals(DumbAwareFix.TEXT, extractTooltipFix(file, DumbAwareFix())?.text)
@@ -68,38 +74,43 @@ class DaemonTooltipActionProviderTest : HeavyPlatformTestCase() {
    */
   private fun isIndexable(virtualFile: VirtualFile): Boolean {
     IndexingTestUtil.waitUntilIndexesAreReady(project)
-    assertFalse("The project must be in smart mode", DumbService.getInstance(project).isDumb)
+    assertFalse(DumbService.getInstance(project).isDumb, "The project must be in smart mode")
     return runReadActionBlocking { FileIndexFacade.getInstance(project).isIndexable(virtualFile) }
   }
 
-  private fun extractTooltipFix(virtualFile: VirtualFile, fix: IntentionAction): IntentionAction? {
+  private suspend fun extractTooltipFix(virtualFile: VirtualFile, fix: IntentionAction): IntentionAction? {
     IndexingTestUtil.waitUntilIndexesAreReady(project)
-    val psiFile = PsiManager.getInstance(project).findFile(virtualFile)!!
-    val editor = createEditorFor(psiFile)
+    val psiFile = runReadActionBlocking { PsiManager.getInstance(project).findFile(virtualFile)!! }
     val info = HighlightInfo.newHighlightInfo(HighlightInfoType.ERROR)
       .range(0, FILE_TEXT.length)
       .descriptionAndTooltip("Test problem")
       .registerFix(fix, null, null, null, null)
       .createUnconditionally()
-    return runReadActionBlocking { extractMostPriorityFixFromHighlightInfo(info, editor, psiFile) }
+    return withContext(Dispatchers.EDT) {
+      val editor = createEditorFor(psiFile)
+      try {
+        runReadActionBlocking { extractMostPriorityFixFromHighlightInfo(info, editor, psiFile) }
+      }
+      finally {
+        EditorFactory.getInstance().releaseEditor(editor)
+      }
+    }
   }
 
   private fun createEditorFor(psiFile: PsiFile): Editor {
     val document = PsiDocumentManager.getInstance(project).getDocument(psiFile)!!
-    val editor = EditorFactory.getInstance().createEditor(document, project, psiFile.virtualFile, false)
-    myEditors.add(editor)
-    return editor
+    return EditorFactory.getInstance().createEditor(document, project, psiFile.virtualFile, false)
   }
 
   private fun createFileInsideContentRoot(): VirtualFile {
-    val directory = FileUtil.createTempDirectory("contentRoot", null)
+    val directory = Files.createTempDirectory(tempDirFixture.get(), "contentRoot").toFile()
     val virtualDirectory = refresh(directory)
-    PsiTestUtil.addContentRoot(module, virtualDirectory)
+    PsiTestUtil.addContentRoot(moduleFixture.get(), virtualDirectory)
     IndexingTestUtil.waitUntilIndexesAreReady(project)
     return createFileIn(directory)
   }
 
-  private fun createFileOutsideContentRoot(): VirtualFile = createFileIn(FileUtil.createTempDirectory("outside", null))
+  private fun createFileOutsideContentRoot(): VirtualFile = createFileIn(Files.createTempDirectory(tempDirFixture.get(), "outside").toFile())
 
   private fun createFileIn(directory: File): VirtualFile {
     // Create the file outside the VFS, because the VFS marks a file that it creates as writable.

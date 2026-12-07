@@ -5,25 +5,32 @@ import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileWithId;
 import com.intellij.openapi.vfs.newvfs.FileAttribute;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.LightVirtualFile;
-import com.intellij.testFramework.TemporaryDirectory;
-import junit.framework.TestCase;
-import org.junit.Assume;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.Parameterized;
-import org.junit.runners.Parameterized.Parameter;
+import com.intellij.testFramework.TemporaryDirectoryExtension;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-@RunWith(Parameterized.class)
-public class FilePropertyKeyImplTest<T> extends LightPlatformTestCase {
-  @Rule
-  public TemporaryDirectory tempDir = new TemporaryDirectory();
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("samples")
+public class FilePropertyKeyImplTest<T> {
+  @RegisterExtension
+  public final TemporaryDirectoryExtension tempDir = new TemporaryDirectoryExtension();
 
   private enum TestEnum {
     ONE, TWO
@@ -46,9 +53,8 @@ public class FilePropertyKeyImplTest<T> extends LightPlatformTestCase {
 
   private Key<?> memKey;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() {
     memKey = ((FilePropertyKeyImpl<T, ?>)key).getUserDataKey();
   }
 
@@ -56,92 +62,90 @@ public class FilePropertyKeyImplTest<T> extends LightPlatformTestCase {
     VirtualFile file = tempDir.createVirtualFile(name, content);
 
     // this should be new physical file with no any data associated with it
-    assertTrue("VirtualFile should be VirtualFileWithId, actual type is " + file.getClass(), file instanceof VirtualFileWithId);
-    assertNull("File [" + file + "] should be fresh, no data associated with it", memKey.get(file));
-    assertNull("File [" + file + "] should be fresh, no data associated with it", key.getPersistentValue(file));
+    assertTrue(file instanceof VirtualFileWithId, "VirtualFile should be VirtualFileWithId, actual type is " + file.getClass());
+    assertNull(memKey.get(file), "File [" + file + "] should be fresh, no data associated with it");
+    assertNull(key.getPersistentValue(file), "File [" + file + "] should be fresh, no data associated with it");
     return file;
   }
 
   @Test
   public void testLightVirtualFile() {
     LightVirtualFile file = new LightVirtualFile();
-    TestCase.assertFalse("VirtualFile should NOT be VirtualFileWithId, actual type is " + file.getClass(),
-                         file instanceof VirtualFileWithId);
+    assertFalse(file instanceof VirtualFileWithId, "VirtualFile should NOT be VirtualFileWithId, actual type is " + file.getClass());
 
-    TestCase.assertTrue(key.setPersistentValue(file, sample1));
-    TestCase.assertEquals(sample1, key.getPersistentValue(file));
-    TestCase.assertTrue(key.setPersistentValue(file, null));
-    TestCase.assertNull(key.getPersistentValue(file));
+    assertTrue(key.setPersistentValue(file, sample1));
+    assertEquals(sample1, key.getPersistentValue(file));
+    assertTrue(key.setPersistentValue(file, null));
+    assertNull(key.getPersistentValue(file));
   }
 
   @Test
   public void testReadFromFile_PersistenceEnabled() {
     VirtualFile file = createVirtualFile("Foo.java", "");
-    TestCase.assertTrue("Write sample1 to file", key.setPersistentValue(file, sample1));
-    TestCase.assertEquals(sample1, key.getPersistentValue(file));
+    assertTrue(key.setPersistentValue(file, sample1), "Write sample1 to file");
+    assertEquals(sample1, key.getPersistentValue(file));
 
     memKey.set(file, null); // clear memory data
-    TestCase.assertEquals("Should read previous value from file", sample1, key.getPersistentValue(file));
-    TestCase.assertFalse("Should not update sample1>sample1 value in file", key.setPersistentValue(file, sample1));
-    TestCase.assertEquals("Should read sample1 from memory (after write)", sample1, key.getPersistentValue(file));
+    assertEquals(sample1, key.getPersistentValue(file), "Should read previous value from file");
+    assertFalse(key.setPersistentValue(file, sample1), "Should not update sample1>sample1 value in file");
+    assertEquals(sample1, key.getPersistentValue(file), "Should read sample1 from memory (after write)");
 
-    TestCase.assertTrue("Write null to file", key.setPersistentValue(file, null));
-    TestCase.assertNull(key.getPersistentValue(file));
+    assertTrue(key.setPersistentValue(file, null), "Write null to file");
+    assertNull(key.getPersistentValue(file));
     memKey.set(file, null); // clear memory data
-    TestCase.assertNull("Should read null from file", key.getPersistentValue(file));
+    assertNull(key.getPersistentValue(file), "Should read null from file");
   }
 
   @Test
   public void testGetFromEmpty() {
     VirtualFile file = createVirtualFile("Foo.java", "");
-    TestCase.assertNull("No previous value in vfs, should read null", key.getPersistentValue(file));
-    TestCase.assertNull("Second read should also return null", key.getPersistentValue(file));
+    assertNull(key.getPersistentValue(file), "No previous value in vfs, should read null");
+    assertNull(key.getPersistentValue(file), "Second read should also return null");
   }
 
   @Test
   public void testSetGetTwoSamples() {
     VirtualFile file = createVirtualFile("Foo.java", "");
-    TestCase.assertTrue("First set should change null to sample1", key.setPersistentValue(file, sample1));
-    TestCase.assertFalse("Second set should not change existing value", key.setPersistentValue(file, sample1));
-    TestCase.assertEquals(sample1, key.getPersistentValue(file));
+    assertTrue(key.setPersistentValue(file, sample1), "First set should change null to sample1");
+    assertFalse(key.setPersistentValue(file, sample1), "Second set should not change existing value");
+    assertEquals(sample1, key.getPersistentValue(file));
 
-    TestCase.assertTrue("First set should change sample1 to sample2", key.setPersistentValue(file, sample2));
-    TestCase.assertFalse("Second set should not change existing value", key.setPersistentValue(file, sample2));
-    TestCase.assertEquals(sample2, key.getPersistentValue(file));
+    assertTrue(key.setPersistentValue(file, sample2), "First set should change sample1 to sample2");
+    assertFalse(key.setPersistentValue(file, sample2), "Second set should not change existing value");
+    assertEquals(sample2, key.getPersistentValue(file));
   }
 
   @Test
   public void testSetGetNulls() {
     VirtualFile file = createVirtualFile("Foo.java", "");
-    TestCase.assertNull("Initial value is null", key.getPersistentValue(file));
-    TestCase.assertTrue("Write something not-null", key.setPersistentValue(file, sample1));
-    TestCase.assertEquals(sample1, key.getPersistentValue(file));
+    assertNull(key.getPersistentValue(file), "Initial value is null");
+    assertTrue(key.setPersistentValue(file, sample1), "Write something not-null");
+    assertEquals(sample1, key.getPersistentValue(file));
 
-    TestCase.assertTrue("Write null, should change previous value", key.setPersistentValue(file, null));
-    TestCase.assertFalse("Second set should not change existing value", key.setPersistentValue(file, null));
-    TestCase.assertNull("We still can read null", key.getPersistentValue(file));
+    assertTrue(key.setPersistentValue(file, null), "Write null, should change previous value");
+    assertFalse(key.setPersistentValue(file, null), "Second set should not change existing value");
+    assertNull(key.getPersistentValue(file), "We still can read null");
   }
 
   @Test
   public void testStringNotModifiedWhenPersisted() {
-    Assume.assumeTrue(key == STRING_KEY);
+    assumeTrue(key == STRING_KEY);
     VirtualFile file = createVirtualFile("Foo.java", "");
 
     List<String> values = Arrays.asList("value", "s p a c e s", ",", "", " ", "\t", "null", null);
     for (String value : values) {
       STRING_KEY.setPersistentValue(file, value);
-      assertEquals("Should read exactly the same string (read from memory)", value, STRING_KEY.getPersistentValue(file));
+      assertEquals(value, STRING_KEY.getPersistentValue(file), "Should read exactly the same string (read from memory)");
 
       memKey.set(file, null); // clear memory data
-      assertFalse("Should not update to the same string: '" + value + "'", STRING_KEY.setPersistentValue(file, value));
-      assertEquals("Should read exactly the same string (read from memory)", value, STRING_KEY.getPersistentValue(file));
+      assertFalse(STRING_KEY.setPersistentValue(file, value), "Should not update to the same string: '" + value + "'");
+      assertEquals(value, STRING_KEY.getPersistentValue(file), "Should read exactly the same string (read from memory)");
 
       memKey.set(file, null); // clear memory data
-      assertEquals("Should read exactly the same string (read from file)", value, STRING_KEY.getPersistentValue(file));
+      assertEquals(value, STRING_KEY.getPersistentValue(file), "Should read exactly the same string (read from file)");
     }
   }
 
-  @Parameterized.Parameters(name = "{0}")
   public static Collection samples() {
     return Arrays.asList(new Object[][]{
       {STRING_KEY, "sample1", "sample2"},

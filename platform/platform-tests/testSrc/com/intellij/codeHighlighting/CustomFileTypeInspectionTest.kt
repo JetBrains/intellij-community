@@ -2,10 +2,17 @@
 package com.intellij.codeHighlighting
 
 import com.intellij.grazie.spellcheck.GrazieSpellCheckingInspection
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-class CustomFileTypeInspectionTest : BasePlatformTestCase() {
+@TestApplication
+class CustomFileTypeInspectionTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
+  @Test
   fun testSpellChecking() {
     myFixture.configureByText("a.hs", """
 

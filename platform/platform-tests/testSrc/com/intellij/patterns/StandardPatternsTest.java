@@ -17,7 +17,7 @@ package com.intellij.patterns;
 
 import com.intellij.openapi.util.Key;
 import com.intellij.util.ProcessingContext;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 
@@ -27,9 +27,14 @@ import static com.intellij.patterns.StandardPatterns.not;
 import static com.intellij.patterns.StandardPatterns.object;
 import static com.intellij.patterns.StandardPatterns.or;
 import static com.intellij.patterns.StandardPatterns.string;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class StandardPatternsTest extends TestCase {
+public class StandardPatternsTest {
 
+  @Test
   public void testNull() {
     assertTrue(object().isNull().accepts(null));
     assertFalse(object().isNull().accepts(""));
@@ -45,22 +50,27 @@ public class StandardPatternsTest extends TestCase {
     assertFalse(pattern.accepts("abcdab"));
   }
 
+  @Test
   public void testPrefixSuffix() {
     checkPrefixSuffix(string().endsWith("abc").startsWith("abc"));
   }
 
+  @Test
   public void testAnd1() {
     checkPrefixSuffix(and(string().endsWith("abc"), string().startsWith("abc")));
   }
 
+  @Test
   public void testAnd2() {
     checkPrefixSuffix(string().endsWith("abc").and(string().startsWith("abc")));
   }
 
+  @Test
   public void testOr1() {
     checkOr(or(string().endsWith("abc"), string().startsWith("abc")));
   }
 
+  @Test
   public void testNot1() {
     final ElementPattern pattern = not(or(string().endsWith("abc"), string().startsWith("abc")));
     assertTrue(pattern.accepts(""));
@@ -82,6 +92,7 @@ public class StandardPatternsTest extends TestCase {
     assertTrue(filterFactory.accepts("abcdab"));
   }
 
+  @Test
   public void testEquals() {
     final Object foo = new Object();
     final Object bar = new Object();
@@ -95,6 +106,7 @@ public class StandardPatternsTest extends TestCase {
   }
 
 
+  @Test
   public void testAll() {
     ElementPattern pattern = collection(String.class).all(string().startsWith("abc"));
     assertTrue(pattern.accepts(Arrays.asList("abc")));
@@ -102,6 +114,7 @@ public class StandardPatternsTest extends TestCase {
     assertFalse(pattern.accepts(Arrays.asList("abc", "bcd")));
   }
 
+  @Test
   public void testAtLeastOne() {
     ElementPattern pattern = collection(String.class).atLeastOne(string().startsWith("abc"));
     assertTrue(pattern.accepts(Arrays.asList("abc")));
@@ -111,6 +124,7 @@ public class StandardPatternsTest extends TestCase {
     assertTrue(pattern.accepts(Arrays.asList("bc", "abc")));
   }
 
+  @Test
   public void testFilter() {
     ElementPattern pattern =
       collection(String.class).filter(string().endsWith("x"), collection(String.class).all(string().startsWith("abc")));
@@ -120,6 +134,7 @@ public class StandardPatternsTest extends TestCase {
     assertTrue(pattern.accepts(Arrays.asList("abcx", "abc")));
   }
 
+  @Test
   public void testFirst() {
     ElementPattern pattern = collection(String.class).first(string().startsWith("abc"));
     assertFalse(pattern.accepts(Arrays.<String>asList()));
@@ -130,6 +145,7 @@ public class StandardPatternsTest extends TestCase {
     assertFalse(pattern.accepts(Arrays.asList("bc", "abc")));
   }
 
+  @Test
   public void testLast() {
     //collection(String.class)
 
@@ -142,6 +158,7 @@ public class StandardPatternsTest extends TestCase {
     assertTrue(pattern.accepts(Arrays.asList("bc", "abc")));
   }
 
+  @Test
   public void testSize() {
     final CollectionPattern<String> filter = collection(String.class);
     assertTrue(filter.size(0).accepts(Arrays.<String>asList()));
@@ -157,6 +174,7 @@ public class StandardPatternsTest extends TestCase {
     assertTrue(filter.size(2).accepts(Arrays.asList("abc", "abc")));
   }
 
+  @Test
   public void testEmpty() {
     final CollectionPattern<String> filter = collection(String.class);
     assertTrue(filter.empty().accepts(Arrays.<String>asList()));
@@ -168,6 +186,7 @@ public class StandardPatternsTest extends TestCase {
     assertTrue(not(filter.empty()).accepts(Arrays.asList("abc", "abc")));
   }
 
+  @Test
   public void testSave() {
     Key<String> key = Key.create("abc");
     final ProcessingContext context = new ProcessingContext();

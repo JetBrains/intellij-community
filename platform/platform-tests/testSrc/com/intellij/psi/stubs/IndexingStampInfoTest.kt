@@ -1,13 +1,10 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.stubs
 
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import kotlin.random.Random
 import kotlin.test.assertEquals
 
-@RunWith(JUnit4::class)
 class IndexingStampInfoTest {
   private data class IndexingStampInfoTemplate(private val indexingFileStamp: Long,
                                                private val indexingByteLength: Long,

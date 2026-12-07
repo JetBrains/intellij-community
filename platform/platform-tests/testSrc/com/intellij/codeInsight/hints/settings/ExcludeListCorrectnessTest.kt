@@ -18,20 +18,23 @@ package com.intellij.codeInsight.hints.settings
 
 import com.intellij.codeInsight.hints.getExcludeListInvalidLineNumbers
 import com.intellij.codeInsight.hints.getHintProviders
-import com.intellij.testFramework.LightPlatformTestCase
-import junit.framework.TestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class ExcludeListCorrectnessTest: LightPlatformTestCase() {
+@TestApplication
+class ExcludeListCorrectnessTest {
   
+  @Test
   fun `test check all blacklists are valid`() {
     val providers = getHintProviders()
     providers.forEach {
       val blacklist = it.second.defaultBlackList
       val invalidLineNumbers = getExcludeListInvalidLineNumbers(blacklist.joinToString("\n"))
       
-      TestCase.assertTrue(
-        "Blacklist pattern error detected in ${it.first.displayName} implementation: ${getInvalidElements(blacklist, invalidLineNumbers)}", 
-        invalidLineNumbers.isEmpty()
+      assertTrue(
+        invalidLineNumbers.isEmpty(),
+        "Blacklist pattern error detected in ${it.first.displayName} implementation: ${getInvalidElements(blacklist, invalidLineNumbers)}"
       )
     }
   }

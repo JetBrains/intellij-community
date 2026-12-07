@@ -20,24 +20,24 @@ import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.Random;
 import java.util.Set;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TokenSetTest {
   private static IElementType T1, T2, T3, T4, T5, T6;
   private TokenSet S1, S12, S3, S34, S5;
 
-  @BeforeClass
+  @BeforeAll
   public static void setUp() {
     T1 = new IElementType("T1", Language.ANY);
     T2 = new IElementType("T2", Language.ANY);
@@ -49,7 +49,7 @@ public class TokenSetTest {
     T6 = new IElementType("T6", Language.ANY);
   }
 
-  @Before
+  @BeforeEach
   public void isetup() {
     S1 = TokenSet.create(T1);
     S12 = TokenSet.create(T1, T2);
@@ -105,10 +105,10 @@ public class TokenSetTest {
     final Set<IElementType> expected = ContainerUtil.newHashSet(elements);
     for (IElementType t : Arrays.asList(T1, T2, T3, T4, T5, T6)) {
       if (expected.contains(t)) {
-        assertTrue("missed: " + t, set.contains(t));
+        assertTrue(set.contains(t), "missed: " + t);
       }
       else {
-        assertFalse("unexpected: " + t, set.contains(t));
+        assertFalse(set.contains(t), "unexpected: " + t);
       }
     }
   }

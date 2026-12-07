@@ -16,15 +16,15 @@
 package com.intellij.codeInspection;
 
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static junit.framework.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class SuppressionUtilTest {
   private static final Pattern PATTERN = Pattern.compile(SuppressionUtil.COMMON_SUPPRESS_REGEXP);
@@ -57,8 +57,9 @@ public class SuppressionUtilTest {
 
     final String inspectionsList = m.group(1).trim();
     for (final String inspection : inspections) {
-      assertTrue("'" + inspection + "' is not in '" + inspectionsList + "'",
-                 SuppressionUtil.isInspectionToolIdMentioned(inspectionsList, inspection));
+      if (!SuppressionUtil.isInspectionToolIdMentioned(inspectionsList, inspection)) {
+        fail("'" + inspection + "' is not in '" + inspectionsList + "'");
+      }
     }
   }
 }

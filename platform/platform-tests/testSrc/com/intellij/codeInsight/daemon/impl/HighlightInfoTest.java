@@ -7,16 +7,19 @@ import com.intellij.lang.annotation.ProblemGroup;
 import com.intellij.openapi.editor.colors.CodeInsightColors;
 import com.intellij.openapi.editor.markup.GutterIconRenderer;
 import com.intellij.openapi.editor.markup.TextAttributes;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.util.ui.EmptyIcon;
 import com.intellij.xml.util.XmlStringUtil;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import java.util.function.Consumer;
 
-public class HighlightInfoTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class HighlightInfoTest {
+  @Test
   public void testIntentionActionDescriptorHashCodeMatchesEquals() {
     var action = new EmptyIntentionAction("Action");
     var descriptor1 = new HighlightInfo.IntentionActionDescriptor(action, null, null, null, null, null, null, null);
@@ -26,6 +29,7 @@ public class HighlightInfoTest extends TestCase {
     assertEquals(descriptor1.hashCode(), descriptor2.hashCode());
   }
 
+  @Test
   public void testHtmlTooltipWithDescription() {
     String description = "description with <>";
     String tooltip = XmlStringUtil.wrapInHtml(XmlStringUtil.escapeString(description)
@@ -37,6 +41,7 @@ public class HighlightInfoTest extends TestCase {
     assertTooltipValid(description, tooltip);
   }
 
+  @Test
   public void testHtmlTooltipWithoutDescription() {
     String description = "description with <>";
     String tooltip = XmlStringUtil.wrapInHtml("Different description: "
@@ -56,6 +61,7 @@ public class HighlightInfoTest extends TestCase {
     assertEquals(tooltip, newInfo.getToolTip());
   }
 
+  @Test
   public void testBuilderMustNotAcceptDuplicates() {
     checkThrowsWhenCalledTwiceOrAfterCreate(builder -> builder.description("X"));
     checkThrowsWhenCalledTwiceOrAfterCreate(builder -> builder.descriptionAndTooltip("X"));
@@ -86,23 +92,24 @@ public class HighlightInfoTest extends TestCase {
         return "";
       }
     }));
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, ()->{
+    assertThrows(IllegalArgumentException.class, ()->{
       HighlightInfo.newHighlightInfo(HighlightInfoType.ERROR).createUnconditionally();// no range
     });
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, ()->{
+    assertThrows(IllegalArgumentException.class, ()->{
       HighlightInfo.newHighlightInfo(HighlightInfoType.ERROR).range(1,2).range(1,2);
     });
     checkThrowsWhenCalledTwiceOrAfterCreate(builder -> builder.severity(HighlightSeverity.ERROR));
     checkThrowsWhenCalledTwiceOrAfterCreate(builder -> builder.textAttributes(new TextAttributes()));
     checkThrowsWhenCalledTwiceOrAfterCreate(builder -> builder.textAttributes(CodeInsightColors.LINE_NONE_COVERAGE));
     checkThrowsWhenCalledTwiceOrAfterCreate(builder -> builder.unescapedToolTip("X"));
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, ()->{
+    assertThrows(IllegalArgumentException.class, ()->{
       HighlightInfo.Builder builder = HighlightInfo.newHighlightInfo(HighlightInfoType.ERROR).range(2,5);
       builder.createUnconditionally();
       builder.createUnconditionally();
     });
   }
 
+  @Test
   public void testBuilderFromCopyMustAcceptDuplicates() {
     HighlightInfo.Builder builder =
     HighlightInfo.newHighlightInfo(HighlightInfoType.ELEMENT_UNDER_CARET_WRITE)
@@ -170,7 +177,7 @@ public class HighlightInfoTest extends TestCase {
   }
   private static void checkThrowsWhenCalledTwiceOrAfterCreate(Consumer<? super HighlightInfo.Builder> method) {
     // twice is bad
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, ()->{
+    assertThrows(IllegalArgumentException.class, ()->{
       HighlightInfo.Builder builder = HighlightInfo.newHighlightInfo(HighlightInfoType.ERROR);
       method.accept(builder);
       method.accept(builder);
@@ -182,7 +189,7 @@ public class HighlightInfoTest extends TestCase {
       builder.createUnconditionally();
     }
     // after .create() is bad
-    UsefulTestCase.assertThrows(IllegalArgumentException.class, ()->{
+    assertThrows(IllegalArgumentException.class, ()->{
       HighlightInfo.Builder builder = HighlightInfo.newHighlightInfo(HighlightInfoType.ERROR).range(2,4);
       builder.createUnconditionally();
       method.accept(builder);

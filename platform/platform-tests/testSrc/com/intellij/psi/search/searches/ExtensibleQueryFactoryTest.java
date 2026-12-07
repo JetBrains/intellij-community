@@ -10,8 +10,8 @@ import com.intellij.util.Processor;
 import com.intellij.util.QueryExecutor;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -27,7 +27,7 @@ public class ExtensibleQueryFactoryTest {
 
   private final Disposable disposable = Disposer.newDisposable();
 
-  @After
+  @AfterEach
   public void tearDown() {
     Disposer.dispose(disposable);
   }

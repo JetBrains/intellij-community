@@ -4,6 +4,7 @@ package com.intellij.lang
 import com.intellij.ide.plugins.IdeaPluginDescriptorImpl
 import com.intellij.ide.plugins.readDescriptorFromBytesForTest
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.extensions.PluginDescriptor
@@ -11,18 +12,25 @@ import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.extensions.impl.ExtensionsAreaImpl
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.testFramework.LightPlatformTestCase
-import org.junit.Assert
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 
-class LanguageExtensionOrderTest : LightPlatformTestCase() {
+@TestApplication
+class LanguageExtensionOrderTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   private lateinit var myDescriptor: PluginDescriptor
   private lateinit var area: ExtensionsAreaImpl
   private lateinit var myLanguageExtension: LanguageExtension<TestLangExtension>
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
     myDescriptor = DefaultPluginDescriptor(PluginId.getId(""))
     area = ApplicationManager.getApplication().getExtensionArea() as ExtensionsAreaImpl
     @Suppress("UnresolvedPluginConfigReference")
@@ -62,11 +70,12 @@ class LanguageExtensionOrderTest : LightPlatformTestCase() {
 
   private fun doTest(vararg classes: Class<*>) {
     val extensions = myLanguageExtension.allForLanguage(MyTestLanguage.INSTANCE)
-    Assert.assertEquals(classes.size, extensions.size)
+    assertEquals(classes.size, extensions.size)
     val extensionClasses = extensions.map { it::class.java }
-    Assert.assertEquals(classes.toList(), extensionClasses)
+    assertEquals(classes.toList(), extensionClasses)
   }
 
+  @Test
   fun testLanguageBeforeBaseLanguage() {
     registerExtensions(
       """<extension point="langExt" language="LB" implementationClass="com.intellij.lang.MyBaseExtension"/>""",
@@ -75,6 +84,7 @@ class LanguageExtensionOrderTest : LightPlatformTestCase() {
     doTest(MyTestExtension::class.java, MyBaseExtension::class.java)
   }
 
+  @Test
   fun testMetaLanguageBeforeLanguage() {
     registerExtensions(
       """<extension point="langExt" language="L1" implementationClass="com.intellij.lang.MyTestExtension" id="default"/>""",
@@ -83,6 +93,7 @@ class LanguageExtensionOrderTest : LightPlatformTestCase() {
     doTest(MyMetaExtension::class.java, MyTestExtension::class.java)
   }
 
+  @Test
   fun testMetaLanguageBeforeBaseLanguage() {
     registerExtensions(
       """<extension point="langExt" language="LB" implementationClass="com.intellij.lang.MyBaseExtension"/>""",
