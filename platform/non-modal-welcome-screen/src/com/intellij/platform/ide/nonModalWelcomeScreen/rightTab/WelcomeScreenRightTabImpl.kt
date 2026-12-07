@@ -758,8 +758,7 @@ private class ComboBoxInfoPanelAction(
   override fun createPopup(event: AnActionEvent): JBPopup? {
     val owner = comboButton
     if (model is ThemeModel && contentProvider.isThemeChooserPopupEnabled && owner != null) {
-      showThemeChooser(model, owner)
-      return null
+      return createThemeChooser(model, owner)
     }
 
     val step = object : BaseListPopupStep<String>(null, model.itemNames()) {
@@ -779,14 +778,18 @@ private class ComboBoxInfoPanelAction(
     return JBPopupFactory.getInstance().createListPopup(step)
   }
 
-  // The base class shows a popup underneath the button, and the footer is at the bottom of the screen. So the chooser opens above it.
-  private fun showThemeChooser(themeModel: ThemeModel, owner: JComponent) {
+  // The footer is at the bottom of the tab, so the popups open above the combo.
+  override fun showPopup(popup: JBPopup, combo: ToolbarComboButton) {
+    popup.show(PopupShowOptions.aboveComponent(combo))
+  }
+
+  private fun createThemeChooser(themeModel: ThemeModel, owner: JComponent): JBPopup? {
     if (chooserState.isShowing || chooserState.isRecentlyHidden) {
-      return
+      return null
     }
     val popup = WelcomeScreenThemeChooserPopup(themeModel, contentProvider.getThemePreviewSample()).createPopup(owner)
     chooserState.prepareToShow(popup)
-    popup.show(PopupShowOptions.aboveComponent(owner))
+    return popup
   }
 }
 
