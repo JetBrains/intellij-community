@@ -4,26 +4,52 @@ package com.intellij.sh.run
 import com.intellij.execution.RunManager
 import com.intellij.execution.configuration.EnvironmentVariablesData
 import com.intellij.execution.impl.RunnerAndConfigurationSettingsImpl
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
+import com.intellij.platform.productMode.ProductMode
 import com.intellij.sh.ShBundle
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
+private const val NEW_EDITOR_REGISTRY_KEY = "sh.run.configuration.new.editor"
+
 @TestApplication
-internal class ShLightRunConfigurationEditorTest {
+internal class ShRunConfigurationNewEditorTest {
   companion object {
     private val projectFixture = projectFixture()
   }
 
+  @TestDisposable
+  lateinit var disposable: Disposable
+
   private val project get() = projectFixture.get()
+
+  @Test
+  @RegistryKey(key = NEW_EDITOR_REGISTRY_KEY, value = "true")
+  fun `outside the light mode, the registry key turns on the new editor`(): Unit = timeoutRunBlocking {
+    setProductMode(ProductMode.MONOLITH, disposable)
+    val configuration = createSettings().shConfiguration
+
+    withContext(Dispatchers.EDT) {
+      val editor = configuration.configurationEditor
+      try {
+        assertThat(editor).isInstanceOf(ShRunConfigurationNewEditor::class.java)
+      }
+      finally {
+        Disposer.dispose(editor)
+      }
+    }
+  }
 
   @Test
   fun `the editor gives the configuration the values that it shows`(): Unit = timeoutRunBlocking {
@@ -120,9 +146,9 @@ internal class ShLightRunConfigurationEditorTest {
   }
 
   /** Runs [action] on the EDT with a new editor, and disposes the editor after it. The editor is a Swing component. */
-  private suspend fun withEditor(action: (ShLightRunConfigurationEditor) -> Unit) {
+  private suspend fun withEditor(action: (ShRunConfigurationNewEditor) -> Unit) {
     withContext(Dispatchers.EDT) {
-      val editor = ShLightRunConfigurationEditor(project)
+      val editor = ShRunConfigurationNewEditor(project)
       try {
         action(editor)
       }
@@ -133,18 +159,18 @@ internal class ShLightRunConfigurationEditorTest {
   }
 
   /** Resets [editor] in the order of the platform: the run settings first, and then the configuration. */
-  private fun reset(editor: ShLightRunConfigurationEditor, settings: RunnerAndConfigurationSettingsImpl) {
+  private fun reset(editor: ShRunConfigurationNewEditor, settings: RunnerAndConfigurationSettingsImpl) {
     editor.resetEditorFrom(settings)
     editor.resetFrom(settings.shConfiguration)
   }
 
-  private fun apply(editor: ShLightRunConfigurationEditor, settings: RunnerAndConfigurationSettingsImpl) {
+  private fun apply(editor: ShRunConfigurationNewEditor, settings: RunnerAndConfigurationSettingsImpl) {
     editor.applyEditorTo(settings)
     editor.applyTo(settings.shConfiguration)
   }
 
   /** Clears the item with [text] in the "Modify options" popup of [editor]. */
-  private fun removeOption(editor: ShLightRunConfigurationEditor, text: String) {
+  private fun removeOption(editor: ShRunConfigurationNewEditor, text: String) {
     val action = editor.createModifyOptionsGroup().childActionsOrStubs
       .filterIsInstance<ToggleAction>()
       .single { it.templateText == text }

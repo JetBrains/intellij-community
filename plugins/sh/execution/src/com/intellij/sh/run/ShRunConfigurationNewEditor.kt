@@ -29,7 +29,6 @@ import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.registry.RegistryManager
-import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.sh.ShBundle
 import com.intellij.ui.RawCommandLineEditor
 import com.intellij.ui.components.DropDownLink
@@ -61,28 +60,29 @@ import javax.accessibility.AccessibleRole
 import javax.swing.JComponent
 import javax.swing.JPanel
 
-private const val LIGHT_EDITOR_REGISTRY_KEY = "sh.run.configuration.light.editor"
+private const val NEW_EDITOR_REGISTRY_KEY = "sh.run.configuration.new.editor"
 
 /**
- * Edits a [ShRunConfiguration] in a light product mode.
+ * Edits a [ShRunConfiguration] in a form with the "Modify options" popup.
+ * [ShRunConfiguration] uses this editor instead of [ShRunConfigurationEditor] when [isEnabled] returns `true`.
  *
  * The editor shows the script or the command, and the working directory.
- * The "Modify options" popup shows or hides a row of each [ShLightRunOption] and a tag of each [ShLightRunToggleOption].
- * A shown tag sets its [ShLightRunToggleOption] to `true` in the configuration or in its run settings.
+ * The "Modify options" popup shows or hides a row of each [ShRunOption] and a tag of each [ShRunToggleOption].
+ * A shown tag sets its [ShRunToggleOption] to `true` in the configuration or in its run settings.
  * A row that the popup does not select gives the default value to the configuration.
  * A selected row that the run kind hides keeps its value.
  * The "Add task" link of the "Before launch" row has no action yet.
  */
 @ApiStatus.Internal
-class ShLightRunConfigurationEditor(private val project: Project) :
+class ShRunConfigurationNewEditor(private val project: Project) :
   SettingsEditor<ShRunConfiguration>(), RunnerAndConfigurationAwareSettingsEditor {
 
   companion object {
     /**
-     * Returns `true` in a light product mode when the registry key `sh.run.configuration.light.editor` is on.
+     * Returns `true` when the registry key `sh.run.configuration.new.editor` is on. The product mode has no effect.
      */
     @JvmStatic
-    fun isEnabled(): Boolean = IdeProductMode.isLight && RegistryManager.getInstance().`is`(LIGHT_EDITOR_REGISTRY_KEY)
+    fun isEnabled(): Boolean = RegistryManager.getInstance().`is`(NEW_EDITOR_REGISTRY_KEY)
   }
 
   private lateinit var runKindComboBox: ComboBox<RunKind>
@@ -95,11 +95,11 @@ class ShLightRunConfigurationEditor(private val project: Project) :
     CommonParameterFragments.setMonospaced(textField)
   }
   private lateinit var workingDirectoryField: TextFieldWithBrowseButton
-  private val optionRows = EnumMap<ShLightRunOption, Row>(ShLightRunOption::class.java)
-  private val optionTags = EnumMap<ShLightRunToggleOption, TagButton>(ShLightRunToggleOption::class.java)
+  private val optionRows = EnumMap<ShRunOption, Row>(ShRunOption::class.java)
+  private val optionTags = EnumMap<ShRunToggleOption, TagButton>(ShRunToggleOption::class.java)
   private lateinit var tagsRow: Row
-  private val selectedOptions = HashSet<ShLightRunOption>()
-  private val selectedToggleOptions = HashSet<ShLightRunToggleOption>()
+  private val selectedOptions = HashSet<ShRunOption>()
+  private val selectedToggleOptions = HashSet<ShRunToggleOption>()
   private val panel = createPanel()
 
   init {
@@ -117,11 +117,11 @@ class ShLightRunConfigurationEditor(private val project: Project) :
     environmentVariablesField.data = envData
 
     selectedOptions.clear()
-    if (interpreterOptionsField.text.isNotEmpty()) selectedOptions.add(ShLightRunOption.INTERPRETER_OPTIONS)
-    if (argumentsField.text.isNotEmpty()) selectedOptions.add(ShLightRunOption.ARGUMENTS)
-    if (envData.envs.isNotEmpty() || !envData.isPassParentEnvs) selectedOptions.add(ShLightRunOption.ENVIRONMENT_VARIABLES)
-    storeToggleOption(ShLightRunToggleOption.MULTIPLE_INSTANCES, configuration.isAllowRunningInParallel)
-    storeToggleOption(ShLightRunToggleOption.RUN_TOOL_WINDOW, !configuration.isExecuteInTerminal)
+    if (interpreterOptionsField.text.isNotEmpty()) selectedOptions.add(ShRunOption.INTERPRETER_OPTIONS)
+    if (argumentsField.text.isNotEmpty()) selectedOptions.add(ShRunOption.ARGUMENTS)
+    if (envData.envs.isNotEmpty() || !envData.isPassParentEnvs) selectedOptions.add(ShRunOption.ENVIRONMENT_VARIABLES)
+    storeToggleOption(ShRunToggleOption.MULTIPLE_INSTANCES, configuration.isAllowRunningInParallel)
+    storeToggleOption(ShRunToggleOption.RUN_TOOL_WINDOW, !configuration.isExecuteInTerminal)
     updateOptionVisibility()
   }
 
@@ -129,42 +129,42 @@ class ShLightRunConfigurationEditor(private val project: Project) :
     configuration.isExecuteScriptFile = runKindComboBox.item == RunKind.SCRIPT
     configuration.scriptPath = scriptPathField.text
     configuration.scriptText = scriptTextField.text
-    configuration.interpreterOptions = if (isOptionSelected(ShLightRunOption.INTERPRETER_OPTIONS)) interpreterOptionsField.text else ""
-    configuration.scriptOptions = if (isOptionSelected(ShLightRunOption.ARGUMENTS)) argumentsField.text else ""
+    configuration.interpreterOptions = if (isOptionSelected(ShRunOption.INTERPRETER_OPTIONS)) interpreterOptionsField.text else ""
+    configuration.scriptOptions = if (isOptionSelected(ShRunOption.ARGUMENTS)) argumentsField.text else ""
     configuration.scriptWorkingDirectory = workingDirectoryField.text
     configuration.envData =
-      if (isOptionSelected(ShLightRunOption.ENVIRONMENT_VARIABLES)) environmentVariablesField.data else EnvironmentVariablesData.DEFAULT
-    configuration.isAllowRunningInParallel = isToggleOptionSelected(ShLightRunToggleOption.MULTIPLE_INSTANCES)
-    configuration.isExecuteInTerminal = !isToggleOptionSelected(ShLightRunToggleOption.RUN_TOOL_WINDOW)
+      if (isOptionSelected(ShRunOption.ENVIRONMENT_VARIABLES)) environmentVariablesField.data else EnvironmentVariablesData.DEFAULT
+    configuration.isAllowRunningInParallel = isToggleOptionSelected(ShRunToggleOption.MULTIPLE_INSTANCES)
+    configuration.isExecuteInTerminal = !isToggleOptionSelected(ShRunToggleOption.RUN_TOOL_WINDOW)
   }
 
   /**
    * Returns `true` when the "Modify options" popup can show the item of [option] for the current run kind.
    */
-  private fun isOptionAvailable(option: ShLightRunOption): Boolean {
+  private fun isOptionAvailable(option: ShRunOption): Boolean {
     return when (option) {
-      ShLightRunOption.INTERPRETER_OPTIONS, ShLightRunOption.ARGUMENTS -> runKindComboBox.item == RunKind.SCRIPT
-      ShLightRunOption.ENVIRONMENT_VARIABLES, ShLightRunOption.BEFORE_LAUNCH -> true
+      ShRunOption.INTERPRETER_OPTIONS, ShRunOption.ARGUMENTS -> runKindComboBox.item == RunKind.SCRIPT
+      ShRunOption.ENVIRONMENT_VARIABLES, ShRunOption.BEFORE_LAUNCH -> true
     }
   }
 
-  private fun isOptionSelected(option: ShLightRunOption): Boolean = option in selectedOptions
+  private fun isOptionSelected(option: ShRunOption): Boolean = option in selectedOptions
 
   /**
    * Shows the row of [option] when [selected] is `true`, and hides it otherwise.
    */
-  private fun setOptionSelected(option: ShLightRunOption, selected: Boolean) {
+  private fun setOptionSelected(option: ShRunOption, selected: Boolean) {
     if (selected) selectedOptions.add(option) else selectedOptions.remove(option)
     updateOptionVisibility()
     fireEditorStateChanged()
   }
 
-  private fun isToggleOptionSelected(option: ShLightRunToggleOption): Boolean = option in selectedToggleOptions
+  private fun isToggleOptionSelected(option: ShRunToggleOption): Boolean = option in selectedToggleOptions
 
   /**
    * Shows the tag of [option] when [selected] is `true`, and hides it otherwise.
    */
-  private fun setToggleOptionSelected(option: ShLightRunToggleOption, selected: Boolean) {
+  private fun setToggleOptionSelected(option: ShRunToggleOption, selected: Boolean) {
     storeToggleOption(option, selected)
     updateOptionVisibility()
     fireEditorStateChanged()
@@ -174,16 +174,16 @@ class ShLightRunConfigurationEditor(private val project: Project) :
 
   // The platform calls this method before resetEditorFrom(ShRunConfiguration).
   override fun resetEditorFrom(s: RunnerAndConfigurationSettingsImpl) {
-    storeToggleOption(ShLightRunToggleOption.OPEN_TOOL_WINDOW, s.isActivateToolWindowBeforeRun())
-    storeToggleOption(ShLightRunToggleOption.FOCUS_TOOL_WINDOW, s.isFocusToolWindowBeforeRun())
-    storeToggleOption(ShLightRunToggleOption.EDIT_SETTINGS, s.isEditBeforeRun())
+    storeToggleOption(ShRunToggleOption.OPEN_TOOL_WINDOW, s.isActivateToolWindowBeforeRun())
+    storeToggleOption(ShRunToggleOption.FOCUS_TOOL_WINDOW, s.isFocusToolWindowBeforeRun())
+    storeToggleOption(ShRunToggleOption.EDIT_SETTINGS, s.isEditBeforeRun())
     updateOptionVisibility()
   }
 
   override fun applyEditorTo(s: RunnerAndConfigurationSettingsImpl) {
-    s.isActivateToolWindowBeforeRun = isToggleOptionSelected(ShLightRunToggleOption.OPEN_TOOL_WINDOW)
-    s.isFocusToolWindowBeforeRun = isToggleOptionSelected(ShLightRunToggleOption.FOCUS_TOOL_WINDOW)
-    s.isEditBeforeRun = isToggleOptionSelected(ShLightRunToggleOption.EDIT_SETTINGS)
+    s.isActivateToolWindowBeforeRun = isToggleOptionSelected(ShRunToggleOption.OPEN_TOOL_WINDOW)
+    s.isFocusToolWindowBeforeRun = isToggleOptionSelected(ShRunToggleOption.FOCUS_TOOL_WINDOW)
+    s.isEditBeforeRun = isToggleOptionSelected(ShRunToggleOption.EDIT_SETTINGS)
   }
 
   override fun targetChanged(targetName: String?): Unit = Unit
@@ -194,7 +194,7 @@ class ShLightRunConfigurationEditor(private val project: Project) :
     separator()
       .bottomGap(BottomGap.SMALL)
 
-    optionRows[ShLightRunOption.BEFORE_LAUNCH] = row {
+    optionRows[ShRunOption.BEFORE_LAUNCH] = row {
       label(ExecutionBundle.message("run.configuration.before.run.label"))
         .gap(RightGap.SMALL)
       label(ShBundle.message("sh.run.light.before.launch.no.tasks"))
@@ -236,11 +236,11 @@ class ShLightRunConfigurationEditor(private val project: Project) :
       updateRunKindPlaceholder()
     }
       .layout(RowLayout.LABEL_ALIGNED)
-    optionRows[ShLightRunOption.INTERPRETER_OPTIONS] = row(ShBundle.message("sh.run.interpreter.options")) {
+    optionRows[ShRunOption.INTERPRETER_OPTIONS] = row(ShBundle.message("sh.run.interpreter.options")) {
       cell(interpreterOptionsField)
         .align(AlignX.FILL)
     }
-    optionRows[ShLightRunOption.ARGUMENTS] = row(ShBundle.message("sh.run.light.arguments")) {
+    optionRows[ShRunOption.ARGUMENTS] = row(ShBundle.message("sh.run.light.arguments")) {
       cell(argumentsField)
         .align(AlignX.FILL)
     }
@@ -253,7 +253,7 @@ class ShLightRunConfigurationEditor(private val project: Project) :
         .component
     }
       .topGap(TopGap.SMALL)
-    optionRows[ShLightRunOption.ENVIRONMENT_VARIABLES] = row(ShBundle.message("sh.run.environment.variables")) {
+    optionRows[ShRunOption.ENVIRONMENT_VARIABLES] = row(ShBundle.message("sh.run.environment.variables")) {
       cell(environmentVariablesField)
         .align(AlignX.FILL)
         .comment(ExecutionBundle.message("environment.variables.fragment.hint"))
@@ -269,11 +269,11 @@ class ShLightRunConfigurationEditor(private val project: Project) :
   private fun createTagsPanel(): JPanel {
     val tagsPanel = ShTagsPanel()
     val tagTexts = listOf(
-      ShLightRunToggleOption.MULTIPLE_INSTANCES to ShBundle.message("sh.run.light.tag.multiple.instances"),
-      ShLightRunToggleOption.RUN_TOOL_WINDOW to ShBundle.message("sh.run.light.tag.run.tool.window"),
-      ShLightRunToggleOption.OPEN_TOOL_WINDOW to ShBundle.message("sh.run.light.tag.open.tool.window"),
-      ShLightRunToggleOption.FOCUS_TOOL_WINDOW to ShBundle.message("sh.run.light.tag.focus.tool.window"),
-      ShLightRunToggleOption.EDIT_SETTINGS to ShBundle.message("sh.run.light.tag.edit.settings"),
+      ShRunToggleOption.MULTIPLE_INSTANCES to ShBundle.message("sh.run.light.tag.multiple.instances"),
+      ShRunToggleOption.RUN_TOOL_WINDOW to ShBundle.message("sh.run.light.tag.run.tool.window"),
+      ShRunToggleOption.OPEN_TOOL_WINDOW to ShBundle.message("sh.run.light.tag.open.tool.window"),
+      ShRunToggleOption.FOCUS_TOOL_WINDOW to ShBundle.message("sh.run.light.tag.focus.tool.window"),
+      ShRunToggleOption.EDIT_SETTINGS to ShBundle.message("sh.run.light.tag.edit.settings"),
     )
     for ((option, text) in tagTexts) {
       val tag = TagButton(text) { setToggleOptionSelected(option, false) }
@@ -304,11 +304,11 @@ class ShLightRunConfigurationEditor(private val project: Project) :
     CommonParameterFragments.setMonospaced(textField)
   }
 
-  private fun storeToggleOption(option: ShLightRunToggleOption, selected: Boolean) {
+  private fun storeToggleOption(option: ShRunToggleOption, selected: Boolean) {
     if (selected) selectedToggleOptions.add(option) else selectedToggleOptions.remove(option)
   }
 
-  private fun isOptionShown(option: ShLightRunOption): Boolean = isOptionAvailable(option) && option in selectedOptions
+  private fun isOptionShown(option: ShRunOption): Boolean = isOptionAvailable(option) && option in selectedOptions
 
   private fun updateOptionVisibility() {
     for ([option, row] in optionRows) {
@@ -327,8 +327,7 @@ class ShLightRunConfigurationEditor(private val project: Project) :
     }
   }
 
-  // The editor exists only in LIGHT_MONOLITH, which has no frontend and backend split.
-  @Suppress("SplitModeApiUsage")
+  @Suppress("SplitModeApiUsage") // The Run/Debug Configurations dialog runs on the backend in Split Mode.
   private fun createModifyOptionsPopup(link: JComponent): JBPopup {
     val group = createModifyOptionsGroup()
     group.templatePresentation.putClientProperty(ActionUtil.POPUP_AD_TEXT_FROM_DESCRIPTION, true)
@@ -348,33 +347,33 @@ class ShLightRunConfigurationEditor(private val project: Project) :
   @VisibleForTesting
   internal fun createModifyOptionsGroup(): DefaultActionGroup = DefaultActionGroup(
     Separator.create(ShBundle.message("sh.run.light.options.group.shell")),
-    OptionAction(ShLightRunOption.ENVIRONMENT_VARIABLES,
+    OptionAction(ShRunOption.ENVIRONMENT_VARIABLES,
                  ShBundle.messagePointer("sh.run.light.option.environment.variables"),
                  ShBundle.messagePointer("sh.run.light.option.environment.variables.description")),
-    OptionAction(ShLightRunOption.INTERPRETER_OPTIONS,
+    OptionAction(ShRunOption.INTERPRETER_OPTIONS,
                  ShBundle.messagePointer("sh.run.light.option.interpreter.options"),
                  ShBundle.messagePointer("sh.run.light.option.interpreter.options.description")),
-    OptionAction(ShLightRunOption.ARGUMENTS,
+    OptionAction(ShRunOption.ARGUMENTS,
                  ShBundle.messagePointer("sh.run.light.option.arguments"),
                  ShBundle.messagePointer("sh.run.light.option.arguments.description")),
-    ToggleOptionAction(ShLightRunToggleOption.RUN_TOOL_WINDOW,
+    ToggleOptionAction(ShRunToggleOption.RUN_TOOL_WINDOW,
                        ShBundle.messagePointer("sh.run.light.option.run.tool.window"),
                        ShBundle.messagePointer("sh.run.light.option.run.tool.window.description")),
     Separator.create(ShBundle.message("sh.run.light.options.group.operating.system")),
-    ToggleOptionAction(ShLightRunToggleOption.MULTIPLE_INSTANCES,
+    ToggleOptionAction(ShRunToggleOption.MULTIPLE_INSTANCES,
                        ShBundle.messagePointer("sh.run.light.option.multiple.instances"),
                        ShBundle.messagePointer("sh.run.light.option.multiple.instances.description")),
     Separator.create(ShBundle.message("sh.run.light.options.group.before.launch")),
-    OptionAction(ShLightRunOption.BEFORE_LAUNCH,
+    OptionAction(ShRunOption.BEFORE_LAUNCH,
                  ShBundle.messagePointer("sh.run.light.option.before.launch.task"),
                  ShBundle.messagePointer("sh.run.light.option.before.launch.task.description")),
-    ToggleOptionAction(ShLightRunToggleOption.OPEN_TOOL_WINDOW,
+    ToggleOptionAction(ShRunToggleOption.OPEN_TOOL_WINDOW,
                        ShBundle.messagePointer("sh.run.light.option.open.tool.window"),
                        ShBundle.messagePointer("sh.run.light.option.open.tool.window.description")),
-    ToggleOptionAction(ShLightRunToggleOption.FOCUS_TOOL_WINDOW,
+    ToggleOptionAction(ShRunToggleOption.FOCUS_TOOL_WINDOW,
                        ShBundle.messagePointer("sh.run.light.option.focus.tool.window"),
                        ShBundle.messagePointer("sh.run.light.option.focus.tool.window.description")),
-    ToggleOptionAction(ShLightRunToggleOption.EDIT_SETTINGS,
+    ToggleOptionAction(ShRunToggleOption.EDIT_SETTINGS,
                        ShBundle.messagePointer("sh.run.light.option.edit.settings"),
                        ShBundle.messagePointer("sh.run.light.option.edit.settings.description")),
   )
@@ -383,7 +382,7 @@ class ShLightRunConfigurationEditor(private val project: Project) :
    * Shows or hides the row of [option].
    */
   private inner class OptionAction(
-    private val option: ShLightRunOption,
+    private val option: ShRunOption,
     text: Supplier<@Nls String>,
     description: Supplier<@Nls String>,
   ) : DumbAwareToggleAction(text, description, null) {
@@ -405,7 +404,7 @@ class ShLightRunConfigurationEditor(private val project: Project) :
    * Shows or hides the tag of [option].
    */
   private inner class ToggleOptionAction(
-    private val option: ShLightRunToggleOption,
+    private val option: ShRunToggleOption,
     text: Supplier<@Nls String>,
     description: Supplier<@Nls String>,
   ) : DumbAwareToggleAction(text, description, null) {
@@ -425,7 +424,7 @@ private enum class RunKind {
 }
 
 /**
- * Puts the tags of [ShLightRunConfigurationEditor] in lines, and starts a new line when the width ends.
+ * Puts the tags of [ShRunConfigurationNewEditor] in lines, and starts a new line when the width ends.
  * It uses the gaps and the accessible role of the tag panel of [com.intellij.execution.ui.FragmentedSettingsBuilder].
  */
 private class ShTagsPanel : JPanel(WrapLayout(FlowLayout.LEADING, JBUI.scale(TAG_HGAP), JBUI.scale(TAG_VGAP))) {
@@ -445,9 +444,9 @@ private class ShTagsPanel : JPanel(WrapLayout(FlowLayout.LEADING, JBUI.scale(TAG
 }
 
 /**
- * An item of the "Modify options" popup that shows or hides a row of [ShLightRunConfigurationEditor].
+ * An item of the "Modify options" popup that shows or hides a row of [ShRunConfigurationNewEditor].
  */
-private enum class ShLightRunOption {
+private enum class ShRunOption {
   ENVIRONMENT_VARIABLES,
   INTERPRETER_OPTIONS,
   ARGUMENTS,
@@ -455,9 +454,9 @@ private enum class ShLightRunOption {
 }
 
 /**
- * An item of the "Modify options" popup that shows or hides a tag of [ShLightRunConfigurationEditor].
+ * An item of the "Modify options" popup that shows or hides a tag of [ShRunConfigurationNewEditor].
  */
-private enum class ShLightRunToggleOption {
+private enum class ShRunToggleOption {
   RUN_TOOL_WINDOW,
   MULTIPLE_INSTANCES,
   OPEN_TOOL_WINDOW,

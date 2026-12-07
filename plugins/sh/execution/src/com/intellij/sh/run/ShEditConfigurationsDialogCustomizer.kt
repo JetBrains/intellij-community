@@ -3,8 +3,12 @@ package com.intellij.sh.run
 
 import com.intellij.execution.impl.EditConfigurationsDialogCustomizer
 import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.util.registry.RegistryManager
+import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.sh.ShBundle
 import javax.swing.Action
+
+private const val LIGHT_DIALOG_REGISTRY_KEY = "sh.run.configuration.light.dialog"
 
 /**
  * Shows the "Run Configuration" title, and the Cancel, Apply and Run buttons in the run configuration dialog.
@@ -12,11 +16,11 @@ import javax.swing.Action
  * The Run button has no icon and no options of the other executors.
  * The dialog shows the Shell Script configurations as a list, and it has no link to the configuration templates.
  *
- * The extension is available only when [ShLightRunConfigurationEditor.isEnabled] returns `true`.
+ * The extension is available only in a light product mode when the registry key `sh.run.configuration.light.dialog` is on.
  */
 internal class ShEditConfigurationsDialogCustomizer : EditConfigurationsDialogCustomizer {
 
-  override fun isAvailable(): Boolean = ShLightRunConfigurationEditor.isEnabled()
+  override fun isAvailable(): Boolean = IdeProductMode.isLight && RegistryManager.getInstance().`is`(LIGHT_DIALOG_REGISTRY_KEY)
 
   override fun getTitle(): String = ShBundle.message("sh.run.light.dialog.title")
 
