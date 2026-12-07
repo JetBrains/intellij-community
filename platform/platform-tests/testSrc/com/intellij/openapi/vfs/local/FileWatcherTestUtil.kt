@@ -7,7 +7,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileVisitor
 import com.intellij.openapi.vfs.impl.local.FileWatcher
 import com.intellij.util.TimeoutUtil
-import org.junit.Assert.assertTrue
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
@@ -31,7 +31,7 @@ internal object FileWatcherTestUtil {
   internal fun wait(timeout: Long = START_STOP_DELAY, condition: () -> Boolean) {
     val stopAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout)
     while (condition()) {
-      assertTrue("operation timed out", System.nanoTime() < stopAt)
+      assertTrue(System.nanoTime() < stopAt, "operation timed out")
       TimeoutUtil.sleep(10)
     }
   }

@@ -2,18 +2,19 @@
 package com.intellij.openapi.vfs
 
 import com.intellij.openapi.application.WriteAction
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
 import com.intellij.testFramework.fixtures.impl.LightTempDirTestFixtureImpl
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.concurrency.ThreadingAssertions
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.util.HashSet
 import java.util.concurrent.atomic.AtomicInteger
 
-class CompactVirtualFileSetTest : BareTestFixtureTestCase() {
+@TestApplication
+class CompactVirtualFileSetTest {
 
   @Test
   fun `test empty set`() {
@@ -158,12 +159,9 @@ class CompactVirtualFileSetTest : BareTestFixtureTestCase() {
       temporaryFiles.forEach { compactSetWithStorage.remove(it) }
     }
 
-    assertEquals("Sets with different storage representations must be equal",
-                 compactSet, compactSetWithStorage)
-    assertEquals("Equality must be symmetric for different storage representations",
-                 compactSetWithStorage, compactSet)
-    assertEquals("Equal sets must have equal hash codes",
-                 compactSetWithStorage.hashCode(), compactSet.hashCode())
+    assertEquals(compactSet, compactSetWithStorage, "Sets with different storage representations must be equal")
+    assertEquals(compactSetWithStorage, compactSet, "Equality must be symmetric for different storage representations")
+    assertEquals(compactSetWithStorage.hashCode(), compactSet.hashCode(), "Equal sets must have equal hash codes")
   }
 
   @Test
@@ -175,12 +173,9 @@ class CompactVirtualFileSetTest : BareTestFixtureTestCase() {
         val file = createFile()
         compactSet.add(file)
         regularSet.add(file)
-        assertEquals("[$it]: compactSet.hashCode() must match regular Set.hashCode()",
-                     regularSet.hashCode(), compactSet.hashCode())
-        assertEquals("[$it]: CompactVirtualFileSet must equal regular HashSet",
-                     compactSet, regularSet)
-        assertEquals("[$it]: Equality with regular HashSet must be symmetric",
-                     regularSet, compactSet)
+        assertEquals(regularSet.hashCode(), compactSet.hashCode(), "[$it]: compactSet.hashCode() must match regular Set.hashCode()")
+        assertEquals(compactSet, regularSet, "[$it]: CompactVirtualFileSet must equal regular HashSet")
+        assertEquals(regularSet, compactSet, "[$it]: Equality with regular HashSet must be symmetric")
       }
     }
   }

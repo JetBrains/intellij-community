@@ -1,7 +1,9 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.fileEditor.impl;
 
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.mock.Mock;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.components.ComponentManagerEx;
 import com.intellij.openapi.editor.Document;
@@ -15,13 +17,36 @@ import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
 import com.intellij.openapi.fileEditor.ex.FileEditorWithProvider;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import kotlin.Pair;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class IdeDocumentHistoryTest {
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private final TestFixture<Path> tempDirFixture = tempPathFixture();
+
   private IdeDocumentHistoryImpl myHistory;
 
   private Mock.MyFileEditor  mySelectedEditor;
@@ -33,10 +58,8 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
   private MyState myState2;
   private MyState myState3;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-
+  @BeforeEach
+  void setUp() {
     mySelectedEditor = new Mock.MyFileEditor() {
       @Override
       public @NotNull FileEditorState getState(@NotNull FileEditorStateLevel level) {
@@ -55,7 +78,7 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     };
 
     EditorManager editorManager = new EditorManager();
-    Project project = getProject();
+    Project project = projectFixture.get();
     myHistory = new IdeDocumentHistoryImpl(project, ((ComponentManagerEx)project).getCoroutineScope()) {
       @Override
       protected FileEditorManagerEx getFileEditorManager() {
@@ -72,7 +95,7 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
         myHistory.onCommandStarted(groupId);
         runnable.run();
         myHistory.onSelectionChanged();
-        myHistory.onCommandFinished(getProject(), groupId);
+        myHistory.onCommandFinished(project, groupId);
       }
     };
 
@@ -86,35 +109,33 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     };
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
+  @AfterEach
+  void tearDown() {
+    if (myHistory != null) {
       Disposer.dispose(myHistory);
-      myHistory = null;
-      mySelectedEditor = null;
-      myEditorState = null;
-      myProvider = null;
-      mySelectedFile = null;
-      myState1 = null;
-      myState2 = null;
-      myState3 = null;
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+    myHistory = null;
+    mySelectedEditor = null;
+    myEditorState = null;
+    myProvider = null;
+    mySelectedFile = null;
+    myState1 = null;
+    myState2 = null;
+    myState3 = null;
   }
 
+  @Test
   public void testNoHistoryRecording() {
-    myHistory.onCommandStarted(null);
-    myHistory.onCommandFinished(getProject(), null);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myHistory.onCommandStarted(null);
+      myHistory.onCommandFinished(projectFixture.get(), null);
+    });
 
     assertFalse(myHistory.isBackAvailable());
     assertFalse(myHistory.isForwardAvailable());
   }
 
+  @Test
   public void testNavigationRecording() {
     makeNavigationChange(myState2);
 
@@ -124,6 +145,7 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     assertEquals(1, myHistory.getBackPlaces().size());
   }
 
+  @Test
   public void testMergingForwardPlaces() {
     myEditorState = new MyState(true, "state1");
     makeNavigationChange(new MyState(true, "state2"));
@@ -134,36 +156,38 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     assertEquals(1, myHistory.getBackPlaces().size());
   }
 
+  @Test
   public void testSimpleNavigation() {
     pushTwoStates();
 
     assertFalse(myHistory.isForwardAvailable());
     assertTrue(myHistory.isBackAvailable());
 
-    myHistory.back();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.back());
     assertTrue(myHistory.isBackAvailable());
     assertTrue(myHistory.isForwardAvailable());
     assertSame(myState2, myEditorState);
 
-    myHistory.back();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.back());
     assertFalse(myHistory.isBackAvailable());
     assertTrue(myHistory.isForwardAvailable());
     assertSame(myState1, myEditorState);
 
-    myHistory.forward();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.forward());
     assertTrue(myHistory.isBackAvailable());
     assertTrue(myHistory.isForwardAvailable());
     assertSame(myState2, myEditorState);
 
-    myHistory.forward();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.forward());
     assertTrue(myHistory.isBackAvailable());
     assertFalse(myHistory.isForwardAvailable());
     assertSame(myState3, myEditorState);
   }
 
+  @Test
   public void testQueueCutOff() {
     pushTwoStates();
-    myHistory.back();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.back());
 
     assertTrue(myHistory.isBackAvailable());
     assertTrue(myHistory.isForwardAvailable());
@@ -174,24 +198,26 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     assertTrue(myHistory.isBackAvailable());
     assertFalse(myHistory.isForwardAvailable());
 
-    myHistory.back();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.back());
     assertSame(myState2, myEditorState);
-    myHistory.back();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.back());
     assertSame(myState1, myEditorState);
     assertFalse(myHistory.isBackAvailable());
   }
 
+  @Test
   public void testRemoveInvalid() {
     pushTwoStates();
     assertTrue(myHistory.isBackAvailable());
 
     ((Mock.MyVirtualFile)mySelectedFile).myValid = false;
-    myHistory.removeInvalidFilesFromStacks();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.removeInvalidFilesFromStacks());
 
     assertFalse(myHistory.isBackAvailable());
     assertFalse(myHistory.isForwardAvailable());
   }
 
+  @Test
   public void testRemoveOptionallyIncludedFiles() {
     var file = new MyOptionallyIncludedFile();
     mySelectedFile = file;
@@ -200,12 +226,13 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     assertTrue(myHistory.isBackAvailable());
 
     file.myIsIncludedInDocumentHistory = false;
-    myHistory.removeInvalidFilesFromStacks();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.removeInvalidFilesFromStacks());
 
     assertFalse(myHistory.isBackAvailable());
     assertFalse(myHistory.isForwardAvailable());
   }
 
+  @Test
   public void testOptionallyExcludedFileIsNotPushed() {
     var file = new MyOptionallyIncludedFile();
     file.myIsIncludedInDocumentHistory = false;
@@ -216,6 +243,7 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     assertFalse(myHistory.isForwardAvailable());
   }
 
+  @Test
   public void testExcludedFileIsNotPushed() {
     mySelectedFile = new MyAlwaysExcludedFile();
 
@@ -224,20 +252,24 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     assertFalse(myHistory.isForwardAvailable());
   }
 
+  @Test
   public void testNavigationHistorySnapshotsDoNotSuppressCommandHistory() {
-    var outerSnapshot = myHistory.prepareHistorySnapshot();
-    var innerSnapshot = myHistory.prepareHistorySnapshot();
+    var outerSnapshot = EdtTestUtil.runInEdtAndGet(() -> myHistory.prepareHistorySnapshot());
+    var innerSnapshot = EdtTestUtil.runInEdtAndGet(() -> myHistory.prepareHistorySnapshot());
 
-    innerSnapshot.commitIfChanged();
+    EdtTestUtil.runInEdtAndWait(() -> innerSnapshot.commitIfChanged());
     makeNavigationChange(new MyState(false, "state2"));
 
     assertTrue(myHistory.isBackAvailable());
-    outerSnapshot.commitIfChanged();
+    EdtTestUtil.runInEdtAndWait(() -> outerSnapshot.commitIfChanged());
   }
 
-  public void testPreviousChangeAfterRemovalOfTheLastChangePlace() {
-    mySelectedFile = getTempDir().createVirtualFile("changed.txt", "text");
-    Document document = FileDocumentManager.getInstance().getDocument(mySelectedFile);
+  @Test
+  public void testPreviousChangeAfterRemovalOfTheLastChangePlace() throws IOException {
+    Path changed = Files.writeString(tempDirFixture.get().resolve("changed.txt"), "text");
+    mySelectedFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(changed);
+    VirtualFile changedFile = mySelectedFile;
+    Document document = ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(changedFile));
     assertNotNull(document);
     MyState firstChange = new MyState(false, "firstChange");
     MyState lastChange = new MyState(false, "lastChange");
@@ -245,9 +277,9 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
     makeChange(document, lastChange);
     assertEquals(2, myHistory.getChangePlaces().size());
 
-    myHistory.removeChangePlace(myHistory.getChangePlaces().get(1));
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.removeChangePlace(myHistory.getChangePlaces().get(1)));
     myEditorState = new MyState(false, "elsewhere");
-    myHistory.navigatePreviousChange();
+    EdtTestUtil.runInEdtAndWait(() -> myHistory.navigatePreviousChange());
 
     assertSame(firstChange, myEditorState);
     assertFalse(myHistory.isNavigatePreviousChangeAvailable());
@@ -255,7 +287,7 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
 
   private void makeChange(Document document, MyState state) {
     myEditorState = state;
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "x"));
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "x"));
   }
 
   private void pushTwoStates() {
@@ -269,9 +301,11 @@ public class IdeDocumentHistoryTest extends HeavyPlatformTestCase {
   }
 
   private void makeNavigationChange(MyState newState) {
-    myHistory.onCommandStarted(null);
-    myHistory.onSelectionChanged();
-    myHistory.onCommandFinished(getProject(), null);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myHistory.onCommandStarted(null);
+      myHistory.onSelectionChanged();
+      myHistory.onCommandFinished(projectFixture.get(), null);
+    });
     myEditorState = newState;
   }
 

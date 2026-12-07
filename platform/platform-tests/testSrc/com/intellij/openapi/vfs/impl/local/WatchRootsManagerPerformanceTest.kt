@@ -15,32 +15,35 @@ import com.intellij.openapi.vfs.local.FileWatcherTestUtil.wait
 import com.intellij.testFramework.PerformanceUnitTest
 import com.intellij.testFramework.RunAll
 import com.intellij.testFramework.SkipSlowTestLocally
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.StressTestApplication
+import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import java.util.TreeSet
 import kotlin.test.assertFalse
 
 @SkipSlowTestLocally
 @PerformanceUnitTest
-class WatchRootsManagerPerformanceTest : BareTestFixtureTestCase() {
+@StressTestApplication
+class WatchRootsManagerPerformanceTest {
   //<editor-fold desc="Set up / tear down">
   private val LOG = logger<WatchRootsManagerPerformanceTest>()
 
-  @Rule @JvmField val tempDir = TempDirectory()
+  @JvmField @RegisterExtension val tempDir = TempDirectoryExtension()
 
   private lateinit var fs: LocalFileSystem
   private lateinit var vfsTempDir: VirtualFile
   private lateinit var watcher: FileWatcher
 
-  @Before fun setUp() {
-    LOG.debug("================== setting up " + getTestName(false) + " ==================")
+  @BeforeEach fun setUp(testInfo: TestInfo) {
+    val testName = testInfo.testMethod.get().name.removePrefix("test")
+    LOG.debug("================== setting up " + testName + " ==================")
 
     fs = LocalFileSystem.getInstance()
     vfsTempDir = refresh(tempDir.rootPath)
@@ -52,11 +55,12 @@ class WatchRootsManagerPerformanceTest : BareTestFixtureTestCase() {
     assertFalse(watcher.isOperational)
     startup(watcher) { }
 
-    LOG.debug("================== setting up " + getTestName(false) + " ==================")
+    LOG.debug("================== setting up " + testName + " ==================")
   }
 
-  @After fun tearDown() {
-    LOG.debug("================== tearing down " + getTestName(false) + " ==================")
+  @AfterEach fun tearDown(testInfo: TestInfo) {
+    val testName = testInfo.testMethod.get().name.removePrefix("test")
+    LOG.debug("================== tearing down " + testName + " ==================")
 
     RunAll(
       { if (this::watcher.isInitialized) shutdown(watcher) },
@@ -68,7 +72,7 @@ class WatchRootsManagerPerformanceTest : BareTestFixtureTestCase() {
       },
     ).run()
 
-    LOG.debug("================== tearing down " + getTestName(false) + " ==================")
+    LOG.debug("================== tearing down " + testName + " ==================")
   }
   //</editor-fold>
 

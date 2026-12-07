@@ -3,14 +3,25 @@ package com.intellij.openapi.fileEditor.impl;
 
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.roots.ModuleRootManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.Function;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-public class FileOffsetsManagerTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class FileOffsetsManagerTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
 
   private static class TestInfo {
     private final FileOffsetsManager manager;
@@ -27,8 +38,8 @@ public class FileOffsetsManagerTest extends BasePlatformTestCase {
   private void doTest(String fileContent, Function<TestInfo, Integer> converter, int[] offsets, int[] expectedResult) throws IOException {
     assertEquals(offsets.length, expectedResult.length);
 
-    VirtualFile file = WriteAction.compute(() -> {
-      VirtualFile root = ModuleRootManager.getInstance(getModule()).getContentRoots()[0];
+    VirtualFile file = WriteAction.computeAndWait(() -> {
+      VirtualFile root = ModuleRootManager.getInstance(codeInsightFixture.get().getModule()).getContentRoots()[0];
       VirtualFile f = root.createChildData(this, "foo.txt");
       f.setBinaryContent(fileContent.getBytes(StandardCharsets.UTF_8));
       return f;
@@ -39,10 +50,11 @@ public class FileOffsetsManagerTest extends BasePlatformTestCase {
     for (int i = 0; i < offsets.length; i++) {
       int offset = offsets[i];
       int result = converter.fun(new TestInfo(manager, file, offset));
-      assertEquals("index = " + i, expectedResult[i], result);
+      assertEquals(expectedResult[i], result, "index = " + i);
     }
   }
 
+  @Test
   public void testOriginalToConvertedOffsets() throws IOException {
     doTest("0\n1\n\n4\r555\r\n666\r\n\r\n8",
            ti -> ti.manager.getConvertedOffset(ti.file, ti.offset),
@@ -50,6 +62,7 @@ public class FileOffsetsManagerTest extends BasePlatformTestCase {
            new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11, 12, 13, 14, 15, 15, 16, 16, 17, 18, 19});
   }
 
+  @Test
   public void testConvertedToOriginalOffsets() throws IOException {
     doTest("0\n1\n\n4\r555\r\n666\r\n\r\n88",
            ti -> ti.manager.getOriginalOffset(ti.file, ti.offset),

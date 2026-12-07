@@ -1,23 +1,24 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vfs;
 
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 
 import static com.intellij.mock.MockVirtualFile.dir;
 import static com.intellij.mock.MockVirtualFile.file;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class VfsUtilLightTest extends BareTestFixtureTestCase {
+@TestApplication
+public class VfsUtilLightTest {
   private static VirtualFile myRoot;
 
-  @BeforeClass
+  @BeforeAll
   public static void setUp() {
     myRoot =
       dir("/",
@@ -29,7 +30,7 @@ public class VfsUtilLightTest extends BareTestFixtureTestCase {
               file("f")));
   }
 
-  @AfterClass
+  @AfterAll
   public static void tearDown() {
     myRoot = null;
   }
@@ -49,16 +50,16 @@ public class VfsUtilLightTest extends BareTestFixtureTestCase {
 
   private static void assertRelativePath(String srcPath, String dstPath, String expected) {
     VirtualFile src = myRoot.findFileByRelativePath(srcPath);
-    assertNotNull(srcPath, src);
+    assertNotNull(src, srcPath);
     VirtualFile dst = myRoot.findFileByRelativePath(dstPath);
-    assertNotNull(dstPath, dst);
+    assertNotNull(dst, dstPath);
     assertEquals(expected, VfsUtilCore.findRelativePath(src, dst, '/'));
   }
 
   @Test
   public void isBadName() {
     for (var name : Arrays.asList(null, "", ".", "..", "/", "\\", "a/b", "c\\d")) {
-      assertTrue("name: '" + name + "'", VfsUtil.isBadName(name));
+      assertTrue(VfsUtil.isBadName(name), "name: '" + name + "'");
     }
   }
 }

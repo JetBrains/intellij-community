@@ -4,81 +4,99 @@ import com.intellij.openapi.fileEditor.impl.LoadTextUtil;
 import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.openapi.util.Comparing;
 import com.intellij.openapi.util.io.FileTooBigException;
-import com.intellij.openapi.util.io.FileUtilRt;
 import com.intellij.openapi.vfs.CharsetToolkit;
-import com.intellij.openapi.vfs.StandardFileSystems;
+import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileUtil;
 import com.intellij.openapi.vfs.limits.FileSizeLimit;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.testFramework.VfsTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Objects;
 
-public class LoadTextUtilTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class LoadTextUtilTest {
+  @TempDir
+  Path tempDirPath;
 
   private static void checkGetTestByBinaryRepresentation(@NonNls String text, @NonNls String expected, @Nullable String expectedSeparator) {
     LightVirtualFile vFile = new LightVirtualFile("test.txt");
     CharSequence real = LoadTextUtil.getTextByBinaryPresentation(text.getBytes(StandardCharsets.US_ASCII), vFile);
-    assertTrue("content", Comparing.equal(expected, real));
+    assertTrue(Comparing.equal(expected, real), "content");
     if (expectedSeparator != null) {
-      assertEquals("detected line separator", expectedSeparator, FileDocumentManager.getInstance().getLineSeparator(vFile, null));
+      assertEquals(expectedSeparator, FileDocumentManager.getInstance().getLineSeparator(vFile, null), "detected line separator");
     }
   }
 
+  @Test
   public void testSimpleLoad() {
     checkGetTestByBinaryRepresentation("test", "test", null);
   }
 
+  @Test
   public void testConvert_SlashR() {
     checkGetTestByBinaryRepresentation("test\rtest\rtest", "test\ntest\ntest", "\r");
   }
 
+  @Test
   public void testConvert_SlashN() {
     checkGetTestByBinaryRepresentation("test\ntest\ntest", "test\ntest\ntest", "\n");
   }
 
+  @Test
   public void testConvert_SlashR_SlashN() {
     checkGetTestByBinaryRepresentation("test\r\ntest\r\ntest", "test\ntest\ntest", "\r\n");
   }
 
+  @Test
   public void testConvertMostCommon() {
     checkGetTestByBinaryRepresentation("test\r\ntest\r\ntest\ntest", "test\ntest\ntest\ntest", "\r\n");
   }
 
+  @Test
   public void testVfsUtilLoadBytesMustIncludeBOMForRegularVirtualFile() throws IOException {
     String text = "AB";
     byte[] stringBytes = text.getBytes(StandardCharsets.UTF_16BE);
     byte[] expectedAllBytes = ArrayUtil.mergeArrays(CharsetToolkit.UTF16BE_BOM, stringBytes);
 
-    VirtualFile tempDir = Objects.requireNonNull(StandardFileSystems.local().refreshAndFindFileByPath(FileUtilRt.getTempDirectory()));
+    VirtualFile tempDir = Objects.requireNonNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDirPath));
     VirtualFile vFile = VfsTestUtil.createFile(tempDir, "x.txt", expectedAllBytes);
     vFile.setCharset(StandardCharsets.UTF_16BE);
 
     assertVfsUtilVariousGettersAreConsistent(vFile, text, stringBytes, expectedAllBytes);
   }
 
+  @Test
   public void testVfsUtilLoadBytesMustIncludeBOMForBigRegularVirtualFile() throws IOException {
     String text = "A".repeat(FileSizeLimit.getDefaultContentLoadLimit() + 1);
     byte[] stringBytes = text.getBytes(StandardCharsets.UTF_16BE);
     byte[] expectedAllBytes = ArrayUtil.mergeArrays(CharsetToolkit.UTF16BE_BOM, stringBytes);
 
-    VirtualFile tempDir = Objects.requireNonNull(StandardFileSystems.local().refreshAndFindFileByPath(FileUtilRt.getTempDirectory()));
+    VirtualFile tempDir = Objects.requireNonNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDirPath));
     VirtualFile vFile = VfsTestUtil.createFile(tempDir, "x.txt", expectedAllBytes);
     vFile.setCharset(StandardCharsets.UTF_16BE);
 
     assertVfsUtilVariousGettersAreConsistent(vFile, text, stringBytes, expectedAllBytes);
   }
 
+  @Test
   public void testVfsUtilLoadBytesMustIncludeBOMForLightVirtualFile() throws IOException {
     String text = "AB";
     byte[] stringBytes = text.getBytes(StandardCharsets.UTF_16BE);
@@ -89,6 +107,7 @@ public class LoadTextUtilTest extends LightPlatformTestCase {
     assertVfsUtilVariousGettersAreConsistent(vFile, text, stringBytes, expectedAllBytes);
   }
 
+  @Test
   public void testVfsUtilLoadBytesMustIncludeBOMForBigLightVirtualFile() throws IOException {
     String text = "A".repeat(FileSizeLimit.getDefaultContentLoadLimit() + 1);
     byte[] stringBytes = text.getBytes(StandardCharsets.UTF_16BE);
@@ -99,6 +118,7 @@ public class LoadTextUtilTest extends LightPlatformTestCase {
     assertVfsUtilVariousGettersAreConsistent(vFile, text, stringBytes, expectedAllBytes);
   }
 
+  @Test
   public void testConvertLineSeparatorsToSlashN_WorksForEveryLineSeparator_AndEveryCharBufferImpl() {
     String[] lineSeparators = {"\r", "\r\n", "\n"};
     String[] lines = { //random things without line separator chars:
@@ -122,9 +142,9 @@ public class LoadTextUtilTest extends LightPlatformTestCase {
         var result = LoadTextUtil.convertLineSeparatorsToSlashN(arrayBackedBuffer);
         String resultAsString = result.text.toString();
         assertEquals(
-          "Array-backed buffer processing should lead to etalon result",
           etalon,
-          resultAsString
+          resultAsString,
+          "Array-backed buffer processing should lead to etalon result"
         );
       }
 
@@ -136,9 +156,9 @@ public class LoadTextUtilTest extends LightPlatformTestCase {
         var result = LoadTextUtil.convertLineSeparatorsToSlashN(nonArrayBackedBuffer);
         String resultAsString = result.text.toString();
         assertEquals(
-          "Non-array-backed buffer processing should lead to etalon result",
           etalon,
-          resultAsString
+          resultAsString,
+          "Non-array-backed buffer processing should lead to etalon result"
         );
       }
 
@@ -151,9 +171,9 @@ public class LoadTextUtilTest extends LightPlatformTestCase {
         var result = LoadTextUtil.convertLineSeparatorsToSlashN(bufferWithNonZeroPosition);
         String resultAsString = result.text.toString();
         assertEquals(
-          "Buffer-with-non-0-position processing should lead to etalon result",
           etalon,
-          resultAsString
+          resultAsString,
+          "Buffer-with-non-0-position processing should lead to etalon result"
         );
       }
     }
@@ -162,16 +182,16 @@ public class LoadTextUtilTest extends LightPlatformTestCase {
   private static void assertVfsUtilVariousGettersAreConsistent(VirtualFile vFile, String text, byte[] stringBytes, byte[] expectedAllBytes) throws IOException {
     assertEquals(StandardCharsets.UTF_16BE, vFile.getCharset());
     assertEquals(text, VfsUtilCore.loadText(vFile));
-    assertOrderedEquals(vFile.getInputStream().readAllBytes(), stringBytes);
+    assertArrayEquals(stringBytes, vFile.getInputStream().readAllBytes());
     if (VirtualFileUtil.isTooLarge(vFile)) {
       assertThrows(FileTooBigException.class, () -> vFile.contentsToByteArray());
     }
     else {
-      assertOrderedEquals(vFile.contentsToByteArray(), expectedAllBytes);
+      assertArrayEquals(expectedAllBytes, vFile.contentsToByteArray());
     }
 
     byte[] loadedBytes = VfsUtilCore.loadBytes(vFile);
     assertTrue(ArrayUtil.startsWith(expectedAllBytes, loadedBytes));
-    assertOrderedEquals(VfsUtilCore.loadNBytes(vFile, (int)vFile.getLength()), expectedAllBytes);
+    assertArrayEquals(expectedAllBytes, VfsUtilCore.loadNBytes(vFile, (int)vFile.getLength()));
   }
 }

@@ -2,6 +2,7 @@
 package com.intellij.openapi.fileEditor.impl
 
 import com.intellij.diagnostic.ThreadDumper
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -11,12 +12,11 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.project.stateStore
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.EditorTestUtil
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.common.publishHeapDump
 import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.io.write
 import com.intellij.util.ref.GCWatcher
 import kotlinx.coroutines.Dispatchers
@@ -24,35 +24,27 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Fail.fail
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 
+@TestApplication
 class EditorHistoryManagerTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule = ApplicationRule()
-  }
+  @TempDir
+  lateinit var tempDir: Path
 
-  @Rule
-  @JvmField
-  val tempDir = TemporaryDirectory()
-
-  @Rule
-  @JvmField
-  val disposable = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   @Test
   fun savingStateForNotOpenedEditors() {
-    val dir = tempDir.newPath("foo")
+    val dir = tempDir.toRealPath().resolve("foo")
     val file = dir.resolve("some.txt")
     file.write("first line\nsecond line")
 
     val virtualFile = StandardFileSystems.local().refreshAndFindFileByPath(file.invariantSeparatorsPathString)!!
-    overrideFileEditorManagerImplementation(PsiAwareFileEditorManagerImpl::class.java, disposable.disposable)
+    overrideFileEditorManagerImplementation(PsiAwareFileEditorManagerImpl::class.java, disposable)
     runBlocking {
       openProjectPerformTaskCloseProject(dir) { project ->
         val fileEditorManager = FileEditorManager.getInstance(project)

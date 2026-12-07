@@ -3,6 +3,7 @@ package com.intellij.openapi.file.exclude;
 
 import com.intellij.ide.highlighter.ArchiveFileType;
 import com.intellij.ide.highlighter.ProjectFileType;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.fileTypes.FileTypeManager;
 import com.intellij.openapi.fileTypes.InternalFileType;
@@ -11,6 +12,7 @@ import com.intellij.openapi.fileTypes.StdFileTypes;
 import com.intellij.openapi.fileTypes.UnknownFileType;
 import com.intellij.openapi.fileTypes.ex.FakeFileType;
 import com.intellij.openapi.fileTypes.ex.FileTypeIdentifiableByVirtualFile;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsContexts;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.io.NioFiles;
@@ -23,11 +25,15 @@ import com.intellij.openapi.vfs.impl.jar.JarFileSystemImpl;
 import com.intellij.psi.PsiBinaryFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.LightVirtualFile;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jdom.Element;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.Icon;
 import java.io.File;
@@ -39,52 +45,76 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndGet;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class OverrideFileTypeManagerTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsight = codeInsightFixture(projectFixture);
+
+  @TempDir
+  Path tempDir;
+
+  @Test
   public void testMarkAsPlainText() {
     OverrideFileTypeManager manager = OverrideFileTypeManager.getInstance();
-    VirtualFile xml = myFixture.getTempDirFixture().createFile("test.xml");
+    VirtualFile xml = codeInsight.get().getTempDirFixture().createFile("test.xml");
     FileType originalType = xml.getFileType();
     assertEquals(StdFileTypes.XML, originalType);
-    manager.addFile(xml, PlainTextFileType.INSTANCE);
-    manager.waitForReparse();
+    runInEdtAndWait(() -> manager.addFile(xml, PlainTextFileType.INSTANCE));
+    runInEdtAndWait(() -> manager.waitForReparse());
     assertEquals(PlainTextFileType.INSTANCE, xml.getFileType());
     assertTrue(FileTypeManager.getInstance().isFileOfType(xml, PlainTextFileType.INSTANCE));
     assertFalse(FileTypeManager.getInstance().isFileOfType(xml, StdFileTypes.XML));
-    manager.removeFile(xml);
-    manager.waitForReparse();
+    runInEdtAndWait(() -> manager.removeFile(xml));
+    runInEdtAndWait(() -> manager.waitForReparse());
     FileType revertedType = xml.getFileType();
     assertEquals(originalType, revertedType);
 
-    manager.addFile(xml, ArchiveFileType.INSTANCE);
-    manager.waitForReparse();
+    runInEdtAndWait(() -> manager.addFile(xml, ArchiveFileType.INSTANCE));
+    runInEdtAndWait(() -> manager.waitForReparse());
     assertEquals(ArchiveFileType.INSTANCE, xml.getFileType());
-    manager.removeFile(xml);
-    manager.waitForReparse();
+    runInEdtAndWait(() -> manager.removeFile(xml));
+    runInEdtAndWait(() -> manager.waitForReparse());
     assertEquals(originalType, xml.getFileType());
   }
 
+  @Test
   public void testLightFileHasNoOverride() {
     var manager = OverrideFileTypeManager.getInstance();
-    var xml = myFixture.getTempDirFixture().createFile("test.xml");
-    manager.addFile(xml, ArchiveFileType.INSTANCE);
-    manager.waitForReparse();
+    var xml = codeInsight.get().getTempDirFixture().createFile("test.xml");
+    runInEdtAndWait(() -> manager.addFile(xml, ArchiveFileType.INSTANCE));
+    runInEdtAndWait(() -> manager.waitForReparse());
     try {
       var lightFile = new LightVirtualFile("test.xml", PlainTextFileType.INSTANCE, "");
       assertEquals(PlainTextFileType.INSTANCE, lightFile.getFileType());
       assertNull(manager.getFileValue(new LightVirtualFile("test.xml")));
     }
     finally {
-      manager.removeFile(xml);
-      manager.waitForReparse();
+      runInEdtAndWait(() -> manager.removeFile(xml));
+      runInEdtAndWait(() -> manager.waitForReparse());
     }
   }
 
+  @Test
   public void testLoadedOverrideAppliesToCachedFile() {
     var manager = emptyManager();
-    var xml = myFixture.getTempDirFixture().createFile("test.xml");
+    var xml = codeInsight.get().getTempDirFixture().createFile("test.xml");
     try {
       manager.loadState(state(xml.getUrl(), ArchiveFileType.INSTANCE.getName()));
-      manager.waitForReparse();
+      runInEdtAndWait(() -> manager.waitForReparse());
       assertEquals(ArchiveFileType.INSTANCE, xml.getFileType());
       assertEquals(ArchiveFileType.INSTANCE.getName(), manager.getFileValue(xml));
     }
@@ -93,13 +123,14 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testOverrideLoadedBeforeFileCreationApplies() throws IOException {
     var manager = emptyManager();
-    var dir = myFixture.getTempDirFixture().findOrCreateDir("dir");
+    var dir = codeInsight.get().getTempDirFixture().findOrCreateDir("dir");
     try {
       manager.loadState(state(dir.getUrl() + "/test.xml", ArchiveFileType.INSTANCE.getName()));
-      manager.waitForReparse();
-      var xml = myFixture.getTempDirFixture().createFile("dir/test.xml");
+      runInEdtAndWait(() -> manager.waitForReparse());
+      var xml = codeInsight.get().getTempDirFixture().createFile("dir/test.xml");
       assertEquals(ArchiveFileType.INSTANCE, xml.getFileType());
       assertEquals(ArchiveFileType.INSTANCE.getName(), manager.getFileValue(xml));
     }
@@ -108,12 +139,13 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testUnresolvedEntrySurvivesSave() throws IOException {
     var manager = emptyManager();
-    var url = myFixture.getTempDirFixture().findOrCreateDir("dir").getUrl() + "/missing/test.xml";
+    var url = codeInsight.get().getTempDirFixture().findOrCreateDir("dir").getUrl() + "/missing/test.xml";
     try {
       manager.loadState(state(url, ArchiveFileType.INSTANCE.getName()));
-      manager.waitForReparse();
+      runInEdtAndWait(() -> manager.waitForReparse());
       var file = assertOneElement(manager.getState().getChildren("file"));
       assertEquals(url, file.getAttributeValue("url"));
       assertEquals(ArchiveFileType.INSTANCE.getName(), file.getAttributeValue("value"));
@@ -123,16 +155,17 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testStateWritesFileUrl() {
     var manager = emptyManager();
-    var xml = myFixture.getTempDirFixture().createFile("test.xml");
+    var xml = codeInsight.get().getTempDirFixture().createFile("test.xml");
     try {
-      manager.addFile(xml, ArchiveFileType.INSTANCE);
+      runInEdtAndWait(() -> manager.addFile(xml, ArchiveFileType.INSTANCE));
       var file = assertOneElement(manager.getState().getChildren("file"));
       assertEquals(xml.getUrl(), file.getAttributeValue("url"));
       assertEquals(ArchiveFileType.INSTANCE.getName(), file.getAttributeValue("value"));
 
-      manager.addFile(xml, PlainTextFileType.INSTANCE);
+      runInEdtAndWait(() -> manager.addFile(xml, PlainTextFileType.INSTANCE));
       file = assertOneElement(manager.getState().getChildren("file"));
       assertEquals(xml.getUrl(), file.getAttributeValue("url"));
       assertNull(file.getAttribute("value"));
@@ -142,15 +175,16 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testRemoveDropsUnresolvedEntry() throws IOException {
     var manager = emptyManager();
-    var dir = myFixture.getTempDirFixture().findOrCreateDir("dir");
+    var dir = codeInsight.get().getTempDirFixture().findOrCreateDir("dir");
     try {
       manager.loadState(state(dir.getUrl() + "/test.xml", ArchiveFileType.INSTANCE.getName()));
-      manager.waitForReparse();
-      var xml = myFixture.getTempDirFixture().createFile("dir/test.xml");
-      assertTrue(manager.removeFile(xml));
-      assertEmpty(manager.getState().getChildren("file"));
+      runInEdtAndWait(() -> manager.waitForReparse());
+      var xml = codeInsight.get().getTempDirFixture().createFile("dir/test.xml");
+      assertTrue(runInEdtAndGet(() -> manager.removeFile(xml)));
+      assertThat(manager.getState().getChildren("file")).isEmpty();
       assertNull(manager.getFileValue(xml));
     }
     finally {
@@ -158,21 +192,22 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testReloadWithChangedValueReparses() {
     var manager = emptyManager();
-    var xml = myFixture.getTempDirFixture().createFile("test.xml");
+    var xml = codeInsight.get().getTempDirFixture().createFile("test.xml");
     try {
-      manager.addFile(xml, ArchiveFileType.INSTANCE);
-      manager.waitForReparse();
+      runInEdtAndWait(() -> manager.addFile(xml, ArchiveFileType.INSTANCE));
+      runInEdtAndWait(() -> manager.waitForReparse());
       assertEquals(ArchiveFileType.INSTANCE, xml.getFileType());
-      var psiManager = PsiManager.getInstance(getProject());
-      var binaryPsi = psiManager.findFile(xml);
-      assertInstanceOf(binaryPsi, PsiBinaryFile.class);
+      var psiManager = PsiManager.getInstance(projectFixture.get());
+      var binaryPsi = ReadAction.computeBlocking(() -> psiManager.findFile(xml));
+      assertInstanceOf(PsiBinaryFile.class, binaryPsi);
 
       manager.loadState(state(xml.getUrl(), null));
-      manager.waitForReparse();
+      runInEdtAndWait(() -> manager.waitForReparse());
       assertEquals(PlainTextFileType.INSTANCE, xml.getFileType());
-      var textPsi = psiManager.findFile(xml);
+      var textPsi = ReadAction.computeBlocking(() -> psiManager.findFile(xml));
       assertNotNull(textPsi);
       assertNotSame(binaryPsi, textPsi);
       assertFalse(textPsi instanceof PsiBinaryFile);
@@ -182,8 +217,9 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testLoadStateDoesNotLoadTheDirectory() throws IOException {
-    var root = Files.createTempDirectory(Path.of(FileUtil.getTempDirectory()), "override");
+    var root = Files.createTempDirectory(tempDir, "override");
     var sub = root.resolve("sub");
     var xmlPath = sub.resolve("test.xml");
     Files.createDirectories(sub);
@@ -193,7 +229,7 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
     var manager = emptyManager();
     try {
       manager.loadState(state(VfsUtilCore.pathToUrl(xmlSystemPath), ArchiveFileType.INSTANCE.getName()));
-      manager.waitForReparse();
+      runInEdtAndWait(() -> manager.waitForReparse());
       assertNull(localFileSystem.findFileByPathIfCached(FileUtil.toSystemIndependentName(sub.toString())));
 
       var xml = localFileSystem.refreshAndFindFileByPath(xmlSystemPath);
@@ -208,8 +244,9 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testStateWritesJarEntryUrl() throws IOException {
-    var root = Files.createTempDirectory(Path.of(FileUtil.getTempDirectory()), "override");
+    var root = Files.createTempDirectory(tempDir, "override");
     var jarPath = root.resolve("test.jar");
     try (var out = new ZipOutputStream(Files.newOutputStream(jarPath))) {
       out.putNextEntry(new ZipEntry("a.xml"));
@@ -225,11 +262,11 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
       var entry = jarRoot.findChild("a.xml");
       assertNotNull(entry);
 
-      manager.addFile(entry, PlainTextFileType.INSTANCE);
-      manager.waitForReparse();
+      runInEdtAndWait(() -> manager.addFile(entry, PlainTextFileType.INSTANCE));
+      runInEdtAndWait(() -> manager.waitForReparse());
       var file = assertOneElement(manager.getState().getChildren("file"));
       assertEquals(entry.getUrl(), file.getAttributeValue("url"));
-      assertTrue(entry.getUrl(), entry.getUrl().startsWith("jar://"));
+      assertTrue(entry.getUrl().startsWith("jar://"), entry.getUrl());
     }
     finally {
       reset(manager);
@@ -252,28 +289,34 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
     return manager;
   }
 
-  private static void reset(@NotNull OverrideFileTypeManager manager) {
-    manager.loadState(new Element("root"));
-    manager.waitForReparse();
+  private static @NotNull Element assertOneElement(@NotNull List<Element> elements) {
+    assertEquals(1, elements.size(), elements.toString());
+    return elements.get(0);
   }
 
+  private static void reset(@NotNull OverrideFileTypeManager manager) {
+    manager.loadState(new Element("root"));
+    runInEdtAndWait(() -> manager.waitForReparse());
+  }
+
+  @Test
   public void testMustNotBeAbleToOverrideNotOverridableFileType() throws IOException {
     OverrideFileTypeManager manager = OverrideFileTypeManager.getInstance();
-    VirtualFile dir = myFixture.getTempDirFixture().findOrCreateDir("dir");
-    assertThrows(IllegalArgumentException.class, ()->manager.addFile(dir, PlainTextFileType.INSTANCE));
-    VirtualFile iml = myFixture.getTempDirFixture().createFile("x.iml", "");
-    assertTrue(iml.getFileType().toString(), iml.getFileType() instanceof InternalFileType);
-    assertThrows(IllegalArgumentException.class, ()->manager.addFile(iml, PlainTextFileType.INSTANCE));
-    VirtualFile text = myFixture.getTempDirFixture().createFile("x.txt", "");
-    assertTrue(text.getFileType().toString(), text.getFileType() instanceof PlainTextFileType);
-    assertThrows(IllegalArgumentException.class, ()->manager.addFile(text, ProjectFileType.INSTANCE));
+    VirtualFile dir = codeInsight.get().getTempDirFixture().findOrCreateDir("dir");
+    assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(dir, PlainTextFileType.INSTANCE)));
+    VirtualFile iml = codeInsight.get().getTempDirFixture().createFile("x.iml", "");
+    assertTrue(iml.getFileType() instanceof InternalFileType, iml.getFileType().toString());
+    assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(iml, PlainTextFileType.INSTANCE)));
+    VirtualFile text = codeInsight.get().getTempDirFixture().createFile("x.txt", "");
+    assertTrue(text.getFileType() instanceof PlainTextFileType, text.getFileType().toString());
+    assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(text, ProjectFileType.INSTANCE)));
 
-    File file = new File(FileUtil.getTempDirectory() + "/x.skjdhfjksdfkjsdhf");
+    File file = tempDir.resolve("x.skjdhfjksdfkjsdhf").toFile();
     FileUtil.writeToFile(file, new byte[]{1,0,2,3,4});
     VirtualFile unknown = StandardFileSystems.local().refreshAndFindFileByPath(file.getAbsolutePath());
     assertEquals(UnknownFileType.INSTANCE, unknown.getFileType());
-    assertThrows(IllegalArgumentException.class, ()->manager.addFile(unknown, PlainTextFileType.INSTANCE));
-    assertThrows(IllegalArgumentException.class, ()->manager.addFile(text, UnknownFileType.INSTANCE));
+    assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(unknown, PlainTextFileType.INSTANCE)));
+    assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(text, UnknownFileType.INSTANCE)));
 
     FileType fakeType = new FakeFileType() {
       @Override public boolean isMyFileType(@NotNull VirtualFile file) { return false; }
@@ -281,12 +324,13 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
       @Override public @Nls @NotNull String getDisplayName() { return getName(); }
       @Override public @NotNull @NlsContexts.Label String getDescription() { return getName(); }
     };
-    assertThrows(IllegalArgumentException.class, ()->manager.addFile(text, fakeType));
+    assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(text, fakeType)));
     
     // not VirtualFileWithId
-    assertThrows(IllegalArgumentException.class, ()->manager.addFile(new LightVirtualFile(), PlainTextFileType.INSTANCE));
+    assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(new LightVirtualFile(), PlainTextFileType.INSTANCE)));
   }
 
+  @Test
   public void testAvailableForOverride() {
     OverrideFileTypeManager manager = OverrideFileTypeManager.getInstance();
 
@@ -304,12 +348,12 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
       public boolean isAvailableForOverride() { return true; }
     };
 
-    VirtualFile fooFile = myFixture.getTempDirFixture().createFile("test.txt");
+    VirtualFile fooFile = codeInsight.get().getTempDirFixture().createFile("test.txt");
 
-    manager.addFile(fooFile, overrideAllowedFileType);
+    runInEdtAndWait(() -> manager.addFile(fooFile, overrideAllowedFileType));
     assertEquals(overrideAllowedFileType.getName(), manager.getFileValue(fooFile));
 
-    manager.addFile(fooFile, PlainTextFileType.INSTANCE);
+    runInEdtAndWait(() -> manager.addFile(fooFile, PlainTextFileType.INSTANCE));
     assertEquals(PlainTextFileType.INSTANCE.getName(), manager.getFileValue(fooFile));
 
     var overrideDisallowedFileType = new FakeOverridableFileType() {
@@ -326,7 +370,7 @@ public class OverrideFileTypeManagerTest extends BasePlatformTestCase {
       public boolean isAvailableForOverride() { return false; }
     };
 
-    assertThrows(IllegalArgumentException.class, () -> manager.addFile(fooFile, overrideDisallowedFileType));
+    assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(fooFile, overrideDisallowedFileType)));
   }
 }
 

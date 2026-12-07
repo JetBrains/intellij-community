@@ -3,6 +3,7 @@ package com.intellij.openapi.vfs;
 
 import com.intellij.concurrency.JobLauncher;
 import com.intellij.concurrency.JobSchedulerImpl;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.FrequentEventDetector;
 import com.intellij.openapi.diagnostic.Logger;
@@ -12,6 +13,7 @@ import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.ex.temp.TempFileSystem;
+import com.intellij.openapi.vfs.impl.jar.JarFileSystemImpl;
 import com.intellij.openapi.vfs.newvfs.ManagingFS;
 import com.intellij.openapi.vfs.newvfs.NewVirtualFile;
 import com.intellij.openapi.vfs.newvfs.RefreshQueue;
@@ -23,21 +25,26 @@ import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.SkipSlowTestLocally;
 import com.intellij.testFramework.VfsTestUtil;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
+import com.intellij.testFramework.RunAll;
 import com.intellij.testFramework.fixtures.impl.LightTempDirTestFixtureImpl;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.StressTestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.UIUtil;
 import it.unimi.dsi.fastutil.ints.IntSets;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,20 +55,50 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
 import static java.util.Objects.requireNonNull;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SkipSlowTestLocally
 @PerformanceUnitTest
-public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+@StressTestApplication
+public class VfsUtilPerformanceTest {
+  @TempDir Path tempDir;
+  private VirtualFile myVirtualFileRoot;
+  private String myQualifiedTestMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) throws IOException {
+    tempDir = tempDir.toRealPath();
+    myQualifiedTestMethodName = "org.junit.rules.TestName." + testInfo.getTestMethod().orElseThrow().getName();
+  }
+
+  @AfterEach
+  void tearDown() {
+    VirtualFile vfsDir = myVirtualFileRoot;
+    myVirtualFileRoot = null;
+    RunAll.runAll(
+      () -> ManagingFS.getInstance().flushPendingUpdates(),
+      () -> JarFileSystemImpl.cleanupForNextTest(),
+      () -> {
+        if (vfsDir != null) VfsTestUtil.deleteFile(vfsDir);
+      }
+    );
+  }
+
+  private VirtualFile getVirtualFileRoot() {
+    if (myVirtualFileRoot == null) {
+      myVirtualFileRoot = requireNonNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(tempDir));
+      VfsUtil.markDirtyAndRefresh(false, true, true, myVirtualFileRoot);
+    }
+    return myVirtualFileRoot;
+  }
 
   @Test
   public void testFindChildByNamePerformance() throws IOException {
-    File tempDir = this.tempDir.newDirectory();
+    File tempDir = Files.createTempDirectory(this.tempDir, "dir").toFile();
     VirtualFile vDir = LocalFileSystem.getInstance().findFileByIoFile(tempDir);
     assertNotNull(vDir);
     assertTrue(vDir.isDirectory());
@@ -93,8 +130,8 @@ public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
   }
 
   @Test
-  public void testFindRootPerformance() {
-    File tempJar = IoTestUtil.createTestJar(tempDir.newFile("test.jar"));
+  public void testFindRootPerformance() throws IOException {
+    File tempJar = IoTestUtil.createTestJar(Files.createFile(tempDir.resolve("test.jar")).toFile());
     VirtualFile jar = LocalFileSystem.getInstance().findFileByIoFile(tempJar);
     assertNotNull(jar);
 
@@ -120,7 +157,7 @@ public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
 
   @Test
   public void testGetParentPerformance() throws IOException {
-    VirtualFile root = tempDir.getVirtualFileRoot();
+    VirtualFile root = getVirtualFileRoot();
     int depth = 10;
     int N = 5_000_000;
 
@@ -151,7 +188,7 @@ public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
       };
 
       Benchmark.newBenchmark("getParent before movement", checkPerformance)
-        .start(getQualifiedTestMethodName() + " - getParent before movement");
+        .start(myQualifiedTestMethodName + " - getParent before movement");
 
       VirtualFile dir1 = root.createChildDirectory(this, "dir1");
       VirtualFile dir2 = root.createChildDirectory(this, "dir2");
@@ -160,15 +197,15 @@ public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
       }
 
       Benchmark.newBenchmark("getParent after movement", checkPerformance)
-        .start(getQualifiedTestMethodName() + " - getParent after movement");
+        .start(myQualifiedTestMethodName + " - getParent after movement");
     });
   }
 
   @Test
-  public void testGetPathPerformance() throws Exception {
+  public void testGetPathPerformance(@TestDisposable Disposable testRootDisposable) throws Exception {
     LightTempDirTestFixtureImpl fixture = new LightTempDirTestFixtureImpl();
     fixture.setUp();
-    Disposer.register(getTestRootDisposable(), () -> EdtTestUtil.runInEdtAndWait(() -> {
+    Disposer.register(testRootDisposable, () -> EdtTestUtil.runInEdtAndWait(() -> {
       try {
         fixture.tearDown();
       }
@@ -188,7 +225,7 @@ public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
         for (int i = 0; i < 1_000_000; ++i) {
           file.getPath();
         }
-      }).start(getQualifiedTestMethodName());
+      }).start(myQualifiedTestMethodName);
     });
   }
 
@@ -215,7 +252,7 @@ public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
     var N = 1_000;
     var vFiles = new VirtualFile[N];
     var modStamps = new long[N];
-    var temp = tempDir.newDirectoryPath("dir" + task);
+    var temp = Files.createDirectory(tempDir.resolve("dir" + task));
     var fs = LocalFileSystem.getInstance();
 
     for (int i = 0; i < N; i++) {
@@ -256,18 +293,18 @@ public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
     assertTrue(latch.await(2, TimeUnit.MINUTES));
 
     for (int i = 0; i < N; i++) {
-      assertEquals(vFiles[i].getPresentableUrl(), modStamps[i], vFiles[i].getTimeStamp());
+      assertEquals(modStamps[i], vFiles[i].getTimeStamp(), vFiles[i].getPresentableUrl());
     }
   }
 
   @Test
-  public void PersistentFS_performance_ofManyFilesCreateDelete() {
+  public void PersistentFS_performance_ofManyFilesCreateDelete(@TestDisposable Disposable testRootDisposable) {
     //RC: adding .warmupIterations(1-2) reduce execution time 5-10x! Probably,
     //    because of JITing -- if that is true, then times after warm up are
     //    better represent real-life performance?
     int N = 30_000;
     List<VFileEvent> events = new ArrayList<>(N);
-    VirtualDirectoryImpl temp = createTempFsDirectory();
+    VirtualDirectoryImpl temp = createTempFsDirectory(testRootDisposable);
 
     EdtTestUtil.runInEdtAndWait(() -> {
       Benchmark.newBenchmark("many files creations", () -> {
@@ -283,7 +320,7 @@ public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
         eventsForCreating(events, N, temp);
         assertEquals(N, TempFileSystem.getInstance().list(temp).length); // do not call getChildren which caches everything
       })
-      .start(getQualifiedTestMethodName() + " - many files creations");
+      .start(myQualifiedTestMethodName + " - many files creations");
 
       Benchmark.newBenchmark("many files deletions", () -> {
         assertEquals(N, events.size());
@@ -302,15 +339,15 @@ public class VfsUtilPerformanceTest extends BareTestFixtureTestCase {
         eventsForDeleting(events, temp);
         assertEquals(N, TempFileSystem.getInstance().list(temp).length); // do not call getChildren which caches everything
       })
-      .start(getQualifiedTestMethodName() + " - many files deletions");
+      .start(myQualifiedTestMethodName + " - many files deletions");
       }
     );
   }
 
-  private VirtualDirectoryImpl createTempFsDirectory() {
+  private static VirtualDirectoryImpl createTempFsDirectory(Disposable testRootDisposable) {
     VirtualFile root = TempFileSystem.getInstance().findFileByPath("/");
     VirtualDirectoryImpl temp = (VirtualDirectoryImpl)VfsTestUtil.createDir(root, "temp");
-    Disposer.register(getTestRootDisposable(), () -> VfsTestUtil.deleteFile(temp));
+    Disposer.register(testRootDisposable, () -> VfsTestUtil.deleteFile(temp));
     return temp;
   }
 

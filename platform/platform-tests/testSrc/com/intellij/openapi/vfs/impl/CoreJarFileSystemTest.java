@@ -3,32 +3,39 @@ package com.intellij.openapi.vfs.impl;
 
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.impl.jar.CoreJarFileSystem;
-import com.intellij.testFramework.rules.TempDirectory;
 import com.intellij.util.io.Compressor;
 import com.intellij.util.io.URLUtil;
-import org.junit.After;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.jar.Manifest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class CoreJarFileSystemTest {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+  @TempDir Path tempDir;
 
   private final CoreJarFileSystem myJarFS = new CoreJarFileSystem();
 
-  @After
+  @BeforeEach
+  void setUp() throws IOException {
+    tempDir = tempDir.toRealPath();
+  }
+
+  @AfterEach
   public void tearDown() {
     myJarFS.clearHandlersCache();
   }
 
   @Test
   public void basics() throws IOException {
-    File testJar = tempDir.newFile("test.jar");
+    File testJar = Files.createFile(tempDir.resolve("test.jar")).toFile();
     try (Compressor.Jar jar = new Compressor.Jar(testJar)) {
       jar.addManifest(new Manifest());
       jar.addDirectory("com");

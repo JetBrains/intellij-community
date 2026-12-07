@@ -4,6 +4,7 @@ package com.intellij.openapi.vfs.local;
 import com.intellij.core.CoreBundle;
 import com.intellij.ide.GeneralSettings;
 import com.intellij.ide.IdeCoreBundle;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
@@ -47,18 +48,20 @@ import com.intellij.openapi.vfs.newvfs.persistent.executor.AsyncFileContentWrite
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestLoggerKt;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.CurrentJavaVersion;
 import com.intellij.util.system.OS;
 import kotlin.Unit;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
@@ -79,30 +82,33 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
 import static com.intellij.util.io.DirectoryContentSpecKt.jarFile;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class LocalFileSystemTest extends BareTestFixtureTestCase {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+@TestApplication
+public class LocalFileSystemTest {
+  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
+  private final TestFixture<Disposable> testRootDisposable = disposableFixture();
 
   private LocalFileSystem myFS;
 
-  @Before
+  @BeforeEach
   public void setUp() {
-    var connection = ApplicationManager.getApplication().getMessageBus().connect(getTestRootDisposable());
+    var connection = ApplicationManager.getApplication().getMessageBus().connect(testRootDisposable.get());
     connection.subscribe(VirtualFileManager.VFS_CHANGES, new BulkFileListener() {
       @Override
       public void before(@NotNull List<? extends @NotNull VFileEvent> events) {
@@ -110,7 +116,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
           var file = event.getFile();
           if (file != null && !(file.getFileSystem() instanceof TempFileSystemMarker)) {
             var shouldBeValid = !(event instanceof VFileCreateEvent);
-            assertEquals(event.toString(), shouldBeValid, file.isValid());
+            assertEquals(shouldBeValid, file.isValid(), event.toString());
           }
         }
       }
@@ -121,7 +127,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
           var file = event.getFile();
           if (file != null && !(file.getFileSystem() instanceof TempFileSystemMarker)) {
             var shouldBeValid = !(event instanceof VFileDeleteEvent);
-            assertEquals(event.toString(), shouldBeValid, file.isValid());
+            assertEquals(shouldBeValid, file.isValid(), event.toString());
           }
         }
       }
@@ -130,7 +136,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
     myFS = LocalFileSystem.getInstance();
   }
 
-  @After
+  @AfterEach
   public void tearDown() {
     myFS = null;
   }
@@ -157,17 +163,17 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
 
         var lengthViaFs = myFS.getLength(file);
         assertEquals(
-          "FS.getLength(file) must return content.length immediately after content update is finished",
-          newContent.length, lengthViaFs
+          newContent.length,
+          lengthViaFs, "FS.getLength(file) must return content.length immediately after content update is finished"
         );
 
         assertEquals(
-          "VirtualFile.timestamp must be == underlying FS.timestamp after file content update is finished",
-          file.getTimeStamp(), myFS.getTimeStamp(file)
+          file.getTimeStamp(),
+          myFS.getTimeStamp(file), "VirtualFile.timestamp must be == underlying FS.timestamp after file content update is finished"
         );
         assertEquals(
-          "VirtualFile.length must be == underlying FS.length after file content update is finished",
-          file.getLength(), lengthViaFs
+          file.getLength(),
+          lengthViaFs, "VirtualFile.length must be == underlying FS.length after file content update is finished"
         );
       }
       return null;
@@ -313,7 +319,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
     assertNotNull(dir);
 
     var child = myFS.refreshAndFindFileByNioFile(childFile);
-    assertNotNull(Arrays.toString(dir.getChildren()) + " : " + NioFiles.list(tempDir.getRootPath()), child);
+    assertNotNull(child, Arrays.toString(dir.getChildren()) + " : " + NioFiles.list(tempDir.getRootPath()));
   }
 
   @Test
@@ -326,13 +332,13 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
       assertNotNull(root);
       assertEquals(systemDrive.toUpperCase(Locale.ENGLISH) + '/', root.getPath());
       var root2 = myFS.findFileByPath(systemDrive.toUpperCase(Locale.ENGLISH) + '\\');
-      assertSame(String.valueOf(root), root, root2);
+      assertSame(root, root2, String.valueOf(root));
 
       var fm = VirtualFileManager.getInstance();
       root = fm.findFileByUrl("file://" + systemDrive.toUpperCase(Locale.ENGLISH) + '/');
       assertNotNull(root);
       root2 = fm.findFileByUrl("file:///" + systemDrive.toLowerCase(Locale.ENGLISH) + '/');
-      assertSame(String.valueOf(root), root, root2);
+      assertSame(root, root2, String.valueOf(root));
 
       assertNull(myFS.findFileByPath("\\\\some-unc-server"));
       assertNull(myFS.findFileByPath("//SOME-UNC-SERVER"));
@@ -342,7 +348,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
       root = myFS.findFileByPath("\\\\some-unc-server\\some-unc-share");
       assertNotNull(root);
       root2 = myFS.findFileByPath("//SOME-UNC-SERVER/SOME-UNC-SHARE");
-      assertSame(String.valueOf(root), root, root2);
+      assertSame(root, root2, String.valueOf(root));
       assertEquals("\\\\some-unc-server\\some-unc-share", root.getPresentableName());
       RefreshQueue.getInstance().processEvents(false, List.of(new VFileDeleteEvent(this, root)));
     }
@@ -362,11 +368,11 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
     assertNotNull(root);
 
     var root2 = VirtualFileManager.getInstance().findFileByUrl("jar://" + jarFile.toString().replace('\\', '/').replace("/", "//") + "!/");
-    assertEquals(String.valueOf(root2), root, root2);
+    assertEquals(root, root2, String.valueOf(root2));
 
     if (!SystemInfo.isFileSystemCaseSensitive) {
       root2 = VirtualFileManager.getInstance().findFileByUrl("jar://" + jarFile.toString().toUpperCase(Locale.US) + "!/");
-      assertEquals(String.valueOf(root2), root, root2);
+      assertEquals(root, root2, String.valueOf(root2));
     }
   }
 
@@ -374,10 +380,10 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
   public void testUncOperations() throws IOException {
     IoTestUtil.assumeWindows();
     var uncRootPath = Path.of(IoTestUtil.toLocalUncPath(tempDir.getRootPath().toString()));
-    assumeTrue("Cannot access " + uncRootPath, Files.isDirectory(uncRootPath));
+    assumeTrue(Files.isDirectory(uncRootPath), "Cannot access " + uncRootPath);
 
     var uncRootFile = myFS.refreshAndFindFileByPath(uncRootPath.toString());
-    assertNotNull("not found: " + uncRootPath, uncRootFile);
+    assertNotNull(uncRootFile, "not found: " + uncRootPath);
     assertTrue(uncRootFile.isValid());
 
     try {
@@ -387,8 +393,8 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
       var testLocalPath1 = Files.write(tempDir.newFileNio("test1.txt"), data);
       uncRootFile.refresh(false, false);
       var testFile1 = uncRootFile.findChild(testLocalPath1.getFileName().toString());
-      assertNotNull("not found: " + testLocalPath1, testFile1);
-      assertTrue("invalid: " + testFile1, testFile1.isValid());
+      assertNotNull(testFile1, "not found: " + testLocalPath1);
+      assertTrue(testFile1.isValid(), "invalid: " + testFile1);
       assertThat(uncRootFile.getChildren()).hasSize(1);
 
       assertThat(testFile1.contentsToByteArray(false)).isEqualTo(data);
@@ -401,21 +407,21 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
       var testLocalPath2 = tempDir.getRootPath().resolve(testFile2.getName());
       assertThat(testLocalPath2).isRegularFile();
       uncRootFile.refresh(false, false);
-      assertTrue("invalid: " + testFile1, testFile1.isValid());
-      assertTrue("invalid: " + testFile2, testFile2.isValid());
+      assertTrue(testFile1.isValid(), "invalid: " + testFile1);
+      assertTrue(testFile2.isValid(), "invalid: " + testFile2);
       WriteAction.runAndWait(() -> testFile2.delete(this));
-      assertTrue("invalid: " + testFile1, testFile1.isValid());
-      assertFalse("still valid: " + testFile2, testFile2.isValid());
+      assertTrue(testFile1.isValid(), "invalid: " + testFile1);
+      assertFalse(testFile2.isValid(), "still valid: " + testFile2);
       assertThat(testLocalPath2).doesNotExist();
 
       Files.delete(testLocalPath1);
       uncRootFile.refresh(false, false);
-      assertFalse("still valid: " + testFile1, testFile1.isValid());
+      assertFalse(testFile1.isValid(), "still valid: " + testFile1);
       assertThat(uncRootFile.getChildren()).isEmpty();
     }
     finally {
       RefreshQueue.getInstance().processEvents(false, List.of(new VFileDeleteEvent(this, uncRootFile)));
-      assertFalse("still valid: " + uncRootFile, uncRootFile.isValid());
+      assertFalse(uncRootFile.isValid(), "still valid: " + uncRootFile);
     }
   }
 
@@ -476,9 +482,9 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
     IoTestUtil.assumeWindows();
 
     var file = Path.of("C:\\Documents and Settings\\desktop.ini");
-    assumeTrue("Documents and Settings assumed to exist", Files.exists(file));
+    assumeTrue(Files.exists(file), "Documents and Settings assumed to exist");
 
-    VfsRootAccess.allowRootAccess(getTestRootDisposable(), file.getParent().toString().replace('\\', '/'));
+    VfsRootAccess.allowRootAccess(testRootDisposable.get(), file.getParent().toString().replace('\\', '/'));
 
     var virtualFile = myFS.refreshAndFindFileByNioFile(file);
     assertNotNull(virtualFile);
@@ -540,7 +546,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
 
   @Test
   public void testNoMoreFakeRoots() throws Exception {
-    DefaultLogger.disableStderrDumping(getTestRootDisposable());
+    DefaultLogger.disableStderrDumping(testRootDisposable.get());
     //noinspection deprecation
     TestLoggerKt.rethrowLoggedErrorsIn(() -> {
       try {
@@ -549,7 +555,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
       }
       catch (Throwable t) {
         var message = t.getMessage();
-        assertTrue(message, message.startsWith("Invalid root"));
+        assertTrue(message.startsWith("Invalid root"), message);
       }
     });
   }
@@ -564,7 +570,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
     }
     catch (Throwable t) {
       var message = t.getMessage();
-      assertTrue(message, message.startsWith("Must pass FS root path, but got"));
+      assertTrue(message.startsWith("Must pass FS root path, but got"), message);
     }
   }
 
@@ -745,7 +751,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
     assertNotNull(vFile);
 
     var updated = new int[]{0};
-    var connection = ApplicationManager.getApplication().getMessageBus().connect(getTestRootDisposable());
+    var connection = ApplicationManager.getApplication().getMessageBus().connect(testRootDisposable.get());
     connection.subscribe(VirtualFileManager.VFS_CHANGES, new BulkFileListener() {
       @Override
       public void after(@NotNull List<? extends @NotNull VFileEvent> events) {
@@ -813,7 +819,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
       for (var i = 0; i < 10_000_000; i++) {
         assertNull(virtualFileManager.findFileByUrl("temp://"));
       }
-    }).start();
+    }).runAsStressTest().start();
   }
 
   @Test
@@ -858,7 +864,8 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
     assertEquals(expected == CaseSensitivity.SENSITIVE, dir.isCaseSensitive());
   }
 
-  @Test(timeout = 30_000)
+  @Test
+  @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void specialFileDoesNotCauseHangs() {
     IoTestUtil.assumeUnix();
 
@@ -876,7 +883,8 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
       .withMessageContaining("Access to special files");
   }
 
-  @Test(timeout = 30_000)
+  @Test
+  @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void specialFileDoesNotCauseHangs_evenHiddenBehindSymlink() {
     IoTestUtil.assumeUnix();
 
@@ -938,7 +946,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
 
   @Test
   public void canonicallyCasedHardLink() throws IOException {
-    assumeTrue("Requires JRE 21+", CurrentJavaVersion.currentJavaVersion().isAtLeast(21));
+    assumeTrue(CurrentJavaVersion.currentJavaVersion().isAtLeast(21), "Requires JRE 21+");
     var original = tempDir.newFileNio("original");
     var hardLink = Files.createLink(original.resolveSibling("hardLink"), original);
     assertThat(myFS.refreshAndFindFileByNioFile(hardLink).getName()).isEqualTo(hardLink.getFileName().toString());
@@ -947,13 +955,13 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
 
   @Test
   public void canonicallyCasedDecomposedName() {
-    assumeTrue("Requires JRE 21+", CurrentJavaVersion.currentJavaVersion().isAtLeast(21));
+    assumeTrue(CurrentJavaVersion.currentJavaVersion().isAtLeast(21), "Requires JRE 21+");
     @SuppressWarnings({"SpellCheckingInspection", "NonAsciiCharacters"}) var name = "schön";
     var nfdName = Normalizer.normalize(name, Normalizer.Form.NFD);
     var nfcName = Normalizer.normalize(name, Normalizer.Form.NFC);
     var nfdFile = tempDir.newFileNio(nfdName);
     var nfcFile = nfdFile.resolveSibling(nfcName);
-    assumeTrue("Filesystem does not support normalization", Files.exists(nfcFile));
+    assumeTrue(Files.exists(nfcFile), "Filesystem does not support normalization");
     assertThat(myFS.refreshAndFindFileByNioFile(nfcFile).getName()).isEqualTo(nfdName);
   }
 
@@ -1099,7 +1107,7 @@ public class LocalFileSystemTest extends BareTestFixtureTestCase {
     var invocationsCount = new int[]{0};
     var names = new ArrayList<String>();
 
-    var connection = ApplicationManager.getApplication().getMessageBus().connect(getTestRootDisposable());
+    var connection = ApplicationManager.getApplication().getMessageBus().connect(testRootDisposable.get());
     connection.subscribe(VirtualFileManager.VFS_CHANGES, new BulkFileListener() {
       @Override
       public void after(@NotNull List<? extends @NotNull VFileEvent> events) {

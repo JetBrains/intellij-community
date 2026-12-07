@@ -2,9 +2,10 @@
 package com.intellij.openapi.fileEditor;
 
 import com.intellij.configurationStore.StoreReloadManager;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.components.ComponentManagerEx;
@@ -12,6 +13,7 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionManager;
 import com.intellij.openapi.editor.actionSystem.TypedAction;
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx;
+import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl;
 import com.intellij.openapi.fileEditor.impl.NonProjectFileWritingAccessExtension;
 import com.intellij.openapi.fileEditor.impl.NonProjectFileWritingAccessProvider;
 import com.intellij.openapi.module.EmptyModuleType;
@@ -27,19 +29,30 @@ import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.WritingAccessProvider;
 import com.intellij.testFramework.EditorTestUtil;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.testFramework.fixtures.EditorTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.EditorNotifications;
 import com.intellij.ui.EditorNotificationsImpl;
 import com.intellij.util.NullableFunction;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -48,26 +61,46 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.fileEditorManagerFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The module directory is not the project directory, as in the heavy JUnit 3 project of this test.
+ * So a file in the project directory is not in the content of the project.
+ * The project has an `.ipr` file, as the JUnit 3 project did.
+ */
+@TestApplication
+public class NonProjectFileAccessTest {
+  private final TestFixture<Project> projectFixture = FileBasedProjectFixtureKt.fileBasedProjectFixture();
+  private final TestFixture<Module> moduleFixture = moduleFixture(projectFixture, tempPathFixture(), true);
+  @SuppressWarnings("unused")
+  private final TestFixture<FileEditorManagerImpl> editorManagerFixture = fileEditorManagerFixture(projectFixture, false);
+
+  @TempDir
+  Path tempDir;
+
   private final Set<VirtualFile> myCreatedFiles = new HashSet<>();
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-
+  @BeforeEach
+  void setUp(@TestDisposable Disposable testRootDisposable) {
     Project project = getProject();
     EditorNotifications notifications = new EditorNotificationsImpl(project, ((ComponentManagerEx)project).getCoroutineScope());
-    ServiceContainerUtil.replaceService(project, EditorNotifications.class, notifications, getTestRootDisposable());
+    ServiceContainerUtil.replaceService(project, EditorNotifications.class, notifications, testRootDisposable);
     NonProjectFileWritingAccessProvider.enableChecksInTests(project);
     StoreReloadManager.Companion.getInstance(project).blockReloadingProjectOnExternalChanges();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
+  @AfterEach
+  void tearDown() {
     try {
       NonProjectFileWritingAccessProvider.setCustomUnlocker(null);
-      FileEditorManagerEx.getInstanceEx(getProject()).closeAllFiles();
-      ApplicationManager.getApplication().runWriteAction(() -> {
+      EdtTestUtil.runInEdtAndWait(() -> FileEditorManagerEx.getInstanceEx(getProject()).closeAllFiles());
+      WriteAction.runAndWait(() -> {
         for (VirtualFile each : myCreatedFiles) {
           try {
             each.delete(this);
@@ -78,16 +111,20 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
         }
       });
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
     finally {
       StoreReloadManager.Companion.getInstance(getProject()).unblockReloadingProjectOnExternalChanges();
-
-      super.tearDown();
     }
   }
 
+  private Project getProject() {
+    return projectFixture.get();
+  }
+
+  private Module getModule() {
+    return moduleFixture.get();
+  }
+
+  @Test
   public void testBasicAccessCheck() throws Exception {
     VirtualFile projectFile = createProjectFile();
     typeAndCheck(projectFile, true);
@@ -101,6 +138,7 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     typeAndCheck(nonProjectFile, null, true); // still allowed after previous Unlock
   }
 
+  @Test
   public void testDoNotLockCreatedAndCopiedFiles() throws Exception {
     VirtualFile nonProjectFile = createNonProjectFile();
     typeAndCheck(nonProjectFile, false);
@@ -121,10 +159,11 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     typeAndCheck(nonProjectFile, false); // original is still locked
   }
 
+  @Test
   public void testDoNotLockExcludedFiles() throws Exception {
     VirtualFile excludedFile = WriteAction.computeAndWait(() -> {
-      VirtualFile excludedDir = ModuleRootManager.getInstance(myModule).getContentRoots()[0].createChildDirectory(this, "excluded");
-      PsiTestUtil.addExcludedRoot(myModule, excludedDir);
+      VirtualFile excludedDir = ModuleRootManager.getInstance(getModule()).getContentRoots()[0].createChildDirectory(this, "excluded");
+      PsiTestUtil.addExcludedRoot(getModule(), excludedDir);
 
       return createFileExternally(new File(excludedDir.getPath()));
     });
@@ -132,17 +171,19 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     typeAndCheck(excludedFile, true);
   }
 
+  @Test
   public void testAccessToProjectSystemFiles() {
     PlatformTestUtil.saveProject(getProject(), true);
     VirtualFile fileUnderProjectDir = createFileExternally(new File(getProject().getBasePath()));
 
-    assertFalse(ProjectFileIndex.getInstance(getProject()).isInContent(fileUnderProjectDir));
+    assertFalse(ReadAction.computeBlocking(() -> ProjectFileIndex.getInstance(getProject()).isInContent(fileUnderProjectDir)));
 
     typeAndCheck(getProject().getProjectFile(), true);
     typeAndCheck(getProject().getWorkspaceFile(), true);
     typeAndCheck(fileUnderProjectDir, false);
   }
 
+  @Test
   public void testAccessToModuleSystemFiles() throws IOException {
     final Module moduleWithoutContentRoot = WriteCommandAction.writeCommandAction(getProject()).compute(() -> {
       String moduleName;
@@ -162,13 +203,14 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
 
     VirtualFile fileUnderNonProjectModuleDir = createFileExternally(moduleWithoutContentRoot.getModuleNioFile().getParent().toFile());
 
-    assertFalse(ProjectFileIndex.getInstance(getProject()).isInContent(fileUnderNonProjectModuleDir));
+    assertFalse(ReadAction.computeBlocking(() -> ProjectFileIndex.getInstance(getProject()).isInContent(fileUnderNonProjectModuleDir)));
 
     typeAndCheck(moduleWithoutContentRoot.getModuleFile(), true);
-    typeAndCheck(myModule.getModuleFile(), true);
+    typeAndCheck(getModule().getModuleFile(), true);
     typeAndCheck(fileUnderNonProjectModuleDir, false);
   }
 
+  @Test
   public void testAllowEditingInOneFileOnly() throws Exception {
     VirtualFile nonProjectFile1 = createNonProjectFile();
     VirtualFile nonProjectFile2 = createNonProjectFile();
@@ -184,6 +226,7 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     typeAndCheck(nonProjectFile2, null, true);
   }
 
+  @Test
   public void testAllowEditingFileInDirectory() throws Exception {
     VirtualFile nonProjectFileDir11 = createNonProjectFile();
     File dir = new File(nonProjectFileDir11.getParent().getPath());
@@ -209,6 +252,7 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     typeAndCheck(nonProjectFileDir2, false);
   }
 
+  @Test
   public void testAllowEditingInAllFiles() throws Exception {
     VirtualFile nonProjectFile1 = createNonProjectFile();
     VirtualFile nonProjectFile2 = createNonProjectFile();
@@ -224,6 +268,7 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     typeAndCheck(nonProjectFile3, true);
   }
 
+  @Test
   public void testCheckingOtherWriteAccessProvidersOnUnlock() throws Exception {
     final VirtualFile nonProjectFile1 = createNonProjectFile();
     final VirtualFile nonProjectFile2 = createNonProjectFile();
@@ -231,18 +276,19 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     final Set<VirtualFile> requested = registerWriteAccessProvider(nonProjectFile1);
 
     typeAndCheck(nonProjectFile1, false);
-    assertSameElements(requested); // not called since non-project file access is denied
+    assertThat(requested).isEmpty(); // not called since non-project file access is denied
 
     typeAndCheck(nonProjectFile1, UnlockOption.UNLOCK, false);
-    assertSameElements(requested, nonProjectFile1);
+    assertThat(requested).containsExactlyInAnyOrder(nonProjectFile1);
 
     typeAndCheck(nonProjectFile1, false); // leave file locked if other provides denied access
     requested.clear();
 
     typeAndCheck(nonProjectFile2, UnlockOption.UNLOCK, true);
-    assertSameElements(requested, nonProjectFile2);
+    assertThat(requested).containsExactlyInAnyOrder(nonProjectFile2);
   }
 
+  @Test
   public void testCheckingOtherWriteAccessProvidersOnUnlockAll() throws Exception {
     final VirtualFile nonProjectFile1 = createNonProjectFile();
     final VirtualFile nonProjectFile2 = createNonProjectFile();
@@ -254,6 +300,7 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     typeAndCheck(nonProjectFile2, true);
   }
 
+  @Test
   public void testCheckingExtensionsForWritableFiles() throws Exception {
     VirtualFile nonProjectFile1 = createNonProjectFile();
     VirtualFile nonProjectFile2 = createNonProjectFile();
@@ -281,6 +328,7 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     typeAndCheck(nonProjectFile2, false);
   }
 
+  @Test
   public void testCheckingExtensionsForNonWritableFiles() {
     VirtualFile nonProjectFile1 = createProjectFile();
     VirtualFile nonProjectFile2 = createProjectFile();
@@ -308,6 +356,7 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
     typeAndCheck(nonProjectFile2, true);
   }
 
+  @Test
   public void testEditingRecentFilesRegardlessExtensions() {
     NonProjectFileWritingAccessProvider.enableChecksInTests(true, getProject());
 
@@ -359,12 +408,12 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
 
   @NotNull
   private VirtualFile createProjectFile() {
-    return createFileExternally(new File(ModuleRootManager.getInstance(myModule).getContentRoots()[0].getPath()));
+    return createFileExternally(new File(ModuleRootManager.getInstance(getModule()).getContentRoots()[0].getPath()));
   }
 
   @NotNull
   private VirtualFile createNonProjectFile() throws IOException {
-    return createFileExternally(FileUtil.createTempDirectory("tmp", null));
+    return createFileExternally(Files.createTempDirectory(tempDir, "tmp").toFile());
   }
 
   @NotNull
@@ -392,20 +441,21 @@ public class NonProjectFileAccessTest extends HeavyFileEditorManagerTestCase {
   private void typeAndCheck(VirtualFile file,
                             @Nullable final UnlockOption option,
                             boolean fileHasBeenChanged) {
-    Editor editor = getEditor(file);
+    Editor editor = EdtTestUtil.runInEdtAndGet(() -> getEditor(file));
 
     NullableFunction<List<VirtualFile>, UnlockOption> unlocker =
       files -> option;
     NonProjectFileWritingAccessProvider.setCustomUnlocker(unlocker);
 
-    String before = editor.getDocument().getText();
-    typeInChar(editor, 'a');
+    String before = ReadAction.computeBlocking(() -> editor.getDocument().getText());
+    EdtTestUtil.runInEdtAndWait(() -> typeInChar(editor, 'a'));
 
+    String after = ReadAction.computeBlocking(() -> editor.getDocument().getText());
     if (fileHasBeenChanged) {
-      assertEquals("Text should be changed", 'a' + before, editor.getDocument().getText());
+      assertEquals('a' + before, after, "Text should be changed");
     }
     else {
-      assertEquals("Text should not be changed", before, editor.getDocument().getText());
+      assertEquals(before, after, "Text should not be changed");
     }
   }
 

@@ -1,22 +1,25 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.vfs;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.ex.dummy.DummyFileSystem;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
 import static com.intellij.openapi.util.Pair.pair;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-public class DummyFileSystemTest extends BareTestFixtureTestCase {
+@TestApplication
+public class DummyFileSystemTest {
   @Test
-  public void testDeletionEvents() throws IOException {
+  public void testDeletionEvents(@TestDisposable Disposable testRootDisposable) throws IOException {
     DummyFileSystem fs = new DummyFileSystem();
 
     Pair<VirtualFile, VirtualFile> pair = WriteAction.computeAndWait(() -> {
@@ -40,7 +43,7 @@ public class DummyFileSystemTest extends BareTestFixtureTestCase {
         events[1] = e;
       }
     };
-    fs.addVirtualFileListenerBackgroundable(listener, getTestRootDisposable());
+    fs.addVirtualFileListenerBackgroundable(listener, testRootDisposable);
 
     WriteAction.runAndWait(() -> file.delete(this));
 

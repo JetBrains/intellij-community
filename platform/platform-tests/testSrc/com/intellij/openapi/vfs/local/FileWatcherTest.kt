@@ -2,6 +2,7 @@
 package com.intellij.openapi.vfs.local
 
 import com.intellij.concurrency.JobScheduler
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.diagnostic.logger
@@ -33,24 +34,26 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.testFramework.RunAll
 import com.intellij.testFramework.TestLoggerFactory
 import com.intellij.testFramework.VfsTestUtil
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.rules.TempDirectoryExtension
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.TimeoutUtil
 import com.intellij.util.concurrency.Semaphore
 import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeFalse
-import org.junit.Assume.assumeTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -70,11 +73,15 @@ import kotlin.io.path.pathString
 import kotlin.io.path.writeText
 
 @OptIn(ExperimentalPathApi::class, LowLevelLocalMachineAccess::class)
-class FileWatcherTest : BareTestFixtureTestCase() {
+@TestApplication
+class FileWatcherTest {
   //<editor-fold desc="Set up / tear down">
   private val LOG = logger<FileWatcherTest>()
 
-  @Rule @JvmField val tempDir = TempDirectory()
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @JvmField @RegisterExtension val tempDir = TempDirectoryExtension()
 
   private lateinit var fs: LocalFileSystem
   private lateinit var vfsTempDir: VirtualFile
@@ -85,9 +92,10 @@ class FileWatcherTest : BareTestFixtureTestCase() {
   private val watcherEvents = Semaphore()
   private val resetHappened = AtomicBoolean()
 
-  @Before fun setUp() {
+  @BeforeEach fun setUp(testInfo: TestInfo) {
+    val testName = testInfo.testMethod.get().name.removePrefix("test")
     TestLoggerFactory.enableTraceLogging(testRootDisposable, NativeFileWatcherImpl::class.java, FileWatcherTest::class.java)
-    LOG.debug("================== setting up " + getTestName(false) + " ==================")
+    LOG.debug("================== setting up " + testName + " ==================")
 
     fs = LocalFileSystem.getInstance()
     vfsTempDir = refresh(tempDir.rootPath)
@@ -105,11 +113,12 @@ class FileWatcherTest : BareTestFixtureTestCase() {
       }
     }
 
-    LOG.debug("================== setting up " + getTestName(false) + " ==================")
+    LOG.debug("================== setting up " + testName + " ==================")
   }
 
-  @After fun tearDown() {
-    LOG.debug("================== tearing down " + getTestName(false) + " ==================")
+  @AfterEach fun tearDown(testInfo: TestInfo) {
+    val testName = testInfo.testMethod.get().name.removePrefix("test")
+    LOG.debug("================== tearing down " + testName + " ==================")
 
     RunAll(
       { scheduledJob.getAndSet(null)?.cancel(false) },
@@ -122,7 +131,7 @@ class FileWatcherTest : BareTestFixtureTestCase() {
       },
     ).run()
 
-    LOG.debug("================== tearing down " + getTestName(false) + " ==================")
+    LOG.debug("================== tearing down " + testName + " ==================")
   }
   //</editor-fold>
 
@@ -154,7 +163,7 @@ class FileWatcherTest : BareTestFixtureTestCase() {
   }
 
   @Test fun testNonCanonicallyNamedFileRoot() {
-    assumeTrue("case-insensitive FS only", !SystemInfo.isFileSystemCaseSensitive)
+    assumeTrue(!SystemInfo.isFileSystemCaseSensitive, "case-insensitive FS only")
 
     val file = tempDir.newFileNio("test.txt")
     refresh(file)
@@ -616,7 +625,7 @@ class FileWatcherTest : BareTestFixtureTestCase() {
     val file2 = tempDir.newFileNio("top/root/2.txt")
     refresh(top)
     val fsRoot = top.root
-    assertTrue("can't guess root of ${top}", Files.isDirectory(fsRoot))
+    assertTrue(Files.isDirectory(fsRoot), "can't guess root of ${top}")
 
     val request = watch(root)
     assertEvents({ arrayOf(file1, file2).forEach { it.writeText("new content") } }, mapOf(file2 to 'U'))
@@ -632,7 +641,7 @@ class FileWatcherTest : BareTestFixtureTestCase() {
   }
 
   @Test fun testLineBreaksInName() {
-    assumeTrue("Unix-only", OS.isGenericUnix())
+    assumeTrue(OS.isGenericUnix(), "Unix-only")
 
     val root = tempDir.newDirectoryPath("root")
     val file = tempDir.newFileNio("root/weird\ndir\nname/weird\nfile\nname")
@@ -654,7 +663,7 @@ class FileWatcherTest : BareTestFixtureTestCase() {
   }
 
   @Test fun testFileCaseChange() {
-    assumeTrue("case-insensitive FS only", !SystemInfo.isFileSystemCaseSensitive)
+    assumeTrue(!SystemInfo.isFileSystemCaseSensitive, "case-insensitive FS only")
 
     val root = tempDir.newDirectoryPath("root")
     val file = tempDir.newFileNio("root/file.txt")
@@ -673,7 +682,7 @@ class FileWatcherTest : BareTestFixtureTestCase() {
 
   @Test fun testUnicodePaths() {
     val name = getUnicodeName()
-    assumeTrue("Unicode names not supported", name != null)
+    assumeTrue(name != null, "Unicode names not supported")
 
     val root = tempDir.newDirectoryPath(name!!)
     val file = tempDir.newFileNio("${name}/${name}.txt")
@@ -684,7 +693,7 @@ class FileWatcherTest : BareTestFixtureTestCase() {
   }
 
   @Test fun testDisplacementByIsomorphicTree() {
-    assumeFalse("macOS-incompatible", OS.CURRENT == OS.macOS)
+    assumeFalse(OS.CURRENT == OS.macOS, "macOS-incompatible")
 
     val top = tempDir.newDirectoryPath("top")
     val root = tempDir.newDirectoryPath("top/root")
@@ -769,7 +778,7 @@ class FileWatcherTest : BareTestFixtureTestCase() {
 
     watcherEvents.waitFor(timeout)
     watcherEvents.up()
-    assumeFalse("reset happened", resetHappened.get())
+    assumeFalse(resetHappened.get(), "reset happened")
     LOG.debug("** done waiting")
 
     val events = VfsTestUtil.getEvents { fs.refresh(false) }

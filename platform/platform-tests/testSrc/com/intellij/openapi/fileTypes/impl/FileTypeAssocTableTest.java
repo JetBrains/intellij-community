@@ -3,18 +3,22 @@ package com.intellij.openapi.fileTypes.impl;
 
 import com.intellij.openapi.fileTypes.FileNameMatcher;
 import com.intellij.openapi.util.Pair;
-import com.intellij.testFramework.UsefulTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.jps.model.fileTypes.FileNameMatcherFactory;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-public class FileTypeAssocTableTest extends UsefulTestCase {
+@TestApplication
+public class FileTypeAssocTableTest {
 
   // This should still pass even without the fix for IJPL-149806,  as wildcard patterns
   // are always tried before extension patterns (like this single-segment one).
+  @Test
   public void testWildcardPatternIsMoreSpecificThanExtensionPattern() {
     var table = createAssocTable(
       new Pair<>("*.bar", "foobar"),
@@ -32,6 +36,7 @@ public class FileTypeAssocTableTest extends UsefulTestCase {
   // We do this to resolve the aforementioned IJPL-149806 issue.
 
   // We consider longer patterns to be more specific than shorter patterns.
+  @Test
   public void testLongerWildcardPatternIsMoreSpecific() {
     var table = createAssocTable(
       new Pair<>("*.foo.bar", "foobar"),
@@ -46,6 +51,7 @@ public class FileTypeAssocTableTest extends UsefulTestCase {
 
   // If the patterns are of equal length, compare them lexicographically except for * and ?,
   // which we treat as — respectively — least and next-to-least-specific characters.
+  @Test
   public void testLettersMoreSpecificThanWildcards() {
     var table = createAssocTable(
       new Pair<>("*.p??", "pdf"),
@@ -62,6 +68,7 @@ public class FileTypeAssocTableTest extends UsefulTestCase {
   // Because we have a stable ordering of patterns — first by length, then by lexicographical
   // comparison except wildcards, then by ? and then finally by * — then insertion order shouldn't
   // change which pattern is recognised as more specific
+  @Test
   public void testSpecificityDoesntDependOnInsertionOrder() {
     var table1 = createAssocTable(
       new Pair<>("*.p??", "pdf"),
@@ -83,6 +90,7 @@ public class FileTypeAssocTableTest extends UsefulTestCase {
   // An unfortunate side-effect of this rather simple concept of pattern specificity is
   // that some patterns might be counterintuitively preferred over others, such as in this
   // case that is used to document the current behaviour of the class.
+  @Test
   public void testLongerWildcardPatternIsMoreSpecific22() {
     var table = createAssocTable(
       new Pair<>("*.foo.cpp", "cpp"),

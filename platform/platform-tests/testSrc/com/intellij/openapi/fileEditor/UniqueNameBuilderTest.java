@@ -3,9 +3,12 @@ package com.intellij.openapi.fileEditor;
 
 import com.intellij.filename.UniqueNameBuilder;
 import com.intellij.openapi.fileEditor.impl.UniqueNameEditorTabTitleProviderKt;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class UniqueNameBuilderTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class UniqueNameBuilderTest {
+  @Test
   public void testSimple() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("", "/");
     builder.addPath("A", "/Users/yole/idea/foo/bar.java");
@@ -14,6 +17,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("baz/bar.java", builder.getShortPath("B"));
   }
 
+  @Test
   public void testTwoLevel() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("", "/");
     builder.addPath("A", "/Users/yole/idea/foo/buy/index.html");
@@ -22,6 +26,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("bar/…/index.html", builder.getShortPath("B"));
   }
   
+  @Test
   public void testThreeLevel() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("", "/");
     builder.addPath("A", "/Users/yole/idea/foo/before/somedir/index.html");
@@ -41,6 +46,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("fabrique/bar/after/…/index.html", builder.getShortPath("B3"));
   }
 
+  @Test
   public void testSeparator() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("", "\\");
     builder.addPath("A", "/Users/yole/idea/foo/buy/index.html");
@@ -48,6 +54,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("foo\\…\\index.html", builder.getShortPath("A"));
   }
 
+  @Test
   public void testRoot() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("/Users/yole/idea", "/");
     builder.addPath("A", "/Users/yole/idea/build/scripts/layouts.gant");
@@ -62,6 +69,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("community/…/layouts.gant", builder.getShortPath("B"));
   }
 
+  @Test
   public void testShortenNames() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("/Users/yole/idea", "/");
     builder.addPath("A", "/Users/yole/idea/build/scripts/layouts.gant");
@@ -70,6 +78,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("community/…/layouts.gant", builder.getShortPath("B"));
   }
 
+  @Test
   public void testShortenNamesUnique() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("/Users/yole/idea", "/");
     builder.addPath("A", "/Users/yole/idea/pycharm/download/index.html");
@@ -80,6 +89,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("fabrique/download/index.html", builder.getShortPath("C"));
   }
 
+  @Test
   public void testShortenNamesUnique2() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("/Users/yole/idea", "/");
     builder.addPath("A", "source/components/views/something/tmpl/default.php");
@@ -88,6 +98,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("something_else/…/default.php", builder.getShortPath("B"));
   }
 
+  @Test
   public void testShortenNamesUnique3() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("/js/js.tests/build/node", "/");
     builder.addPath("A", "/js/js.tests/build/node/out-per-module/codegen/firBox/specialBuiltins/throwableImpl_v5.js");
@@ -100,6 +111,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("out-per-module-min/…/firBox/…/throwableImpl_v5.js", builder.getShortPath("D"));
   }
 
+  @Test
   public void testShortenNamesUnique4() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("", "/");
     builder.addPath("A", "foo1/bar/baar/baz1/qux/quux1/quuux/index.html");
@@ -116,6 +128,7 @@ public class UniqueNameBuilderTest extends TestCase {
     assertEquals("foo2/…/quux2/…/index.html", builder.getShortPath("F"));
   }
 
+  @Test
   public void testFilesWithoutExtensions() {
     UniqueNameBuilder<String> builder = new UniqueNameBuilder<>("", "/");
     builder.addPath("A", "foo/.htaccess");

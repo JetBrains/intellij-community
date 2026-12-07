@@ -3,9 +3,9 @@ package com.intellij.openapi.vfs.impl;
 
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.local.CoreLocalFileSystem;
-import com.intellij.testFramework.rules.TempDirectory;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -14,13 +14,18 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class CoreLocalFileSystemTest {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+  @TempDir Path tempDir;
 
   private final CoreLocalFileSystem myLocalFs = new CoreLocalFileSystem();
 
+  @BeforeEach
+  void setUp() throws IOException {
+    tempDir = tempDir.toRealPath();
+  }
+
   @Test
   public void basics() throws IOException {
-    Path dir = tempDir.newDirectory("dir").toPath();
+    Path dir = Files.createDirectory(tempDir.resolve("dir"));
     Path f1 = Files.writeString(dir.resolve("f1"), "123");
 
     VirtualFile vd = myLocalFs.findFileByNioFile(dir);

@@ -8,17 +8,17 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileVisitor;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.Function;
 import com.intellij.util.containers.MultiMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -32,14 +32,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-public class VirtualFileVisitorTest extends BareTestFixtureTestCase {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+@TestApplication
+public class VirtualFileVisitorTest {
+  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
 
   private VirtualFile myRoot;
 
-  @Before
+  @BeforeEach
   public void setUp() throws IOException {
     IoTestUtil.assumeSymLinkCreationIsSupported();
 
@@ -59,7 +60,7 @@ public class VirtualFileVisitorTest extends BareTestFixtureTestCase {
     myRoot = tempDir.getVirtualFileRoot();
   }
 
-  @After
+  @AfterEach
   public void tearDown() {
     myRoot = null;
   }

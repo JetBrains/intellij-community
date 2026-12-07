@@ -2,13 +2,16 @@
 package com.intellij.openapi.fileEditor.impl;
 
 import com.intellij.ide.actionsOnSave.impl.ActionsOnSaveManager;
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.internal.statistic.FUCollectorTestCase;
 import com.intellij.mock.MockVirtualFile;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.editor.event.DocumentEvent;
@@ -17,11 +20,10 @@ import com.intellij.openapi.editor.ex.DocumentEx;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileDocumentManager.ConflictResolution;
 import com.intellij.openapi.fileEditor.FileDocumentManagerListener;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.openapi.vfs.CharsetToolkit;
 import com.intellij.openapi.vfs.DeprecatedVirtualFileSystem;
 import com.intellij.openapi.vfs.NonPhysicalFileSystem;
@@ -32,14 +34,19 @@ import com.intellij.openapi.vfs.VirtualFileSystem;
 import com.intellij.openapi.vfs.newvfs.events.VFileContentChangeEvent;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.common.ThreadUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.LocalTimeCounter;
 import com.intellij.util.MemoryDumpHelper;
+import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ref.GCUtil;
@@ -49,15 +56,20 @@ import com.jetbrains.fus.reporting.model.lion3.LogEvent;
 import kotlin.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -68,18 +80,38 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class FileDocumentManagerImplTest {
+  private static final Logger LOG = Logger.getInstance(FileDocumentManagerImplTest.class);
+
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private final TestFixture<Path> tempDirFixture = tempPathFixture();
+
   private FileDocumentManagerImpl myDocumentManager;
   private Boolean myAskReloadFromDiskResult;
   private VirtualFile myConflictDialogFile;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp(@TestDisposable Disposable testRootDisposable) {
     myAskReloadFromDiskResult = null;
     myConflictDialogFile = null;
     FileDocumentManagerImpl impl = (FileDocumentManagerImpl)FileDocumentManager.getInstance();
-    impl.setAskReloadFromDisk(getTestRootDisposable(), new MemoryDiskConflictResolver() {
+    impl.setAskReloadFromDisk(testRootDisposable, new MemoryDiskConflictResolver() {
       @Override
       protected @NotNull DialogResult askReloadFromDisk(@NotNull VirtualFile file, @NotNull Document document) {
         if (myAskReloadFromDiskResult == null) {
@@ -93,103 +125,107 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     myDocumentManager = impl;
   }
 
-  @Override
-  protected void tearDown() throws Exception {
+  @AfterEach
+  void tearDown() {
     myAskReloadFromDiskResult = null;
     myConflictDialogFile = null;
     myDocumentManager = null;
-    super.tearDown();
   }
 
+  @Test
   public void testGetCachedDocument_Cached() {
     final Document cachedDocument = myDocumentManager.getCachedDocument(new MockVirtualFile("test.txt"));
     assertNull(cachedDocument);
   }
 
+  @Test
   public void testGetCachedDocument_NotCached() throws Exception {
     final VirtualFile file = createFile();
-    final Document document = myDocumentManager.getDocument(file);
+    final Document document = getDocument(file);
 
     assertSame(myDocumentManager.getCachedDocument(file), document);
   }
 
+  @Test
   public void testGetDocument_CreateNew() throws Exception {
     final VirtualFile file = createFile();
-    final Document document = myDocumentManager.getDocument(file);
+    final Document document = getDocument(file);
     assertNotNull(document);
     assertEquals("test", document.getText());
     assertEquals(file.getModificationStamp(), document.getModificationStamp());
     assertEquals(file.isWritable(), document.isWritable());
   }
 
+  @Test
   public void testGetDocument_CreateNew_ReadOnly() throws Exception {
     final VirtualFile file = createFile();
-    ApplicationManager.getApplication().runWriteAction((ThrowableComputable<Object, IOException>)() -> {
-      file.setWritable(false);
-      return null;
-    });
+    WriteAction.runAndWait(() -> file.setWritable(false));
 
-    final Document document = myDocumentManager.getDocument(file);
+    final Document document = getDocument(file);
     assertNotNull(document);
     assertEquals("test", document.getText());
     assertEquals(file.getModificationStamp(), document.getModificationStamp());
     assertEquals(file.isWritable(), document.isWritable());
   }
 
+  @Test
   public void testGetDocument_ReturnCachedValueTwice() throws Exception {
     final VirtualFile file = createFile();
-    final Document document = myDocumentManager.getDocument(file);
+    final Document document = getDocument(file);
     assertNotNull(document);
     assertEquals("test", document.getText());
 
-    final Document document2 = myDocumentManager.getDocument(file);
+    final Document document2 = getDocument(file);
     assertSame(document2, document);
   }
 
+  @Test
   public void testGetDocument_CreatesNewAfterGCed() throws Exception {
     final VirtualFile file = createFile();
-    Document document = myDocumentManager.getDocument(file);
+    Document document = getDocument(file);
     int idCode = System.identityHashCode(document);
     //noinspection UnusedAssignment
     document = null;
 
     GCWatcher.tracking(myDocumentManager.getCachedDocument(file)).ensureCollected();
 
-    document = myDocumentManager.getDocument(file);
+    document = getDocument(file);
     assertTrue(idCode != System.identityHashCode(document));
   }
 
+  @Test
   public void testHardRegisteredNonPhysicalDocumentRemovedFromWeakCache() {
     VirtualFile file = new NonLightNonPhysicalVirtualFile("nonPhysical.txt", "test");
-    Document document = myDocumentManager.getDocument(file);
+    Document document = getDocument(file);
     assertNotNull(
-      "The test file should have a document before hard registration",
-      document
+      document,
+      "The test file should have a document before hard registration"
     );
     assertNotNull(
-      "Non-LightVirtualFile documents start in myDocumentCache",
-      myDocumentManager.getDocumentFromCacheInTests(file)
+      myDocumentManager.getDocumentFromCacheInTests(file),
+      "Non-LightVirtualFile documents start in myDocumentCache"
     );
 
     FileDocumentManagerBase.registerDocument(document, file);
 
     assertSame(
-      "Cached document lookup should keep working via HARD_REF_TO_DOCUMENT_KEY",
       document,
-      myDocumentManager.getCachedDocument(file)
+      myDocumentManager.getCachedDocument(file),
+      "Cached document lookup should keep working via HARD_REF_TO_DOCUMENT_KEY"
     );
     assertNull(
-      "Hard-bound documents must not leave a strong file key in myDocumentCache",
-      myDocumentManager.getDocumentFromCacheInTests(file)
+      myDocumentManager.getDocumentFromCacheInTests(file),
+      "Hard-bound documents must not leave a strong file key in myDocumentCache"
     );
   }
 
-  public void testRegisterDocumentFiresBindingEventOnlyWhenBindingChanges() {
+  @Test
+  public void testRegisterDocumentFiresBindingEventOnlyWhenBindingChanges(@TestDisposable Disposable testRootDisposable) {
     LightVirtualFile file = new LightVirtualFile("light.txt", "test");
     LightVirtualFile otherFile = new LightVirtualFile("other.txt", "test");
     Document document = EditorFactory.getInstance().createDocument("test");
     List<VirtualFile> oldFiles = new ArrayList<>();
-    ApplicationManager.getApplication().getMessageBus().connect(getTestRootDisposable())
+    ApplicationManager.getApplication().getMessageBus().connect(testRootDisposable)
       .subscribe(FileDocumentBindingListener.TOPIC, (doc, oldFile, newFile) -> {
         if (doc == document) oldFiles.add(oldFile);
       });
@@ -203,24 +239,27 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     assertSame(document, myDocumentManager.getCachedDocument(otherFile));
   }
 
+  @Test
   public void testGetUnsavedDocuments_NoDocuments() {
     final Document[] unsavedDocuments = myDocumentManager.getUnsavedDocuments();
     assertEquals(0, unsavedDocuments.length);
   }
 
+  @Test
   public void testGetUnsavedDocuments_CreatedDocument() throws Exception {
     final VirtualFile file = createFile();
-    myDocumentManager.getDocument(file);
+    getDocument(file);
 
     final Document[] unsavedDocuments = myDocumentManager.getUnsavedDocuments();
     assertEquals(0, unsavedDocuments.length);
   }
 
+  @Test
   public void testGetUnsavedDocuments_ModifiedDocument() throws Exception {
     final VirtualFile file = createFile();
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "xxx"));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "xxx"));
 
 
     final Document[] unsavedDocuments = myDocumentManager.getUnsavedDocuments();
@@ -229,30 +268,33 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     assertEquals("test", new String(file.contentsToByteArray(), StandardCharsets.UTF_8));
   }
 
+  @Test
   public void testGetUnsavedDocuments_afterSaveAllDocuments() throws Exception {
     final VirtualFile file = createFile();
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "xxx"));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "xxx"));
 
 
-    myDocumentManager.saveAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveAllDocuments());
     final Document[] unsavedDocuments = myDocumentManager.getUnsavedDocuments();
     assertEquals(0, unsavedDocuments.length);
   }
 
+  @Test
   public void testGetUnsavedDocuments_afterSaveDocuments() throws Exception {
     final VirtualFile file = createFile();
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "xxx"));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "xxx"));
 
 
-    myDocumentManager.saveDocument(document);
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveDocument(document));
     final Document[] unsavedDocuments = myDocumentManager.getUnsavedDocuments();
     assertEquals(0, unsavedDocuments.length);
   }
 
+  @Test
   public void testGetUnsavedDocuments_afterSaveDocumentWithProblems() throws Exception {
     try {
       final VirtualFile file = new MockVirtualFile("test.txt", "test") {
@@ -263,13 +305,13 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
         }
       };
 
-      final Document document = myDocumentManager.getDocument(file);
-      assertNotNull(file.toString(), document);
-      WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "xxx"));
+      final Document document = getDocument(file);
+      assertNotNull(document, file.toString());
+      WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "xxx"));
 
 
       try {
-        myDocumentManager.saveDocument(document);
+        EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveDocument(document));
         fail("must throw IOException");
       }
       catch (RuntimeException e) {
@@ -282,115 +324,123 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
       assertEquals("test", new String(file.contentsToByteArray(), StandardCharsets.UTF_8));
     }
     finally {
-      ApplicationManager.getApplication().runWriteAction(() -> myDocumentManager.dropAllUnsavedDocuments());
+      WriteAction.runAndWait(() -> myDocumentManager.dropAllUnsavedDocuments());
     }
   }
 
+  @Test
   public void testUnsavedDocument_DoNotGC() throws Exception {
     final VirtualFile file = createFile();
-    Document document = myDocumentManager.getDocument(file);
+    Document document = getDocument(file);
     int idCode = System.identityHashCode(document);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject,
-                                             () -> Objects.requireNonNull(myDocumentManager.getDocument(file)).insertString(0, "xxx"));
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(),
+                                             () -> Objects.requireNonNull(getDocument(file)).insertString(0, "xxx"));
 
     //noinspection UnusedAssignment
     document = null;
 
     GCUtil.tryGcSoftlyReachableObjects();
 
-    document = myDocumentManager.getDocument(file);
+    document = getDocument(file);
     assertEquals(idCode, System.identityHashCode(document));
   }
 
+  @Test
   public void testUnsavedDocument_GcAfterSave() throws Exception {
     final VirtualFile file = createFile();
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject,
-                                             () -> Objects.requireNonNull(myDocumentManager.getDocument(file)).insertString(0, "xxx"));
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(),
+                                             () -> Objects.requireNonNull(getDocument(file)).insertString(0, "xxx"));
 
     //noinspection UnusedAssignment
     document = null;
 
-    myDocumentManager.saveAllDocuments();
-    UIUtil.dispatchAllInvocationEvents();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myDocumentManager.saveAllDocuments();
+      UIUtil.dispatchAllInvocationEvents();
+    });
     // "Actions on save" manager retains documents to be saved to run some actions on them
-    Future<?> future = ApplicationManager.getApplication().executeOnPooledThread(() ->
-      ActionsOnSaveManager.Companion.getInstance(myProject).waitForTasks()
-    );
-    PlatformTestUtil.waitWithEventsDispatching("Could not finish auto-correction in 10 seconds", () -> future.isDone(), 10);
+    ActionsOnSaveManager.Companion.getInstance(projectFixture.get()).waitForTasks();
 
-    GCWatcher.tracking(myDocumentManager.getDocument(file)).ensureCollected();
+    GCWatcher.tracking(getDocument(file)).ensureCollected();
 
     assertNull(myDocumentManager.getCachedDocument(file));
   }
 
+  @Test
   public void testSaveDocument_DocumentWasNotChanged() throws Exception {
     final VirtualFile file = createFile();
     final long stamp = file.getModificationStamp();
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    myDocumentManager.saveDocument(document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveDocument(document));
     assertEquals(stamp, file.getModificationStamp());
   }
 
+  @Test
   public void testSaveDocument_DocumentWasChanged() throws Exception {
     final VirtualFile file = createFile();
     final long stamp = file.getModificationStamp();
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.insertString(0, "xxx "));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "xxx "));
 
 
-    myDocumentManager.saveDocument(document);
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveDocument(document));
     assertTrue(stamp != file.getModificationStamp());
     assertEquals(document.getModificationStamp(), file.getModificationStamp());
     assertEquals("xxx test", new String(file.contentsToByteArray(), StandardCharsets.UTF_8));
   }
 
+  @Test
   public void testSaveAllDocuments_DocumentWasChanged() throws Exception {
     final VirtualFile file = createFile();
     final long stamp = file.getModificationStamp();
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.insertString(0, "xxx "));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "xxx "));
 
-    myDocumentManager.saveAllDocuments();
-    Assert.assertNotEquals(stamp, file.getModificationStamp());
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveAllDocuments());
+    assertNotEquals(stamp, file.getModificationStamp());
     assertEquals("xxx test", new String(file.contentsToByteArray(), StandardCharsets.UTF_8));
   }
 
+  @Test
   public void testGetFile() throws Exception {
     final VirtualFile file = createFile();
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
     assertSame(file, myDocumentManager.getFile(document));
   }
 
+  @Test
   public void testConvertSeparators() {
     final VirtualFile file = new MockVirtualFile("test.txt", "test\rtest");
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
     assertEquals("test\ntest", document.getText());
   }
 
+  @Test
   public void testRememberSeparators() throws Exception {
     final VirtualFile file = new MockVirtualFile("test.txt", "test\rtest");
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.insertString(0, "xxx "));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "xxx "));
 
-    myDocumentManager.saveAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveAllDocuments());
     assertEquals("xxx test\rtest", new String(file.contentsToByteArray(), StandardCharsets.UTF_8));
   }
 
+  @Test
   public void testContentChanged_reloadsAfterTheVfsCachedTheOldContent() throws Exception {
     VirtualFile file = createFile("cached.txt", "old content");
     assertEquals("old content", new String(file.contentsToByteArray(), StandardCharsets.UTF_8));
 
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
 
     changeOnDisk(file, "the brand new content");
 
@@ -398,35 +448,41 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     assertEquals(file.getModificationStamp(), document.getModificationStamp());
   }
 
+  @Test
   public void testContentChanged_reloadsChangeOfTheSameLength() throws Exception {
     VirtualFile file = createFile("same-length.txt", "aaaaaaa");
     assertEquals("aaaaaaa", new String(file.contentsToByteArray(), StandardCharsets.UTF_8));
 
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
 
     changeOnDisk(file, "bbbbbbb");
 
     assertEquals("bbbbbbb", document.getText());
   }
 
+  @Test
   public void testContentChanged_keepsTheBomOfTheChangedFile() throws Exception {
     VirtualFile file = createFile("bom.txt", "");
     changeOnDisk(file, bytesWithUtf8Bom("first"));
-    file.refresh(false, false);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      file.refresh(false, false);
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    });
 
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
     assertEquals("first", document.getText());
-    Assert.assertArrayEquals(CharsetToolkit.UTF8_BOM, file.getBOM());
+    assertArrayEquals(CharsetToolkit.UTF8_BOM, file.getBOM());
 
     changeOnDisk(file, bytesWithUtf8Bom("second"));
-    file.refresh(false, false);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      file.refresh(false, false);
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    });
 
     assertEquals("second", document.getText());
-    Assert.assertArrayEquals(CharsetToolkit.UTF8_BOM, file.getBOM());
+    assertArrayEquals(CharsetToolkit.UTF8_BOM, file.getBOM());
   }
 
   private static byte[] bytesWithUtf8Bom(@NotNull String text) {
@@ -439,7 +495,7 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
 
   private static void changeOnDisk(@NotNull VirtualFile file, byte @NotNull [] content) throws IOException {
     writeToDisk(file, content);
-    file.refresh(false, false);
+    EdtTestUtil.runInEdtAndWait(() -> file.refresh(false, false));
   }
 
   /**
@@ -453,7 +509,7 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     FileUtil.writeToFile(ioFile, content);
     // make sure the FS's written file on disk to ensure the file stamp's changed to ensure the refresh's picked this file up and's refreshed it to ensure the document text's updated
     boolean modified = ioFile.setLastModified(oldTimestamp + 2000);
-    assertTrue("cannot move the timestamp of " + ioFile, modified);
+    assertTrue(modified, "cannot move the timestamp of " + ioFile);
     loaded = FileUtil.loadFileBytes(ioFile);
     if (!Arrays.equals(loaded, content)) {
     // WTF but it does happen
@@ -464,10 +520,17 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     }}
   }
 
+  @Test
   public void testContentChanged_noDocument() throws Exception {
     final VirtualFile file = createFile();
     setFileText(file, "xxx");
     assertNull(myDocumentManager.getCachedDocument(file));
+  }
+
+  private @NotNull File createTempFile(@NotNull String name, @NotNull String text) throws IOException {
+    Path file = Files.createTempDirectory(tempDirFixture.get(), "").resolve(name);
+    Files.writeString(file, text);
+    return file.toFile();
   }
 
   private VirtualFile createFile(String name, String content) throws IOException {
@@ -480,24 +543,27 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     return createFile("test.txt", "test");
   }
 
+  @Test
   public void testContentChanged_documentPresent() throws Exception {
     VirtualFile file = createFile();
-    Document document = myDocumentManager.getDocument(file);
+    Document document = getDocument(file);
     setFileText(file, "xxx");
-    assertNotNull(file.toString(), document);
+    assertNotNull(document, file.toString());
     assertEquals("xxx", document.getText());
     assertEquals(file.getModificationStamp(), document.getModificationStamp());
   }
 
+  @Test
   public void testContentChanged_ignoreEventsFromSelf() throws Exception {
     final VirtualFile file = createFile("test.txt", "test\rtest");
-    Document document = myDocumentManager.getDocument(file);
+    Document document = getDocument(file);
     setBinaryContent(file, "xxx".getBytes(StandardCharsets.UTF_8), -1, -1, myDocumentManager);
 
-    assertNotNull(file.toString(), document);
+    assertNotNull(document, file.toString());
     assertEquals("test\ntest", document.getText());
   }
 
+  @Test
   public void testContentChanged_ignoreEventsFromSelfOnSave() {
     final VirtualFile file = new MockVirtualFile("test.txt", "test\rtest") {
       @NotNull
@@ -516,35 +582,40 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
         };
       }
     };
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.insertString(0, "xxx"));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "xxx"));
 
     final long stamp = document.getModificationStamp();
 
-    myDocumentManager.saveAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveAllDocuments());
     assertEquals(stamp, document.getModificationStamp());
   }
 
+  @Test
   public void testContentChanged_reloadChangedDocument() throws Exception {
     checkReloadChangedDocument();
   }
 
+  @Test
   public void testContentChanged_reloadChangedDocumentWhileWriteActionIsPending() throws Exception {
-    Future<?> writeAction = startPendingBackgroundWriteAction();
-    checkReloadChangedDocument();
-    PlatformTestUtil.waitForFuture(writeAction);
+    // one EDT block: the write action stays pending only while this thread holds the write-intent lock
+    EdtTestUtil.runInEdtAndWait(() -> {
+      Future<?> writeAction = startPendingBackgroundWriteAction();
+      checkReloadChangedDocument();
+      PlatformTestUtil.waitForFuture(writeAction);
+    });
   }
 
   private void checkReloadChangedDocument() throws IOException {
     final VirtualFile file = createFile();
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.insertString(0, "zzz"));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "zzz"));
 
     myAskReloadFromDiskResult = Boolean.TRUE;
     setFileText(file, "xxx");
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
 
     assertEquals("xxx", document.getText());
     assertEquals(file.getModificationStamp(), document.getModificationStamp());
@@ -561,26 +632,27 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
       () -> ApplicationManager.getApplication().runWriteAction(() -> { }));
     long start = System.currentTimeMillis();
     while (!ApplicationManagerEx.getApplicationEx().isWriteActionPending()) {
-      assertFalse("the write action ran before it was pending", writeAction.isDone());
-      assertTrue("the write action is not pending after 10 seconds", System.currentTimeMillis() - start < 10_000);
+      assertFalse(writeAction.isDone(), "the write action ran before it was pending");
+      assertTrue(System.currentTimeMillis() - start < 10_000, "the write action is not pending after 10 seconds");
       TimeoutUtil.sleep(1);
     }
     return writeAction;
   }
 
+  @Test
   public void testContentChanged_DoNotReloadChangedDocument() throws Exception {
     final VirtualFile file = createFile();
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.insertString(0, "old "));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "old "));
 
     myAskReloadFromDiskResult = Boolean.FALSE;
     long oldDocumentStamp = document.getModificationStamp();
 
     setBinaryContent(file, "xxx".getBytes(StandardCharsets.UTF_8));
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
 
-    assertSame("Expected a conflict dialog for the changed file", file, myConflictDialogFile);
+    assertSame(file, myConflictDialogFile, "Expected a conflict dialog for the changed file");
     assertEquals("old test", document.getText());
     assertEquals(oldDocumentStamp, document.getModificationStamp());
   }
@@ -590,8 +662,9 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   /**
    * The Rider shape: a client owning its documents is never asked and never merged into.
    */
-  public void testContentChanged_keepMemoryChangesIgnoresExternalChange() throws Exception {
-    overrideConflictResolution(ConflictResolution.KEEP_MEMORY_CHANGES);
+  @Test
+  public void testContentChanged_keepMemoryChangesIgnoresExternalChange(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.KEEP_MEMORY_CHANGES, testRootDisposable);
 
     Document document = editInMemoryThenOnDisk("rider.txt");
 
@@ -602,19 +675,21 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   /**
    * The MCP shape: a client writes the file while the user has unsaved changes.
    */
-  public void testContentChanged_mergeCombinesBothSides() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testContentChanged_mergeCombinesBothSides(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
 
     // myAskReloadFromDiskResult stays null, so the stub fails the test if the dialog appears
     Document document = editInMemoryThenRefreshFromDisk("merge.txt", "first\nsecond\nTHIRD\n");
 
     assertEquals("first\nSECOND\nTHIRD\n", document.getText());
-    assertFalse("the merge has to reach the disk", myDocumentManager.isDocumentUnsaved(document));
+    assertFalse(myDocumentManager.isDocumentUnsaved(document), "the merge has to reach the disk");
     assertEquals("first\nSECOND\nTHIRD\n", diskTextOf(document));
   }
 
-  public void testContentChanged_mergeAsksWhenBothSidesTouchTheSameLine() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testContentChanged_mergeAsksWhenBothSidesTouchTheSameLine(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     myAskReloadFromDiskResult = Boolean.TRUE;
 
     Document document = editInMemoryThenRefreshFromDisk("merge-conflict.txt", "first\nsecond-on-disk\nthird\n");
@@ -623,15 +698,16 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     assertEquals("first\nsecond-on-disk\nthird\n", document.getText());
   }
 
-  public void testContentChanged_mergeReloadsACleanDocument() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testContentChanged_mergeReloadsACleanDocument(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
 
     VirtualFile file = createFile("merge-clean.txt", "first\nsecond\nthird\n");
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
 
     changeOnDisk(file, "first\nsecond\nTHIRD\n");
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
 
     assertEquals("first\nsecond\nTHIRD\n", document.getText());
     assertEquals(file.getModificationStamp(), document.getModificationStamp());
@@ -640,54 +716,57 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   /**
    * A read-only document rejects the merge, so the platform asks instead of dropping the unsaved changes.
    */
-  public void testContentChanged_mergeAsksWhenTheDocumentIsReadOnly() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testContentChanged_mergeAsksWhenTheDocumentIsReadOnly(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     myAskReloadFromDiskResult = Boolean.FALSE;
 
     VirtualFile file = createFile("merge-read-only.txt", "first\nsecond\nthird\n");
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
 
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.setText("first\nSECOND\nthird\n"));
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.setText("first\nSECOND\nthird\n"));
     document.setReadOnly(true);
     changeOnDisk(file, "first\nsecond\nTHIRD\n");
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
 
-    assertSame("Expected a conflict dialog for the changed file", file, myConflictDialogFile);
+    assertSame(file, myConflictDialogFile, "Expected a conflict dialog for the changed file");
     // the user was asked and kept the memory version. A merge that ran anyway would throw, and leave the disk
     // version in a document that is no longer unsaved
     assertEquals("first\nSECOND\nthird\n", document.getText());
-    assertTrue("the unsaved changes have to survive", myDocumentManager.isDocumentUnsaved(document));
+    assertTrue(myDocumentManager.isDocumentUnsaved(document), "the unsaved changes have to survive");
   }
 
   /**
    * The merge decodes the new content itself, so it has to agree with the document about the charset and the BOM.
    */
-  public void testContentChanged_mergeKeepsTheBomOfTheChangedFile() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testContentChanged_mergeKeepsTheBomOfTheChangedFile(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
 
     VirtualFile file = createFile("merge-bom.txt", "");
     changeOnDisk(file, bytesWithUtf8Bom("first\nsecond\nthird\n"));
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
 
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
     assertEquals("first\nsecond\nthird\n", document.getText());
 
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.setText("first\nSECOND\nthird\n"));
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.setText("first\nSECOND\nthird\n"));
     changeOnDisk(file, bytesWithUtf8Bom("first\nsecond\nTHIRD\n"));
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
 
     assertEquals("first\nSECOND\nTHIRD\n", document.getText());
-    Assert.assertArrayEquals(CharsetToolkit.UTF8_BOM, file.getBOM());
+    assertArrayEquals(CharsetToolkit.UTF8_BOM, file.getBOM());
   }
 
   /**
    * With the flag off, a client that asks for MERGE keeps the unsaved changes, as before the feature.
    */
-  public void testContentChanged_mergeIsOffBehindTheRegistryFlag() throws Exception {
-    Registry.get("ide.merge.external.changes").setValue(false, getTestRootDisposable());
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testContentChanged_mergeIsOffBehindTheRegistryFlag(@TestDisposable Disposable testRootDisposable) throws Exception {
+    Registry.get("ide.merge.external.changes").setValue(false, testRootDisposable);
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     assertEquals(ConflictResolution.KEEP_MEMORY_CHANGES, myDocumentManager.getConflictResolution());
 
     // myAskReloadFromDiskResult stays null, so the stub fails the test if the dialog appears
@@ -696,9 +775,10 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     assertEquals("first\nSECOND\nthird\n", document.getText());
   }
 
-  public void testContentChanged_mergeYieldsToKeepMemoryChanges() throws Exception {
-    overrideConflictResolution(ConflictResolution.KEEP_MEMORY_CHANGES);
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testContentChanged_mergeYieldsToKeepMemoryChanges(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.KEEP_MEMORY_CHANGES, testRootDisposable);
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
 
     Document document = editInMemoryThenRefreshFromDisk("merge-yields.txt", "first\nsecond\nTHIRD\n");
 
@@ -708,24 +788,27 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   /**
    * One refresh of two files makes one event batch, which is what this test needs.
    */
-  public void testContentChanged_mergesEveryConflictOfOneEventBatch() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testContentChanged_mergesEveryConflictOfOneEventBatch(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
 
     VirtualFile firstFile = createFile("batch-one.txt", "first\nsecond\nthird\n");
     VirtualFile secondFile = createFile("batch-two.txt", "first\nsecond\nthird\n");
-    Document firstDocument = myDocumentManager.getDocument(firstFile);
-    Document secondDocument = myDocumentManager.getDocument(secondFile);
-    assertNotNull(firstFile.toString(), firstDocument);
-    assertNotNull(secondFile.toString(), secondDocument);
+    Document firstDocument = getDocument(firstFile);
+    Document secondDocument = getDocument(secondFile);
+    assertNotNull(firstDocument, firstFile.toString());
+    assertNotNull(secondDocument, secondFile.toString());
 
-    WriteCommandAction.runWriteCommandAction(myProject, () -> {
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> {
       firstDocument.setText("first\nSECOND\nthird\n");
       secondDocument.setText("first\nSECOND\nthird\n");
     });
     writeToDisk(firstFile, "first\nsecond\nTHIRD\n".getBytes(StandardCharsets.UTF_8));
     writeToDisk(secondFile, "first\nsecond\nTHIRD\n".getBytes(StandardCharsets.UTF_8));
-    VfsUtil.markDirtyAndRefresh(false, false, false, firstFile, secondFile);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      VfsUtil.markDirtyAndRefresh(false, false, false, firstFile, secondFile);
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    });
 
     assertEquals("first\nSECOND\nTHIRD\n", firstDocument.getText());
     assertEquals("first\nSECOND\nTHIRD\n", secondDocument.getText());
@@ -734,8 +817,9 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   /**
    * A change that does not come from a VFS refresh never reaches the merge, because nothing preloads its content.
    */
-  public void testContentChanged_mergeAsksWhenItCannotMerge() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testContentChanged_mergeAsksWhenItCannotMerge(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     myAskReloadFromDiskResult = Boolean.TRUE;
 
     Document document = editInMemoryThenOnDisk("merge-cannot.txt");
@@ -747,8 +831,9 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   /**
    * Without an override the dialog is still the answer: merging only happens for a client that asked for it.
    */
+  @Test
   public void testContentChanged_defaultAsksWithoutAnyOverride() throws Exception {
-    assertEquals("the premise of this test", ConflictResolution.ASK, myDocumentManager.getConflictResolution());
+    assertEquals(ConflictResolution.ASK, myDocumentManager.getConflictResolution(), "the premise of this test");
     myAskReloadFromDiskResult = Boolean.TRUE;
 
     Document document = editInMemoryThenOnDisk("default.txt");
@@ -761,17 +846,18 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
    * The dialog runs after the refresh, so its reload takes the content that the refresh read.
    * A second write that no refresh saw shows that the reload does not read the disk.
    */
+  @Test
   public void testConflictDialog_loadsTheContentThatTheRefreshRead() throws Exception {
     myAskReloadFromDiskResult = Boolean.TRUE;
     VirtualFile file = createFileWithUnsavedEdit("dialog-prefetched.txt");
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
 
     changeOnDisk(file, "first\nsecond\nTHIRD\n");
     FileUtil.writeToFile(new File(file.getPath()), "first\nsecond\nFOURTH\n");
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
 
-    assertSame("Expected a conflict dialog for the changed file", file, myConflictDialogFile);
+    assertSame(file, myConflictDialogFile, "Expected a conflict dialog for the changed file");
     assertEquals("first\nsecond\nTHIRD\n", document.getText());
   }
 
@@ -779,82 +865,89 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
    * No dialog reads the file, so the refresh leaves the VFS content as it was before the prefetch.
    * A second write that no refresh saw shows that the next reader reads the disk.
    */
-  public void testContentChanged_keepMemoryChangesDoesNotCacheTheContentOfTheRefresh() throws Exception {
-    overrideConflictResolution(ConflictResolution.KEEP_MEMORY_CHANGES);
+  @Test
+  public void testContentChanged_keepMemoryChangesDoesNotCacheTheContentOfTheRefresh(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.KEEP_MEMORY_CHANGES, testRootDisposable);
     VirtualFile file = createFileWithUnsavedEdit("keep-memory-not-cached.txt");
 
     changeOnDisk(file, "first\nsecond\nTHIRD\n");
     FileUtil.writeToFile(new File(file.getPath()), "first\nsecond\nFOURTH\n");
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
 
     assertEquals("first\nsecond\nFOURTH\n", new String(file.contentsToByteArray(), StandardCharsets.UTF_8));
   }
 
-  public void testConflictDialog_reportsTheAnswerWhenNoClientAsksToMerge() throws Exception {
+  @Test
+  public void testConflictDialog_reportsTheAnswerWhenNoClientAsksToMerge(@TestDisposable Disposable testRootDisposable) throws Exception {
     myAskReloadFromDiskResult = Boolean.TRUE;
     VirtualFile file = createFileWithUnsavedEdit("dialog-merge-off.txt");
 
-    List<LogEvent> events = collectEvents(() -> setFileText(file, "first\nsecond\nTHIRD\n"));
+    List<LogEvent> events = collectEvents(testRootDisposable, () -> setFileText(file, "first\nsecond\nTHIRD\n"));
 
     assertConflictDialogClosed(events, "LOAD_FS_CHANGES", "AUTOMERGE_OFF");
-    assertEmpty(conflictEvents(events, "automerge.finished"));
+    assertThat(conflictEvents(events, "automerge.finished")).isEmpty();
   }
 
   /**
    * Both sides change the second line, so the merge fails and the dialog appears in its place.
    */
-  public void testConflictDialog_reportsTheAnswerWhenTheMergeFails() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testConflictDialog_reportsTheAnswerWhenTheMergeFails(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     myAskReloadFromDiskResult = Boolean.FALSE;
     VirtualFile file = createFileWithUnsavedEdit("dialog-merge-failed.txt");
 
-    List<LogEvent> events = refreshAndCollectEvents(file, "first\nsecond-on-disk\nthird\n");
+    List<LogEvent> events = refreshAndCollectEvents(testRootDisposable, file, "first\nsecond-on-disk\nthird\n");
 
     assertAutomergeFinished(events, "CONFLICTING_CHANGES");
     assertConflictDialogClosed(events, "KEEP_MEMORY_CHANGES", "AUTOMERGE_FAILED");
   }
 
-  public void testAutomerge_reportsAMerge() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testAutomerge_reportsAMerge(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     VirtualFile file = createFileWithUnsavedEdit("automerge-merged.txt");
 
-    List<LogEvent> events = refreshAndCollectEvents(file, "first\nsecond\nTHIRD\n");
+    List<LogEvent> events = refreshAndCollectEvents(testRootDisposable, file, "first\nsecond\nTHIRD\n");
 
     assertAutomergeFinished(events, "MERGED");
   }
 
-  public void testAutomerge_reportsAChangeFromInsideTheIde() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testAutomerge_reportsAChangeFromInsideTheIde(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     myAskReloadFromDiskResult = Boolean.FALSE;
     VirtualFile file = createFileWithUnsavedEdit("automerge-not-from-refresh.txt");
 
-    List<LogEvent> events = collectEvents(() -> setFileText(file, "first\nsecond\nTHIRD\n"));
+    List<LogEvent> events = collectEvents(testRootDisposable, () -> setFileText(file, "first\nsecond\nTHIRD\n"));
 
     assertAutomergeFinished(events, "NOT_FROM_REFRESH");
   }
 
-  public void testAutomerge_reportsADocumentWithoutCommonText() throws Exception {
+  @Test
+  public void testAutomerge_reportsADocumentWithoutCommonText(@TestDisposable Disposable testRootDisposable) throws Exception {
     // the document loads with the merge off, so it records no common text
-    Registry.get("ide.merge.external.changes").setValue(false, getTestRootDisposable());
+    Registry.get("ide.merge.external.changes").setValue(false, testRootDisposable);
     VirtualFile file = createFileWithUnsavedEdit("automerge-no-common-text.txt");
     Registry.get("ide.merge.external.changes").setValue(true);
-    overrideConflictResolution(ConflictResolution.MERGE);
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     myAskReloadFromDiskResult = Boolean.FALSE;
 
-    List<LogEvent> events = refreshAndCollectEvents(file, "first\nsecond\nTHIRD\n");
+    List<LogEvent> events = refreshAndCollectEvents(testRootDisposable, file, "first\nsecond\nTHIRD\n");
 
     assertAutomergeFinished(events, "NO_COMMON_TEXT");
   }
 
-  public void testAutomerge_reportsAMergeThatCannotApply() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testAutomerge_reportsAMergeThatCannotApply(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     myAskReloadFromDiskResult = Boolean.FALSE;
     VirtualFile file = createFileWithUnsavedEdit("automerge-read-only.txt");
     Document document = myDocumentManager.getCachedDocument(file);
-    assertNotNull(file.toString(), document);
+    assertNotNull(document, file.toString());
     document.setReadOnly(true);
 
-    List<LogEvent> events = refreshAndCollectEvents(file, "first\nsecond\nTHIRD\n");
+    List<LogEvent> events = refreshAndCollectEvents(testRootDisposable, file, "first\nsecond\nTHIRD\n");
 
     assertAutomergeFinished(events, "NOT_APPLIED");
   }
@@ -862,30 +955,32 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   /**
    * A save writes the file while its document is still unsaved, so the change looks like a conflict.
    */
-  public void testAutomerge_reportsNothingForASave() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testAutomerge_reportsNothingForASave(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     VirtualFile file = createFileWithUnsavedEdit("automerge-save.txt");
     Document document = myDocumentManager.getCachedDocument(file);
-    assertNotNull(file.toString(), document);
+    assertNotNull(document, file.toString());
 
-    List<LogEvent> events = collectEvents(() -> myDocumentManager.saveDocument(document));
+    List<LogEvent> events = collectEvents(testRootDisposable, () -> myDocumentManager.saveDocument(document));
 
-    assertEmpty(conflictEvents(events, "automerge.finished"));
+    assertThat(conflictEvents(events, "automerge.finished")).isEmpty();
   }
 
   /**
    * Nothing reads the new content in advance here, and without a conflict that is no failure of the merge.
    */
-  public void testAutomerge_reportsNothingForADocumentWithoutUnsavedChanges() throws Exception {
-    overrideConflictResolution(ConflictResolution.MERGE);
+  @Test
+  public void testAutomerge_reportsNothingForADocumentWithoutUnsavedChanges(@TestDisposable Disposable testRootDisposable) throws Exception {
+    overrideConflictResolution(ConflictResolution.MERGE, testRootDisposable);
     VirtualFile file = createFile("automerge-clean.txt", "first\nsecond\nthird\n");
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
 
-    List<LogEvent> events = collectEvents(() -> setFileText(file, "first\nsecond\nTHIRD\n"));
+    List<LogEvent> events = collectEvents(testRootDisposable, () -> setFileText(file, "first\nsecond\nTHIRD\n"));
 
     assertEquals("first\nsecond\nTHIRD\n", document.getText());
-    assertEmpty(conflictEvents(events, "automerge.finished"));
+    assertThat(conflictEvents(events, "automerge.finished")).isEmpty();
   }
 
   /**
@@ -893,27 +988,35 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
    */
   private @NotNull VirtualFile createFileWithUnsavedEdit(@NotNull String fileName) throws IOException {
     VirtualFile file = createFile(fileName, "first\nsecond\nthird\n");
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.setText("first\nSECOND\nthird\n"));
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.setText("first\nSECOND\nthird\n"));
     return file;
   }
 
   /**
    * Writes {@code diskText} to the file, then returns the FUS events that the refresh of the file logs.
    */
-  private @NotNull List<LogEvent> refreshAndCollectEvents(@NotNull VirtualFile file, @NotNull String diskText) throws IOException {
+  private @NotNull List<LogEvent> refreshAndCollectEvents(@NotNull Disposable disposable, @NotNull VirtualFile file, @NotNull String diskText)
+    throws IOException {
     writeToDisk(file, diskText.getBytes(StandardCharsets.UTF_8));
-    return collectEvents(() -> file.refresh(false, false));
+    return collectEvents(disposable, () -> file.refresh(false, false));
   }
 
   /**
-   * Runs {@code action} and the events it queues, then returns the FUS events that they log.
+   * Runs {@code action} and the events it queues on the EDT, then returns the FUS events that they log.
    */
-  private @NotNull List<LogEvent> collectEvents(@NotNull Runnable action) {
-    return FUCollectorTestCase.INSTANCE.collectLogEvents(getTestRootDisposable(), () -> {
-      action.run();
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+  private static @NotNull List<LogEvent> collectEvents(@NotNull Disposable disposable, @NotNull ThrowableRunnable<IOException> action) {
+    return FUCollectorTestCase.INSTANCE.collectLogEvents(disposable, () -> {
+      try {
+        EdtTestUtil.runInEdtAndWait(() -> {
+          action.run();
+          PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        });
+      }
+      catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
       return Unit.INSTANCE;
     });
   }
@@ -923,7 +1026,9 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   }
 
   private static void assertConflictDialogClosed(@NotNull List<LogEvent> events, @NotNull String answer, @NotNull String cause) {
-    Map<String, Object> data = assertOneElement(conflictEvents(events, "dialog.closed")).getEvent().getData();
+    List<LogEvent> closed = conflictEvents(events, "dialog.closed");
+    assertThat(closed).hasSize(1);
+    Map<String, Object> data = closed.get(0).getEvent().getData();
     assertEquals(answer, data.get("answer"));
     assertEquals(cause, data.get("cause"));
     assertEquals(false, data.get("difference_shown"));
@@ -931,7 +1036,9 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   }
 
   private static void assertAutomergeFinished(@NotNull List<LogEvent> events, @NotNull String result) {
-    Map<String, Object> data = assertOneElement(conflictEvents(events, "automerge.finished")).getEvent().getData();
+    List<LogEvent> finished = conflictEvents(events, "automerge.finished");
+    assertThat(finished).hasSize(1);
+    Map<String, Object> data = finished.get(0).getEvent().getData();
     assertEquals(result, data.get("result"));
     assertEquals("PLAIN_TEXT", data.get("file_type"));
   }
@@ -941,8 +1048,8 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
 
 
 
-  private void overrideConflictResolution(@NotNull ConflictResolution resolution) {
-    myDocumentManager.overrideConflictResolution(resolution, getTestRootDisposable());
+  private void overrideConflictResolution(@NotNull ConflictResolution resolution, @NotNull Disposable disposable) {
+    myDocumentManager.overrideConflictResolution(resolution, disposable);
   }
 
   /**
@@ -951,12 +1058,12 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
    */
   private @NotNull Document editInMemoryThenOnDisk(@NotNull String fileName) throws Exception {
     VirtualFile file = createFile(fileName, "first\nsecond\nthird\n");
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
 
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.setText("first\nSECOND\nthird\n"));
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.setText("first\nSECOND\nthird\n"));
     setFileText(file, "first\nsecond\nTHIRD\n");
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
     return document;
   }
 
@@ -966,12 +1073,12 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
    */
   private @NotNull Document editInMemoryThenRefreshFromDisk(@NotNull String fileName, @NotNull String diskText) throws Exception {
     VirtualFile file = createFile(fileName, "first\nsecond\nthird\n");
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
 
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.setText("first\nSECOND\nthird\n"));
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.setText("first\nSECOND\nthird\n"));
     changeOnDisk(file, diskText);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
     return document;
   }
 
@@ -983,6 +1090,7 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
 
 
 
+  @Test
   public void testConflictResolutionOverrideIsBoundToDisposable() {
     assertEquals(ConflictResolution.ASK, myDocumentManager.getConflictResolution());
 
@@ -1009,6 +1117,7 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   /**
    * Two clients asking for the same resolution must stay distinguishable, or one disposal drops the other's entry.
    */
+  @Test
   public void testDisposingOneOfTwoEqualConflictResolutionOverridesKeepsTheOther() {
     Disposable firstOverride = Disposer.newDisposable();
     Disposable secondOverride = Disposer.newDisposable();
@@ -1031,6 +1140,7 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
   /**
    * MERGE yields to KEEP_MEMORY_CHANGES, but only while that override is actually alive.
    */
+  @Test
   public void testMergeOverrideAppliesOnceKeepMemoryChangesOverrideIsDisposed() {
     Disposable keepMemory = Disposer.newDisposable();
     Disposable merge = Disposer.newDisposable();
@@ -1048,6 +1158,7 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     }
   }
 
+  @Test
   public void testDisposingOlderConflictResolutionOverrideDoesNotAffectNewerOverride() {
     assertEquals(ConflictResolution.ASK, myDocumentManager.getConflictResolution());
 
@@ -1068,23 +1179,24 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     assertEquals(ConflictResolution.ASK, myDocumentManager.getConflictResolution());
   }
 
-  public void testSaveDocument_DoNotSaveIfModStampEqualsToFile() throws Exception {
+  @Test
+  public void testSaveDocument_DoNotSaveIfModStampEqualsToFile(@TestDisposable Disposable testRootDisposable) throws Exception {
     final VirtualFile file = createFile();
-    final DocumentEx document = (DocumentEx)myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> {
+    final DocumentEx document = (DocumentEx)getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> {
       document.insertString(0, "zzz");
       document.setModificationStamp(file.getModificationStamp());
     });
 
-    getProject().getMessageBus().connect(getTestRootDisposable()).subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
+    projectFixture.get().getMessageBus().connect(testRootDisposable).subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
       @Override
       public void beforeDocumentSaving(@NotNull Document documentToSave) {
         assertNotSame(document, documentToSave);
       }
     });
 
-    myDocumentManager.saveDocument(document);
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveDocument(document));
   }
 
   // this test requires changes in idea code to support MockFile as local file system file (FileDocumentManager.needsRefresh).
@@ -1099,13 +1211,13 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
         myDocumentManager.contentsChanged(new VFileContentChangeEvent(null, this, oldStamp, getModificationStamp()));
       }
     };
-    Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
+    Document document = getDocument(file);
+    assertNotNull(document, file.toString());
     document.insertString(0, "zzz");
     file.setContent(null, "xxx", false);
 
     myAskReloadFromDiskResult = Boolean.TRUE;
-    myDocumentManager.saveAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveAllDocuments());
     long fileStamp = file.getModificationStamp();
 
     assertEquals("xxx", document.getText());
@@ -1114,6 +1226,7 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     assertEquals(0, myDocumentManager.getUnsavedDocuments().length);
   }
 
+  @Test
   public void testContentChanged_doNotReloadChangedDocumentOnSave() {
     final MockVirtualFile file =
     new MockVirtualFile("test.txt", "test") {
@@ -1126,15 +1239,15 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     };
 
     myAskReloadFromDiskResult = Boolean.FALSE;
-    final Document document = myDocumentManager.getDocument(file);
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.insertString(0, "old "));
+    final Document document = getDocument(file);
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "old "));
 
     long documentStamp = document.getModificationStamp();
 
     file.setContent(null, "xxx", false);
 
-    myDocumentManager.saveAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveAllDocuments());
 
     assertEquals("old test", document.getText());
     assertEquals(file.getModificationStamp(), document.getModificationStamp());
@@ -1142,18 +1255,19 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     assertEquals(documentStamp, document.getModificationStamp());
   }
 
-  public void testReplaceDocumentTextWithTheSameText() throws Exception {
+  @Test
+  public void testReplaceDocumentTextWithTheSameText(@TestDisposable Disposable testRootDisposable) throws Exception {
     final VirtualFile file = createFile();
-    final DocumentEx document = (DocumentEx)myDocumentManager.getDocument(file);
+    final DocumentEx document = (DocumentEx)getDocument(file);
 
-    assertNotNull(file.toString(), document);
-    WriteCommandAction.runWriteCommandAction(myProject, () -> {
+    assertNotNull(document, file.toString());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> {
       final String newText = "test text";
       document.replaceString(0, document.getTextLength(), newText);
       assertTrue(myDocumentManager.isDocumentUnsaved(document));
-      myDocumentManager.saveDocument(document);
+      EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveDocument(document));
 
-      getProject().getMessageBus().connect(getTestRootDisposable())
+      projectFixture.get().getMessageBus().connect(testRootDisposable)
         .subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
           @Override
           public void beforeDocumentSaving(@NotNull Document documentToSave) {
@@ -1173,61 +1287,65 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     });
   }
 
+  @Test
   public void testExternalReplaceWithTheSameText() throws Exception {
     final VirtualFile file = createFile();
     long modificationStamp = file.getModificationStamp();
 
-    DocumentEx document = (DocumentEx)myDocumentManager.getDocument(file);
+    DocumentEx document = (DocumentEx)getDocument(file);
     changeOnDisk(file, "xxx");
-    assertNotNull(file.toString(), document);
+    assertNotNull(document, file.toString());
 
     assertNotSame(file.getModificationStamp(), modificationStamp);
     assertEquals(file.getModificationStamp(), document.getModificationStamp());
   }
 
 
-  public void testFileTypeModificationDocumentPreservation() {
-    File ioFile = IoTestUtil.createTestFile("test.html", "<html>some text</html>");
+  @Test
+  public void testFileTypeModificationDocumentPreservation() throws IOException {
+    File ioFile = createTempFile("test.html", "<html>some text</html>");
     VirtualFile file = StandardFileSystems.local().refreshAndFindFileByPath(ioFile.getAbsolutePath());
-    assertNotNull(ioFile.getPath(), file);
+    assertNotNull(file, ioFile.getPath());
 
-    Document original = myDocumentManager.getDocument(file);
-    assertNotNull(file.getPath(), original);
+    Document original = getDocument(file);
+    assertNotNull(original, file.getPath());
 
     rename(file, "test.wtf");
-    Document afterRename = myDocumentManager.getDocument(file);
-    assertSame(afterRename + " != " + original, afterRename, original);
+    Document afterRename = getDocument(file);
+    assertSame(afterRename, original, afterRename + " != " + original);
   }
 
-  public void testFileTypeChangeDocumentDetach() {
-    File ioFile = IoTestUtil.createTestFile("test.html", "<html>some text</html>");
+  @Test
+  public void testFileTypeChangeDocumentDetach() throws IOException {
+    File ioFile = createTempFile("test.html", "<html>some text</html>");
     VirtualFile file = StandardFileSystems.local().refreshAndFindFileByPath(ioFile.getAbsolutePath());
-    assertNotNull(ioFile.getPath(), file);
+    assertNotNull(file, ioFile.getPath());
 
     FileDocumentManager documentManager = FileDocumentManager.getInstance();
-    Document original = documentManager.getDocument(file);
-    assertNotNull(file.getPath(), original);
+    Document original = ReadAction.computeBlocking(() -> documentManager.getDocument(file));
+    assertNotNull(original, file.getPath());
 
     rename(file, "test.png");
-    Document afterRename = documentManager.getDocument(file);
-    assertNull(afterRename + " != null", afterRename);
+    Document afterRename = ReadAction.computeBlocking(() -> documentManager.getDocument(file));
+    assertNull(afterRename, afterRename + " != null");
   }
 
-  public void testNoPSIModificationsDuringSave() {
-    File ioFile = IoTestUtil.createTestFile("test.txt", "<html>some text</html>");
+  @Test
+  public void testNoPSIModificationsDuringSave(@TestDisposable Disposable testRootDisposable) throws IOException {
+    File ioFile = createTempFile("test.txt", "<html>some text</html>");
     VirtualFile virtualFile = StandardFileSystems.local().refreshAndFindFileByPath(ioFile.getAbsolutePath());
-    assertNotNull(ioFile.getPath(), virtualFile);
+    assertNotNull(virtualFile, ioFile.getPath());
 
     FileDocumentManager documentManager = FileDocumentManager.getInstance();
-    Document original = documentManager.getDocument(virtualFile);
-    assertNotNull(virtualFile.getPath(), original);
+    Document original = ReadAction.computeBlocking(() -> documentManager.getDocument(virtualFile));
+    assertNotNull(original, virtualFile.getPath());
 
-    final PsiFile file = getPsiFile(original);
+    final PsiFile file = ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(projectFixture.get()).getPsiFile(original));
     assertNotNull(file);
     FileDocumentManagerListener saveListener = new FileDocumentManagerListener() {
       @Override
       public void beforeDocumentSaving(@NotNull Document document) {
-        WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+        WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> {
           try {
             file.getFirstChild().delete();
             fail("Must not modify PSI inside save listener");
@@ -1238,19 +1356,20 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
         });
       }
     };
-    getProject().getMessageBus().connect(getTestRootDisposable()).subscribe(FileDocumentManagerListener.TOPIC, saveListener);
-    final Document document = PsiDocumentManager.getInstance(getProject()).getDocument(file);
+    projectFixture.get().getMessageBus().connect(testRootDisposable).subscribe(FileDocumentManagerListener.TOPIC, saveListener);
+    final Document document = ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(projectFixture.get()).getDocument(file));
     assertNotNull(document);
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(1, "y"));
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(1, "y"));
 
-    FileDocumentManager.getInstance().saveAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
   }
 
-  public void testDocumentUnsavedInsideChangeListener() throws IOException {
+  @Test
+  public void testDocumentUnsavedInsideChangeListener(@TestDisposable Disposable testRootDisposable) throws IOException {
     VirtualFile file = createFile("a.txt", "a");
     long oldFileTimeStamp = file.getTimeStamp();
     FileDocumentManager manager = FileDocumentManager.getInstance();
-    Document document = manager.getDocument(file);
+    Document document = ReadAction.computeBlocking(() -> manager.getDocument(file));
     assertFalse(manager.isDocumentUnsaved(document));
 
     AtomicInteger invoked = new AtomicInteger();
@@ -1267,26 +1386,27 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
         assertEquals(expectUnsaved.get(), manager.isDocumentUnsaved(document));
       }
     };
-    document.addDocumentListener(listener, getTestRootDisposable());
-    EditorFactory.getInstance().getEventMulticaster().addDocumentListener(listener, getTestRootDisposable());
+    document.addDocumentListener(listener, testRootDisposable);
+    EditorFactory.getInstance().getEventMulticaster().addDocumentListener(listener, testRootDisposable);
 
-    WriteCommandAction.runWriteCommandAction(myProject, () -> document.insertString(0, "b"));
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "b"));
 
     assertTrue(manager.isDocumentUnsaved(document));
     assertEquals(2, invoked.get());
     assertEquals("ba", document.getText());
 
     expectUnsaved.set(false);
-    manager.saveAllDocuments();
+    EdtTestUtil.runInEdtAndWait(() -> manager.saveAllDocuments());
     assertFalse(manager.isDocumentUnsaved(document));
     changeOnDisk(file, "something");
     assertFalse(file.getTimeStamp() == oldFileTimeStamp);
 
-    assertEquals("vfs text: "+new String(file.contentsToByteArray(), StandardCharsets.UTF_8)+"; io text:"+FileUtil.loadFile(new File(file.getPath())), "something", document.getText());
+    assertEquals("something", document.getText(), "vfs text: "+new String(file.contentsToByteArray(), StandardCharsets.UTF_8)+"; io text:"+FileUtil.loadFile(new File(file.getPath())));
     assertFalse(manager.isDocumentUnsaved(document));
     assertEquals(4, invoked.get());
   }
 
+  @Test
   public void testGetFileFromConcurrentlyCreatedDocument() throws Exception {
     List<VirtualFile> physicalFiles = new ArrayList<>();
     for (int i = 0; i < 5; i++) {
@@ -1301,48 +1421,55 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     }
   }
 
+  @Test
   public void testGetFileFromConcurrentlyCreatedDocumentWhileWriteActionIsPending() throws Exception {
     VirtualFile file = createFile("a.txt", "a");
-    Future<?> writeAction = startPendingBackgroundWriteAction();
-    checkDocumentFiles(List.of(file));
-    PlatformTestUtil.waitForFuture(writeAction);
+    // one EDT block: the write action stays pending only while this thread holds the write-intent lock
+    EdtTestUtil.runInEdtAndWait(() -> {
+      Future<?> writeAction = startPendingBackgroundWriteAction();
+      checkDocumentFiles(List.of(file));
+      PlatformTestUtil.waitForFuture(writeAction);
+    });
   }
 
+  @Test
   public void testDropAllUnsavedDocuments() throws Exception {
     VirtualFile file = createFile("test.txt", "unedited");
-    Document document = myDocumentManager.getDocument(file);
+    Document document = getDocument(file);
     assertEquals("unedited", document.getText());
 
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText("edited"));
-    assertEquals("edited", myDocumentManager.getDocument(file).getText());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.setText("edited"));
+    assertEquals("edited", getDocument(file).getText());
 
-    ApplicationManager.getApplication().runWriteAction(myDocumentManager::dropAllUnsavedDocuments);
-    assertEquals("unedited", myDocumentManager.getDocument(file).getText());
+    WriteAction.runAndWait(myDocumentManager::dropAllUnsavedDocuments);
+    assertEquals("unedited", getDocument(file).getText());
   }
 
-  public void testBeforeSaveAnyDocument_firedForUnchangedDocument() throws Exception {
+  @Test
+  public void testBeforeSaveAnyDocument_firedForUnchangedDocument(@TestDisposable Disposable testRootDisposable) throws Exception {
     VirtualFile file = createFile();
-    Document document = myDocumentManager.getDocument(file);
+    Document document = getDocument(file);
     ArrayList<Document> firedDocuments = new ArrayList<>();
 
-    getProject().getMessageBus().connect(getTestRootDisposable()).subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
+    projectFixture.get().getMessageBus().connect(testRootDisposable).subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
       @Override
       public void beforeAnyDocumentSaving(@NotNull Document document, boolean explicit) {
         firedDocuments.add(document);
       }
     });
 
-    myDocumentManager.saveDocument(document);
-    assertOrderedEquals(firedDocuments, document);
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveDocument(document));
+    assertEquals(List.of(document), firedDocuments);
   }
 
-  public void testBeforeSaveAnyDocument_firedBeforeBeforeDocumentSaving() throws Exception {
+  @Test
+  public void testBeforeSaveAnyDocument_firedBeforeBeforeDocumentSaving(@TestDisposable Disposable testRootDisposable) throws Exception {
     VirtualFile file = createFile();
-    Document document = myDocumentManager.getDocument(file);
+    Document document = getDocument(file);
     List<Document> firedDocuments = new ArrayList<>();
     List<Document> reallySavedDocuments = new ArrayList<>();
 
-    getProject().getMessageBus().connect(getTestRootDisposable()).subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
+    projectFixture.get().getMessageBus().connect(testRootDisposable).subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
       @Override
       public void beforeAnyDocumentSaving(@NotNull Document document, boolean explicit) {
         firedDocuments.add(document);
@@ -1351,21 +1478,22 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
       @Override
       public void beforeDocumentSaving(@NotNull Document document) {
         reallySavedDocuments.add(document);
-        assertOrderedEquals(firedDocuments, document);
+        assertEquals(List.of(document), firedDocuments);
       }
     });
 
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "xxx"));
-    myDocumentManager.saveDocument(document);
-    assertOrderedEquals(firedDocuments, document);
-    assertOrderedEquals(reallySavedDocuments, document);
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, "xxx"));
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveDocument(document));
+    assertEquals(List.of(document), firedDocuments);
+    assertEquals(List.of(document), reallySavedDocuments);
   }
-  public void testAfterDocumentSavedListener() throws Exception {
+  @Test
+  public void testAfterDocumentSavedListener(@TestDisposable Disposable testRootDisposable) throws Exception {
     VirtualFile file = createFile();
-    Document myDoc = myDocumentManager.getDocument(file);
+    Document myDoc = getDocument(file);
     List<String> log = Collections.synchronizedList(new ArrayList<>());
 
-    getProject().getMessageBus().connect(getTestRootDisposable()).subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
+    projectFixture.get().getMessageBus().connect(testRootDisposable).subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
       @Override
       public void beforeDocumentSaving(@NotNull Document document) {
         if (document == myDoc) {
@@ -1383,9 +1511,9 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
       }
     });
 
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> myDoc.insertString(0, "xxx"));
-    myDocumentManager.saveDocument(myDoc);
-    assertOrderedEquals(log, "BS", "AS");
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> myDoc.insertString(0, "xxx"));
+    EdtTestUtil.runInEdtAndWait(() -> myDocumentManager.saveDocument(myDoc));
+    assertEquals(List.of("BS", "AS"), log);
   }
 
   private void checkDocumentFiles(List<? extends VirtualFile> files) throws Exception {
@@ -1397,7 +1525,7 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
       }
       for (int i = 0; i < 2; i++) {
         futures.add(ApplicationManager.getApplication().executeOnPooledThread(() -> ReadAction.run(() -> {
-          Document document = myDocumentManager.getDocument(file);
+          Document document = getDocument(file);
           assertEquals(file, myDocumentManager.getFile(document));
         })));
       }
@@ -1421,6 +1549,23 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
       allFiles.add(new LightVirtualFile("b" + i + ".txt", "b" + i));
     }
     return allFiles;
+  }
+
+  private static void setFileText(@NotNull VirtualFile file, @NotNull String text) throws IOException {
+    WriteAction.runAndWait(() -> LoadTextUtil.write(null, file, file, text, -1));
+  }
+
+  private static void setBinaryContent(@NotNull VirtualFile file, byte @NotNull [] content) throws IOException {
+    WriteAction.runAndWait(() -> file.setBinaryContent(content));
+  }
+
+  private static void setBinaryContent(@NotNull VirtualFile file, byte @NotNull [] content, long newModificationStamp, long newTimeStamp,
+                                       Object requestor) throws IOException {
+    WriteAction.runAndWait(() -> file.setBinaryContent(content, newModificationStamp, newTimeStamp, requestor));
+  }
+
+  private static void rename(@NotNull VirtualFile file, @NotNull String newName) throws IOException {
+    WriteCommandAction.writeCommandAction(null).run(() -> file.rename(file, newName));
   }
 
   private static final VirtualFileSystem NON_LIGHT_NON_PHYSICAL_FILE_SYSTEM = new TestNonPhysicalFileSystem();
@@ -1456,38 +1601,44 @@ public class FileDocumentManagerImplTest extends HeavyPlatformTestCase {
     }
   }
 
-  public void testDocumentModificationStampMustChangeBeforeFileDeletion() {
-    File ioFile = IoTestUtil.createTestFile("test.txt", "<html>some text</html>");
+  @Test
+  public void testDocumentModificationStampMustChangeBeforeFileDeletion() throws IOException {
+    File ioFile = createTempFile("test.txt", "<html>some text</html>");
     VirtualFile myVirtualFile = StandardFileSystems.local().refreshAndFindFileByPath(ioFile.getAbsolutePath());
-    assertNotNull(ioFile.getPath(), myVirtualFile);
+    assertNotNull(myVirtualFile, ioFile.getPath());
 
-    DocumentEx document = (DocumentEx)myDocumentManager.getDocument(myVirtualFile);
-    assertNotNull(myVirtualFile.getPath(), document);
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(1, "y"));
+    DocumentEx document = (DocumentEx)getDocument(myVirtualFile);
+    assertNotNull(document, myVirtualFile.getPath());
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(1, "y"));
     long stampBefore = document.getModificationStamp();
     long sequenceBefore = document.getModificationSequence();
 
-    delete(myVirtualFile);
-    UIUtil.dispatchAllInvocationEvents();
+    VfsTestUtil.deleteFile(myVirtualFile);
+    EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents());
     assertTrue(document.getModificationStamp() != stampBefore);
     assertTrue(document.getModificationSequence() > sequenceBefore);
   }
 
+  @Test
   public void testLightFileDocumentCaching() {
     var lightFile = new LightVirtualFile("testFile.txt", "test");
-    assertNull("File is not expected to have a document", myDocumentManager.getCachedDocument(lightFile));
-    var lightFileDocument = myDocumentManager.getDocument(lightFile);
-    assertNotNull("Document should be created for the light file", lightFileDocument);
+    assertNull(myDocumentManager.getCachedDocument(lightFile), "File is not expected to have a document");
+    var lightFileDocument = getDocument(lightFile);
+    assertNotNull(lightFileDocument, "Document should be created for the light file");
     var lightFileDocumentRef = new WeakReference<>(lightFileDocument);
-    assertTrue("Document is expected to be in the cached docs", isDocumentCached(lightFileDocument));
+    assertTrue(isDocumentCached(lightFileDocument), "Document is expected to be in the cached docs");
     //noinspection UnusedAssignment
     lightFile = null;
     GCUtil.tryGcSoftlyReachableObjects();
-    assertTrue("Document is expected to be in the cached docs", isDocumentCached(lightFileDocument));
+    assertTrue(isDocumentCached(lightFileDocument), "Document is expected to be in the cached docs");
     //noinspection UnusedAssignment
     lightFileDocument = null;
     GCUtil.tryGcSoftlyReachableObjects();
-    assertNull("Document is expected to be GCed at this point", lightFileDocumentRef.get());
+    assertNull(lightFileDocumentRef.get(), "Document is expected to be GCed at this point");
+  }
+
+  private Document getDocument(@NotNull VirtualFile file) {
+    return ReadAction.computeBlocking(() -> myDocumentManager.getDocument(file));
   }
 
   private boolean isDocumentCached(@NotNull Document document) {

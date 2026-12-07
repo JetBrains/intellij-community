@@ -9,6 +9,10 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.builders.ModuleFixtureBuilder
 import com.intellij.testFramework.fixtures.CodeInsightFixtureTestCase
 
+/**
+ * The fixture of the editor manager gives the real [FileEditorManagerImpl], as this base did.
+ */
+@Deprecated("Use codeInsightFixture(codeInsightProjectFixture()) with projectFixture.fileEditorManagerFixture() in a JUnit 5 test")
 abstract class HeavyFileEditorManagerTestCase : CodeInsightFixtureTestCase<ModuleFixtureBuilder<*>?>() {
   protected fun getFile(path: String): VirtualFile? {
     return StandardFileSystems.local()

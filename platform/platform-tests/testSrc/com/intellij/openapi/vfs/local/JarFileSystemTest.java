@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.vfs.local;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.application.ApplicationManager;
@@ -40,14 +41,15 @@ import com.intellij.testFramework.LoggedErrorProcessor;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.VfsTestUtil;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.util.ConcurrencyUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.zip.JBZipFile;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -68,25 +70,28 @@ import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
 import static com.intellij.testFramework.PlatformTestUtil.assertPathsEqual;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-public class JarFileSystemTest extends BareTestFixtureTestCase {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+@TestApplication
+public class JarFileSystemTest {
+  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
+  private final TestFixture<Disposable> testRootDisposable = disposableFixture();
 
   @Test
   public void testFindFile() throws IOException {
     assertNull(JarFileSystem.getInstance().findFileByPath("/invalid/path"));
 
-    var jarPath = PathManager.getJarPathForClass(Test.class);
+    var jarPath = PathManager.getJarPathForClass(org.junit.Test.class);
 
     var jarRoot = findByPath(jarPath + JarFileSystem.JAR_SEPARATOR);
     assertTrue(jarRoot.isDirectory());
@@ -112,7 +117,7 @@ public class JarFileSystemTest extends BareTestFixtureTestCase {
 
   @Test
   public void testMetaInf() {
-    var jarRoot = findByPath(PathManager.getJarPathForClass(Test.class) + JarFileSystem.JAR_SEPARATOR);
+    var jarRoot = findByPath(PathManager.getJarPathForClass(org.junit.Test.class) + JarFileSystem.JAR_SEPARATOR);
     assertTrue(jarRoot.isDirectory());
 
     var metaInf = jarRoot.findChild("META-INF");
@@ -135,7 +140,7 @@ public class JarFileSystemTest extends BareTestFixtureTestCase {
     assertEquals("", VfsUtilCore.loadText(entry));
 
     var updated = Ref.create(false);
-    ApplicationManager.getApplication().getMessageBus().connect(getTestRootDisposable()).subscribe(
+    ApplicationManager.getApplication().getMessageBus().connect(testRootDisposable.get()).subscribe(
       VirtualFileManager.VFS_CHANGES,
       new BulkFileListener() {
         @Override
@@ -292,7 +297,7 @@ public class JarFileSystemTest extends BareTestFixtureTestCase {
 
   @Test
   public void testJarRootForLocalFile() {
-    var jarPath = PathManager.getJarPathForClass(Test.class);
+    var jarPath = PathManager.getJarPathForClass(org.junit.Test.class);
 
     var jarFile = LocalFileSystem.getInstance().findFileByPath(jarPath);
     assertNotNull(jarFile);
@@ -367,7 +372,7 @@ public class JarFileSystemTest extends BareTestFixtureTestCase {
     assertEquals(LocalFileSystem.getInstance(), local.getFileSystem());
     JarFileSystemImpl.cleanupForNextTest(); // won't let delete the .jar otherwise
 
-    var connection = ApplicationManager.getApplication().getMessageBus().connect(getTestRootDisposable());
+    var connection = ApplicationManager.getApplication().getMessageBus().connect(testRootDisposable.get());
     connection.subscribe(VirtualFileManager.VFS_CHANGES, new BulkFileListener() {
       @Override
       public void after(@NotNull List<? extends @NotNull VFileEvent> events) {
@@ -412,7 +417,7 @@ public class JarFileSystemTest extends BareTestFixtureTestCase {
 
   @Test
   public void testArchiveHandlerCacheInvalidation() throws IOException {
-    var originalJar = Path.of(PathManager.getJarPathForClass(Test.class));
+    var originalJar = Path.of(PathManager.getJarPathForClass(org.junit.Test.class));
     var copiedJar = Files.copy(originalJar, tempDir.getRootPath().resolve("temp.jar"));
     var rootUrl = "corrupted-jar://" + FileUtil.toSystemIndependentName(copiedJar.toString()) + "!/";
     var fileUrl = rootUrl + "org/junit/Test.class";
@@ -427,7 +432,7 @@ public class JarFileSystemTest extends BareTestFixtureTestCase {
 
         CorruptedJarFileSystemTestWrapper.corrupted = true;
         var root = VirtualFileManager.getInstance().refreshAndFindFileByUrl(rootUrl);
-        assertNotNull("not found: " + rootUrl, root);
+        assertNotNull(root, "not found: " + rootUrl);
         assertTrue(root.isValid());
         assertNull(VirtualFileManager.getInstance().findFileByUrl(fileUrl));
 

@@ -4,20 +4,21 @@ package com.intellij.openapi.vfs
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.vfs.newvfs.ArchiveFileSystem
 import com.intellij.testFramework.PerformanceUnitTest
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
+import com.intellij.testFramework.junit5.StressTestApplication
 import com.intellij.tools.ide.metrics.benchmark.Benchmark
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 @PerformanceUnitTest
-class ArchiveFileSystemPerformanceTest : BareTestFixtureTestCase() {
+@StressTestApplication
+class ArchiveFileSystemPerformanceTest {
   private lateinit var fs: ArchiveFileSystem
   private lateinit var entry: VirtualFile
 
-  @Before fun setUp() {
+  @BeforeEach fun setUp() {
     fs = StandardFileSystems.jar() as ArchiveFileSystem
-    entry = fs.findFileByPath("${PathManager.getJarPathForClass(Test::class.java)}!/org/junit/Test.class")!!
+    entry = fs.findFileByPath("${PathManager.getJarPathForClass(org.junit.Test::class.java)}!/org/junit/Test.class")!!
   }
 
   @Test fun getRootByEntry() {

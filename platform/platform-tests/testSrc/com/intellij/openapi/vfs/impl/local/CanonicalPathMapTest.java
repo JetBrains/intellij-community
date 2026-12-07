@@ -3,12 +3,15 @@ package com.intellij.openapi.vfs.impl.local;
 
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.io.IoTestUtil;
-import com.intellij.testFramework.rules.TempDirectory;
 import com.intellij.util.PathUtil;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.NavigableSet;
 
@@ -26,7 +29,12 @@ public class CanonicalPathMapTest {
   private static final String CHILD_DIR = separatorChar + "child_dir";
   private static final String CHILD_FILE = separatorChar + "child.txt";
 
-  @Rule public TempDirectory tempDir = new TempDirectory();
+  @TempDir Path tempDir;
+
+  @BeforeEach
+  void setUp() throws IOException {
+    tempDir = tempDir.toRealPath();
+  }
 
   @Test
   public void flatRootReportedExactlyViaParent() {
@@ -129,13 +137,13 @@ public class CanonicalPathMapTest {
   }
 
   @Test
-  public void remappedSymLinkReportsOriginalWatchedPath() {
+  public void remappedSymLinkReportsOriginalWatchedPath() throws IOException {
     assumeSymLinkCreationIsSupported();
 
     // Tests the situation where the watch root is a symlink AND REMAPPED by the native file watcher.
-    File realDir = tempDir.newDirectory("real");
-    File symLink = IoTestUtil.createSymLink(realDir.getPath(), tempDir.getRoot() + "/link");
-    File mappedDir = new File(tempDir.getRoot(), "mapped");
+    File realDir = Files.createDirectories(tempDir.resolve("real")).toFile();
+    File symLink = IoTestUtil.createSymLink(realDir.getPath(), tempDir + "/link");
+    File mappedDir = tempDir.resolve("mapped").toFile();
 
     // Initial symlink map: .../root/link -> .../root/real
     CanonicalPathMap map = createCanonicalPathMap(singletonList(symLink.getPath()), emptyList());

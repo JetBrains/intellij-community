@@ -2,72 +2,110 @@
 package com.intellij.openapi.fileEditor
 
 import com.intellij.codeInsight.navigation.activateFileWithPsiElement
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.EmptyRunnable
+import com.intellij.openapi.vfs.StandardFileSystems
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.PsiManager
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
 
-class NewDocumentHistoryTest : HeavyFileEditorManagerTestCase() {
-  override fun tearDown() {
-    try {
+@TestApplication
+class NewDocumentHistoryTest {
+  private val projectFixture = codeInsightProjectFixture()
+
+  @Suppress("unused")
+  private val editorManagerFixture = projectFixture.fileEditorManagerFixture()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  private val project: Project
+    get() = projectFixture.get()
+
+  @AfterEach
+  fun tearDown(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
       IdeDocumentHistory.getInstance(project).clearHistory()
     }
-    catch (e: Throwable) {
-      addSuppressedException(e)
-    }
-    finally {
-      super.tearDown()
-    }
   }
 
-  fun testBackNavigationBetweenEditors() {
+  private fun getFile(path: String): VirtualFile? {
+    return StandardFileSystems.local()
+      .refreshAndFindFileByPath("${PlatformTestUtil.getPlatformTestDataPath()}fileEditorManager$path")
+  }
+
+  @Test
+  fun testBackNavigationBetweenEditors(): Unit = timeoutRunBlocking {
     FileEditorProviderBean.EP_NAME.point.registerExtension(FileEditorProviderBean(MockFileEditorProvider()),
-                                                           myFixture.testRootDisposable)
+                                                           testRootDisposable)
     val file = getFile("/src/1.txt")!!
     val manager = FileEditorManagerEx.getInstanceEx(project)
-    val editors = manager.openFile(file = file, window = null, options = FileEditorOpenOptions(requestFocus = true)).allEditors
-    assertThat(editors).hasSize(2)
-    assertThat(manager.getSelectedEditor(file)?.name).isEqualTo("Text")
+    withContext(Dispatchers.EDT) {
+      val editors = manager.openFile(file = file, window = null, options = FileEditorOpenOptions(requestFocus = true)).allEditors
+      assertThat(editors).hasSize(2)
+      assertThat(manager.getSelectedEditor(file)?.name).isEqualTo("Text")
 
-    manager.setSelectedEditor(file, "mock")
+      manager.setSelectedEditor(file, "mock")
 
-    executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
-    assertThat(manager.getSelectedEditor(file)!!.name).isEqualTo(MockFileEditorProvider.DEFAULT_FILE_EDITOR_NAME)
-    manager.closeAllFiles()
-    IdeDocumentHistory.getInstance(project).back()
-    assertThat(manager.getSelectedEditor(file)?.name).isEqualTo(MockFileEditorProvider.DEFAULT_FILE_EDITOR_NAME)
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
+      assertThat(manager.getSelectedEditor(file)!!.name).isEqualTo(MockFileEditorProvider.DEFAULT_FILE_EDITOR_NAME)
+      manager.closeAllFiles()
+      IdeDocumentHistory.getInstance(project).back()
+      assertThat(manager.getSelectedEditor(file)?.name).isEqualTo(MockFileEditorProvider.DEFAULT_FILE_EDITOR_NAME)
+    }
   }
 
-  fun testSelectFileOnNavigation() {
+  @Test
+  fun testSelectFileOnNavigation(): Unit = timeoutRunBlocking {
     val file1 = getFile("/src/1.txt")
     val manager = FileEditorManagerEx.getInstanceEx(project)
-    manager.openFile(file1!!, true)
     val file2 = getFile("/src/2.txt")
-    manager.openFile(file2!!, true)
-    activateFileWithPsiElement(PsiManager.getInstance(project).findFile(file1)!!)
-    val files = manager.selectedFiles
+    val psiFile1 = readAction { PsiManager.getInstance(project).findFile(file1!!)!! }
+    val files = withContext(Dispatchers.EDT) {
+      manager.openFile(file1!!, true)
+      manager.openFile(file2!!, true)
+      activateFileWithPsiElement(psiFile1)
+      manager.selectedFiles
+    }
     assertThat(files).hasSize(1)
     assertThat(files[0].name).isEqualTo("1.txt")
   }
 
-  fun testMergingCommands() {
+  @Test
+  fun testMergingCommands(): Unit = timeoutRunBlocking {
     val file1 = getFile("/src/1.txt")
     val file2 = getFile("/src/2.txt")
     val file3 = getFile("/src/3.txt")
     val manager = FileEditorManagerEx.getInstanceEx(project)
-    manager.openFile(file1!!, true)
-    manager.openFile(file2!!, true)
-    val group = Any()
-    CommandProcessor.getInstance().executeCommand(project, EmptyRunnable.INSTANCE, null, group)
-    CommandProcessor.getInstance().executeCommand(project, {
-      manager.openFile(file = file3!!, focusEditor = true)
-    }, null, group)
-    IdeDocumentHistory.getInstance(project).back()
-    val selectedFiles = manager.selectedFiles
+    val selectedFiles = withContext(Dispatchers.EDT) {
+      manager.openFile(file1!!, true)
+      manager.openFile(file2!!, true)
+      val group = Any()
+      CommandProcessor.getInstance().executeCommand(project, EmptyRunnable.INSTANCE, null, group)
+      CommandProcessor.getInstance().executeCommand(project, {
+        manager.openFile(file = file3!!, focusEditor = true)
+      }, null, group)
+      IdeDocumentHistory.getInstance(project).back()
+      manager.selectedFiles
+    }
     assertThat(selectedFiles).containsExactly(file2)
   }
 }

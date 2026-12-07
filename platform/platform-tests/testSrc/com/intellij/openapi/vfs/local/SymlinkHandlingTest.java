@@ -11,14 +11,14 @@ import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileVisitor;
 import com.intellij.testFramework.VfsTestUtil;
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.rules.TempDirectoryExtension;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -37,21 +37,22 @@ import static com.intellij.openapi.util.io.IoTestUtil.createSymLink;
 import static com.intellij.openapi.util.io.IoTestUtil.createTestDir;
 import static com.intellij.openapi.util.io.IoTestUtil.createTestFile;
 import static com.intellij.testFramework.PlatformTestUtil.assertPathsEqual;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class SymlinkHandlingTest extends BareTestFixtureTestCase {
-  @Rule public TempDirectory tempDir = new TempDirectory();
+@TestApplication
+public class SymlinkHandlingTest {
+  @RegisterExtension public final TempDirectoryExtension tempDir = new TempDirectoryExtension();
 
-  @Before
+  @BeforeEach
   public void setUp() {
     assumeSymLinkCreationIsSupported();
   }
 
-  @After
+  @AfterEach
   public void tearDown() {
     VirtualFile root = refreshAndFind(tempDir.getRoot());
     // purge VFS to avoid persisting these specific file names through to the next launch
@@ -61,7 +62,7 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
   @Test
   public void testMissingLink() {
     File missingFile = new File(tempDir.getRoot(), "missing_file");
-    assertTrue(missingFile.getPath(), !missingFile.exists() || missingFile.delete());
+    assertTrue(!missingFile.exists() || missingFile.delete(), missingFile.getPath());
     File missingLinkFile = createSymLink(missingFile.getPath(), tempDir.getRoot() + "/missing_link", false);
     VirtualFile missingLinkVFile = refreshAndFind(missingLinkFile);
     assertNotNull(missingLinkVFile);
@@ -102,9 +103,9 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     assertVisitedPaths(upDir.getPath(), upLinkVFile.getPath());
 
     File repeatedLinksFile = new File(upDir.getPath() + StringUtil.repeat(File.separator + upLinkFile.getName(), 4));
-    assertTrue(repeatedLinksFile.getPath(), repeatedLinksFile.isDirectory());
+    assertTrue(repeatedLinksFile.isDirectory(), repeatedLinksFile.getPath());
     VirtualFile repeatedLinksVFile = refreshAndFind(repeatedLinksFile);
-    assertNotNull(repeatedLinksFile.getPath(), repeatedLinksVFile);
+    assertNotNull(repeatedLinksVFile, repeatedLinksFile.getPath());
     assertTrue(repeatedLinksVFile.is(VFileProperty.SYMLINK));
     assertTrue(repeatedLinksVFile.isDirectory());
     assertPathsEqual(upDir.getPath(), repeatedLinksVFile.getCanonicalPath());
@@ -163,37 +164,37 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     File targetFile = tempDir.newFile("target.txt");
     File linkFile = createSymLink(targetFile.getPath(), tempDir.getRoot() + "/link");
     VirtualFile linkVFile = refreshAndFind(linkFile);
-    assertTrue("link=" + linkFile + ", vLink=" + linkVFile, linkVFile != null && !linkVFile.isDirectory() &&
-                                                            linkVFile.is(VFileProperty.SYMLINK));
+    assertTrue(linkVFile != null && !linkVFile.isDirectory() &&
+               linkVFile.is(VFileProperty.SYMLINK), "link=" + linkFile + ", vLink=" + linkVFile);
 
     setWritableAndCheck(targetFile, true);
     refresh(tempDir.getRoot());
-    assertTrue(linkVFile.getPath(), linkVFile.isWritable());
+    assertTrue(linkVFile.isWritable(), linkVFile.getPath());
     setWritableAndCheck(targetFile, false);
     refresh(tempDir.getRoot());
-    assertFalse(linkVFile.getPath(), linkVFile.isWritable());
+    assertFalse(linkVFile.isWritable(), linkVFile.getPath());
 
     File targetDir = tempDir.newDirectory("target");
     File linkDir = createSymLink(targetDir.getPath(), tempDir.getRoot() + "/linkDir");
     VirtualFile linkVDir = refreshAndFind(linkDir);
-    assertTrue("link=" + linkDir + ", vLink=" + linkVDir, linkVDir != null && linkVDir.isDirectory() && linkVDir.is(VFileProperty.SYMLINK));
+    assertTrue(linkVDir != null && linkVDir.isDirectory() && linkVDir.is(VFileProperty.SYMLINK), "link=" + linkDir + ", vLink=" + linkVDir);
 
     if (!SystemInfo.isWindows) {
       setWritableAndCheck(targetDir, true);
       refresh(tempDir.getRoot());
-      assertTrue(linkVDir.getPath(), linkVDir.isWritable());
+      assertTrue(linkVDir.isWritable(), linkVDir.getPath());
       setWritableAndCheck(targetDir, false);
       refresh(tempDir.getRoot());
-      assertTrue(linkVDir.getPath(), linkVDir.isWritable());
+      assertTrue(linkVDir.isWritable(), linkVDir.getPath());
     }
     else {
-      assertEquals(linkVDir.getPath(), targetDir.canWrite(), linkVDir.isWritable());
+      assertEquals(targetDir.canWrite(), linkVDir.isWritable(), linkVDir.getPath());
     }
   }
 
   private static void setWritableAndCheck(File file, boolean writable) {
-    assertTrue(file.getPath(), file.setWritable(writable, false));
-    assertEquals(file.getPath(), writable, file.canWrite());
+    assertTrue(file.setWritable(writable, false), file.getPath());
+    assertEquals(writable, file.canWrite(), file.getPath());
   }
 
   @Test
@@ -201,24 +202,24 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     File targetFile = tempDir.newFile("target");
     File linkFile = createSymLink(targetFile.getPath(), tempDir.getRoot() + "/link");
     VirtualFile linkVFile = refreshAndFind(linkFile);
-    assertTrue("link=" + linkFile + ", vLink=" + linkVFile,
-               linkVFile != null && !linkVFile.isDirectory() && linkVFile.is(VFileProperty.SYMLINK));
+    assertTrue(linkVFile != null && !linkVFile.isDirectory() && linkVFile.is(VFileProperty.SYMLINK),
+               "link=" + linkFile + ", vLink=" + linkVFile);
 
     WriteAction.runAndWait(() -> linkVFile.delete(this));
-    assertFalse(linkVFile.toString(), linkVFile.isValid());
+    assertFalse(linkVFile.isValid(), linkVFile.toString());
     assertFalse(linkFile.exists());
     assertTrue(targetFile.exists());
 
     File targetDir = tempDir.newDirectory("targetDir");
     File childFile = new File(targetDir, "child.txt");
-    assertTrue(childFile.getPath(), childFile.exists() || childFile.createNewFile());
+    assertTrue(childFile.exists() || childFile.createNewFile(), childFile.getPath());
     File linkDir = createSymLink(targetDir.getPath(), tempDir.getRoot() + "/linkDir");
     VirtualFile linkVDir = refreshAndFind(linkDir);
-    assertTrue("link=" + linkDir + ", vLink=" + linkVDir,
-               linkVDir != null && linkVDir.isDirectory() && linkVDir.is(VFileProperty.SYMLINK) && linkVDir.getChildren().length == 1);
+    assertTrue(linkVDir != null && linkVDir.isDirectory() && linkVDir.is(VFileProperty.SYMLINK) && linkVDir.getChildren().length == 1,
+               "link=" + linkDir + ", vLink=" + linkVDir);
 
     WriteAction.runAndWait(() -> linkVDir.delete(this));
-    assertFalse(linkVDir.toString(), linkVDir.isValid());
+    assertFalse(linkVDir.isValid(), linkVDir.toString());
     assertFalse(linkDir.exists());
     assertTrue(targetDir.exists());
     assertTrue(childFile.exists());
@@ -232,37 +233,37 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     // file link
     File link = createSymLink(targetFile.getPath(), tempDir.getRoot() + "/link");
     VirtualFile vFile1 = refreshAndFind(link);
-    assertTrue("link=" + link + ", vLink=" + vFile1,
-               vFile1 != null && !vFile1.isDirectory() && vFile1.is(VFileProperty.SYMLINK));
+    assertTrue(vFile1 != null && !vFile1.isDirectory() && vFile1.is(VFileProperty.SYMLINK),
+               "link=" + link + ", vLink=" + vFile1);
 
     // file link => dir
-    assertTrue(link.getPath(), link.delete() && link.mkdir() && link.isDirectory());
+    assertTrue(link.delete() && link.mkdir() && link.isDirectory(), link.getPath());
     VirtualFile vFile2 = refreshAndFind(link);
-    assertTrue("link=" + link + ", vLink=" + vFile2,
-               !vFile1.isValid() && vFile2 != null && vFile2.isDirectory() && !vFile2.is(VFileProperty.SYMLINK));
+    assertTrue(!vFile1.isValid() && vFile2 != null && vFile2.isDirectory() && !vFile2.is(VFileProperty.SYMLINK),
+               "link=" + link + ", vLink=" + vFile2);
 
     // dir => dir link
-    assertTrue(link.getPath(), link.delete());
+    assertTrue(link.delete(), link.getPath());
     link = createSymLink(targetDir.getPath(), tempDir.getRoot() + "/link");
     refresh(tempDir.getRoot());
     vFile1 = refreshAndFind(link);
-    assertTrue("link=" + link + ", vLink=" + vFile1,
-               !vFile2.isValid() && vFile1 != null && vFile1.isDirectory() && vFile1.is(VFileProperty.SYMLINK));
+    assertTrue(!vFile2.isValid() && vFile1 != null && vFile1.isDirectory() && vFile1.is(VFileProperty.SYMLINK),
+               "link=" + link + ", vLink=" + vFile1);
 
     // dir link => file
-    assertTrue(link.getPath(), link.delete() && link.createNewFile() && link.isFile());
+    assertTrue(link.delete() && link.createNewFile() && link.isFile(), link.getPath());
     refresh(tempDir.getRoot());
     vFile2 = refreshAndFind(link);
-    assertTrue("link=" + link + ", vLink=" + vFile1,
-               !vFile1.isValid() && vFile2 != null && !vFile2.isDirectory() && !vFile2.is(VFileProperty.SYMLINK));
+    assertTrue(!vFile1.isValid() && vFile2 != null && !vFile2.isDirectory() && !vFile2.is(VFileProperty.SYMLINK),
+               "link=" + link + ", vLink=" + vFile1);
 
     // file => file link
-    assertTrue(link.getPath(), link.delete());
+    assertTrue(link.delete(), link.getPath());
     link = createSymLink(targetFile.getPath(), tempDir.getRoot() + "/link");
     refresh(tempDir.getRoot());
     vFile1 = refreshAndFind(link);
-    assertTrue("link=" + link + ", vLink=" + vFile1,
-               !vFile2.isValid() && vFile1 != null && !vFile1.isDirectory() && vFile1.is(VFileProperty.SYMLINK));
+    assertTrue(!vFile2.isValid() && vFile1 != null && !vFile1.isDirectory() && vFile1.is(VFileProperty.SYMLINK),
+               "link=" + link + ", vLink=" + vFile1);
   }
 
   @Test
@@ -274,7 +275,7 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     Path link = tempDir.getRoot().toPath().resolve("link");
     Files.createSymbolicLink(link, target1);
     VirtualFile vLink = refreshAndFind(link.toFile());
-    assertTrue("link=" + link + ", vLink=" + vLink, vLink != null && vLink.isDirectory() && vLink.is(VFileProperty.SYMLINK));
+    assertTrue(vLink != null && vLink.isDirectory() && vLink.is(VFileProperty.SYMLINK), "link=" + link + ", vLink=" + vLink);
     vLink.setCharset(StandardCharsets.UTF_8);
     assertEquals(1, vLink.getChildren().length);
     assertPathsEqual(target1.toString(), vLink.getCanonicalPath());
@@ -283,7 +284,7 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     Files.delete(link);
     Files.createSymbolicLink(link, target2);
     refresh(tempDir.getRoot());
-    assertTrue("vLink=" + vLink, vLink.isValid());
+    assertTrue(vLink.isValid(), "vLink=" + vLink);
     assertEquals(2, vLink.getChildren().length);
     assertEquals(Files.readString(target2Child), VfsUtilCore.loadText(vLink.findChild("child1.txt")));
     assertPathsEqual(target2.toString(), vLink.getCanonicalPath());
@@ -296,7 +297,7 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     Path link = tempDir.getRoot().toPath().resolve("link");
     Files.createSymbolicLink(link, target1);
     VirtualFile vLink = refreshAndFind(link.toFile());
-    assertTrue("link=" + link + ", vLink=" + vLink, vLink != null && !vLink.isDirectory() && vLink.is(VFileProperty.SYMLINK));
+    assertTrue(vLink != null && !vLink.isDirectory() && vLink.is(VFileProperty.SYMLINK), "link=" + link + ", vLink=" + vLink);
     vLink.setCharset(StandardCharsets.UTF_8);
     assertEquals(Files.readString(target1), VfsUtilCore.loadText(vLink));
     assertPathsEqual(target1.toString(), vLink.getCanonicalPath());
@@ -304,7 +305,7 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     Files.delete(link);
     Files.createSymbolicLink(link, target2);
     refresh(tempDir.getRoot());
-    assertTrue("vLink=" + vLink, vLink.isValid());
+    assertTrue(vLink.isValid(), "vLink=" + vLink);
     assertEquals(Files.readString(target2), VfsUtilCore.loadText(vLink));
     assertPathsEqual(target2.toString(), vLink.getCanonicalPath());
   }
@@ -315,12 +316,12 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     File subDir1 = createTestDir(topDir, "sub1");
     File link = createSymLink(subDir1.getPath(), tempDir.getRoot() + "/link");
     VirtualFile vLink = refreshAndFind(link);
-    assertNotNull(link.getPath(), vLink);
+    assertNotNull(vLink, link.getPath());
 
     File subDir2 = createTestDir(topDir, "sub2");
     File subChild = createTestFile(subDir2, "subChild.txt");
     VirtualFile vSubChild = refreshAndFind(subChild);
-    assertNotNull(subChild.getPath(), vSubChild);
+    assertNotNull(vSubChild, subChild.getPath());
 
     String relPath = "../" + subDir2.getName() + "/" + subChild.getName();
     VirtualFile vSubChildRel = vLink.findFileByRelativePath(relPath);
@@ -335,19 +336,19 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     File sub1 = createTestDir(top, "sub1");
     File link = createSymLink(top.getPath(), sub1.getPath() + "/link");
     VirtualFile vLink = refreshAndFind(link);
-    assertNotNull(link.getPath(), vLink);
+    assertNotNull(vLink, link.getPath());
 
     String path = sub1.getPath() + StringUtil.repeat("/" + link.getName() + "/" + sub1.getName(), 10);
     VirtualFile f = LocalFileSystem.getInstance().findFileByPath(path);
     assertNotNull(f);
     while (!VfsUtilCore.pathEqualsTo(f, sub1.getPath())) {
       if (f.getName().equals(link.getName())) {
-        assertTrue(f.getPath(),f.is(VFileProperty.SYMLINK));
-        assertTrue(f.getPath(), f.isRecursiveOrCircularSymlink());
+        assertTrue(f.is(VFileProperty.SYMLINK),f.getPath());
+        assertTrue(f.isRecursiveOrCircularSymlink(), f.getPath());
       }
       else {
-        assertEquals(f.getPath(), sub1.getName(), f.getName());
-        assertFalse(f.getPath(),f.is(VFileProperty.SYMLINK));
+        assertEquals(sub1.getName(), f.getName(), f.getPath());
+        assertFalse(f.is(VFileProperty.SYMLINK),f.getPath());
         assertFalse(f.isRecursiveOrCircularSymlink());
       }
       f = f.getParent();
@@ -365,25 +366,25 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
     File link2 = createSymLink(sub1.getPath(), ss2.getPath() + "/l2");
 
     VirtualFile vl1 = refreshAndFind(link1);
-    assertNotNull(link1.getPath(), vl1);
+    assertNotNull(vl1, link1.getPath());
     VirtualFile vl2 = refreshAndFind(link2);
-    assertNotNull(link2.getPath(), vl2);
+    assertNotNull(vl2, link2.getPath());
 
     String path = link2.getPath() +"/"+ss1.getName()+"/"+link1.getName()+ "/" + ss1.getName()+"/"+link1.getName();
     VirtualFile f = LocalFileSystem.getInstance().findFileByPath(path);
     assertNotNull(f);
 
     assertEquals(link1.getName(), f.getName());
-    assertTrue(f.getPath(), f.is(VFileProperty.SYMLINK));
-    assertTrue(f.getPath(), f.isRecursiveOrCircularSymlink());
+    assertTrue(f.is(VFileProperty.SYMLINK), f.getPath());
+    assertTrue(f.isRecursiveOrCircularSymlink(), f.getPath());
     f = f.getParent();
     assertEquals(ss1.getName(), f.getName());
-    assertFalse(f.getPath(), f.is(VFileProperty.SYMLINK));
-    assertFalse(f.getPath(), f.isRecursiveOrCircularSymlink());
+    assertFalse(f.is(VFileProperty.SYMLINK), f.getPath());
+    assertFalse(f.isRecursiveOrCircularSymlink(), f.getPath());
     f = f.getParent();
     assertEquals(link1.getName(), f.getName());
-    assertTrue(f.getPath(), f.is(VFileProperty.SYMLINK));
-    assertTrue(f.getPath(), f.isRecursiveOrCircularSymlink());
+    assertTrue(f.is(VFileProperty.SYMLINK), f.getPath());
+    assertTrue(f.isRecursiveOrCircularSymlink(), f.getPath());
   }
 
   //<editor-fold desc="Helpers.">
@@ -393,7 +394,7 @@ public class SymlinkHandlingTest extends BareTestFixtureTestCase {
 
   private static void refresh(File root) {
     VirtualFile tempDir = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(root);
-    assertNotNull(root.getPath(), tempDir);
+    assertNotNull(tempDir, root.getPath());
 
     tempDir.getChildren();
     tempDir.refresh(false, true);

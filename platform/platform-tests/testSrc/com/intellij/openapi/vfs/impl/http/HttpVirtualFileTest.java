@@ -15,15 +15,26 @@
  */
 package com.intellij.openapi.vfs.impl.http;
 
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiManager;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
-public class HttpVirtualFileTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+public class HttpVirtualFileTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  @Test
   public void testPsiFileForRoot() {
     VirtualFile file = VirtualFileManager.getInstance().findFileByUrl("http://www.jetbrains.com/");
     assertNotNull(file);
-    assertNotNull(PsiManager.getInstance(getProject()).findFile(file));
+    assertNotNull(ReadAction.computeBlocking(() -> PsiManager.getInstance(projectFixture.get()).findFile(file)));
   }
 }

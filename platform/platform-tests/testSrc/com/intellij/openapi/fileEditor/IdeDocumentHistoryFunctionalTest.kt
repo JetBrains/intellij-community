@@ -2,10 +2,12 @@
 package com.intellij.openapi.fileEditor
 
 import com.intellij.codeInsight.navigation.actions.navigateRequest
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.components.serviceAsync
@@ -14,6 +16,7 @@ import com.intellij.openapi.fileEditor.ex.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.impl.FileEditorManagerImpl
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.options.advanced.AdvancedSettingsImpl
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.navigation.NavigationRequest
@@ -22,23 +25,60 @@ import com.intellij.platform.ide.navigation.NavigationService
 import com.intellij.platform.ide.navigation.RequestedEditor
 import com.intellij.platform.ide.navigation.requestNavigate
 import com.intellij.platform.ide.navigation.impl.performNavigationHistoryAware
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.pom.Navigatable
 import com.intellij.psi.PsiManager
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.awaitPendingNavigation
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.executeSomeCoroutineTasksAndDispatchAllInvocationEvents
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.fileEditorManagerFixture
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JSplitPane
+import kotlin.time.Duration.Companion.minutes
 
-internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase() {
-  fun testNavigateBetweenEditLocations() {
-    myFixture.configureByText("${getTestName(false)}.txt", """
+@TestApplication
+internal class IdeDocumentHistoryFunctionalTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
+  @Suppress("unused")
+  private val editorManagerFixture = projectFixture.fileEditorManagerFixture()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  private lateinit var testName: String
+
+  private val project: Project
+    get() = projectFixture.get()
+
+  private val editor
+    get() = myFixture.editor
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = testInfo.testMethod.get().name.removePrefix("test")
+  }
+
+  @Test
+  fun testNavigateBetweenEditLocations(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+    myFixture.configureByText("${testName}.txt", """
       <caret>line1
 
 
@@ -48,69 +88,72 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
 
 
       line3""".trimIndent())
-    myFixture.type(' ')
-    moveCaret4LinesDown()
-    myFixture.type(' ')
-    moveCaret4LinesDown()
+    withContext(Dispatchers.EDT) {
+      myFixture.type(' ')
+      moveCaret4LinesDown()
+      myFixture.type(' ')
+      moveCaret4LinesDown()
 
-    myFixture.checkResult("""
-       line1
-
-
-
-      l ine2
+      myFixture.checkResult("""
+         line1
 
 
 
-      li<caret>ne3""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_LAST_CHANGE)
-    myFixture.checkResult("""
-       line1
+        l ine2
 
 
 
-      l <caret>ine2
+        li<caret>ne3""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_LAST_CHANGE)
+      myFixture.checkResult("""
+         line1
 
 
 
-      line3""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_LAST_CHANGE)
-    myFixture.checkResult("""
-       <caret>line1
+        l <caret>ine2
 
 
 
-      l ine2
+        line3""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_LAST_CHANGE)
+      myFixture.checkResult("""
+         <caret>line1
 
 
 
-      line3""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_NEXT_CHANGE)
-    myFixture.checkResult("""
-       line1
+        l ine2
 
 
 
-      l <caret>ine2
+        line3""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_NEXT_CHANGE)
+      myFixture.checkResult("""
+         line1
 
 
 
-      line3""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_NEXT_CHANGE)
-    myFixture.checkResult("""
-       line1
+        l <caret>ine2
 
 
 
-      l <caret>ine2
+        line3""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_NEXT_CHANGE)
+      myFixture.checkResult("""
+         line1
 
 
 
-      line3""".trimIndent())
+        l <caret>ine2
+
+
+
+        line3""".trimIndent())
+    }
   }
 
-  fun testNavigateBetweenEditLocationsWithMultiCaret() {
-    myFixture.configureByText("${getTestName(false)}.txt", """
+  @Test
+  fun testNavigateBetweenEditLocationsWithMultiCaret(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+    myFixture.configureByText("${testName}.txt", """
       <caret>li<caret>ne1
       -------
       -------
@@ -120,106 +163,112 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
       -------
       -------
       longer_line3""".trimIndent())
-    myFixture.type("AAA")
-    moveCaret4LinesDown()
-    myFixture.type("BBB")
-    moveCaret4LinesDown()
+    withContext(Dispatchers.EDT) {
+      myFixture.type("AAA")
+      moveCaret4LinesDown()
+      myFixture.type("BBB")
+      moveCaret4LinesDown()
 
-    myFixture.checkResult("""
-      AAAliAAAne1
-      -------
-      -------
-      -------
-      linBBBe2BBB
-      -------
-      -------
-      -------
-      longer<caret>_line<caret>3""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_LAST_CHANGE)
-    myFixture.checkResult("""
-      AAAliAAAne1
-      -------
-      -------
-      -------
-      linBBB<caret>e2BBB<caret>
-      -------
-      -------
-      -------
-      longer_line3""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_LAST_CHANGE)
-    myFixture.checkResult("""
-      AAA<caret>liAAA<caret>ne1
-      -------
-      -------
-      -------
-      linBBBe2BBB
-      -------
-      -------
-      -------
-      longer_line3""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_NEXT_CHANGE)
-    myFixture.checkResult("""
-      AAAliAAAne1
-      -------
-      -------
-      -------
-      linBBB<caret>e2BBB<caret>
-      -------
-      -------
-      -------
-      longer_line3""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_NEXT_CHANGE)
-    myFixture.checkResult("""
-      AAAliAAAne1
-      -------
-      -------
-      -------
-      linBBB<caret>e2BBB<caret>
-      -------
-      -------
-      -------
-      longer_line3""".trimIndent())
+      myFixture.checkResult("""
+        AAAliAAAne1
+        -------
+        -------
+        -------
+        linBBBe2BBB
+        -------
+        -------
+        -------
+        longer<caret>_line<caret>3""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_LAST_CHANGE)
+      myFixture.checkResult("""
+        AAAliAAAne1
+        -------
+        -------
+        -------
+        linBBB<caret>e2BBB<caret>
+        -------
+        -------
+        -------
+        longer_line3""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_LAST_CHANGE)
+      myFixture.checkResult("""
+        AAA<caret>liAAA<caret>ne1
+        -------
+        -------
+        -------
+        linBBBe2BBB
+        -------
+        -------
+        -------
+        longer_line3""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_NEXT_CHANGE)
+      myFixture.checkResult("""
+        AAAliAAAne1
+        -------
+        -------
+        -------
+        linBBB<caret>e2BBB<caret>
+        -------
+        -------
+        -------
+        longer_line3""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_NEXT_CHANGE)
+      myFixture.checkResult("""
+        AAAliAAAne1
+        -------
+        -------
+        -------
+        linBBB<caret>e2BBB<caret>
+        -------
+        -------
+        -------
+        longer_line3""".trimIndent())
+    }
   }
 
-  fun testForwardToANearPlace() {
-    myFixture.configureByText("${getTestName(false)}.java", """
+  @Test
+  fun testForwardToANearPlace(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+    myFixture.configureByText("${testName}.java", """
       class AA {}
 
       class BV extends A<caret>A {}""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_DECLARATION)
-    awaitPendingNavigation(project)
-    myFixture.checkResult("""
-      class <caret>AA {}
+    withContext(Dispatchers.EDT) {
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_DECLARATION)
+      awaitPendingNavigation(project)
+      myFixture.checkResult("""
+        class <caret>AA {}
 
-      class BV extends AA {}""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_BACK)
-    awaitPendingNavigation(project)
-    myFixture.checkResult("""
-      class AA {}
+        class BV extends AA {}""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_BACK)
+      awaitPendingNavigation(project)
+      myFixture.checkResult("""
+        class AA {}
 
-      class BV extends A<caret>A {}""".trimIndent())
-    EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_FORWARD)
-    awaitPendingNavigation(project)
-    myFixture.checkResult("""
-      class <caret>AA {}
+        class BV extends A<caret>A {}""".trimIndent())
+      EditorTestUtil.executeAction(editor, IdeActions.ACTION_GOTO_FORWARD)
+      awaitPendingNavigation(project)
+      myFixture.checkResult("""
+        class <caret>AA {}
 
-      class BV extends AA {}""".trimIndent())
+        class BV extends AA {}""".trimIndent())
+    }
   }
 
-  fun testAsyncSamePlaceNavigationDoesNotCreateBackPlace() {
+  @Test
+  fun testAsyncSamePlaceNavigationDoesNotCreateBackPlace(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = true) {
-      myFixture.configureByText("${getTestName(false)}.txt", """
+      myFixture.configureByText("${testName}.txt", """
         target
 
         source<caret>
       """.trimIndent())
-      val file = myFixture.file.virtualFile
-      val sourceOffset = editor.caretModel.offset
-      val targetOffset = editor.document.text.indexOf("target")
+      val file = readAction { myFixture.file.virtualFile }
+      val sourceOffset = readAction { editor.caretModel.offset }
+      val targetOffset = readAction { editor.document.text.indexOf("target") }
       clearDocumentHistory()
 
       navigateToSource(file, sourceOffset)
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
+      dispatchEvents()
 
       assertThat(IdeDocumentHistory.getInstance(project).getBackPlaces()).isEmpty()
 
@@ -232,20 +281,24 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     }
   }
 
-  fun testBlockingNavigationInsideCommandRecordsSingleBackPlace() {
+  @Test
+  fun testBlockingNavigationInsideCommandRecordsSingleBackPlace(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = false) {
-      myFixture.configureByText("${getTestName(false)}.txt", """
+      myFixture.configureByText("${testName}.txt", """
         target
 
         source<caret>""".trimIndent())
-      val file = myFixture.file.virtualFile
-      val targetOffset = editor.document.text.indexOf("target")
+      val file = readAction { myFixture.file.virtualFile }
+      val targetOffset = readAction { editor.document.text.indexOf("target") }
       clearDocumentHistory()
 
       // GTD-style: the navigation runs inside a command which is explicitly marked as navigation
-      CommandProcessor.getInstance().executeCommand(project, {
-        navigateToSource(file, targetOffset)
-      }, "", null)
+      val request = createNavigationRequest(file, targetOffset)
+      withContext(Dispatchers.EDT) {
+        CommandProcessor.getInstance().executeCommand(project, {
+          navigateRequest(project, request)
+        }, "", null)
+      }
 
       waitUntil("Navigation did not move caret to target") {
         editor.caretModel.offset == targetOffset
@@ -257,14 +310,15 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     }
   }
 
-  fun testHistoryRecordingSurvivesCancelledNavigation() {
+  @Test
+  fun testHistoryRecordingSurvivesCancelledNavigation(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = true) {
-      myFixture.configureByText("${getTestName(false)}.txt", """
+      myFixture.configureByText("${testName}.txt", """
         target
 
         source<caret>""".trimIndent())
-      val file = myFixture.file.virtualFile
-      val targetOffset = editor.document.text.indexOf("target")
+      val file = readAction { myFixture.file.virtualFile }
+      val targetOffset = readAction { editor.document.text.indexOf("target") }
       clearDocumentHistory()
 
       val entered = CompletableDeferred<Unit>()
@@ -277,7 +331,7 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
       waitUntil("History-aware action did not start") { entered.isCompleted }
       job.cancel()
       waitUntil("Cancelled navigation did not complete") { job.isCompleted }
-      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
+      dispatchEvents()
 
       assertThat(IdeDocumentHistory.getInstance(project).getBackPlaces()).isEmpty()
 
@@ -290,12 +344,13 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     }
   }
 
-  fun testUnrelatedCommandIsRecordedWhileNavigationIsSuspended() {
-    myFixture.configureByText("${getTestName(false)}.txt", """
+  @Test
+  fun testUnrelatedCommandIsRecordedWhileNavigationIsSuspended(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
+    myFixture.configureByText("${testName}.txt", """
       target
 
       source<caret>""".trimIndent())
-    val targetOffset = editor.document.text.indexOf("target")
+    val targetOffset = readAction { editor.document.text.indexOf("target") }
     clearDocumentHistory()
 
     val entered = CompletableDeferred<Unit>()
@@ -309,11 +364,13 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     waitUntil("History-aware action did not start") { entered.isCompleted }
 
     val history = IdeDocumentHistory.getInstance(project)
-    CommandProcessor.getInstance().executeCommand(project, {
-      history.includeCurrentCommandAsNavigation()
-      editor.caretModel.moveToOffset(targetOffset)
-      history.setCurrentCommandHasMoves()
-    }, "", null)
+    withContext(Dispatchers.EDT) {
+      CommandProcessor.getInstance().executeCommand(project, {
+        history.includeCurrentCommandAsNavigation()
+        editor.caretModel.moveToOffset(targetOffset)
+        history.setCurrentCommandHasMoves()
+      }, "", null)
+    }
 
     assertThat(history.isBackAvailable).isTrue()
     release.complete(Unit)
@@ -321,7 +378,8 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     assertThat(history.getBackPlaces()).hasSize(1)
   }
 
-  fun testMultipleTargetsRecordSingleBackPlace() {
+  @Test
+  fun testMultipleTargetsRecordSingleBackPlace(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = true) {
       val target1 = myFixture.addFileToProject("target1.txt", "target1").virtualFile
       val target2 = myFixture.addFileToProject("target2.txt", "target2").virtualFile
@@ -347,7 +405,8 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     }
   }
 
-  fun testEmptyRequestBatchReturnsFalse() {
+  @Test
+  fun testEmptyRequestBatchReturnsFalse(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     val result = AtomicReference<Boolean>()
     coroutineScope.launch {
       result.set(
@@ -362,7 +421,8 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     assertThat(result.get()).isFalse()
   }
 
-  fun testNavigationFutureCancellationStopsRequestComputation() {
+  @Test
+  fun testNavigationFutureCancellationStopsRequestComputation(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = true) {
       val entered = CompletableDeferred<Unit>()
       val stopped = CompletableDeferred<Unit>()
@@ -388,7 +448,8 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     }
   }
 
-  fun testNavigationRequestFailureCompletesFutureExceptionally() {
+  @Test
+  fun testNavigationRequestFailureCompletesFutureExceptionally(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = true) {
       val failure = IllegalStateException("Cannot resolve the navigation target")
       val result = requestNavigate(project, dataContext = DataContext.EMPTY_CONTEXT) {
@@ -402,7 +463,8 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     }
   }
 
-  fun testNavigationWhichOpenedNothingLetsAnOlderPreparationToApply() {
+  @Test
+  fun testNavigationWhichOpenedNothingLetsAnOlderPreparationToApply(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = true) {
       val directory = myFixture.tempDirFixture.findOrCreateDir("directory")
       val target = myFixture.addFileToProject("target.txt", "target").virtualFile
@@ -447,7 +509,8 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     }
   }
 
-  fun testBatchOpensFirstHandledSourceInRightSplit() {
+  @Test
+  fun testBatchOpensFirstHandledSourceInRightSplit(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = true) {
       val directory = myFixture.tempDirFixture.findOrCreateDir("directory")
       val target1 = myFixture.addFileToProject("target1.txt", "target1").virtualFile
@@ -475,20 +538,25 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
       }
       waitUntil("Navigation result was not produced") { result.get() != null }
       assertThat(result.get()).isTrue()
-      assertThat(fileEditorManager.windowSplitCount).isEqualTo(2)
-      assertThat(fileEditorManager.currentWindow!!.fileList).contains(target1, target2)
+      withContext(Dispatchers.EDT) {
+        assertThat(fileEditorManager.windowSplitCount).isEqualTo(2)
+        assertThat(fileEditorManager.currentWindow!!.fileList).contains(target1, target2)
+      }
     }
   }
 
-  fun testBatchOpensAlreadyOpenSourcesInRightSplit() {
+  @Test
+  fun testBatchOpensAlreadyOpenSourcesInRightSplit(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = true) {
       val target1 = myFixture.addFileToProject("target1.txt", "target1").virtualFile
       val target2 = myFixture.addFileToProject("target2.txt", "target2").virtualFile
       myFixture.configureByText("source.txt", "source<caret>")
-      myFixture.openFileInEditor(target1)
-      myFixture.openFileInEditor(target2)
       val fileEditorManager = FileEditorManagerEx.getInstanceEx(project)
-      val initialWindow = fileEditorManager.currentWindow!!
+      val initialWindow = withContext(Dispatchers.EDT) {
+        myFixture.openFileInEditor(target1)
+        myFixture.openFileInEditor(target2)
+        fileEditorManager.currentWindow!!
+      }
       val result = AtomicReference<Boolean>()
       val requests = listOf(
         createNavigationRequest(target1, 0),
@@ -506,55 +574,64 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
 
       waitUntil("Navigation result was not produced") { result.get() != null }
       assertThat(result.get()).isTrue()
-      assertThat(fileEditorManager.windowSplitCount).isEqualTo(2)
-      val splitWindow = fileEditorManager.windows.single { it !== initialWindow }
-      assertThat(splitWindow.fileList).contains(target1, target2)
+      withContext(Dispatchers.EDT) {
+        assertThat(fileEditorManager.windowSplitCount).isEqualTo(2)
+        val splitWindow = fileEditorManager.windows.single { it !== initialWindow }
+        assertThat(splitWindow.fileList).contains(target1, target2)
+      }
     }
   }
 
-  fun testBatchKeepsTheFirstOpenFileWithForbiddenSplitOutOfTheRightSplit() {
+  @Test
+  fun testBatchKeepsTheFirstOpenFileWithForbiddenSplitOutOfTheRightSplit(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     doTestBatchWithFileWithForbiddenSplit(forbiddenFirst = true, forbiddenIsOpen = true)
   }
 
-  fun testBatchKeepsTheLastOpenFileWithForbiddenSplitOutOfTheRightSplit() {
+  @Test
+  fun testBatchKeepsTheLastOpenFileWithForbiddenSplitOutOfTheRightSplit(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     doTestBatchWithFileWithForbiddenSplit(forbiddenFirst = false, forbiddenIsOpen = true)
   }
 
-  fun testBatchKeepsTheLastOpenFileWithForbiddenSplitOutOfTheRightSplitWhenOpenInInactiveSplitterIsOff() {
+  @Test
+  fun testBatchKeepsTheLastOpenFileWithForbiddenSplitOutOfTheRightSplitWhenOpenInInactiveSplitterIsOff(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     (AdvancedSettings.getInstance() as AdvancedSettingsImpl)
       .setSetting(FileEditorManagerImpl.EDITOR_OPEN_INACTIVE_SPLITTER, false, testRootDisposable)
     doTestBatchWithFileWithForbiddenSplit(forbiddenFirst = false, forbiddenIsOpen = true)
   }
 
-  fun testBatchKeepsTheFirstOpenFileWithForbiddenSplitOutOfTheRightSplitWhenOpenInInactiveSplitterIsOff() {
+  @Test
+  fun testBatchKeepsTheFirstOpenFileWithForbiddenSplitOutOfTheRightSplitWhenOpenInInactiveSplitterIsOff(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     (AdvancedSettings.getInstance() as AdvancedSettingsImpl)
       .setSetting(FileEditorManagerImpl.EDITOR_OPEN_INACTIVE_SPLITTER, false, testRootDisposable)
     doTestBatchWithFileWithForbiddenSplit(forbiddenFirst = true, forbiddenIsOpen = true)
   }
 
-  fun testBatchOpensTheFirstClosedFileWithForbiddenSplitInTheRightSplit() {
+  @Test
+  fun testBatchOpensTheFirstClosedFileWithForbiddenSplitInTheRightSplit(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     doTestBatchWithFileWithForbiddenSplit(forbiddenFirst = true, forbiddenIsOpen = false)
   }
 
-  fun testBatchOpensTheLastClosedFileWithForbiddenSplitInTheRightSplit() {
+  @Test
+  fun testBatchOpensTheLastClosedFileWithForbiddenSplitInTheRightSplit(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     doTestBatchWithFileWithForbiddenSplit(forbiddenFirst = false, forbiddenIsOpen = false)
   }
 
-  private fun doTestBatchWithFileWithForbiddenSplit(forbiddenFirst: Boolean, forbiddenIsOpen: Boolean) {
+  private suspend fun doTestBatchWithFileWithForbiddenSplit(forbiddenFirst: Boolean, forbiddenIsOpen: Boolean) {
     withNavigationRequests(isAsync = true) {
       val forbidden = myFixture.addFileToProject("forbidden.txt", "forbidden").virtualFile
       forbidden.putUserData(FileEditorManagerKeys.FORBID_TAB_SPLIT, true)
       val target1 = myFixture.addFileToProject("target1.txt", "target1").virtualFile
       val target2 = myFixture.addFileToProject("target2.txt", "target2").virtualFile
-      if (forbiddenIsOpen) {
-        myFixture.openFileInEditor(forbidden)
-      }
-      myFixture.openFileInEditor(target1)
-      myFixture.openFileInEditor(target2)
       val fileEditorManager = FileEditorManagerEx.getInstanceEx(project)
-      val initialWindow = fileEditorManager.currentWindow!!
-      val initialSelectedFile = initialWindow.selectedFile
-      val forbiddenComposite = initialWindow.getComposite(forbidden)
+      val (initialWindow, initialSelectedFile, forbiddenComposite) = withContext(Dispatchers.EDT) {
+        if (forbiddenIsOpen) {
+          myFixture.openFileInEditor(forbidden)
+        }
+        myFixture.openFileInEditor(target1)
+        myFixture.openFileInEditor(target2)
+        val initialWindow = fileEditorManager.currentWindow!!
+        Triple(initialWindow, initialWindow.selectedFile, initialWindow.getComposite(forbidden))
+      }
       val result = AtomicReference<Boolean>()
       val targetRequests = listOf(
         createNavigationRequest(target1, 0),
@@ -574,33 +651,38 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
 
       waitUntil("Navigation result was not produced") { result.get() != null }
       assertThat(result.get()).isTrue()
-      assertThat(fileEditorManager.windowSplitCount).isEqualTo(2)
-      val splitWindow = fileEditorManager.windows.single { it !== initialWindow }
-      assertThat(fileEditorManager.currentWindow).isSameAs(splitWindow)
-      if (forbiddenIsOpen) {
-        assertThat(splitWindow.fileList).containsExactlyInAnyOrder(target1, target2)
-        assertThat(splitWindow.selectedFile).isSameAs(target2)
-        assertThat(initialWindow.getComposite(forbidden)).isSameAs(forbiddenComposite)
+      withContext(Dispatchers.EDT) {
+        assertThat(fileEditorManager.windowSplitCount).isEqualTo(2)
+        val splitWindow = fileEditorManager.windows.single { it !== initialWindow }
+        assertThat(fileEditorManager.currentWindow).isSameAs(splitWindow)
+        if (forbiddenIsOpen) {
+          assertThat(splitWindow.fileList).containsExactlyInAnyOrder(target1, target2)
+          assertThat(splitWindow.selectedFile).isSameAs(target2)
+          assertThat(initialWindow.getComposite(forbidden)).isSameAs(forbiddenComposite)
+        }
+        else {
+          assertThat(splitWindow.fileList).containsExactlyInAnyOrder(forbidden, target1, target2)
+          assertThat(splitWindow.selectedFile).isSameAs(if (forbiddenFirst) target2 else forbidden)
+          assertThat(initialWindow.fileList).doesNotContain(forbidden)
+        }
+        assertThat(initialWindow.selectedFile).isSameAs(initialSelectedFile)
       }
-      else {
-        assertThat(splitWindow.fileList).containsExactlyInAnyOrder(forbidden, target1, target2)
-        assertThat(splitWindow.selectedFile).isSameAs(if (forbiddenFirst) target2 else forbidden)
-        assertThat(initialWindow.fileList).doesNotContain(forbidden)
-      }
-      assertThat(initialWindow.selectedFile).isSameAs(initialSelectedFile)
       assertThat(forbidden.isValid).isTrue()
     }
   }
 
-  fun testBatchOfOneOpenFileWithForbiddenSplitSelectsItInItsWindow() {
+  @Test
+  fun testBatchOfOneOpenFileWithForbiddenSplitSelectsItInItsWindow(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     doTestBatchOfOpenFilesWithForbiddenSplitOnly(count = 1, twoWindowsAway = false)
   }
 
-  fun testBatchOfTwoOpenFilesWithForbiddenSplitSelectsThemInTheirWindow() {
+  @Test
+  fun testBatchOfTwoOpenFilesWithForbiddenSplitSelectsThemInTheirWindow(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     doTestBatchOfOpenFilesWithForbiddenSplitOnly(count = 2, twoWindowsAway = false)
   }
 
-  fun testBatchOfTwoOpenFilesWithForbiddenSplitTwoWindowsAwaySelectsThemInTheirWindowWhenOpenInInactiveSplitterIsOff() {
+  @Test
+  fun testBatchOfTwoOpenFilesWithForbiddenSplitTwoWindowsAwaySelectsThemInTheirWindowWhenOpenInInactiveSplitterIsOff(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     (AdvancedSettings.getInstance() as AdvancedSettingsImpl)
       .setSetting(FileEditorManagerImpl.EDITOR_OPEN_INACTIVE_SPLITTER, false, testRootDisposable)
     doTestBatchOfOpenFilesWithForbiddenSplitOnly(count = 2, twoWindowsAway = true)
@@ -610,25 +692,29 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
    * The right split selects a file in a sibling window also without the refusal.
    * So [twoWindowsAway] puts the current window two splits away from the files.
    */
-  private fun doTestBatchOfOpenFilesWithForbiddenSplitOnly(count: Int, twoWindowsAway: Boolean) {
+  private suspend fun doTestBatchOfOpenFilesWithForbiddenSplitOnly(count: Int, twoWindowsAway: Boolean) {
     withNavigationRequests(isAsync = true) {
       val forbiddenFiles = (1..count).map { index ->
         val file = myFixture.addFileToProject("forbidden$index.txt", "forbidden$index").virtualFile
         file.putUserData(FileEditorManagerKeys.FORBID_TAB_SPLIT, true)
-        myFixture.openFileInEditor(file)
+        withContext(Dispatchers.EDT) {
+          myFixture.openFileInEditor(file)
+        }
         file
       }
       val regular = myFixture.addFileToProject("regular.txt", "regular").virtualFile
-      myFixture.openFileInEditor(regular)
       val fileEditorManager = FileEditorManagerEx.getInstanceEx(project)
-      val forbiddenWindow = fileEditorManager.currentWindow!!
-      val forbiddenComposites = forbiddenFiles.map { forbiddenWindow.getComposite(it) }
-      if (twoWindowsAway) {
-        val secondaryWindow = forbiddenWindow.split(JSplitPane.HORIZONTAL_SPLIT, true, regular, true)!!
-        val tertiaryWindow = secondaryWindow.split(JSplitPane.HORIZONTAL_SPLIT, true, regular, true)!!
-        assertThat(fileEditorManager.currentWindow).isSameAs(tertiaryWindow)
+      val (forbiddenWindow, forbiddenComposites, windowCount) = withContext(Dispatchers.EDT) {
+        myFixture.openFileInEditor(regular)
+        val forbiddenWindow = fileEditorManager.currentWindow!!
+        val forbiddenComposites = forbiddenFiles.map { forbiddenWindow.getComposite(it) }
+        if (twoWindowsAway) {
+          val secondaryWindow = forbiddenWindow.split(JSplitPane.HORIZONTAL_SPLIT, true, regular, true)!!
+          val tertiaryWindow = secondaryWindow.split(JSplitPane.HORIZONTAL_SPLIT, true, regular, true)!!
+          assertThat(fileEditorManager.currentWindow).isSameAs(tertiaryWindow)
+        }
+        Triple(forbiddenWindow, forbiddenComposites, fileEditorManager.windowSplitCount)
       }
-      val windowCount = fileEditorManager.windowSplitCount
       val result = AtomicReference<Boolean>()
 
       coroutineScope.launch {
@@ -642,11 +728,13 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
 
       waitUntil("Navigation result was not produced") { result.get() != null }
       assertThat(result.get()).isTrue()
-      assertThat(fileEditorManager.windowSplitCount).isEqualTo(windowCount)
-      assertThat(forbiddenFiles.map { forbiddenWindow.getComposite(it) }).containsExactlyElementsOf(forbiddenComposites)
-      assertThat(forbiddenWindow.selectedFile).isSameAs(forbiddenFiles.last())
-      for (window in fileEditorManager.windows.filter { it !== forbiddenWindow }) {
-        assertThat(window.fileList).containsExactly(regular)
+      withContext(Dispatchers.EDT) {
+        assertThat(fileEditorManager.windowSplitCount).isEqualTo(windowCount)
+        assertThat(forbiddenFiles.map { forbiddenWindow.getComposite(it) }).containsExactlyElementsOf(forbiddenComposites)
+        assertThat(forbiddenWindow.selectedFile).isSameAs(forbiddenFiles.last())
+        for (window in fileEditorManager.windows.filter { it !== forbiddenWindow }) {
+          assertThat(window.fileList).containsExactly(regular)
+        }
       }
     }
   }
@@ -655,9 +743,10 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
    * A navigatable which navigates by itself cannot be told which editor to use, so [RequestedEditor.None] reaches it
    * as the suppression of the ambient one; this is what keeps such a navigation out of the editor a diff viewer publishes.
    */
-  fun testRequestedEditorNoneReachesANavigatableWhichNavigatesByItself() {
+  @Test
+  fun testRequestedEditorNoneReachesANavigatableWhichNavigatesByItself(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = true) {
-      myFixture.configureByText("${getTestName(false)}.txt", "source<caret>")
+      myFixture.configureByText("${testName}.txt", "source<caret>")
       val scope = coroutineScope
       val suppressed = AtomicReference<Boolean>()
       val navigatable = object : Navigatable {
@@ -688,18 +777,21 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     }
   }
 
-  fun testNavigateRequestIsDeferredFromWriteAction() {
+  @Test
+  fun testNavigateRequestIsDeferredFromWriteAction(): Unit = timeoutRunBlocking(timeout = 1.minutes) {
     withNavigationRequests(isAsync = false) {
       withWriteLockFreeNavigation {
-        myFixture.configureByText("${getTestName(false)}.txt", "target\n\nsource<caret>")
-        val file = myFixture.file.virtualFile
-        val sourceOffset = editor.caretModel.offset
-        val targetOffset = editor.document.text.indexOf("target")
+        myFixture.configureByText("${testName}.txt", "target\n\nsource<caret>")
+        val file = readAction { myFixture.file.virtualFile }
+        val sourceOffset = readAction { editor.caretModel.offset }
+        val targetOffset = readAction { editor.document.text.indexOf("target") }
         val request = createNavigationRequest(file, targetOffset)
 
-        ApplicationManager.getApplication().runWriteAction {
-          navigateRequest(project, request)
-          assertThat(editor.caretModel.offset).isEqualTo(sourceOffset)
+        withContext(Dispatchers.EDT) {
+          ApplicationManager.getApplication().runWriteAction {
+            navigateRequest(project, request)
+            assertThat(editor.caretModel.offset).isEqualTo(sourceOffset)
+          }
         }
 
         waitUntil("Registry fallback did not navigate after leaving the write action") {
@@ -713,52 +805,62 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
   private val coroutineScope: CoroutineScope
     get() = (project as ComponentManagerEx).getCoroutineScope()
 
+  @RequiresEdt
   private fun moveCaret4LinesDown() {
     for (i in 0..3) {
       EditorTestUtil.executeAction(editor, IdeActions.ACTION_EDITOR_MOVE_CARET_DOWN)
     }
   }
 
-  private fun navigateToSourceAndWait(file: VirtualFile, offset: Int, message: String, condition: () -> Boolean) {
+  private suspend fun navigateToSourceAndWait(file: VirtualFile, offset: Int, message: String, condition: () -> Boolean) {
     navigateToSource(file, offset)
     waitUntil(message, condition)
   }
 
-  private fun navigateToSource(file: VirtualFile, offset: Int) {
-    navigateRequest(project, createNavigationRequest(file, offset))
+  private suspend fun navigateToSource(file: VirtualFile, offset: Int) {
+    val request = createNavigationRequest(file, offset)
+    withContext(Dispatchers.EDT) {
+      navigateRequest(project, request)
+    }
   }
 
-  private fun createNavigationRequest(file: VirtualFile, offset: Int): NavigationRequest {
-    return ApplicationManager.getApplication().executeOnPooledThread<NavigationRequest?> {
-      ReadAction.computeBlocking<NavigationRequest?, RuntimeException> {
-        NavigationRequest.sourceNavigationRequest(project, file, offset)
-      }
-    }.get() ?: error("Cannot create navigation request for ${file.path}:$offset")
+  private suspend fun createNavigationRequest(file: VirtualFile, offset: Int): NavigationRequest {
+    return readAction {
+      NavigationRequest.sourceNavigationRequest(project, file, offset)
+    } ?: error("Cannot create navigation request for ${file.path}:$offset")
   }
 
-  private fun createDirectoryNavigationRequest(directory: VirtualFile): NavigationRequest {
-    return ApplicationManager.getApplication().executeOnPooledThread<NavigationRequest?> {
-      ReadAction.computeBlocking<NavigationRequest?, RuntimeException> {
-        val psiDirectory = PsiManager.getInstance(project).findDirectory(directory)
-                           ?: error("Cannot find PSI directory for ${directory.path}")
-        NavigationRequest.directoryNavigationRequest(psiDirectory)
-      }
-    }.get() ?: error("Cannot create directory navigation request for ${directory.path}")
+  private suspend fun createDirectoryNavigationRequest(directory: VirtualFile): NavigationRequest {
+    return readAction {
+      val psiDirectory = PsiManager.getInstance(project).findDirectory(directory)
+                         ?: error("Cannot find PSI directory for ${directory.path}")
+      NavigationRequest.directoryNavigationRequest(psiDirectory)
+    } ?: error("Cannot create directory navigation request for ${directory.path}")
   }
 
-  private fun waitUntil(message: String, condition: () -> Boolean) {
-    PlatformTestUtil.waitWithEventsDispatching(message, {
+  private suspend fun waitUntil(message: String, condition: () -> Boolean) {
+    withContext(Dispatchers.EDT) {
+      PlatformTestUtil.waitWithEventsDispatching(message, {
+        executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
+        condition()
+      }, 10)
+    }
+  }
+
+  private suspend fun dispatchEvents() {
+    withContext(Dispatchers.EDT) {
       executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
-      condition()
-    }, 10)
+    }
   }
 
-  private fun clearDocumentHistory() {
-    executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
-    IdeDocumentHistory.getInstance(project).clearHistory()
+  private suspend fun clearDocumentHistory() {
+    withContext(Dispatchers.EDT) {
+      executeSomeCoroutineTasksAndDispatchAllInvocationEvents(project)
+      IdeDocumentHistory.getInstance(project).clearHistory()
+    }
   }
 
-  private fun withNavigationRequests(isAsync: Boolean, action: () -> Unit) {
+  private inline fun withNavigationRequests(isAsync: Boolean, action: () -> Unit) {
     val registryValue = Registry.get("ide.navigation.requests")
     val oldValue = registryValue.asBoolean()
     registryValue.setValue(isAsync)
@@ -770,7 +872,7 @@ internal class IdeDocumentHistoryFunctionalTest : HeavyFileEditorManagerTestCase
     }
   }
 
-  private inline fun withWriteLockFreeNavigation(crossinline action: () -> Unit) {
+  private inline fun withWriteLockFreeNavigation(action: () -> Unit) {
     val registryValue = Registry.get("ide.navigation.write.lock.free")
     val oldValue = registryValue.asBoolean()
     registryValue.setValue(true)

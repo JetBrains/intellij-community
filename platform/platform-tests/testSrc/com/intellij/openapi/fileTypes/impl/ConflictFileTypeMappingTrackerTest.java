@@ -9,15 +9,22 @@ import com.intellij.openapi.extensions.PluginDescriptor;
 import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.fileTypes.ExtensionFileNameMatcher;
 import com.intellij.openapi.fileTypes.FileType;
-import junit.framework.TestCase;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 @SuppressWarnings("SuspiciousPackagePrivateAccess")
-public class ConflictFileTypeMappingTrackerTest extends TestCase {
+public class ConflictFileTypeMappingTrackerTest {
+  @Test
   public void testEveryPossibleFriggingCombination() {
     IdeaPluginDescriptorImpl bundled1 = createDescriptor(PluginId.getId("bundled1"), "JetBrains", true);
     IdeaPluginDescriptorImpl bundled2 = createDescriptor(PluginId.getId("bundled2"), "JetBrains", true);
@@ -42,6 +49,7 @@ public class ConflictFileTypeMappingTrackerTest extends TestCase {
     assertConflict(bundledFromOtherVendor, bundled1, false, true);
   }
 
+  @Test
   public void testConflictActionsDistinguishFileTypesWithSameDisplayName() {
     IdeaPluginDescriptorImpl firstPlugin = createDescriptor(PluginId.getId("first.plugin"), "JetBrains", true);
     IdeaPluginDescriptorImpl secondPlugin = createDescriptor(PluginId.getId("second.plugin"), "JetBrains", true);
@@ -54,20 +62,21 @@ public class ConflictFileTypeMappingTrackerTest extends TestCase {
       new ExtensionFileNameMatcher("inc"), first, second);
     assertFalse(result.approved());
     assertSame(first, result.resolved());
-    assertTrue(result.notification(), result.notification().contains("*.inc"));
-    assertFalse(result.explanation(), result.explanation().contains("*.inc"));
+    assertTrue(result.notification().contains("*.inc"), result.notification());
+    assertFalse(result.explanation().contains("*.inc"), result.explanation());
 
     ConflictingFileTypeMappingTracker.ConflictChoices choices = ConflictingFileTypeMappingTracker.getConflictChoices(first, second, result);
     assertSame(first, choices.winner());
     assertSame(second, choices.loser());
     ConflictingFileTypeMappingTracker.ConflictActionTexts texts = ConflictingFileTypeMappingTracker.getConflictActionTexts(choices);
-    assertTrue(texts.confirm(), texts.confirm().contains(firstPlugin.getName()));
-    assertTrue(texts.revert(), texts.revert().contains(secondPlugin.getName()));
-    assertTrue(texts.editResolved(), texts.editResolved().contains(firstPlugin.getName()));
-    assertTrue(texts.editLosing(), texts.editLosing().contains(secondPlugin.getName()));
+    assertTrue(texts.confirm().contains(firstPlugin.getName()), texts.confirm());
+    assertTrue(texts.revert().contains(secondPlugin.getName()), texts.revert());
+    assertTrue(texts.editResolved().contains(firstPlugin.getName()), texts.editResolved());
+    assertTrue(texts.editLosing().contains(secondPlugin.getName()), texts.editLosing());
     assertFalse(texts.editResolved().equals(texts.editLosing()));
   }
 
+  @Test
   public void testBundledPhpConflictKeepsCppAndOffersPhp() {
     IdeaPluginDescriptorImpl cppPlugin = createDescriptor(PluginId.getId("cpp.plugin"), "JetBrains", true);
     IdeaPluginDescriptorImpl phpPlugin = createDescriptor(PluginId.getId("php.plugin"), "JetBrains", true);
@@ -86,8 +95,8 @@ public class ConflictFileTypeMappingTrackerTest extends TestCase {
     assertNotSame(choices.winner(), choices.loser());
 
     ConflictingFileTypeMappingTracker.ConflictActionTexts texts = ConflictingFileTypeMappingTracker.getConflictActionTexts(choices);
-    assertTrue(texts.confirm(), texts.confirm().contains("C/C++ Header"));
-    assertTrue(texts.revert(), texts.revert().contains("PHP"));
+    assertTrue(texts.confirm().contains("C/C++ Header"), texts.confirm());
+    assertTrue(texts.revert().contains("PHP"), texts.revert());
   }
 
   private static void assertConflict(@NotNull PluginDescriptor oldDescriptor,

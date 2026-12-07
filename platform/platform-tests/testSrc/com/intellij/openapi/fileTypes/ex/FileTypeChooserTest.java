@@ -15,14 +15,18 @@
  */
 package com.intellij.openapi.fileTypes.ex;
 
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
-public class FileTypeChooserTest extends LightPlatformTestCase {
+import static org.assertj.core.api.Assertions.assertThat;
 
+@TestApplication
+public class FileTypeChooserTest {
+  @Test
   public void testSuggestPatterns() {
-    assertOrderedEquals(FileTypeChooser.suggestPatterns("a"), "a");
-    assertOrderedEquals(FileTypeChooser.suggestPatterns("a.b"), "*.b", "a.b");
-    assertOrderedEquals(FileTypeChooser.suggestPatterns("a.b.y"), "*.y", "*.b.y", "a.b.y");
-    assertOrderedEquals(FileTypeChooser.suggestPatterns("a.txt"), "a.txt", "*.txt");
+    assertThat(FileTypeChooser.suggestPatterns("a")).containsExactly("a");
+    assertThat(FileTypeChooser.suggestPatterns("a.b")).containsExactly("*.b", "a.b");
+    assertThat(FileTypeChooser.suggestPatterns("a.b.y")).containsExactly("*.y", "*.b.y", "a.b.y");
+    assertThat(FileTypeChooser.suggestPatterns("a.txt")).containsExactly("a.txt", "*.txt");
   }
 }

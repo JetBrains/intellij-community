@@ -2,9 +2,11 @@
 package com.intellij.openapi.vfs.encoding;
 
 import com.intellij.diagnostic.ThreadDumper;
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.PathManagerEx;
 import com.intellij.openapi.command.WriteCommandAction;
@@ -53,19 +55,15 @@ import com.intellij.openapi.wm.impl.status.EncodingPanel;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiManager;
 import com.intellij.refactoring.copy.CopyFilesOrDirectoriesHandler;
-import com.intellij.testFramework.DisposableRule;
 import com.intellij.testFramework.EditorTestUtil;
-import com.intellij.testFramework.EdtRule;
-import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.LightVirtualFile;
 import com.intellij.testFramework.OpenProjectTaskBuilderKt;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.ProjectRule;
 import com.intellij.testFramework.PsiTestUtil;
-import com.intellij.testFramework.RunsInEdt;
 import com.intellij.testFramework.VfsTestUtil;
-import com.intellij.testFramework.rules.TempDirectory;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ArrayUtil;
 import com.intellij.util.ArrayUtilRt;
@@ -78,11 +76,10 @@ import com.intellij.util.ui.UIUtil;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.ClassRule;
-import org.junit.Rule;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.Icon;
 import java.io.File;
@@ -98,23 +95,29 @@ import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.disposableFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static java.util.Objects.requireNonNull;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@RunsInEdt
+@TestApplication
 @SuppressWarnings({"UnnecessaryUnicodeEscape", "NonAsciiCharacters"})
 public class FileEncodingTest implements TestDialog {
   private static final Charset WINDOWS_1251 = CharsetToolkit.WIN_1251_CHARSET;
@@ -128,11 +131,13 @@ public class FileEncodingTest implements TestDialog {
     </web-app>""";
   private static final String THREE_RUSSIAN_LETTERS = "\u043F\u0440\u0438\u0432\u0435\u0442";
 
-  @ClassRule public static final EdtRule edt = new EdtRule();
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private final TestFixture<Module> moduleFixture = moduleFixture(projectFixture);
+  private final TestFixture<Disposable> disposableFixture = disposableFixture();
 
-  @Rule public TempDirectory tempDir = new TempDirectory();
-  @Rule public DisposableRule disposable = new DisposableRule();
-  @Rule public ProjectRule project = new ProjectRule();
+  @TempDir
+  Path tempRoot;
 
   private TestDialog myOldTestDialogValue;
 
@@ -141,17 +146,18 @@ public class FileEncodingTest implements TestDialog {
     return 0;
   }
 
-  @Before
-  public void setUp() throws Exception {
+  @BeforeEach
+  void setUp() throws Exception {
+    tempRoot = tempRoot.toRealPath();
     myOldTestDialogValue = TestDialogManager.setTestDialog(this);
-    EncodingProjectManager.getInstance(getProject()).setDefaultCharsetName(defaultProjectEncoding().name());
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setDefaultCharsetName(defaultProjectEncoding().name()));
   }
 
-  @After
-  public void tearDown() throws Exception {
+  @AfterEach
+  void tearDown() {
     TestDialogManager.setTestDialog(myOldTestDialogValue);
     if (FileDocumentManager.getInstance() instanceof FileDocumentManagerImpl impl) {
-      ApplicationManager.getApplication().runWriteAction(() -> impl.dropAllUnsavedDocuments());
+      runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(() -> impl.dropAllUnsavedDocuments()));
     }
   }
 
@@ -164,7 +170,7 @@ public class FileEncodingTest implements TestDialog {
   }
 
   private static @NotNull Document getDocument(@NotNull VirtualFile file) {
-    return FileDocumentManager.getInstance().getDocument(file);
+    return ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(file));
   }
 
   private static @NotNull VirtualFile refreshAndFindFile(@NotNull Path path) {
@@ -177,27 +183,40 @@ public class FileEncodingTest implements TestDialog {
   }
 
   private static void setText(@NotNull Document document, @NotNull String text) {
-    ApplicationManager.getApplication().runWriteAction(() -> document.setText(text));
+    runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(() -> document.setText(text)));
     List<Document> unsavedDocuments = Arrays.asList(FileDocumentManager.getInstance().getUnsavedDocuments());
-    assertTrue(unsavedDocuments.toString(), unsavedDocuments.contains(document));
+    assertTrue(unsavedDocuments.contains(document), unsavedDocuments.toString());
   }
 
   private @NotNull Disposable getTestRootDisposable() {
-    return disposable.getDisposable();
+    return disposableFixture.get();
   }
 
   private @NotNull Project getProject() {
-    return project.getProject();
+    return projectFixture.get();
   }
 
   private @NotNull Module getModule() {
-    return project.getModule();
+    return moduleFixture.get();
+  }
+
+  private static @NotNull VirtualFile createChildData(@NotNull VirtualFile dir, @NotNull String name) throws IOException {
+    // requestor must be notnull (for GlobalUndoTest)
+    return WriteAction.computeAndWait(() -> dir.createChildData(dir, name));
+  }
+
+  private static @NotNull VirtualFile createChildDirectory(@NotNull VirtualFile dir, @NotNull String name) throws IOException {
+    return WriteAction.computeAndWait(() -> dir.createChildDirectory(dir, name));
+  }
+
+  private static void setFileText(@NotNull VirtualFile file, @NotNull String text) throws IOException {
+    WriteAction.runAndWait(() -> LoadTextUtil.write(null, file, file, text, -1));
   }
 
   private @NotNull VirtualFile createFile(@NotNull String fileName, @NotNull String text) throws IOException {
-    Path dir = tempDir.newDirectoryPath();
+    Path dir = Files.createTempDirectory(tempRoot, "");
     VirtualFile vDir = refreshAndFindFile(dir);
-    return WriteAction.compute(() -> {
+    return WriteAction.computeAndWait(() -> {
       if (!ModuleRootManager.getInstance(getModule()).getFileIndex().isInSourceContent(vDir)) {
         PsiTestUtil.addSourceContentToRoots(getModule(), vDir);
       }
@@ -209,7 +228,7 @@ public class FileEncodingTest implements TestDialog {
   }
 
   private @NotNull VirtualFile createTempFile(@NotNull String ext, byte @NotNull [] BOM, @NotNull String content, @NotNull Charset charset) throws IOException {
-    Path path = Files.createTempFile(tempDir.getRootPath(), "copy", '.' + ext);
+    Path path = Files.createTempFile(tempRoot, "copy", '.' + ext);
     try (OutputStream stream = Files.newOutputStream(path)) {
       stream.write(BOM);
       stream.write(content.getBytes(charset));
@@ -283,7 +302,7 @@ public class FileEncodingTest implements TestDialog {
   @Test
   public void testChangeToUtfProlog() throws IOException {
     VirtualFile src = getTestRoot().findChild("xWin1251.xml");
-    Path path = tempDir.getRootPath().resolve("copy.xml");
+    Path path = tempRoot.resolve("copy.xml");
     Files.copy(src.toNioPath(), path, StandardCopyOption.REPLACE_EXISTING);
 
     WriteCommandAction.writeCommandAction(getProject()).run(() -> {
@@ -347,14 +366,14 @@ public class FileEncodingTest implements TestDialog {
     VirtualFile file = getTestRoot().findChild("UTF16BOM.txt");
     File source = new File(file.getPath());
     byte[] bytesSource = FileUtil.loadFileBytes(source);
-    assertTrue(Arrays.toString(bytesSource), CharsetToolkit.hasUTF16LEBom(bytesSource));
+    assertTrue(CharsetToolkit.hasUTF16LEBom(bytesSource), Arrays.toString(bytesSource));
     assertEquals("[-1, -2, 31, 4, 64, 4, 56, 4]", Arrays.toString(bytesSource));
 
     Document document = getDocument(file);
     String text = document.getText();
     assertEquals("\u041f\u0440\u0438", text);
 
-    Path copy = tempDir.getRootPath().resolve("copy.txt");
+    Path copy = tempRoot.resolve("copy.txt");
     Files.createDirectories(copy.getParent());
     Files.copy(source.toPath(), copy);
     VirtualFile fileCopy = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(copy);
@@ -364,12 +383,12 @@ public class FileEncodingTest implements TestDialog {
     setText(document, "\u04ab\u04cd\u04ef");
     assertTrue(FileDocumentManagerImpl.isSaveNeeded(document, fileCopy));
 
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     //ensure pending VFS IOps are finished before reading files via Path API:
     PlatformTestUtil.flushAllPendingVFSUpdates();
 
     byte[] bytes = Files.readAllBytes(copy);
-    assertTrue(Arrays.toString(bytes), CharsetToolkit.hasUTF16LEBom(bytes));
+    assertTrue(CharsetToolkit.hasUTF16LEBom(bytes), Arrays.toString(bytes));
     assertEquals("[-1, -2, -85, 4, -51, 4, -17, 4]", Arrays.toString(bytes));
   }
 
@@ -398,7 +417,7 @@ public class FileEncodingTest implements TestDialog {
     String text = "<html><head>" + metaWithUtf8Encoding + "</head>" + THREE_RUSSIAN_LETTERS + "</html>";
     setText(document, text);
     assertTrue(FileDocumentManagerImpl.isSaveNeeded(document, file));
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
   }
@@ -454,13 +473,13 @@ public class FileEncodingTest implements TestDialog {
     Document document = getDocument(file);
     setText(document, xmlProlog(WINDOWS_1251) + document.getText());
     assertTrue(FileDocumentManagerImpl.isSaveNeeded(document, file));
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
     assertEquals(WINDOWS_1251, file.getCharset());
 
     setText(document, xmlProlog(StandardCharsets.US_ASCII) + "\n<xxx></xxx>");
     assertTrue(FileDocumentManagerImpl.isSaveNeeded(document, file));
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
     assertEquals(StandardCharsets.US_ASCII, file.getCharset());
 
@@ -476,8 +495,8 @@ public class FileEncodingTest implements TestDialog {
     assertEquals(defaultProjectEncoding(), file.getCharset());
     File ioFile = new File(file.getPath());
 
-    EncodingProjectManager.getInstance(getProject()).setEncoding(file, WINDOWS_1251);
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(file, WINDOWS_1251));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
 
     Document document = getDocument(file);
     boolean[] changed = {false};
@@ -488,16 +507,16 @@ public class FileEncodingTest implements TestDialog {
       }
     }, getTestRootDisposable());
 
-    EncodingProjectManager.getInstance(getProject()).setEncoding(file, StandardCharsets.UTF_8);
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(file, StandardCharsets.UTF_8));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
     assertNotNull(FileDocumentManager.getInstance().getCachedDocument(file));
 
     //text in the editor changed
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
-    PlatformTestUtil.waitWithEventsDispatching("The document is not reloaded in UTF-8", () -> changed[0], 10);
+    runInEdtAndWait(() -> PlatformTestUtil.waitWithEventsDispatching("The document is not reloaded in UTF-8", () -> changed[0], 10));
     changed[0] = false;
 
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     //ensure pending VFS IOps are finished before reading files via Path API:
     PlatformTestUtil.flushAllPendingVFSUpdates();
 
@@ -512,10 +531,10 @@ public class FileEncodingTest implements TestDialog {
 
     assertTrue(changed[0]);
     changed[0] = false;
-    EncodingProjectManager.getInstance(getProject()).setEncoding(file, StandardCharsets.US_ASCII);
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(file, StandardCharsets.US_ASCII));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
     assertEquals(StandardCharsets.US_ASCII, file.getCharset());
-    PlatformTestUtil.waitWithEventsDispatching("The document is not reloaded in US-ASCII", () -> changed[0], 10);
+    runInEdtAndWait(() -> PlatformTestUtil.waitWithEventsDispatching("The document is not reloaded in US-ASCII", () -> changed[0], 10));
 
     // after 'save as US_ASCII', the file is changed
     bytes = FileUtil.loadFileBytes(ioFile);
@@ -524,22 +543,22 @@ public class FileEncodingTest implements TestDialog {
 
   @Test
   public void testCopyMove() throws IOException {
-    VirtualFile vDir1 = refreshAndFindFile(tempDir.newDirectoryPath("dir1"));
-    VirtualFile vDir2 = refreshAndFindFile(tempDir.newDirectoryPath("dir2"));
+    VirtualFile vDir1 = refreshAndFindFile(Files.createDirectories(tempRoot.resolve("dir1")));
+    VirtualFile vDir2 = refreshAndFindFile(Files.createDirectories(tempRoot.resolve("dir2")));
 
-    EncodingProjectManager.getInstance(getProject()).setEncoding(vDir1, WINDOWS_1251);
-    EncodingProjectManager.getInstance(getProject()).setEncoding(vDir2, StandardCharsets.US_ASCII);
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(vDir1, WINDOWS_1251));
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(vDir2, StandardCharsets.US_ASCII));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
 
     WriteCommandAction.writeCommandAction(getProject()).run(() -> {
       VirtualFile xxx = vDir1.createChildData(this, "xxx.txt");
-      HeavyPlatformTestCase.setFileText(xxx, THREE_RUSSIAN_LETTERS);
+      setFileText(xxx, THREE_RUSSIAN_LETTERS);
       assertEquals(WINDOWS_1251, xxx.getCharset());
       VirtualFile copied = xxx.copy(this, vDir2, "xxx2.txt");
       assertEquals(WINDOWS_1251, copied.getCharset());
 
       VirtualFile xus = vDir2.createChildData(this, "xxx-us.txt");
-      HeavyPlatformTestCase.setFileText(xus, THREE_RUSSIAN_LETTERS);
+      setFileText(xus, THREE_RUSSIAN_LETTERS);
       assertEquals(StandardCharsets.US_ASCII, xus.getCharset());
 
       xus.move(this, vDir1);
@@ -549,12 +568,12 @@ public class FileEncodingTest implements TestDialog {
 
   @Test
   public void testCopyNested() throws IOException {
-    VirtualFile vDir1 = refreshAndFindFile(tempDir.newDirectoryPath("dir1"));
-    VirtualFile vDir2 = refreshAndFindFile(tempDir.newDirectoryPath("dir2"));
+    VirtualFile vDir1 = refreshAndFindFile(Files.createDirectories(tempRoot.resolve("dir1")));
+    VirtualFile vDir2 = refreshAndFindFile(Files.createDirectories(tempRoot.resolve("dir2")));
 
-    EncodingProjectManager.getInstance(getProject()).setEncoding(vDir1, WINDOWS_1251);
-    EncodingProjectManager.getInstance(getProject()).setEncoding(vDir2, StandardCharsets.US_ASCII);
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(vDir1, WINDOWS_1251));
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(vDir2, StandardCharsets.US_ASCII));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
 
     WriteCommandAction.writeCommandAction(getProject()).run(() -> {
       VirtualFile winF = vDir1.createChildData(this, "xxx.txt");
@@ -595,7 +614,7 @@ public class FileEncodingTest implements TestDialog {
         }
       });
 
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
     assertTrue(beforeSaving.get());
 
@@ -603,7 +622,7 @@ public class FileEncodingTest implements TestDialog {
     assertArrayEquals(CharsetToolkit.UTF8_BOM, file.getBOM());
 
     byte[] bytes = Files.readAllBytes(file.toNioPath());
-    assertTrue(Arrays.toString(bytes), CharsetToolkit.hasUTF8Bom(bytes));
+    assertTrue(CharsetToolkit.hasUTF8Bom(bytes), Arrays.toString(bytes));
     assertEquals(text, CharsetToolkit.decodeString(bytes, StandardCharsets.UTF_8));
   }
 
@@ -619,7 +638,7 @@ public class FileEncodingTest implements TestDialog {
     setText(document, newContent);
     assertTrue(FileDocumentManagerImpl.isSaveNeeded(document, file));
 
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
 
     byte[] bytes = Files.readAllBytes(file.toNioPath());
@@ -627,7 +646,7 @@ public class FileEncodingTest implements TestDialog {
     assertEquals(StandardCharsets.UTF_8, charset);
     assertArrayEquals(CharsetToolkit.UTF8_BOM, file.getBOM());
 
-    assertTrue(Arrays.toString(bytes), CharsetToolkit.hasUTF8Bom(bytes));
+    assertTrue(CharsetToolkit.hasUTF8Bom(bytes), Arrays.toString(bytes));
     assertEquals(newContent, CharsetToolkit.decodeString(bytes, StandardCharsets.UTF_8));
   }
 
@@ -664,19 +683,19 @@ public class FileEncodingTest implements TestDialog {
     String newContent = "horseradish";
     setText(document, newContent);
     assertTrue(FileDocumentManagerImpl.isSaveNeeded(document, file));
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
     assertEquals(StandardCharsets.UTF_16BE, file.getCharset());
     assertArrayEquals(CharsetToolkit.UTF16BE_BOM, file.getBOM());
 
-    EncodingUtil.saveIn(getProject(), document, null, file, StandardCharsets.UTF_8);
+    runInEdtAndWait(() -> EncodingUtil.saveIn(getProject(), document, null, file, StandardCharsets.UTF_8));
 
     byte[] bytes = Files.readAllBytes(file.toNioPath());
 
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
     assertNull(file.getBOM());
 
-    assertFalse(Arrays.toString(bytes), CharsetToolkit.hasUTF8Bom(bytes));
+    assertFalse(CharsetToolkit.hasUTF8Bom(bytes), Arrays.toString(bytes));
   }
 
   @Test
@@ -686,9 +705,9 @@ public class FileEncodingTest implements TestDialog {
                      "<body>" + THREE_RUSSIAN_LETTERS +
                      "</body></html>";
     VirtualFile virtualFile = createTempFile("html", NO_BOM, content, StandardCharsets.UTF_8);
-    Document document = FileDocumentManager.getInstance().getDocument(virtualFile);
+    Document document = ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(virtualFile));
     assertNotNull(document);
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
     FileType fileType = virtualFile.getFileType();
     assertEquals(FileTypeManager.getInstance().getStdFileType("HTML"), fileType);
@@ -696,11 +715,11 @@ public class FileEncodingTest implements TestDialog {
     assertEquals(StandardCharsets.UTF_8, fromType);
     String fromProlog = XmlCharsetDetector.extractXmlEncodingFromProlog(content);
     assertNull(fromProlog);
-    Charset charsetFromContent = EncodingManagerImpl.computeCharsetFromContent(virtualFile);
-    Document docFromVF = FileDocumentManager.getInstance().getDocument(virtualFile);
+    Charset charsetFromContent = ReadAction.computeBlocking(() -> EncodingManagerImpl.computeCharsetFromContent(virtualFile));
+    Document docFromVF = ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(virtualFile));
     Charset extractedCharset = ((LanguageFileType)fileType).extractCharsetFromFileContent(getProject(), virtualFile, document.getImmutableCharSequence());
-    assertEquals("docFromVF: " + docFromVF + "; fileType=" + fileType + "; extractedCharset=" + extractedCharset, StandardCharsets.UTF_8, charsetFromContent);
-    EncodingUtil.FailReason result = EncodingUtil.checkCanConvert(virtualFile);
+    assertEquals(StandardCharsets.UTF_8, charsetFromContent, "docFromVF: " + docFromVF + "; fileType=" + fileType + "; extractedCharset=" + extractedCharset);
+    EncodingUtil.FailReason result = ReadAction.computeBlocking(() -> EncodingUtil.checkCanConvert(virtualFile));
     assertEquals(EncodingUtil.FailReason.BY_FILE, result);
   }
 
@@ -717,27 +736,27 @@ public class FileEncodingTest implements TestDialog {
     String text = document.getText();
     assertNotSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, WINDOWS_1251));
     assertSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, StandardCharsets.US_ASCII));
-    EncodingUtil.FailReason result = EncodingUtil.checkCanReload(file, null);
+    EncodingUtil.FailReason result = ReadAction.computeBlocking(() -> EncodingUtil.checkCanReload(file, null));
     assertEquals(EncodingUtil.FailReason.BY_BOM, result);
 
-    EncodingUtil.saveIn(getProject(), document, null, file, WINDOWS_1251);
+    runInEdtAndWait(() -> EncodingUtil.saveIn(getProject(), document, null, file, WINDOWS_1251));
     bytes = file.contentsToByteArray();
     assertEquals(WINDOWS_1251, file.getCharset());
     assertNull(file.getBOM());
 
     assertNotSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, StandardCharsets.UTF_16LE));
     assertSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, StandardCharsets.US_ASCII));
-    result = EncodingUtil.checkCanReload(file, null);
+    result = ReadAction.computeBlocking(() -> EncodingUtil.checkCanReload(file, null));
     assertNull(result);
 
-    EncodingUtil.saveIn(getProject(), document, null, file, StandardCharsets.UTF_16LE);
+    runInEdtAndWait(() -> EncodingUtil.saveIn(getProject(), document, null, file, StandardCharsets.UTF_16LE));
     bytes = file.contentsToByteArray();
     assertEquals(StandardCharsets.UTF_16LE, file.getCharset());
     assertArrayEquals(CharsetToolkit.UTF16LE_BOM, file.getBOM());
 
     assertNotSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, WINDOWS_1251));
     assertSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, StandardCharsets.US_ASCII));
-    result = EncodingUtil.checkCanReload(file, null);
+    result = ReadAction.computeBlocking(() -> EncodingUtil.checkCanReload(file, null));
     assertNotNull(result);
 
     text = "xxx";
@@ -746,10 +765,10 @@ public class FileEncodingTest implements TestDialog {
     assertNotSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, WINDOWS_1251));
     assertNotSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, StandardCharsets.US_ASCII));
 
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
     bytes = file.contentsToByteArray();
-    result = EncodingUtil.checkCanReload(file, null);
+    result = ReadAction.computeBlocking(() -> EncodingUtil.checkCanReload(file, null));
     assertNotNull(result);
 
     text = "qqq";
@@ -758,26 +777,26 @@ public class FileEncodingTest implements TestDialog {
     assertNotSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, WINDOWS_1251));
     assertNotSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, StandardCharsets.US_ASCII));
 
-    EncodingUtil.saveIn(getProject(), document, null, file, StandardCharsets.US_ASCII);
+    runInEdtAndWait(() -> EncodingUtil.saveIn(getProject(), document, null, file, StandardCharsets.US_ASCII));
     bytes = file.contentsToByteArray();
     assertEquals(StandardCharsets.US_ASCII, file.getCharset());
     assertNull(file.getBOM());
 
     assertNotSame(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToConvertTo(file, text, bytes, WINDOWS_1251));
-    result = EncodingUtil.checkCanReload(file, null);
+    result = ReadAction.computeBlocking(() -> EncodingUtil.checkCanReload(file, null));
     assertNull(result);
   }
 
   @Test
   public void testSetEncodingForDirectoryChangesEncodingsForEvenNotLoadedFiles() throws IOException {
-    EncodingProjectManager.getInstance(getProject()).setEncoding(null, StandardCharsets.UTF_8);
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(null, StandardCharsets.UTF_8));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
 
-    File fc = FileUtil.createTempDirectory("", "");
+    File fc = Files.createTempDirectory(tempRoot, "").toFile();
     VirtualFile root = requireNonNull(LocalFileSystem.getInstance().refreshAndFindFileByIoFile(fc));
     PsiTestUtil.addContentRoot(getModule(), root);
 
-    VirtualFile file = HeavyPlatformTestCase.createChildData(root, "win.txt");
+    VirtualFile file = createChildData(root, "win.txt");
     Files.writeString(file.toNioPath(), THREE_RUSSIAN_LETTERS, WINDOWS_1251);
     file.refresh(false, false);
 
@@ -785,8 +804,8 @@ public class FileEncodingTest implements TestDialog {
     assertNull(file.getBOM());
 
 
-    EncodingProjectManager.getInstance(getProject()).setEncoding(root, WINDOWS_1251);
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(root, WINDOWS_1251));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
 
     assertEquals(WINDOWS_1251, file.getCharset());
     assertNull(file.getBOM());
@@ -804,7 +823,7 @@ public class FileEncodingTest implements TestDialog {
     TestTimeOut t = TestTimeOut.setTimeout(10, TimeUnit.SECONDS);
     while (LoadTextUtil.getCharsetAutoDetectionReason(file) != null) {
       file.refresh(false, false);
-      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+      runInEdtAndWait(PlatformTestUtil::dispatchAllInvocationEventsInIdeEventQueue);
       t.assertNoTimeout("getCharsetAutoDetectionReason");
     }
   }
@@ -875,7 +894,7 @@ public class FileEncodingTest implements TestDialog {
   public void testUndoChangeEncoding() throws IOException {
     VirtualFile file = createTempFile("txt", NO_BOM, "xxx", StandardCharsets.UTF_8);
     file.setCharset(StandardCharsets.UTF_8);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    runInEdtAndWait(PlatformTestUtil::dispatchAllInvocationEventsInIdeEventQueue);
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
 
     FileDocumentManager documentManager = FileDocumentManager.getInstance();
@@ -884,12 +903,12 @@ public class FileEncodingTest implements TestDialog {
     change(file, WINDOWS_1251);
     assertEquals(WINDOWS_1251, file.getCharset());
 
-    Document document = requireNonNull(documentManager.getDocument(file));
+    Document document = requireNonNull(ReadAction.computeBlocking(() -> documentManager.getDocument(file)));
     change(file, StandardCharsets.UTF_8);
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
 
     globalUndo();
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    runInEdtAndWait(PlatformTestUtil::dispatchAllInvocationEventsInIdeEventQueue);
 
     assertEquals(WINDOWS_1251, file.getCharset());
     requireNonNull(document.getText());
@@ -902,36 +921,38 @@ public class FileEncodingTest implements TestDialog {
     EncodingUtil.Magic8 isSafeToConvert = EncodingUtil.isSafeToConvertTo(file, text, bytes, charset);
     EncodingUtil.Magic8 isSafeToReload = EncodingUtil.isSafeToReloadIn(file, text, bytes, charset);
     Project project1 = ProjectLocator.getInstance().guessProjectForFile(file);
-    ChangeFileEncodingAction.changeTo(requireNonNull(project1), document, null, file, charset, isSafeToConvert, isSafeToReload);
+    runInEdtAndWait(() -> ChangeFileEncodingAction.changeTo(requireNonNull(project1), document, null, file, charset, isSafeToConvert, isSafeToReload));
   }
 
   private void globalUndo() {
     UndoManager myManager = UndoManager.getInstance(getProject());
-    assertTrue("undo is not available", myManager.isUndoAvailable(null));
-    myManager.undo(null);
+    runInEdtAndWait(() -> {
+      assertTrue(myManager.isUndoAvailable(null), "undo is not available");
+      myManager.undo(null);
+    });
   }
 
   @Test
   public void testMustBeAbleForFileAccidentallyLoadedInUTF16ToReloadBackToUtf8() throws IOException {
     VirtualFile file = createTempFile("txt", NO_BOM, "xxx", StandardCharsets.UTF_8);
     file.setCharset(StandardCharsets.UTF_8);
-    UIUtil.dispatchAllInvocationEvents();
-    Document document = FileDocumentManager.getInstance().getDocument(file);
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
+    Document document = ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(file));
     String oldText = document.getText();
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
 
     // yeah, it was not safe to reload in utf16
     assertEquals(EncodingUtil.Magic8.NO_WAY, EncodingUtil.isSafeToReloadIn(file, document.getText(), file.contentsToByteArray(), StandardCharsets.UTF_16BE));
     // but it happened
-    EncodingUtil.reloadIn(file, StandardCharsets.UTF_16BE, getProject());
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingUtil.reloadIn(file, StandardCharsets.UTF_16BE, getProject()));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
     assertEquals(StandardCharsets.UTF_16BE, file.getCharset());
     assertEquals(CharsetToolkit.UTF16BE_BOM, file.getBOM());
 
     // and back
     assertEquals(EncodingUtil.Magic8.WELL_IF_YOU_INSIST, EncodingUtil.isSafeToReloadIn(file, document.getText(), file.contentsToByteArray(), StandardCharsets.UTF_8));
-    EncodingUtil.reloadIn(file, StandardCharsets.UTF_8, getProject());
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingUtil.reloadIn(file, StandardCharsets.UTF_8, getProject()));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
     assertEquals(oldText,  document.getText());
   }
@@ -940,11 +961,11 @@ public class FileEncodingTest implements TestDialog {
   public void testCantReloadBOMDetected() throws IOException {
     VirtualFile file = createTempFile("txt", CharsetToolkit.UTF8_BOM, THREE_RUSSIAN_LETTERS, StandardCharsets.UTF_8);
     file.contentsToByteArray();
-    Document document = requireNonNull(FileDocumentManager.getInstance().getDocument(file));
+    Document document = requireNonNull(ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(file)));
     assertEquals(THREE_RUSSIAN_LETTERS, document.getText());
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
-    EncodingProjectManager.getInstance(getProject()).setEncoding(file, StandardCharsets.UTF_16LE);
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setEncoding(file, StandardCharsets.UTF_16LE));
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
 
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
   }
@@ -954,7 +975,7 @@ public class FileEncodingTest implements TestDialog {
     String text = "text";
     VirtualFile file = createTempFile("txt", CharsetToolkit.UTF8_BOM, text, StandardCharsets.UTF_8);
     file.contentsToByteArray();
-    Document document = requireNonNull(FileDocumentManager.getInstance().getDocument(file));
+    Document document = requireNonNull(ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(file)));
 
     assertEquals(text, document.getText());
     assertEquals(StandardCharsets.UTF_8, file.getCharset());
@@ -962,7 +983,7 @@ public class FileEncodingTest implements TestDialog {
 
     Files.writeString(file.toNioPath(), text);
     file.refresh(false, false);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    runInEdtAndWait(PlatformTestUtil::dispatchAllInvocationEventsInIdeEventQueue);
 
     assertEquals(text, document.getText());
     assertEquals(defaultProjectEncoding(), file.getCharset());
@@ -993,12 +1014,12 @@ public class FileEncodingTest implements TestDialog {
     try {
       EncodingManager.getInstance().setDefaultCharsetName(differentFromDefault.name());
 
-      Path temp = tempDir.newDirectoryPath();
+      Path temp = Files.createTempDirectory(tempRoot, "");
       VirtualFile tempDir = refreshAndFindFile(temp);
 
       Project newProject = ProjectManagerEx.getInstanceEx().openProject(temp, OpenProjectTaskBuilderKt.createTestOpenProjectOptions());
       if (ApplicationManager.getApplication().isDispatchThread()) {
-        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        runInEdtAndWait(PlatformTestUtil::dispatchAllInvocationEventsInIdeEventQueue);
       }
       try {
         PlatformTestUtil.saveProject(newProject);
@@ -1031,9 +1052,9 @@ public class FileEncodingTest implements TestDialog {
     VirtualFile dir = getTestRoot().findChild("newEncoding");
     VirtualFile file = requireNonNull(dir.findFileByRelativePath("src/xxx.txt"));
 
-    Document document = requireNonNull(FileDocumentManager.getInstance().getDocument(file));
+    Document document = requireNonNull(ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(file)));
     assertNotNull(document.getText());
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
 
     Project newEncodingProject = PlatformTestUtil.loadAndOpenProject(dir.toNioPath(), getTestRootDisposable());
     assertEquals(StandardCharsets.US_ASCII, file.getCharset());
@@ -1042,7 +1063,7 @@ public class FileEncodingTest implements TestDialog {
 
   @Test
   public void testFileInsideJarCorrectlyHandlesBOM() throws IOException {
-    Path jar = tempDir.getRootPath().resolve("x.jar");
+    Path jar = tempRoot.resolve("x.jar");
     String text = "update";
     byte[] bytes = ArrayUtil.mergeArrays(CharsetToolkit.UTF16BE_BOM, text.getBytes(StandardCharsets.UTF_16BE));
     String name = "some_random_name";
@@ -1064,7 +1085,7 @@ public class FileEncodingTest implements TestDialog {
 
   @Test
   public void testBigFileInsideJarCorrectlyHandlesBOM() throws IOException {
-    Path jar = tempDir.getRootPath().resolve("x.jar");
+    Path jar = tempRoot.resolve("x.jar");
     String bigText = StringUtil.repeat("u", FileSizeLimit.getDefaultContentLoadLimit() + 1);
     byte[] utf16beBytes = ArrayUtil.mergeArrays(CharsetToolkit.UTF16BE_BOM, bigText.getBytes(StandardCharsets.UTF_16BE));
     String name = "some_random_name";
@@ -1090,7 +1111,7 @@ public class FileEncodingTest implements TestDialog {
   public void testSevenBitFileTextOptimisationWorks() throws IOException {
     VirtualFile virtualFile = createFile("x.txt", "some random\nfile content\n");
     CharSequence loaded = LoadTextUtil.loadText(virtualFile);
-    assertTrue(loaded.getClass().getName(), loaded instanceof ByteArrayCharSequence);
+    assertTrue(loaded instanceof ByteArrayCharSequence, loaded.getClass().getName());
   }
 
   @Test
@@ -1109,7 +1130,7 @@ public class FileEncodingTest implements TestDialog {
     EncodingProjectManagerImpl manager = (EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getProject());
     EncodingProjectManagerImpl.BOMForNewUTF8Files old = manager.getBOMForNewUTF8Files();
     String oldProject = manager.getDefaultCharsetName();
-    manager.setDefaultCharsetName(CharsetToolkit.UTF8);
+    runInEdtAndWait(() -> manager.setDefaultCharsetName(CharsetToolkit.UTF8));
     try {
       manager.setBOMForNewUtf8Files(EncodingProjectManagerImpl.BOMForNewUTF8Files.NEVER);
       VirtualFile file = createFile("x.txt", "xx");
@@ -1147,14 +1168,14 @@ public class FileEncodingTest implements TestDialog {
     }
     finally {
       manager.setBOMForNewUtf8Files(old);
-      manager.setDefaultCharsetName(oldProject);
+      runInEdtAndWait(() -> manager.setDefaultCharsetName(oldProject));
     }
   }
 
   @Test
   public void testBigFileAutoDetectedAsTextMustDetermineItsEncodingFromTheWholeTextToMinimizePossibilityOfUmlautInTheEndMisDetectionError() throws IOException {
     // must not allow sheer luck to have guessed UTF-8 correctly
-    EncodingProjectManager.getInstance(getProject()).setDefaultCharsetName(StandardCharsets.US_ASCII.name());
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setDefaultCharsetName(StandardCharsets.US_ASCII.name()));
     VirtualFile src = getTestRoot().findChild("BIG_CHANGES");
     assertNotNull(src);
 
@@ -1179,7 +1200,7 @@ public class FileEncodingTest implements TestDialog {
         encodingManager.queueUpdateEncodingFromContent(document);
       }
       encodingManager.waitAllTasksExecuted();
-      UIUtil.dispatchAllInvocationEvents();
+      runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
     }).runAsStressTest().start();
   }
 
@@ -1215,66 +1236,75 @@ public class FileEncodingTest implements TestDialog {
     }
 
     MyFT foo = new MyFT();
-    ((FileTypeManagerImpl)FileTypeManagerEx.getInstanceEx()).registerFileType(
-      foo, List.of(), getTestRootDisposable(), PluginManagerCore.getPlugin(PluginManagerCore.CORE_ID)
-    );
+    Disposable fileTypeDisposable = Disposer.newDisposable();
+    try {
+      runInEdtAndWait(() -> ((FileTypeManagerImpl)FileTypeManagerEx.getInstanceEx()).registerFileType(
+        foo, List.of(), fileTypeDisposable, PluginManagerCore.getPlugin(PluginManagerCore.CORE_ID)
+      ));
 
-    VirtualFile file = createTempFile("my", NO_BOM, StringUtil.repeat("c", 20), StandardCharsets.US_ASCII);
-    FileEditorManager.getInstance(getProject()).openFile(file, false);
+      VirtualFile file = createTempFile("my", NO_BOM, StringUtil.repeat("c", 20), StandardCharsets.US_ASCII);
+      runInEdtAndWait(() -> FileEditorManager.getInstance(getProject()).openFile(file, false));
 
-    Document document = getDocument(file);
-    assertEquals(foo, file.getFileType());
-    file.setCharset(null);
+      Document document = getDocument(file);
+      assertEquals(foo, file.getFileType());
+      file.setCharset(null);
 
-    for (int i = 0; i < 1000; i++) {
-      WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, " "));
+      for (int i = 0; i < 1000; i++) {
+        WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, " "));
+      }
+
+      EncodingManagerImpl encodingManager = (EncodingManagerImpl)EncodingManager.getInstance();
+      encodingManager.waitAllTasksExecuted();
+      runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
+
+      runInEdtAndWait(() -> {
+        FileEditorManager.getInstance(getProject()).closeFile(file);
+        ThreadingAssertions.assertEventDispatchThread();
+      });
+
+      if (exception.get() != null) {
+        throw exception.get();
+      }
     }
-
-    EncodingManagerImpl encodingManager = (EncodingManagerImpl)EncodingManager.getInstance();
-    encodingManager.waitAllTasksExecuted();
-    UIUtil.dispatchAllInvocationEvents();
-
-    FileEditorManager.getInstance(getProject()).closeFile(file);
-    ThreadingAssertions.assertEventDispatchThread();
-
-    if (exception.get() != null) {
-      throw exception.get();
+    finally {
+      runInEdtAndWait(() -> Disposer.dispose(fileTypeDisposable));
     }
   }
 
   @Test
   public void testSetMappingMustResetEncodingOfNotYetLoadedFiles() throws IOException {
-    VirtualFile dir = refreshAndFindFile(tempDir.getRootPath());
+    VirtualFile dir = refreshAndFindFile(tempRoot);
     ModuleRootModificationUtil.addContentRoot(getModule(), dir);
-    VirtualFile file = HeavyPlatformTestCase.createChildData(dir, "my.txt");
-    HeavyPlatformTestCase.setFileText(file, "xxx");
+    VirtualFile file = createChildData(dir, "my.txt");
+    setFileText(file, "xxx");
     file.setCharset(StandardCharsets.US_ASCII);
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
 
     assertNull(FileDocumentManager.getInstance().getCachedDocument(file));
     assertEquals(StandardCharsets.US_ASCII, file.getCharset());
 
-    ((EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getProject())).setMapping(Collections.singletonMap(dir, WINDOWS_1251));
+    runInEdtAndWait(() -> ((EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getProject())).setMapping(Collections.singletonMap(dir, WINDOWS_1251)));
     assertEquals(WINDOWS_1251, file.getCharset());
   }
 
   @Test
   public void testEncodingMappingMustNotContainInvalidFiles() throws IOException {
-    VirtualFile dir = refreshAndFindFile(tempDir.getRootPath());
+    VirtualFile dir = refreshAndFindFile(tempRoot);
     VirtualFile root = dir.getParent();
     ModuleRootModificationUtil.addContentRoot(getModule(), dir);
-    FileDocumentManager.getInstance().saveAllDocuments();
+    runInEdtAndWait(() -> FileDocumentManager.getInstance().saveAllDocuments());
     PlatformTestUtil.flushAllPendingVFSUpdates();
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
 
-    ((EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getProject())).setMapping(Collections.singletonMap(dir, WINDOWS_1251));
+    Map<VirtualFile, Charset> dirMapping = Collections.singletonMap(dir, WINDOWS_1251);
+    runInEdtAndWait(() -> ((EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getProject())).setMapping(dirMapping));
     Set<? extends VirtualFile> mappings = ((EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getProject())).getAllMappings().keySet();
     assertTrue(mappings.contains(dir));
 
     VfsTestUtil.deleteFile(dir);
-    UIUtil.dispatchAllInvocationEvents();
+    runInEdtAndWait(UIUtil::dispatchAllInvocationEvents);
     assertFalse(dir.isValid());
 
     mappings = ((EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getProject())).getAllMappings().keySet();
@@ -1283,7 +1313,7 @@ public class FileEncodingTest implements TestDialog {
       assertTrue(mapping.isValid());
     }
 
-    dir = HeavyPlatformTestCase.createChildDirectory(root, dir.getName());
+    dir = createChildDirectory(root, dir.getName());
 
     mappings = ((EncodingProjectManagerImpl)EncodingProjectManager.getInstance(getProject())).getAllMappings().keySet();
     assertTrue(mappings.contains(dir));
@@ -1303,13 +1333,13 @@ public class FileEncodingTest implements TestDialog {
     FileEncodingProvider.EP_NAME.getPoint().registerExtension(encodingProvider, getTestRootDisposable());
     VirtualFile file = createTempFile("txt", NO_BOM, "some", StandardCharsets.UTF_8);
     EncodingProjectManager encodingManager = EncodingProjectManager.getInstance(getProject());
-    encodingManager.setEncoding(file, StandardCharsets.ISO_8859_1);
+    runInEdtAndWait(() -> encodingManager.setEncoding(file, StandardCharsets.ISO_8859_1));
     try {
       Charset charset = encodingManager.getEncoding(file, true);
       assertEquals(StandardCharsets.UTF_16, charset);
     }
     finally {
-      encodingManager.setEncoding(file, null);
+      runInEdtAndWait(() -> encodingManager.setEncoding(file, null));
     }
   }
 
@@ -1328,11 +1358,17 @@ public class FileEncodingTest implements TestDialog {
     FileEncodingProvider encodingProvider = (_, _) -> StandardCharsets.UTF_16;
     FileEncodingProvider.EP_NAME.getPoint().registerExtension(encodingProvider, getTestRootDisposable());
     FileTypeManagerImpl fileTypeManager = (FileTypeManagerImpl)FileTypeManagerEx.getInstanceEx();
-    fileTypeManager.registerFileType(fileType, List.of(new ExtensionFileNameMatcher(ext)), getTestRootDisposable(),
-                                     PluginManagerCore.getPlugin(PluginManagerCore.CORE_ID));
-    VirtualFile file = createTempFile(ext, NO_BOM, "some", StandardCharsets.UTF_8);
-    assertEquals(fileType, file.getFileType());
-    assertEquals(StandardCharsets.ISO_8859_1, file.getCharset());
+    Disposable fileTypeDisposable = Disposer.newDisposable();
+    try {
+      runInEdtAndWait(() -> fileTypeManager.registerFileType(fileType, List.of(new ExtensionFileNameMatcher(ext)), fileTypeDisposable,
+                                                             PluginManagerCore.getPlugin(PluginManagerCore.CORE_ID)));
+      VirtualFile file = createTempFile(ext, NO_BOM, "some", StandardCharsets.UTF_8);
+      assertEquals(fileType, file.getFileType());
+      assertEquals(StandardCharsets.ISO_8859_1, file.getCharset());
+    }
+    finally {
+      runInEdtAndWait(() -> Disposer.dispose(fileTypeDisposable));
+    }
   }
 
   @Test
@@ -1347,22 +1383,28 @@ public class FileEncodingTest implements TestDialog {
   @Test
   public void testEncodingWidgetMustBeAvailableForReadonlyFiles() {
     Project project = getProject();
-    @SuppressWarnings("UsagesOfObsoleteApi") var panel = new EncodingPanel(project, ((ComponentManagerEx)project).getCoroutineScope()) {
-      @Override
-      protected VirtualFile getSelectedFile() {
-        LightVirtualFile file = new LightVirtualFile("x.txt", "xxx");
-        file.setWritable(false);
-        return file;
+    runInEdtAndWait(() -> {
+      @SuppressWarnings("UsagesOfObsoleteApi") var panel = new EncodingPanel(project, ((ComponentManagerEx)project).getCoroutineScope()) {
+        @Override
+        protected VirtualFile getSelectedFile() {
+          LightVirtualFile file = new LightVirtualFile("x.txt", "xxx");
+          file.setWritable(false);
+          return file;
+        }
+      };
+      try {
+        panel.updateInTests(true);
+        assertTrue(panel.isActionEnabled());
       }
-    };
-    panel.updateInTests(true);
-    assertTrue(panel.isActionEnabled());
-    Disposer.dispose(panel);
+      finally {
+        Disposer.dispose(panel);
+      }
+    });
   }
 
   @Test
   public void testWindows1252MustBeDetectedEvenIfItLooksLikeInvalidUtf8() {
-    EncodingProjectManager.getInstance(getProject()).setDefaultCharsetName(WINDOWS_1252.name());
+    runInEdtAndWait(() -> EncodingProjectManager.getInstance(getProject()).setDefaultCharsetName(WINDOWS_1252.name()));
     VirtualFile v = getTestRoot().findChild("StartWin1252");
     assertEquals(WINDOWS_1252, v.getCharset());
   }
