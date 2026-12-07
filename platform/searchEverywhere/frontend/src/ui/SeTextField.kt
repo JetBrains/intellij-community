@@ -14,7 +14,13 @@ import com.intellij.util.ui.EDT
 import com.intellij.util.ui.JBUI
 import org.jetbrains.annotations.ApiStatus.Internal
 import javax.accessibility.AccessibleContext
+import javax.swing.JTextField
+import javax.swing.text.AbstractDocument
+import javax.swing.text.AttributeSet
+import javax.swing.text.Document
+import javax.swing.text.DocumentFilter
 import javax.swing.text.JTextComponent
+import javax.swing.text.PlainDocument
 
 /**
  * The search field of the Search Everywhere popup.
@@ -122,11 +128,19 @@ open class SeTextField(
     text = newText
 
     if (selectAll) selectAll()
-    else caretPosition = newText.length
+    else caretPosition = text.length
 
     SeLog.log(SeLog.CARET) { "SeTextField.setText [$reason] done - ${stateLogMessage()}" }
     if (!onEdt) SeLog.warn("SeTextField.setText [$reason] called off-EDT; caret may jump (newText='$newText')")
   }
+
+  /**
+   * Returns the default document with a filter that cleans each inserted text, see [toSearchFieldText].
+   *
+   * A paste, a drop, a typed character, [setText] and an insert into the document all go through the filter.
+   */
+  override fun createDefaultModel(): Document =
+    super.createDefaultModel().also { (it as? AbstractDocument)?.documentFilter = SearchFieldTextFilter }
 
   override fun getAccessibleContext(): AccessibleContext? {
     val listContext = resultListAccessibleContext ?: return super.getAccessibleContext()
@@ -139,3 +153,32 @@ open class SeTextField(
 
 @Internal
 fun JTextComponent.stateLogMessage(): String = "[text=$text, caret=$caretPosition, selection=[$selectionStart,$selectionEnd]]"
+
+/**
+ * Returns [text] without the invisible marks: the Unicode bidirectional controls and the byte order mark.
+ */
+private fun removeInvisibleMarks(text: String): String = text.filterNot(::isInvisibleMark)
+
+/**
+ * Returns [text] as the search field holds it, without the invisible marks.
+ * A line break at the start or the end goes away, and each other line break becomes a space.
+ *
+ * A [JTextField] turns a line break into a space in [PlainDocument.insertString].
+ * A replace through a [DocumentFilter] skips that step, so this function does it too.
+ */
+internal fun toSearchFieldText(text: String): String = removeInvisibleMarks(text).trim('\n').replace('\n', ' ')
+
+/** Puts into the document of [SeTextField] only the text that [toSearchFieldText] gives. */
+private object SearchFieldTextFilter : DocumentFilter() {
+  override fun insertString(fb: FilterBypass, offset: Int, string: String?, attr: AttributeSet?) {
+    super.insertString(fb, offset, string?.let(::toSearchFieldText), attr)
+  }
+
+  override fun replace(fb: FilterBypass, offset: Int, length: Int, text: String?, attrs: AttributeSet?) {
+    super.replace(fb, offset, length, text?.let(::toSearchFieldText), attrs)
+  }
+}
+
+/** The Unicode `Bidi_Control` characters and U+FEFF. */
+private fun isInvisibleMark(char: Char): Boolean =
+  char == '\u061C' || char == '\u200E' || char == '\u200F' || char in '\u202A'..'\u202E' || char in '\u2066'..'\u2069' || char == '\uFEFF'

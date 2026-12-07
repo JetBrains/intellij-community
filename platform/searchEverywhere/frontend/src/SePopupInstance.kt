@@ -11,6 +11,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.platform.searchEverywhere.SeSearchRestartListener
 import com.intellij.platform.searchEverywhere.frontend.ui.SePopupContentPane
+import com.intellij.platform.searchEverywhere.frontend.ui.toSearchFieldText
 import com.intellij.platform.searchEverywhere.frontend.vm.SePopupVm
 import com.intellij.platform.searchEverywhere.providers.SeLog
 import org.jetbrains.annotations.ApiStatus
@@ -76,7 +77,8 @@ class SePopupInstance(private val project: Project?,
    *
    * Only the finished search of [pattern] completes the future.
    * An earlier search, a paused search, or a search that the next search stops does not complete it.
-   * When the search field already holds [pattern], the search runs again.
+   * The search field holds [pattern] as [toSearchFieldText] gives it, and the search runs for that text.
+   * When the search field already holds that text, the search runs again.
    */
   @ApiStatus.Internal
   @TestOnly
@@ -84,7 +86,7 @@ class SePopupInstance(private val project: Project?,
     val future = CompletableFuture<List<Any>>()
 
     ApplicationManager.getApplication().invokeLater {
-      val searchedPattern = pattern
+      val searchedPattern = toSearchFieldText(pattern)
       val listener = object : SplitSearchListener {
         private var isSearchOfPattern = false
 
@@ -105,12 +107,12 @@ class SePopupInstance(private val project: Project?,
       }
       combinedListener.addListener(listener)
 
-      if (popupVm.searchPattern.value == pattern) {
+      if (popupVm.searchPattern.value == searchedPattern) {
         project?.messageBus?.syncPublisher(SeSearchRestartListener.TOPIC)?.restartSearch()
       }
       else {
         popupContentPane.searchFieldDocument.remove(0, popupContentPane.searchFieldDocument.length)
-        popupContentPane.searchFieldDocument.insertString(0, pattern, null)
+        popupContentPane.searchFieldDocument.insertString(0, searchedPattern, null)
       }
     }
 
