@@ -1628,22 +1628,10 @@ private fun computeKotlincOptions(buildFile: BuildFile, module: ModuleDescriptor
       options.put("x_context_parameters", true)
     }
   }
-  //x_context_receivers
-  handleArgument(K2JVMCompilerArguments::contextReceivers) {
-    if (it) {
-      options.put("x_context_receivers", true)
-    }
-  }
   //x_explicit_api_mode
   handleArgument(K2JVMCompilerArguments::explicitApi) {
     if (it != "disable") {
       options.put("x_explicit_api_mode", it)
-    }
-  }
-  //x_inline_classes
-  handleArgument(K2JVMCompilerArguments::inlineClasses) {
-    if (it) {
-      options.put("x_inline_classes", true)
     }
   }
   //x_jsr305

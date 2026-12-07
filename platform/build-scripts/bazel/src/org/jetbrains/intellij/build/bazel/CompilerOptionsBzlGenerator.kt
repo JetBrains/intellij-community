@@ -69,9 +69,7 @@ internal fun renderCompilerOptionsBzl(defaults: KotlincProjectDefaults): String 
             x_compiler_plugin_order = [],
             x_consistent_data_class_copy_visibility = False,
             x_context_parameters = False,
-            x_context_receivers = False,
             x_explicit_api_mode = "disable",
-            x_inline_classes = False,
             x_jsr305 = [],
             x_jvm_default = None,
             jvm_default = $jvmDefault,
@@ -109,10 +107,8 @@ internal fun renderCompilerOptionsBzl(defaults: KotlincProjectDefaults): String 
             x_compiler_plugin_order = x_compiler_plugin_order,
             x_consistent_data_class_copy_visibility = x_consistent_data_class_copy_visibility,
             x_context_parameters = x_context_parameters,
-            x_context_receivers = x_context_receivers,
             # rules_kotlin spells "no enforcement" as "off"; the facet spells it "disable".
             x_explicit_api_mode = "off" if x_explicit_api_mode == "disable" else x_explicit_api_mode,
-            x_inline_classes = x_inline_classes,
             # rules_kotlin takes one global mode; the facet writes the -Xjsr305 values as a list.
             x_jsr_305 = _jsr305_mode(x_jsr305),
             jvm_default = jvm_default,
