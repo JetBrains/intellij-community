@@ -105,7 +105,7 @@ class PythonInterpreterUpdater(private val project: Project, private val corouti
    */
   fun request(sdk: Sdk, request: PythonInterpreterUpdateRequest): Boolean {
     if (project.isDisposed || (sdk is Disposable && Disposer.isDisposed(sdk))) return false
-    val key = updateKeyOf(sdk) ?: return false
+    val key = heldKeyOf(sdk) ?: updateKeyOf(sdk) ?: return false
     if (PythonInterpreterUpdateStep.EP_NAME.extensionList.any { !it.accepts(project, key, request) }) return false
     if (!enabledInTests && ApplicationManager.getApplication().isUnitTestMode) {
       LOG.info("No update of ${sdk.name} in a unit test")
@@ -151,7 +151,7 @@ class PythonInterpreterUpdater(private val project: Project, private val corouti
     try {
       while (true) {
         val waiting = take(key) ?: break
-        permits.withPermit { update(waiting) }
+        permits.withPermit { update(key, waiting) }
       }
       done = true
     }
@@ -171,9 +171,15 @@ class PythonInterpreterUpdater(private val project: Project, private val corouti
     return taken
   }
 
-  private suspend fun update(waiting: Waiting) {
+  /**
+   * Updates the interpreter of [key]. A held SDK builds the interpreter of its held key, see [heldKeyOf]. Its data can
+   * give another ref, such as the ref that a newer build gives for the environment of an older entry.
+   */
+  private suspend fun update(key: PythonInterpreterKey, waiting: Waiting) {
     val sdk = waiting.sdk
-    val interpreter = sdk.pythonInterpreterResultAsync(project, forceRefresh = true).getOr {
+    val built = if (heldKeyOf(sdk) == key) sdk.pythonInterpreterOfKey(project, key, forceRefresh = true)
+    else sdk.pythonInterpreterResultAsync(project, forceRefresh = true)
+    val interpreter = built.getOr {
       LOG.warn("No update of ${sdk.name}: ${it.error.message}")
       return
     }
@@ -195,6 +201,12 @@ class PythonInterpreterUpdater(private val project: Project, private val corouti
       }
     }
   }
+
+  /**
+   * The key under which [PythonInterpreterSdks] holds [sdk], or `null` when it does not hold it, as in the legacy flow.
+   * The registry keys an interpreter by the ref of its library entry, so the held key is the one its record has.
+   */
+  private fun heldKeyOf(sdk: Sdk): PythonInterpreterKey? = project.serviceIfCreated<PythonInterpreterSdks>()?.keyOf(sdk)
 
   /** What [runSteps] gives: whether the later steps may run, and the first failure of a step. */
   private class Outcome(val goOn: Boolean, val result: PyResult<Unit>)
@@ -234,7 +246,10 @@ class PythonInterpreterUpdater(private val project: Project, private val corouti
       enabledInTests = enabled
     }
 
-    /** The key of the interpreter of [sdk], read from its data without the file I/O of building the interpreter. */
+    /**
+     * The key of the interpreter of [sdk], read from its data without the file I/O of building the interpreter. For an
+     * SDK that [PythonInterpreterSdks] does not hold, see [heldKeyOf].
+     */
     private fun updateKeyOf(sdk: Sdk): PythonInterpreterKey? {
       val ref = interpreterRefOf(sdk) ?: return null
       val ownerDir = (sdk.sdkAdditionalData as? PythonSdkAdditionalData)?.let { projectDirOf(it) } ?: return null

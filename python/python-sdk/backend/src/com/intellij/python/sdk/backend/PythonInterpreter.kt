@@ -222,8 +222,14 @@ private fun Sdk.buildPythonInterpreter(project: Project, forceRefresh: Boolean):
  * [PythonInterpreterRecords]. The key names the interpreter, so no change of the SDK data, such as its association,
  * moves it. Only the binary and the environment come from the SDK. A failure when the SDK has no home path, or when
  * its mode differs from the mode of [key].
+ *
+ * @param forceRefresh detect the environment again even if a cached result already exists.
  */
-internal suspend fun Sdk.pythonInterpreterOfKey(project: Project, key: PythonInterpreterKey): PyResult<PythonInterpreter> = withContext(Dispatchers.IO) {
+internal suspend fun Sdk.pythonInterpreterOfKey(
+  project: Project,
+  key: PythonInterpreterKey,
+  forceRefresh: Boolean = false,
+): PyResult<PythonInterpreter> = withContext(Dispatchers.IO) {
   val sdk = this@pythonInterpreterOfKey
   val homePath = pathEnvRef(sdk) ?: return@withContext PyResult.localizedError(PySdkBundle.message("python.sdk.broken.configuration", name))
   val interpreter = when (val mode = key.ref.mode) {
@@ -235,7 +241,7 @@ internal suspend fun Sdk.pythonInterpreterOfKey(project: Project, key: PythonInt
     PyInterpreterRef.Mode.Native -> {
       val binary = homePath.toNioPathOrNull()
                    ?: return@withContext PyResult.localizedError(PySdkBundle.message("python.sdk.broken.configuration", name))
-      val environment = enrichLocalPythonSdkWithHomeInfo(false)
+      val environment = enrichLocalPythonSdkWithHomeInfo(forceRefresh)
                         ?: return@withContext PyResult.localizedError(PySdkBundle.message("python.sdk.broken.configuration", name))
       NativePythonInterpreter(project, sdk, key.ref.env, key.ownerDir, binary, environment)
     }
