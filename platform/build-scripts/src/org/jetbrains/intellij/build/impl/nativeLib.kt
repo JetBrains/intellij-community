@@ -55,6 +55,7 @@ private val nonSignFiles = java.util.Set.of(
 private val NATIVE_LIBS_SIGNED_IN_DISTRIBUTION = java.util.Set.of(
   "jna",
   "pty4j",
+  "native", // sqlite-native
 )
 
 @VisibleForTesting
