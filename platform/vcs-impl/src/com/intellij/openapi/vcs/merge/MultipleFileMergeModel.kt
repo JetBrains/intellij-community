@@ -264,19 +264,19 @@ internal class MultipleFileMergeModel(
         Side.RIGHT -> MergeSide.RIGHT
       }
       MergeStatisticsCollector.logSideAppliedOnTable(project, mergeSide, from, files.size)
-      withModalProgress(modalTaskOwner,
-                        VcsBundle.message("multiple.file.merge.dialog.progress.title.resolving.conflicts"),
-                        TaskCancellation.cancellable()) {
-        val acceptance = prepareSideAcceptance(files)
-        withContext(Dispatchers.EDT) { acceptSideForModels(side, acceptance.filesWithModel) }
-        val filesWithoutModel = acceptance.filesWithoutModel
-        if (filesWithoutModel.isEmpty() || !beforeResolve(filesWithoutModel)) return@withModalProgress
-        // A MergeSessionEx runs a VCS command. Any other session gets the content of the side.
-        val errors = when (val session = mergeSession) {
-          is MergeSessionEx -> acceptSideWithSession(session, side, filesWithoutModel)
-          else -> acceptSideViaContent(side, filesWithoutModel)
+      withModalProgress(modalTaskOwner, "", TaskCancellation.cancellable()) {
+        withProgressText(side.acceptProgressText) {
+          val acceptance = prepareSideAcceptance(files)
+          withContext(Dispatchers.EDT) { acceptSideForModels(side, acceptance.filesWithModel) }
+          val filesWithoutModel = acceptance.filesWithoutModel
+          if (filesWithoutModel.isEmpty() || !beforeResolve(filesWithoutModel)) return@withProgressText
+          // A MergeSessionEx runs a VCS command. Any other session gets the content of the side.
+          val errors = when (val session = mergeSession) {
+            is MergeSessionEx -> acceptSideWithSession(session, side, filesWithoutModel)
+            else -> acceptSideViaContent(side, filesWithoutModel)
+          }
+          state.update { it.copy(message = errors.firstOrNull() ?: it.message) }
         }
-        state.update { it.copy(message = errors.firstOrNull() ?: it.message) }
       }
     }
   }
@@ -493,19 +493,23 @@ internal class MultipleFileMergeModel(
   /**
    * Sorts the [files] of an Accept Yours/Theirs by the way that accepts their side. A text file that the iterative resolution
    * supports gets a merge model. A binary file, a file that cannot be merged by its content, a file that does not load, and any other
-   * file get none.
+   * file get none. Each file is a step of the progress.
    */
   @VisibleForTesting
   suspend fun prepareSideAcceptance(files: List<VirtualFile>): SideAcceptance = coroutineScope {
     val loads = startMergeDataLoads(files.filterNot(mergeProvider::isBinary))
     val filesWithModel = mutableListOf<VirtualFile>()
     val filesWithoutModel = mutableListOf<VirtualFile>()
-    for (file in files) {
-      loads[file]?.join()
-      val modelResult = if (mergeProvider.isBinary(file)) MergeModelResult.Skipped else prepareMergeModel(file)
-      when (modelResult) {
-        MergeModelResult.Prepared -> filesWithModel.add(file)
-        MergeModelResult.Skipped, is MergeModelResult.Failed -> filesWithoutModel.add(file)
+    reportSequentialProgress(files.size) { reporter ->
+      files.forEachIndexed { index, file ->
+        reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
+          loads[file]?.join()
+          val modelResult = if (mergeProvider.isBinary(file)) MergeModelResult.Skipped else prepareMergeModel(file)
+          when (modelResult) {
+            MergeModelResult.Prepared -> filesWithModel.add(file)
+            MergeModelResult.Skipped, is MergeModelResult.Failed -> filesWithoutModel.add(file)
+          }
+        }
       }
     }
     SideAcceptance(filesWithModel, filesWithoutModel)
@@ -928,4 +932,10 @@ private val Side.acceptCommandName: @Nls String
   get() = when (this) {
     Side.LEFT -> VcsBundle.message("multiple.file.merge.dialog.command.name.accept.yours")
     Side.RIGHT -> VcsBundle.message("multiple.file.merge.dialog.command.name.accept.theirs")
+  }
+
+private val Side.acceptProgressText: @NlsContexts.ProgressText String
+  get() = when (this) {
+    Side.LEFT -> VcsBundle.message("multiple.file.merge.modal.progress.accepting.yours")
+    Side.RIGHT -> VcsBundle.message("multiple.file.merge.modal.progress.accepting.theirs")
   }
