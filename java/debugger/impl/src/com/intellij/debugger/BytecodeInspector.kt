@@ -38,6 +38,12 @@ interface BytecodeInspector {
    */
   fun isConditionalReturnLocation(location: Location): Boolean
 
+  /**
+   * Removes duplicate locations on the same line within the same basic block of [method],
+   * keeping only the first location per basic block.
+   */
+  fun removeSameLineLocations(method: Method, locations: List<Location>): List<Location> = locations
+
   companion object {
     internal val EP: ExtensionPointName<BytecodeInspector> =
       ExtensionPointName.create("com.intellij.debugger.bytecodeInspector")
