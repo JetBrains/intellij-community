@@ -1,5 +1,5 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
 load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
 
 ### auto-generated section `dev intellij.libraries.sqlite.native` start
@@ -11,14 +11,28 @@ content_module_jar(
 )
 ### auto-generated section `dev intellij.libraries.sqlite.native` end
 
+# The native entries go to `lib/native` of the VCS plugin, see `//platform/vcs/plugin`, as the build scripts do for the library `native`.
+
 ### auto-generated section `build intellij.libraries.sqlite.native` start
-jvm_library(
+ij_plugin_module(
     name = "sqlite-native",
     srcs = glob(
         [],
         allow_empty = True,
     ),
     module_name = "intellij.libraries.sqlite.native",
+    packed_deps = ["@lib//:libraries-sqlite-native-sqlite-native"],
+    # manually written attribute
+    packed_deps_entry_renaming = {
+        "@lib//:libraries-sqlite-native-sqlite-native": {
+            "native-3.42.0-jb.1.jar!/sqlite/linux-aarch64/libsqliteij.so": "$skip",
+            "native-3.42.0-jb.1.jar!/sqlite/linux-x86_64/libsqliteij.so": "$skip",
+            "native-3.42.0-jb.1.jar!/sqlite/mac-aarch64/libsqliteij.jnilib": "$skip",
+            "native-3.42.0-jb.1.jar!/sqlite/mac-x86_64/libsqliteij.jnilib": "$skip",
+            "native-3.42.0-jb.1.jar!/sqlite/win-aarch64/sqliteij.dll": "$skip",
+            "native-3.42.0-jb.1.jar!/sqlite/win-x86_64/sqliteij.dll": "$skip",
+        },
+    },
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
