@@ -35,6 +35,7 @@ import org.eclipse.lsp4j.CallHierarchyIncomingCall
 import org.eclipse.lsp4j.CallHierarchyItem
 import org.eclipse.lsp4j.CallHierarchyOutgoingCall
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.SymbolKind
 import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
@@ -344,6 +345,83 @@ internal class LspCallHierarchyTest {
       val tree = requireCallHierarchy().shownTree()
 
       assertEquals("foo", tree.text)
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `partial result chunks become the callers when the final response is empty`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("callsStream1.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      val bazItem = CallHierarchyItem("baz", SymbolKind.Function, fileUri, range(1, 0, 1, 19), range(1, 4, 1, 7))
+      serverSession.expectRequest(serverSession.PREPARE_CALL_HIERARCHY) { listOf(fooItem(fileUri)) }
+      serverSession.expectRequest(serverSession.CALL_HIERARCHY_INCOMING_CALLS, { it.item.name == "foo" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(CallHierarchyIncomingCall(barItem(fileUri), listOf(range(1, 12, 1, 15))))))
+        }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(CallHierarchyIncomingCall(bazItem, listOf(range(1, 12, 1, 15))))))
+        }
+        // A server that streams the results returns an empty final response
+        emptyList()
+      }
+
+      val tree = requireCallHierarchy().shownTree()
+
+      assertEquals("foo\n  bar\n  baz", tree.text)
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `a caller in a chunk and in the final response becomes one node`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("callsStream2.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      val bazItem = CallHierarchyItem("baz", SymbolKind.Function, fileUri, range(1, 0, 1, 19), range(1, 4, 1, 7))
+      serverSession.expectRequest(serverSession.PREPARE_CALL_HIERARCHY) { listOf(fooItem(fileUri)) }
+      serverSession.expectRequest(serverSession.CALL_HIERARCHY_INCOMING_CALLS, { it.item.name == "foo" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        val barCall = CallHierarchyIncomingCall(barItem(fileUri), listOf(range(1, 12, 1, 15)))
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(barCall)))
+        }
+        // A misbehaving server repeats the streamed result in the final response
+        listOf(barCall, CallHierarchyIncomingCall(bazItem, listOf(range(1, 12, 1, 15))))
+      }
+
+      val tree = requireCallHierarchy().shownTree()
+
+      assertEquals("foo\n  bar\n  baz", tree.text)
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `partial result chunks become the callees when the final response is empty`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("callsStream3.txt", "fun foo() {}\nfun b<caret>ar() { foo() }").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      // the caller view opens first, and each view prepares its own root
+      repeat(2) {
+        serverSession.expectRequest(serverSession.PREPARE_CALL_HIERARCHY, { it.position == Position(1, 5) }) {
+          listOf(barItem(fileUri))
+        }
+      }
+      serverSession.expectRequest(serverSession.CALL_HIERARCHY_INCOMING_CALLS) { emptyList() }
+      serverSession.expectRequest(serverSession.CALL_HIERARCHY_OUTGOING_CALLS, { it.item.name == "bar" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(CallHierarchyOutgoingCall(fooItem(fileUri), listOf(range(1, 12, 1, 15))))))
+        }
+        emptyList()
+      }
+
+      val browser = requireCallHierarchy()
+      assertEquals("bar", browser.shownTree().text)
+      browser.showView(CallHierarchyBrowserBase.getCalleeType())
+      val tree = browser.shownTree()
+
+      assertEquals("bar\n  foo", tree.text)
       serverSession.awaitExpected()
     }
 
