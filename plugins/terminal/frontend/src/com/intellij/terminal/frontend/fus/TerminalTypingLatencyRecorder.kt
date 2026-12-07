@@ -40,6 +40,12 @@ class TerminalTypingLatencyRecorder : TerminalTypingLatencyListener {
     }
   }
 
+  /** The number of latencies since [startRecording], so that a test can wait for the last key. */
+  @VisibleForTesting
+  fun getSampleCount(): Int = synchronized(lock) {
+    latencyRecord?.samples?.size ?: 0
+  }
+
   @VisibleForTesting
   fun stopRecording() {
     connection?.disconnect()
@@ -52,6 +58,7 @@ class TerminalTypingLatencyRecorder : TerminalTypingLatencyListener {
     TRACER.spanBuilder(SPAN_NAME).startSpan()
       .setAttribute("latency#samples", samples.toLong())
       .setAttribute("latency#max", localLatencyRecord.maxLatency.toLong())
+      .setAttribute("latency#p50", localLatencyRecord.percentile(50).toLong())
       .setAttribute("latency#p90", localLatencyRecord.percentile(90).toLong())
       .setAttribute("latency#mean_value", localLatencyRecord.averageLatency)
       .end()
