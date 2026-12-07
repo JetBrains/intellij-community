@@ -147,12 +147,6 @@ private class ProjectTabs(project: Project, parentDisposable: Disposable) : Sing
   override fun createTabBorder(): JBTabsBorder = object : JBTabsBorder(this) {
     override fun paintBorder(c: Component?, g: Graphics?, x: Int, y: Int, width: Int, height: Int) {}
   }
-
-  override fun createTabLabel(info: TabInfo): TabLabel = ProjectLabel(info)
-
-  private inner class ProjectLabel(info: TabInfo) : SingleHeightLabel(this@ProjectTabs, info) {
-    override fun getPreferredHeight(): Int = JBUI.scale(PILL_HEIGHT)
-  }
 }
 
 /** Paints the selected tab and the hovered tab as a pill. The other tabs show only their icon and text. */
@@ -196,9 +190,6 @@ private val SEPARATOR_COLOR = JBColor.namedColor("Group.separatorColor", JBColor
 
 private val HOVER_BACKGROUND = JBColor.namedColor("EditorTabs.hoverBackground",
                                                   JBColor(Color(0xE5, 0xEE, 0xFF, 0x80), Color(0x34, 0x3E, 0x51, 0x80)))
-
-/** The height of a pill, unscaled. */
-private const val PILL_HEIGHT = 24
 
 /** The space between the edge of a pill and its icon or text, in two equal parts, unscaled. */
 private const val PILL_SIDE_PADDING = 4
