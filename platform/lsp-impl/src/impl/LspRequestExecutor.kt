@@ -1,5 +1,6 @@
 package com.intellij.platform.lsp.impl
 
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient.Companion.DEFAULT_REQUEST_TIMEOUT_MS
@@ -301,7 +302,8 @@ class LspRequestExecutor(
 
   /**
    * Streams the references for [params] to [processor] in host coordinates, one list per arrived chunk,
-   * and the final response as the last list. The caller holds no read lock, so [processor] may take one per batch.
+   * and the final response as the last list. The caller holds no read lock. The mapping to the host
+   * coordinates takes its own read action per batch, and [processor] may also take one.
    * The request has no idle timeout: a cancellation of the calling progress ends the wait.
    * Returns `false` when [processor] stopped the search. The request to the server is then cancelled.
    */
@@ -311,9 +313,9 @@ class LspRequestExecutor(
     var keepGoing = true
 
     fun feed(locations: List<Location>) {
-      val hostLocations = locations
-        .map { documentMapping.findDocumentByUrl(it.uri)?.mapLocation(it) ?: it }
-        .filter(seenLocations::add)
+      val hostLocations = runReadActionBlocking {
+        locations.map { documentMapping.findDocumentByUrl(it.uri)?.mapLocation(it) ?: it }
+      }.filter(seenLocations::add)
       if (hostLocations.isEmpty()) return
       if (!processor.process(hostLocations)) {
         keepGoing = false
