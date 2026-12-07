@@ -2,6 +2,7 @@
 package org.intellij.plugins.markdown.ui.preview
 
 import com.intellij.icons.AllIcons
+import com.intellij.ide.IdeBundle
 import com.intellij.ide.ui.LafManager
 import com.intellij.ide.ui.LafManagerListener
 import com.intellij.ide.ui.UISettingsUtils
@@ -9,7 +10,11 @@ import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.PlatformCoreDataKeys
 import com.intellij.openapi.actionSystem.ToggleAction
@@ -19,10 +24,12 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.actions.AbstractToggleUseSoftWrapsAction
+import com.intellij.openapi.editor.actions.ChangeEditorFontSizeStrategy
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
+import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.openapi.editor.markup.HighlighterLayer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
@@ -33,6 +40,7 @@ import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.fileEditor.TextEditorWithPreview.Layout
 import com.intellij.openapi.fileEditor.TextEditorWithPreview.MyFileEditorState
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
+import com.intellij.openapi.fileEditor.impl.zoomIndicator.ZoomIndicatorManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.PersistentFSConstants
 import com.intellij.openapi.vfs.VirtualFile
@@ -59,6 +67,7 @@ import org.intellij.plugins.markdown.settings.MarkdownPreviewSettings
 import org.intellij.plugins.markdown.settings.MarkdownSettings
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -215,6 +224,38 @@ class MarkdownEditorWithPreviewLivePreviewTest {
       val previewFontSize = changePreviewFontSize()
 
       editorWithPreview.waitForFontSize(UISettingsUtils.getInstance().scaleFontSize(previewFontSize.toFloat()))
+    }
+  }
+
+  @Test
+  fun testZoomIndicatorShowsOnlyForTheUserFontSizeChangeInLivePreview(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      val previewFontSize = UISettingsUtils.getInstance().scaleFontSize(changePreviewFontSize().toFloat())
+      val editorWithPreview = createEditor()
+      val editor = editorWithPreview.editor as EditorImpl
+      val zoomIndicatorShown = ArrayList<Boolean>()
+      editor.addPropertyChangeListener({ event ->
+        if (event.propertyName == EditorEx.PROP_FONT_SIZE) {
+          zoomIndicatorShown.add(editor.getUserData(ZoomIndicatorManager.SUPPRESS_ZOOM_INDICATOR) != true)
+        }
+      }, disposable)
+
+      editorWithPreview.setLivePreviewLayout()
+      editorWithPreview.waitForFontSize(previewFontSize)
+      editor.getUserData(ChangeEditorFontSizeStrategy.KEY)!!.fontSize = previewFontSize + 2
+
+      val resetAction = ActionManager.getInstance().getAction("EditorResetFontSize")
+      val context = SimpleDataContext.getSimpleContext(CommonDataKeys.EDITOR, editor)
+      val event = AnActionEvent.createEvent(context, null, ActionPlaces.POPUP, ActionUiKind.NONE, null)
+      ActionUtil.updateAction(resetAction, event)
+      assertEquals(IdeBundle.message("action.reset.font.size", previewFontSize), event.presentation.text)
+      ActionUtil.performAction(resetAction, event)
+      assertEquals(previewFontSize, editor.colorsScheme.editorFontSize2D)
+
+      editorWithPreview.setLayout(Layout.SHOW_EDITOR)
+      editorWithPreview.waitForFontSize(UISettingsUtils.getInstance().scaledEditorFontSize)
+      assertNull(editor.getUserData(ChangeEditorFontSizeStrategy.KEY))
+      assertEquals(listOf(false, true, true, false), zoomIndicatorShown)
     }
   }
 

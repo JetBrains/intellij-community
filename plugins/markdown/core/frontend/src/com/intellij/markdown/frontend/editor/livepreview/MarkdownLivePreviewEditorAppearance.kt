@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.markdown.frontend.editor.livepreview
 
+import com.intellij.ide.IdeBundle
 import com.intellij.ide.ui.LafManagerListener
 import com.intellij.ide.ui.UISettingsListener
 import com.intellij.ide.ui.UISettingsUtils
@@ -10,6 +11,7 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.EditorKind
+import com.intellij.openapi.editor.actions.ChangeEditorFontSizeStrategy
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.editor.colors.TextAttributesKey
@@ -29,6 +31,7 @@ import com.intellij.openapi.editor.impl.softwrap.SoftWrapPainter
 import com.intellij.openapi.editor.markup.RangeHighlighter
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.impl.zoomIndicator.ZoomIndicatorManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.limits.FileSizeLimit.Companion.getIntellisenseLimit
@@ -47,6 +50,8 @@ import org.intellij.plugins.markdown.settings.MarkdownSettings
 import org.intellij.plugins.markdown.ui.preview.PreviewLAFThemeStyles
 import java.awt.Font
 import java.awt.Graphics
+import java.awt.GraphicsEnvironment
+import java.awt.Point
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.util.function.IntUnaryOperator
@@ -62,6 +67,8 @@ internal val LIVE_PREVIEW_GRAY_FENCE_KEYS: Set<TextAttributesKey> =
 
 /**
  * Shows one editor in the UI font at the `Preview font size` and with soft wraps while live preview is on.
+ * Changes the font size without the zoom indicator when live preview turns on or off.
+ * While live preview is on, a reset of the font size goes back to the `Preview font size`.
  * Hides line numbers, indent guides, the right margin and the line between the gutter and the text while live preview is on.
  * While live preview is on, hides the gutter icon of an alert title.
  * Adds a padding of three times the font size above the first line while live preview is on, except in a diff.
@@ -106,6 +113,22 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     val override: Boolean?,
   )
 
+  private val fontSizeStrategy = object : ChangeEditorFontSizeStrategy {
+    override var fontSize: Float
+      get() = editor.colorsScheme.editorFontSize2D
+      set(value) = (editor as EditorImpl).setFontSize(value, zoomPoint(), false)
+
+    override val defaultFontSize: Float
+      get() = previewFontSize()
+
+    override val defaultFontSizeText: String
+      get() = IdeBundle.message("action.reset.font.size", defaultFontSize)
+
+    override val overridesChangeFontSizeActions: Boolean = false
+
+    override fun preferredZoomPointRelative(editor: EditorImpl): Point = zoomPoint() ?: Point()
+  }
+
   init {
     val connection = ApplicationManager.getApplication().messageBus.connect(this)
     connection.subscribe(MarkdownSettings.ChangeListener.TOPIC, object : MarkdownSettings.ChangeListener {
@@ -119,12 +142,12 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
       override fun recalculationEnds() = Unit
     })
     editor.scrollPane.viewport.addComponentListener(object : ComponentAdapter() {
-      override fun componentResized(e: ComponentEvent) = updateTextColumn()
+      override fun componentResized(e: ComponentEvent) = centerText()
     })
     editor.addPropertyChangeListener({ event ->
       if (event.propertyName == EditorEx.PROP_FONT_SIZE_2D && preLivePreviewSettings != null) {
         applyTopPadding()
-        updateTextColumn()
+        centerText()
       }
     }, this)
     installSoftWrapPainter()
@@ -143,7 +166,8 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
       preLivePreviewContentBorder = editor.contentComponent.border
     }
     applyFont()
-    updateTextColumn()
+    if (editor is EditorImpl) editor.putUserData(ChangeEditorFontSizeStrategy.KEY, fontSizeStrategy)
+    centerText()
     applyFenceAttributes()
     if (editor.editorKind != EditorKind.DIFF) editor.gutterComponentEx.isPaintBackground = false
     applyTopPadding()
@@ -160,8 +184,9 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
   private fun restore() {
     // A null font name restores the font of the global scheme.
     editor.colorsScheme.editorFontName = null
+    editor.putUserData(ChangeEditorFontSizeStrategy.KEY, null)
     // The zoomed global size clears the font size of this editor.
-    editor.setFontSize(UISettingsUtils.getInstance().scaledEditorFontSize)
+    setFontSizeWithoutZoomIndicator(UISettingsUtils.getInstance().scaledEditorFontSize)
     val savedSettings = preLivePreviewSettings ?: return
     preLivePreviewSettings = null
     setTextColumnMargins(0, 0)
@@ -249,21 +274,36 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
     if (fontNameChanged) {
       scheme.editorFontName = fontName
     }
-    val fontSize = UISettingsUtils.getInstance().scaleFontSize(PreviewLAFThemeStyles.defaultFontSize.toFloat())
+    val fontSize = previewFontSize()
     if (scheme.editorFontSize2D != fontSize) {
-      editor.setFontSize(fontSize)
+      setFontSizeWithoutZoomIndicator(fontSize)
     }
   }
 
+  private fun previewFontSize(): Float = UISettingsUtils.getInstance().scaleFontSize(PreviewLAFThemeStyles.defaultFontSize.toFloat())
+
+  private fun setFontSizeWithoutZoomIndicator(fontSize: Float) {
+    val suppressed = editor.getUserData(ZoomIndicatorManager.SUPPRESS_ZOOM_INDICATOR)
+    editor.putUserData(ZoomIndicatorManager.SUPPRESS_ZOOM_INDICATOR, true)
+    try {
+      editor.setFontSize(fontSize)
+    }
+    finally {
+      editor.putUserData(ZoomIndicatorManager.SUPPRESS_ZOOM_INDICATOR, suppressed)
+    }
+  }
+
+  private fun zoomPoint(): Point? = if (GraphicsEnvironment.isHeadless()) null else editor.scrollPane.viewport.mousePosition
+
   private fun applyTopPadding() {
     if (editor.editorKind == EditorKind.DIFF) return
-    val padding = (editor.colorsScheme.editorFontSize2D * TOP_PADDING_TO_FONT_SIZE).roundToInt()
+    val padding = (editor.colorsScheme.editorFontSize2D * TOP_PADDING_HEIGHT_EM).roundToInt()
     val border = BorderFactory.createEmptyBorder(padding, 0, 0, 0)
     editor.contentComponent.border = JBUI.Borders.merge(preLivePreviewContentBorder, border, false)
   }
 
   /** Gives the same margin to both sides of the text column. The left margin includes the base gutter. */
-  private fun updateTextColumn() {
+  private fun centerText() {
     if (editor.isDisposed || preLivePreviewSettings == null) return
     val scrollPane = editor.scrollPane
     val insets = scrollPane.insets
@@ -288,13 +328,10 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
   companion object {
     private val KEY = Key.create<MarkdownLivePreviewEditorAppearance>("markdown.live.preview.appearance")
 
-    private const val TOP_PADDING_TO_FONT_SIZE = 3f
-
-    /** The width of the text column, in font sizes. */
+    private const val TOP_PADDING_HEIGHT_EM = 3f
     private const val TEXT_COLUMN_WIDTH_EM = 65
 
     private val ALERT_GUTTER_ICON_FILTER_KEY = Key.create<EditorHighlightingPredicate>("markdown.live.preview.alert.gutter.icon.filter")
-
     private val ALERT_GUTTER_ICON_FILTER = EditorHighlightingPredicate { it.gutterIconRenderer == null || !it.isAlertTitle() }
 
     /** The settings that live preview changes and restores. */
