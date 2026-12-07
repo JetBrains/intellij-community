@@ -113,7 +113,7 @@ internal class LspIntentionActionService(private val project: Project) {
         val codeAction = it.toCodeAction()
         // filter out quick fixes when asking for intentions, otherwise quick fixes are added twice
         val kind = codeAction.kind
-        if (kind == null || !kind.startsWith(CodeActionKind.QuickFix)) {
+        if ((kind == null || !kind.startsWith(CodeActionKind.QuickFix)) && codeActionsSupport.showInIntentionPopup(lspClient as LspClient, codeAction)) {
           val intention = codeActionsSupport.createIntentionAction(lspClient as LspClient, codeAction) ?: return@forEach
           if (codeAction.isEnabledAndPreferred) preferred.add(intention) else other.add(intention)
         }

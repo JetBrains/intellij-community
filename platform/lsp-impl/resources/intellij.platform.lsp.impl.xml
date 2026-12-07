@@ -124,6 +124,8 @@
                         serviceImplementation="com.intellij.platform.lsp.impl.util.Lsp4jServiceImpl"/>
     <applicationService serviceInterface="com.intellij.platform.lsp.api.customization.LspCodeActionInternalService"
                         serviceImplementation="com.intellij.platform.lsp.impl.features.intention.LspCodeActionInternalServiceImpl"/>
+    <applicationService serviceInterface="com.intellij.platform.lsp.api.customization.LspCodeActionRunner"
+                        serviceImplementation="com.intellij.platform.lsp.impl.features.codeActions.LspCodeActionRunnerImpl"/>
     <applicationService serviceInterface="com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolInternalService"
                         serviceImplementation="com.intellij.platform.lsp.impl.features.workspaceSymbol.LspWorkspaceSymbolInternalServiceImpl"/>
     <highlightUsagesHandlerFactory implementation="com.intellij.platform.lsp.impl.features.highlighting.LspHighlightUsagesHandlerFactory"

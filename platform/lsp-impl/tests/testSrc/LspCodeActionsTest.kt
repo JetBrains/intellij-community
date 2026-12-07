@@ -14,6 +14,9 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.lsp.api.LspBundle
+import com.intellij.platform.lsp.api.LspClient
+import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport
+import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.testFramework.awaitFileOpenedByLspServer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
@@ -217,6 +220,47 @@ class LspCodeActionsTest {
 
       assertEquals("Fix the problem", text.await())
       serverSession.awaitExpected()
+    }
+  }
+
+  @Nested
+  inner class WithIntentionPopupFilter {
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = object : LspCustomization() {
+        override val codeActionsCustomizer = object : LspCodeActionsSupport() {
+          override fun showInIntentionPopup(lspClient: LspClient, codeAction: CodeAction): Boolean =
+            codeAction.kind?.startsWith(CodeActionKind.RefactorExtract) != true
+        }
+      },
+      configureServerCapabilities = {
+        codeActionProvider = Either.forRight(CodeActionOptions().apply {
+          codeActionKinds = listOf(CodeActionKind.Refactor, CodeActionKind.RefactorExtract)
+        })
+      },
+    )
+
+    @Test
+    fun `the intention popup skips the code actions that the customizer offers in another place`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("intentionPopupFilter.txt", "hello world").virtualFile
+      awaitFileOpenedByLspServer(project, virtualFile)
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      val codeActionRequest = serverSession.expectRequest(serverSession.CODE_ACTION, { it.textDocument.uri == fileUri }) {
+        listOf("Rewrite" to CodeActionKind.RefactorRewrite, "Extract method" to "${CodeActionKind.RefactorExtract}.function").map { (actionTitle, actionKind) ->
+          Either.forRight(CodeAction().apply {
+            title = actionTitle
+            kind = actionKind
+            edit = WorkspaceEdit(mapOf(fileUri to listOf(TextEdit(Range(Position(0, 0), Position(0, 5)), actionTitle))))
+          })
+        }
+      }
+
+      val intentions = withContext(Dispatchers.EDT) { codeInsightFixture.availableIntentions }
+      codeActionRequest.await()
+
+      val lspIntentionTexts = intentions.filter { it.familyName == LspBundle.message("intention.family.name") }.map { it.text }
+      assertEquals(listOf("Rewrite"), lspIntentionTexts)
     }
   }
 

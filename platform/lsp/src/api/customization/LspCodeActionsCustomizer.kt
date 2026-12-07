@@ -6,6 +6,7 @@ import com.intellij.platform.lsp.api.LspServer
 import com.intellij.psi.PsiFile
 import org.eclipse.lsp4j.CodeAction
 import org.eclipse.lsp4j.Diagnostic
+import org.jetbrains.annotations.ApiStatus
 
 sealed class LspCodeActionsCustomizer
 
@@ -65,6 +66,16 @@ open class LspCodeActionsSupport : LspCodeActionsCustomizer() {
   open fun createIntentionAction(lspClient: LspClient, codeAction: CodeAction): LspIntentionAction? =
     @Suppress("DEPRECATION")
     createIntentionAction(lspClient as LspServer, codeAction)
+
+  /**
+   * Whether the Intention popup shows [codeAction].
+   * The IDE asks this only for the code edit suggestions at the caret, which it requests without a kind filter,
+   * and it calls [createIntentionAction] only for an action that this function accepts.
+   * Return `false` for an action that the IDE offers in another place, for example in the Refactor menu or in the Generate popup.
+   * The refactoring shortcuts and [LspCodeActionRunner] request the code actions of a kind, and they do not call this function.
+   */
+  @ApiStatus.Experimental
+  open fun showInIntentionPopup(lspClient: LspClient, codeAction: CodeAction): Boolean = true
 
   @Deprecated(
     "Override or call createIntentionAction(lspClient, codeAction) — the LspClient overload",
