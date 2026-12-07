@@ -5,6 +5,8 @@ import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.platform.eel.EelApi
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.testFramework.TestLoggerFactory
+import com.intellij.testFramework.common.captureThreadDumps
+import com.intellij.util.DebugAttachDetectorArgs
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -14,6 +16,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.TestOnly
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.AfterAllCallback
@@ -32,6 +35,9 @@ import java.util.ServiceLoader
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Predicate
 import kotlin.jvm.optionals.getOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @TestOnly
 internal class TestFixtureExtension : BeforeAllCallback,
@@ -40,6 +46,13 @@ internal class TestFixtureExtension : BeforeAllCallback,
                                       AfterAllCallback,
                                       InvocationInterceptor {
   private companion object {
+    /**
+     * The system property with the limit of one fixture teardown, in seconds. A teardown that hangs fails the test
+     * after this limit, so the run continues with the next test.
+     */
+    const val FIXTURE_TEARDOWN_TIMEOUT_PROPERTY: String = "intellij.test.fixture.teardown.timeout.seconds"
+    val DEFAULT_FIXTURE_TEARDOWN_TIMEOUT: Duration = 3.minutes
+
     val eelProviders: List<EelForFixturesProvider> by lazy {
       ServiceLoader.load(EelForFixturesProvider::class.java).toList()
     }
@@ -251,10 +264,26 @@ internal class TestFixtureExtension : BeforeAllCallback,
     // be cancelled from a test context, nor the other way round.
     val store = context.getStore(ExtensionContext.Namespace.GLOBAL)
     val testScope = store.remove("TestFixtureExtension_$static") ?: return null
-    runBlocking {
-      (testScope as CoroutineScope).coroutineContext.job.cancelAndJoin()
+    val failure = (store.remove("TestFixtureExtension_failure_$static") as FixtureFailure?)
+    val job = (testScope as CoroutineScope).coroutineContext.job
+    val teardownTimeout = teardownTimeout()
+    val joined = runBlocking {
+      job.cancel()
+      withTimeoutOrNull(teardownTimeout) { job.join() } != null
     }
-    return (store.remove("TestFixtureExtension_failure_$static") as FixtureFailure?)?.first
+    if (!joined) {
+      val timeoutError = AssertionError("The fixtures did not finish their teardown in $teardownTimeout")
+      captureThreadDumps("fixtureTeardown", timeoutError)
+      failure?.first?.let(timeoutError::addSuppressed)
+      return timeoutError
+    }
+    return failure?.first
+  }
+
+  /** The limit of one fixture teardown. A debugger session has no limit, because a breakpoint can stop the teardown. */
+  private fun teardownTimeout(): Duration = when {
+    DebugAttachDetectorArgs.isAttached() -> Duration.INFINITE
+    else -> Integer.getInteger(FIXTURE_TEARDOWN_TIMEOUT_PROPERTY)?.seconds ?: DEFAULT_FIXTURE_TEARDOWN_TIMEOUT
   }
 }
 

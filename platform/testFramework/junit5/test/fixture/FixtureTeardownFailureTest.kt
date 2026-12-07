@@ -1,6 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.testFramework.junit5.fixture
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.ClassOrderer
 import org.junit.jupiter.api.Disabled
@@ -21,6 +24,7 @@ import java.io.StringWriter
 private const val SCENARIO_DISABLED_REASON = "Run by FixtureTeardownFailureTest"
 private const val CLASS_TEARDOWN_FAILURE = "the teardown of a class fixture fails"
 private const val TEST_TEARDOWN_FAILURE = "the teardown of a test fixture fails"
+private const val TEARDOWN_TIMEOUT_PROPERTY = "intellij.test.fixture.teardown.timeout.seconds"
 
 /**
  * A fixture whose teardown fails fails the class or the test that owns the fixture, and no other one.
@@ -49,6 +53,29 @@ class FixtureTeardownFailureTest {
     assertThat(failures.single().testIdentifier.displayName).isEqualTo("first()")
     assertThat(failures.single().exception).hasMessage(TEST_TEARDOWN_FAILURE)
     assertThat(summary.testsSucceededCount).describedAs(report(summary)).isEqualTo(1)
+  }
+
+  @Test
+  fun `a hanging teardown of a test fixture fails its test after the limit and not the next test`() {
+    val previousTimeout = System.setProperty(TEARDOWN_TIMEOUT_PROPERTY, "1")
+    try {
+      val summary = run(HangingTestScenario::class.java)
+
+      val failures = summary.failures
+      assertThat(failures).describedAs(report(summary)).hasSize(1)
+      assertThat(failures.single().testIdentifier.displayName).isEqualTo("first()")
+      assertThat(failures.single().exception).hasMessage("The fixtures did not finish their teardown in 1s")
+      assertThat(summary.testsSucceededCount).describedAs(report(summary)).isEqualTo(1)
+    }
+    finally {
+      HangingTestScenario.release.complete(Unit)
+      if (previousTimeout == null) {
+        System.clearProperty(TEARDOWN_TIMEOUT_PROPERTY)
+      }
+      else {
+        System.setProperty(TEARDOWN_TIMEOUT_PROPERTY, previousTimeout)
+      }
+    }
   }
 
   @Disabled(SCENARIO_DISABLED_REASON)
@@ -91,6 +118,33 @@ class FixtureTeardownFailureTest {
 
     companion object {
       private var teardowns = 0
+    }
+  }
+
+  @Disabled(SCENARIO_DISABLED_REASON)
+  @TestFixtures
+  @TestMethodOrder(MethodOrderer.MethodName::class)
+  class HangingTestScenario {
+    @Suppress("unused")
+    private val hangingTeardown = testFixture {
+      initialized(Unit) {
+        if (++teardowns == 1) withContext(NonCancellable) { release.await() }
+      }
+    }
+
+    @Test
+    fun first() {
+    }
+
+    @Test
+    fun second() {
+    }
+
+    companion object {
+      private var teardowns = 0
+
+      /** Ends the hanging teardown after the check, so the scenario leaves no coroutine behind. */
+      val release: CompletableDeferred<Unit> = CompletableDeferred()
     }
   }
 }
