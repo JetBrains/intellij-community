@@ -113,6 +113,11 @@ public class K2PlainTextImportsCopyPastePostProcessorTestGenerated extends Abstr
         runTest("testData/copyPaste/plainTextImports/TrailingCommentOnDuplicateImport.test");
     }
 
+    @TestMetadata("TrailingCommentOnFirstOfTwoImports.test")
+    public void testTrailingCommentOnFirstOfTwoImports() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/TrailingCommentOnFirstOfTwoImports.test");
+    }
+
     @TestMetadata("TrailingCommentOnImport.test")
     public void testTrailingCommentOnImport() throws Exception {
         runTest("testData/copyPaste/plainTextImports/TrailingCommentOnImport.test");

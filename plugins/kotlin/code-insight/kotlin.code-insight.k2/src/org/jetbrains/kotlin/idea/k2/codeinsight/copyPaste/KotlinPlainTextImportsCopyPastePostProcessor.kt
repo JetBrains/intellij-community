@@ -97,8 +97,10 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
             document.replaceString(bounds.startOffset, bounds.endOffset, importBlock.textWithoutImports)
             PsiDocumentManager.getInstance(project).commitDocument(document)
 
-            for ((importPath, trailingComments) in importBlock.imports) {
-                val directive = targetFile.addImport(importPath.fqName, importPath.isAllUnder, importPath.alias)
+            val addedDirectives = importBlock.imports.map { (importPath, trailingComments) ->
+                targetFile.addImport(importPath.fqName, importPath.isAllUnder, importPath.alias) to trailingComments
+            }
+            for ((directive, trailingComments) in addedDirectives) {
                 if (trailingComments.isNotEmpty() && directive.trailingComments().isEmpty()) {
                     val importList = directive.parent
                     for (comment in trailingComments.asReversed()) {

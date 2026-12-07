@@ -1,0 +1,21 @@
+// TARGET_FILE_NAME: Target.kt
+// COPIED_TEXT
+import java.util.Date // d
+import java.util.UUID
+
+val vx = UUID.randomUUID() to Date()
+// TARGET_TEXT
+package pack
+
+val v1 = 1
+
+<caret>
+// EXPECTED_TEXT
+package pack
+
+import java.util.Date // d
+import java.util.UUID
+
+val v1 = 1
+
+val vx = UUID.randomUUID() to Date()
