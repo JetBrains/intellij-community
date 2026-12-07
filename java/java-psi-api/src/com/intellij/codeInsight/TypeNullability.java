@@ -138,6 +138,13 @@ public final class TypeNullability {
   public @NotNull TypeNullability meet(@NotNull TypeNullability other) {
     if (this.nullability() == other.nullability()) {
       if (this.source().equals(other.source())) return this;
+      // A nullable bound of a type variable allows a not-null instantiation, so it is stricter than an explicit nullable.
+      // For example, the meet of `T extends @Nullable Object` and `@Nullable Object` is `T`.
+      if (this.nullability() == Nullability.NULLABLE) {
+        boolean thisInherited = this.source() instanceof NullabilitySource.ExtendsBound;
+        boolean otherInherited = other.source() instanceof NullabilitySource.ExtendsBound;
+        if (thisInherited != otherInherited) return thisInherited ? this : other;
+      }
       return new TypeNullability(this.nullability(), NullabilitySource.multiSource(Arrays.asList(this.source(), other.source())));
     }
     if (this.nullability() == Nullability.NOT_NULL) {

@@ -830,6 +830,14 @@ public class NullableStuffInspectionTest {
   }
 
   @Test
+  public void testJSpecifyWildcardOfNullableBoundTypeVariable() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    addJSpecifyNullMarked(myFixture);
+    setupTypeUseAnnotations("org.jspecify.annotations", myFixture);
+    doTest();
+  }
+
+  @Test
   public void testJSpecifyNullableParameterOverridesNotNull() {
     LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
     myInspection.REPORT_NULLABLE_PARAMETER_OVERRIDES_NOTNULL = true;
