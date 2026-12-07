@@ -22,7 +22,7 @@ abstract class AbstractMultiModuleCopyTest : KotlinMultiFileTestCase() {
         isMultiModule = true
 
         doTestCommittingDocuments { rootDir, _ ->
-            AbstractCopyTest.runCopyRefactoring(path, config, rootDir, project, ::copyElements)
+            runCopyRefactoring(path, config, rootDir, project, ::copyElements)
         }
     }
 

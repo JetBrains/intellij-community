@@ -10,7 +10,7 @@ import com.intellij.refactoring.safeDelete.SafeDeleteHandler
 import com.intellij.testFramework.PlatformTestUtil
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.base.util.getString
-import org.jetbrains.kotlin.idea.refactoring.AbstractMultifileRefactoringTest
+import org.jetbrains.kotlin.idea.refactoring.RefactoringAction
 import org.jetbrains.kotlin.idea.refactoring.loadTestConfiguration
 import org.jetbrains.kotlin.idea.refactoring.runRefactoringTest
 import org.jetbrains.kotlin.idea.test.IDEA_TEST_DATA_DIR
@@ -21,7 +21,7 @@ import java.io.File
 
 abstract class AbstractMultiModuleSafeDeleteTest : KotlinMultiFileTestCase() {
 
-    object SafeDeleteAction : AbstractMultifileRefactoringTest.RefactoringAction {
+    object SafeDeleteAction : RefactoringAction {
         /** Replaces the interactive safe delete when set: the headless suite runs the same data through the headless safe delete. */
         var headlessRunner: ((PsiElement, JsonObject) -> Unit)? = null
 

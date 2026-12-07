@@ -216,7 +216,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
     }
 
     testGroup("refactorings/kotlin.refactorings.tests.k2", category = REFACTORING) {
-        testClass< AbstractK2CopyTest> {
+        testClass<AbstractK2CopyTest>(junit5 = Junit5Suite()) {
             model("copy", pattern = TEST, flatten = true)
         }
 
@@ -224,12 +224,13 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("copyMultiModule", pattern = TEST, flatten = true)
         }
 
-        testClass<AbstractK2CopyOnModPlanTest> {
+        testClass<AbstractK2CopyOnModPlanTest>(junit5 = Junit5Suite()) {
             model("copy", pattern = TEST, flatten = true)
         }
 
         testClass<AbstractK2CopyOnModPlanTest>(
             generatedClassName = "org.jetbrains.kotlin.idea.k2.refactoring.copy.K2CopyOnModPlanOnlyTestGenerated",
+            junit5 = Junit5Suite(),
         ) {
             model("copyOnModPlan", pattern = TEST, flatten = true)
         }
@@ -240,31 +241,31 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
     }
 
     testGroup("refactorings/kotlin.refactorings.tests.k2", category = MOVE_REFACTORING) {
-        testClass<AbstractK2ChangePackageTest> {
+        testClass<AbstractK2ChangePackageTest>(junit5 = Junit5Suite()) {
             model("changePackage", pattern = TEST, flatten = true)
         }
-        testClass<AbstractK2MovePackageTest> {
+        testClass<AbstractK2MovePackageTest>(junit5 = Junit5Suite()) {
             model("movePackage", pattern = TEST, flatten = true)
         }
-        testClass<AbstractK2MoveDirectoryTest> {
+        testClass<AbstractK2MoveDirectoryTest>(junit5 = Junit5Suite()) {
             model("moveDirectory", pattern = TEST, flatten = true)
         }
-        testClass<AbstractK2MoveFileOrDirectoriesTest> {
+        testClass<AbstractK2MoveFileOrDirectoriesTest>(junit5 = Junit5Suite()) {
             model("moveFile", pattern = TEST, flatten = true)
         }
-        testClass<AbstractK2MoveTopLevelTest> {
+        testClass<AbstractK2MoveTopLevelTest>(junit5 = Junit5Suite()) {
             model("moveTopLevel", pattern = TEST, flatten = true)
         }
-        testClass<AbstractK2MoveTopLevelToInnerTest> {
+        testClass<AbstractK2MoveTopLevelToInnerTest>(junit5 = Junit5Suite()) {
             model("moveTopLevelToInner", pattern = TEST, flatten = true)
         }
-        testClass<AbstractK2MoveNestedTest> {
+        testClass<AbstractK2MoveNestedTest>(junit5 = Junit5Suite()) {
             model("moveNested", pattern = TEST, flatten = true)
         }
         testClass<AbstractK2MultiModuleMoveTest> {
             model("moveMultiModule", pattern = TEST, flatten = true)
         }
-        testClass<AbstractK2MoveToClassWithConversionTest> {
+        testClass<AbstractK2MoveToClassWithConversionTest>(junit5 = Junit5Suite()) {
             model("moveToClassWithConversion", pattern = TEST, flatten = true)
         }
     }

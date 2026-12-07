@@ -5,10 +5,10 @@ import com.google.gson.JsonObject
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.psi.PsiDirectory
 import com.intellij.psi.PsiElement
-import org.jetbrains.kotlin.idea.refactoring.AbstractMultifileRefactoringTest
 import org.jetbrains.kotlin.idea.refactoring.KotlinCommonRefactoringSettings
+import org.jetbrains.kotlin.idea.refactoring.RefactoringAction
 
-interface KotlinMoveRefactoringAction : AbstractMultifileRefactoringTest.RefactoringAction {
+interface KotlinMoveRefactoringAction : RefactoringAction {
     fun JsonObject.searchInComments() = get("searchInCommentsAndStrings")?.asBoolean?.equals(true)
         ?: KotlinCommonRefactoringSettings.getInstance().MOVE_SEARCH_IN_COMMENTS
 

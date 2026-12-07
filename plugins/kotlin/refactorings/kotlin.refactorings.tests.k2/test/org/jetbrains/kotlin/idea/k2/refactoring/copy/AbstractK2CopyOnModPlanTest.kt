@@ -13,18 +13,35 @@ import com.intellij.refactoring.modplan.copy.ModPlanCopyOptions
 import com.intellij.refactoring.modplan.copy.ModPlanCopyRefactoring
 import com.intellij.refactoring.modplan.copy.impl.ModPlanCopyFlow
 import com.intellij.refactoring.modplan.impl.ModPlanFlow
+import com.intellij.testFramework.runInEdtAndGet
 import org.jetbrains.kotlin.idea.refactoring.copy.copyNewName
 import org.jetbrains.kotlin.idea.refactoring.copy.getCopyableElement
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
-import org.junit.Assert.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 
 /**
  * The cases of [AbstractK2CopyTest] on the ModPlan engine: the same data and the same expected result, but the copy is made by
  * [ModPlanCopyRefactoring]. A case where the engine falls back to the legacy copy fails.
+ * Only the copy flow runs on the EDT.
  */
-abstract class AbstractK2CopyOnModPlanTest : AbstractK2CopyTest() {
-    override fun copyElements(elements: Array<PsiElement>, targetDirectory: PsiDirectory?) {
-        copyOnModPlan(elements, targetDirectory)
+abstract class AbstractK2CopyOnModPlanTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
+
+    /**
+     * Runs the test for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doK2CopyTest(fixture, it, ::copyOnModPlan) }, javaClass, testDataFilePath)
+    }
+
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }
 
@@ -40,8 +57,8 @@ abstract class AbstractK2MultiModuleCopyOnModPlanTest : AbstractK2MultiModuleCop
  * file, so the request chooses the append for each Kotlin file of [targetDirectory].
  */
 private fun copyOnModPlan(elements: Array<PsiElement>, targetDirectory: PsiDirectory?) {
-    val project = elements.first().project
     val request = runReadAction {
+        val project = elements.first().project
         val subjects = PsiTreeUtil.filterAncestors(elements)
         val singleSubject = subjects.singleOrNull()
         val kotlinFilePaths = targetDirectory!!.files.filterIsInstance<KtFile>().map { it.virtualFile.path }
@@ -57,6 +74,6 @@ private fun copyOnModPlan(elements: Array<PsiElement>, targetDirectory: PsiDirec
         }
         ModPlanRequest(project, subjects.map { SymbolPointer.of(it) }, namedOptionValues)
     }
-    val result = ModPlanCopyFlow.createCopyFlow().run(request, false) {}
-    assertNotEquals("The legacy copy ran, not the ModPlan one", ModPlanFlow.Result.LEGACY, result)
+    val result = runInEdtAndGet { ModPlanCopyFlow.createCopyFlow().run(request, false) {} }
+    assertNotEquals(ModPlanFlow.Result.LEGACY, result, "The legacy copy ran, not the ModPlan one")
 }

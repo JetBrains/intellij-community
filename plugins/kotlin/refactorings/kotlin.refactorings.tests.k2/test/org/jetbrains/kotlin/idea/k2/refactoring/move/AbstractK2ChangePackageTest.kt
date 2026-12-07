@@ -2,33 +2,53 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.move
 
 import com.google.gson.JsonObject
-import com.intellij.openapi.project.Project
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.base.util.getString
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2ChangePackageDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.processor.K2ChangePackageRefactoringProcessor
-import org.jetbrains.kotlin.idea.refactoring.runRefactoringTest
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.ProjectDescriptorWithStdlibSources
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtFile
 
-abstract class AbstractK2ChangePackageTest : AbstractMultifileMoveRefactoringTest() {
-    override fun runRefactoring(path: String, config: JsonObject, rootDir: VirtualFile, project: Project) {
-        runRefactoringTest(path, config, rootDir, project, K2ChangePackageRefactoringAction)
+/**
+ * Runs the move test data with [K2ChangePackageRefactoringAction]. See [doK2MoveTest] for the configuration.
+ */
+abstract class AbstractK2ChangePackageTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
+
+    /**
+     * Runs the test for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doK2MoveTest(fixture, it, K2ChangePackageRefactoringAction) }, javaClass, testDataFilePath)
+    }
+
+    companion object {
+        private val DESCRIPTOR = ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }
 
 internal object K2ChangePackageRefactoringAction : KotlinMoveRefactoringAction {
     override fun runRefactoring(rootDir: VirtualFile, mainFile: PsiFile, elementsAtCaret: List<PsiElement>, config: JsonObject) {
         val newPkgName = config.getString("newPackageName")
-        val descriptor = K2ChangePackageDescriptor(
-            mainFile.project,
-            setOf(mainFile as KtFile),
-            FqName(newPkgName),
-            searchInComments = config.searchInComments(),
-            searchForText = config.searchForText()
-        )
-        K2ChangePackageRefactoringProcessor(descriptor).run()
+        val descriptor = runReadAction {
+            K2ChangePackageDescriptor(
+                mainFile.project,
+                setOf(mainFile as KtFile),
+                FqName(newPkgName),
+                searchInComments = config.searchInComments(),
+                searchForText = config.searchForText()
+            )
+        }
+        runInEdtAndWait { K2ChangePackageRefactoringProcessor(descriptor).run() }
     }
 }
