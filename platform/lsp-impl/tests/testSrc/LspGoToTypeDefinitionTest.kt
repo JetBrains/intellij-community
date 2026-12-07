@@ -17,13 +17,18 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.LocationLink
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.Registration
 import org.eclipse.lsp4j.RegistrationParams
 import org.eclipse.lsp4j.TypeDefinitionRegistrationOptions
+import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
 import org.eclipse.lsp4j.jsonrpc.messages.Either
+import org.eclipse.lsp4j.jsonrpc.messages.ResponseError
+import org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -106,6 +111,82 @@ internal class LspGoToTypeDefinitionTest {
 
       serverSession.awaitExpected()
       assertEquals(OFFSET_IN_REFERENCE, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
+    }
+  }
+
+  @Nested
+  inner class PartialResults {
+    private val fakeLspIntegration by typeDefinitionIntegrationFixture()
+
+    @Test
+    fun `partial result chunks become the type definition when the final response is empty`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.TYPE_DEFINITION, { it.textDocument.uri == fileUri }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        // One chunk with the `Location[]` payload and one with the `LocationLink[]` payload: the spec allows both.
+        // Both carry the same type definition, so the action navigates instead of showing a chooser.
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(Location(fileUri, TYPE_DEFINITION_RANGE))))
+        }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(LocationLink(fileUri, TYPE_DEFINITION_RANGE, TYPE_DEFINITION_RANGE))))
+        }
+        // A server that streams the results returns an empty final response
+        Either.forRight(emptyList())
+      }
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.performEditorAction(ACTION_GOTO_TYPE_DECLARATION)
+      }
+
+      serverSession.awaitExpected()
+      assertEquals(0, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
+    }
+
+    @Test
+    fun `a type definition in a chunk and in the final response navigates once`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.TYPE_DEFINITION, { it.textDocument.uri == fileUri }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(Location(fileUri, TYPE_DEFINITION_RANGE))))
+        }
+        // A misbehaving server repeats the streamed result in the final response
+        Either.forLeft(listOf(Location(fileUri, TYPE_DEFINITION_RANGE)))
+      }
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.performEditorAction(ACTION_GOTO_TYPE_DECLARATION)
+      }
+
+      // Two distinct targets would open a chooser and keep the caret. The caret moves only for the one deduped target.
+      serverSession.awaitExpected()
+      assertEquals(0, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
+    }
+
+    @Test
+    fun `a server error keeps the type definition from the chunk that arrived`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.TYPE_DEFINITION, { it.textDocument.uri == fileUri }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(Location(fileUri, TYPE_DEFINITION_RANGE))))
+        }
+        throw ResponseErrorException(ResponseError(ResponseErrorCode.RequestFailed, "the test error", null))
+      }
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.performEditorAction(ACTION_GOTO_TYPE_DECLARATION)
+      }
+
+      serverSession.awaitExpected()
+      assertEquals(0, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
     }
   }
 
