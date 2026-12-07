@@ -1,5 +1,6 @@
 package com.intellij.platform.lsp.impl.features.intention
 
+import com.intellij.codeInsight.intention.CustomizableIntentionAction
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo
 import com.intellij.injected.editor.EditorWindow
 import com.intellij.openapi.editor.Editor
@@ -17,11 +18,14 @@ import java.lang.ref.WeakReference
  * [getText] has no project, so [isAvailable] keeps the project service in [lastService] for [getText] to read.
  * The reference is weak and keeps no project.
  */
-internal open class LspIntentionActionWrapper(index: Int) : LspIntentionActionWrapperBase(index) {
+internal open class LspIntentionActionWrapper(index: Int) : LspIntentionActionWrapperBase(index), CustomizableIntentionAction {
   @Volatile
   private var lastService: WeakReference<LspIntentionActionService>? = null
 
   override fun getFamilyName(): String = LspBundle.message("intention.family.name")
+
+  /** The Intention popup shows no submenu for an LSP intention, as for an LSP quick fix. */
+  override fun isShowSubmenu(): Boolean = false
 
   override fun getText(): String = lastService?.get()?.resolvedIntentionAction(index)?.text ?: ""
 

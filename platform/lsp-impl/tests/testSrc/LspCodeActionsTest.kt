@@ -2,7 +2,9 @@ package com.intellij.platform.lsp
 
 import com.intellij.codeHighlighting.TextEditorHighlightingPassRegistrar
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
+import com.intellij.codeInsight.intention.CustomizableIntentionAction
 import com.intellij.codeInsight.intention.IntentionAction
+import com.intellij.codeInsight.intention.IntentionActionDelegate
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
@@ -42,6 +44,7 @@ import org.eclipse.lsp4j.TextEdit
 import org.eclipse.lsp4j.WorkspaceEdit
 import org.eclipse.lsp4j.jsonrpc.messages.Either
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -136,6 +139,28 @@ class LspCodeActionsTest {
 
       val lspIntentionTexts = intentions.filter { it.familyName == LspBundle.message("intention.family.name") }.map { it.text }
       assertEquals(listOf("First", "Second", "Third", "Fourth"), lspIntentionTexts)
+    }
+
+    @Test
+    fun `an intention has no submenu`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("noSubmenu.txt", "hello world").virtualFile
+      awaitFileOpenedByLspServer(project, virtualFile)
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      val codeActionRequest = serverSession.expectRequest(serverSession.CODE_ACTION, { it.textDocument.uri == fileUri }) {
+        listOf(Either.forRight(CodeAction().apply {
+          title = "Rewrite"
+          edit = WorkspaceEdit(mapOf(fileUri to listOf(TextEdit(Range(Position(0, 0), Position(0, 5)), "Rewrite"))))
+        }))
+      }
+
+      val intentions = withContext(Dispatchers.EDT) { codeInsightFixture.availableIntentions }
+      codeActionRequest.await()
+
+      val lspIntention = intentions.single { it.familyName == LspBundle.message("intention.family.name") }
+      val customizable = IntentionActionDelegate.unwrap(lspIntention) as CustomizableIntentionAction
+      assertFalse(customizable.isShowSubmenu)
     }
 
     @Test
