@@ -17,7 +17,9 @@ import com.intellij.platform.lsp.impl.features.highlighting.TextRangeAndHighligh
 import com.intellij.platform.lsp.impl.features.navigation.LspDefinitionCache
 import com.intellij.platform.lsp.impl.features.navigation.TextRangeAndLocationLinks
 import com.intellij.platform.lsp.impl.features.workspaceSymbol.toWorkspaceSymbol
+import com.intellij.platform.lsp.impl.util.decodeLocationLinksChunk
 import com.intellij.platform.lsp.impl.util.toLocationLink
+import com.intellij.util.Processor
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import org.eclipse.lsp4j.CompletionList
@@ -170,16 +172,46 @@ class LspRequestExecutor(
     return TextRangeAndLocationLinks.fromLocationLinks(hostLocationLinks, document, offset)
   }
 
-  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
-  @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-  internal fun getImplementations(file: VirtualFile, offset: Int): List<LocationLink> {
+  /**
+   * Streams the implementations at the offset to [processor], in the order the server sends them.
+   * A server that supports partial results delivers them before its final response.
+   * Returns `false` when [processor] stopped the search. The request to the server is then cancelled.
+   */
+  @RequiresReadLock
+  @RequiresBackgroundThread
+  internal fun processImplementations(file: VirtualFile, offset: Int, processor: Processor<in LocationLink>): Boolean {
     return documentMapping.withDocumentAtFileOffset(file, offset) { lspDocument, position ->
-      val params = ImplementationParams(lspDocument.id, position)
-      val lsp4jResponse = sendRequestSync { it.textDocumentService.implementation(params) }
-                          ?: return@withDocumentAtFileOffset emptyList()
-      val locationLinks = lsp4jResponse.map({ items -> items.map { it.toLocationLink() } }, { it })
-      locationLinks.map { documentMapping.findDocumentByUrl(it.targetUri)?.mapLocationLink(it) ?: it }.distinct()
-    } ?: emptyList()
+      val seenLinks = HashSet<LocationLink>()
+      var keepGoing = true
+
+      fun feed(locationLinks: List<LocationLink>) {
+        for (locationLink in locationLinks) {
+          if (!keepGoing) return
+          val hostLink = documentMapping.findDocumentByUrl(locationLink.targetUri)?.mapLocationLink(locationLink) ?: locationLink
+          if (!seenLinks.add(hostLink)) continue
+          if (!processor.process(hostLink)) {
+            keepGoing = false
+          }
+        }
+      }
+
+      val lsp4jResponse = sendRequestWithPartialResultsSync(
+        chunkConsumer = { chunks ->
+          feed(chunks.flatMap(::decodeLocationLinksChunk))
+          keepGoing
+        },
+      ) { server, partialResultToken ->
+        val params = ImplementationParams(lspDocument.id, position)
+        params.partialResultToken = partialResultToken
+        server.textDocumentService.implementation(params)
+      }
+      // A server that streams returns an empty final response. A server that ignores the token answers only here.
+      // `seenLinks` keeps a result that a misbehaving server puts in both places from reaching the processor twice.
+      if (keepGoing && lsp4jResponse != null) {
+        feed(lsp4jResponse.map({ items -> items.map { it.toLocationLink() } }, { it }))
+      }
+      keepGoing
+    } ?: true
   }
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)

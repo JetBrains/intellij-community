@@ -13,6 +13,7 @@ import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.jsonrpc.messages.Either
 import org.jetbrains.annotations.ApiStatus
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
@@ -56,6 +57,37 @@ abstract class LspRequestExecutorBase(private val lspClient: LspClientImpl) {
     try {
       return doSendRequestAsync { lsp4jSender(it, Either.forLeft(token)) }
         ?.await()
+    }
+    finally {
+      partialResults.unregister(token)
+    }
+  }
+
+  /**
+   * The sync sibling of [sendRequestWithPartialResults] for a caller that cannot suspend, for example a query under a read lock.
+   *
+   * The listener thread of the server only enqueues the `$/progress` notifications of the request's token.
+   * This function gives them to [chunkConsumer] on the calling thread, in wire order, between the cancellation polls.
+   * Every chunk that the server sent before the response reaches [chunkConsumer] before this function returns.
+   * [chunkConsumer] returns `false` to stop the request. The server then gets `$/cancelRequest`, and this function returns `null`.
+   *
+   * A chunk or the response must arrive within [idleTimeoutMs], and every chunk resets that limit.
+   * With `null` there is no limit. The wait then ends only with the response, an error, a stop from [chunkConsumer],
+   * or a cancellation of the calling progress. A caller without a limit holds its read lock for as long as the server works.
+   */
+  @RequiresBackgroundThread
+  internal fun <Lsp4jResponse> sendRequestWithPartialResultsSync(
+    idleTimeoutMs: Int? = null,
+    chunkConsumer: (List<ProgressParams>) -> Boolean,
+    lsp4jSender: (Lsp4jServer, partialResultToken: Either<String, Int>) -> CompletableFuture<Lsp4jResponse>,
+  ): Lsp4jResponse? {
+    val partialResults = lspClient.partialResults
+    val queue = ConcurrentLinkedQueue<ProgressParams>()
+    val token = partialResults.newToken()
+    partialResults.register(token) { queue.add(it) }
+    try {
+      return doSendRequestAsync { lsp4jSender(it, Either.forLeft(token)) }
+        ?.awaitDrainingChunks(queue, chunkConsumer, lsp4jSender.javaClass.name, idleTimeoutMs)
     }
     finally {
       partialResults.unregister(token)
@@ -216,6 +248,76 @@ abstract class LspRequestExecutorBase(private val lspClient: LspClientImpl) {
     lspClient.logInfo("No response from the server in ${timeoutMs}ms for: $debugName")
     future.cancel(true)
     return null
+  }
+
+  /**
+   * The variant of [awaitWithCheckCanceled] for [sendRequestWithPartialResultsSync]: between the polls it drains [queue]
+   * and gives the chunks to [chunkConsumer]. See that function for the contract.
+   *
+   * The reader thread of the server dispatches the `$/progress` notifications of a request before its response and
+   * enqueues each one synchronously. So every chunk is in [queue] before [CompletableFuture.get] returns, and the
+   * drain after a successful `get` catches the chunks of the last poll interval.
+   */
+  @RequiresBackgroundThread
+  private fun <T> CompletableFuture<T?>.awaitDrainingChunks(
+    queue: ConcurrentLinkedQueue<ProgressParams>,
+    chunkConsumer: (List<ProgressParams>) -> Boolean,
+    debugName: String,
+    idleTimeoutMs: Int?,
+  ): T? {
+    val future = this
+    var lastProgressMs = System.currentTimeMillis()
+
+    while (true) {
+      try {
+        ProgressManager.checkCanceled()
+      }
+      catch (pce: ProcessCanceledException) {
+        future.cancel(true)
+        throw pce
+      }
+
+      val chunks = queue.drainToList()
+      if (chunks.isNotEmpty()) {
+        lastProgressMs = System.currentTimeMillis()
+        if (!chunkConsumer(chunks)) {
+          future.cancel(true)
+          return null
+        }
+      }
+
+      try {
+        val response = future.get(ConcurrencyUtil.DEFAULT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        // The consumer's stop verdict does not matter here: the request is already complete, so there is nothing to cancel.
+        queue.drainToList().takeIf { it.isNotEmpty() }?.let(chunkConsumer)
+        return response
+      }
+      catch (_: TimeoutException) { /* ok */
+      }
+      catch (e: ExecutionException) {
+        lspClient.logWarn("Error response from server: ${e.cause}")
+        // The reader thread enqueues the chunks of the request before it delivers the error, so the caller keeps them
+        queue.drainToList().takeIf { it.isNotEmpty() }?.let(chunkConsumer)
+        return null
+      }
+      catch (e: InterruptedException) {
+        throw RuntimeException(e)
+      }
+
+      if (idleTimeoutMs != null && System.currentTimeMillis() - lastProgressMs >= idleTimeoutMs) {
+        lspClient.logInfo("No response and no partial result from the server in ${idleTimeoutMs}ms for: $debugName")
+        future.cancel(true)
+        return null
+      }
+    }
+  }
+
+  private fun ConcurrentLinkedQueue<ProgressParams>.drainToList(): List<ProgressParams> {
+    val first = poll() ?: return emptyList()
+    val result = mutableListOf(first)
+    while (true) {
+      result.add(poll() ?: return result)
+    }
   }
 
   internal fun shutdownNow() {
