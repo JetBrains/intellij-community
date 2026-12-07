@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtConstantExpression
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtLambdaArgument
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
@@ -33,9 +34,12 @@ import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression
 import org.jetbrains.kotlin.psi.KtThisExpression
+import org.jetbrains.kotlin.psi.KtValueArgument
+import org.jetbrains.kotlin.psi.KtValueArgumentList
 import org.jetbrains.kotlin.psi.KtVisitor
 import org.jetbrains.kotlin.psi.KtVisitorVoid
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
+import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelectorOrThis
 import kotlin.reflect.KClass
 
 class KotlinUnreachableCodeInspection : KotlinKtDiagnosticBasedInspectionBase<KtElement, KaFirDiagnostic.UnreachableCode, KotlinUnreachableCodeInspection.Context>() {
@@ -59,6 +63,7 @@ class KotlinUnreachableCodeInspection : KotlinKtDiagnosticBasedInspectionBase<Kt
         val reachable = diagnostic.reachable.mapNotNullTo(HashSet()) { it as? KtElement }
         val unreachable = diagnostic.unreachable.mapNotNullTo(HashSet()) { it as? KtElement }
         if (element.containsTodoCall()) return null
+        if (element.hasReachableConsumer(reachable)) return null
 
         val unreachableTextRanges =
             UnreachableCode
@@ -105,6 +110,19 @@ class KotlinUnreachableCodeInspection : KotlinKtDiagnosticBasedInspectionBase<Kt
         return reachableArguments
             .filterNot { it.hasNoSideEffects() }
             .takeIf { element.parent is KtBlockExpression || it.size == 1 }
+    }
+
+    /**
+     * Returns `true` when this element is the receiver or an argument of a reachable call.
+     */
+    private fun KtElement.hasReachableConsumer(reachable: Set<KtElement>): Boolean {
+        val call = when (val parent = parent) {
+            is KtQualifiedExpression -> parent.takeIf { it.receiverExpression == this }
+            is KtLambdaArgument -> parent.parent as? KtCallExpression
+            is KtValueArgument -> (parent.parent as? KtValueArgumentList)?.parent as? KtCallExpression
+            else -> null
+        } ?: return false
+        return call in reachable || call.getQualifiedExpressionForSelectorOrThis() in reachable
     }
 
     private fun KtExpression.hasNoSideEffects(): Boolean =

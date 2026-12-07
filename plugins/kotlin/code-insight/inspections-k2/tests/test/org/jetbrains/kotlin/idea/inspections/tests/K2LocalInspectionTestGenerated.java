@@ -28400,6 +28400,16 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/aliasedTodoCallNoWarn.kt");
         }
 
+        @TestMetadata("lambdaAfterNothingProperty.kt")
+        public void testLambdaAfterNothingProperty() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/lambdaAfterNothingProperty.kt");
+        }
+
+        @TestMetadata("lambdaArgumentAfterNothingProperty.kt")
+        public void testLambdaArgumentAfterNothingProperty() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/lambdaArgumentAfterNothingProperty.kt");
+        }
+
         @TestMetadata("nothingArgumentAfterReachable.kt")
         public void testNothingArgumentAfterReachable() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/kotlinUnreachableCode/nothingArgumentAfterReachable.kt");
