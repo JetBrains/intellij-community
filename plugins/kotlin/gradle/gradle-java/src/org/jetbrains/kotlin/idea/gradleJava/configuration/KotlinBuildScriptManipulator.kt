@@ -845,7 +845,22 @@ class KotlinBuildScriptManipulator(
         state: LanguageFeature.State,
         forTests: Boolean
     ): PsiElement? {
+        val kotlinVersion = getKotlinVersion()
+        val featureArgumentString = feature.buildArgumentString(state, kotlinVersion)
+        val parameterName = "freeCompilerArgs"
+        val replaceIt: KtExpression.(String?, Boolean) -> PsiElement = { _, _ ->
+            replaceLanguageFeature(feature, state, kotlinVersion)
+            // If we had a `.add(...)` call with a single argument, replace it with `.addAll(...)` for multiple arguments
+            replaceCallee(from = "add", to = "addAll")
+            this
+        }
+
         if (usesNewMultiplatform()) {
+            if (kotlinVersionIsEqualOrHigher(major = 2, minor = 0, patch = 0, this, kotlinVersion)) {
+                val compilerOptionsBlock = getKotlinBlock()?.findOrCreateBlock(COMPILER_OPTIONS) ?: return null
+                val compilerOption = getCompilerOption(parameterName, "listOf(\"$featureArgumentString\")")
+                return replaceOrAddCompilerOption(compilerOptionsBlock, parameterName, compilerOption, replaceIt)
+            }
             state.assertApplicableInMultiplatform()
             return getKotlinBlock()
                 ?.findOrCreateBlock("sourceSets")
@@ -853,20 +868,13 @@ class KotlinBuildScriptManipulator(
                 ?.addExpressionIfMissing("languageSettings.enableLanguageFeature(\"${feature.name}\")")
         }
 
-        val kotlinVersion = getKotlinVersion()
-        val featureArgumentString = feature.buildArgumentString(state, kotlinVersion)
-        val parameterName = "freeCompilerArgs"
         val parameterNameAndValueExpression = psiFactory.createExpression("$parameterName = listOf(\"$featureArgumentString\")")
         return addOrReplaceKotlinTaskParameter(
             parameterName,
             parameterNameAndValueExpression,
-            forTests
-        ) { _, _ ->
-            replaceLanguageFeature(feature, state, kotlinVersion)
-            // If we had a `.add(...)` call with a single argument, replace it with `.addAll(...)` for multiple arguments
-            replaceCallee(from = "add", to = "addAll")
-            this
-        }
+            forTests,
+            replaceIt = replaceIt,
+        )
     }
 
     /**

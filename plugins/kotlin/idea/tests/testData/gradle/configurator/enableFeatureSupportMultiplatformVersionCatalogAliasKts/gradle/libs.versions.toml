@@ -1,0 +1,5 @@
+[versions]
+kotlin = "2.0.20"
+
+[plugins]
+kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

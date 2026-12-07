@@ -12,8 +12,8 @@ version = "0.0.1"
 kotlin {
     sourceSets {
         val commonMain by getting
-        all {
-            languageSettings.enableLanguageFeature("InlineClasses")
-        }
+    }
+    compilerOptions {
+        freeCompilerArgs.set(listOf("-Xinline-classes"))
     }
 }

@@ -72,6 +72,10 @@ class GradleConfiguratorPlatformSpecificTest3 : KotlinGradleImportingTestCase() 
     }
 
     @Test
+    @TargetVersions("7.4+")
+    fun testEnableFeatureSupportMultiplatformVersionCatalogAliasKts() = doTestEnableFeatureSupportMultiplatform()
+
+    @Test
     @TargetVersions("5.6+")
     fun testAddLibraryMultiplatform() = doTestAddLibrary()
 

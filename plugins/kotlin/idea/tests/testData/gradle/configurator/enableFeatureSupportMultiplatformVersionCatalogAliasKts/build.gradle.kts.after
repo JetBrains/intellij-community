@@ -1,0 +1,14 @@
+plugins {
+    alias(libs.plugins.kotlinMultiplatform)
+}
+
+repositories {
+    mavenCentral()
+}
+
+kotlin {
+    jvm()
+    compilerOptions {
+        freeCompilerArgs.set(listOf("-Xinline-classes"))
+    }
+}
