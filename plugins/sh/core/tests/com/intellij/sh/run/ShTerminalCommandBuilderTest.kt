@@ -3,8 +3,8 @@ package com.intellij.sh.run
 
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.sh.parser.ShShebangParserUtil
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 class ShTerminalCommandBuilderTest {
   @Test

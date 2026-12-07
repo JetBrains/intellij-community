@@ -22,10 +22,10 @@ import java.nio.file.Path;
 import static com.intellij.sh.shellcheck.ShShellcheckUtil.decompressShellcheck;
 import static com.intellij.sh.shellcheck.ShShellcheckUtil.getShellcheckDistributionLink;
 import static com.intellij.sh.shellcheck.ShShellcheckUtil.spellcheckBin;
-import static com.intellij.testFramework.UsefulTestCase.IS_UNDER_TEAMCITY;
 
 final class ShShellcheckTestUtil {
   private static final Logger LOG = Logger.getInstance(ShShellcheckTestUtil.class);
+  private static final boolean IS_UNDER_TEAMCITY = System.getenv("TEAMCITY_VERSION") != null;
 
   static void downloadShellcheck(@NotNull Project project) throws IOException, InterruptedException {
     Path directory = getShellcheckTestDir();

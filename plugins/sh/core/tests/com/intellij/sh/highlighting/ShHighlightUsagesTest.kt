@@ -4,39 +4,60 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType
 import com.intellij.codeInsight.daemon.impl.IdentifierHighlighterPassFactory
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.util.Segment
 import com.intellij.openapi.util.TextRange
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.sh.ShTestData
 import com.intellij.sh.psi.ShFile
 import com.intellij.testFramework.ExtensionTestUtil.maskExtensions
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class ShHighlightUsagesTest : BasePlatformTestCase() {
+@TestApplication
+class ShHighlightUsagesTest {
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testName: String
 
-  override fun getTestDataPath(): String = ShTestData.getTestDataPath() + "/highlight_usages/"
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = ShTestData.getTestDataPath() + "/highlight_usages/"
+  }
 
-  fun testCallCommands() {
+  @Test
+  fun testCallCommands(): Unit = timeoutRunBlocking {
     doTest("3:5/5 reset", "4:5/5 reset")
-    suppressOccurrences(testRootDisposable)
+    suppressOccurrences(myFixture.testRootDisposable)
     doTest()
   }
 
-  fun testCallFunction() {
+  @Test
+  fun testCallFunction(): Unit = timeoutRunBlocking {
     doTest("2:10/7 my_func", "6:1/7 my_func")
-    suppressOccurrences(testRootDisposable)
+    suppressOccurrences(myFixture.testRootDisposable)
     doTest("2:10/7 my_func", "6:1/7 my_func")
   }
 
-  private fun doTest(vararg expectedHighlighting: String) {
-    IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(project) {
-      myFixture.setReadEditorMarkupModel(true)
-      myFixture.configureByFile(getTestName(true) + ".sh")
-      myFixture.doHighlighting()
-      val actualHighlighters = getIdentifierHighlighters(myFixture.editor)
-      val actualHighlighterStrings = stringify(actualHighlighters, myFixture.editor)
-      UsefulTestCase.assertSameElements(actualHighlighterStrings, expectedHighlighting.toList())
+  private suspend fun doTest(vararg expectedHighlighting: String) {
+    withContext(Dispatchers.EDT) {
+      IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled(myFixture.project) {
+        myFixture.setReadEditorMarkupModel(true)
+        myFixture.configureByFile("$testName.sh")
+        myFixture.doHighlighting()
+        val actualHighlighters = getIdentifierHighlighters(myFixture.editor)
+        val actualHighlighterStrings = stringify(actualHighlighters, myFixture.editor)
+        assertThat(actualHighlighterStrings).containsExactlyInAnyOrderElementsOf(expectedHighlighting.toList())
+      }
     }
   }
 
@@ -59,6 +80,8 @@ class ShHighlightUsagesTest : BasePlatformTestCase() {
   }
 
   companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+
     @JvmStatic
     fun suppressOccurrences(testRootDisposable: Disposable) {
       val alwaysSuppressed = object : ShOccurrencesHighlightingSuppressor {

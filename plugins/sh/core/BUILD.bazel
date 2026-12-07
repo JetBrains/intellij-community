@@ -144,7 +144,6 @@ jvm_library(
         "//platform/code-style-api:codeStyle",
         "//platform/ide-core",
         "//platform/util:util-ui",
-        "//libraries/junit4",
         "//platform/bazel-runfiles",
         "//platform/execution",
         "//platform/execution-impl",
