@@ -36,13 +36,14 @@ import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.roots.libraries.LibraryTablesRegistrar
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.newvfs.RefreshQueue
+import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.openapi.vfs.readText
 import com.intellij.openapi.vfs.writeText
 import com.intellij.platform.eel.codegen.BuilderRequest.Ownership
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager
-import com.intellij.project.loadIntelliJProject
 import com.intellij.project.stateStore
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
@@ -64,19 +65,12 @@ import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.io.copyRecursively
 import com.intellij.util.io.createDirectories
 import com.maddyhome.idea.copyright.actions.UpdateCopyrightProcessor
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.intellij.lang.annotations.Language
-import org.jetbrains.jps.model.JpsProject
-import org.jetbrains.jps.model.java.JavaSourceRootProperties
-import org.jetbrains.jps.model.java.JavaSourceRootType
-import org.jetbrains.jps.model.java.impl.JpsJavaDependencyExtensionRole
-import org.jetbrains.jps.model.library.JpsLibrary
-import org.jetbrains.jps.model.library.JpsOrderRootType
-import org.jetbrains.jps.model.module.JpsLibraryDependency
-import org.jetbrains.jps.model.module.JpsModule
-import org.jetbrains.jps.model.module.JpsModuleDependency
+import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.rendering.KaClassTypeQualification
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
@@ -346,29 +340,72 @@ class BuildersGeneratorTest {
     }
   }
 
+  private class SourceRootSpec(
+    val path: Path,
+    val packagePrefix: String = "",
+  )
+
   private suspend fun createModuleMirror(
     tempProject: Project,
     moduleName: String,
   ): Pair<Module, Path> {
-    val ultimateProject: JpsProject = loadIntelliJProject(PathManager.getHomeDir())
-    val jpsModule = ultimateProject.findModuleByName(moduleName)!!
+    val communityHome = Path.of(PathManager.getCommunityHomePath())
+    val eelDir = communityHome.resolve("platform/eel")
+    val eelSrcDir = eelDir.resolve("src")
+    val genSrcDirName = eelDir.resolve("gen-builders")
+    val utilAnnotationsSrcDir = communityHome.resolve("platform/util/annotations/src")
+    for (dir in listOf(eelSrcDir, genSrcDirName, utilAnnotationsSrcDir)) {
+      check(Files.isDirectory(dir)) { "Source directory does not exist: $dir" }
+    }
+
+    val javaHome = Path.of(System.getProperty("java.home"))
+    val kotlinStdlibRoot = getClasspathRoot(Pair::class.java)
+    val jetbrainsAnnotationsRoot = getClasspathRoot(ApiStatus::class.java)
+    val kotlinxCoroutinesCoreRoot = getClasspathRoot(CoroutineScope::class.java)
+
+    val allowedRoots = listOf(
+      communityHome,
+      javaHome,
+      kotlinStdlibRoot,
+      jetbrainsAnnotationsRoot,
+      kotlinxCoroutinesCoreRoot,
+    ).flatMap { listOf(it.toString(), it.toRealPath().toString()) }.distinct()
+    VfsRootAccess.allowRootAccess(testClassDisposable, *allowedRoots.toTypedArray())
 
     val newEelModule: Module = edtWriteAction {
       val projectModel = ModuleManager.getInstance(tempProject).getModifiableModel()
 
       val jdkName = "jbr-25"
       val projectJdkTable = ProjectJdkTable.getInstance(tempProject)
-      val projectJdk = JavaSdk.getInstance().createJdk("jbr-25", System.getProperty("java.home"))
+      val projectJdk = JavaSdk.getInstance().createJdk(jdkName, javaHome.toString())
       projectJdkTable.addJdk(projectJdk)
       ProjectRootManager.getInstance(tempProject).setProjectSdkName(jdkName, JavaSdk.getInstance().name)
 
-      createModuleMirrorImpl(
+      val kotlinStdlib = createProjectLibrary(tempProject, "kotlin-stdlib", kotlinStdlibRoot)
+      val jetbrainsAnnotations = createProjectLibrary(tempProject, "jetbrains-annotations", jetbrainsAnnotationsRoot)
+      val kotlinxCoroutinesCore = createProjectLibrary(tempProject, "kotlinx-coroutines-core", kotlinxCoroutinesCoreRoot)
+
+      val utilAnnotationsModule = createSourceModule(
         tempProject = tempProject,
         projectJdk = projectJdk,
         projectModel = projectModel,
-        jpsModule = jpsModule,
-        alreadyMirroredModules = hashMapOf(),
-        alreadyMirroredLibraries = hashMapOf(),
+        name = "intellij.platform.util.annotations",
+        sourceRoots = listOf(SourceRootSpec(utilAnnotationsSrcDir, packagePrefix = "com.intellij.platform.util.annotations")),
+        libraries = listOf(jetbrainsAnnotations),
+        moduleDependencies = emptyList(),
+      )
+
+      createSourceModule(
+        tempProject = tempProject,
+        projectJdk = projectJdk,
+        projectModel = projectModel,
+        name = moduleName,
+        sourceRoots = listOf(
+          SourceRootSpec(genSrcDirName),
+          SourceRootSpec(eelSrcDir),
+        ),
+        libraries = listOf(kotlinStdlib, jetbrainsAnnotations, kotlinxCoroutinesCore),
+        moduleDependencies = listOf(utilAnnotationsModule),
       )
 
       projectModel.commit()
@@ -378,85 +415,50 @@ class BuildersGeneratorTest {
 
     tempProject.stateStore.save(forceSavingAllSettings = true)
 
-    val genSrcDirName = jpsModule.sourceRoots
-      .filter {
-        val rootType = it.rootType
-        rootType is JavaSourceRootType && !rootType.isForTests
-      }
-      .filter {
-        val properties = it.properties as JavaSourceRootProperties
-        properties.isForGeneratedSources
-      }
-      .single()
-      .path
-
     return Pair(newEelModule, genSrcDirName)
   }
 
-  private fun createModuleMirrorImpl(
+  private fun getClasspathRoot(cls: Class<*>): Path =
+    checkNotNull(PathManager.getJarForClass(cls)) { "Cannot locate classpath root for ${cls.name}" }
+
+  private fun createProjectLibrary(
+    tempProject: Project,
+    name: String,
+    root: Path,
+  ): Library {
+    val library = LibraryTablesRegistrar.getInstance().getLibraryTable(tempProject).createLibrary(name)
+    val libModel = library.modifiableModel
+    libModel.addRoot(VfsUtil.getUrlForLibraryRoot(root), OrderRootType.CLASSES)
+    libModel.commit()
+    return library
+  }
+
+  private fun createSourceModule(
     tempProject: Project,
     projectJdk: Sdk,
     projectModel: ModifiableModuleModel,
-    jpsModule: JpsModule,
-    alreadyMirroredModules: MutableMap<JpsModule, Module>,
-    alreadyMirroredLibraries: MutableMap<JpsLibrary, Library>,
+    name: String,
+    sourceRoots: List<SourceRootSpec>,
+    libraries: List<Library>,
+    moduleDependencies: List<Module>,
   ): Module {
-    // Not sure if it's safe to call `computeIfAbsent` recursively.
-    alreadyMirroredModules[jpsModule]?.let {
-      return it
-    }
-
     val module = projectModel.newModule(
-      Path.of(tempProject.basePath!!).resolve(".idea/${jpsModule.name}.iml"),
-      JavaModuleType.getModuleType().id
+      Path.of(tempProject.basePath!!).resolve(".idea/$name.iml"),
+      JavaModuleType.getModuleType().id,
     )
     val rootModel = module.rootManager.modifiableModel
     rootModel.sdk = projectJdk
-    for (sourceRoot in jpsModule.sourceRoots) {
-      when (val rootType = sourceRoot.rootType) {
-        is JavaSourceRootType -> {
-          if (!rootType.isForTests) {
-            val sourceFolder = rootModel.addContentEntry(sourceRoot.url).addSourceFolder(sourceRoot.url, false)
-            val properties = sourceRoot.asTyped().properties as JavaSourceRootProperties
-            sourceFolder.packagePrefix = properties.packagePrefix
-          }
-        }
-      }
+    for (sourceRoot in sourceRoots) {
+      val url = VfsUtilCore.pathToUrl(sourceRoot.path.toString())
+      val sourceFolder = rootModel.addContentEntry(url).addSourceFolder(url, false)
+      sourceFolder.packagePrefix = sourceRoot.packagePrefix
     }
-
-    for (dependencyElement in jpsModule.dependenciesList.dependencies) {
-      when (dependencyElement) {
-        is JpsModuleDependency -> {
-          val depModule = createModuleMirrorImpl(
-            tempProject = tempProject,
-            projectJdk = projectJdk,
-            projectModel = projectModel,
-            jpsModule = dependencyElement.module!!,
-            alreadyMirroredModules = alreadyMirroredModules,
-            alreadyMirroredLibraries = alreadyMirroredLibraries,
-          )
-
-          val exported = dependencyElement.container.getChild(JpsJavaDependencyExtensionRole.INSTANCE).isExported
-          rootModel.addModuleEntries(listOf(depModule), DependencyScope.COMPILE, exported)
-        }
-
-        is JpsLibraryDependency -> {
-          val library = alreadyMirroredLibraries.computeIfAbsent(dependencyElement.library!!) { jpsLibrary ->
-            val tempProjectLibrary = LibraryTablesRegistrar.getInstance().getLibraryTable(tempProject).createLibrary(jpsLibrary.name)
-            val libModel = tempProjectLibrary.modifiableModel
-            for (root in jpsLibrary.getRoots(JpsOrderRootType.COMPILED)) {
-              libModel.addRoot(root.url, OrderRootType.CLASSES)
-            }
-            libModel.commit()
-            tempProjectLibrary
-          }
-          val libraryOrderEntry = rootModel.addLibraryEntry(library)
-
-          libraryOrderEntry.isExported = dependencyElement.container.getChild(JpsJavaDependencyExtensionRole.INSTANCE).isExported
-        }
-      }
+    for (moduleDependency in moduleDependencies) {
+      rootModel.addModuleEntries(listOf(moduleDependency), DependencyScope.COMPILE, false)
     }
-
+    for (library in libraries) {
+      rootModel.addLibraryEntry(library)
+    }
     rootModel.commit()
     return module
   }

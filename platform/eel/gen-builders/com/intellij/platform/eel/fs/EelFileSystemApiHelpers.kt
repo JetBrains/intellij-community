@@ -60,7 +60,7 @@ fun EelFileSystemApi.createTemporaryFile(): EelFileSystemApiHelpers.CreateTempor
  * Returns names of files in a directory and the attributes of the corresponding files.
  * If `path` is a symlink, it will be resolved regardless of `symlinkPolicy`.
  *  TODO Is it an expected behaviour?
- * 
+ *
  * `symlinkPolicy` controls resolution of symlinks among children.
  *  TODO The behaviour is different from resolveSymlinks in [stat]. To be fixed.
  */
@@ -88,7 +88,7 @@ fun EelFileSystemApi.move(
 
 /**
  * Opens the file only for reading.
- * 
+ *
  * In many cases [readFile] suits better than [openForReading].
  */
 @GeneratedBuilder.Result
@@ -103,10 +103,10 @@ fun EelFileSystemApi.openForReading(
 
 /**
  * Fully or partially reads the file.
- * 
+ *
  * Although it's possible to implement file reading with [openForReading],
  * this function is optimized and covered with tests.
- * 
+ *
  * The returned [ReadFileResult.bytes] is prepared for reading.
  */
 @GeneratedBuilder.Result
@@ -134,10 +134,10 @@ fun EelFileSystemApi.stat(
 
 /**
  * Unregisters a previously watched path.
- * 
+ *
  * @param unwatchOptions The options specifying the path to be unwatched. See [UnwatchOptions].
  * @return True if the operation was successful. False if the path hadn't been previously watched or unwatch failed.
- * 
+ *
  * @throws UnsupportedOperationException if the method isn't implemented for the file system.
  */
 @GeneratedBuilder.Result
@@ -152,10 +152,10 @@ fun EelFileSystemApi.unwatch(
 
 /**
  * Traverses given directory, yielding directory entries, including the target directory.
- * 
+ *
  * Default walkDirectory options are to traverse in a DFS manner, yield entries in a random order, yielding all file types, and to not
  * yield metadata and file hash.
- * 
+ *
  * @param path Path to the directory that is to be traversed. If the path is not a directory, WalkDirectory will still yield just the file itself.
  */
 @GeneratedBuilder.Result
@@ -170,7 +170,7 @@ fun EelFileSystemApi.walkDirectory(
 
 /**
  * Adds the watched paths from the specified set of file paths. A path is watched till [unwatch] method is explicitly called for it.
- * 
+ *
  * Use [WatchOptionsBuilder] to construct the watch configuration. Example:
  * ```
  * val flow = eel.fs.addWatchRoots(
@@ -179,7 +179,7 @@ fun EelFileSystemApi.walkDirectory(
  *         .paths(setOf(eelPath))
  *         .build())
  * ```
- * 
+ *
  * @param watchOptions The options to use for file watching. See [WatchOptions]
  * @return True if the operation was successful.
  */

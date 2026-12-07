@@ -13,7 +13,7 @@ import org.jetbrains.annotations.ApiStatus
 /**
  * A generic function for setting up a proxy server using Eel.
  * It's not obligatory to use it for proxying, but it can save time and simplify the code.
- * 
+ *
  * A general usage example:
  * ```kotlin
  * val proxy = try {
@@ -23,7 +23,7 @@ import org.jetbrains.annotations.ApiStatus
  *     .eelIt()
  * }
  * catch (e: EelConnectionError) { ... }
- * 
+ *
  * println("Proxy server is running on ${proxy.localAcceptor.hostAddress}")
  * val job = launch {
  *   proxy.runForever()
@@ -31,10 +31,10 @@ import org.jetbrains.annotations.ApiStatus
  * ...
  * job.cancel()  // When the proxy is no longer needed. All connections get closed.
  * ```
- * 
+ *
  * See also [com.intellij.platform.eel.provider.utils.acceptOnTcpPort] and [com.intellij.platform.eel.provider.utils.connectToTcpPort],
  * they help to set up a proxy server that listens on a local machine and forwards requests to a remote machine:
- * 
+ *
  * An example of a proxy server that listens locally (i.e., where the IDE runs) and forwards connections remotely:
  * ```kotlin
  * eelProxy()
@@ -42,7 +42,7 @@ import org.jetbrains.annotations.ApiStatus
  *   .connectToTcpPort(remoteEel, port = 5678u)
  *   .eelIt()
  * ```
- * 
+ *
  * An example of a proxy server that accepts connections remotely and forwards them to a local machine:
  * ```kotlin
  * eelProxy()
@@ -50,7 +50,7 @@ import org.jetbrains.annotations.ApiStatus
  *   .connectToTcpPort(localEel, port = 5678u)
  *   .eelIt()
  * ```
- * 
+ *
  * @throws EelConnectionError on a failure to create the acceptor.
  */
 @GeneratedBuilder.Result
