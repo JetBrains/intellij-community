@@ -515,7 +515,8 @@ object KDocRenderer {
                 MarkdownTokenTypes.EXCLAMATION_MARK,
                 GFMTokenTypes.CHECK_BOX,
                 GFMTokenTypes.GFM_AUTOLINK,
-                GFMTokenTypes.DOLLAR -> {
+                GFMTokenTypes.DOLLAR,
+                GFMTokenTypes.EQUALS -> {
                     sb.append(nodeText)
                 }
 
