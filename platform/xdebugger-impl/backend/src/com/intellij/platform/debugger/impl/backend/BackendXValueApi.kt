@@ -142,7 +142,7 @@ internal class BackendXValueApi : XValueApi {
 
   override suspend fun computeExpression(xValueId: XValueId): XExpressionDto? {
     val xValueModel = BackendXValueModel.findById(xValueId) ?: return null
-    // `await` attaches an error handler, so a refused expression (e.g. Kotlin `<set-?>`) is not logged as an unhandled error
+    // null means the value has no expression (e.g. Kotlin `<set-?>`)
     val xExpression = xValueModel.xValue.calculateEvaluationExpression().await() ?: return null
     return xExpression.toRpc()
   }

@@ -104,6 +104,8 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
+
 public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XValueTextProvider,
                                                       PinToTopParentValue, PinToTopMemberValue {
   private static final Logger LOG = Logger.getInstance(JavaValue.class);
@@ -636,6 +638,7 @@ public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XV
       return Promises.resolvedPromise(evaluationExpression);
     }
     else {
+      // like the base XValue, resolve null when the value has no expression (e.g. Kotlin `<set-?>`)
       final AsyncPromise<XExpression> result = new AsyncPromise<>();
       myEvaluationContext.getManagerThread().schedule(new SuspendContextCommandImpl(myEvaluationContext.getSuspendContext()) {
         @Override
@@ -650,7 +653,7 @@ public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XV
             getDescriptor().getTreeEvaluation(JavaValue.this, frameContext)
               .whenComplete((psiExpression, ex) -> {
                 if (ex != null) {
-                  result.setError(ex);
+                  result.setResult(null);
                 }
                 else if (psiExpression != null) {
                   ReadAction.nonBlocking(() -> {
@@ -674,13 +677,19 @@ public class JavaValue extends XNamedValue implements NodeDescriptorProvider, XV
                   }).executeSynchronously();
                 }
                 else {
-                  result.setError("Null");
+                  result.setResult(null);
                 }
               });
           }
           catch (EvaluateException e) {
             LOG.info(e);
-            result.setError(e);
+            result.setResult(null);
+          }
+          catch (Throwable t) {
+            // getTreeEvaluation may throw other exceptions; resolve so the promise does not stay pending
+            result.setResult(null);
+            rethrowControlFlowException(t);
+            throw t;
           }
         }
 
