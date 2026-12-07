@@ -53,6 +53,7 @@ import kotlinx.coroutines.withContext
 import org.eclipse.lsp4j.DocumentSymbol
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.ServerCapabilities
 import org.eclipse.lsp4j.SymbolInformation
@@ -485,6 +486,75 @@ internal class LspDocumentSymbolTest {
       assertTrue(after == null || after == listOf("C"),
                  "The model should become invalid or show the new symbols, but it is valid with children $after")
       laterRequest.cancel()
+    }
+  }
+
+  @Nested
+  inner class PartialResults {
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(configureServerCapabilities = documentSymbolServer)
+
+    @Test
+    fun `DocumentSymbol chunks become the structure view nodes when the final response is empty`() = timeoutRunBlocking {
+      val file = configure("partial1.txt")
+      val serverSession = fakeLspIntegration.serverSession(file)
+      val foo = DocumentSymbol("foo", SymbolKind.Method, range(1, 2, 1, 14), range(1, 6, 1, 9))
+      val clazz = DocumentSymbol("C", SymbolKind.Class, range(0, 0, 3, 1), range(0, 6, 0, 7)).apply {
+        children = mutableListOf(foo)
+      }
+      val bar = DocumentSymbol("bar", SymbolKind.Method, range(2, 2, 2, 14), range(2, 6, 2, 9))
+      serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) { ProgressParams(token, Either.forRight(listOf(clazz))) }
+        serverSession.sendNotification(serverSession.PROGRESS) { ProgressParams(token, Either.forRight(listOf(bar))) }
+        // A server that streams the results returns an empty final response
+        emptyList()
+      }
+
+      val tree = withStructureView { component -> PlatformTestUtil.print(component.tree, false) }
+
+      assertEquals("""
+        -partial1.txt
+         -C
+          foo
+         bar
+      """.trimIndent(), tree)
+    }
+
+    @Test
+    fun `SymbolInformation chunks nest into a tree with the final response`() = timeoutRunBlocking {
+      val file = configure("partial2.txt")
+      val serverSession = fakeLspIntegration.serverSession(file)
+      val fileUri = serverSession.fileUri(file)
+      val clazzInfo = SymbolInformation("C", SymbolKind.Class, Location(fileUri, range(0, 0, 3, 1)))
+      val fooInfo = SymbolInformation("foo", SymbolKind.Method, Location(fileUri, range(1, 2, 1, 14)))
+      serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) { ProgressParams(token, Either.forRight(listOf(clazzInfo))) }
+        // The contained method arrives only in the final response; the tree builds over the merged set
+        listOf(Either.forLeft<SymbolInformation, DocumentSymbol>(fooInfo))
+      }
+
+      val crumbs = codeInsightFixture.crumbsAtCaret()
+
+      assertEquals(listOf("C", "foo"), crumbs.map { it.text })
+    }
+
+    @Test
+    fun `a symbol in a chunk and in the final response becomes one node`() = timeoutRunBlocking {
+      val file = configure("partial3.txt")
+      val serverSession = fakeLspIntegration.serverSession(file)
+      serverSession.expectRequest(serverSession.DOCUMENT_SYMBOL) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(hierarchicalSymbols().map { it.right }))
+        }
+        // A misbehaving server repeats the streamed result in the final response
+        hierarchicalSymbols()
+      }
+
+      val topLevelNames = withStructureView { it.topLevelNames() }
+
+      assertEquals(listOf<String?>("C"), topLevelNames)
     }
   }
 

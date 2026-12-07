@@ -17,6 +17,7 @@ import com.intellij.platform.lsp.impl.features.highlighting.TextRangeAndHighligh
 import com.intellij.platform.lsp.impl.features.navigation.LspDefinitionCache
 import com.intellij.platform.lsp.impl.features.navigation.TextRangeAndLocationLinks
 import com.intellij.platform.lsp.impl.features.workspaceSymbol.toWorkspaceSymbol
+import com.intellij.platform.lsp.impl.util.decodeDocumentSymbolsChunk
 import com.intellij.platform.lsp.impl.util.decodeLocationLinksChunk
 import com.intellij.platform.lsp.impl.util.decodeTypedChunk
 import com.intellij.platform.lsp.impl.util.toLocationLink
@@ -259,9 +260,18 @@ class LspRequestExecutor(
     return documentSymbolCache.getOrCompute(file) {
       val lspDocuments = documentMapping.getDocumentsInFileSync(file)
       val perDocument = lspDocuments.map { lspDocument ->
-        val params = DocumentSymbolParams(lspDocument.id)
-        val results = sendRequestSync { it.textDocumentService.documentSymbol(params) } ?: return@map null
-        results.toDocumentSymbols().map(lspDocument::mapDocumentSymbol)
+        val result = collectPartialResultsSync(
+          idleTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+          chunkDecoder = ::decodeDocumentSymbolsChunk,
+        ) { server, partialResultToken ->
+          val params = DocumentSymbolParams(lspDocument.id)
+          params.partialResultToken = partialResultToken
+          server.textDocumentService.documentSymbol(params)
+        }
+        if (result.response == null && result.chunkItems.isEmpty()) return@map null
+        // One tree build over the merged set: `toDocumentSymbols` nests `SymbolInformation` items by containment
+        (result.chunkItems + result.response.orEmpty()).distinct()
+          .toDocumentSymbols().map(lspDocument::mapDocumentSymbol)
       }
       perDocument.aggregatePerDocumentResults()
     }

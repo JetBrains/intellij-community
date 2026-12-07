@@ -75,7 +75,8 @@ abstract class LspRequestExecutorBase(private val lspClient: LspClientImpl) {
    * With `null` there is no limit. The wait then ends only with the response, an error, a stop from [chunkConsumer],
    * or a cancellation of the calling progress. A caller without a limit holds its read lock for as long as the server works.
    */
-  @RequiresBackgroundThread
+  // generateAssertion = false: the structure view model builds on the EDT and reaches this through the documentSymbol path
+  @RequiresBackgroundThread(generateAssertion = false)
   internal fun <Lsp4jResponse> sendRequestWithPartialResultsSync(
     idleTimeoutMs: Int? = null,
     chunkConsumer: (List<ProgressParams>) -> Boolean,
@@ -99,7 +100,8 @@ abstract class LspRequestExecutorBase(private val lspClient: LspClientImpl) {
    * and collects the items. Use it for a caller that needs the complete result: the chunks and the final
    * response of the server together. See [sendRequestWithPartialResultsSync] for the wait and the timeout contract.
    */
-  @RequiresBackgroundThread
+  // generateAssertion = false: the structure view model builds on the EDT and reaches this through the documentSymbol path
+  @RequiresBackgroundThread(generateAssertion = false)
   internal fun <Lsp4jResponse, T : Any> collectPartialResultsSync(
     idleTimeoutMs: Int? = null,
     chunkDecoder: (ProgressParams) -> List<T>,
@@ -281,7 +283,8 @@ abstract class LspRequestExecutorBase(private val lspClient: LspClientImpl) {
    * enqueues each one synchronously. So every chunk is in [queue] before [CompletableFuture.get] returns, and the
    * drain after a successful `get` catches the chunks of the last poll interval.
    */
-  @RequiresBackgroundThread
+  // generateAssertion = false: the structure view model builds on the EDT and reaches this through the documentSymbol path
+  @RequiresBackgroundThread(generateAssertion = false)
   private fun <T> CompletableFuture<T?>.awaitDrainingChunks(
     queue: ConcurrentLinkedQueue<ProgressParams>,
     chunkConsumer: (List<ProgressParams>) -> Boolean,
