@@ -35,6 +35,7 @@ import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixtu
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -374,6 +375,81 @@ public class CustomFoldRegionTest {
       myFixture.addCollapsedFoldRegion(3, 5, "...");
       myFixture.runWriteCommand(() -> myFixture.getEditor().getDocument().deleteString(2, 3));
       myFixture.verifyFoldingState("[FoldRegion +(1:4), placeholder='...']");
+    });
+  }
+
+  @Test
+  public void testZombieYieldsToCustomRegion() {
+    myFixture.runTest(() -> {
+      myFixture.initText("line1\nline2\n\n");
+      FoldRegion zombie = myFixture.addFoldRegion(5, 7, ".");
+      assertNotNull(zombie);
+      zombie.putUserData(FoldingKeys.ZOMBIE_REGION_KEY, true);
+      assertNotNull(myFixture.addCustomFoldRegion(1, 1));
+      assertFalse(zombie.isValid());
+      validateFoldingState();
+    });
+  }
+
+  @Test
+  public void testZombieStaysWhenCustomRegionCannotCollapseAtCaret() {
+    myFixture.runTest(() -> {
+      myFixture.initText("line1\nline2\n\n");
+      FoldRegion zombie = myFixture.addFoldRegion(5, 7, ".");
+      assertNotNull(zombie);
+      zombie.putUserData(FoldingKeys.ZOMBIE_REGION_KEY, true);
+      myFixture.getEditor().getCaretModel().moveToOffset(8);
+      FoldingModelEx model = (FoldingModelEx)myFixture.getEditor().getFoldingModel();
+      CustomFoldRegionRenderer renderer = new CustomFoldRegionRenderer() {
+        @Override
+        public int calcWidthInPixels(CustomFoldRegion region) {
+          return 10;
+        }
+
+        @Override
+        public int calcHeightInPixels(CustomFoldRegion region) {
+          return 10;
+        }
+
+        @Override
+        public void paint(CustomFoldRegion region, Graphics2D g, Rectangle2D targetRegion, TextAttributes textAttributes) {
+        }
+      };
+      model.runBatchFoldingOperationDoNotCollapseCaret(() -> assertNull(model.addCustomLinesFolding(1, 1, renderer)));
+      assertTrue(zombie.isValid());
+      validateFoldingState();
+    });
+  }
+
+  @Test
+  public void testRendererOfCustomRegionDoesNotSeeRemovedZombie() {
+    myFixture.runTest(() -> {
+      myFixture.initText("line1\nline2\n\n");
+      FoldRegion zombie = myFixture.addCollapsedFoldRegion(5, 7, ".");
+      zombie.putUserData(FoldingKeys.ZOMBIE_REGION_KEY, true);
+      FoldingModelEx model = (FoldingModelEx)myFixture.getEditor().getFoldingModel();
+      List<FoldRegion> collapsedRegionsSeenByRenderer = new ArrayList<>();
+      CustomFoldRegionRenderer renderer = new CustomFoldRegionRenderer() {
+        @Override
+        public int calcWidthInPixels(CustomFoldRegion region) {
+          collapsedRegionsSeenByRenderer.add(model.getCollapsedRegionAtOffset(6));
+          return 10;
+        }
+
+        @Override
+        public int calcHeightInPixels(CustomFoldRegion region) {
+          return 10;
+        }
+
+        @Override
+        public void paint(CustomFoldRegion region, Graphics2D g, Rectangle2D targetRegion, TextAttributes textAttributes) {
+        }
+      };
+      model.runBatchFoldingOperation(() -> assertNotNull(model.addCustomLinesFolding(1, 1, renderer)));
+      assertFalse(zombie.isValid());
+      assertFalse(collapsedRegionsSeenByRenderer.isEmpty());
+      assertFalse(collapsedRegionsSeenByRenderer.contains(zombie));
+      validateFoldingState();
     });
   }
 

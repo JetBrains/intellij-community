@@ -20,6 +20,7 @@ import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.DocumentUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -99,6 +100,99 @@ public class FoldingTest {
         assertNull(region);
         region = myModel.addFoldRegion(5, 30, ".");
         assertNotNull(region);
+      });
+    });
+  }
+
+  @Test
+  public void testZombieYieldsToRegionWithSameRange() {
+    myFixture.runTest(() -> {
+      myModel.runBatchFoldingOperation(() -> {
+        FoldRegion zombie = addZombie(5, 10);
+        FoldRegion region = myModel.addFoldRegion(5, 10, ".");
+        assertNotNull(region);
+        assertFalse(zombie.isValid());
+        assertArrayEquals(new FoldRegion[]{region}, myModel.getAllFoldRegions());
+      });
+    });
+  }
+
+  @Test
+  public void testZombieYieldsToIntersectingRegion() {
+    myFixture.runTest(() -> {
+      myModel.runBatchFoldingOperation(() -> {
+        FoldRegion zombie = addZombie(5, 10);
+        FoldRegion region = myModel.addFoldRegion(7, 12, ".");
+        assertNotNull(region);
+        assertFalse(zombie.isValid());
+        assertArrayEquals(new FoldRegion[]{region}, myModel.getAllFoldRegions());
+      });
+    });
+  }
+
+  @Test
+  public void testZombieInsideNewRegionStays() {
+    myFixture.runTest(() -> {
+      myModel.runBatchFoldingOperation(() -> {
+        FoldRegion zombie = addZombie(6, 8);
+        assertNotNull(myModel.addFoldRegion(5, 10, "."));
+        assertTrue(zombie.isValid());
+        assertThat(myModel.getAllFoldRegions()).hasSize(2);
+      });
+    });
+  }
+
+  @Test
+  public void testZombieStaysWhenRegionIsBlockedByOtherRegion() {
+    myFixture.runTest(() -> {
+      myModel.runBatchFoldingOperation(() -> {
+        FoldRegion zombie = addZombie(5, 10);
+        assertNotNull(myModel.addFoldRegion(12, 20, "."));
+        assertNull(myModel.addFoldRegion(8, 15, "."));
+        assertTrue(zombie.isValid());
+        assertThat(myModel.getAllFoldRegions()).hasSize(2);
+      });
+    });
+  }
+
+  @Test
+  public void testZombieStaysWhenNewRegionCannotCollapseAtCaret() {
+    myFixture.runTest(() -> {
+      Ref<FoldRegion> zombie = new Ref<>();
+      myModel.runBatchFoldingOperation(() -> zombie.set(addZombie(5, 10)));
+      myFixture.getEditor().getCaretModel().moveToOffset(9);
+      myModel.runBatchFoldingOperationDoNotCollapseCaret(() -> assertNull(myModel.createFoldRegion(7, 12, ".", null, true)));
+      assertTrue(zombie.get().isValid());
+    });
+  }
+
+  @Test
+  public void testZombieGroupYieldsAsWhole() {
+    myFixture.runTest(() -> {
+      myModel.runBatchFoldingOperation(() -> {
+        FoldingGroup group = FoldingGroup.newGroup("zombie-group");
+        FoldRegion conflictingZombie = addZombie(5, 10, group);
+        FoldRegion otherZombie = addZombie(20, 30, group);
+        FoldRegion region = myModel.addFoldRegion(7, 12, ".");
+        assertNotNull(region);
+        assertFalse(conflictingZombie.isValid());
+        assertFalse(otherZombie.isValid());
+        assertArrayEquals(new FoldRegion[]{region}, myModel.getAllFoldRegions());
+      });
+    });
+  }
+
+  @Test
+  public void testZombieStaysWhenItsGroupHasRegionThatIsNotZombie() {
+    myFixture.runTest(() -> {
+      myModel.runBatchFoldingOperation(() -> {
+        FoldingGroup group = FoldingGroup.newGroup("group");
+        FoldRegion zombie = addZombie(5, 10, group);
+        FoldRegion member = myModel.createFoldRegion(20, 30, ".", group, false);
+        assertNotNull(member);
+        assertNull(myModel.addFoldRegion(7, 12, "."));
+        assertTrue(zombie.isValid());
+        assertTrue(member.isValid());
       });
     });
   }
@@ -620,5 +714,16 @@ public class FoldingTest {
       assertFalse(regionRef.get().isValid());
       assertEquals(1, invocationCount.get());
     });
+  }
+
+  private FoldRegion addZombie(int startOffset, int endOffset) {
+    return addZombie(startOffset, endOffset, null);
+  }
+
+  private FoldRegion addZombie(int startOffset, int endOffset, @Nullable FoldingGroup group) {
+    FoldRegion zombie = myModel.createFoldRegion(startOffset, endOffset, "zombie", group, false);
+    assertNotNull(zombie);
+    zombie.putUserData(FoldingKeys.ZOMBIE_REGION_KEY, true);
+    return zombie;
   }
 }

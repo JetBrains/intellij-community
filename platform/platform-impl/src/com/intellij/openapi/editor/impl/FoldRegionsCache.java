@@ -12,6 +12,7 @@ import com.intellij.util.ArrayUtil;
 import com.intellij.util.CommonProcessors;
 import com.intellij.util.IntPair;
 import com.intellij.util.ObjectUtils;
+import com.intellij.util.Processor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -199,6 +200,28 @@ abstract class FoldRegionsCache {
   }
 
   boolean checkIfValidToCreate(int start, int end, boolean custom, FoldRegion toIgnore) {
+    return processConflictingRegions(start, end, custom, region -> region == toIgnore);
+  }
+
+  /**
+   * Gives each valid region that conflicts with a new region of the range to the processor.
+   *
+   * @return false when the processor stops the scan
+   */
+  boolean processConflictingRegions(
+    int start,
+    int end,
+    boolean custom,
+    Processor<? super FoldRegion> processor
+  ) {
+    return myRegionStorage.processRegionsOverlappingWith(
+      start,
+      end,
+      region -> !region.isValid() || canCoexist(start, end, custom, region) || processor.process(region)
+    );
+  }
+
+  private static boolean canCoexist(int start, int end, boolean custom, FoldRegion region) {
     // check that range doesn't strictly overlap other regions and is distinct from everything else
     // notes specific to 'custom' fold regions:
     // * we do allow two otherwise identical regions one of which is 'custom' and the other is not - the custom one always takes preference
@@ -209,28 +232,21 @@ abstract class FoldRegionsCache {
     //   the 'normal' one - otherwise, fold region marker would need to be displayed in 'custom' region's area of the gutter, and that's not
     //   currently supported
     int length = end - start;
-    return myRegionStorage.processRegionsOverlappingWith(start, end, region -> {
-      if (region == toIgnore || !region.isValid()) {
-        return true;
-      }
-
-      int rStart = region.getStartOffset();
-      int rEnd = region.getEndOffset();
-      int rLength = rEnd - rStart;
-      boolean rCustom = region instanceof CustomFoldRegion;
-
-      int overlapLength = Math.min(end, rEnd) - Math.max(start, rStart);
-      if (overlapLength == 0) {
-        return !(custom || rCustom);
-      }
-      if (overlapLength < length && overlapLength < rLength) {
-        return false;
-      }
-      if (length == rLength){
-        return custom != rCustom;
-      }
-      return end != rEnd || (length < rLength ? (!custom || rCustom) : (!rCustom || custom));
-    });
+    int rStart = region.getStartOffset();
+    int rEnd = region.getEndOffset();
+    int rLength = rEnd - rStart;
+    boolean rCustom = region instanceof CustomFoldRegion;
+    int overlapLength = Math.min(end, rEnd) - Math.max(start, rStart);
+    if (overlapLength == 0) {
+      return !(custom || rCustom);
+    }
+    if (overlapLength < length && overlapLength < rLength) {
+      return false;
+    }
+    if (length == rLength) {
+      return custom != rCustom;
+    }
+    return end != rEnd || (length < rLength ? (!custom || rCustom) : (!rCustom || custom));
   }
 
   private @Nullable CachedData ensureAvailableDataIfPossible() {

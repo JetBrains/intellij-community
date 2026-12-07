@@ -11,6 +11,12 @@ object FoldingKeys {
   @JvmField
   val SELECT_REGION_ON_CARET_NEARBY: Key<Boolean> = Key.create("select.region.on.caret.nearby")
 
+  /**
+   * Marks a zombie: a fold region that `Necropolis` restored when the editor opened.
+   * A new fold region that conflicts with a marked region replaces it and the other regions of its group.
+   * A group that has a region without the mark blocks the new region.
+   * A creation that fails removes no marked region.
+   */
   @JvmField
   val ZOMBIE_REGION_KEY: Key<Boolean> = Key.create("zombie.fold.region")
 

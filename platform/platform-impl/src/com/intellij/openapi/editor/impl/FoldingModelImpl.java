@@ -144,7 +144,8 @@ public final class FoldingModelImpl extends InlayModel.SimpleAdapter
         neverExpands && group != null ||
         DocumentUtil.isInsideCharacterPair(myDocument, startOffset) ||
         DocumentUtil.isInsideCharacterPair(myDocument, endOffset) ||
-        !myFoldsCache.checkIfValidToCreate(startOffset, endOffset, false, null)) {
+        neverExpands && isCollapseBlockedByCaret(startOffset, endOffset) ||
+        !removeConflictingZombies(startOffset, endOffset, false)) {
       return null;
     }
 
@@ -181,7 +182,10 @@ public final class FoldingModelImpl extends InlayModel.SimpleAdapter
     int startOffset = document.getLineStartOffset(startLine);
     int endOffset = document.getLineEndOffset(endLine);
 
-    if (!isFoldingEnabled() || startOffset >= endOffset || !myFoldsCache.checkIfValidToCreate(startOffset, endOffset, true, null)) {
+    if (!isFoldingEnabled() ||
+        startOffset >= endOffset ||
+        isCollapseBlockedByCaret(startOffset, endOffset) ||
+        !removeConflictingZombies(startOffset, endOffset, true)) {
       return null;
     }
 
@@ -602,13 +606,10 @@ public final class FoldingModelImpl extends InlayModel.SimpleAdapter
       LOG.error("Fold regions must be collapsed or expanded inside batchFoldProcessing() only.");
     }
 
-    List<Caret> carets = myEditor.getCaretModel().getAllCarets();
-    if (myDoNotCollapseCaret) {
-      for (Caret caret : carets) {
-        if (FoldRegionsCache.containsStrict(region, caret.getOffset())) return;
-      }
+    if (isCollapseBlockedByCaret(region.getStartOffset(), region.getEndOffset())) {
+      return;
     }
-    for (Caret caret : carets) {
+    for (Caret caret : myEditor.getCaretModel().getAllCarets()) {
       if (FoldRegionsCache.containsStrict(region, caret.getOffset())) {
         SavedCaretPosition savedPosition = caret.getUserData(SAVED_CARET_POSITION);
         if (savedPosition == null || !savedPosition.isUpToDate(myEditor)) {
@@ -788,6 +789,63 @@ public final class FoldingModelImpl extends InlayModel.SimpleAdapter
     if (gutterMarkChanged) {
       ((EditorGutterComponentImpl)myEditor.getGutterComponentEx()).updateSize();
     }
+  }
+
+  /**
+   * Returns whether a caret strictly inside the range keeps a region of the range expanded in this batch.
+   */
+  private boolean isCollapseBlockedByCaret(int startOffset, int endOffset) {
+    if (!myDoNotCollapseCaret) {
+      return false;
+    }
+    for (Caret caret : myEditor.getCaretModel().getAllCarets()) {
+      int offset = caret.getOffset();
+      if (startOffset < offset && offset < endOffset) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Removes the zombie regions that conflict with a new region of the range, together with the other regions of their groups.
+   * Removes nothing when a region that is not a zombie conflicts with the range or is in the group of a conflicting zombie.
+   *
+   * @return false when a region that is not a zombie blocks the range
+   */
+  private boolean removeConflictingZombies(int startOffset, int endOffset, boolean custom) {
+    List<FoldRegion> zombies = new ArrayList<>();
+    if (!myFoldsCache.processConflictingRegions(startOffset, endOffset, custom, region -> collectZombieGroup(region, zombies))) {
+      return false;
+    }
+    if (!zombies.isEmpty()) {
+      for (FoldRegion zombie : zombies) {
+        removeFoldRegion(zombie);
+      }
+      clearCachedValues();
+    }
+    return true;
+  }
+
+  /**
+   * Adds the region and the other regions of its group to the list when all of them are zombies.
+   *
+   * @return false when the region or another region of its group is not a zombie
+   */
+  private boolean collectZombieGroup(FoldRegion region, List<FoldRegion> zombies) {
+    FoldingGroup group = region.getGroup();
+    List<FoldRegion> regions = group == null ? List.of(region) : getGroupedRegions(group);
+    for (FoldRegion member : regions) {
+      if (!FoldingKeys.ZOMBIE_REGION_KEY.isIn(member)) {
+        return false;
+      }
+    }
+    for (FoldRegion member : regions) {
+      if (!zombies.contains(member)) {
+        zombies.add(member);
+      }
+    }
+    return true;
   }
 
   private void removeRegionFromGroup(@NotNull FoldRegion region) {
