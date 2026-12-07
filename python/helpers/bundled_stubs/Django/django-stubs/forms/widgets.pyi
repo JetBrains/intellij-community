@@ -3,12 +3,13 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from re import Pattern
 from typing import Any, Literal, Protocol, Self, TypeAlias, type_check_only
 
-from _typeshed import Self as MetaclassSelf  # noqa: TID251
+from _typeshed import Self as MetaclassSelf  # ruff: ignore[banned-api]
 from django.core.files.base import File
 from django.forms.renderers import BaseRenderer
 from django.forms.utils import _DataT, _FilesT
 from django.utils.choices import _Choices
 from django.utils.datastructures import _ListOrTuple
+from django.utils.functional import _StrOrPromise
 from django.utils.safestring import SafeString
 from typing_extensions import override
 
@@ -360,7 +361,7 @@ class SelectDateWidget(Widget):
     select_widget: type[ChoiceWidget]
     date_re: Pattern[str]
     years: Iterable[int | str]
-    months: Mapping[int, str]
+    months: Mapping[int, _StrOrPromise]
     year_none_value: tuple[Literal[""], str]
     month_none_value: tuple[Literal[""], str]
     day_none_value: tuple[Literal[""], str]
@@ -368,7 +369,7 @@ class SelectDateWidget(Widget):
         self,
         attrs: _OptAttrs | None = None,
         years: Iterable[int | str] | None = None,
-        months: Mapping[int, str] | None = None,
+        months: Mapping[int, _StrOrPromise] | None = None,
         empty_label: str | _ListOrTuple[str] | None = None,
     ) -> None: ...
     @override

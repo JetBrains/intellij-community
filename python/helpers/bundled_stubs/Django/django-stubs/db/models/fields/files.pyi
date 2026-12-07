@@ -1,19 +1,17 @@
-from collections.abc import Callable, Iterable
-from typing import Any, Protocol, Self, overload, type_check_only
+from collections.abc import Callable
+from typing import Any, Literal, Protocol, Self, overload, type_check_only
 
 from _typeshed import StrPath
 from django.core.files.base import File
 from django.core.files.images import ImageFile
 from django.core.files.storage import Storage
-from django.core.validators import _ValidatorCallable
 from django.db.models.base import Model
 from django.db.models.expressions import Expression
-from django.db.models.fields import NOT_PROVIDED, Field, _ErrorMessagesMapping
+from django.db.models.fields import NOT_PROVIDED, Field, FieldInitKwargs, _ST_contra
 from django.db.models.query_utils import DeferredAttribute
 from django.db.models.utils import AltersData
-from django.utils.choices import _Choices
 from django.utils.functional import _StrOrPromise
-from typing_extensions import TypeVar, override
+from typing_extensions import TypeVar, Unpack, deprecated, override
 
 class FieldFile(File[Any], AltersData):
     instance: Model
@@ -50,17 +48,22 @@ class FileDescriptor(DeferredAttribute):
     def __get__(self, instance: Model | None, cls: type[Model] | None = None) -> FieldFile | FileDescriptor: ...
     def __set__(self, instance: Model, value: Any | None) -> None: ...
 
-_M = TypeVar("_M", bound=Model, contravariant=True)
+_M_contra = TypeVar("_M_contra", bound=Model, contravariant=True)
 
 @type_check_only
-class _UploadToCallable(Protocol[_M]):
-    def __call__(self, instance: _M, filename: str, /) -> StrPath: ...
+class _UploadToCallable(Protocol[_M_contra]):
+    def __call__(self, instance: _M_contra, filename: str, /) -> StrPath: ...
 
-class FileField(Field[Any, Any]):
+# The stored name, as `values()` or an aggregate return it. Attribute access wraps it in `attr_class`.
+_GT_File_co = TypeVar("_GT_File_co", covariant=True, default=str)
+
+class FileField(Field[_ST_contra, _GT_File_co]):
     attr_class: type[FieldFile]
     descriptor_class: type[FileDescriptor]
     storage: Storage
     upload_to: StrPath | _UploadToCallable[Any]
+    # `FileField()` or `FileField(null=False)`: keeps the type var defaults.
+    @overload
     def __init__(
         self,
         verbose_name: _StrOrPromise | None = None,
@@ -68,37 +71,67 @@ class FileField(Field[Any, Any]):
         upload_to: StrPath | _UploadToCallable[Any] = "",
         storage: Storage | Callable[[], Storage] | None = None,
         *,
-        max_length: int | None = ...,
-        unique: bool = ...,
-        blank: bool = ...,
-        null: bool = ...,
-        db_index: bool = ...,
-        default: Any = ...,
+        null: Literal[False] = False,
+        max_length: int | None = 100,
         db_default: type[NOT_PROVIDED] | Expression | str = ...,
-        editable: bool = ...,
-        auto_created: bool = ...,
-        serialize: bool = ...,
-        unique_for_date: str | None = ...,
-        unique_for_month: str | None = ...,
-        unique_for_year: str | None = ...,
-        choices: _Choices | None = ...,
-        help_text: _StrOrPromise = ...,
-        db_column: str | None = ...,
-        db_comment: str | None = ...,
-        db_tablespace: str | None = ...,
-        validators: Iterable[_ValidatorCallable] = ...,
-        error_messages: _ErrorMessagesMapping | None = ...,
+        **kwargs: Unpack[FieldInitKwargs],
+    ) -> None: ...
+    # `FileField(null=True)`: the `self` annotation gives the nullable type.
+    @overload
+    def __init__(
+        self: FileField[Any | None, str | None],
+        verbose_name: _StrOrPromise | None = None,
+        name: str | None = None,
+        upload_to: StrPath | _UploadToCallable[Any] = "",
+        storage: Storage | Callable[[], Storage] | None = None,
+        *,
+        null: Literal[True],
+        max_length: int | None = 100,
+        db_default: type[NOT_PROVIDED] | Expression | str = ...,
+        **kwargs: Unpack[FieldInitKwargs],
+    ) -> None: ...
+    # `Sub(null=True)` for `class Sub(FileField): ...`: its bound types can't match the overload above.
+    @overload
+    def __init__(
+        self,
+        verbose_name: _StrOrPromise | None = None,
+        name: str | None = None,
+        upload_to: StrPath | _UploadToCallable[Any] = "",
+        storage: Storage | Callable[[], Storage] | None = None,
+        *,
+        null: Literal[True],
+        max_length: int | None = 100,
+        db_default: type[NOT_PROVIDED] | Expression | str = ...,
+        **kwargs: Unpack[FieldInitKwargs],
+    ) -> None: ...
+    # `FileField(null=flag)` with `flag: bool`. Stays last, as `bool` also matches `True`.
+    @overload
+    @deprecated("`null` must be a literal `True` or `False` for the field type to be inferred")
+    def __init__(
+        self,
+        verbose_name: _StrOrPromise | None = None,
+        name: str | None = None,
+        upload_to: StrPath | _UploadToCallable[Any] = "",
+        storage: Storage | Callable[[], Storage] | None = None,
+        *,
+        null: bool,
+        max_length: int | None = 100,
+        db_default: type[NOT_PROVIDED] | Expression | str = ...,
+        **kwargs: Unpack[FieldInitKwargs],
     ) -> None: ...
     # class access
     @overload
+    @type_check_only
     @override
     def __get__(self, instance: None, owner: Any) -> FileDescriptor: ...
-    # Model instance access
+    # Model instance access: a NULL column reads as `FieldFile(name=None)`, so `null=True` adds no `| None`.
     @overload
+    @type_check_only
     @override
     def __get__(self, instance: Model, owner: Any) -> FieldFile: ...
     # non-Model instances
     @overload
+    @type_check_only
     @override
     def __get__(self, instance: Any, owner: Any) -> Self: ...
     @override
@@ -117,27 +150,87 @@ class ImageFieldFile(ImageFile, FieldFile):
     @override
     def delete(self, save: bool = True) -> None: ...
 
-class ImageField(FileField):
+class ImageField(FileField[_ST_contra, _GT_File_co]):
     attr_class: type[ImageFieldFile]
     descriptor_class: type[ImageFileDescriptor]
+    # `ImageField()` or `ImageField(null=False)`: keeps the type var defaults.
+    @overload
     def __init__(
         self,
         verbose_name: _StrOrPromise | None = None,
         name: str | None = None,
         width_field: str | None = None,
         height_field: str | None = None,
-        **kwargs: Any,
+        *,
+        upload_to: StrPath | _UploadToCallable[Any] = "",
+        storage: Storage | Callable[[], Storage] | None = None,
+        null: Literal[False] = False,
+        max_length: int | None = 100,
+        db_default: type[NOT_PROVIDED] | Expression | str = ...,
+        **kwargs: Unpack[FieldInitKwargs],
+    ) -> None: ...
+    # `ImageField(null=True)`: the `self` annotation gives the nullable type.
+    @overload
+    def __init__(
+        self: ImageField[Any | None, str | None],
+        verbose_name: _StrOrPromise | None = None,
+        name: str | None = None,
+        width_field: str | None = None,
+        height_field: str | None = None,
+        *,
+        upload_to: StrPath | _UploadToCallable[Any] = "",
+        storage: Storage | Callable[[], Storage] | None = None,
+        null: Literal[True],
+        max_length: int | None = 100,
+        db_default: type[NOT_PROVIDED] | Expression | str = ...,
+        **kwargs: Unpack[FieldInitKwargs],
+    ) -> None: ...
+    # `Sub(null=True)` for `class Sub(ImageField): ...`: its bound types can't match the overload above.
+    @overload
+    def __init__(
+        self,
+        verbose_name: _StrOrPromise | None = None,
+        name: str | None = None,
+        width_field: str | None = None,
+        height_field: str | None = None,
+        *,
+        upload_to: StrPath | _UploadToCallable[Any] = "",
+        storage: Storage | Callable[[], Storage] | None = None,
+        null: Literal[True],
+        max_length: int | None = 100,
+        db_default: type[NOT_PROVIDED] | Expression | str = ...,
+        **kwargs: Unpack[FieldInitKwargs],
+    ) -> None: ...
+    # `ImageField(null=flag)` with `flag: bool`. Stays last, as `bool` also matches `True`.
+    @overload
+    @deprecated("`null` must be a literal `True` or `False` for the field type to be inferred")
+    def __init__(
+        self,
+        verbose_name: _StrOrPromise | None = None,
+        name: str | None = None,
+        width_field: str | None = None,
+        height_field: str | None = None,
+        *,
+        upload_to: StrPath | _UploadToCallable[Any] = "",
+        storage: Storage | Callable[[], Storage] | None = None,
+        null: bool,
+        max_length: int | None = 100,
+        db_default: type[NOT_PROVIDED] | Expression | str = ...,
+        **kwargs: Unpack[FieldInitKwargs],
     ) -> None: ...
     # class access
     @overload
+    @type_check_only
     @override
     def __get__(self, instance: None, owner: Any) -> ImageFileDescriptor: ...
-    # Model instance access
+    # Model instance access — null=True does NOT add `| None` (see FileField)
     @overload
+    @type_check_only
     @override
     def __get__(self, instance: Model, owner: Any) -> ImageFieldFile: ...
     # non-Model instances
     @overload
+    @type_check_only
     @override
     def __get__(self, instance: Any, owner: Any) -> Self: ...
     def update_dimension_fields(self, instance: Model, force: bool = False, *args: Any, **kwargs: Any) -> None: ...
