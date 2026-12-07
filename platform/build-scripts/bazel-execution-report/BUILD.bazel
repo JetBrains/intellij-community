@@ -3,6 +3,13 @@ load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_java//java:defs.bzl", "java_binary")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "buildScripts-bazelExecutionReport-tests_test",
+    tags = ["build-scripts-bazel-execution-report-tests"],
+    runtime_deps = [":buildScripts-bazelExecutionReport-tests_test_lib"],
+)
+### skip generation section `test intellij.platform.buildScripts.bazelExecutionReport.tests`
+
 # Reports where the actions came from, and the largest blobs the Bazel remote cache can hold, from compact Bazel execution logs.
 # Write the logs first:
 #
@@ -87,10 +94,3 @@ jps_module(
     target = "buildScripts-bazelExecutionReport-tests_test_lib",
 )
 ### auto-generated section `iml intellij.platform.buildScripts.bazelExecutionReport.tests` end
-
-### auto-generated section `test intellij.platform.buildScripts.bazelExecutionReport.tests` start
-jps_test(
-    name = "buildScripts-bazelExecutionReport-tests_test",
-    runtime_deps = [":buildScripts-bazelExecutionReport-tests_test_lib"],
-)
-### auto-generated section `test intellij.platform.buildScripts.bazelExecutionReport.tests` end
