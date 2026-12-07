@@ -300,9 +300,20 @@ internal class WelcomeScreenRightTabImpl(
     }
   }
 
+  /** Builds each section here, see [WelcomeScreenFeatureUI.Content.builtOnUiThread]. A section that fails does not stop the others. */
   private fun createFeatureSections(parentPanel: JPanel, contents: List<WelcomeScreenFeatureUI.Content>) {
     for (content in contents) {
-      parentPanel.add(content.component, VerticalLayout.CENTER)
+      val component = try {
+        content.component
+      }
+      catch (e: CancellationException) {
+        throw e
+      }
+      catch (e: Throwable) {
+        thisLogger().error("Cannot build a welcome right tab section", e)
+        continue
+      }
+      parentPanel.add(component, VerticalLayout.CENTER)
     }
   }
 

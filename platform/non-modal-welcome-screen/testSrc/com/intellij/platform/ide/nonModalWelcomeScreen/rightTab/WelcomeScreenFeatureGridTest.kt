@@ -2,6 +2,7 @@
 package com.intellij.platform.ide.nonModalWelcomeScreen.rightTab
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.util.Disposer
@@ -11,15 +12,19 @@ import com.intellij.platform.ide.nonModalWelcomeScreen.rightTab.WelcomeScreenFea
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.util.concurrency.ThreadingAssertions
 import com.intellij.util.ui.EmptyIcon
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import javax.swing.Icon
@@ -220,6 +225,32 @@ internal class WelcomeScreenFeatureGridTest {
       Disposer.dispose(owner)
 
       assertTrue(disposable.isDisposed)
+    }
+  }
+
+  /** The tab builds such a section in the EDT step that fills its body, so the preparation off the EDT builds nothing. */
+  @Test
+  fun aSectionBuiltOnTheUiThreadIsBuiltAtItsFirstReadOnTheEdt(): Unit = timeoutRunBlocking {
+    var builds = 0
+    val component = JPanel()
+    val features = listOf(
+      TestFeature(TERMINAL) {
+        Content.builtOnUiThread(createComponent = {
+          ThreadingAssertions.assertEventDispatchThread()
+          builds++
+          component
+        })
+      },
+    )
+    withOwner { owner ->
+      val section = checkNotNull(prepareFeatures(project, features, registeredKeysOf(features), owner).single().section)
+      assertEquals(0, builds)
+
+      withContext(Dispatchers.EDT) {
+        assertSame(component, section.content.component)
+        assertSame(component, section.content.component)
+      }
+      assertEquals(1, builds)
     }
   }
 }

@@ -3,6 +3,7 @@ package com.intellij.platform.ide.nonModalWelcomeScreen.rightTab
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.project.Project
+import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 import javax.swing.Icon
@@ -68,9 +69,9 @@ abstract class WelcomeScreenFeatureUI {
   /**
    * The section this feature contributes under the feature grid, or `null` for a feature that states a button only.
    *
-   * Called off the EDT, so an implementation owns the hop to the EDT that its own Swing construction needs. The tab
-   * waits for this call before it fills its body. So an implementation returns a component that already states its
-   * size, and fills that component from a scope of its own.
+   * Called off the EDT. The tab waits for this call before it fills its body, and it fills its body in one EDT step.
+   * An implementation prepares its section here, off the EDT. It gives its Swing construction to [Content.builtOnUiThread],
+   * so the section is built in that step of the tab, and appears with the feature buttons at the size it states.
    */
   open suspend fun createContent(project: Project): Content? = null
 
@@ -81,9 +82,32 @@ abstract class WelcomeScreenFeatureUI {
    * the target, because a section can fill itself after the tab places it. So the supplier returns `null` while the
    * section has no target yet, and the live target after that. Stays `null` for a section that takes no focus.
    */
-  class Content(
-    val component: JComponent,
-    val preferredFocusedComponent: (() -> JComponent?)? = null,
-    val disposable: Disposable? = null,
-  )
+  class Content private constructor(
+    private val createComponent: () -> JComponent,
+    val preferredFocusedComponent: (() -> JComponent?)?,
+    val disposable: Disposable?,
+  ) {
+    /** A section whose component exists already. */
+    constructor(
+      component: JComponent,
+      preferredFocusedComponent: (() -> JComponent?)? = null,
+      disposable: Disposable? = null,
+    ) : this({ component }, preferredFocusedComponent, disposable)
+
+    /** The component of the section. The first read builds it, in the EDT step that fills the body of the tab. */
+    @get:RequiresEdt
+    val component: JComponent by lazy(LazyThreadSafetyMode.NONE) { createComponent() }
+
+    companion object {
+      /**
+       * A section that the tab builds with [createComponent] on the EDT, in the step that fills its body. The tab
+       * disposes [disposable] also when it never builds the section.
+       */
+      fun builtOnUiThread(
+        createComponent: () -> JComponent,
+        preferredFocusedComponent: (() -> JComponent?)? = null,
+        disposable: Disposable? = null,
+      ): Content = Content(createComponent, preferredFocusedComponent, disposable)
+    }
+  }
 }
