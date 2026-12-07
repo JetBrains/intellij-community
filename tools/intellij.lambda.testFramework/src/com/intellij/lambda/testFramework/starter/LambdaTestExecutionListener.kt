@@ -4,6 +4,8 @@ import com.intellij.ide.starter.ci.CIServer
 import com.intellij.ide.starter.ci.teamcity.TeamCityCIServer
 import com.intellij.ide.starter.coroutine.CommonScope
 import com.intellij.ide.starter.di.di
+import com.intellij.ide.starter.report.DetailsForTeamcity
+import com.intellij.ide.starter.report.DetailsOnCI
 import org.junit.platform.launcher.TestExecutionListener
 import org.kodein.di.DI
 import org.kodein.di.bindSingleton
@@ -20,7 +22,8 @@ import java.net.URI
  * The lambda modules live in community and do not depend on `intellij.ide.starter.extended`, so the
  * `ExtendedDIProvider` that binds these for the ultimate suites never runs for them. Without this, a lambda
  * lane on CI resolves the default non-TeamCity [CIServer] and every `reportTestFailure` it makes — including
- * the recovery-restart and .vmoptions reports — is dropped instead of failing the build.
+ * the recovery-restart and .vmoptions reports — is dropped instead of failing the build. Without [DetailsForTeamcity],
+ * a test gets no "Link to Logs and artifacts" on TeamCity.
  *
  * Stopping the IDE is deliberately *not* done here, and this listener has no plan-end callback at all. A reused
  * session is owned by the JUnit extension store and closed with it, so a plan-end teardown would be a second
@@ -38,6 +41,7 @@ class LambdaTestExecutionListener : TestExecutionListener {
 
         bindSingleton(tag = "teamcity.uri", overrides = true) { URI("https://buildserver.labs.intellij.net").normalize() }
         bindSingleton<CIServer>(overrides = true) { TeamCityCIServer() }
+        bindSingleton<DetailsOnCI>(overrides = true) { DetailsForTeamcity }
       }
     }
   }
