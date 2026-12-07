@@ -765,13 +765,13 @@ class GroupingJBEditorTabsBehaviorTest {
       val tabs = makeTabsWithAlphaGroup()
       val afterLastTab = -1
       val file = makeFile("/project/Alpha/Keyed.kt")
-      val preview = TabInfo(JLabel()).setObject(TestEditorTabKey(project, file)).setText("keyed preview")
+      val preview = TabInfo(JLabel()).setObject(TestEditorTabKey(file)).setText("keyed preview")
 
       tabs.startDropOver(preview, RelativePoint(tabs, Point(1, 1)))
       assertFalse(tabs.isDropIndexAllowedForTest(afterLastTab, preview))
       tabs.resetDropOver(preview)
 
-      val keyed = TabInfo(JLabel("keyed")).setObject(TestEditorTabKey(project, file)).apply { setText("keyed") }
+      val keyed = TabInfo(JLabel("keyed")).setObject(TestEditorTabKey(file)).apply { setText("keyed") }
       tabs.addTabSilently(keyed, tabs.tabCount)
       assertNotNull(tabs.groupFor(keyed))
       assertEquals(tabs.groupFor(tabs.getTabAt(0))?.key, tabs.groupFor(keyed)?.key)
