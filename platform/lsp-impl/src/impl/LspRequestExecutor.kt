@@ -22,6 +22,7 @@ import com.intellij.platform.lsp.impl.util.decodeLocationLinksChunk
 import com.intellij.platform.lsp.impl.util.decodeWorkspaceSymbolsChunk
 import com.intellij.platform.lsp.impl.util.decodeTypedChunk
 import com.intellij.platform.lsp.impl.util.toLocationLink
+import com.intellij.psi.PsiManager
 import com.intellij.util.Processor
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLock
@@ -238,53 +239,49 @@ class LspRequestExecutor(
    */
   @RequiresBackgroundThread
   internal fun processWorkspaceSymbols(query: String, processor: Processor<in WorkspaceSymbol>): Boolean {
+    workspaceSymbolCache.getCached(query)?.let { cached ->
+      for (symbol in cached) {
+        if (!processor.process(symbol)) return false
+      }
+      return true
+    }
+
+    val psiModificationCount = PsiManager.getInstance(lspClient.project).modificationTracker.modificationCount
     var keepGoing = true
-    var streamed = false
-    val cached = workspaceSymbolCache.getOrCompute(query) {
-      streamed = true
-      val seenSymbols = LinkedHashSet<WorkspaceSymbol>()
+    val seenSymbols = LinkedHashSet<WorkspaceSymbol>()
 
-      fun feed(symbols: List<WorkspaceSymbol>) {
-        for (symbol in symbols) {
-          if (!keepGoing) return
-          if (!seenSymbols.add(symbol)) continue
-          if (!processor.process(symbol)) {
-            keepGoing = false
-          }
-        }
-      }
-
-      val lsp4jResponse = sendRequestWithPartialResultsSync(
-        idleTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
-        chunkConsumer = { chunks ->
-          feed(chunks.flatMap(::decodeWorkspaceSymbolsChunk))
-          keepGoing
-        },
-      ) { server, partialResultToken ->
-        val params = WorkspaceSymbolParams(query)
-        params.partialResultToken = partialResultToken
-        server.workspaceService.symbol(params)
-      }
-      // A server that streams returns an empty final response. A server that ignores the token answers only here.
-      if (keepGoing && lsp4jResponse != null) {
-        feed(lsp4jResponse.map({ items -> items.map { it.toWorkspaceSymbol() } }, { it }))
-      }
-      when {
-        // An incomplete result must not become the cached answer of the query
-        !keepGoing -> null
-        lsp4jResponse == null && seenSymbols.isEmpty() -> null
-        else -> {
-          // The ranges of a new list can differ.
-          resolvedWorkspaceSymbolRanges.clear()
-          seenSymbols.toList()
+    fun feed(symbols: List<WorkspaceSymbol>) {
+      for (symbol in symbols) {
+        if (!keepGoing) return
+        if (!seenSymbols.add(symbol)) continue
+        if (!processor.process(symbol)) {
+          keepGoing = false
         }
       }
     }
-    if (streamed || cached == null) return keepGoing
-    for (symbol in cached) {
-      if (!processor.process(symbol)) return false
+
+    val lsp4jResponse = sendRequestWithPartialResultsSync(
+      idleTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+      chunkConsumer = { chunks ->
+        feed(chunks.flatMap(::decodeWorkspaceSymbolsChunk))
+        keepGoing
+      },
+    ) { server, partialResultToken ->
+      val params = WorkspaceSymbolParams(query)
+      params.partialResultToken = partialResultToken
+      server.workspaceService.symbol(params)
     }
-    return true
+    // A server that streams returns an empty final response. A server that ignores the token answers only here.
+    if (keepGoing && lsp4jResponse != null) {
+      feed(lsp4jResponse.map({ items -> items.map { it.toWorkspaceSymbol() } }, { it }))
+    }
+    // An incomplete result must not become the cached answer of the query
+    if (keepGoing && (lsp4jResponse != null || seenSymbols.isNotEmpty())) {
+      // The ranges of a new list can differ.
+      resolvedWorkspaceSymbolRanges.clear()
+      workspaceSymbolCache.store(query, seenSymbols.toList(), psiModificationCount)
+    }
+    return keepGoing
   }
 
   /**

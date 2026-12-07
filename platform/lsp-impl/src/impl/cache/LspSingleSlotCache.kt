@@ -29,6 +29,16 @@ internal class LspSingleSlotCache<K : Any, V : Any>(
   fun getOrCompute(key: K, compute: () -> V?): V? {
     ProgressManager.checkCanceled()
 
+    getCached(key)?.let { return it }
+    val psiModCount = PsiManager.getInstance(project).modificationTracker.modificationCount
+    val newResult = compute() ?: return null
+    store(key, newResult, psiModCount)
+    return newResult
+  }
+
+  /** Returns the stored value when it still matches [key], or `null`. Holds the monitor only for the lookup. */
+  @Synchronized
+  fun getCached(key: K): V? {
     val psiModCount = PsiManager.getInstance(project).modificationTracker.modificationCount
     val storedKey = lastKey
     val storedValue = lastResult
@@ -38,12 +48,18 @@ internal class LspSingleSlotCache<K : Any, V : Any>(
       lastKey = key
       return storedValue
     }
+    return null
+  }
 
-    val newResult = compute() ?: return null
-    lastPsiModificationCount = psiModCount
+  /**
+   * Stores [value] for [key]. Pass the PSI modification count that the caller read before it computed [value].
+   * A PSI change during the computation then invalidates the slot on the next lookup.
+   */
+  @Synchronized
+  fun store(key: K, value: V, psiModificationCount: Long) {
+    lastPsiModificationCount = psiModificationCount
     lastKey = key
-    lastResult = newResult
-    return newResult
+    lastResult = value
   }
 
   @Synchronized
