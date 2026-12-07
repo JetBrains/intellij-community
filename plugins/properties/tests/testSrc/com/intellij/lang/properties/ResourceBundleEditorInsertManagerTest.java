@@ -18,33 +18,57 @@ package com.intellij.lang.properties;
 import com.intellij.lang.properties.editor.ResourceBundlePropertiesUpdateManager;
 import com.intellij.lang.properties.psi.PropertiesFile;
 import com.intellij.openapi.application.PluginPathManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Dmitry Batkovich
  */
-public class ResourceBundleEditorInsertManagerTest extends BasePlatformTestCase {
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("properties") + "/tests/testData/insertManager/";
+@TestApplication
+public class ResourceBundleEditorInsertManagerTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true);
+    codeInsightFixture.get().setTestDataPath(PluginPathManager.getPluginHomePath("properties") + "/tests/testData/insertManager/");
   }
 
+  @Test
   public void testIsAlphaSorted() {
-    myFixture.configureByFile(getTestName(true) + "/p.properties");
-    myFixture.configureByFile(getTestName(true) + "/p_en.properties");
-    myFixture.configureByFile(getTestName(true) + "/p_fr.properties");
-    final PsiFile file = myFixture.configureByFile(getTestName(true) + "/p_ru.properties");
-    final PropertiesFile propertiesFile = PropertiesImplUtil.getPropertiesFile(file);
-    final ResourceBundlePropertiesUpdateManager
-      manager = new ResourceBundlePropertiesUpdateManager(propertiesFile.getResourceBundle());
-    manager.reload();
-    assertTrue(manager.isAlphaSorted());
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(testName + "/p.properties");
+    myFixture.configureByFile(testName + "/p_en.properties");
+    myFixture.configureByFile(testName + "/p_fr.properties");
+    final PsiFile file = myFixture.configureByFile(testName + "/p_ru.properties");
+    ReadAction.run(() -> {
+      final PropertiesFile propertiesFile = PropertiesImplUtil.getPropertiesFile(file);
+      final ResourceBundlePropertiesUpdateManager
+        manager = new ResourceBundlePropertiesUpdateManager(propertiesFile.getResourceBundle());
+      manager.reload();
+      assertTrue(manager.isAlphaSorted());
+    });
   }
 
+  @Test
   public void testAddToAlphaOrdered() {
     doTest(new TestAction() {
       @Override
@@ -64,6 +88,7 @@ public class ResourceBundleEditorInsertManagerTest extends BasePlatformTestCase 
     });
   }
 
+  @Test
   public void testAddToOrdered() {
     doTest(new TestAction() {
       @Override
@@ -78,6 +103,7 @@ public class ResourceBundleEditorInsertManagerTest extends BasePlatformTestCase 
     });
   }
 
+  @Test
   public void testAddToUnordered() {
     doTest(new TestAction() {
       @Override
@@ -93,17 +119,18 @@ public class ResourceBundleEditorInsertManagerTest extends BasePlatformTestCase 
   }
 
   private void doTest(final TestAction testAction) {
-    final PsiFile baseFile = myFixture.configureByFile(getTestName(true) + "/p.properties");
-    final PsiFile translationFile = myFixture.configureByFile(getTestName(true) + "/p_en.properties");
-    final PropertiesFile basePropertiesFile = PropertiesImplUtil.getPropertiesFile(baseFile);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    final PsiFile baseFile = myFixture.configureByFile(testName + "/p.properties");
+    final PsiFile translationFile = myFixture.configureByFile(testName + "/p_en.properties");
+    final PropertiesFile basePropertiesFile = ReadAction.computeBlocking(() -> PropertiesImplUtil.getPropertiesFile(baseFile));
     assertNotNull(basePropertiesFile);
-    final ResourceBundle bundle = basePropertiesFile.getResourceBundle();
-    final ResourceBundlePropertiesUpdateManager manager = new ResourceBundlePropertiesUpdateManager(bundle);
-    assertInstanceOf(manager, ResourceBundlePropertiesUpdateManager.class);
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> testAction.doTestAction(basePropertiesFile, PropertiesImplUtil.getPropertiesFile(translationFile),
+    final ResourceBundle bundle = ReadAction.computeBlocking(() -> basePropertiesFile.getResourceBundle());
+    final ResourceBundlePropertiesUpdateManager manager = ReadAction.computeBlocking(() -> new ResourceBundlePropertiesUpdateManager(bundle));
+    assertInstanceOf(ResourceBundlePropertiesUpdateManager.class, manager);
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> testAction.doTestAction(basePropertiesFile, PropertiesImplUtil.getPropertiesFile(translationFile),
                                               manager));
-    myFixture.checkResultByFile(getTestName(true) + "/p.properties", getTestName(true) + "/p-after.properties", true);
-    myFixture.checkResultByFile(getTestName(true) + "/p_en.properties", getTestName(true) + "/p-after_en.properties",true);
+    myFixture.checkResultByFile(testName + "/p.properties", testName + "/p-after.properties", true);
+    myFixture.checkResultByFile(testName + "/p_en.properties", testName + "/p-after_en.properties",true);
   }
 
   private interface TestAction {

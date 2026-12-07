@@ -10,97 +10,150 @@ import com.intellij.diff.tools.util.base.IgnorePolicy
 import com.intellij.diff.tools.util.base.TextDiffSettingsHolder
 import com.intellij.diff.tools.util.text.SmartTextDiffProvider
 import com.intellij.lang.properties.PropertiesFileType
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.PluginPathManager
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.progress.DumbProgressIndicator
-import com.intellij.openapi.util.registry.Registry
-import com.intellij.openapi.util.registry.withValue
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.psi.PsiFile
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
-  override fun getTestDataPath(): String {
-    return PluginPathManager.getPluginHomePath("properties") + "/tests/testData/diff/languageSpecificChanges"
+@TestApplication
+@RegistryKey(key = "diff.semantic.highlighting", value = "true")
+class PropertiesDiffLangSpecificProviderTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
   }
 
-  fun testSpacesBeforeSeparator() = doTest()
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
 
-  fun testSpacesAfterSeparator() = doTest()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
-  fun testSpacesBeforeAndAfterSeparator() = doTest()
+  private lateinit var testName: String
 
-  fun testChangeKeyValueSeparator() = doTest()
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = PluginPathManager.getPluginHomePath("properties") + "/tests/testData/diff/languageSpecificChanges"
+  }
 
-  fun testSpacesInBeginningOfLine() = doTest()
+  @Test
+  fun testSpacesBeforeSeparator(): Unit = doTest()
 
-  fun testSpacesInBeginningOfLineKeysOnly() = doTest()
+  @Test
+  fun testSpacesAfterSeparator(): Unit = doTest()
 
-  fun testEscapedCharactersInKey() = doTest()
+  @Test
+  fun testSpacesBeforeAndAfterSeparator(): Unit = doTest()
 
-  fun testSpacesInEndOfLine() = doTest(
+  @Test
+  fun testChangeKeyValueSeparator(): Unit = doTest()
+
+  @Test
+  fun testSpacesInBeginningOfLine(): Unit = doTest()
+
+  @Test
+  fun testSpacesInBeginningOfLineKeysOnly(): Unit = doTest()
+
+  @Test
+  fun testEscapedCharactersInKey(): Unit = doTest()
+
+  @Test
+  fun testSpacesInEndOfLine(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 0, 1, 0, 4, 0, 8)
     )
   )
 
-  fun testSpacesInEndOfLineKeysOnly() = doTest()
+  @Test
+  fun testSpacesInEndOfLineKeysOnly(): Unit = doTest()
 
-  fun testReorderingMixed() = doTest()
+  @Test
+  fun testReorderingMixed(): Unit = doTest()
 
-  fun testReorderingKeysOnly() = doTest()
+  @Test
+  fun testReorderingKeysOnly(): Unit = doTest()
 
-  fun testReorderingSimple() = doTest()
+  @Test
+  fun testReorderingSimple(): Unit = doTest()
 
-  fun testReorderingMultiline() = doTest()
+  @Test
+  fun testReorderingMultiline(): Unit = doTest()
 
-  fun testReorderingMultipleProperties() = doTest()
+  @Test
+  fun testReorderingMultipleProperties(): Unit = doTest()
 
-  fun testReorderingWithNewProperties() = doTest(
+  @Test
+  fun testReorderingWithNewProperties(): Unit = doTest(
     listOf(
       LineFragmentImpl(1, 2, 2, 3, 12, 24, 24, 38),
       LineFragmentImpl(3, 5, 3, 5, 36, 59, 38, 65),
     )
   )
 
-  fun testReorderingWithSingleValueChange() = doTest(
+  @Test
+  fun testReorderingWithSingleValueChange(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 1, 2, 0, 12, 12, 28),
     )
   )
 
-  fun testReorderingWithMultipleValueChanges() = doTest(
+  @Test
+  fun testReorderingWithMultipleValueChanges(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 2, 3, 0, 12, 28, 43),
       LineFragmentImpl(2, 3, 0, 1, 24, 35, 0, 16),
     )
   )
 
-  fun testIgnoreEmptyLinesWithProperties() = doTest()
+  @Test
+  fun testIgnoreEmptyLinesWithProperties(): Unit = doTest()
 
-  fun testIgnoreEmptyLinesAddition() = doTest()
+  @Test
+  fun testIgnoreEmptyLinesAddition(): Unit = doTest()
 
-  fun testIgnoreEmptyLinesDeletion() = doTest()
+  @Test
+  fun testIgnoreEmptyLinesDeletion(): Unit = doTest()
 
-  fun testIgnoreEmptyLinesReordering() = doTest()
+  @Test
+  fun testIgnoreEmptyLinesReordering(): Unit = doTest()
 
-  fun testDuplicateKeyBefore() = doTest()
+  @Test
+  fun testDuplicateKeyBefore(): Unit = doTest()
 
-  fun testDuplicateKeyAfter() = doTest()
+  @Test
+  fun testDuplicateKeyAfter(): Unit = doTest()
 
-  fun testNewOptionsWithChangesBefore() = doTest(
+  @Test
+  fun testNewOptionsWithChangesBefore(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 0, 0, 2, 0, 0, 0, 46),
       LineFragmentImpl(0, 1, 2, 3, 0, 17, 46, 63),
     )
   )
 
-  fun testNewOptionsWithChangesAfter() = doTest(
+  @Test
+  fun testNewOptionsWithChangesAfter(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 0, 1, 0, 17, 0, 18),
       LineFragmentImpl(1, 1, 1, 3, 17, 17, 18, 63),
     )
   )
 
-  fun testNewOptionsWithChangesMixed() = doTest(
+  @Test
+  fun testNewOptionsWithChangesMixed(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 0, 0, 2, 0, 0, 0, 46),
       LineFragmentImpl(0, 1, 2, 3, 0, 17, 46, 64),
@@ -108,7 +161,8 @@ class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
     )
   )
 
-  fun testHighlightingByWord() = doTest(
+  @Test
+  fun testHighlightingByWord(): Unit = doTest(
     expectedLineFragmentList = listOf(
       LineFragmentImpl(1, 2, 0, 1, 12, 23, 0, 16,
                        listOf(
@@ -120,7 +174,8 @@ class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
   )
 
 
-  fun testHighlightingByCharacter() = doTest(
+  @Test
+  fun testHighlightingByCharacter(): Unit = doTest(
     expectedLineFragmentList = listOf(
       LineFragmentImpl(1, 2, 0, 1, 12, 23, 0, 15,
                        listOf(
@@ -131,7 +186,8 @@ class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
     settings = createSettings(HighlightPolicy.BY_CHAR)
   )
 
-  fun testHighlightingByWordSplit() = doTest(
+  @Test
+  fun testHighlightingByWordSplit(): Unit = doTest(
     expectedLineFragmentList = listOf(
       LineFragmentImpl(1, 2, 0, 1, 12, 23, 0, 16,
                        listOf(
@@ -142,21 +198,24 @@ class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
     settings = createSettings(HighlightPolicy.BY_WORD)
   )
 
-  fun testChangeMultiline() = doTest(
+  @Test
+  fun testChangeMultiline(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 0, 1, 0, 23, 0, 29),
       LineFragmentImpl(2, 3, 2, 3, 34, 45, 40, 55),
     )
   )
 
-  fun testChangeMultilineWithReorderingNoChange() = doTest(
+  @Test
+  fun testChangeMultilineWithReorderingNoChange(): Unit = doTest(
     listOf(
       LineFragmentImpl(1, 2, 0, 1, 10,33, 0, 29),
       LineFragmentImpl(4,5, 3, 4, 55, 63, 51, 64),
     )
   )
 
-  fun testChangeMultilineWithReorderingWithChange() = doTest(
+  @Test
+  fun testChangeMultilineWithReorderingWithChange(): Unit = doTest(
     listOf(
       LineFragmentImpl(0,1, 4, 5, 0, 10, 64, 77),
       LineFragmentImpl(1, 2, 0, 1, 10,33, 0, 29),
@@ -164,31 +223,40 @@ class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
     )
   )
 
-  fun testIgnoreCommentsHashAddition() = doTest()
+  @Test
+  fun testIgnoreCommentsHashAddition(): Unit = doTest()
 
-  fun testIgnoreCommentsHashDeletion() = doTest()
+  @Test
+  fun testIgnoreCommentsHashDeletion(): Unit = doTest()
 
-  fun testIgnoreCommentsExclamationMarkAddition() = doTest()
+  @Test
+  fun testIgnoreCommentsExclamationMarkAddition(): Unit = doTest()
 
-  fun testIgnoreCommentsExclamationMarkDeletion() = doTest()
+  @Test
+  fun testIgnoreCommentsExclamationMarkDeletion(): Unit = doTest()
 
-  fun testIgnoreCommentsHashReordering() = doTest()
+  @Test
+  fun testIgnoreCommentsHashReordering(): Unit = doTest()
 
-  fun testIgnoreCommentsExclamationMarkReordering() = doTest()
+  @Test
+  fun testIgnoreCommentsExclamationMarkReordering(): Unit = doTest()
 
-  fun testHashCommentAfterProperty() = doTest(
+  @Test
+  fun testHashCommentAfterProperty(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 0, 1, 0, 11, 0, 25),
     )
   )
 
-  fun testExclamationMarkCommentAfterProperty() = doTest(
+  @Test
+  fun testExclamationMarkCommentAfterProperty(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 0, 1, 0, 11, 0, 25),
     )
   )
 
-  fun testChangesAndAdditionWithMultilineProperty() = doTest(
+  @Test
+  fun testChangesAndAdditionWithMultilineProperty(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 0, 1, 0, 23, 0, 27),
       LineFragmentImpl(2, 4, 2, 4, 34, 53, 38, 66),
@@ -196,7 +264,8 @@ class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
     )
   )
 
-  fun testChangesAndDeletionWithMultilineProperty() = doTest(
+  @Test
+  fun testChangesAndDeletionWithMultilineProperty(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 0, 1, 0, 27, 0, 28),
       LineFragmentImpl(2, 3, 2, 3, 38, 49,  39, 54),
@@ -204,7 +273,8 @@ class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
     )
   )
 
-  fun testReorderingWithMultilineProperty() = doTest(
+  @Test
+  fun testReorderingWithMultilineProperty(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 1, 5, 6, 0, 23, 64, 91),
       LineFragmentImpl(3, 4, 8, 9, 45, 54, 113,125),
@@ -212,27 +282,29 @@ class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
     )
   )
 
-  fun testPropertyAdditionIgnoreCommentAndBlankLine() = doTest(
+  @Test
+  fun testPropertyAdditionIgnoreCommentAndBlankLine(): Unit = doTest(
     listOf(
       LineFragmentImpl(1, 1, 4, 5, 12, 12, 24, 43)
     )
   )
 
-  fun testPropertyDeletionIgnoreCommentAndBlankLine() = doTest(
+  @Test
+  fun testPropertyDeletionIgnoreCommentAndBlankLine(): Unit = doTest(
     listOf(
       LineFragmentImpl(4, 5, 1, 1, 24, 43, 12, 12)
     )
   )
 
-  fun testKeyRenamingIsAdditionPlusDeletion() = doTest(
+  @Test
+  fun testKeyRenamingIsAdditionPlusDeletion(): Unit = doTest(
     listOf(
       LineFragmentImpl(0, 2, 0, 0, 0, 32, 0, 0),
       LineFragmentImpl(0, 0, 0, 2, 0, 0, 0, 47),
     )
   )
 
-  private fun doTest(expectedLineFragmentList: List<LineFragment> = emptyList(), settings: TextDiffSettingsHolder.TextDiffSettings = createSettings()) = Registry.get("diff.semantic.highlighting").withValue(true) {
-    val testName = getTestName(true)
+  private fun doTest(expectedLineFragmentList: List<LineFragment> = emptyList(), settings: TextDiffSettingsHolder.TextDiffSettings = createSettings()): Unit = timeoutRunBlocking {
     val filesList = myFixture.configureByFiles("$testName/before.properties", "$testName/after.properties")
     assertEquals(2, filesList.size)
     val beforeFile = filesList.first()
@@ -241,9 +313,9 @@ class PropertiesDiffLangSpecificProviderTest : BasePlatformTestCase() {
     val request = createDiffRequest(beforeFile, afterFile)
 
     val settings = settings
-    val provider = SmartTextDiffProvider.create(myFixture.project, request, settings, Runnable { }, testRootDisposable)
+    val provider = SmartTextDiffProvider.create(myFixture.project, request, settings, Runnable { }, disposable)
 
-    val result = provider.compare(beforeFile.text, afterFile.text, DumbProgressIndicator.INSTANCE)
+    val result = readAction { provider.compare(beforeFile.text, afterFile.text, DumbProgressIndicator.INSTANCE) }
 
     if (expectedLineFragmentList.isNotEmpty()) {
       assertNotNull(result)

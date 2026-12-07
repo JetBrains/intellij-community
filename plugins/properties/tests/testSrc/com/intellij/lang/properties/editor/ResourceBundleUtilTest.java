@@ -3,13 +3,13 @@ package com.intellij.lang.properties.editor;
 
 import com.intellij.lang.properties.psi.PropertiesResourceBundleUtil;
 import com.intellij.lang.properties.psi.PropertyKeyValueFormat;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.Properties;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class ResourceBundleUtilTest {
 
@@ -50,14 +50,14 @@ public class ResourceBundleUtilTest {
   public void checkConvertToPresentableFormat() {
     for (String[] entry : TEST_DATA) {
       assertEquals(
-        "Expected property value differs from the one converted from value editor text",
         entry[0],
-        PropertiesResourceBundleUtil.convertValueToFileFormat(entry[1], '=', PropertyKeyValueFormat.PRESENTABLE)
+        PropertiesResourceBundleUtil.convertValueToFileFormat(entry[1], '=', PropertyKeyValueFormat.PRESENTABLE),
+        "Expected property value differs from the one converted from value editor text"
       );
       assertEquals(
-        "Expected value editor text differs from the one converted from property value",
         entry[1],
-        PropertiesResourceBundleUtil.fromPropertyValueToValueEditor(entry[0])
+        PropertiesResourceBundleUtil.fromPropertyValueToValueEditor(entry[0]),
+        "Expected value editor text differs from the one converted from property value"
       );
     }
   }
@@ -83,8 +83,8 @@ public class ResourceBundleUtilTest {
       String value = properties.getProperty("key");
       assertEquals(valueInMemory, value);
       String converted = PropertiesResourceBundleUtil.convertValueToFileFormat(valueInMemory, '=', PropertyKeyValueFormat.MEMORY);
-      assertEquals("Expected in-memory value differs from the one converted from property value",
-                   valueInFile, converted);
+      assertEquals(valueInFile, converted,
+                   "Expected in-memory value differs from the one converted from property value");
     }
   }
 }

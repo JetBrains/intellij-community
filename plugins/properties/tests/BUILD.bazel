@@ -84,7 +84,6 @@ jvm_library(
         "//libraries/fastutil",
         "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
         "//platform/util/concurrency",
-        "//libraries/junit4",
         "//plugins/properties/properties-common:properties",
         "//java/plugin",
         "//plugins/java-i18n",

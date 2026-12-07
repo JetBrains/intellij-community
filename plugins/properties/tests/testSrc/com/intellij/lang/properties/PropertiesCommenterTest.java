@@ -17,25 +17,44 @@ package com.intellij.lang.properties;
 
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.application.PluginPathManager;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-public class PropertiesCommenterTest extends LightPlatformCodeInsightTestCase {
-  public void testProp1() { doTest(); }
-  public void testUncomment() { doTest(); }
-  public void testExclamationMark() { doTest(); }
-  public void testEmptyLineDuringUncomment() { doTest(); }
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("properties") + "/tests/testData";
+@TestApplication
+public class PropertiesCommenterTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+    codeInsightFixture.get().setTestDataPath(PluginPathManager.getPluginHomePath("properties") + "/tests/testData");
   }
 
+  @Test
+  public void testProp1() { doTest(); }
+  @Test
+  public void testUncomment() { doTest(); }
+  @Test
+  public void testExclamationMark() { doTest(); }
+  @Test
+  public void testEmptyLineDuringUncomment() { doTest(); }
+
   private void doTest() {
-    configureByFile("/propertiesFile/comment/before" + getTestName(false) + ".properties");
-    PlatformTestUtil.invokeNamedAction(IdeActions.ACTION_COMMENT_LINE);
-    checkResultByFile("/propertiesFile/comment/after" + getTestName(false) + ".properties");
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile("/propertiesFile/comment/before" + testName + ".properties");
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.invokeNamedAction(IdeActions.ACTION_COMMENT_LINE));
+    myFixture.checkResultByFile("/propertiesFile/comment/after" + testName + ".properties");
   }
 }

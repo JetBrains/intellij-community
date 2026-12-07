@@ -3,10 +3,15 @@ package com.intellij.lang.properties;
 
 import com.intellij.lang.properties.parsing.PropertiesLexer;
 import com.intellij.lexer.Lexer;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NonNls;
+import org.junit.jupiter.api.Test;
 
-public class PropertiesLexerTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class PropertiesLexerTest {
 
   private static void doTest(@NonNls String text, @NonNls String[] expectedTokens) {
     Lexer lexer = new PropertiesLexer();
@@ -27,14 +32,15 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
       String expectedTokenType = expectedTokens[idx++];
       String expectedTokenText = expectedTokens[idx++];
       String tokenText = lexer.getBufferSequence().subSequence(lexer.getTokenStart(), lexer.getTokenEnd()).toString();
-      assertEquals(tokenText, expectedTokenType, tokenName);
-      assertEquals("Token type: " + expectedTokenType, expectedTokenText, tokenText);
+      assertEquals(expectedTokenType, tokenName, tokenText);
+      assertEquals(expectedTokenText, tokenText, "Token type: " + expectedTokenType);
       lexer.advance();
     }
 
     if (idx < expectedTokens.length) fail("Not enough tokens");
   }
 
+  @Test
   public void testSimple() {
     doTest("xxx=yyy", new String[]{
       "Properties:KEY_CHARACTERS", "xxx",
@@ -43,6 +49,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testTwoWords() {
     doTest("xxx=yyy zzz", new String[]{
       "Properties:KEY_CHARACTERS", "xxx",
@@ -51,6 +58,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testMulti() {
     doTest("a  b\n \nx\ty", new String[]{
       "Properties:KEY_CHARACTERS", "a",
@@ -63,12 +71,14 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testIncompleteProperty() {
     doTest("a", new String[]{
       "Properties:KEY_CHARACTERS", "a"
     });
   }
 
+  @Test
   public void testIncompleteProperty2() {
     doTest("a.2=", new String[]{
       "Properties:KEY_CHARACTERS", "a.2",
@@ -76,6 +86,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testEscaping() {
     doTest("sdlfkjsd\\l\\\\\\:\\=gk   =   s\\nsssd", new String[]{
       "Properties:KEY_CHARACTERS", "sdlfkjsd\\l\\\\\\:\\=gk",
@@ -86,6 +97,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testCRLFEscaping() {
     doTest("sdlfkjsdsssd:a\\\nb", new String[]{
       "Properties:KEY_CHARACTERS", "sdlfkjsdsssd",
@@ -94,6 +106,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testCRLFEscapingKey() {
     doTest("x\\\ny:z", new String[]{
       "Properties:KEY_CHARACTERS", "x\\\ny",
@@ -102,6 +115,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testWhitespace() {
     doTest("x y", new String[]{
       "Properties:KEY_CHARACTERS", "x",
@@ -109,6 +123,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
       "Properties:VALUE_CHARACTERS", "y"
     });
   }
+  @Test
   public void testHashInValue() {
     doTest("x=# y", new String[]{
       "Properties:KEY_CHARACTERS", "x",
@@ -116,12 +131,14 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
       "Properties:VALUE_CHARACTERS", "# y"
     });
   }
+  @Test
   public void testComments() {
     doTest("#hhhh kkkk \n\n", new String[]{
       "Properties:END_OF_LINE_COMMENT", "#hhhh kkkk ",
       "WHITE_SPACE", "\n\n",
     });
   }
+  @Test
   public void testTabs() {
     doTest("install/htdocs/imcms/html/link_editor.jsp/1002 = URL\\n\\\n" +
            "\t\\t\\teller meta_id:", new String[]{
@@ -132,6 +149,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
       "Properties:VALUE_CHARACTERS", "URL\\n\\\n" + "\t\\t\\teller meta_id:"
     });
   }
+  @Test
   public void testIndentedComments() {
     doTest("   #comm1\n#comm2=n\n\t#comm3", new String[]{
       "WHITE_SPACE", "   ",
@@ -143,6 +161,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testHighlighting() {
     doTestHL("x y", new String[]{
       "Properties:KEY_CHARACTERS", "x",
@@ -151,6 +170,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testHighlighting2() {
     doTestHL("x\\n\\kz y", new String[]{
       "Properties:KEY_CHARACTERS", "x",
@@ -162,6 +182,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testHighlighting3() {
     doTestHL("x  \\uxyzt\\pz\\tp", new String[]{
       "Properties:KEY_CHARACTERS", "x",
@@ -173,6 +194,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
       "Properties:VALUE_CHARACTERS", "p",
     });
   }
+  @Test
   public void testFramingSpaces() {
     doTestHL("\\ x\\ y\\ =\\ z\\ t\\ \\ ", new String[]{
       "VALID_STRING_ESCAPE_TOKEN", "\\ ",
@@ -189,6 +211,7 @@ public class PropertiesLexerTest extends LightPlatformTestCase {
       "VALID_STRING_ESCAPE_TOKEN", "\\ ",
     });
   }
+  @Test
   public void testSpecialCharsInValue() {
     doTestHL("xxx=\\ x\\ y\\!\\=\\#\\:\\z", new String[]{
       "Properties:KEY_CHARACTERS", "xxx",

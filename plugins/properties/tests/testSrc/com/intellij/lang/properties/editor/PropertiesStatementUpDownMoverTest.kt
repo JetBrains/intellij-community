@@ -3,10 +3,20 @@ package com.intellij.lang.properties.editor
 
 import com.intellij.lang.properties.PropertiesFileType
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
+@TestApplication
+class PropertiesStatementUpDownMoverTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  @Test
   fun testMoveSingleLinePropertyUp() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=first
@@ -21,6 +31,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMoveSingleLinePropertyDown() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=fir<caret>st
@@ -35,6 +46,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMoveMultilinePropertyUp() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=first
@@ -51,6 +63,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMoveMultilinePropertyDown() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=fir<caret>st \
@@ -66,6 +79,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMoveSingleLineUpPastMultiline() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=first \
@@ -81,6 +95,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMoveSingleLineDownPastMultiline() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=fir<caret>st
@@ -97,6 +112,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMoveMultilinePastMultiline() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=fir<caret>st \
@@ -115,6 +131,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testCannotMoveFirstPropertyUp() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=fir<caret>st
@@ -129,6 +146,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testCannotMoveLastPropertyDown() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=first
@@ -143,6 +161,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testCannotMoveSinglePropertyUp() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=fir<caret>st
@@ -153,6 +172,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testCannotMoveSinglePropertyDown() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b.c=fir<caret>st
@@ -163,6 +183,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMoveMultilineUpPastMultiline() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b=first \
@@ -184,6 +205,7 @@ class PropertiesStatementUpDownMoverTest : BasePlatformTestCase() {
     """.trimIndent())
   }
 
+  @Test
   fun testMoveMultilineDownPastMultiline() {
     myFixture.configureByText(PropertiesFileType.INSTANCE, """
       a.b=first \

@@ -12,255 +12,321 @@ import com.intellij.diff.util.LineRange
 import com.intellij.diff.util.MergeConflictType
 import com.intellij.diff.util.ThreeSide
 import com.intellij.lang.properties.psi.codeStyle.PropertiesCodeStyleSettings
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PluginPathManager
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.UndoConfirmationPolicy
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.util.text.LineTokenizer
-import com.intellij.platform.ide.progress.runWithModalProgressBlocking
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.containers.ContainerUtil
 import it.unimi.dsi.fastutil.ints.IntList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
 
-class PropertiesMergeConflictResolverTest : BasePlatformTestCase() {
-  override fun getTestDataPath(): String {
-    return PluginPathManager.getPluginHomePath("properties") + "/tests/testData/merge/conflictResolver/"
+@TestApplication
+@RegistryKey(key = "semantic.merge.conflict.resolution", value = "true")
+class PropertiesMergeConflictResolverTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
   }
 
-  fun testSimpleMerge() = doTest(
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
+  private val project: Project get() = myFixture.project
+
+  private lateinit var testName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = PluginPathManager.getPluginHomePath("properties") + "/tests/testData/merge/conflictResolver/"
+  }
+
+  @Test
+  fun testSimpleMerge(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, true)
     )
   )
 
-  fun testSimpleMergeKeysOnly() = doTest(
+  @Test
+  fun testSimpleMergeKeysOnly(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, true)
     )
   )
 
-  fun testMergeWithSameKey() = doTest(
+  @Test
+  fun testMergeWithSameKey(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 2, true),
     )
   )
 
-  fun testDoNotMergeIncompatibleChangeLeft() = doTest(
+  @Test
+  fun testDoNotMergeIncompatibleChangeLeft(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 1, 0, 1, false),
     )
   )
 
-  fun testDoNotMergeIncompatibleChangeRight() = doTest(
+  @Test
+  fun testDoNotMergeIncompatibleChangeRight(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 1, 0, 2, false),
     )
   )
 
-  fun testHashCommentsSupported() = doTest(
+  @Test
+  fun testHashCommentsSupported(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 1, true)
     )
   )
 
-  fun testCommentsInDifferentChunksLeft() = doTest(
+  @Test
+  fun testCommentsInDifferentChunksLeft(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 1, true),
       MergeLineFragmentWithMetaData.create(3, 4, 0, 0, 2, 3, true)
     )
   )
 
-  fun testCommentsInDifferentChunksRight() = doTest(
+  @Test
+  fun testCommentsInDifferentChunksRight(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 2, true),
       MergeLineFragmentWithMetaData.create(2, 3, 0, 0, 3, 4, true)
     )
   )
 
-  fun testMergeLeftSideOnly() = doTest(
+  @Test
+  fun testMergeLeftSideOnly(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 2, true)
     )
   )
 
-  fun testMergeRightSideOnly() = doTest(
+  @Test
+  fun testMergeRightSideOnly(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 2, true)
     )
   )
 
-  fun testExclamationCommentsSupported() = doTest(
+  @Test
+  fun testExclamationCommentsSupported(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 1, true)
     )
   )
 
-  fun testMultipleConflicts() = doTest(
+  @Test
+  fun testMultipleConflicts(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, true),
       MergeLineFragmentWithMetaData.create(2, 3, 1, 1, 2, 3, true),
     ))
 
-  fun testChangeInMultilinePropertyIsIgnored() = doTest(listOf(
+  @Test
+  fun testChangeInMultilinePropertyIsIgnored(): Unit = doTest(listOf(
     MergeLineFragmentWithMetaData.create(1, 2, 1, 2, 1, 2, false),
     MergeLineFragmentWithMetaData.create(3, 4, 3, 4, 3, 4, false),
   )
   )
 
-  fun testSortsProperties() = doTest(
+  @Test
+  fun testSortsProperties(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 2, true),
     )
   )
 
-  fun testOuterDuplicatesLeftToRight() = doTest(
+  @Test
+  fun testOuterDuplicatesLeftToRight(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, false),
       MergeLineFragmentWithMetaData.create(2, 3, 1, 1, 2, 3, true),
     )
   )
 
-  fun testOuterDuplicatesRightToLeft() = doTest(
+  @Test
+  fun testOuterDuplicatesRightToLeft(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, false),
       MergeLineFragmentWithMetaData.create(2, 3, 1, 1, 2, 3, true),
     )
   )
 
-  fun testSortsPropertiesKeysOnly() = doTest(
+  @Test
+  fun testSortsPropertiesKeysOnly(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 2, true),
     )
   )
 
-  fun testIgnoreEmptyLines() = doTest(
+  @Test
+  fun testIgnoreEmptyLines(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 3, 0, 0, 0, 4, true),
     )
   )
 
-  fun testMergeWithMultilineProperties() = doTest(
+  @Test
+  fun testMergeWithMultilineProperties(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 3, 0, 0, 0, 3, true),
     )
   )
 
-  fun testIgnoreSpacesAroundKey() = doTest(
+  @Test
+  fun testIgnoreSpacesAroundKey(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, true),
     )
   )
 
-  fun testIgnoreSpacesAroundDelimiter() = doTest(
+  @Test
+  fun testIgnoreSpacesAroundDelimiter(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, true),
     )
   )
 
-  fun testIgnoreUnescapedKey() = doTest(
+  @Test
+  fun testIgnoreUnescapedKey(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 3, 0, 0, 0, 1, true),
     )
   )
 
-  fun testIgnoreUnescapedValue() = doTest(
+  @Test
+  fun testIgnoreUnescapedValue(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 3, true),
     )
   )
 
-  fun testRespectSpacesInTheEndOfLine() = doTest(
+  @Test
+  fun testRespectSpacesInTheEndOfLine(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, false),
     )
   )
 
-  fun testIgnoreSpacesInTheEndOfLineKeysOnly() = doTest(
+  @Test
+  fun testIgnoreSpacesInTheEndOfLineKeysOnly(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, true),
     )
   )
 
-  fun testIgnoreDelimiters() = doTest(
+  @Test
+  fun testIgnoreDelimiters(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 1, true),
     )
   )
 
-  fun testDoNotMergeWithSplitedComment() = doTest(
+  @Test
+  fun testDoNotMergeWithSplitedComment(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 4, 0, 0, 0, 1, false),
     )
   )
 
-  fun testDoNotMergeWithSplitedCommentAfterProperty() = doTest(
+  @Test
+  fun testDoNotMergeWithSplitedCommentAfterProperty(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(1, 5, 1, 1, 1, 1, false),
     )
   )
 
-  fun testMergeWithCommentAndSpaces() = doTest(
+  @Test
+  fun testMergeWithCommentAndSpaces(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 4, 0, 0, 0, 1, true),
     )
   )
 
-  fun testMergeWithCommentAndSpacesAfterProperty() = doTest(
+  @Test
+  fun testMergeWithCommentAndSpacesAfterProperty(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(1, 5, 1, 1, 1, 2, true),
     )
   )
 
-  fun testDoNotMergeDifferentComment() = doTest(
+  @Test
+  fun testDoNotMergeDifferentComment(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 2, false),
     )
   )
 
-  fun testMergeWithEmptyCommentLeft() = doTest(
+  @Test
+  fun testMergeWithEmptyCommentLeft(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 0, 0, 2, true),
     )
   )
 
-  fun testMergeWithEmptyCommentRight() = doTest(
+  @Test
+  fun testMergeWithEmptyCommentRight(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 1, true),
     )
   )
 
-  fun testDoNotMergePartiallyModifiedComment() = doTest(
+  @Test
+  fun testDoNotMergePartiallyModifiedComment(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(1, 3, 0, 0, 0, 3, false),
     )
   )
 
-  fun testMergeWithCommentKeysOnly() = doTest(
+  @Test
+  fun testMergeWithCommentKeysOnly(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 0, 0, 2, true),
     )
   )
 
-  fun testDoNotMergeWithInconsistentCommentLeft() = doTest(
+  @Test
+  fun testDoNotMergeWithInconsistentCommentLeft(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 2, 0, 2, 0, 1, false),
     )
   )
 
-  fun testDoNotMergeWithInconsistentCommentRight() = doTest(
+  @Test
+  fun testDoNotMergeWithInconsistentCommentRight(): Unit = doTest(
     listOf(
       MergeLineFragmentWithMetaData.create(0, 1, 0, 2, 0, 2, false),
     )
   )
 
+  @Test
   fun testMergingRespectsCodeStyleSettings() {
     val settings = PropertiesCodeStyleSettings.getInstance(project)
     val oldDelimiterCode = settings.KEY_VALUE_DELIMITER_CODE
@@ -279,85 +345,105 @@ class PropertiesMergeConflictResolverTest : BasePlatformTestCase() {
     }
   }
 
-  fun testRecomputeAfterResultShrinks() {
+  @Test
+  fun testRecomputeAfterResultShrinks(): Unit = timeoutRunBlocking {
     val fragmentWithMetaDataList = listOf(
       MergeLineFragmentWithMetaData.create(1, 2, 1, 1, 1, 2, true),
       MergeLineFragmentWithMetaData.create(7, 8, 6, 7, 7, 8, false),
     )
     val fileList = configureFiles()
-    val resultDocument = fileList[1].fileDocument
-    val model = MockMergeThreeSideModel(project, resultDocument, fragmentWithMetaDataList)
-    Disposer.register(testRootDisposable, model)
-    val resolver = createResolver(fileList, fragmentWithMetaDataList)
+    val resultDocument = readAction { fileList[1].fileDocument }
+    val model = withContext(Dispatchers.EDT) { MockMergeThreeSideModel(project, resultDocument, fragmentWithMetaDataList) }
+    try {
+      val resolver = createResolver(fileList, fragmentWithMetaDataList)
 
-    // Remove "third=3" and "fourth=4", so the result has fewer lines than the base end line of the second conflict.
-    WriteCommandAction.runWriteCommandAction(project) {
-      resultDocument.deleteString(resultDocument.getLineStartOffset(2), resultDocument.getLineStartOffset(4))
-    }
-    PsiDocumentManager.getInstance(project).commitDocument(resultDocument)
-
-    val changeList = fragmentWithMetaDataList.mapIndexed { index, fragmentMetaData ->
-      TextMergeChange(index, false, fragmentMetaData.fragment, MergeConflictType(MergeConflictType.Type.CONFLICT, true, true, null), model)
-    }
-    val errorList = ContainerUtil.createConcurrentList<Throwable>()
-    var isRecomputed = false
-    LoggedErrorProcessor.executeWith<Throwable>(object : LoggedErrorProcessor() {
-      override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
-        errorList.add(t ?: AssertionError(message))
-        return Action.NONE
+      // Remove "third=3" and "fourth=4", so the result has fewer lines than the base end line of the second conflict.
+      WriteCommandAction.runWriteCommandAction(project) {
+        resultDocument.deleteString(resultDocument.getLineStartOffset(2), resultDocument.getLineStartOffset(4))
       }
-    }) {
-      resolver.updateHighlighting(fileList, changeList, emptyMap(), scheduleRediff = { isRecomputed = true })
-      PlatformTestUtil.waitWithEventsDispatching("The recompute did not finish", { isRecomputed || errorList.isNotEmpty() }, 10)
-    }
+      val errorList = ContainerUtil.createConcurrentList<Throwable>()
+      withContext(Dispatchers.EDT) {
+        PsiDocumentManager.getInstance(project).commitDocument(resultDocument)
 
-    errorList.firstOrNull()?.let { throw it }
-    assertTrue(resolver.canResolveConflictSemantically(0))
-    assertFalse(resolver.canResolveConflictSemantically(1))
+        val changeList = fragmentWithMetaDataList.mapIndexed { index, fragmentMetaData ->
+          TextMergeChange(index, false, fragmentMetaData.fragment, MergeConflictType(MergeConflictType.Type.CONFLICT, true, true, null), model)
+        }
+        var isRecomputed = false
+        LoggedErrorProcessor.executeWith<Throwable>(object : LoggedErrorProcessor() {
+          override fun processError(category: String, message: String, details: Array<String>, t: Throwable?): Set<Action> {
+            errorList.add(t ?: AssertionError(message))
+            return Action.NONE
+          }
+        }) {
+          resolver.updateHighlighting(fileList, changeList, emptyMap(), scheduleRediff = { isRecomputed = true })
+          PlatformTestUtil.waitWithEventsDispatching("The recompute did not finish", { isRecomputed || errorList.isNotEmpty() }, 10)
+        }
+      }
+
+      errorList.firstOrNull()?.let { throw it }
+      assertTrue(resolver.canResolveConflictSemantically(0))
+      assertFalse(resolver.canResolveConflictSemantically(1))
+    }
+    finally {
+      disposeOnEdt(model)
+    }
   }
 
-  private fun doTest(fragmentWithMetaDataList: List<MergeLineFragmentWithMetaData> = emptyList()) {
+  private fun doTest(fragmentWithMetaDataList: List<MergeLineFragmentWithMetaData> = emptyList()): Unit = timeoutRunBlocking {
     val fileList = configureFiles()
 
     val baseFile = fileList[1]
-    val model = MockMergeThreeSideModel(project, baseFile.fileDocument, fragmentWithMetaDataList)
-    Disposer.register(testRootDisposable, model)
+    val baseDocument = readAction { baseFile.fileDocument }
+    val model = withContext(Dispatchers.EDT) { MockMergeThreeSideModel(project, baseDocument, fragmentWithMetaDataList) }
+    try {
+      val resolver = createResolver(fileList, fragmentWithMetaDataList)
 
-    val resolver = createResolver(fileList, fragmentWithMetaDataList)
-
-    fragmentWithMetaDataList.forEachIndexed { index, fragmentMetaData ->
-      assertEquals(fragmentMetaData.canResolve, resolver.canResolveConflictSemantically(index))
-      if (fragmentMetaData.canResolve) {
-        modifyDocumentWithChange(resolver, model, index)
+      fragmentWithMetaDataList.forEachIndexed { index, fragmentMetaData ->
+        assertEquals(fragmentMetaData.canResolve, resolver.canResolveConflictSemantically(index))
+        if (fragmentMetaData.canResolve) {
+          withContext(Dispatchers.EDT) {
+            modifyDocumentWithChange(resolver, model, index)
+          }
+        }
       }
-    }
 
-    myFixture.openFileInEditor(baseFile.virtualFile)
-    myFixture.checkResultByFile("${getTestName(true)}/result.properties")
+      withContext(Dispatchers.EDT) {
+        myFixture.openFileInEditor(baseFile.virtualFile)
+      }
+      myFixture.checkResultByFile("${testName}/result.properties")
+    }
+    finally {
+      disposeOnEdt(model)
+    }
+  }
+
+  private suspend fun disposeOnEdt(model: MockMergeThreeSideModel) {
+    withContext(NonCancellable + Dispatchers.EDT) {
+      Disposer.dispose(model)
+    }
   }
 
   private fun configureFiles(): List<PsiFile> {
-    val prefix = getTestName(true)
+    val prefix = testName
     return myFixture.configureByFiles("$prefix/left.properties", "$prefix/base.properties", "$prefix/right.properties").toList()
   }
 
-  private fun createResolver(
+  private suspend fun createResolver(
     fileList: List<PsiFile>,
     fragmentWithMetaDataList: List<MergeLineFragmentWithMetaData>,
   ): LangSpecificMergeConflictResolverWrapper {
     val diffContentFactory = DiffContentFactory.getInstance()
 
-    val diffContentList = fileList.map {
-      diffContentFactory.create(it.project, it.fileDocument, it.fileType)
+    val diffContentList = readAction {
+      fileList.map {
+        diffContentFactory.create(it.project, it.fileDocument, it.fileType)
+      }
     }
 
-    Registry.get("semantic.merge.conflict.resolution").setValue(true, testRootDisposable)
     val resolver = LangSpecificMergeConflictResolverWrapper(project, diffContentList)
-    val lineOffsets: List<LineOffsets> = fileList.map { file -> LineOffsetsUtil.create(file.fileDocument) }
+    val lineOffsets: List<LineOffsets> = readAction { fileList.map { file -> LineOffsetsUtil.create(file.fileDocument) } }
 
-    runWithModalProgressBlocking(project, "") {
-      resolver.init(lineOffsets, fragmentWithMetaDataList.map { it.fragment }, fileList)
-    }
+    resolver.init(lineOffsets, fragmentWithMetaDataList.map { it.fragment }, fileList)
     return resolver
   }
 

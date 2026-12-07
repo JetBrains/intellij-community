@@ -8,29 +8,43 @@ import com.intellij.ide.projectView.impl.GroupByTypeComparator;
 import com.intellij.lang.properties.projectView.ResourceBundleGrouper;
 import com.intellij.lang.properties.psi.PropertiesFile;
 import com.intellij.openapi.application.PluginPathManager;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.projectView.TestProjectTreeStructure;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class PropertiesProjectViewTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+
+@TestApplication
+public class PropertiesProjectViewTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
   private TestProjectTreeStructure myStructure;
+  private String testName;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    myStructure = new TestProjectTreeStructure(getProject(), myFixture.getTestRootDisposable());
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true);
+    myFixture.setTestDataPath(PluginPathManager.getPluginHomePath("properties") + "/tests/testData/propertiesFile/projectView");
+    myStructure = new TestProjectTreeStructure(myFixture.getProject(), myFixture.getTestRootDisposable());
   }
 
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("properties") + "/tests/testData/propertiesFile/projectView";
-  }
-
+  @Test
   public void testBundle() {
-    myFixture.copyDirectoryToProject(getTestName(true), getTestName(true));
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.copyDirectoryToProject(testName, testName);
     final AbstractProjectViewPane pane = setupPane(true);
 
     String structure = """
@@ -45,11 +59,13 @@ public class PropertiesProjectViewTest extends BasePlatformTestCase {
          X.txt
        +External Libraries
       """;
-    PlatformTestUtil.assertTreeEqual(pane.getTree(), structure);
+    assertTreeEqual(pane, structure);
   }
 
+  @Test
   public void testStandAlone() {
-    myFixture.copyDirectoryToProject(getTestName(true), getTestName(true));
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.copyDirectoryToProject(testName, testName);
     final AbstractProjectViewPane pane = setupPane(true);
 
     String structure = """
@@ -64,11 +80,13 @@ public class PropertiesProjectViewTest extends BasePlatformTestCase {
        +External Libraries
       """;
 
-    PlatformTestUtil.assertTreeEqual(pane.getTree(), structure);
+    assertTreeEqual(pane, structure);
   }
 
+  @Test
   public void testSortByType() {
-    myFixture.copyDirectoryToProject(getTestName(true), getTestName(true));
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.copyDirectoryToProject(testName, testName);
     AbstractProjectViewPane pane = setupPane(true);
 
     String structure = """
@@ -85,7 +103,7 @@ public class PropertiesProjectViewTest extends BasePlatformTestCase {
        +External Libraries
       """;
 
-    PlatformTestUtil.assertTreeEqual(pane.getTree(), structure);
+    assertTreeEqual(pane, structure);
 
     pane = setupPane(false);
 
@@ -103,17 +121,19 @@ public class PropertiesProjectViewTest extends BasePlatformTestCase {
        +External Libraries
       """;
 
-    PlatformTestUtil.assertTreeEqual(pane.getTree(), structure);
+    assertTreeEqual(pane, structure);
   }
 
+  @Test
   public void testCustomBundle() {
-    myFixture.copyDirectoryToProject(getTestName(true), getTestName(true));
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.copyDirectoryToProject(testName, testName);
     List<PropertiesFile> customBundleFiles = new ArrayList<>(2);
-    PropertiesReferenceManager.getInstance(getProject()).processAllPropertiesFiles((baseName, propertiesFile) -> {
+    ReadAction.run(() -> PropertiesReferenceManager.getInstance(myFixture.getProject()).processAllPropertiesFiles((baseName, propertiesFile) -> {
       customBundleFiles.add(propertiesFile);
       return true;
-    });
-    ResourceBundleManager.getInstance(getProject()).combineToResourceBundle(customBundleFiles, "some");
+    }));
+    ResourceBundleManager.getInstance(myFixture.getProject()).combineToResourceBundle(customBundleFiles, "some");
 
     final AbstractProjectViewPane pane = setupPane(true);
     String structure = """
@@ -127,19 +147,21 @@ public class PropertiesProjectViewTest extends BasePlatformTestCase {
        +External Libraries
       """;
 
-    PlatformTestUtil.assertTreeEqual(pane.getTree(), structure);
+    assertTreeEqual(pane, structure);
   }
 
+  @Test
   public void testFewBundles() {
-    myFixture.copyDirectoryToProject(getTestName(true), getTestName(true));
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.copyDirectoryToProject(testName, testName);
     List<PropertiesFile> customBundleFiles = new ArrayList<>(2);
-    PropertiesReferenceManager.getInstance(getProject()).processAllPropertiesFiles((baseName, propertiesFile) -> {
+    ReadAction.run(() -> PropertiesReferenceManager.getInstance(myFixture.getProject()).processAllPropertiesFiles((baseName, propertiesFile) -> {
       if (baseName.contains("custom")) {
         customBundleFiles.add(propertiesFile);
       }
       return true;
-    });
-    ResourceBundleManager.getInstance(getProject()).combineToResourceBundle(customBundleFiles, "custom");
+    }));
+    ResourceBundleManager.getInstance(myFixture.getProject()).combineToResourceBundle(customBundleFiles, "custom");
 
     final AbstractProjectViewPane pane = setupPane(true);
     String structure = """
@@ -159,20 +181,32 @@ public class PropertiesProjectViewTest extends BasePlatformTestCase {
        +External Libraries
       """;
 
-    PlatformTestUtil.assertTreeEqual(pane.getTree(), structure);
+    assertTreeEqual(pane, structure);
   }
 
   private AbstractProjectViewPane setupPane(final boolean sortByType) {
-    myStructure.setProviders(new ResourceBundleGrouper(getProject()));
-    final AbstractProjectViewPane pane = myStructure.createPane();
-    pane.installComparator(new GroupByTypeComparator(sortByType));
-    PropertiesReferenceManager.getInstance(getProject()).processAllPropertiesFiles((baseName, propertiesFile) -> {
-      pane.select(propertiesFile, propertiesFile.getVirtualFile(), sortByType);
-      return true;
-    });
+    Project project = codeInsightFixture.get().getProject();
+    return EdtTestUtil.runInEdtAndGet(() -> {
+      myStructure.setProviders(new ResourceBundleGrouper(project));
+      final AbstractProjectViewPane pane = myStructure.createPane();
+      pane.installComparator(new GroupByTypeComparator(sortByType));
+      PropertiesReferenceManager.getInstance(project).processAllPropertiesFiles((baseName, propertiesFile) -> {
+        pane.select(propertiesFile, propertiesFile.getVirtualFile(), sortByType);
+        return true;
+      });
 
-    PlatformTestUtil.waitWhileBusy(pane.getTree());
-    PlatformTestUtil.expandAll(pane.getTree());
-    return pane;
+      PlatformTestUtil.waitWhileBusy(pane.getTree());
+      PlatformTestUtil.expandAll(pane.getTree());
+      return pane;
+    });
+  }
+
+  /**
+   * Checks the tree of {@code pane}. The module directory takes the place of the {@code src} directory in {@code structure}.
+   */
+  private void assertTreeEqual(AbstractProjectViewPane pane, String structure) {
+    String moduleDirName = codeInsightFixture.get().getTempDirFixture().getFile("").getName();
+    String expected = structure.replace(" -PsiDirectory: src\n", " -PsiDirectory: " + moduleDirName + "\n");
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.assertTreeEqual(pane.getTree(), expected));
   }
 }

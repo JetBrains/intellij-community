@@ -18,34 +18,57 @@ package com.intellij.lang.properties;
 import com.intellij.ide.DataManager;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.application.PluginPathManager;
+import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
 import com.intellij.openapi.editor.actionSystem.EditorActionManager;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
 
-public class PropertiesJoinLinesTest extends LightPlatformCodeInsightTestCase {
+@TestApplication
+public class PropertiesJoinLinesTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testName;
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("properties") + "/tests/testData/propertiesFile/joinLines/";
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+    codeInsightFixture.get().setTestDataPath(PluginPathManager.getPluginHomePath("properties") + "/tests/testData/propertiesFile/joinLines/");
   }
 
+  @Test
   public void testProperties() { doTest(); }
+  @Test
   public void testPropertiesBackSlash() { doTest(); }
+  @Test
   public void testPropertiesBackSlashSlash() { doTest(); }
 
   private void doTest() {
-    configureByFile(getTestName(false) + ".properties");
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(testName + ".properties");
     performAction();
-    checkResultByFile(getTestName(false) + "_after.properties");
+    myFixture.checkResultByFile(testName + "_after.properties");
   }
 
   private void performAction() {
-    EditorActionManager actionManager = EditorActionManager.getInstance();
-    EditorActionHandler actionHandler = actionManager.getActionHandler(IdeActions.ACTION_EDITOR_JOIN_LINES);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      EditorActionManager actionManager = EditorActionManager.getInstance();
+      EditorActionHandler actionHandler = actionManager.getActionHandler(IdeActions.ACTION_EDITOR_JOIN_LINES);
 
-    actionHandler.execute(getEditor(), null, DataManager.getInstance().getDataContext());
+      CommandProcessor.getInstance().executeCommand(
+        myFixture.getProject(), () -> actionHandler.execute(myFixture.getEditor(), null, DataManager.getInstance().getDataContext()), null, null);
+    });
   }
 }

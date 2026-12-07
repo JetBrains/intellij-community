@@ -16,25 +16,37 @@
 package com.intellij.lang.properties;
 
 import com.intellij.openapi.application.PluginPathManager;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-public class PropertiesFoldingTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
-  @Override
-  protected String getTestDataPath() {
-    return PluginPathManager.getPluginHomePath("properties") + "/tests/testData/propertiesFile/folding/";
+@TestApplication
+public class PropertiesFoldingTest {
+  private static final String TEST_DATA_PATH = PluginPathManager.getPluginHomePath("properties") + "/tests/testData/propertiesFile/folding/";
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(TEST_DATA_PATH);
   }
 
   private void doTest() {
-    myFixture.testFolding(getTestDataPath() + getTestName(true) + ".test.properties");
+    codeInsightFixture.get().testFolding(TEST_DATA_PATH + PlatformTestUtil.getTestName(testName, true) + ".test.properties");
   }
 
+  @Test
   public void testCustomFolding() {
     doTest();
-  }
-
-  @Override
-  protected boolean isCommunity() {
-    return true;
   }
 }
