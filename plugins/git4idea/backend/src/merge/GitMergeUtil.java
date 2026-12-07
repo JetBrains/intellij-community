@@ -105,16 +105,27 @@ public final class GitMergeUtil {
                                         @NotNull VirtualFile root,
                                         @NotNull FilePath path,
                                         boolean isReversed) throws VcsException {
+    return loadMergeData(project, root, path, isReversed, loadMergeRevisions(project, root));
+  }
+
+  /**
+   * Loads the merge data of the {@code path} with the {@code revisions} of the merge in its root. A caller that loads several files of
+   * a root reads the revisions once.
+   */
+  static MergeData loadMergeData(@NotNull Project project,
+                                 @NotNull VirtualFile root,
+                                 @NotNull FilePath path,
+                                 boolean isReversed,
+                                 @NotNull GitMergeRevisions revisions) throws VcsException {
     byte[] originalContent = loadRevisionCatchingErrors(project, root, path, ORIGINAL_REVISION_NUM);
     byte[] yoursContent = loadRevisionCatchingErrors(project, root, path, YOURS_REVISION_NUM);
     byte[] theirsContent = loadRevisionCatchingErrors(project, root, path, THEIRS_REVISION_NUM);
 
     ConflictType conflictType = getConflictType(isReversed, originalContent != null, yoursContent != null, theirsContent != null);
 
-    // TODO: can be done once for a root
-    GitRevisionNumber yoursRevision = resolveHead(project, root);
-    GitRevisionNumber theirsRevision = resolveMergeHead(project, root);
-    GitRevisionNumber originalRevision = findOriginalRevisionNumber(project, root, yoursRevision, theirsRevision);
+    GitRevisionNumber yoursRevision = revisions.getYours();
+    GitRevisionNumber theirsRevision = revisions.getTheirs();
+    GitRevisionNumber originalRevision = revisions.getOriginal();
 
 
     Trinity<String, String, String> blobs = getAffectedBlobs(project, root, path);
@@ -157,6 +168,16 @@ public final class GitMergeUtil {
     mergeData.CONFLICT_TYPE = conflictType;
 
     return mergeData;
+  }
+
+  /**
+   * Reads the revisions of the merge in the {@code root}.
+   */
+  static @NotNull GitMergeRevisions loadMergeRevisions(@NotNull Project project, @NotNull VirtualFile root) {
+    GitRevisionNumber yoursRevision = resolveHead(project, root);
+    GitRevisionNumber theirsRevision = resolveMergeHead(project, root);
+    GitRevisionNumber originalRevision = findOriginalRevisionNumber(project, root, yoursRevision, theirsRevision);
+    return new GitMergeRevisions(yoursRevision, theirsRevision, originalRevision);
   }
 
   private static @Nullable GitRevisionNumber findOriginalRevisionNumber(@NotNull Project project,

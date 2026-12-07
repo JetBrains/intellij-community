@@ -62,6 +62,7 @@ public class GitMergeProvider implements MergeProvider2 {
    * It should be used when conflict is resolved after rebase or unstash.
    */
   private final @NotNull Set<VirtualFile> myReverseRoots;
+  private final @NotNull GitMergeRevisionsCache myMergeRevisions;
 
   private enum ReverseRequest {
     REVERSE,
@@ -72,6 +73,7 @@ public class GitMergeProvider implements MergeProvider2 {
   private GitMergeProvider(@NotNull Project project, @NotNull Set<VirtualFile> reverseRoots) {
     myProject = project;
     myReverseRoots = reverseRoots;
+    myMergeRevisions = new GitMergeRevisionsCache(project, GitUtil.getRepositoryManager(project));
   }
 
   public GitMergeProvider(@NotNull Project project, boolean reverse) {
@@ -109,7 +111,7 @@ public class GitMergeProvider implements MergeProvider2 {
   public @NotNull MergeData loadRevisions(final @NotNull VirtualFile file) throws VcsException {
     VirtualFile root = GitUtil.getRootForFile(myProject, file);
     FilePath path = VcsUtil.getFilePath(file);
-    return loadMergeData(myProject, root, path, myReverseRoots.contains(root));
+    return loadMergeData(myProject, root, path, myReverseRoots.contains(root), myMergeRevisions.get(root));
   }
 
   @Override
