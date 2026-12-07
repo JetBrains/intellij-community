@@ -1,13 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.exception
 
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vcs.VcsNotifier
 import com.intellij.util.text.DateFormatUtil
 import org.jetbrains.annotations.Nls
 import org.jetbrains.plugins.gitlab.api.GitLabRateLimitExceededException
 import org.jetbrains.plugins.gitlab.notification.GitLabNotificationIds
 import org.jetbrains.plugins.gitlab.util.GitLabBundle
+import org.jetbrains.plugins.gitlab.util.GitLabNotifications
 
 internal object GitLabRateLimitErrorUtil {
   fun getPresentableMessage(error: GitLabRateLimitExceededException): @Nls String {
@@ -19,8 +21,10 @@ internal object GitLabRateLimitErrorUtil {
    * Tells why the mention completion has no suggestions from the server.
    */
   fun notifyCompletionFailed(project: Project, error: GitLabRateLimitExceededException) {
-    VcsNotifier.getInstance(project).notifyWarning(GitLabNotificationIds.GL_NOTIFICATION_COMPLETION_RATE_LIMIT,
-                                                   GitLabBundle.message("rate.limit.completion.notification.title"),
-                                                   getPresentableMessage(error))
+    NotificationGroupManager.getInstance().getNotificationGroup(GitLabNotifications.GROUP_ID)
+      .createNotification(GitLabBundle.message("rate.limit.completion.notification.title"), getPresentableMessage(error),
+                          NotificationType.WARNING)
+      .setDisplayId(GitLabNotificationIds.GL_NOTIFICATION_COMPLETION_RATE_LIMIT)
+      .notify(project)
   }
 }
