@@ -199,7 +199,7 @@ public class ClassRenderer extends NodeRendererImpl {
     // default ObjectReference processing
     DebuggerUtilsAsync.allFields(refType)
       .thenAccept(fields -> {
-          if (fields.isEmpty()) {
+          if (!ContainerUtil.exists(fields, FieldVisibilityProvider::shouldDisplayField)) {
             builder.setChildren(Collections.singletonList(nodeManager.createMessageNode(MessageDescriptor.CLASS_HAS_NO_FIELDS.getLabel())));
             return;
           }
