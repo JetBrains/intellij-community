@@ -1,16 +1,25 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.move.ui
 
+import com.intellij.openapi.application.runReadAction
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.idea.KotlinFileType
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 @OptIn(KaAllowAnalysisOnEdt::class)
-class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class K2MoveToClassTargetClassCandidateTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
+
+    @Test
     fun `test no candidates for parameterless function`() {
         val candidates = collectCandidates("""
             package sample
@@ -20,6 +29,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test value parameter with source class`() {
         val candidates = collectCandidates("""
             package sample
@@ -31,6 +41,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("VALUE_PARAMETER p: Foo (sample.Foo)", render(candidates))
     }
 
+    @Test
     fun `test extension receiver with source class`() {
         val candidates = collectCandidates("""
             package sample
@@ -42,6 +53,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("EXTENSION_RECEIVER <extension receiver>: Foo (sample.Foo)", render(candidates))
     }
 
+    @Test
     fun `test named context parameter with source class`() {
         val candidates = collectCandidates("""
             package sample
@@ -54,6 +66,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("CONTEXT_PARAMETER ctx: Foo (sample.Foo)", render(candidates))
     }
 
+    @Test
     fun `test underscore-named context parameter`() {
         val candidates = collectCandidates("""
             package sample
@@ -66,6 +79,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("CONTEXT_PARAMETER _: Foo (sample.Foo)", render(candidates))
     }
 
+    @Test
     fun `test ordering receiver context value`() {
         val candidates = collectCandidates("""
             package sample
@@ -87,6 +101,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         )
     }
 
+    @Test
     fun `test stdlib value parameter types are filtered out`() {
         val candidates = collectCandidates("""
             package sample
@@ -96,6 +111,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test stdlib extension receiver is filtered out`() {
         val candidates = collectCandidates("""
             package sample
@@ -105,6 +121,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test stdlib context parameter is filtered out`() {
         val candidates = collectCandidates("""
             package sample
@@ -115,6 +132,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test mix of source and stdlib value parameters`() {
         val candidates = collectCandidates("""
             package sample
@@ -133,6 +151,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         )
     }
 
+    @Test
     fun `test functional type is filtered out`() {
         val candidates = collectCandidates("""
             package sample
@@ -142,6 +161,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test generic stdlib type is filtered out`() {
         val candidates = collectCandidates("""
             package sample
@@ -153,6 +173,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test generic source class is included`() {
         val candidates = collectCandidates("""
             package sample
@@ -164,6 +185,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("VALUE_PARAMETER p: Box<Int> (sample.Box)", render(candidates))
     }
 
+    @Test
     fun `test nullable source type`() {
         val candidates = collectCandidates("""
             package sample
@@ -175,6 +197,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test type alias to source class`() {
         val candidates = collectCandidates("""
             package sample
@@ -187,6 +210,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("VALUE_PARAMETER p: FooAlias (sample.FooAlias)", render(candidates))
     }
 
+    @Test
     fun `test cross-file source class`() {
         myFixture.addFileToProject(
             "Foo.kt",
@@ -204,6 +228,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("VALUE_PARAMETER p: Foo (sample.Foo)", render(candidates))
     }
 
+    @Test
     fun `test java source class is filtered out`() {
         myFixture.addFileToProject(
             "JavaFoo.java",
@@ -221,6 +246,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test same source type as receiver and value parameter`() {
         val candidates = collectCandidates("""
             package sample
@@ -238,6 +264,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         )
     }
 
+    @Test
     fun `test type parameters are filtered out`() {
         val candidates = collectCandidates("""
             package sample
@@ -247,6 +274,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test pointer element kinds`() {
         val candidates = collectCandidates("""
             package sample
@@ -268,6 +296,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         )
     }
 
+    @Test
     fun `test class function`() {
         val candidates = collectCandidates("""
             package sample
@@ -291,6 +320,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         )
     }
 
+    @Test
     fun `test interface function`() {
         val candidates = collectCandidates("""
             package sample
@@ -314,6 +344,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         )
     }
 
+    @Test
     fun `test enum class function`() {
         val candidates = collectCandidates("""
             package sample
@@ -339,6 +370,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         )
     }
 
+    @Test
     fun `test exclude the same class`() {
         val candidates = collectCandidates("""
             package sample
@@ -350,6 +382,7 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
         assertEquals("", render(candidates))
     }
 
+    @Test
     fun `test keep nested and inner classes`() {
         val candidates = collectCandidates("""
             package sample
@@ -369,9 +402,11 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
 
     private fun collectCandidates(@Language("kotlin") source: String): List<TargetClassCandidateParameter> {
         myFixture.configureByText(KotlinFileType.INSTANCE, source)
-        val function = myFixture.elementAtCaret.getParentOfType<KtFunction>(strict = false)
-            ?: error("No function at caret")
-        return allowAnalysisOnEdt { findTargetClassCandidates(function) }
+        return runReadAction {
+            val function = myFixture.elementAtCaret.getParentOfType<KtFunction>(strict = false)
+                ?: error("No function at caret")
+            allowAnalysisOnEdt { findTargetClassCandidates(function) }
+        }
     }
 
     private fun render(candidates: List<TargetClassCandidateParameter>): String =
@@ -379,5 +414,9 @@ class K2MoveToClassTargetClassCandidateTest : KotlinLightCodeInsightFixtureTestC
 
     private fun renderCandidate(c: TargetClassCandidateParameter): String {
         return "${c.kind} ${c.displayName}: ${c.typeText} (${c.targetClassFqName.asString()})"
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }
