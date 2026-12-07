@@ -127,7 +127,7 @@ internal class UnifiedPluginsPageView @RequiresEdt(generateAssertion = false /* 
       super.getPreferredSize().apply { width = width.coerceAtMost(JBUI.scale(OPERATION_STATUS_MAX_WIDTH)) }
 
     override fun getToolTipText(event: MouseEvent?): String? =
-      text.takeIf { width < super.getPreferredSize().width }
+      toolTipText.takeIf { width < super.getPreferredSize().width }
   }.apply {
     isVisible = false
     foreground = UIUtil.getContextHelpForeground()
@@ -399,7 +399,7 @@ internal class UnifiedPluginsPageView @RequiresEdt(generateAssertion = false /* 
   private fun setOperationStatus(status: @Nls String?) {
     operationStatusComponent.apply {
       text = status
-      toolTipText = status
+      setToolTipText(status?.let { HtmlChunk.html().addText(it) })
       accessibleContext.accessibleName = status
       isVisible = status != null
     }

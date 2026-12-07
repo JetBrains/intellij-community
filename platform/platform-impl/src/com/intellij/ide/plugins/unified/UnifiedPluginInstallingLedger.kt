@@ -156,7 +156,7 @@ internal class UnifiedPluginInstallingLedger(
     val primaryChanged = acceptPrimaryFinished(event)
     if (primaryChanged) {
       val operation = operations.getValue(event.operationId)
-      val installedDependencies = event.installedPlugins.map(PluginUiModel::pluginId)
+      val installedDependencies = event.installedPlugins.mapTo(LinkedHashSet(), PluginUiModel::pluginId)
       if (event.result != PluginOperationTerminalResult.SUCCEEDED) operation.installIds.remove(event.displayPluginId)
       operation.installIds.retainAll(installedDependencies + event.displayPluginId)
       operation.installIds.addAll(installedDependencies.filter { it != event.displayPluginId && it !in installedPluginIds })

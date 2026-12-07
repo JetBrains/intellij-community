@@ -533,9 +533,13 @@ internal class UnifiedPluginsPageSourceCoordinatorTest {
     ))).isTrue()
     runCurrent()
     val scheduled = installedSection()
-    assertThat(scheduled.visibleItems.map(PluginItemState::pluginId)).containsExactlyElementsOf(
-      (listOf(latest) + dependencies + first + existing.model).map(PluginUiModel::pluginId)
-    )
+    val scheduledIds = buildList {
+      add(latest.pluginId)
+      dependencies.mapTo(this, PluginUiModel::pluginId)
+      add(first.pluginId)
+      add(existing.model.pluginId)
+    }
+    assertThat(scheduled.visibleItems.map(PluginItemState::pluginId)).containsExactlyElementsOf(scheduledIds)
     assertThat(scheduled.visibleItems.dropLast(1)).allSatisfy { assertThat(it.rowInput?.operationInProgress).isTrue() }
     controller.setSectionExpanded(PluginSectionId.Installed, false)
     assertThat(installedSection().expanded).isFalse()
@@ -555,7 +559,7 @@ internal class UnifiedPluginsPageSourceCoordinatorTest {
 
     val installed = installedSection()
     assertThat(installed.items.map(PluginItemState::pluginId)).containsExactlyElementsOf(
-      (listOf(latest) + dependencies + first + existing.model + updateDependency).map(PluginUiModel::pluginId)
+      scheduledIds + updateDependency.pluginId
     )
     assertThat(installed.items.take(4)).allSatisfy {
       assertThat(it.rowInput?.operationInProgress).isFalse()

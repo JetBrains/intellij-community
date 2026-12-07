@@ -314,14 +314,14 @@ Untested: No focused test covers the complete Settings menu or the staged automa
     `manual check clears cached results before requesting all providers`
   )
   [@test] ../../testSrc/com/intellij/ide/plugins/unified/UnifiedPluginUpdateAllControllerTest.kt (
-     `clearing available updates preserves active progress and prepared restart`
+    `clearing available updates preserves active progress and prepared restart`
   )
 
 - After a successful disk installation, the page must clear the Plugins search and select the installed plugin before Apply.
 - The page must scroll the selected row into view and expand its section when necessary.
   [@test] ../../testSrc/com/intellij/ide/plugins/UnifiedPluginsPageSessionTest.kt (
     `disk install selects the new plugin before Apply`;
-     `disk install clears the search and selects the new plugin`
+    `disk install clears the search and selects the new plugin`
   )
 
 - Repository, proxy, and certificate changes must refresh the page after a successful edit.
