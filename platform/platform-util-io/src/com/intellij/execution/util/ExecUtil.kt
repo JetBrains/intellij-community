@@ -145,8 +145,7 @@ object ExecUtil {
     execAndGetOutput(sudoCommand(commandLine, prompt))
 
   internal fun escapeAppleScriptArgument(arg: String): @NlsSafe String =
-    if (arg == "&&") "\"$arg\"" // support multiple commands separated with &&
-    else "quoted form of \"${arg.replace("\"", "\\\"").replace("\\", "\\\\")}\""
+    "quoted form of \"${arg.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
   @ApiStatus.Internal
   @JvmStatic
