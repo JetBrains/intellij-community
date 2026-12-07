@@ -1403,6 +1403,12 @@ class GradleConfiguratorTest : KotlinGradleImportingTestCase() {
     }
 
     @Test
+    @TargetVersions("<9.0.0")
+    fun testEnableNameBasedDestructuringWithoutFoundKotlinVersion() {
+        addLanguageFeature(LanguageFeature.NameBasedDestructuring)
+    }
+
+    @Test
     @TargetVersions("4.7 <=> 7.6.x")
     fun testEnableFeatureSupportToExistentArgumentsWithXFlag() = testEnableFeatureSupportToExistentArguments()
 

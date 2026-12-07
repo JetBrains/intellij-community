@@ -10,6 +10,11 @@ import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
 object CliArgumentStringBuilder {
     const val LANGUAGE_FEATURE_FLAG_PREFIX: String = "-XXLanguage:"
 
+    /**
+     * Matches a group of allowed values, such as `{only-syntax|name-mismatch|complete}`, and captures the first value.
+     */
+    private val FLAG_VALUE_ALTERNATIVES_REGEX: Regex = Regex("""\{([^|}]*)[^}]*}""")
+
     private val featuresWithComplexArguments: Map<Pair<LanguageFeature, LanguageFeature.State>, String> = mapOf(
         (PropertyParamAnnotationDefaultTargetMode to LanguageFeature.State.ENABLED) to "-Xannotation-default-target=param-property",
         (PropertyParamAnnotationDefaultTargetMode to LanguageFeature.State.DISABLED) to "-Xannotation-default-target=first-only-warn",
@@ -42,7 +47,7 @@ object CliArgumentStringBuilder {
         val dedicatedFlag = dedicatedFlagInfo?.run {
             val (xFlag, xFlagSinceVersion) = this
             if (kotlinVersion == null || xFlagSinceVersion == null || kotlinVersion.kotlinVersion >= xFlagSinceVersion) xFlag else null
-        }
+        }?.replace(FLAG_VALUE_ALTERNATIVES_REGEX) { it.groupValues[1] }
         val specialCompilerArgument = featuresWithComplexArguments[this to state]
 
         return when {
