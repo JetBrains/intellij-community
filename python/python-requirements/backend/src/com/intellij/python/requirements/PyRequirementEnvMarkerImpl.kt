@@ -46,7 +46,7 @@ data class PyRequirementEnvMarkerImpl(
     }
 
     return when (relation) {
-      PyRequirementEnvMarkerRelation.LT -> platformValue <= values[0]
+      PyRequirementEnvMarkerRelation.LT -> platformValue < values[0]
       PyRequirementEnvMarkerRelation.LTE -> platformValue <= values[0]
       PyRequirementEnvMarkerRelation.GT -> platformValue > values[0]
       PyRequirementEnvMarkerRelation.GTE -> platformValue >= values[0]

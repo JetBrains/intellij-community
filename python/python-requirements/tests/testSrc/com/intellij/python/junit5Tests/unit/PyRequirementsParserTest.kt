@@ -160,6 +160,26 @@ class PyRequirementsParserTest(val project: Project) {
     assertEquals(true, envMarker.matches(platformData))
   }
 
+  /** A string marker compares strictly with `<`, so the value itself does not match (PY-94737). */
+  @Test
+  fun testStringMarkerLessThanIsStrict() {
+    val req = PyRequirementParser.fromLine("mypackage; platform_release < '6.1'", project)
+    val envMarker = checkNotNull(req?.environmentMarker)
+
+    assertEquals(false, envMarker.matches(mapOf(PyRequirementEnvMarkerType.PLATFORM_RELEASE to "6.1")))
+    assertEquals(true, envMarker.matches(mapOf(PyRequirementEnvMarkerType.PLATFORM_RELEASE to "6.0")))
+  }
+
+  /** `implementation_name` is a marker of PEP 508, so the parser keeps it (PY-94737). */
+  @Test
+  fun testImplementationNameMarker() {
+    val req = PyRequirementParser.fromLine("mypackage; implementation_name == 'pypy'", project)
+    val envMarker = assertInstanceOf<PyRequirementEnvMarkerImpl>(req?.environmentMarker)
+
+    assertEquals(PyRequirementEnvMarkerType.IMPLEMENTATION_NAME, envMarker.type)
+    assertEquals(false, envMarker.matches(mapOf(PyRequirementEnvMarkerType.IMPLEMENTATION_NAME to "cpython")))
+  }
+
   @ParameterizedTest
   @ValueSource(strings = [
     "urllib3 [ extra1, extra2 ] @ https://github.com/urllib3/urllib3/archive/refs/tags/1.26.8.zip ; " +
