@@ -13,6 +13,8 @@ import com.intellij.platform.lsp.api.Lsp4jServer
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspServerNotificationsHandler
 import com.intellij.platform.lsp.api.LspServerState
+import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsCustomizer
+import com.intellij.platform.lsp.api.customization.LspDocumentHighlightsSupport
 import com.intellij.platform.lsp.api.customization.LspFindReferencesCustomizer
 import com.intellij.platform.lsp.api.customization.LspFindReferencesDisabled
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer
@@ -32,6 +34,7 @@ import com.intellij.python.pyrefly.PyreflyConfiguration
 import com.intellij.python.pyrefly.PyreflyExecutableProvider
 import com.intellij.python.pyrefly.PyreflyPyTool
 import com.intellij.python.pyrefly.PyreflyUsageCollector
+import com.intellij.psi.PsiFile
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.name
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +87,10 @@ class PyreflyLspClientDescriptor(
     // A getter, because the base customizer reads the Documentation setting on each call.
     override val hoverCustomizer: LspHoverCustomizer
       get() = if (runsBundledPyrefly) LspHoverDisabled else super.hoverCustomizer
+
+    // Without `documentHighlight`, caret highlighting searches the usages in the whole workspace.
+    override val documentHighlightsCustomizer: LspDocumentHighlightsCustomizer =
+      if (runsBundledPyrefly) PyreflyDocumentHighlights else super.documentHighlightsCustomizer
 
     override val diagnosticsSupport: PyLspToolDiagnosticsSupport = object : PyLspToolDiagnosticsSupport() {
       override val showSourceAndCode: Boolean
@@ -259,4 +266,8 @@ class PyreflyLspClientDescriptor(
       System.getProperty(PYREFLY_BINARY_PATH_PROPERTY)?.takeIf { it.isNotBlank() }?.let(Path::of)
       ?: PyreflyExecutableProvider.getExecutable()
   }
+}
+
+private object PyreflyDocumentHighlights : LspDocumentHighlightsSupport() {
+  override fun shouldAskServerForDocumentHighlights(psiFile: PsiFile): Boolean = true
 }
