@@ -25,6 +25,7 @@ import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.SymbolKind
 import org.eclipse.lsp4j.TypeHierarchyItem
@@ -76,6 +77,9 @@ internal class LspTypeHierarchyTest {
 
   private fun implItem(uri: String): TypeHierarchyItem =
     TypeHierarchyItem("Impl", SymbolKind.Class, uri, range(1, 0, 1, 17), range(1, 6, 1, 10))
+
+  private fun otherItem(uri: String): TypeHierarchyItem =
+    TypeHierarchyItem("Other", SymbolKind.Interface, uri, range(0, 0, 0, 14), range(0, 10, 0, 14))
 
   @Nested
   inner class TypeHierarchySupported {
@@ -191,6 +195,60 @@ internal class LspTypeHierarchyTest {
       serverSession.awaitExpected()
     }
 
+    @Test
+    fun `partial result chunks become the supertypes when the final response is empty`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("typesStream1.txt", "interface Base\nclass Im<caret>pl : Base").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      // the subtypes view opens first, and each view prepares its own root
+      repeat(2) {
+        serverSession.expectRequest(serverSession.PREPARE_TYPE_HIERARCHY, { it.position == Position(1, 8) }) {
+          listOf(implItem(fileUri))
+        }
+      }
+      serverSession.expectRequest(serverSession.TYPE_HIERARCHY_SUBTYPES) { emptyList() }
+      serverSession.expectRequest(serverSession.TYPE_HIERARCHY_SUPERTYPES, { it.item.name == "Impl" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(baseItem(fileUri))))
+        }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(otherItem(fileUri))))
+        }
+        // A server that streams the results returns an empty final response
+        emptyList()
+      }
+
+      val browser = requireTypeHierarchy()
+      assertEquals("Impl", browser.shownTree().text)
+      browser.showView(TypeHierarchyBrowserBase.getSupertypesHierarchyType())
+      val tree = browser.shownTree()
+
+      assertEquals("Impl\n  Base\n  Other", tree.text)
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `a subtype in a chunk and in the final response becomes one node`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("typesStream2.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.PREPARE_TYPE_HIERARCHY) { listOf(baseItem(fileUri)) }
+      serverSession.expectRequest(serverSession.TYPE_HIERARCHY_SUBTYPES, { it.item.name == "Base" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(implItem(fileUri))))
+        }
+        // A misbehaving server repeats the streamed subtype in the final response; a duplicate would render as two nodes
+        listOf(implItem(fileUri))
+      }
+
+      val tree = requireTypeHierarchy().shownTree()
+
+      assertEquals("Base\n  Impl", tree.text)
+      serverSession.awaitExpected()
+    }
+
     private suspend fun assertEmptyTree(fileName: String, prepareAnswer: suspend () -> List<TypeHierarchyItem>) {
       val virtualFile = codeInsightFixture.configureByText(fileName, TEXT).virtualFile
       val serverSession = fakeLspIntegration.serverSession(virtualFile)
@@ -252,6 +310,8 @@ internal class LspTypeHierarchyTest {
       configureServerCapabilities = {
         typeHierarchyProvider = Either.forLeft(true)
       },
+      // The tree asks for the subtypes or supertypes of a node it shows, in the background, to know whether the node can expand
+      allowUnmatched = { DOCUMENT_SYNC + TYPE_HIERARCHY_SUBTYPES + TYPE_HIERARCHY_SUPERTYPES },
     )
 
   private fun range(startLine: Int, startChar: Int, endLine: Int, endChar: Int): Range =
