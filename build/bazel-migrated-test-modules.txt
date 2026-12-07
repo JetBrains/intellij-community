@@ -208,6 +208,7 @@ intellij.kotlin.propertyBased.tests
 intellij.lombok.tests
 intellij.markdown.jewel.tests
 intellij.markdown.tests
+intellij.markdown.tests.jcef
 intellij.maven.groovy.tests
 intellij.maven.integration.tests
 intellij.maven.integration.tests.docker

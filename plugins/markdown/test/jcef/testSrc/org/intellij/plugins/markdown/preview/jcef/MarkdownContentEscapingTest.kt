@@ -3,6 +3,7 @@ package org.intellij.plugins.markdown.preview.jcef
 
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.testFramework.common.BazelTestUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.intellij.plugins.markdown.MarkdownTestingUtil
@@ -70,6 +71,11 @@ class MarkdownContentEscapingTest: MarkdownJcefTestCase() {
   }
 
   companion object {
-    private val testPath = FileUtil.join(MarkdownTestingUtil.TEST_DATA_PATH, "preview", "jcef", "escaping")
+    private val testPath = if (BazelTestUtil.isUnderBazelTest) {
+      BazelTestUtil.getFileFromBazelRuntime("@community//plugins/markdown/test:data/preview/jcef/escaping").toString()
+    }
+    else {
+      FileUtil.join(MarkdownTestingUtil.TEST_DATA_PATH, "preview", "jcef", "escaping")
+    }
   }
 }

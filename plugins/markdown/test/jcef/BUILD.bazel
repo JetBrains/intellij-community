@@ -1,6 +1,33 @@
 load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
+load("@community//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "IJ_TARGET_PLATFORMS", "select_for_target_platform")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+jps_test(
+    name = "jcef_test",
+    data = ["//plugins/markdown/test:jcef_test_data"] + select_for_target_platform(
+        {platform: ["@jcef_%s//:files" % platform] for platform in IJ_TARGET_PLATFORMS},
+        default = [],
+    ),
+    env = {"DBUS_SESSION_BUS_ADDRESS": "disabled:"},
+    env_inherit = [
+        "DISPLAY",
+        "XAUTHORITY",
+    ],
+    jvm_flags = [
+        "-Dintellij.test.standalone=true",
+        "-Djava.awt.headless=false",
+        "-Dide.browser.jcef.testMode.enabled=true",
+        "-Dide.browser.jcef.markdownView.osr.enabled=true",
+    ] + select_for_target_platform(
+        {platform: ["-Dmarkdown.tests.jcef.archive=$(rlocationpath @jcef_%s//:files)" % platform] for platform in IJ_TARGET_PLATFORMS},
+        default = [],
+    ),
+    tags = ["markdown-jcef-tests"],
+    runtime_deps = [":jcef_test_lib"],
+)
+
+### skip generation section `test intellij.markdown.tests.jcef`
 
 ### auto-generated section `build intellij.markdown.tests.jcef` start
 jvm_library(
@@ -132,6 +159,7 @@ jvm_library(
         "//plugins/git4idea/backend",
         "//platform/productMode",
         "//plugins/markdown/test/testFramework",
+        "//platform/bazel-runfiles",
     ],
 )
 ### auto-generated section `build intellij.markdown.tests.jcef` end
@@ -142,10 +170,3 @@ jps_module(
     target = "jcef_test_lib",
 )
 ### auto-generated section `iml intellij.markdown.tests.jcef` end
-
-### auto-generated section `test intellij.markdown.tests.jcef` start
-jps_test(
-    name = "jcef_test",
-    runtime_deps = [":jcef_test_lib"],
-)
-### auto-generated section `test intellij.markdown.tests.jcef` end

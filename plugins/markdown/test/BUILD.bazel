@@ -2,6 +2,12 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+filegroup(
+    name = "jcef_test_data",
+    srcs = glob(["data/preview/jcef/**/*"]),
+    visibility = ["//plugins/markdown/test/jcef:__pkg__"],
+)
+
 jps_test(
     name = "tests_test",
     timeout = "long",
