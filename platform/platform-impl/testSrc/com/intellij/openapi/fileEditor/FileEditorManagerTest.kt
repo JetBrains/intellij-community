@@ -651,7 +651,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       if (subclass) object : PsiFileNode(project, psiFile, null) {} else PsiFileNode(project, psiFile, null)
     }
     val navigation = launch {
-      node.navigateAsync(requestFocus)
+      node.navigateAsync(NavigationOptions.defaultOptions().requestFocus(requestFocus))
     }
     try {
       started.await()
@@ -684,7 +684,7 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
       }
     }
 
-    node.navigateAsync(true)
+    node.navigateAsync(NavigationOptions.requestFocus())
     assertThat(navigatedOnEdt.await()).isTrue()
     withContext(Dispatchers.EDT) {
       assertThat(manager.isFileOpen(file)).isFalse()

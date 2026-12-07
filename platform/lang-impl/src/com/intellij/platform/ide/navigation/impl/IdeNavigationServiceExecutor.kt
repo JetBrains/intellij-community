@@ -51,7 +51,7 @@ class IdeNavigationServiceExecutor {
         navigate(navigatable, options)
       }
       is AsyncNavigatable -> {
-        navigatable.navigateAsync(options.requestFocus)
+        navigatable.navigateAsync(options)
       }
       else -> {
         val descriptor = platformDescriptor(navigatable)

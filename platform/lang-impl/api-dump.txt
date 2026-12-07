@@ -3264,7 +3264,6 @@ c:com.intellij.ide.projectView.impl.nodes.PsiFileNode
 - getChildrenImpl():java.util.Collection
 - getTitle():java.lang.String
 - f:navigate(Z):V
-- navigateAsync(Z,kotlin.coroutines.Continuation):java.lang.Object
 - pf:navigateToFileAsync(Z,kotlin.coroutines.Continuation):java.lang.Object
 - p:updateImpl(com.intellij.ide.projectView.PresentationData):V
 f:com.intellij.ide.projectView.impl.nodes.PsiFileNode$ExtensionSortKey

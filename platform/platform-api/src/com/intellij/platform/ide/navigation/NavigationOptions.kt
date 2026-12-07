@@ -10,6 +10,13 @@ import org.jetbrains.annotations.ApiStatus.Internal
 @ApiStatus.NonExtendable
 interface NavigationOptions {
   /**
+   * Tells whether the navigation requests the focus.
+   * It holds the last value of [requestFocus]. `forceFocus(true)` also sets it to `true`.
+   */
+  @get:Experimental
+  val requestFocus: Boolean
+
+  /**
    * Sets whether to request the focus.
    *
    * Default: `true`.
@@ -139,7 +146,7 @@ interface NavigationOptions {
   @Internal
   @ConsistentCopyVisibility
   data class Impl internal constructor(
-    val requestFocus: Boolean,
+    override val requestFocus: Boolean,
     val preserveCaret: Boolean,
     // some UI uses single-click navigation instead of double-click; in this case we want only source navigation
     // but not opening library settings (https://youtrack.jetbrains.com/issue/IJPL-157790)
