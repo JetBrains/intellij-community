@@ -487,8 +487,8 @@ internal fun readPublishedPluginManifest(manifest: Path): List<PublishedPluginZi
  * ([LayoutAssetSpec.omitted]), and returns the directory of the generated files by the zip. The zip of the plugin gets these
  * files in addition to its pool.
  *
- * Such a generator runs in the build of the scripts while it lays out the plugin: the sources jar of the Go plugin, and the
- * pre-built shared index of the JavaScript plugin. Each generator checks its own build step, as in that build.
+ * Such a generator runs in the build of the scripts while it lays out the plugin, such as the pre-built shared index of the
+ * JavaScript plugin. Each generator checks its own build step, as in that build.
  */
 private fun generateOmittedPluginResources(context: BuildContext, zips: List<PublishedPluginZip>, generatedDir: Path): Map<String, Path> {
   val layouts = getPluginLayoutsByJpsModuleNames(modules = zips.map { it.module }.distinct(), productLayout = context.productProperties.productLayout, toPublish = true)
