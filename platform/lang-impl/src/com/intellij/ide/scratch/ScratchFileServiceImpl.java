@@ -40,7 +40,7 @@ import com.intellij.openapi.fileTypes.SyntaxHighlighter;
 import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory;
 import com.intellij.openapi.fileTypes.SyntaxHighlighterProvider;
 import com.intellij.openapi.fileTypes.UnknownFileType;
-import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.progress.Cancellation;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectCloseListener;
@@ -304,7 +304,7 @@ public final class ScratchFileServiceImpl extends ScratchFileService implements 
     @Override
     public @Nullable FileType detect(@NotNull VirtualFile file, @NotNull ByteSequence firstBytes, @Nullable CharSequence firstCharsIfText) {
       if (firstCharsIfText == null) return null;
-      return ProgressManager.getInstance().computeInNonCancelableSection(() -> {
+      return Cancellation.computeInNonCancelableSection(() -> {
         FileType byName = FileTypeManager.getInstance().getFileTypeByFileName(file.getName());
         RootType rootType = byName != UnknownFileType.INSTANCE ? null : findRootType(file);
         return rootType != null ? PlainTextFileType.INSTANCE : null;
