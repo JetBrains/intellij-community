@@ -8,17 +8,15 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.text.StringUtilRt
 import com.intellij.platform.lsp.util.Lsp4jService
 import org.eclipse.lsp4j.Location
-import org.eclipse.lsp4j.jsonrpc.json.MessageJsonHandler
 
 internal class Lsp4jServiceImpl : Lsp4jService() {
   override fun extractLocationsFromJson(arguments: List<Any>?): List<Location>? {
     if (arguments.isNullOrEmpty()) return null
 
-    val jsonHandler = MessageJsonHandler(emptyMap())
     for (arg in arguments) {
-      val jsonElement = jsonHandler.gson.toJsonTree(arg)
+      val jsonElement = lsp4jGson.toJsonTree(arg)
       if (jsonElement.isJsonArray && looksLikeLocationArray(jsonElement.asJsonArray)) {
-        return jsonHandler.gson.fromJson(jsonElement, Array<Location>::class.java).toList()
+        return lsp4jGson.fromJson(jsonElement, Array<Location>::class.java).toList()
       }
     }
     return null

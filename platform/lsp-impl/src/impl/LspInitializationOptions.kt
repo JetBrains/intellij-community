@@ -3,7 +3,7 @@ package com.intellij.platform.lsp.impl
 
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.platform.lsp.api.LspPluginServerConfiguration
-import org.eclipse.lsp4j.jsonrpc.json.MessageJsonHandler
+import com.intellij.platform.lsp.impl.util.lsp4jGson
 import org.jetbrains.annotations.ApiStatus
 
 /** Parses JSON initialization options from an LSP server configuration. */
@@ -14,7 +14,7 @@ fun LspPluginServerConfiguration.createInitializationOptions(): Any? {
   }
 
   return try {
-    MessageJsonHandler(emptyMap()).gson.fromJson(initializationOptions, Map::class.java)
+    lsp4jGson.fromJson(initializationOptions, Map::class.java)
   }
   catch (e: RuntimeException) {
     thisLogger().warn("Invalid JSON in initialization options for '$name': ${e.message}")
