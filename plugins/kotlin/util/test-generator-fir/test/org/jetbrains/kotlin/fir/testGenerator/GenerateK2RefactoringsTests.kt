@@ -55,7 +55,7 @@ import org.jetbrains.kotlin.testGenerator.model.testGroup
 
 internal fun MutableTWorkspace.generateK2RefactoringsTests() {
     testGroup("refactorings/kotlin.refactorings.tests.k2", category = REFACTORING) {
-        testClass<AbstractK2ChangeSignatureRenameTest> {
+        testClass<AbstractK2ChangeSignatureRenameTest>(junit5 = Junit5Suite()) {
             model("../../rename.k2/testData/rename/companionConflicts", pattern = Patterns.KT_OR_JAVA, flatten = true)
         }
 
