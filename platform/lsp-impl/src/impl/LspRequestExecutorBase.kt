@@ -94,6 +94,29 @@ abstract class LspRequestExecutorBase(private val lspClient: LspClientImpl) {
     }
   }
 
+  /**
+   * Sends a request with a `partialResultToken`, decodes every chunk with [chunkDecoder] on the calling thread,
+   * and collects the items. Use it for a caller that needs the complete result: the chunks and the final
+   * response of the server together. See [sendRequestWithPartialResultsSync] for the wait and the timeout contract.
+   */
+  @RequiresBackgroundThread
+  internal fun <Lsp4jResponse, T : Any> collectPartialResultsSync(
+    idleTimeoutMs: Int? = null,
+    chunkDecoder: (ProgressParams) -> List<T>,
+    lsp4jSender: (Lsp4jServer, partialResultToken: Either<String, Int>) -> CompletableFuture<Lsp4jResponse>,
+  ): ChunksAndResponse<T, Lsp4jResponse> {
+    val chunkItems = ArrayList<T>()
+    val response = sendRequestWithPartialResultsSync(
+      idleTimeoutMs = idleTimeoutMs,
+      chunkConsumer = { chunks ->
+        chunks.flatMapTo(chunkItems, chunkDecoder)
+        true
+      },
+      lsp4jSender = lsp4jSender,
+    )
+    return ChunksAndResponse(chunkItems, response)
+  }
+
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
   internal fun <Lsp4jResponse> sendRequestSync(
     timeoutMs: Int = DEFAULT_REQUEST_TIMEOUT_MS,
@@ -330,3 +353,10 @@ abstract class LspRequestExecutorBase(private val lspClient: LspClientImpl) {
 
   abstract fun afterShutdown()
 }
+
+/**
+ * The partial result chunks of one request and its final response.
+ * [response] is `null` after an error or a timeout, and [chunkItems] then holds what arrived before it.
+ * An empty [chunkItems] with a `null` [response] means that the request gave no result.
+ */
+internal class ChunksAndResponse<out T, out Lsp4jResponse>(val chunkItems: List<T>, val response: Lsp4jResponse?)
