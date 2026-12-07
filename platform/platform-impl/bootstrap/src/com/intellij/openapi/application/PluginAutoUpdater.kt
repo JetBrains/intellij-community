@@ -55,7 +55,7 @@ object PluginAutoUpdater {
     val allUpdates = safeConsumeUpdates(logDeferred)
     val updates = mutableMapOf<PluginId, PluginUpdateInfo>()
 
-    for ([pluginId, info] in allUpdates.entries) {
+    for ((pluginId, info) in allUpdates.entries) {
       runCatching {
         when {
           !Path.of(info.pluginPath).exists() ->

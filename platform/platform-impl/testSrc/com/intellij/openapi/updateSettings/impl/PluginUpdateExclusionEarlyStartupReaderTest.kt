@@ -29,7 +29,7 @@ internal class PluginUpdateExclusionEarlyStartupReaderTest {
       PluginId.getId("ignored.update.plugin") to Exclusion.FromUpdate,
     )
     try {
-      expected.forEach { [pluginId, exclusion] -> service.setExcluded(pluginId, exclusion) }
+      expected.forEach { (pluginId, exclusion) -> service.setExcluded(pluginId, exclusion) }
 
       timeoutRunBlocking {
         ApplicationManager.getApplication().stateStore.save(forceSavingAllSettings = true)
