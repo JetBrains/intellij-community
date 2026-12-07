@@ -4,10 +4,18 @@ package org.jetbrains.kotlin.idea.base.projectStructure.scope
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.workspaceModel.core.fileIndex.FileSetSearchScope
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileKind
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSet
+import com.intellij.workspaceModel.core.fileIndex.impl.ModuleOrLibrarySourceRootData
+import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
+import com.intellij.workspaceModel.ide.legacyBridge.SourceRootTypeRegistry
+import com.intellij.workspaceModel.ide.legacyBridge.findModuleEntity
 import it.unimi.dsi.fastutil.objects.Object2IntMap
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.jps.model.java.JavaResourceRootType
 import org.jetbrains.jps.model.java.JavaSourceRootType
+import org.jetbrains.jps.model.module.JpsModuleSourceRootType
 import org.jetbrains.kotlin.config.KotlinSourceRootType
 import org.jetbrains.kotlin.idea.base.projectStructure.KotlinBaseProjectStructureBundle
 import org.jetbrains.kotlin.idea.base.projectStructure.scope.ModuleSourcesScope.SourceRootKind
@@ -21,7 +29,7 @@ import org.jetbrains.kotlin.idea.base.projectStructure.scope.ModuleSourcesScope.
 class ModuleSourcesScope(
     private val module: Module,
     private val sourceRootKind: SourceRootKind,
-) : AbstractVirtualFileRootsScope(module.project), CombinableSourceAndClassRootsScope {
+) : AbstractVirtualFileRootsScope(module.project), CombinableSourceAndClassRootsScope, FileSetSearchScope {
     /**
      * The kind of source roots covered by the [ModuleSourcesScope].
      */
@@ -44,6 +52,24 @@ class ModuleSourcesScope(
     override val includesLibrarySourceRoots: Boolean get() = false
 
     override fun getFileRoot(file: VirtualFile): VirtualFile? = myProjectFileIndex.getModuleSourceOrLibraryClassesRoot(file)
+
+    /**
+     * The file sets of the source roots of the module entity that have the [sourceRootKind].
+     * The condition on a file set is the one of the lookup in [getFileRoot].
+     */
+    private val fileSets: Collection<WorkspaceFileSet>? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        module.findModuleEntity()?.let { moduleEntity ->
+            val fileIndex = WorkspaceFileIndexEx.getInstance(module.project)
+            val sourceRootTypes = SourceRootTypeRegistry.getInstance()
+            moduleEntity.contentRoots
+                .flatMap { contentRoot -> contentRoot.sourceRoots }
+                .filter { sourceRoot -> sourceRootTypes.findTypeById(sourceRoot.rootTypeId)?.hasKind(sourceRootKind) == true }
+                .flatMap { sourceRoot -> fileIndex.getFileSetsOf(sourceRoot) }
+                .filter { fileSet -> fileSet.kind.isContent && fileSet.data is ModuleOrLibrarySourceRootData }
+        }
+    }
+
+    override fun fileSets(): Collection<WorkspaceFileSet>? = fileSets
 
     override fun isSearchInModuleContent(aModule: Module): Boolean = aModule == module
 
@@ -78,20 +104,22 @@ private fun calculateRootsSet(module: Module, sourceRootKind: SourceRootKind): L
     for (contentEntry in moduleRootManager.contentEntries) {
         contentEntry
             .sourceFolders
-            .filter { sourceFolder ->
-                when (sourceFolder.rootType) {
-                    is JavaResourceRootType -> false
-                    is JavaSourceRootType, is KotlinSourceRootType -> {
-                        when (sourceRootKind) {
-                            SourceRootKind.PRODUCTION -> !sourceFolder.isTestSource
-                            SourceRootKind.TESTS -> sourceFolder.isTestSource
-                        }
-                    }
-                    else -> false
-                }
-            }
+            .filter { sourceFolder -> sourceFolder.rootType.hasKind(sourceRootKind) }
             .mapNotNullTo(roots) { it.file }
     }
 
     return roots
 }
+
+/** Returns whether a source root of this type is a root of a [ModuleSourcesScope] of [sourceRootKind]. */
+private fun JpsModuleSourceRootType<*>.hasKind(sourceRootKind: SourceRootKind): Boolean =
+    when (this) {
+        is JavaResourceRootType -> false
+        is JavaSourceRootType, is KotlinSourceRootType -> {
+            when (sourceRootKind) {
+                SourceRootKind.PRODUCTION -> !isForTests
+                SourceRootKind.TESTS -> isForTests
+            }
+        }
+        else -> false
+    }

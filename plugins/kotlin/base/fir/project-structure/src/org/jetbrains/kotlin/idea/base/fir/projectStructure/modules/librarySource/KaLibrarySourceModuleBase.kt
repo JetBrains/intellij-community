@@ -7,6 +7,11 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.workspaceModel.core.fileIndex.FileSetSearchScope
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileKind
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSet
+import com.intellij.workspaceModel.core.fileIndex.fileSetsOfEntity
+import com.intellij.workspaceModel.core.fileIndex.impl.ModuleOrLibrarySourceRootData
 import it.unimi.dsi.fastutil.objects.Object2IntMap
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KaModuleBase
@@ -51,8 +56,17 @@ private class KaLibrarySourceScope(
     private val entityId: SymbolicEntityId<*>,
     sourceRoots: Array<VirtualFile>,
     project: Project,
-) : LibraryScopeBase(project, /* classes = */ VirtualFile.EMPTY_ARRAY, sourceRoots), CombinableSourceAndClassRootsScope {
+) : LibraryScopeBase(project, /* classes = */ VirtualFile.EMPTY_ARRAY, sourceRoots), CombinableSourceAndClassRootsScope, FileSetSearchScope {
     override fun getFileRoot(file: VirtualFile): VirtualFile? = myIndex.getSourceRootForFile(file)
+
+    /** The source roots of the entity. The condition is the one of `ProjectFileIndex.getSourceRootForFile`. */
+    private val fileSets: Collection<WorkspaceFileSet>? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        fileSetsOfEntity(requireNotNull(project), entityId) { fileSet ->
+            (fileSet.kind.isContent || fileSet.kind == WorkspaceFileKind.EXTERNAL_SOURCE) && fileSet.data is ModuleOrLibrarySourceRootData
+        }
+    }
+
+    override fun fileSets(): Collection<WorkspaceFileSet>? = fileSets
 
     override val roots: Object2IntMap<VirtualFile> get() = entries
     override val modules: Set<Module> get() = emptySet()

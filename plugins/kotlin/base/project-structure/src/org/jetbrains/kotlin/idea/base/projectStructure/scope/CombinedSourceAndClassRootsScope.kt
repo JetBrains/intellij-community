@@ -6,6 +6,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.impl.VirtualFileEnumeration
+import com.intellij.workspaceModel.core.fileIndex.FileSetSearchScope
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSet
 import it.unimi.dsi.fastutil.objects.Object2IntMap
 import org.jetbrains.annotations.ApiStatus
 
@@ -28,8 +30,9 @@ class CombinedSourceAndClassRootsScope private constructor(
     override val modules: Set<Module>,
     override val includesLibraryClassRoots: Boolean,
     override val includesLibrarySourceRoots: Boolean,
+    private val parts: List<CombinableSourceAndClassRootsScope>,
     project: Project,
-) : AbstractVirtualFileRootsScope(project), CombinableSourceAndClassRootsScope {
+) : AbstractVirtualFileRootsScope(project), CombinableSourceAndClassRootsScope, FileSetSearchScope {
     override fun getFileRoot(file: VirtualFile): VirtualFile? {
         myProjectFileIndex.getModuleSourceOrLibraryClassesRoot(file)?.let { return it }
         if (includesLibrarySourceRoots) {
@@ -37,6 +40,21 @@ class CombinedSourceAndClassRootsScope private constructor(
         }
         return null
     }
+
+    /**
+     * The file sets of all [parts], or `null` when one part tells none.
+     * With library source roots, [getFileRoot] makes a second lookup, so the scope tells no file sets.
+     */
+    private val fileSets: Collection<WorkspaceFileSet>? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        when {
+            includesLibrarySourceRoots -> null
+            else -> parts.fold(emptyList<WorkspaceFileSet>() as List<WorkspaceFileSet>?) { fileSets, part ->
+                fileSets?.let { (part as? FileSetSearchScope)?.fileSets()?.let { fileSetsOfPart -> fileSets + fileSetsOfPart } }
+            }
+        }
+    }
+
+    override fun fileSets(): Collection<WorkspaceFileSet>? = fileSets
 
     override fun isSearchInModuleContent(aModule: Module): Boolean = aModule in modules
 
@@ -68,6 +86,7 @@ class CombinedSourceAndClassRootsScope private constructor(
                 modules,
                 includesLibraryClassRoots = includesLibraryClassRoots,
                 includesLibrarySourceRoots = includesLibrarySourceRoots,
+                parts = scopes,
                 project,
             )
         }

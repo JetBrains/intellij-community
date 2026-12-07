@@ -7,6 +7,12 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.libraries.Library
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.workspaceModel.core.fileIndex.FileSetSearchScope
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileKind
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSet
+import com.intellij.workspaceModel.core.fileIndex.fileSetsOfEntity
+import com.intellij.workspaceModel.core.fileIndex.impl.ModuleOrLibrarySourceRootData
+import com.intellij.workspaceModel.ide.impl.legacyBridge.library.LibraryBridge
 import it.unimi.dsi.fastutil.objects.Object2IntMap
 
 
@@ -15,8 +21,22 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap
 class LibrarySourcesScope(
     project: Project,
     private val library: Library
-) : LibraryScopeBase(project, VirtualFile.EMPTY_ARRAY, library.getFiles(OrderRootType.SOURCES)), CombinableSourceAndClassRootsScope {
+) : LibraryScopeBase(project, VirtualFile.EMPTY_ARRAY, library.getFiles(OrderRootType.SOURCES)), CombinableSourceAndClassRootsScope, FileSetSearchScope {
     override fun getFileRoot(file: VirtualFile): VirtualFile? = myIndex.getSourceRootForFile(file)
+
+    /**
+     * The source roots of the entity of the library. The condition is the one of `ProjectFileIndex.getSourceRootForFile`.
+     * A library that is not in the workspace model tells no file sets.
+     */
+    private val fileSets: Collection<WorkspaceFileSet>? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        (library as? LibraryBridge)?.let { library ->
+            fileSetsOfEntity(requireNotNull(project), library.libraryId) { fileSet ->
+                (fileSet.kind.isContent || fileSet.kind == WorkspaceFileKind.EXTERNAL_SOURCE) && fileSet.data is ModuleOrLibrarySourceRootData
+            }
+        }
+    }
+
+    override fun fileSets(): Collection<WorkspaceFileSet>? = fileSets
 
     override val roots: Object2IntMap<VirtualFile> get() = entries
     override val modules: Set<Module> get() = emptySet()
