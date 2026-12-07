@@ -2,7 +2,6 @@
 package com.jetbrains.performancePlugin.commands
 
 import com.intellij.ide.DataManager
-import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionUiKind
@@ -19,6 +18,7 @@ import com.intellij.openapi.ui.playback.PlaybackContext
 import com.intellij.openapi.ui.playback.commands.PlaybackCommandCoroutineAdapter
 import com.jetbrains.performancePlugin.utils.EditorUtils
 import com.jetbrains.performancePlugin.utils.findTypingTarget
+import com.jetbrains.performancePlugin.utils.focusProjectWindowForTyping
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -54,9 +54,7 @@ class DelayEditorActionCommand(text: String, line: Int) : PlaybackCommandCorouti
     val times = arguments[3].toInt()
     val action = requireNotNull(ActionManager.getInstance().getAction(actionId)) { "No action '$actionId'" }
 
-    withContext(Dispatchers.EDT) {
-      ProjectUtil.focusProjectWindow(project, true)
-    }
+    focusProjectWindowForTyping(project)
     val editor = withTimeout(10.seconds) {
       var editor = findTypingEditor(project)
       while (editor == null) {

@@ -2,7 +2,6 @@
 package com.jetbrains.performancePlugin.commands
 
 import com.intellij.ide.DataManager
-import com.intellij.ide.impl.ProjectUtil
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.writeIntentReadAction
@@ -17,6 +16,7 @@ import com.jetbrains.performancePlugin.utils.DaemonCodeAnalyzerListener
 import com.jetbrains.performancePlugin.utils.DaemonCodeAnalyzerResult
 import com.jetbrains.performancePlugin.utils.HighlightingTestUtil
 import com.jetbrains.performancePlugin.utils.findTypingTarget
+import com.jetbrains.performancePlugin.utils.focusProjectWindowForTyping
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.context.Context
 import kotlinx.coroutines.CompletableDeferred
@@ -60,9 +60,7 @@ class DelayTypeCommand(text: String, line: Int) : PlaybackCommandCoroutineAdapte
     val calculateAnalyzesTime = argumentList.size > 2 && argumentList[2].toBoolean()
     val disableWriteProtection = argumentList.size > 3 && argumentList[3].toBoolean()
 
-    withContext(Dispatchers.EDT) {
-      ProjectUtil.focusProjectWindow(project, true)
-    }
+    focusProjectWindowForTyping(project)
 
     runBlocking {
       withTimeout(10.seconds) {
