@@ -15,6 +15,8 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.openapi.ui.popup.util.BaseListPopupStep
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.RegisterToolWindowTaskData
 import com.intellij.openapi.wm.ToolWindow
@@ -30,15 +32,18 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.toolWindow.ToolWindowButtonManager
 import com.intellij.toolWindow.ToolWindowPaneOldButtonManager
+import com.intellij.ui.popup.list.ListPopupImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import javax.swing.JPanel
 
 private const val ID = "LifecycleTestToolWindow"
 
 /**
  * The manager that an action of a tool-window title acts on, see [getToolWindowManagerForEvent].
+ * The test also checks when a focus change hides an auto-hide tool window, see [hideIfAutoHideToolWindowLostFocus].
  * A headless test cannot create a frame, so the manager has no tool window pane, and the test manager names the
  * active tool window itself.
  */
@@ -114,6 +119,39 @@ internal class ToolWindowManagerLifecycleTest {
     }
   }
 
+  @Test
+  fun `a focus move into a popup keeps an auto-hide tool window`(): Unit = timeoutRunBlocking {
+    val manager = createManager()
+    withContext(Dispatchers.EDT) {
+      val toolWindow = registerToolWindow(manager, isAutoHide = true)
+      // the list of a list popup carries JBPopup.KEY, so the test needs no popup window
+      val popup = JBPopupFactory.getInstance().createListPopup(BaseListPopupStep("Popup", "first", "second")) as ListPopupImpl
+      try {
+        assertThat(toolWindow.isVisible).isTrue()
+
+        hideIfAutoHideToolWindowLostFocus(manager, ID, popup.list)
+
+        assertThat(toolWindow.isVisible).isTrue()
+      }
+      finally {
+        Disposer.dispose(popup)
+      }
+    }
+  }
+
+  @Test
+  fun `a focus move to a component outside the tool window hides an auto-hide tool window`(): Unit = timeoutRunBlocking {
+    val manager = createManager()
+    withContext(Dispatchers.EDT) {
+      val toolWindow = registerToolWindow(manager, isAutoHide = true)
+      assertThat(toolWindow.isVisible).isTrue()
+
+      hideIfAutoHideToolWindowLostFocus(manager, ID, JPanel())
+
+      assertThat(toolWindow.isVisible).isFalse()
+    }
+  }
+
   private fun createManager(): ToolWindowManagerImpl {
     val state = ToolWindowManagerStateImpl()
     state.noStateLoaded()
@@ -141,11 +179,12 @@ internal class ToolWindowManagerLifecycleTest {
     return manager
   }
 
-  private fun registerToolWindow(manager: ToolWindowManagerImpl): ToolWindow {
+  private fun registerToolWindow(manager: ToolWindowManagerImpl, isAutoHide: Boolean = false): ToolWindow {
     manager.layoutState.addInfo(ID, WindowInfoImpl().also {
       it.id = ID
       it.anchor = ToolWindowAnchor.LEFT
       it.isVisible = true
+      it.isAutoHide = isAutoHide
     })
     val contentFactory = object : ToolWindowFactory {
       override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {

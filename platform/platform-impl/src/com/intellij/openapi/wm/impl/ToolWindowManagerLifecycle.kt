@@ -23,6 +23,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectCloseListener
 import com.intellij.openapi.project.getOpenedProjects
 import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.openapi.ui.popup.util.PopupUtil
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.ToolWindowManager
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.VisibleForTesting
 import java.awt.AWTEvent
 import java.awt.Component
 import java.awt.Dialog
@@ -106,7 +108,8 @@ private fun hideAllUnfocusedAutoHideToolWindows(
   }
 }
 
-private fun hideIfAutoHideToolWindowLostFocus(toolWindowManager: ToolWindowManagerImpl, toolWindowId: String, focusedComponent: Component) {
+@VisibleForTesting
+internal fun hideIfAutoHideToolWindowLostFocus(toolWindowManager: ToolWindowManagerImpl, toolWindowId: String, focusedComponent: Component) {
   val activeEntry = toolWindowManager.idToEntry[toolWindowId] ?: return
   val windowInfo = activeEntry.readOnlyWindowInfo
   // just removed
@@ -129,7 +132,8 @@ private fun hideIfAutoHideToolWindowLostFocus(toolWindowManager: ToolWindowManag
   // let's check that tool window actually loses focus
   val focusedToolWindowId = getToolWindowIdForComponent(focusedComponent)
   if (focusedToolWindowId != toolWindowId) {
-    val focusGoesToPopup = JBPopupFactory.getInstance().getParentBalloonFor(focusedComponent) != null
+    val focusGoesToPopup = JBPopupFactory.getInstance().getParentBalloonFor(focusedComponent) != null ||
+                           PopupUtil.getPopupContainerFor(focusedComponent) != null
     val focusGoesToDialog = focusedToolWindowId == null && ComponentUtil.getWindow(focusedComponent) is Dialog
     if (!focusGoesToPopup && !focusGoesToDialog) {
       val info = toolWindowManager.getRegisteredMutableInfoOrLogError(toolWindowId)
