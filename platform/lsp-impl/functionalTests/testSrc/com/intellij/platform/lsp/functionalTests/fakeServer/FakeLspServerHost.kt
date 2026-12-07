@@ -28,6 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -117,6 +118,7 @@ private val ACCEPT_POLL_INTERVAL = 50.milliseconds
 /** The fake servers of one test, with their settings and what went wrong in them. */
 internal class FakeLspScenarioState(
   private val configureServerCapabilities: (ServerCapabilities.() -> Unit)?,
+  private val initializeDelay: Duration,
   private val allowedUnmatchedMethods: Set<String>,
 ) {
   /** Not a child of anything: a handler that never answers must not keep the test running. Cancelled by [stop]. */
@@ -137,7 +139,7 @@ internal class FakeLspScenarioState(
 
   fun startServer(socket: Socket) {
     val unstarted = unstartedServer.getAndSet(null)
-    val server = FakeLspServer(socket, configureServerCapabilities, unstarted?.expectations ?: ExpectationHolder(),
+    val server = FakeLspServer(socket, configureServerCapabilities, initializeDelay, unstarted?.expectations ?: ExpectationHolder(),
                                allowedUnmatchedMethods, unmatchedMessages::add, handlerFailures::add, scope)
     unstarted?.server = server
     servers.add(server)

@@ -61,14 +61,18 @@ internal class FakeLspIntegration(private val driver: Driver, private val host: 
    *
    * [clientCustomization] is the name of a customization of the client in the IDE, one of [ClientCustomization].
    * The client runs in the IDE process, so a test can't pass an `LspCustomization` object.
+   *
+   * [initializeDelay] is how long the server takes to answer `initialize`, as a server that starts slowly, see [SLOW_SERVER_START].
    */
   fun scenario(
     configureServerCapabilities: (ServerCapabilities.() -> Unit)? = null,
     clientCustomization: String = ClientCustomization.DEFAULT,
     allowUnmatched: ServerSessionProtocolScope.() -> Set<LspMethod> = { DOCUMENT_SYNC },
+    initializeDelay: Duration = Duration.ZERO,
     test: FakeLspScenario.() -> Unit,
   ) {
-    val state = FakeLspScenarioState(configureServerCapabilities, FakeLspProtocol.allowUnmatched().mapTo(HashSet()) { it.method })
+    val state = FakeLspScenarioState(configureServerCapabilities, initializeDelay,
+                                     FakeLspProtocol.allowUnmatched().mapTo(HashSet()) { it.method })
     host.startScenario(state)
     try {
       ideService.setClientCustomization(clientCustomization)
@@ -92,6 +96,13 @@ internal class FakeLspIntegration(private val driver: Driver, private val host: 
 }
 
 private object FakeLspProtocol : ServerSessionProtocolScope()
+
+/**
+ * An `initializeDelay` of [FakeLspIntegration.scenario], for a test of a file that opens before its server runs.
+ * The daemon starts on a file about 300 ms after it opens, so with this delay it runs its passes while the client is still starting.
+ * A delay too short for that makes the test pass without checking anything, it doesn't make the test fail.
+ */
+internal val SLOW_SERVER_START: Duration = 2.seconds
 
 private fun FakeLspScenarioState.awaitJobsAndExpectations() {
   runBlocking {

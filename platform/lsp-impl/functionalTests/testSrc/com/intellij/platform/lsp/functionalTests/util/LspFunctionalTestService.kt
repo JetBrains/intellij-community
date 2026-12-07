@@ -20,4 +20,13 @@ internal interface LspFunctionalTestService {
 internal object ClientCustomization {
   const val DEFAULT: String = "DEFAULT"
   const val SEMANTIC_TOKENS_DISABLED: String = "SEMANTIC_TOKENS_DISABLED"
+
+  /** The inheritance markers on, and the documentSymbol features off, so the documentSymbol requests come only from the markers. */
+  const val INHERITANCE_MARKERS: String = "INHERITANCE_MARKERS"
+
+  /** The code lenses with the command [GUTTER_LENS_COMMAND] show in the gutter instead of Code Vision. */
+  const val GUTTER_CODE_LENSES: String = "GUTTER_CODE_LENSES"
+
+  /** The command of the gutter lenses of [GUTTER_CODE_LENSES]. */
+  const val GUTTER_LENS_COMMAND: String = "fake.run"
 }

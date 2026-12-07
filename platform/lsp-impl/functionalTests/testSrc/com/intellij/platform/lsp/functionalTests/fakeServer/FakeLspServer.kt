@@ -9,6 +9,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.future.future
 import org.eclipse.lsp4j.ClientCapabilities
 import org.eclipse.lsp4j.DidCloseTextDocumentParams
@@ -35,6 +36,7 @@ import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.Executor
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
 
 internal class ExpectedNotification(val method: String, val predicate: (Any?) -> Boolean, val deferred: CompletableDeferred<Unit>)
 
@@ -97,6 +99,7 @@ internal class ExpectationHolder {
 internal class FakeLspServer(
   private val socket: Socket,
   configureServerCapabilities: (ServerCapabilities.() -> Unit)?,
+  private val initializeDelay: Duration,
   val expectations: ExpectationHolder,
   private val allowedUnmatchedMethods: Set<String>,
   private val onUnmatched: (String) -> Unit,
@@ -181,6 +184,13 @@ internal class FakeLspServer(
             if (e !is CancellationException && e !is ResponseErrorException) onHandlerFailure(e)
             throw e
           }
+        }
+      }
+
+      if (method == "initialize" && initializeDelay.isPositive()) {
+        return handlerScope.future {
+          delay(initializeDelay)
+          InitializeResult(serverCapabilities, ServerInfo(serverName, "0.0.1"))
         }
       }
 
