@@ -394,7 +394,7 @@ public final class EditorComponentImpl extends JTextComponent
     if (height > 0 && editor.isRoundedHighlighting()) {
       int lineAbove = Math.max(0, editor.yToVisualLine(top) - 1);
       int lineBelow = editor.yToVisualLine(bottom - 1) + 1;
-      top = Math.min(top, editor.visualLineToY(lineAbove));
+      top = Math.min(top, editor.visualLineToYRange(lineAbove)[0]);
       bottom = Math.max(bottom, editor.visualLineToYRange(lineBelow)[1]);
     }
     int topOverhang = Math.max(0, editor.myView.getTopOverhang());

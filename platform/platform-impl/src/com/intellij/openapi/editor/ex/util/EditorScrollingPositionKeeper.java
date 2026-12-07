@@ -42,11 +42,11 @@ public final class EditorScrollingPositionKeeper implements Disposable {
 
     disposeMarker();
     Rectangle visibleArea = myEditor.getScrollingModel().getVisibleAreaOnScrollingFinished();
-    int caretY = myEditor.visualLineToY(myEditor.getCaretModel().getVisualPosition().line);
+    int caretY = lineBoxTop(myEditor.getCaretModel().getVisualPosition().line);
     if (visibleArea.height > 0 && (caretY + myEditor.getLineHeight() <= visibleArea.y || caretY >= (visibleArea.y + visibleArea.height))) {
       int topLeftCornerOffset = myEditor.logicalPositionToOffset(myEditor.xyToLogicalPosition(visibleArea.getLocation()));
       myTopLeftCornerMarker = myEditor.getDocument().createRangeMarker(topLeftCornerOffset, topLeftCornerOffset);
-      myViewportShift = myEditor.offsetToXY(topLeftCornerOffset).y - visibleArea.y;
+      myViewportShift = lineBoxTop(myEditor.offsetToVisualLine(topLeftCornerOffset, false)) - visibleArea.y;
     }
     else {
       myTopLeftCornerMarker = null;
@@ -65,11 +65,11 @@ public final class EditorScrollingPositionKeeper implements Disposable {
 
     int newY;
     if (myTopLeftCornerMarker == null) {
-      newY = myEditor.visualLineToY(myEditor.getCaretModel().getVisualPosition().line);
+      newY = lineBoxTop(myEditor.getCaretModel().getVisualPosition().line);
     }
     else {
       if (!myTopLeftCornerMarker.isValid()) return;
-      newY = myEditor.offsetToXY(myTopLeftCornerMarker.getStartOffset()).y;
+      newY = lineBoxTop(myEditor.offsetToVisualLine(myTopLeftCornerMarker.getStartOffset(), false));
     }
 
     if (LOG.isTraceEnabled()) {
@@ -92,6 +92,13 @@ public final class EditorScrollingPositionKeeper implements Disposable {
   @Override
   public void dispose() {
     disposeMarker();
+  }
+
+  /**
+   * Gives the top of the line box of {@code visualLine}, see {@link Editor#visualLineToYRange}.
+   */
+  private int lineBoxTop(int visualLine) {
+    return myEditor.visualLineToYRange(visualLine)[0];
   }
 
   private void disposeMarker() {

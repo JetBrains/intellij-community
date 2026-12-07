@@ -304,6 +304,15 @@ public interface Editor extends UserDataHolder {
     return visualPositionToPoint2D(visualPosition);
   }
 
+  /**
+   * Returns the y where the text row of {@code visualLine} starts.
+   * The text row is the band of {@link #getLineHeight()} pixels that holds the text of the line,
+   * with the baseline at this y plus {@link #getAscent()}.
+   * Use it to place something at the text, such as a popup or a hint.
+   * <p>
+   * The whole visual line can be taller than its text row, so this y is not always the top of the line.
+   * For the area of the whole line, see {@link #visualLineToYRange(int)}.
+   */
   default int visualLineToY(int visualLine) {
     return visualPositionToXY(new VisualPosition(visualLine, 0)).y;
   }
@@ -313,9 +322,15 @@ public interface Editor extends UserDataHolder {
   }
 
   /**
-   * Returns the range of Y coordinates corresponding to the given visual line (not including associated block inlays).
+   * Returns the y range of the whole {@code visualLine}, without the block inlays above and below it.
+   * Use it for something that covers the whole line, such as a background, a hit test or a repaint.
+   * <p>
+   * The range can be larger than the text row of the line, see {@link #visualLineToY(int)}.
+   * Its start is never below {@code visualLineToY(visualLine)}, but it can be above it.
+   * For example, the line of a collapsed {@link CustomFoldRegion} takes the height of the region.
+   * Its range then ends {@link CustomFoldRegion#getHeightInPixels()} pixels below its start, not {@link #getLineHeight()} pixels.
    *
-   * @return array of length 2, containing boundaries of the target Y range
+   * @return an array of two values: the start y of the line, inclusive, and its end y, exclusive
    */
   default int @NotNull [] visualLineToYRange(int visualLine) {
     int startY = visualLineToY(visualLine);

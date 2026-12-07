@@ -588,8 +588,8 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
       paintAnnotations(g, startVisualLine, endVisualLine);
 
       if (focusModeRange != null) {
-        int startY = Math.max(myEditor.visualLineToY(focusStartVisualLine), clip.y);
-        int endY = Math.min(myEditor.visualLineToY(focusEndVisualLine), clip.y + clip.height);
+        int startY = Math.max(myEditor.visualLineToYRange(focusStartVisualLine)[0], clip.y);
+        int endY = Math.min(myEditor.visualLineToYRange(focusEndVisualLine)[0], clip.y + clip.height);
         //noinspection GraphicsSetClipInspection
         g.setClip(clip.x, startY, clip.width, endY - startY);
       }
@@ -668,7 +668,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     int startVisualLine = visualStart.getLine() + (visualStart.getColumn() == 0 ? 0 : 1);
     int endVisualLine = visualEnd.getLine() - (visualEnd.getColumn() == 0 ? 1 : 0);
     if (startVisualLine <= endVisualLine) {
-      int startY = myEditor.visualLineToY(startVisualLine);
+      int startY = myEditor.visualLineToYRange(startVisualLine)[0];
       int endY = myEditor.visualLineToYRange(endVisualLine)[1];
       g.setColor(bgColor);
       g.fillRect(startX, startY, getWidth() - startX, endY - startY);
@@ -1646,7 +1646,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     int startVisualLine = myEditor.offsetToVisualLine(startOffset);
     int endVisualLine = myEditor.offsetToVisualLine(endOffset);
 
-    int startY = myEditor.visualLineToY(startVisualLine);
+    int startY = myEditor.visualLineToYRange(startVisualLine)[0];
     int blockInlaysBelowHeight = EditorUtil.getInlaysHeight(myEditor, endVisualLine, false);
     int endY = myEditor.visualLineToYRange(endVisualLine)[1] + blockInlaysBelowHeight;
 
@@ -3127,11 +3127,12 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
     int cX = convertX((int)p.getX());
     int line = myEditor.yToVisualLine(p.y);
     int[] yRange = myEditor.visualLineToYRange(line);
-    if (p.y >= yRange[0] && p.y < yRange[0] + myEditor.getLineHeight()) {
+    int lineY = myEditor.visualLineToY(line);
+    if (p.y >= lineY && p.y < lineY + myEditor.getLineHeight()) {
       List<GutterMark> renderers = getGutterRenderers(line);
       PointInfo[] result = {null};
       Int2IntRBTreeMap xPos = new Int2IntRBTreeMap();
-      processIconsRowForY(yRange[0], renderers, (x, y, renderer) -> {
+      processIconsRowForY(lineY, renderers, (x, y, renderer) -> {
         Icon icon = scaleIcon(renderer.getIcon());
         int iconWidth = icon.getIconWidth();
         int centerX = x + iconWidth / 2;
@@ -3160,7 +3161,7 @@ final class EditorGutterComponentImpl extends EditorGutterComponentEx
           renderer.getVerticalAlignment() == GutterIconRenderer.VerticalAlignment.BETWEEN_LINES) {
         Icon icon = scaleIcon(renderer.getIcon());
         int iconX = getLineNumberAreaOffset() + getLineNumberAreaWidth() - icon.getIconWidth();
-        int iconY = computeBetweenLinesIconY(line, yRange[0], icon);
+        int iconY = computeBetweenLinesIconY(line, lineY, icon);
         int iconCenterY = iconY + icon.getIconHeight() / 2;
 
         if (cX >= iconX && cX <= iconX + icon.getIconWidth() &&

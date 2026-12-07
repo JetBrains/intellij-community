@@ -1075,7 +1075,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
         oldRectangle.height != newRectangle.height &&
         oldRectangle.y == newRectangle.y &&
         newRectangle.height > 0) {
-      int caretY = myView.visualLineToY(myCaretModel.getVisualPosition().line);
+      int caretY = myView.visualLineToYRange(myCaretModel.getVisualPosition().line)[0];
       if (caretY < oldRectangle.getMaxY() && caretY > newRectangle.getMaxY()) {
         myScrollingToCaret = true;
         ApplicationManager.getApplication().invokeLater(() -> {
@@ -2042,7 +2042,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
 
   int logicalLineToY(int line) {
     int visualLine = logicalToVisualLine(line);
-    return visualLineToY(visualLine);
+    return visualLineToYRange(visualLine)[0];
   }
 
   @Override
@@ -2209,7 +2209,7 @@ public final class EditorImpl extends UserDataHolderBase implements EditorEx, Hi
    */
   private void doRepaint(int startVisualLine, int endVisualLine) {
     Rectangle visibleArea = getScrollingModel().getVisibleArea();
-    int yStart = visualLineToY(startVisualLine);
+    int yStart = visualLineToYRange(startVisualLine)[0];
     int height = visualLineToYRange(endVisualLine)[1] + 2 - yStart;
     myEditorComponent.repaintEditorComponent(visibleArea.x, yStart, visibleArea.x + visibleArea.width, height);
     myGutterComponent.repaint(0, yStart, myGutterComponent.getWidth(), height);

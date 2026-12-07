@@ -756,7 +756,7 @@ public final class CaretImpl extends UserDataHolderBase implements Caret, Dumpab
     }
     else {
       int startVisualLine = myEditor.myView.offsetToVisualLine(EditorUtil.getNotFoldedLineStartOffset(myEditor, getOffset()), false);
-      logicalLineStartY = myEditor.visualLineToY(startVisualLine);
+      logicalLineStartY = myEditor.visualLineToYRange(startVisualLine)[0];
     }
 
     int logicalLineEndY;
@@ -765,7 +765,7 @@ public final class CaretImpl extends UserDataHolderBase implements Caret, Dumpab
     }
     else {
       int endVisualLine = myEditor.myView.offsetToVisualLine(EditorUtil.getNotFoldedLineEndOffset(myEditor, getOffset()), true);
-      logicalLineEndY = myEditor.visualLineToY(endVisualLine) + myEditor.getLineHeight();
+      logicalLineEndY = myEditor.visualLineToYRange(endVisualLine)[1];
     }
 
     myVerticalInfo = new VerticalInfo(yRange[0], logicalLineStartY, logicalLineEndY - logicalLineStartY);

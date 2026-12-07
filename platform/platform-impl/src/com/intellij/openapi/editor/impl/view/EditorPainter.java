@@ -1405,7 +1405,7 @@ public final class EditorPainter implements TextDrawingCallback {
     }
 
     private int getVisualLineAreaStartY(int visualLine) {
-      return myView.visualLineToY(visualLine) - EditorUtil.getInlaysHeight(myInlayModel, visualLine, true);
+      return myView.visualLineToYRange(visualLine)[0] - EditorUtil.getInlaysHeight(myInlayModel, visualLine, true);
     }
 
     private int getVisualLineAreaEndY(int visualLine) {

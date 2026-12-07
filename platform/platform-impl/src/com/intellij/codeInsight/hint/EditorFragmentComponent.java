@@ -208,9 +208,9 @@ public final class EditorFragmentComponent extends JPanel {
     );
     int startVisualLine = editor.logicalToVisualPosition(new LogicalPosition(startLine, 0)).line;
     int endVisualLine = editor.logicalToVisualPosition(new LogicalPosition(Math.max(endLine, startLine + 1), 0)).line;
-    int y1 = editor.visualLineToY(startVisualLine);
+    int y1 = editor.visualLineToYRange(startVisualLine)[0];
     // as endLine is exclusive (not shown), we should also exclude block inlays associated with it
-    int y2 = editor.visualLineToY(endVisualLine) - EditorUtil.getInlaysHeight(editor, endVisualLine, true);
+    int y2 = editor.visualLineToYRange(endVisualLine)[0] - EditorUtil.getInlaysHeight(editor, endVisualLine, true);
     int textImageHeight = y2 <= y1 ? editor.getLineHeight() : Math.min(y2 - y1, getHeightLimit(editor));
     LOG.assertTrue(
       textImageHeight > 0,

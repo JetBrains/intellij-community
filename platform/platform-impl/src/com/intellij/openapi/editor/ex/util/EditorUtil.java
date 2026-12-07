@@ -916,11 +916,12 @@ public final class EditorUtil {
         bottomOverlapped = logicalLine + 1 < document.getLineCount() &&
                            editor.getFoldingModel().isOffsetCollapsed(document.getLineStartOffset(logicalLine + 1) - 1);
       }
-      int lineHeight = editor.getLineHeight();
-      int startY = editor.visualLineToY(startVisualLine);
-      int endY = (endVisualLine == startVisualLine ? startY : editor.visualLineToY(endVisualLine)) + lineHeight;
-      int startYEx = topOverlapped ? startY + lineHeight : startY;
-      int endYEx = bottomOverlapped ? endY - lineHeight : endY;
+      int[] startRange = editor.visualLineToYRange(startVisualLine);
+      int[] endRange = endVisualLine == startVisualLine ? startRange : editor.visualLineToYRange(endVisualLine);
+      int startY = startRange[0];
+      int endY = endRange[1];
+      int startYEx = topOverlapped ? startRange[1] : startY;
+      int endYEx = bottomOverlapped ? endRange[0] : endY;
       return Pair.create(new TextRangeInterval(startY, endY), startYEx < endYEx ? new TextRangeInterval(startYEx, endYEx) : null);
     });
   }
@@ -971,8 +972,8 @@ public final class EditorUtil {
   public static int yToLogicalLineNoCustomRenderers(@NotNull Editor editor, int y) {
     return EditorThreading.compute(() -> {
       int visualLine = editor.yToVisualLine(y);
-      int visualLineStartY = editor.visualLineToY(visualLine);
-      if (y < visualLineStartY || y >= visualLineStartY + editor.getLineHeight()) return -1;
+      int[] yRange = editor.visualLineToYRange(visualLine);
+      if (y < yRange[0] || y >= yRange[1]) return -1;
       return visualToLogicalLine(editor, visualLine);
     });
   }
@@ -1021,7 +1022,8 @@ public final class EditorUtil {
         InterLineBreakpointConfigurationProvider.findConfigurationForLine(editor, configurationLine);
       if (configuration == null) {
         // no interline configuration -- proceed with the standard logic
-        if (y < visualLineStartY || y >= visualLineStartY + lineHeight) {
+        int[] yRange = editor.visualLineToYRange(visualLine);
+        if (y < yRange[0] || y >= yRange[1]) {
           return BreakpointArea.INVALID;
         }
         return new BreakpointArea.OnLine(logicalLine);
@@ -1310,7 +1312,7 @@ public final class EditorUtil {
    * Returns top Y coordinate of editor visual line's area. The latter includes visual line itself and block inlays related to it.
    */
   public static int getVisualLineAreaStartY(@NotNull Editor editor, int visualLine) {
-    return EditorThreading.compute(() -> editor.visualLineToY(visualLine) - getInlaysHeight(editor, visualLine, true));
+    return EditorThreading.compute(() -> editor.visualLineToYRange(visualLine)[0] - getInlaysHeight(editor, visualLine, true));
   }
 
   /**
@@ -1399,8 +1401,8 @@ public final class EditorUtil {
   public static boolean isPointOverText(@NotNull Editor editor, @NotNull Point point) {
     return EditorThreading.compute(() -> {
       VisualPosition visualPosition = editor.xyToVisualPosition(point);
-      int visualLineStartY = editor.visualLineToY(visualPosition.line);
-      if (point.y < visualLineStartY || point.y >= visualLineStartY + editor.getLineHeight()) return false; // block inlay space
+      int[] yRange = editor.visualLineToYRange(visualPosition.line);
+      if (point.y < yRange[0] || point.y >= yRange[1]) return false; // block inlay space
       if (editor.getSoftWrapModel().isInsideOrBeforeSoftWrap(visualPosition)) return false; // soft wrap
       LogicalPosition logicalPosition = editor.visualToLogicalPosition(visualPosition);
       int offset = editor.logicalPositionToOffset(logicalPosition);
