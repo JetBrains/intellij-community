@@ -3,11 +3,14 @@ package com.jetbrains.performancePlugin.utils
 
 import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.codeInsight.intention.IntentionManager
+import com.intellij.codeInsight.quickfix.LazyQuickFixUpdater
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.psi.PsiDocumentManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.TestOnly
 
 @Suppress("unused")
@@ -29,6 +32,10 @@ class IntentionActionUtils {
     @TestOnly
     @JvmStatic
     fun invokeQuickFix(editor: Editor, highlightInfo: HighlightInfo, name: String) = runBlocking {
+      val project = checkNotNull(editor.project) { "Project is null" }
+      withContext(Dispatchers.Default) {
+        LazyQuickFixUpdater.getInstance(project).waitQuickFixesSynchronously(highlightInfo, project, editor.document)
+      }
       val action = checkNotNull(highlightInfo.findRegisteredQuickFix { desc, _ ->
         if (desc.action.text == name) {
           desc.action
@@ -36,7 +43,6 @@ class IntentionActionUtils {
           null
         }
       }) { "$name quick fix not found" }
-      val project = checkNotNull(editor.project) { "Project is null" }
       val psiFile = checkNotNull(readAction { PsiDocumentManager.getInstance(project).getPsiFile(editor.document) }) { "File is null" }
       if (action.startInWriteAction()) {
         edtWriteAction {
