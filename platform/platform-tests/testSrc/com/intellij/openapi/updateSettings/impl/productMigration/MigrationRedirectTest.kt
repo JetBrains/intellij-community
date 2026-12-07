@@ -33,6 +33,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.awt.image.BufferedImage
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.swing.Icon
@@ -205,7 +206,7 @@ class MigrationRedirectTest {
   }
 
   @Test
-  fun `logo that fails to render gives launch and deletes the copy`() {
+  fun `logo that fails to render leaves its place empty and the window shows`() {
     writeState(MigrationStatus.MOVED)
     // the size is valid, but the logo of 32 pixels gets a height of 0 pixels, so the render throws
     val flat = """<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="1"/>""".toByteArray()
@@ -214,14 +215,16 @@ class MigrationRedirectTest {
     val content = load(MigrationRedirectStart.OPEN)?.content
     assertNotNull("the copy passes the check of the SVG size", content)
 
-    var isWindowShown = false
-    val choice = show(content!!) { _, _, _ ->
-      isWindowShown = true
+    var logoWidth = 0
+    val choice = show(content!!) { _, sourceLogo, _ ->
+      // the logo renders outside the EDT, so a paint does not throw and the window shows
+      sourceLogo.paintIcon(null, BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB).createGraphics(), 0, 0)
+      logoWidth = sourceLogo.iconWidth
       MigrationRedirectChoice.EXIT
     }
-    assertEquals(MigrationRedirectChoice.LAUNCH, choice)
-    assertFalse("the render fails before the window", isWindowShown)
-    assertFalse(contentFile.exists())
+    assertEquals(MigrationRedirectChoice.EXIT, choice)
+    assertTrue("the logo keeps its place in the layout", logoWidth > 0)
+    assertTrue(contentFile.exists())
     assertTrue(stateFile.exists())
   }
 

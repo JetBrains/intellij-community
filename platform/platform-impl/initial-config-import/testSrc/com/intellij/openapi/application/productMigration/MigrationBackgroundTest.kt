@@ -160,4 +160,34 @@ internal class MigrationBackgroundTest {
     paint()
     assertThat(Color(canvas.getRGB(95, 5), true)).isEqualTo(Color.RED)
   }
+
+  @Test
+  fun `a logo is drawn in the middle of its box after it is rendered outside the EDT`() {
+    val wide = """<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10" fill="#ff0000"/></svg>""".toByteArray()
+    val icon = migrationLogoIcon(MigrationImageData(wide, wide), 40, 40) { true }
+    assertThat(icon.iconWidth).isEqualTo(40)
+    assertThat(icon.iconHeight).isEqualTo(40)
+
+    var repainted: CountDownLatch? = null
+    val component = object : JPanel() {
+      override fun repaint() {
+        repainted?.countDown()
+      }
+    }
+    repainted = CountDownLatch(1)
+    val canvas = BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB)
+    fun paint() = EventQueue.invokeAndWait {
+      val g = canvas.createGraphics()
+      icon.paintIcon(component, g, 0, 0)
+      g.dispose()
+    }
+
+    paint()
+    assertThat(canvas.getRGB(20, 20)).isEqualTo(0)
+    assertThat(repainted.await(30, TimeUnit.SECONDS)).isTrue()
+    paint()
+    // the picture fits as 40x20 and is centered, so it covers the rows from 10 to 30
+    assertThat(Color(canvas.getRGB(20, 20), true)).isEqualTo(Color.RED)
+    assertThat(canvas.getRGB(20, 5)).isEqualTo(0)
+  }
 }
