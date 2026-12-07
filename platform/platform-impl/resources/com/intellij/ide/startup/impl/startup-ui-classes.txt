@@ -11972,4 +11972,4 @@ com.intellij.station.core.discovery.DefaultDiscoveryService$doDiscovery$2$handle
 com.intellij.station.core.impl.StationConnectionUtilKt
 com.intellij.station.core.impl.StationSocketConnectionLoop
 com.intellij.station.core.impl.StationSocketConnectionLoop$connectWithRetries$2
-com.intellij.platform.unified.workspace.backend.baseline.IjLightWorkspaceViewPane
+com.intellij.platform.unified.workspace.projectView.frontend.IjLightWorkspaceViewPane
