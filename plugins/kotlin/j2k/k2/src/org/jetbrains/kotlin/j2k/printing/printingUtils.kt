@@ -45,12 +45,7 @@ internal fun canMoveLambdaOutsideParentheses(argumentList: JKArgumentList): Bool
     }
 
     if (lambda.functionalType.isPresent()) {
-        // If the functional type (SAM constructor) exists and is not redundant,
-        // then the lambda can't be moved outside the parentheses.
-        // However, if it is redundant, we can move the lambda and not print the functional type.
-        //
-        // Currently, we don't try to determine if the SAM constructor
-        // is redundant or not in J2K and rely on `RedundantSamConstructorInspection` for that.
+        // The post-processor can resolve the generated Kotlin call before removing the SAM constructor.
         return false
     }
 
