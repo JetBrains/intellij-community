@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFi
 import org.jetbrains.kotlin.idea.codeinsight.utils.NamedArgumentUtils.addArgumentName
 import org.jetbrains.kotlin.idea.codeinsight.utils.NamedArgumentUtils.getStableNameFor
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtLambdaArgument
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.getParentOfType
@@ -77,7 +78,7 @@ internal object AddNameToArgumentFixFactory {
             element: KtValueArgument,
         ): Presentation {
             val argumentName = getElementContext(context, element).argumentName
-            val text = "${argumentName.identifier} = ${element.text}"
+            val text = "${argumentName.render()} = ${element.text}"
             return Presentation.of(KotlinBundle.message("fix.add.argument.name.text", text))
                 .withPriority(PriorityAction.Priority.HIGH)
         }
