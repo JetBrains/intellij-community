@@ -11,6 +11,7 @@ import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.ControlFlowException
 import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.editor.CustomFoldRegion
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.ex.EditorEx
@@ -123,6 +124,7 @@ private class CodeFoldingNecromancer(
   override fun cutIntoLimbs(recipe: TurningRecipe): List<FoldLimb> {
     return recipe.editor.foldingModel.allFoldRegions
       .filter {
+        it !is CustomFoldRegion &&
         it.getUserData(visualFormattingElementKey) != true // `VisualFormattingNecromancer` handles vf
       }
       .map { FoldLimb(it) }

@@ -20,6 +20,7 @@ import com.intellij.openapi.editor.impl.zombie.Zombie
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
 import com.intellij.openapi.project.Project
+import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.IndexingTestUtil.Companion.suspendUntilIndexesAreReady
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -35,6 +36,28 @@ import org.junit.jupiter.api.Test
 class CodeFoldingNecromancerTest {
   private companion object {
     val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  @Test
+  fun `the cache skips a custom fold region`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val necromancer = codeFoldingNecromancer(project)
+    withContext(Dispatchers.EDT) {
+      val file = LightVirtualFile("sample.txt", "line1\nline2\nline3\n")
+      val document = requireNotNull(FileDocumentManager.getInstance().getDocument(file))
+      val editor = EditorFactory.getInstance().createEditor(document, project)
+      try {
+        editor.foldingModel.runBatchFoldingOperation {
+          requireNotNull(editor.foldingModel.addFoldRegion(0, 5, "..."))
+        }
+        requireNotNull(EditorTestUtil.addCustomFoldRegion(editor, 1, 1))
+        val recipe = TurningRecipe(project, 0, file, document, document.modificationStamp, editor)
+        val zombie = necromancer.turnIntoZombie(recipe) as LimbedZombie<*>
+        assertThat(zombie.limbs()).hasSize(1)
+      } finally {
+        EditorFactory.getInstance().releaseEditor(editor)
+      }
+    }
   }
 
   @Test
