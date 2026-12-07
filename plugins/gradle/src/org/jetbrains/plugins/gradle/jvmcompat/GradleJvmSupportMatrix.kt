@@ -122,7 +122,7 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
   }
 
   private fun suggestRecommendedGradleVersionByIdeaImpl(): GradleVersion {
-    return GradleVersion.current()
+    return suggestLatestSupportedGradleVersionByIdeaImpl()
   }
 
   private fun suggestOldestSupportedJavaVersionByIdeaImpl(): JavaVersion {
@@ -222,6 +222,7 @@ class GradleJvmSupportMatrix : IdeVersionedDataStorage<GradleCompatibilityState>
       return getInstance().suggestLatestSupportedGradleVersionByIdeaImpl()
     }
 
+    @JvmStatic
     fun suggestRecommendedGradleVersionByIdea(): GradleVersion {
       return getInstance().suggestRecommendedGradleVersionByIdeaImpl()
     }

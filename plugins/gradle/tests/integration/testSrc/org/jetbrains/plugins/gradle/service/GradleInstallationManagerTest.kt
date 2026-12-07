@@ -9,6 +9,7 @@ import org.gradle.util.GradleVersion
 import org.gradle.wrapper.PathAssembler
 import org.gradle.wrapper.WrapperConfiguration
 import org.gradle.wrapper.WrapperExecutor
+import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
 import org.jetbrains.plugins.gradle.settings.DistributionType
 import org.jetbrains.plugins.gradle.settings.GradleProjectSettings
 import org.junit.Test
@@ -25,18 +26,17 @@ class GradleInstallationManagerTest : GradleImportingTestCase() {
   fun testGradleVersionResolving() {
     val gradle_4_10 = GradleVersion.version("4.10")
     val gradle_6_0 = GradleVersion.version("6.0")
-    val currentGradle = GradleVersion.current()
 
     doTestGradleVersion(gradle_4_10, DistributionType.LOCAL, wrapperVersionToGenerate = gradle_4_10)
     doTestGradleVersion(gradle_6_0, DistributionType.LOCAL, wrapperVersionToGenerate = gradle_6_0)
-    doTestGradleVersion(currentGradle, DistributionType.BUNDLED, wrapperVersionToGenerate = null)
-    doTestGradleVersion(currentGradle, DistributionType.DEFAULT_WRAPPED, wrapperVersionToGenerate = null)
+    doTestGradleVersion(GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea(), DistributionType.BUNDLED, wrapperVersionToGenerate = null)
+    doTestGradleVersion(null, DistributionType.DEFAULT_WRAPPED, wrapperVersionToGenerate = null)
     doTestGradleVersion(gradle_4_10, DistributionType.DEFAULT_WRAPPED, wrapperVersionToGenerate = gradle_4_10)
     doTestGradleVersion(gradle_6_0, DistributionType.DEFAULT_WRAPPED, wrapperVersionToGenerate = gradle_6_0)
   }
 
   private fun doTestGradleVersion(
-    expectedVersion: GradleVersion,
+    expectedVersion: GradleVersion?,
     distributionType: DistributionType,
     wrapperVersionToGenerate: GradleVersion?,
   ) {
@@ -48,7 +48,7 @@ class GradleInstallationManagerTest : GradleImportingTestCase() {
       }
     }
 
-    val actualVersion = GradleInstallationManager.guessGradleVersion(settings) ?: GradleVersion.current()
+    val actualVersion = GradleInstallationManager.guessGradleVersion(settings)
     assertEquals(expectedVersion, actualVersion)
   }
 

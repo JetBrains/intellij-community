@@ -24,6 +24,7 @@ import org.gradle.wrapper.PropertiesFileHandler;
 import org.gradle.wrapper.WrapperConfiguration;
 import org.gradle.wrapper.WrapperExecutor;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -73,7 +74,7 @@ public final class DistributionFactoryExt extends DistributionFactory {
     if (wrapper.getDistribution() != null) {
       return new ZippedDistribution(wrapper.getConfiguration(), Time.clock());
     }
-    return getDownloadedDistribution(GradleVersion.current().getVersion());
+    return getDownloadedDistribution(GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea().getVersion());
   }
 
   private Distribution getDownloadedDistribution(String gradleVersion) {

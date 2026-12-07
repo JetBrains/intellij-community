@@ -11,8 +11,10 @@ import org.jetbrains.concurrency.resolvedPromise
 import org.jetbrains.plugins.gradle.connection.GradleConnectorService.Companion.USE_PRODUCTION_TTL_FOR_TESTS_KEY
 import org.jetbrains.plugins.gradle.execution.target.TargetGradleConnector
 import org.jetbrains.plugins.gradle.execution.target.maybeConvertToRemote
+import org.jetbrains.plugins.gradle.jvmcompat.GradleJvmSupportMatrix
 import org.jetbrains.plugins.gradle.service.project.DistributionFactoryExt
 import org.jetbrains.plugins.gradle.settings.DistributionType
+import org.jetbrains.plugins.gradle.util.GradleUtil
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -44,26 +46,7 @@ internal object GradleConnectorFactory {
     // GradleExecutionSettings.serviceDirectory contains the path in IDE "host" system file format
     val localPathToGradleUserHome = connectorParams.serviceDirectory
 
-    if (connectorParams.distributionType == DistributionType.LOCAL) {
-      // GradleExecutionSettings.gradleHome contains the path in IDE "host" system file format for compatibility reasons
-      val localPathToGradleHome = connectorParams.gradleHome
-      if (localPathToGradleHome != null) {
-        if (connector is TargetGradleConnector) {
-          val targetPathMapper = connectorParams.environmentConfigurationProvider?.pathMapper
-          val targetGradleHomePath = targetPathMapper.maybeConvertToRemote(localPathToGradleHome)
-          // can not use system dependant java.io.File to pass the value to target Gradle runner i.e. GradleConnector#useInstallation(java.io.File)
-          connector.useInstallation(TargetValue.create(localPathToGradleHome, resolvedPromise(targetGradleHomePath)))
-        }
-        else {
-          connector.useInstallation(File(localPathToGradleHome))
-        }
-      }
-    }
-    else if (connectorParams.distributionType == DistributionType.WRAPPED) {
-      if (connectorParams.wrapperPropertyFile != null) {
-        DistributionFactoryExt.setWrappedDistribution(connector, connectorParams.wrapperPropertyFile)
-      }
-    }
+    setupDistribution(connector, connectorParams)
 
     // Setup Grade user home if necessary
     if (localPathToGradleUserHome != null) {
@@ -89,5 +72,36 @@ internal object GradleConnectorFactory {
 
     connector.forProjectDirectory(projectDir)
     return connector
+  }
+
+  private fun setupDistribution(connector: GradleConnector, connectorParams: ConnectorParams) {
+    if (connectorParams.distributionType == DistributionType.LOCAL) {
+      // GradleExecutionSettings.gradleHome contains the path in IDE "host" system file format for compatibility reasons
+      val localPathToGradleHome = connectorParams.gradleHome
+      if (localPathToGradleHome != null) {
+        if (connector is TargetGradleConnector) {
+          val targetPathMapper = connectorParams.environmentConfigurationProvider?.pathMapper
+          val targetGradleHomePath = targetPathMapper.maybeConvertToRemote(localPathToGradleHome)
+          // can not use system dependant java.io.File to pass the value to target Gradle runner i.e. GradleConnector#useInstallation(java.io.File)
+          connector.useInstallation(TargetValue.create(localPathToGradleHome, resolvedPromise(targetGradleHomePath)))
+        }
+        else {
+          connector.useInstallation(File(localPathToGradleHome))
+        }
+        return
+      }
+    }
+    if (connectorParams.distributionType == DistributionType.WRAPPED) {
+      if (connectorParams.wrapperPropertyFile != null) {
+        DistributionFactoryExt.setWrappedDistribution(connector, connectorParams.wrapperPropertyFile)
+        return
+      }
+    }
+    val buildRootPath = GradleUtil.determineRootProject(connectorParams.projectPath)
+    if (GradleUtil.isGradleDefaultWrapperFilesExist(buildRootPath)) {
+      // The Tooling API uses the wrapper of the build root by default
+      return
+    }
+    connector.useGradleVersion(GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea().version)
   }
 }
