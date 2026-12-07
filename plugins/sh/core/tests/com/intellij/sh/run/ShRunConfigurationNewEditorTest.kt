@@ -1,13 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
+import com.intellij.execution.BeforeRunTask
+import com.intellij.execution.BeforeRunTaskProvider
 import com.intellij.execution.RunManager
 import com.intellij.execution.configuration.EnvironmentVariablesData
+import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.impl.RunnerAndConfigurationSettingsImpl
+import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ToggleAction
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.Key
 import com.intellij.platform.productMode.ProductMode
 import com.intellij.sh.ShBundle
 import com.intellij.testFramework.TestActionEvent
@@ -22,6 +28,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 private const val NEW_EDITOR_REGISTRY_KEY = "sh.run.configuration.new.editor"
+private const val LAUNCH_BROWSER_PROVIDER_ID = "LaunchBrowser.Before.Run"
+private val LIGHT_PROVIDER_IDS = listOf("RunConfigurationTask", LAUNCH_BROWSER_PROVIDER_ID, "ToolBeforeRunTask", "RemoteToolBeforeRunTask")
 
 @TestApplication
 internal class ShRunConfigurationNewEditorTest {
@@ -140,6 +148,59 @@ internal class ShRunConfigurationNewEditorTest {
     assertThat(configuration.scriptOptions).isEqualTo("--fast")
   }
 
+  @Test
+  fun `the editor gives the configuration its before launch tasks`(): Unit = timeoutRunBlocking {
+    val source = createSettings()
+    val task = createLaunchBrowserTask(source)
+    source.configuration.beforeRunTasks = listOf(task)
+    val target = createSettings()
+
+    withEditor { editor ->
+      reset(editor, source)
+      apply(editor, target)
+    }
+
+    assertThat(target.configuration.beforeRunTasks).containsExactly(task)
+  }
+
+  @Test
+  fun `a removed before launch row removes the before launch tasks`(): Unit = timeoutRunBlocking {
+    val source = createSettings()
+    source.configuration.beforeRunTasks = listOf(createLaunchBrowserTask(source))
+    val target = createSettings()
+    target.configuration.beforeRunTasks = listOf(createLaunchBrowserTask(target))
+
+    withEditor { editor ->
+      reset(editor, source)
+      removeOption(editor, ShBundle.message("sh.run.light.option.before.launch.task"))
+      apply(editor, target)
+    }
+
+    assertThat(target.configuration.beforeRunTasks).isEmpty()
+  }
+
+  @Test
+  fun `in the light mode, the popup offers only four providers`() {
+    val providers = BeforeRunTaskProvider.EP_NAME.getExtensions(project) + OtherBeforeRunTaskProvider()
+    val productMode = setProductMode(ProductMode.LIGHT_MONOLITH, disposable)
+
+    assertThat(offeredProviderIds(providers))
+      .contains("RunConfigurationTask", LAUNCH_BROWSER_PROVIDER_ID, "ToolBeforeRunTask")
+      .isSubsetOf(LIGHT_PROVIDER_IDS)
+
+    productMode.currentMode = ProductMode.MONOLITH
+    assertThat(offeredProviderIds(providers)).isEqualTo(providers.map { it.id.toString() })
+  }
+
+  private fun offeredProviderIds(providers: List<BeforeRunTaskProvider<*>>): List<String> {
+    return providers.filter(::isBeforeRunTaskProviderOffered).map { it.id.toString() }
+  }
+
+  private fun createLaunchBrowserTask(settings: RunnerAndConfigurationSettingsImpl): BeforeRunTask<*> {
+    val provider = BeforeRunTaskProvider.EP_NAME.getExtensions(project).single { it.id.toString() == LAUNCH_BROWSER_PROVIDER_ID }
+    return provider.createTask(settings.configuration)!!.apply { isEnabled = true }
+  }
+
   private fun createSettings(): RunnerAndConfigurationSettingsImpl {
     val factory = ShConfigurationType.getInstance().configurationFactories.single()
     return RunManager.getInstance(project).createConfiguration("test", factory) as RunnerAndConfigurationSettingsImpl
@@ -182,3 +243,17 @@ internal class ShRunConfigurationNewEditorTest {
   private val RunnerAndConfigurationSettingsImpl.shConfiguration: ShRunConfiguration
     get() = configuration as ShRunConfiguration
 }
+
+/** A provider that the light mode does not offer. */
+private class OtherBeforeRunTaskProvider : BeforeRunTaskProvider<BeforeRunTask<*>>() {
+  override fun getId(): Key<BeforeRunTask<*>> = OTHER_PROVIDER_ID
+
+  override fun getName(): String = "Other"
+
+  override fun createTask(runConfiguration: RunConfiguration): BeforeRunTask<*>? = null
+
+  override fun executeTask(context: DataContext, configuration: RunConfiguration, environment: ExecutionEnvironment,
+                           task: BeforeRunTask<*>): Boolean = true
+}
+
+private val OTHER_PROVIDER_ID: Key<BeforeRunTask<*>> = Key.create("OtherBeforeRunTask")

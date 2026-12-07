@@ -35,6 +35,7 @@ import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.JBEmptyBorder;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.WrapLayout;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -55,6 +56,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public final class BeforeRunComponent extends JPanel implements DnDTarget, Disposable {
@@ -64,8 +66,11 @@ public final class BeforeRunComponent extends JPanel implements DnDTarget, Dispo
   private final ActionLink myAddLabel;
   private final JLabel myDropFirst = new JLabel(AllIcons.General.DropPlace);
 
-  Runnable myChangeListener;
+  private Runnable myChangeListener;
   private RunConfiguration myConfiguration;
+
+  @Nullable
+  private Predicate<? super BeforeRunTaskProvider<?>> myPopupProviderFilter;
 
   public BeforeRunComponent(@NotNull Disposable parentDisposable) {
     super(new WrapLayout(FlowLayout.LEADING, 0, JBUI.scale(FragmentedSettingsBuilder.TAG_VGAP)));
@@ -88,6 +93,16 @@ public final class BeforeRunComponent extends JPanel implements DnDTarget, Dispo
     DnDManager.getInstance().registerTarget(this, this, this);
   }
 
+  @ApiStatus.Internal
+  public void setChangeListener(@NotNull Runnable changeListener) {
+    myChangeListener = changeListener;
+  }
+
+  @ApiStatus.Internal
+  public void setPopupProviderFilter(@Nullable Predicate<? super BeforeRunTaskProvider<?>> popupProviderFilter) {
+    myPopupProviderFilter = popupProviderFilter;
+  }
+
   private @Unmodifiable List<BeforeRunTaskProvider<BeforeRunTask<?>>> getProviders() {
     Set<? extends Key<?>> existing = ContainerUtil.map2Set(myTags, button -> button.myTask.getProviderId());
     return ContainerUtil.filter(BeforeRunTaskProvider.EP_NAME.getExtensions(myConfiguration.getProject()),
@@ -108,7 +123,9 @@ public final class BeforeRunComponent extends JPanel implements DnDTarget, Dispo
   public void showPopup() {
     DefaultActionGroup group = new DefaultActionGroup();
     for (BeforeRunTaskProvider<BeforeRunTask<?>> provider : getProviders()) {
-      group.add(new TagAction(provider));
+      if (myPopupProviderFilter == null || myPopupProviderFilter.test(provider)) {
+        group.add(new TagAction(provider));
+      }
     }
     ListPopup
       popup = JBPopupFactory

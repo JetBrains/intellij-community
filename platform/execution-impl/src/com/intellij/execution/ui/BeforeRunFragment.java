@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.util.Key;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.JBUI;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.JComponent;
@@ -20,6 +21,10 @@ import java.util.Collections;
 import java.util.List;
 
 public final class BeforeRunFragment<S extends RunConfigurationBase<?>> extends RunConfigurationEditorFragment<S, JComponent> {
+
+  @ApiStatus.Internal
+  public static final int LABEL_TOP_OFFSET = 12;
+
   private final BeforeRunComponent myBeforeRunComponent;
 
   public static <S extends RunConfigurationBase<?>> List<SettingsEditorFragment<S, ?>> createGroup() {
@@ -60,7 +65,7 @@ public final class BeforeRunFragment<S extends RunConfigurationBase<?>> extends 
           ExecutionBundle.message("run.configuration.before.run.group"), wrap(beforeRunComponent), -2,
           s -> ContainerUtil.exists(s.getManager().getBeforeRunTasks(s.getConfiguration()), task -> task.getProviderId() != buildTaskKey));
     myBeforeRunComponent = beforeRunComponent;
-    beforeRunComponent.myChangeListener = () -> fireEditorStateChanged();
+    beforeRunComponent.setChangeListener(() -> fireEditorStateChanged());
     setActionHint(ExecutionBundle.message("specify.tasks.to.be.performed.before.starting.the.application"));
   }
 
@@ -68,7 +73,7 @@ public final class BeforeRunFragment<S extends RunConfigurationBase<?>> extends 
     JPanel panel = new JPanel(new BorderLayout());
     JPanel labelPanel = new JPanel(new BorderLayout());
     JLabel label = new JLabel(ExecutionBundle.message("run.configuration.before.run.label"));
-    label.setBorder(JBUI.Borders.empty(JBUI.scale(12), 0, 0, JBUI.scale(5)));
+    label.setBorder(JBUI.Borders.empty(JBUI.scale(LABEL_TOP_OFFSET), 0, 0, JBUI.scale(5)));
     labelPanel.add(label, BorderLayout.NORTH);
     panel.add(labelPanel, BorderLayout.WEST);
     panel.add(component, BorderLayout.CENTER);

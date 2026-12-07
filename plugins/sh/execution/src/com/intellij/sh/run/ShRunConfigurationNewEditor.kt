@@ -1,10 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.sh.run
 
+import com.intellij.execution.BeforeRunTaskProvider
 import com.intellij.execution.ExecutionBundle
 import com.intellij.execution.configuration.EnvironmentVariablesData
 import com.intellij.execution.configuration.EnvironmentVariablesTextFieldWithBrowseButton
 import com.intellij.execution.impl.RunnerAndConfigurationSettingsImpl
+import com.intellij.execution.ui.BeforeRunComponent
+import com.intellij.execution.ui.BeforeRunFragment
 import com.intellij.execution.ui.CommonParameterFragments
 import com.intellij.execution.ui.FragmentedSettingsBuilder.TAG_HGAP
 import com.intellij.execution.ui.FragmentedSettingsBuilder.TAG_VGAP
@@ -29,17 +32,19 @@ import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.registry.RegistryManager
+import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.sh.ShBundle
 import com.intellij.ui.RawCommandLineEditor
 import com.intellij.ui.components.DropDownLink
 import com.intellij.ui.components.TextComponentEmptyText
 import com.intellij.ui.components.fields.ExpandableTextField
 import com.intellij.ui.dsl.builder.AlignX
+import com.intellij.ui.dsl.builder.AlignY
 import com.intellij.ui.dsl.builder.BottomGap
 import com.intellij.ui.dsl.builder.COLUMNS_SHORT
 import com.intellij.ui.dsl.builder.DslComponentProperty
+import com.intellij.ui.dsl.builder.IntelliJSpacingConfiguration
 import com.intellij.ui.dsl.builder.Placeholder
-import com.intellij.ui.dsl.builder.RightGap
 import com.intellij.ui.dsl.builder.Row
 import com.intellij.ui.dsl.builder.RowLayout
 import com.intellij.ui.dsl.builder.TopGap
@@ -63,6 +68,13 @@ import javax.swing.JPanel
 private const val NEW_EDITOR_REGISTRY_KEY = "sh.run.configuration.new.editor"
 
 /**
+ * The IDs of the before launch task providers that the "Add task" popup offers in a light product mode:
+ * "Run Another Configuration", "Launch Web Browser", "Run External Tool" and "Run Remote External Tool".
+ */
+private val LIGHT_BEFORE_RUN_PROVIDER_IDS = setOf("RunConfigurationTask", "LaunchBrowser.Before.Run", "ToolBeforeRunTask",
+                                                  "RemoteToolBeforeRunTask")
+
+/**
  * Edits a [ShRunConfiguration] in a form with the "Modify options" popup.
  * [ShRunConfiguration] uses this editor instead of [ShRunConfigurationEditor] when [isEnabled] returns `true`.
  *
@@ -71,7 +83,8 @@ private const val NEW_EDITOR_REGISTRY_KEY = "sh.run.configuration.new.editor"
  * A shown tag sets its [ShRunToggleOption] to `true` in the configuration or in its run settings.
  * A row that the popup does not select gives the default value to the configuration.
  * A selected row that the run kind hides keeps its value.
- * The "Add task" link of the "Before launch" row has no action yet.
+ * The "Before launch" row edits the before launch tasks of the configuration with a [BeforeRunComponent].
+ * In a light product mode, the "Add task" popup offers only the providers that [isBeforeRunTaskProviderOffered] accepts.
  */
 @ApiStatus.Internal
 class ShRunConfigurationNewEditor(private val project: Project) :
@@ -95,6 +108,10 @@ class ShRunConfigurationNewEditor(private val project: Project) :
     CommonParameterFragments.setMonospaced(textField)
   }
   private lateinit var workingDirectoryField: TextFieldWithBrowseButton
+  private val beforeRunComponent = BeforeRunComponent(this).apply {
+    setChangeListener { fireEditorStateChanged() }
+    setPopupProviderFilter(::isBeforeRunTaskProviderOffered)
+  }
   private val optionRows = EnumMap<ShRunOption, Row>(ShRunOption::class.java)
   private val optionTags = EnumMap<ShRunToggleOption, TagButton>(ShRunToggleOption::class.java)
   private lateinit var tagsRow: Row
@@ -116,10 +133,9 @@ class ShRunConfigurationNewEditor(private val project: Project) :
     val envData = configuration.envData ?: EnvironmentVariablesData.DEFAULT
     environmentVariablesField.data = envData
 
-    selectedOptions.clear()
-    if (interpreterOptionsField.text.isNotEmpty()) selectedOptions.add(ShRunOption.INTERPRETER_OPTIONS)
-    if (argumentsField.text.isNotEmpty()) selectedOptions.add(ShRunOption.ARGUMENTS)
-    if (envData.envs.isNotEmpty() || !envData.isPassParentEnvs) selectedOptions.add(ShRunOption.ENVIRONMENT_VARIABLES)
+    storeOption(ShRunOption.INTERPRETER_OPTIONS, interpreterOptionsField.text.isNotEmpty())
+    storeOption(ShRunOption.ARGUMENTS, argumentsField.text.isNotEmpty())
+    storeOption(ShRunOption.ENVIRONMENT_VARIABLES, envData.envs.isNotEmpty() || !envData.isPassParentEnvs)
     storeToggleOption(ShRunToggleOption.MULTIPLE_INSTANCES, configuration.isAllowRunningInParallel)
     storeToggleOption(ShRunToggleOption.RUN_TOOL_WINDOW, !configuration.isExecuteInTerminal)
     updateOptionVisibility()
@@ -152,11 +168,15 @@ class ShRunConfigurationNewEditor(private val project: Project) :
 
   /**
    * Shows the row of [option] when [selected] is `true`, and hides it otherwise.
+   * A shown "Before launch" row opens the "Add task" popup.
    */
   private fun setOptionSelected(option: ShRunOption, selected: Boolean) {
-    if (selected) selectedOptions.add(option) else selectedOptions.remove(option)
+    storeOption(option, selected)
     updateOptionVisibility()
     fireEditorStateChanged()
+    if (selected && option == ShRunOption.BEFORE_LAUNCH) {
+      showBeforeRunPopup()
+    }
   }
 
   private fun isToggleOptionSelected(option: ShRunToggleOption): Boolean = option in selectedToggleOptions
@@ -174,6 +194,8 @@ class ShRunConfigurationNewEditor(private val project: Project) :
 
   // The platform calls this method before resetEditorFrom(ShRunConfiguration).
   override fun resetEditorFrom(s: RunnerAndConfigurationSettingsImpl) {
+    beforeRunComponent.reset(s)
+    storeOption(ShRunOption.BEFORE_LAUNCH, beforeRunComponent.enabledTasks.isNotEmpty())
     storeToggleOption(ShRunToggleOption.OPEN_TOOL_WINDOW, s.isActivateToolWindowBeforeRun())
     storeToggleOption(ShRunToggleOption.FOCUS_TOOL_WINDOW, s.isFocusToolWindowBeforeRun())
     storeToggleOption(ShRunToggleOption.EDIT_SETTINGS, s.isEditBeforeRun())
@@ -181,6 +203,12 @@ class ShRunConfigurationNewEditor(private val project: Project) :
   }
 
   override fun applyEditorTo(s: RunnerAndConfigurationSettingsImpl) {
+    if (isOptionSelected(ShRunOption.BEFORE_LAUNCH)) {
+      beforeRunComponent.apply(s)
+    }
+    else {
+      s.manager.setBeforeRunTasks(s.configuration, emptyList())
+    }
     s.isActivateToolWindowBeforeRun = isToggleOptionSelected(ShRunToggleOption.OPEN_TOOL_WINDOW)
     s.isFocusToolWindowBeforeRun = isToggleOptionSelected(ShRunToggleOption.FOCUS_TOOL_WINDOW)
     s.isEditBeforeRun = isToggleOptionSelected(ShRunToggleOption.EDIT_SETTINGS)
@@ -196,12 +224,10 @@ class ShRunConfigurationNewEditor(private val project: Project) :
 
     optionRows[ShRunOption.BEFORE_LAUNCH] = row {
       label(ExecutionBundle.message("run.configuration.before.run.label"))
-        .gap(RightGap.SMALL)
-      label(ShBundle.message("sh.run.light.before.launch.no.tasks"))
-        .applyToComponent { foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND }
-      link(ExecutionBundle.message("run.configuration.before.run.add.task")) {
-        // todo not implemented yet
-      }
+        .align(AlignY.TOP)
+        .customize(UnscaledGaps(top = BeforeRunFragment.LABEL_TOP_OFFSET, right = IntelliJSpacingConfiguration().horizontalSmallGap))
+      cell(beforeRunComponent)
+        .align(AlignX.FILL)
     }
       .bottomGap(BottomGap.SMALL)
     row {
@@ -304,6 +330,10 @@ class ShRunConfigurationNewEditor(private val project: Project) :
     CommonParameterFragments.setMonospaced(textField)
   }
 
+  private fun storeOption(option: ShRunOption, selected: Boolean) {
+    if (selected) selectedOptions.add(option) else selectedOptions.remove(option)
+  }
+
   private fun storeToggleOption(option: ShRunToggleOption, selected: Boolean) {
     if (selected) selectedToggleOptions.add(option) else selectedToggleOptions.remove(option)
   }
@@ -318,6 +348,12 @@ class ShRunConfigurationNewEditor(private val project: Project) :
       tag.isVisible = option in selectedToggleOptions
     }
     tagsRow.visible(optionTags.keys.any { it in selectedToggleOptions })
+  }
+
+  private fun showBeforeRunPopup() {
+    // The popup shows under the "Add" button of the row, so the row needs its bounds first.
+    panel.validate()
+    beforeRunComponent.showPopup()
   }
 
   private fun updateRunKindPlaceholder() {
@@ -416,6 +452,15 @@ class ShRunConfigurationNewEditor(private val project: Project) :
 
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
   }
+}
+
+/**
+ * Returns `true` when the "Add task" popup of [ShRunConfigurationNewEditor] offers [provider].
+ * In a light product mode, the popup offers only the providers of [LIGHT_BEFORE_RUN_PROVIDER_IDS].
+ */
+@VisibleForTesting
+internal fun isBeforeRunTaskProviderOffered(provider: BeforeRunTaskProvider<*>): Boolean {
+  return !IdeProductMode.isLight || provider.id.toString() in LIGHT_BEFORE_RUN_PROVIDER_IDS
 }
 
 private enum class RunKind {
