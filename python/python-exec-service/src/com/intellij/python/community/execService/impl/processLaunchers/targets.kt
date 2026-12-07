@@ -98,7 +98,12 @@ internal suspend fun createProcessLauncherOnTarget(
     }
   } + setOfNotNull(workingDir)
   val dirsWithoutUpload = dirsToMap - dirsToUpload
-  val uploadRoots = TargetEnvironmentRequestHandler.mapUploadRoots(request, dirsToMap, workingDir)
+  val uploadRoots = try {
+    TargetEnvironmentRequestHandler.mapUploadRoots(request, dirsToMap, workingDir)
+  }
+  catch (e: ExecutionException) {
+    return@withContext Result.failure(ExecuteGetProcessError.EnvironmentError(MessageError(e.localizedMessage ?: e.toString())))
+  }
   request.uploadVolumes.addAll(uploadRoots.map { it.value.root })
 
   // Setup download roots if download is requested
