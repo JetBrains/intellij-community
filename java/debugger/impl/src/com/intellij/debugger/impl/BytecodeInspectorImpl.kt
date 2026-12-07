@@ -3,6 +3,7 @@ package com.intellij.debugger.impl
 
 import com.intellij.debugger.BytecodeInspector
 import com.intellij.debugger.engine.DebuggerUtils
+import com.intellij.debugger.jdi.MethodBytecodeUtil
 import com.intellij.debugger.ui.breakpoints.JavaLineBreakpointType
 import com.sun.jdi.Location
 import com.sun.jdi.Method
@@ -33,5 +34,9 @@ class BytecodeInspectorImpl : BytecodeInspector {
       }
     }
     return false
+  }
+
+  override fun removeSameLineLocations(method: Method, locations: List<Location>): List<Location> {
+    return MethodBytecodeUtil.removeMethodSameLineLocations(method, locations)
   }
 }

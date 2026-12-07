@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.debugger.jdi;
 
+import com.intellij.debugger.BytecodeInspector;
 import com.intellij.debugger.engine.DebuggerUtils;
 import com.intellij.debugger.engine.JVMNameUtil;
 import com.intellij.debugger.impl.DebuggerUtilsEx;
@@ -304,14 +305,18 @@ public final class MethodBytecodeUtil {
     for (Location location : locations) {
       byMethod.putValue(location.method(), location);
     }
+    BytecodeInspector inspector = BytecodeInspector.getInstance(locations.getFirst().virtualMachine());
     List<Location> res = new ArrayList<>();
     for (Map.Entry<Method, Collection<Location>> entry : byMethod.entrySet()) {
-      res.addAll(removeMethodSameLineLocations(entry.getKey(), (List<Location>)entry.getValue()));
+      List<Location> filtered = inspector != null
+                                ? inspector.removeSameLineLocations(entry.getKey(), (List<Location>)entry.getValue())
+                                : removeMethodSameLineLocations(entry.getKey(), (List<Location>)entry.getValue());
+      res.addAll(filtered);
     }
     return res;
   }
 
-  private static Collection<Location> removeMethodSameLineLocations(@NotNull Method method, @NotNull List<Location> locations) {
+  public static List<Location> removeMethodSameLineLocations(@NotNull Method method, @NotNull List<Location> locations) {
     int locationsSize = locations.size();
     if (locationsSize < 2) {
       return locations;
@@ -349,10 +354,11 @@ public final class MethodBytecodeUtil {
     }, true);
 
     if (mask.size() == locationsSize) {
-      locations.sort(Comparator.comparing(Location::codeIndex));
+      List<Location> sorted = new ArrayList<>(locations);
+      sorted.sort(Comparator.comparing(Location::codeIndex));
       List<Location> res = new ArrayList<>(locationsSize);
       int pos = 0;
-      for (Location location : locations) {
+      for (Location location : sorted) {
         if (mask.get(pos++)) {
           res.add(location);
         }
