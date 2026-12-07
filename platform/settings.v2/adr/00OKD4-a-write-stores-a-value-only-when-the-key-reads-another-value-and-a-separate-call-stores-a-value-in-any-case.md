@@ -59,6 +59,13 @@ the vault applies the write. A separate call, `store`, stores the value in any c
   repair the file. A write is not meant to repair a file.
 - A write at a narrow context of the value that a wider context holds is skipped. So a plain write cannot create
   an override that equals the inherited value.
+- A local value that equals the team value is also a pin against another state of the team file, such as a stale
+  branch or a later revert of the team value. A plain write of that value removes the pin, and it creates none when
+  no local value exists. After the team file goes back to its old value, the key reads the old value, and the choice
+  of the user is lost. The vault cannot tell a pin from a leftover. A user of a settings page cannot pin a value,
+  because the page makes a plain write.
+  [IJPL-263237](https://youtrack.jetbrains.com/issue/IJPL-263237) has the same problem for the cleanup of an
+  existing local value.
 - An entry of a batch does not see the entries before it. A batch that writes a new value of a key and then the
   old value again, or that writes a key after a slot operation that removes its value, skips the later entry. Such
   a batch is not expected, and `store` covers it.

@@ -225,4 +225,9 @@ A batch applies several writes and slot operations as one atomic change.
 - A write that reads a value and computes from it inside a batch is not supported.
 - A `set` entry of a batch compares with the values before the batch. So a slot operation and a write into that
   slot in one batch can skip the write. [IJPL-263615](https://youtrack.jetbrains.com/issue/IJPL-263615) decides it.
+- A plain write cannot keep a local value that equals the team value, and it removes a stored one. So the user
+  cannot pin a value against another state of the team file, such as a stale branch or a later revert of the team
+  value. There the key reads the old team value. See
+  [ADR 00OKD4](../adr/00OKD4-a-write-stores-a-value-only-when-the-key-reads-another-value-and-a-separate-call-stores-a-value-in-any-case.md)
+  and [IJPL-263237](https://youtrack.jetbrains.com/issue/IJPL-263237).
 - An asynchronous write that waits for its context delays every asynchronous write behind it, and a flush too.
