@@ -126,11 +126,17 @@ class LspRequestExecutor(
   fun getElementDefinitions(file: VirtualFile, offset: Int): List<LocationLink> {
     return definitionCache.getOrCompute(file, offset) {
       documentMapping.withDocumentAtFileOffset(file, offset) { lspDocument, position ->
-        val params = DefinitionParams(lspDocument.id, position)
-        val lsp4jResponse = sendRequestSync { it.textDocumentService.definition(params) }
-                            ?: return@withDocumentAtFileOffset null
-        val locationLinks = lsp4jResponse.map({ items -> items.map { it.toLocationLink() } }, { it })
-        toHostLocationLinks(locationLinks, file, offset)
+        val result = collectPartialResultsSync(
+          idleTimeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+          chunkDecoder = ::decodeLocationLinksChunk,
+        ) { server, partialResultToken ->
+          val params = DefinitionParams(lspDocument.id, position)
+          params.partialResultToken = partialResultToken
+          server.textDocumentService.definition(params)
+        }
+        if (result.response == null && result.chunkItems.isEmpty()) return@withDocumentAtFileOffset null
+        val finalLinks = result.response?.map({ items -> items.map { it.toLocationLink() } }, { it }).orEmpty()
+        toHostLocationLinks(result.chunkItems + finalLinks, file, offset)
       }
     }?.locationLinks ?: emptyList()
   }

@@ -30,10 +30,14 @@ import org.eclipse.lsp4j.DocumentFilter
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.LocationLink
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.Registration
 import org.eclipse.lsp4j.RegistrationParams
+import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
 import org.eclipse.lsp4j.jsonrpc.messages.Either
+import org.eclipse.lsp4j.jsonrpc.messages.ResponseError
+import org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -232,6 +236,82 @@ internal class LspGoToDefinitionTest {
         serverSession.awaitExpected()
         outcome
       }
+    }
+  }
+
+  @Nested
+  inner class PartialResults {
+    private val fakeLspIntegration by definitionIntegrationFixture()
+
+    @Test
+    fun `partial result chunks become the definition when the final response is empty`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.DEFINITION, { it.textDocument.uri == fileUri }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        // One chunk with the `Location[]` payload and one with the `LocationLink[]` payload: the spec allows both.
+        // Both carry the same definition, so the action navigates instead of showing a chooser.
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(Location(fileUri, DEFINITION_RANGE))))
+        }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(LocationLink(fileUri, DEFINITION_RANGE, DEFINITION_RANGE))))
+        }
+        // A server that streams the results returns an empty final response
+        Either.forRight(emptyList())
+      }
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.performEditorAction(ACTION_GOTO_DECLARATION)
+      }
+
+      serverSession.awaitExpected()
+      assertEquals(0, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
+    }
+
+    @Test
+    fun `a definition in a chunk and in the final response navigates once`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.DEFINITION, { it.textDocument.uri == fileUri }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(Location(fileUri, DEFINITION_RANGE))))
+        }
+        // A misbehaving server repeats the streamed result in the final response
+        Either.forLeft(listOf(Location(fileUri, DEFINITION_RANGE)))
+      }
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.performEditorAction(ACTION_GOTO_DECLARATION)
+      }
+
+      // Two distinct targets would open a chooser and keep the caret. The caret moves only for the one deduped target.
+      serverSession.awaitExpected()
+      assertEquals(0, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
+    }
+
+    @Test
+    fun `a server error keeps the definition from the chunk that arrived`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      serverSession.expectRequest(serverSession.DEFINITION, { it.textDocument.uri == fileUri }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(Location(fileUri, DEFINITION_RANGE))))
+        }
+        throw ResponseErrorException(ResponseError(ResponseErrorCode.RequestFailed, "the test error", null))
+      }
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.performEditorAction(ACTION_GOTO_DECLARATION)
+      }
+
+      serverSession.awaitExpected()
+      assertEquals(0, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
     }
   }
 
