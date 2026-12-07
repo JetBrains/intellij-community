@@ -12,9 +12,10 @@ import org.jetbrains.annotations.ApiStatus
  * @param initialGeometry the grid size and the cell pixel size at start.
  *   Each [TerminalEmulator.resize] replaces it.
  * @param maxScrollbackBytes see [GhosttyTerminalEmulator.create].
- * @param maxContinuationBytes the largest input, in bytes, that [TerminalEmulator.encodeSnapshot] keeps when the last
- *   [TerminalEmulator.write] did not finish it. Such input is an escape sequence or a UTF-8 character.
- *   Zero, the default, turns this tracking off. Set it for an emulator that you encode between two writes of a program.
+ * @param maxContinuationBytes the largest input, in bytes, that [TerminalEmulator.encodeSnapshot] and
+ *   [TerminalEmulator.formatVt] keep when the last [TerminalEmulator.write] did not finish it. Such input is an escape
+ *   sequence or a UTF-8 character. Zero, the default, turns this tracking off. Set it for an emulator that you encode or
+ *   format between two writes of a program.
  */
 @ApiStatus.Internal
 fun createTerminalEmulator(

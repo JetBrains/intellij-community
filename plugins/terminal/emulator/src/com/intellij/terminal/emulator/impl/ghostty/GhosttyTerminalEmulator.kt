@@ -857,6 +857,11 @@ internal class GhosttyTerminalEmulator private constructor(
     }
   }
 
+  override fun formatVt(): ByteArray? {
+    ensureOpen()
+    return GhosttyVtFormatter.format(terminal)
+  }
+
   override fun markHistoryBoundary(): HistoryMark {
     ensureOpen()
     return GhosttyHistoryMark()

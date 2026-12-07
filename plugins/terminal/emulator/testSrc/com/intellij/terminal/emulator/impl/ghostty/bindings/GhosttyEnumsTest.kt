@@ -2,6 +2,8 @@
 package com.intellij.terminal.emulator.impl.ghostty.bindings
 
 import com.intellij.terminal.emulator.TerminalKey
+import com.intellij.terminal.emulator.impl.ghostty.GhosttyFormatterFormat
+import com.intellij.terminal.emulator.impl.ghostty.GhosttyFormatterOption
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -102,6 +104,16 @@ internal class GhosttyEnumsTest {
   @Test
   fun ghosttyOptionAsAlt() {
     assertMirrors<GhosttyOptionAsAlt>("GhosttyOptionAsAlt", Coverage.EXHAUSTIVE) { it.code }
+  }
+
+  @Test
+  fun ghosttyFormatterFormat() {
+    assertMirrors<GhosttyFormatterFormat>("GhosttyFormatterFormat", Coverage.EXHAUSTIVE) { it.code }
+  }
+
+  @Test
+  fun ghosttyFormatterOption() {
+    assertMirrors<GhosttyFormatterOption>("GhosttyFormatterOption", Coverage.EXHAUSTIVE) { it.code }
   }
 
   @Test

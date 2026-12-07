@@ -257,6 +257,22 @@ interface TerminalEmulator : AutoCloseable {
   /** The same as [isScreenLineWrapped], for row [row] of [scrollbackLine]. */
   fun isScrollbackLineWrapped(row: Int): Boolean
 
+  /**
+   * The VT bytes, UTF-8, that recreate this terminal in another terminal of the same [size]: the scrollback and the active
+   * screen with their styles, then the modes, the cursor and the other terminal state. On the alternate screen, the text
+   * first recreates the primary screen with its scrollback and cursor, so the receiver shows them when the program leaves
+   * the alternate screen. The text leaves the palette out, so the receiving terminal keeps its own colors. A soft-wrapped
+   * line stays one line, so the receiver wraps it again.
+   *
+   * The bytes end with the escape sequence or the UTF-8 character that the last [write] left unfinished. So the receiver
+   * reads the next output from the same parser state. A half-finished UTF-8 character is not text yet, so decode the bytes
+   * only when the writes ended at characters.
+   *
+   * Returns null if the last [write] did not finish an escape sequence or a UTF-8 character, and `maxContinuationBytes`
+   * of [createTerminalEmulator] is zero or less than the length of that input. Then format again after the next [write].
+   */
+  fun formatVt(): ByteArray?
+
   // change tracking (pull); resets the pending set
   fun takeChanges(): ScreenChange
 
