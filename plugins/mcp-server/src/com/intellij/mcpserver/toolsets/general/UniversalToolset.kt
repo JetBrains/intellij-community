@@ -6,6 +6,8 @@ import com.intellij.mcpserver.McpDispatchedToolElement
 import com.intellij.mcpserver.McpExpectedError
 import com.intellij.mcpserver.McpServerBundle
 import com.intellij.mcpserver.McpToolCallId
+import com.intellij.mcpserver.McpToolCallResult
+import com.intellij.mcpserver.McpToolCallResultContent
 import com.intellij.mcpserver.McpToolset
 import com.intellij.mcpserver.annotations.McpDescription
 import com.intellij.mcpserver.annotations.McpTool
@@ -112,7 +114,7 @@ class UniversalToolset : McpToolset {
   suspend fun execute_tool(
     @McpDescription("Command-line string with tool name and arguments")
     command: String,
-  ): String {
+  ): McpToolCallResult {
     val dispatchEvent = ExecuteToolDispatchEvent(currentCoroutineContext().mcpToolCallIdOrNull)
     try {
       currentCoroutineContext().reportToolActivity(
@@ -123,8 +125,7 @@ class UniversalToolset : McpToolset {
       val tool = findTool(parsedCommand.toolName, resolveRouterTools(), dispatchEvent)
         .also { dispatchEvent.recordFound(it.descriptor.name) }
 
-      val jsonArgs = buildArguments(tool, parsedCommand.args, dispatchEvent)
-      val result = invokeTool(tool, jsonArgs)
+      val result = invokeTool(tool, buildArguments(tool, parsedCommand.args, dispatchEvent)).let { routedResult(it.text(), it) }
 
       dispatchEvent.recordSuccess()
       return result
@@ -166,6 +167,20 @@ class UniversalToolset : McpToolset {
     return tool
   }
 
+  /**
+   * The answer of the router: [text] in one text block, then the other blocks of [result], such as an image. An answer
+   * with images and an empty text has no text block.
+   */
+  private fun routedResult(text: String, result: McpToolCallResult): McpToolCallResult {
+    val others = result.content.filter { it !is McpToolCallResultContent.Text }
+    if (others.isEmpty()) return McpToolCallResult.text(text)
+    val textBlock = if (text.isEmpty()) emptyList() else listOf(McpToolCallResultContent.Text(text))
+    return McpToolCallResult((textBlock + others).toTypedArray())
+  }
+
+  private fun McpToolCallResult.text(): String =
+    content.filterIsInstance<McpToolCallResultContent.Text>().joinToString("\n") { it.text }
+
   private fun buildArguments(tool: McpToolDef, rawArgs: List<String>, dispatchEvent: ExecuteToolDispatchEvent): JsonObject {
     val jsonArgs = try {
       parseArgsToJson(rawArgs, tool.descriptor.inputSchema.propertiesSchema)
@@ -188,7 +203,7 @@ class UniversalToolset : McpToolset {
    * routed call produced a dispatch row and no call row. The tool sees itself as
    * [com.intellij.mcpserver.mcpDispatchedToolOrNull], so an elicitation can name it.
    */
-  private suspend fun invokeTool(tool: McpToolDef, jsonArgs: JsonObject): String {
+  private suspend fun invokeTool(tool: McpToolDef, jsonArgs: JsonObject): McpToolCallResult {
     val callMark = TimeSource.Monotonic.markNow()
     var outcome = McpToolCallOutcome.SUCCESS
     var resultBytes: Int? = null
@@ -199,7 +214,7 @@ class UniversalToolset : McpToolset {
         outcome = McpToolCallOutcome.RESULT_ERROR
         mcpFail("Tool execution failed: $result")
       }
-      return result.toString()
+      return result
     }
     catch (e: McpExpectedError) {
       if (outcome == McpToolCallOutcome.SUCCESS) outcome = McpToolCallOutcome.EXPECTED_ERROR
