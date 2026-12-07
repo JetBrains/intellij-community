@@ -66,6 +66,8 @@ public abstract class KeymapsTestCase extends KeymapsTestCaseBase {
       {"alt shift button1",        "EditorAddOrRemoveCaret", "Terminal.CreateRectangularSelectionOnMouseDrag"},
       {"button1 doubleClick",      "Git.Log.Branches.Change.Branch.Filter", "Console.TableResult.GotoReferencedResult", "Git.WorkingTrees.Open"},
       {"button2",                  "EditorPasteFromX11", "GotoDeclaration", "EditorCreateRectangularSelectionOnMouseDrag"},
+      {"button4",                  "Back", "com.intellij.builtInBrowser.actions.navigation.GoBackAction"},
+      {"button5",                  "Forward", "com.intellij.builtInBrowser.actions.navigation.GoForwardAction"},
       {"control 1",                "FileChooser.GotoHome", "GotoBookmark1", "DuplicatesForm.SendToLeft"},
       {"control 2",                "FileChooser.GotoProject", "GotoBookmark2", "DuplicatesForm.SendToRight"},
       {"control 3",                "GotoBookmark3", "FileChooser.GotoModule"},
