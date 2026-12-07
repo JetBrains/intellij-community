@@ -9,7 +9,7 @@ import com.intellij.ui.Graphics2DDelegate;
 import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Font;
 import java.awt.Point;
@@ -28,9 +28,9 @@ import java.util.stream.Stream;
 import static com.intellij.openapi.editor.impl.EditorModelFixture.TEST_CHAR_WIDTH;
 import static com.intellij.openapi.editor.impl.EditorModelFixture.TEST_DESCENT;
 import static com.intellij.openapi.editor.impl.EditorModelFixture.TEST_LINE_HEIGHT;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class ComplexGlyphFragmentTest {
   @Test

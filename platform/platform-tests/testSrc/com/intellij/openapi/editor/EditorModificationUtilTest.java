@@ -16,15 +16,28 @@
 package com.intellij.openapi.editor;
 
 import com.intellij.openapi.command.WriteCommandAction;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
-public class EditorModificationUtilTest extends LightPlatformCodeInsightTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+
+@TestApplication
+public class EditorModificationUtilTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  @Test
   public void testInsertStringAtCaretNotMovingCaret() {
-    configureFromFileText(getTestName(false) + ".txt", "text <caret>");
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> {
-      EditorModificationUtil.insertStringAtCaret(getEditor(), " ", false, false);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("InsertStringAtCaretNotMovingCaret.txt", "text <caret>");
+    WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> {
+      EditorModificationUtil.insertStringAtCaret(myFixture.getEditor(), " ", false, false);
     });
 
-    checkResultByText("text <caret> ");
+    myFixture.checkResult("text <caret> ");
   }
 }

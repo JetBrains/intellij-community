@@ -18,27 +18,28 @@ package com.intellij.openapi.editor.impl.softwrap;
 import com.intellij.openapi.editor.TextChange;
 import com.intellij.openapi.editor.impl.TextChangeImpl;
 import com.intellij.openapi.util.text.StringUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TextChangeImplTest {
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void negativeStartIndex() {
-    new TextChangeImpl("", -1);
+    assertThrows(IllegalArgumentException.class, () -> new TextChangeImpl("", -1));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void negativeEndIndex() {
-    new TextChangeImpl("", 0, -1);
+    assertThrows(IllegalArgumentException.class, () -> new TextChangeImpl("", 0, -1));
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void inconsistentIndices() {
-    new TextChangeImpl("", 2, 1);
+    assertThrows(IllegalArgumentException.class, () -> new TextChangeImpl("", 2, 1));
   }
 
   @Test
@@ -53,9 +54,9 @@ public class TextChangeImplTest {
     assertEquals(end, textChange.getEnd());
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void advanceToNegativeOffset() {
-    new TextChangeImpl("", 1, 2).advance(-2);
+    assertThrows(IllegalArgumentException.class, () -> new TextChangeImpl("", 1, 2).advance(-2));
   }
 
   @Test

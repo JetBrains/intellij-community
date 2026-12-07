@@ -18,23 +18,34 @@ package com.intellij.openapi.editor.colors;
 import com.intellij.application.options.colors.ColorSettingsPageEP;
 import com.intellij.codeHighlighting.RainbowHighlighter;
 import com.intellij.lang.Language;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.options.colors.ColorSettingsPage;
 import com.intellij.openapi.options.colors.pages.DefaultLanguageColorsPage;
 import com.intellij.openapi.options.colors.pages.GeneralColorsPage;
 import com.intellij.testFramework.ExtensionTestUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.util.Collection;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 @SuppressWarnings("SameParameterValue")
-public class EditorColorPaletteTest extends LightPlatformTestCase {
+@TestApplication
+public class EditorColorPaletteTest {
   
 
+  @Test
   public void testGetNonConflictingColor() {
     Color sampleColor = new Color(0, 0, 255);
     EditorColorPalette palette = getAllColorsPalette("Default");
@@ -44,10 +55,11 @@ public class EditorColorPaletteTest extends LightPlatformTestCase {
     assertFalse(palette.getColors(EditorColorPalette.ORDER_NONE).contains(nonConflictingColor));
   }
 
-  public void testResolveConflictingColor() {
+  @Test
+  public void testResolveConflictingColor(@TestDisposable Disposable disposable) {
     ExtensionTestUtil.maskExtensions(ColorSettingsPage.EP_NAME,
-                                     List.of(new GeneralColorsPage(), new DefaultLanguageColorsPage()), getTestRootDisposable());
-    ExtensionTestUtil.maskExtensions(ColorSettingsPageEP.EP_NAME, List.of(), getTestRootDisposable());
+                                     List.of(new GeneralColorsPage(), new DefaultLanguageColorsPage()), disposable);
+    ExtensionTestUtil.maskExtensions(ColorSettingsPageEP.EP_NAME, List.of(), disposable);
     final EditorColorsScheme colorsScheme = (EditorColorsScheme)EditorColorsManager.getInstance().getScheme("Default").clone();
     final Color newColorInPalette = EditorColorPaletteFactory.getInstance().getPalette(colorsScheme, Language.ANY)
       .withBackgroundColors()
@@ -107,8 +119,8 @@ public class EditorColorPaletteTest extends LightPlatformTestCase {
         break;
       } 
       else {
-        assertTrue(i++ + ": " + testColor + " vs " + color,
-                   RainbowHighlighter.colorDistance01(testColor, color) >= minimalColorDistance);
+        assertTrue(RainbowHighlighter.colorDistance01(testColor, color) >= minimalColorDistance,
+                   i++ + ": " + testColor + " vs " + color);
       }
     }
   }
@@ -131,8 +143,8 @@ public class EditorColorPaletteTest extends LightPlatformTestCase {
   private static void checkIntensity(@NotNull Collection<Color> colors, int minIntensity, int maxIntensity) {
     for (Color color : colors) {
       int intensity = (color.getRed() + color.getGreen() + color.getBlue()) / 3;
-      assertTrue(color + " doesn't fit to intensity range [" + minIntensity + ".." + maxIntensity + "]",
-                 intensity >= minIntensity && intensity <= maxIntensity);
+      assertTrue(intensity >= minIntensity && intensity <= maxIntensity,
+                 color + " doesn't fit to intensity range [" + minIntensity + ".." + maxIntensity + "]");
     }
   }
 }

@@ -5,9 +5,9 @@ import com.intellij.openapi.editor.impl.FontInfo;
 import com.intellij.testFramework.MockFontLayoutService;
 import com.intellij.ui.Graphics2DDelegate;
 import org.jetbrains.annotations.NotNull;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -24,22 +24,22 @@ import java.util.Set;
 import static com.intellij.openapi.editor.impl.EditorModelFixture.TEST_CHAR_WIDTH;
 import static com.intellij.openapi.editor.impl.EditorModelFixture.TEST_DESCENT;
 import static com.intellij.openapi.editor.impl.EditorModelFixture.TEST_LINE_HEIGHT;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertSame;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 /// @noinspection SuspiciousPackagePrivateAccess
 public class SimpleGlyphFragmentTest {
   private final BufferedImage image = new BufferedImage(200, 20, BufferedImage.TYPE_INT_RGB);
   private Graphics2D graphics;
 
-  @Before
+  @BeforeEach
   public void setUp() {
     FontLayoutService.setInstance(new MockFontLayoutService(TEST_CHAR_WIDTH, TEST_LINE_HEIGHT, TEST_DESCENT));
     graphics = image.createGraphics();
   }
 
-  @After
+  @AfterEach
   public void tearDown() {
     graphics.dispose();
     FontLayoutService.setInstance(null);

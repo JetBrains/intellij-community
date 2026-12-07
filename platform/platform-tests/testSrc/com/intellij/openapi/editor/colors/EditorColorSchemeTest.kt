@@ -8,33 +8,27 @@ import com.intellij.openapi.editor.colors.impl.AbstractColorsScheme
 import com.intellij.openapi.editor.colors.impl.AdditionalTextAttributesEP
 import com.intellij.openapi.editor.colors.impl.EditorColorsManagerImpl
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.extensions.PluginId
-import com.intellij.testFramework.DisposableRule
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.io.write
 import kotlinx.coroutines.runBlocking
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.awt.Color
 import kotlin.io.path.readText
 
+@TestApplication
 class EditorColorSchemeTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule()
-  }
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   @JvmField
-  @Rule
-  val disposableRule = DisposableRule()
-
-  @JvmField
-  @Rule
-  val fsRule = InMemoryFsRule()
+  @RegisterExtension
+  val fsRule = InMemoryFsExtension()
 
   @Test
   fun loadSchemes() {
@@ -86,7 +80,7 @@ class EditorColorSchemeTest {
                                                                 EditorColorSchemeTest::class.java.classLoader))
     ep.scheme = "Base"
     ep.file = "com/intellij/openapi/editor/colors/additionalTextAttributes.xml"
-    EditorColorsManagerImpl.ADDITIONAL_TEXT_ATTRIBUTES_EP_NAME.point.registerExtension(ep, disposableRule.disposable)
+    EditorColorsManagerImpl.ADDITIONAL_TEXT_ATTRIBUTES_EP_NAME.point.registerExtension(ep, disposable)
     fsRule.fs.getPath("colors/Base.icls").write("""<scheme name="Base" version="142" parent_scheme="Default" />""")
     fsRule.fs.getPath("colors/Child.icls").write("""
     <scheme name="Child" version="142" parent_scheme="Base">
@@ -160,7 +154,7 @@ class EditorColorSchemeTest {
                                                                 EditorColorSchemeTest::class.java.classLoader))
     ep.scheme = "Darcula"
     ep.file = "com/intellij/openapi/editor/colors/additionalTextAttributes.xml"
-    EditorColorsManagerImpl.ADDITIONAL_TEXT_ATTRIBUTES_EP_NAME.point.registerExtension(ep, disposableRule.disposable)
+    EditorColorsManagerImpl.ADDITIONAL_TEXT_ATTRIBUTES_EP_NAME.point.registerExtension(ep, disposable)
 
     val schemeFile = fsRule.fs.getPath("colors/Foo.icls")
     val schemeData = """

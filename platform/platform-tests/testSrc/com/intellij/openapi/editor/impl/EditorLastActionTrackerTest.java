@@ -6,60 +6,79 @@ import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
 import com.intellij.openapi.editor.actionSystem.EditorActionManager;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.fixtures.EditorMouseFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-public class EditorLastActionTrackerTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public class EditorLastActionTrackerTest {
   public static final String SAMPLE_ACTION = "EditorDelete";
   private final EditorActionHandler myActionHandler = new MyActionHandler();
 
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
   private EditorLastActionTracker myTracker;
   private EditorActionHandler mySavedHandler;
+  private String testName;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), true);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myTracker = EditorLastActionTracker.getInstance();
     mySavedHandler = EditorActionManager.getInstance().setActionHandler(SAMPLE_ACTION, myActionHandler);
 
-    myFixture.configureByText(getTestName(true) + ".txt", "doesn't matter");
-    myFixture.performEditorAction(SAMPLE_ACTION);
+    myFixture.configureByText(testName + ".txt", "doesn't matter");
+    runInEdtAndWait(() -> myFixture.performEditorAction(SAMPLE_ACTION));
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
+  @AfterEach
+  void tearDown() {
+    if (mySavedHandler != null) {
       EditorActionManager.getInstance().setActionHandler(SAMPLE_ACTION, mySavedHandler);
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      myTracker = null;
-      mySavedHandler = null;
-      super.tearDown();
-    }
+    myTracker = null;
+    mySavedHandler = null;
   }
 
+  @Test
   public void testLastActionIsAvailable() {
     assertEquals(SAMPLE_ACTION, myTracker.getLastActionId());
   }
 
+  @Test
   public void testMouseClickClearsLastAction() {
-    new EditorMouseFixture((EditorImpl)myFixture.getEditor()).clickAt(0, 1);
+    runInEdtAndWait(() -> new EditorMouseFixture((EditorImpl)codeInsightFixture.get().getEditor()).clickAt(0, 1));
     assertNull(myTracker.getLastActionId());
   }
 
+  @Test
   public void testTypingClearsLastAction() {
-    myFixture.type('A');
+    codeInsightFixture.get().type('A');
     assertNull(myTracker.getLastActionId());
   }
 
+  @Test
   public void testTwoEditors() {
-    myFixture.configureByText(getTestName(true) + "-other.txt", "doesn't matter as well");
-    myFixture.performEditorAction(SAMPLE_ACTION);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText(testName + "-other.txt", "doesn't matter as well");
+    runInEdtAndWait(() -> myFixture.performEditorAction(SAMPLE_ACTION));
   }
 
   private class MyActionHandler extends EditorActionHandler {

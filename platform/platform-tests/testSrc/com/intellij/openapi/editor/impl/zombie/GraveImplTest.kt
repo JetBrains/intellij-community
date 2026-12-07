@@ -1,19 +1,31 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.editor.impl.zombie
 
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.openapi.project.Project
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 import java.io.DataInput
 import java.io.DataOutput
 import kotlin.coroutines.EmptyCoroutineContext
 
-internal class GraveImplTest : LightPlatformTestCase() {
+@TestApplication
+internal class GraveImplTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
 
-  fun testBuryExhumeZombie() = runBlocking {
+  private val project: Project get() = projectFixture.get()
+
+  @Test
+  fun testBuryExhumeZombie(): Unit = runBlocking {
     withGrave { grave ->
       val expected = FingerprintedZombieImpl(1, TestZombie(2))
       grave.buryZombie(0, expected)
@@ -22,7 +34,8 @@ internal class GraveImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testBuryNull() = runBlocking {
+  @Test
+  fun testBuryNull(): Unit = runBlocking {
     withGrave { grave ->
       grave.buryZombie(0, FingerprintedZombieImpl(1, TestZombie(2)))
       grave.buryZombie(0, null)
@@ -30,7 +43,8 @@ internal class GraveImplTest : LightPlatformTestCase() {
     }
   }
 
-  fun testBuryTwice() = runBlocking {
+  @Test
+  fun testBuryTwice(): Unit = runBlocking {
     withGrave { grave ->
       grave.buryZombie(0, FingerprintedZombieImpl(1, TestZombie(2)))
       val expected = FingerprintedZombieImpl(3, TestZombie(4))

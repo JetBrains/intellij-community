@@ -17,7 +17,7 @@ package com.intellij.openapi.editor.colors;
 
 
 import com.intellij.openapi.editor.colors.impl.FontPreferencesImpl;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
@@ -30,13 +30,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class FontPreferencesTest {
   private final FontPreferencesImpl myPreferences = new FontPreferencesImpl();
@@ -470,8 +470,8 @@ public class FontPreferencesTest {
     assertEquals(bySetters.getRealFontFamilies(), byBatchUpdate.getRealFontFamilies());
     assertEquals(bySetters.getFontFamily(), byBatchUpdate.getFontFamily());
     for (String fontFamily : PROBED_FONT_FAMILIES) {
-      assertEquals(fontFamily, bySetters.hasSize(fontFamily), byBatchUpdate.hasSize(fontFamily));
-      assertEquals(fontFamily, bySetters.getSize2D(fontFamily), byBatchUpdate.getSize2D(fontFamily), 0f);
+      assertEquals(bySetters.hasSize(fontFamily), byBatchUpdate.hasSize(fontFamily), fontFamily);
+      assertEquals(bySetters.getSize2D(fontFamily), byBatchUpdate.getSize2D(fontFamily), 0f, fontFamily);
     }
     assertEquals(bySetters.getLineSpacing(), byBatchUpdate.getLineSpacing(), 0f);
     assertEquals(bySetters.getLetterSpacing(), byBatchUpdate.getLetterSpacing(), 0f);
@@ -509,14 +509,14 @@ public class FontPreferencesTest {
                           java.util.List<String> expectedEffectiveFontFamilies,
                           String expectedFontFamily,
                           Object... namesAndSizes) {
-    assertEquals("Wrong real font families", expectedRealFontFamilies, fontPreferences.getRealFontFamilies());
-    assertEquals("Wrong effective font families", expectedEffectiveFontFamilies, fontPreferences.getEffectiveFontFamilies());
-    assertEquals("Wrong font family", expectedFontFamily, fontPreferences.getFontFamily());
+    assertEquals(expectedRealFontFamilies, fontPreferences.getRealFontFamilies(), "Wrong real font families");
+    assertEquals(expectedEffectiveFontFamilies, fontPreferences.getEffectiveFontFamilies(), "Wrong effective font families");
+    assertEquals(expectedFontFamily, fontPreferences.getFontFamily(), "Wrong font family");
     for (int i = 0; i < namesAndSizes.length - 1; ) {
       String fontName = (String)namesAndSizes[i++];
       Number fontSize = (Number)namesAndSizes[i++];
-      assertEquals("Wrong hasSize", fontSize != null, fontPreferences.hasSize(fontName));
-      assertEquals("Wrong font size", fontSize == null ? (float)FontPreferences.DEFAULT_FONT_SIZE : fontSize.floatValue(), fontPreferences.getSize2D(fontName), 0.001f);
+      assertEquals(fontSize != null, fontPreferences.hasSize(fontName), "Wrong hasSize");
+      assertEquals(fontSize == null ? (float)FontPreferences.DEFAULT_FONT_SIZE : fontSize.floatValue(), fontPreferences.getSize2D(fontName), 0.001f, "Wrong font size");
     }
   }
 

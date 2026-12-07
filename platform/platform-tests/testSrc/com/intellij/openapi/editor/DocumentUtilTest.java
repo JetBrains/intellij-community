@@ -3,9 +3,9 @@ package com.intellij.openapi.editor;
 
 import com.intellij.openapi.editor.impl.DocumentImpl;
 import com.intellij.util.DocumentUtil;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class DocumentUtilTest {
   @Test
@@ -17,18 +17,18 @@ public class DocumentUtilTest {
                                             \s\s\s
                                             \s
                                             """);
-    assertEquals("no indent",
-                 "", DocumentUtil.getIndent(doc, doc.getLineStartOffset(0) + 2).toString());
-    assertEquals("some indent",
-                 " \t ", DocumentUtil.getIndent(doc, doc.getLineStartOffset(1) + 2).toString());
-    assertEquals("empty line",
-                 "", DocumentUtil.getIndent(doc, doc.getLineStartOffset(2)).toString());
-    assertEquals("line with spaces",
-                 "   ", DocumentUtil.getIndent(doc, doc.getLineStartOffset(3) + 1).toString());
-    assertEquals("line with a single space",
-                 " ", DocumentUtil.getIndent(doc, doc.getLineStartOffset(4)).toString());
-    assertEquals("end of the document",
-                 "", DocumentUtil.getIndent(doc, doc.getLineStartOffset(5)).toString());
+    assertEquals("",
+                 DocumentUtil.getIndent(doc, doc.getLineStartOffset(0) + 2).toString(), "no indent");
+    assertEquals(" \t ",
+                 DocumentUtil.getIndent(doc, doc.getLineStartOffset(1) + 2).toString(), "some indent");
+    assertEquals("",
+                 DocumentUtil.getIndent(doc, doc.getLineStartOffset(2)).toString(), "empty line");
+    assertEquals("   ",
+                 DocumentUtil.getIndent(doc, doc.getLineStartOffset(3) + 1).toString(), "line with spaces");
+    assertEquals(" ",
+                 DocumentUtil.getIndent(doc, doc.getLineStartOffset(4)).toString(), "line with a single space");
+    assertEquals("",
+                 DocumentUtil.getIndent(doc, doc.getLineStartOffset(5)).toString(), "end of the document");
   }
 
   @Test

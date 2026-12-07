@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.editor;
 
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.WriteCommandAction;
@@ -8,21 +10,38 @@ import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.DocumentListener;
 import com.intellij.openapi.editor.impl.DocumentImpl;
 import com.intellij.openapi.progress.ProcessCanceledException;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.LocalTimeCounter;
 import com.intellij.util.text.CharArrayUtil;
 import com.intellij.util.text.ImmutableCharSequence;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class DocumentTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class DocumentTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), false);
 
   /** @noinspection deprecation*/
+  @Test
   public void testCorrectlyAddingAndRemovingListeners() {
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> {
+    WriteCommandAction.writeCommandAction(projectFixture.get()).run(() -> {
       Document doc = new DocumentImpl("");
       StringBuilder b = new StringBuilder();
       doc.addDocumentListener(
@@ -70,6 +89,7 @@ public class DocumentTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testModificationInsideCommandAssertion1() {
     CommandProcessor commandProcessor = CommandProcessor.getInstance();
     assertTrue(
@@ -82,6 +102,7 @@ public class DocumentTest extends LightPlatformTestCase {
     mustThrow(() -> doc.replaceString(1, 2, "s"));
   }
 
+  @Test
   public void testModificationInsideCommandAssertion2() {
     Document doc = new DocumentImpl("xxx");
     runWriteCommandAction(() -> doc.insertString(1, "s"));
@@ -90,6 +111,7 @@ public class DocumentTest extends LightPlatformTestCase {
     runWriteCommandAction(() -> doc.setText("sss"));
   }
 
+  @Test
   public void testModificationInsideCommandAssertion3() {
     DocumentImpl console = new DocumentImpl("xxxx", true);
     // need no stinking command
@@ -99,6 +121,7 @@ public class DocumentTest extends LightPlatformTestCase {
     console.setText("sss");
   }
 
+  @Test
   public void testEmptyDocumentLineCount() {
     runWriteCommandAction(() -> {
       DocumentImpl document = new DocumentImpl("");
@@ -110,7 +133,8 @@ public class DocumentTest extends LightPlatformTestCase {
     });
   }
 
-  public void testClearLineFlagsInBeforeDocumentChange() {
+  @Test
+  public void testClearLineFlagsInBeforeDocumentChange(@TestDisposable Disposable disposable) {
     DocumentImpl document = new DocumentImpl("one\ntwo");
     runWriteCommandAction(() -> document.insertString(0, "x"));
     assertTrue(document.isLineModified(0));
@@ -122,14 +146,15 @@ public class DocumentTest extends LightPlatformTestCase {
           document.clearLineModificationFlags();
         }
       },
-      getTestRootDisposable()
+      disposable
     );
     runWriteCommandAction(() -> document.insertString(document.getLineStartOffset(1), "y"));
     assertFalse(document.isLineModified(0));
     assertTrue(document.isLineModified(1));
   }
 
-  public void testSetTextPreservesModificationStampSetInDocumentChanged() {
+  @Test
+  public void testSetTextPreservesModificationStampSetInDocumentChanged(@TestDisposable Disposable disposable) {
     DocumentImpl document = new DocumentImpl("one\ntwo");
     long expectedModStamp = 42;
     document.addDocumentListener(
@@ -139,13 +164,14 @@ public class DocumentTest extends LightPlatformTestCase {
           document.setModificationStamp(expectedModStamp);
         }
       },
-      getTestRootDisposable()
+      disposable
     );
     runWriteCommandAction(() -> document.setText("three\nfour"));
     assertEquals(expectedModStamp, document.getModificationStamp());
   }
 
-  public void testInsertStringPreservesIncrementedModificationSequenceSetInBeforeDocumentChange() {
+  @Test
+  public void testInsertStringPreservesIncrementedModificationSequenceSetInBeforeDocumentChange(@TestDisposable Disposable disposable) {
     DocumentImpl document = new DocumentImpl("one\ntwo");
     int initialModSequence = document.getModificationSequence();
     document.addDocumentListener(
@@ -155,12 +181,13 @@ public class DocumentTest extends LightPlatformTestCase {
           document.setModificationStamp(LocalTimeCounter.currentTime(), true);
         }
       },
-      getTestRootDisposable()
+      disposable
     );
     runWriteCommandAction(() -> document.insertString(0, "x"));
     assertEquals(initialModSequence + 2, document.getModificationSequence());
   }
 
+  @Test
   public void testSetTextClearsLineFlags() {
     DocumentImpl document = new DocumentImpl("one\ntwo");
     runWriteCommandAction(() -> document.insertString(document.getLineStartOffset(0), "x"));
@@ -172,6 +199,7 @@ public class DocumentTest extends LightPlatformTestCase {
     assertFalse(document.isLineModified(1));
   }
 
+  @Test
   public void testWholeTextReplacementReusesImmutableSequenceSharingAffix() {
     DocumentImpl document = new DocumentImpl("abcOLDxyz", true);
 
@@ -186,6 +214,7 @@ public class DocumentTest extends LightPlatformTestCase {
     assertSame(viaReplaceText, document.getImmutableCharSequence());
   }
 
+  @Test
   public void testClearLineFlagsOnEmptyDocumentWithInitializedLineSet() {
     DocumentImpl document = new DocumentImpl("");
     runWriteCommandAction(() -> document.insertString(0, "x"));
@@ -194,6 +223,7 @@ public class DocumentTest extends LightPlatformTestCase {
     document.clearLineModificationFlags();
   }
 
+  @Test
   public void testCharsSequenceIsLiveAfterDocumentMutations() {
     Document document = new DocumentImpl("abc", true);
     CharSequence live = document.getCharsSequence();
@@ -218,6 +248,7 @@ public class DocumentTest extends LightPlatformTestCase {
     assertEquals(document.getText(), live.toString());
   }
 
+  @Test
   public void testCharsSequenceReflectsSetTextAndDeleteString() {
     Document document = new DocumentImpl("one\ntwo", true);
     CharSequence live = document.getCharsSequence();
@@ -235,6 +266,7 @@ public class DocumentTest extends LightPlatformTestCase {
     assertEquals(document.getText(), live.toString());
   }
 
+  @Test
   public void testBulkUpdateStartingSwitchesModeAndNotifiesAllListenersWhenOneListenerThrowsPce() {
     DocumentImpl document = new DocumentImpl("abc", true);
     List<String> notifications = new ArrayList<>();
@@ -268,12 +300,12 @@ public class DocumentTest extends LightPlatformTestCase {
   }
 
   private void runWriteCommandAction(Runnable action) {
-    WriteCommandAction.runWriteCommandAction(getProject(), action);
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), action);
   }
 
   private static void mustThrow(Runnable runnable) {
     try {
-      ApplicationManager.getApplication().runWriteAction(runnable);
+      runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(runnable));
       fail("Must throw IncorrectOperationException");
     }
     catch (IncorrectOperationException ignored) {

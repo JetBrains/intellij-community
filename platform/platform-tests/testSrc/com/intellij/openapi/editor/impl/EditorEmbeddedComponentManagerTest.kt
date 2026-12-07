@@ -18,29 +18,27 @@ import com.intellij.openapi.editor.impl.view.FontLayoutService
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfo
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
+import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.MockFontLayoutService
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
-import com.intellij.testFramework.TemporaryDirectory
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.VfsTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.pollAssertionsAsync
 import com.intellij.util.DocumentUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.AssumptionViolatedException
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TestName
-import org.junit.rules.TestWatcher
-import org.junit.runner.Description
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import java.awt.Dimension
 import java.awt.Point
 import javax.swing.JComponent
@@ -49,58 +47,36 @@ import javax.swing.SwingUtilities
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+@TestApplication
 class EditorEmbeddedComponentManagerTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+  private val project: Project get() = projectFixture.get()
+  private val tempDir by tempPathFixture()
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
   private val fontWidth = 10
   private val fontHeight = 10
-  private val testName = TestName()
-  private val disposableRule = DisposableRule()
-  private val temporaryDirectory = TemporaryDirectory()
+  private lateinit var virtualFile: VirtualFile
   private lateinit var editor: EditorEx
 
-  private val documentPrinter = object : TestWatcher() {
-    override fun failed(e: Throwable, description: Description) {
-      if (this@EditorEmbeddedComponentManagerTest::editor.isInitialized) {
-        e.addSuppressed(Throwable(editorDebugRepresentation()))
-      }
-    }
-  }
-
-  @JvmField
-  @Rule
-  val ruleChain = RuleChain(testName, temporaryDirectory, disposableRule, documentPrinter)
-
-  @Before
-  fun before() {
+  @BeforeEach
+  fun before(testInfo: TestInfo) {
     EditorFactory.getInstance().addEditorFactoryListener(object : EditorFactoryListener {
       override fun editorCreated(event: EditorFactoryEvent) {
         event.editor.colorsScheme.lineSpacing = 1.0f  // To simplify calculations.
       }
-    }, disposableRule.disposable)
+    }, disposable)
 
-    val virtualFile = temporaryDirectory.createVirtualFile("${this::class.java.simpleName}.${testName.methodName}.txt", """
+    val root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(tempDir)!!
+    virtualFile = VfsTestUtil.createFile(root, "${this::class.java.simpleName}.${testInfo.testMethod.get().name}.txt", """
       The first line.
       The second line.
       The third line.
       The fourth line.
       The fifth line.
     """.trimIndent())
-
-    val fileEditorManager = FileEditorManager.getInstance(projectRule.project)
-    Disposer.register(disposableRule.disposable, Disposable {
-      FontLayoutService.setInstance(null)
-      invokeAndWaitIfNeeded {
-        editor.component.removeNotify()
-        FileDocumentManager.getInstance().saveDocument(editor.document)
-        fileEditorManager.closeFile(virtualFile)
-      }
-    })
-    FontLayoutService.setInstance(MockFontLayoutService(fontWidth, fontHeight, 0))
-    invokeAndWaitIfNeeded {
-      editor = fileEditorManager.openTextEditor(OpenFileDescriptor(projectRule.project, virtualFile), true) as EditorEx
-      editor.component.addNotify()
-      editor.component.size = Dimension(1000, 500)
-      editor.component.validate()
-    }
   }
 
   @Test
@@ -145,7 +121,7 @@ class EditorEmbeddedComponentManagerTest {
       add(2, JPanel().apply { preferredSize = Dimension(37, 37) })
       add(4, JPanel().apply { preferredSize = Dimension(43, 43) })
 
-      WriteCommandAction.runWriteCommandAction(projectRule.project) {
+      WriteCommandAction.runWriteCommandAction(project) {
         editor.document.insertString(editor.document.getLineStartOffset(3), "A new line between components.\n")
       }
     }
@@ -224,9 +200,7 @@ class EditorEmbeddedComponentManagerTest {
 
   @Test
   fun `viewport resize`() = edt {
-    if (SystemInfo.isMac && UsefulTestCase.IS_UNDER_TEAMCITY) {
-      throw AssumptionViolatedException("For unclear reason, this test doesn't work on macOS on CI")
-    }
+    assumeFalse(SystemInfo.isMac && System.getenv("TEAMCITY_VERSION") != null, "For unclear reason, this test doesn't work on macOS on CI")
     val panel = JPanel()
     panel.preferredSize = Dimension(500, 10)
     add(2, panel)
@@ -259,7 +233,7 @@ class EditorEmbeddedComponentManagerTest {
     writeIntentReadAction {
       DocumentUtil.executeInBulk(editor.document) {
         add(4, JPanel().apply { preferredSize = Dimension(19, 19) })
-        WriteCommandAction.runWriteCommandAction(projectRule.project) {
+        WriteCommandAction.runWriteCommandAction(project) {
           editor.document.insertString(editor.document.getLineStartOffset(3), "A new line.\n")
         }
         add(2, JPanel().apply { preferredSize = Dimension(13, 13) })
@@ -319,8 +293,40 @@ class EditorEmbeddedComponentManagerTest {
     text.toString()
   }
 
+  /**
+   * Runs [handler] on the EDT with an editor of [virtualFile]. The editor opens before [handler] and closes after it.
+   * A failure of [handler] gets the editor layout as a suppressed exception.
+   */
   private fun edt(handler: suspend CoroutineScope.() -> Unit): Unit =
-    runBlocking(Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement(), handler)
+    runBlocking(Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement()) {
+      val fileEditorManager = FileEditorManager.getInstance(project)
+      FontLayoutService.setInstance(MockFontLayoutService(fontWidth, fontHeight, 0))
+      try {
+        writeIntentReadAction {
+          editor = fileEditorManager.openTextEditor(OpenFileDescriptor(project, virtualFile), true) as EditorEx
+          editor.component.addNotify()
+          editor.component.size = Dimension(1000, 500)
+          editor.component.validate()
+        }
+        try {
+          handler()
+        }
+        catch (e: Throwable) {
+          e.addSuppressed(Throwable(editorDebugRepresentation()))
+          throw e
+        }
+      }
+      finally {
+        FontLayoutService.setInstance(null)
+        if (this@EditorEmbeddedComponentManagerTest::editor.isInitialized) {
+          writeIntentReadAction {
+            editor.component.removeNotify()
+            FileDocumentManager.getInstance().saveDocument(editor.document)
+            fileEditorManager.closeFile(virtualFile)
+          }
+        }
+      }
+    }
 
   /** Used for awaiting for RepaintManager validating all invalid components. */
   private suspend inline fun pollAssertions(crossinline handler: () -> Unit) {
@@ -328,13 +334,5 @@ class EditorEmbeddedComponentManagerTest {
       editor.component.validate()
       handler()
     }
-  }
-
-  companion object {
-    private val projectRule = ProjectRule()
-
-    @ClassRule
-    @JvmField
-    val classRuleChain = RuleChain(ApplicationRule(), projectRule)
   }
 }

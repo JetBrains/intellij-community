@@ -3,12 +3,17 @@ package com.intellij.openapi.editor.colors.impl;
 
 import com.intellij.openapi.options.FontSize;
 import com.intellij.openapi.util.JDOMUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.util.Locale;
 
-public final class ValueElementReaderTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public final class ValueElementReaderTest {
   private final ValueElementReader myReader = new ValueElementReader();
 
   private enum TestEnum {VALUE}
@@ -26,6 +31,7 @@ public final class ValueElementReaderTest extends LightPlatformTestCase {
     return myReader.read(type, option == null ? null : JDOMUtil.load(option.toString()));
   }
 
+  @Test
   public void testString() throws Exception {
     assertNull(read(String.class));
     assertNull(read(String.class, null));
@@ -33,6 +39,7 @@ public final class ValueElementReaderTest extends LightPlatformTestCase {
     assertEquals("CAFE", read(String.class, "CAFE"));
   }
 
+  @Test
   public void testInteger() throws Exception {
     assertNull(read(Integer.class));
     assertNull(read(Integer.class, null));
@@ -44,6 +51,7 @@ public final class ValueElementReaderTest extends LightPlatformTestCase {
     assertEquals(Integer.valueOf(-45), read(Integer.class, "-45"));
   }
 
+  @Test
   public void testFloat() throws Exception {
     assertNull(read(Float.class));
     assertNull(read(Float.class, null));
@@ -54,6 +62,7 @@ public final class ValueElementReaderTest extends LightPlatformTestCase {
     assertEquals(-5678f, read(Float.class, "-5678"));
   }
 
+  @Test
   public void testColor() throws Exception {
     assertNull(read(Color.class));
     assertNull(read(Color.class, null));
@@ -64,6 +73,7 @@ public final class ValueElementReaderTest extends LightPlatformTestCase {
     assertEquals(new Color(0x78123456, true), read(Color.class, "12345678"));
   }
 
+  @Test
   public void testEnum() throws Exception {
     assertNull(read(TestEnum.class));
     assertNull(read(TestEnum.class, null));
@@ -74,6 +84,7 @@ public final class ValueElementReaderTest extends LightPlatformTestCase {
     assertEquals(TestEnum.VALUE, read(TestEnum.class, "VALUE"));
   }
 
+  @Test
   public void testFontSize() throws Exception {
     assertNull(read(FontSize.class));
     assertNull(read(FontSize.class, null));
@@ -85,6 +96,7 @@ public final class ValueElementReaderTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testPriority() throws Exception {
     priority(3.3f, 2.2f, "1.1", "2.2", "3.3");
     priority(3.3f, 2.2f, "X.X", "2.2", "3.3");

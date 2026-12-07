@@ -3,8 +3,8 @@ package com.intellij.openapi.editor.markup;
 
 import com.intellij.idea.TestFor;
 import com.intellij.openapi.util.InvalidDataException;
-import junit.framework.TestCase;
 import org.jdom.Element;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.awt.Font;
@@ -16,9 +16,16 @@ import java.io.IOException;
 import java.util.EnumMap;
 import java.util.Map;
 
-@SuppressWarnings("UseJBColor")
-public class TextAttributeTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
+@SuppressWarnings("UseJBColor")
+public class TextAttributeTest {
+
+  @Test
   public void testMergeDefaultAttributes() {
     TextAttributes attributes = new TextAttributes();
     TextAttributes otherAttributes = new TextAttributes();
@@ -26,6 +33,7 @@ public class TextAttributeTest extends TestCase {
     assertEquals(attributes, merge);
   }
 
+  @Test
   public void testMergeCoversColorsAndKeepsEffectsOfBothLayers() {
     Color red = new Color(0xFF0000);
     Color blue = new Color(0x0000FF);
@@ -40,6 +48,7 @@ public class TextAttributeTest extends TestCase {
     assertEquals(Map.of(EffectType.LINE_UNDERSCORE, red, EffectType.STRIKEOUT, blue), allEffects(merge));
   }
 
+  @Test
   public void testMergeWithoutEffectsResetsTheEffectType() {
     TextAttributes under = new TextAttributes(null, null, null, null, Font.PLAIN);
     TextAttributes above = new TextAttributes(new Color(0x00FF00), null, null, null, Font.PLAIN);
@@ -51,6 +60,7 @@ public class TextAttributeTest extends TestCase {
     assertTrue(allEffects(merge).isEmpty());
   }
 
+  @Test
   public void testApplyToSetsEffectsOfTheBuilder() {
     Color red = new Color(0xFF0000);
     Color blue = new Color(0x0000FF);
@@ -66,6 +76,7 @@ public class TextAttributeTest extends TestCase {
   /**
    * A subclass can override the setters, so {@link TextAttributesEffectsBuilder#applyTo} must call them.
    */
+  @Test
   public void testApplyToCallsTheSettersOfASubclass() {
     TextAttributesEffectsBuilder effects = TextAttributesEffectsBuilder.create().coverWith(EffectType.WAVE_UNDERSCORE, new Color(0xFF0000));
     try {
@@ -76,6 +87,7 @@ public class TextAttributeTest extends TestCase {
     }
   }
 
+  @Test
   public void testMergeTakesFontFamiliesOfAboveOverThoseOfUnder() {
     FontFamilies mono = FontFamilies.of("JetBrains Mono");
     FontFamilies serif = FontFamilies.of("Noto Serif");
@@ -85,6 +97,7 @@ public class TextAttributeTest extends TestCase {
     assertEquals(serif, TextAttributes.merge(withFontFamilies(mono), withFontFamilies(serif)).getFontFamilies());
   }
 
+  @Test
   public void testApplyToKeepsFontFamilies() {
     TextAttributes attributes = withFontFamilies(FontFamilies.of("JetBrains Mono"));
 
@@ -93,11 +106,13 @@ public class TextAttributeTest extends TestCase {
     assertEquals(FontFamilies.of("JetBrains Mono"), attributes.getFontFamilies());
   }
 
+  @Test
   public void testFontFamiliesMakeAttributesNotEmpty() {
     assertTrue(new TextAttributes().isEmpty());
     assertFalse(withFontFamilies(FontFamilies.of("JetBrains Mono")).isEmpty());
   }
 
+  @Test
   public void testWriteAndReadFontFamiliesInElement() {
     TextAttributes attributes = withFontFamilies(FontFamilies.of("JetBrains Mono", "Noto Sans CJK JP"));
     assertEquals("JetBrains Mono,Noto Sans CJK JP", writeAndReadField(attributes, "FONT_FAMILIES"));
@@ -108,6 +123,7 @@ public class TextAttributeTest extends TestCase {
     assertEquals(attributes, new TextAttributes(element));
   }
 
+  @Test
   public void testReadWrongFontFamiliesFromElementFails() {
     Element element = new Element("value");
     addField(element, "FONT_FAMILIES", "JetBrains Mono,,Noto Serif");
@@ -119,6 +135,7 @@ public class TextAttributeTest extends TestCase {
     }
   }
 
+  @Test
   public void testWriteAndReadFontFamiliesInBinaryData() throws IOException {
     TextAttributes attributes = new TextAttributes(new Color(0x112233), null, null, null, Font.BOLD);
     attributes.setFontFamilies(FontFamilies.of("JetBrains Mono", "Noto Sans CJK JP"));
@@ -130,6 +147,7 @@ public class TextAttributeTest extends TestCase {
     assertEquals(attributes, restored);
   }
 
+  @Test
   public void testSetAttributesResetsFontFamilies() {
     TextAttributes attributes = withFontFamilies(FontFamilies.of("JetBrains Mono"));
 
@@ -138,6 +156,7 @@ public class TextAttributeTest extends TestCase {
     assertNull(attributes.getFontFamilies());
   }
 
+  @Test
   public void testCopyFromAndCloneKeepFontFamilies() {
     TextAttributes attributes = withFontFamilies(FontFamilies.of("JetBrains Mono"));
     TextAttributes copy = new TextAttributes();
@@ -148,6 +167,7 @@ public class TextAttributeTest extends TestCase {
     assertEquals(attributes.getFontFamilies(), attributes.clone().getFontFamilies());
   }
 
+  @Test
   public void testUnmodifiableTextAttributesRejectFontFamilies() {
     try {
       new UnmodifiableTextAttributes().setFontFamilies(FontFamilies.of("JetBrains Mono"));
@@ -157,6 +177,7 @@ public class TextAttributeTest extends TestCase {
     }
   }
 
+  @Test
   public void testWriteOpaqueColorsToElement() {
     TextAttributes attributes = new TextAttributes(new Color(0xAF, 0x1D, 0x1D), new Color(0x00, 0x00, 0xFF),
                                                    null, EffectType.BOXED, Font.PLAIN);
@@ -170,6 +191,7 @@ public class TextAttributeTest extends TestCase {
    * was on must stay readable after it is turned off again.
    */
   @TestFor(issues = "IJPL-223521")
+  @Test
   public void testReadColorsWithAlphaFromElement() {
     Element element = new Element("value");
     addField(element, "FOREGROUND", "af1d1d80");
@@ -184,6 +206,7 @@ public class TextAttributeTest extends TestCase {
     assertEquals(new Color(0x55, 0x66, 0x77, 0x88), attributes.getErrorStripeColor());
   }
 
+  @Test
   public void testReadLegacyRgbFromElement() {
     Element element = new Element("value");
     addField(element, "FOREGROUND", "af1d1d");

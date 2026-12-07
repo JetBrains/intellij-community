@@ -18,62 +18,74 @@ package com.intellij.openapi.editor;
 import com.intellij.openapi.editor.ex.FoldingModelEx;
 import com.intellij.openapi.editor.impl.DocumentImpl;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
 import com.intellij.testFramework.PerformanceUnitTest;
+import com.intellij.testFramework.junit5.StressTestApplication;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
+import org.junit.jupiter.api.Test;
 
-public class FoldingStressTest extends LightPlatformTestCase {
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+@StressTestApplication
+public class FoldingStressTest {
+
+  @Test
   public void testStressFoldingFromZeroOffset() {
     for (int len = 2; len < 25; len++) {
       stress(len);
     }
   }
 
+  @Test
   public void testStress8() {
-    DocumentImpl doc = new DocumentImpl("0123456789\n123456789\n23456789");
-    Editor editor = EditorFactory.getInstance().createEditor(doc);
-    try {
-      final FoldingModel model = editor.getFoldingModel();
-      model.runBatchFoldingOperation(() -> {
-        addAndCollapseFoldRegion(model, 0, 8, "/*...*/");
-        addAndCollapseFoldRegion(model, 10, 12, "/*...*/");
-      });
+    runInEdtAndWait(() -> {
+      DocumentImpl doc = new DocumentImpl("0123456789\n123456789\n23456789");
+      Editor editor = EditorFactory.getInstance().createEditor(doc);
+      try {
+        final FoldingModel model = editor.getFoldingModel();
+        model.runBatchFoldingOperation(() -> {
+          addAndCollapseFoldRegion(model, 0, 8, "/*...*/");
+          addAndCollapseFoldRegion(model, 10, 12, "/*...*/");
+        });
 
-      assertEquals(10, editor.logicalPositionToOffset(new LogicalPosition(0, 10)));
+        assertEquals(10, editor.logicalPositionToOffset(new LogicalPosition(0, 10)));
 
-      for (int line = 0; line <= 3; line++) {
-        for (int column = 0; column <= 100; column++) {
-          LogicalPosition log = new LogicalPosition(line, column);
-          editor.logicalToVisualPosition(log);
+        for (int line = 0; line <= 3; line++) {
+          for (int column = 0; column <= 100; column++) {
+            LogicalPosition log = new LogicalPosition(line, column);
+            editor.logicalToVisualPosition(log);
+          }
         }
       }
-    }
-    finally {
-      EditorFactory.getInstance().releaseEditor(editor);
-    }
+      finally {
+        EditorFactory.getInstance().releaseEditor(editor);
+      }
+    });
   }
 
   private static void stress(final int len) {
-    DocumentImpl doc = new DocumentImpl("0123456789\n123456789\n23456789");
-    Editor editor = EditorFactory.getInstance().createEditor(doc);
-    try {
-      final FoldingModel model = editor.getFoldingModel();
-      model.runBatchFoldingOperation(() -> {
-        addAndCollapseFoldRegion(model, 0, len, "/*...*/");
-        addAndCollapseFoldRegion(model, len + 2, len + 4, "/*...*/");
-      });
+    runInEdtAndWait(() -> {
+      DocumentImpl doc = new DocumentImpl("0123456789\n123456789\n23456789");
+      Editor editor = EditorFactory.getInstance().createEditor(doc);
+      try {
+        final FoldingModel model = editor.getFoldingModel();
+        model.runBatchFoldingOperation(() -> {
+          addAndCollapseFoldRegion(model, 0, len, "/*...*/");
+          addAndCollapseFoldRegion(model, len + 2, len + 4, "/*...*/");
+        });
 
-      for (int line = 0; line <= 3; line++) {
-        for (int column = 0; column <= 100; column++) {
-          LogicalPosition log = new LogicalPosition(line, column);
-          editor.logicalToVisualPosition(log);
+        for (int line = 0; line <= 3; line++) {
+          for (int column = 0; column <= 100; column++) {
+            LogicalPosition log = new LogicalPosition(line, column);
+            editor.logicalToVisualPosition(log);
+          }
         }
       }
-    }
-    finally {
-      EditorFactory.getInstance().releaseEditor(editor);
-    }
+      finally {
+        EditorFactory.getInstance().releaseEditor(editor);
+      }
+    });
   }
 
   private static void addAndCollapseFoldRegion(FoldingModel model, int startOffset, int endOffset, String placeHolder) {
@@ -83,22 +95,25 @@ public class FoldingStressTest extends LightPlatformTestCase {
   }
 
   @PerformanceUnitTest
+  @Test
   public void testRestoreManyFoldRegionsPerformance() {
-    int N = 100_000;
-    DocumentImpl doc = new DocumentImpl(StringUtil.repeat("x", N));
-    Editor editor = EditorFactory.getInstance().createEditor(doc);
-    try {
-    FoldingModelEx model = (FoldingModelEx)editor.getFoldingModel();
-    Benchmark.newBenchmark("restoring many fold regions", () -> model.runBatchFoldingOperation(() -> {
-      for (int i = 0; i < N; i++) {
-        addAndCollapseFoldRegion(model, i, i+1, "/*...*/");
+    runInEdtAndWait(() -> {
+      int N = 100_000;
+      DocumentImpl doc = new DocumentImpl(StringUtil.repeat("x", N));
+      Editor editor = EditorFactory.getInstance().createEditor(doc);
+      try {
+      FoldingModelEx model = (FoldingModelEx)editor.getFoldingModel();
+      Benchmark.newBenchmark("restoring many fold regions", () -> model.runBatchFoldingOperation(() -> {
+        for (int i = 0; i < N; i++) {
+          addAndCollapseFoldRegion(model, i, i+1, "/*...*/");
+        }
+      }))
+        .setup(()-> model.runBatchFoldingOperation(model::clearFoldRegions))
+        .start();
       }
-    }))
-      .setup(()-> model.runBatchFoldingOperation(model::clearFoldRegions))
-      .start();
-    }
-    finally {
-      EditorFactory.getInstance().releaseEditor(editor);
-    }
+      finally {
+        EditorFactory.getInstance().releaseEditor(editor);
+      }
+    });
   }
 }
