@@ -68,6 +68,7 @@ class MultipleFileMergeDialog internal constructor(
     acceptSideForSelection = ::acceptSide,
     revertResolution = ::revertResolution,
     showMergeViewers = model::showMergeViewers,
+    preloadFirstFileToOpen = model::preloadFirstFileToOpen,
     resolveAutomatically = model::resolveSimpleConflicts,
     setGroupedByDirectory = model::setGroupedByDirectory,
   )
@@ -83,6 +84,8 @@ class MultipleFileMergeDialog internal constructor(
     popupCloseListener = MergeUIUtil.installPopupAutoCloseOnResize(rootPane)
 
     rootPane.launchOnShow("MultipleFileMergeDialog") { handleStateChanges() }
+    // The table selects no file, so the first open shows the first unresolved file
+    model.preloadFirstFileToOpen(selectedFiles = emptyList())
   }
 
   override fun createCenterPanel(): JComponent {

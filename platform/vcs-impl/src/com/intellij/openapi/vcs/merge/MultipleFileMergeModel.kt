@@ -52,10 +52,12 @@ import com.intellij.vcs.VcsDisposable
 import com.intellij.vcsUtil.VcsUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -69,6 +71,7 @@ import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.VisibleForTesting
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The state and the operations of [MultipleFileMergeDialog]. The operations run in the [coroutineScope] one at a time, and they show
@@ -136,6 +139,12 @@ internal class MultipleFileMergeModel(
 
   /** Runs the loads of the revisions of the dialog, at most [parallelRevisionLoads] at a time. */
   private val revisionLoadDispatcher = Dispatchers.IO.limitedParallelism(parallelRevisionLoads)
+
+  /** The loads of the revisions that the model started before the user opens the files, see [preloadMergeData]. */
+  private val revisionPreloads = ConcurrentHashMap<VirtualFile, Job>()
+
+  /** Waits for the selection to stay the same before it preloads a file, see [preloadFirstFileToOpen]. */
+  private var pendingPreload: Job? = null
 
   /** Returns the files that wait for a resolution and have unresolved changes or no merge model. */
   private fun getUnresolvedFiles(): List<VirtualFile> = state.value.unprocessedFiles.filterNot { it.isResolved }.map { it.file }
@@ -292,7 +301,9 @@ internal class MultipleFileMergeModel(
       // Only the files the user explicitly selected count as "intentionally" opened;
       // the rest are auto-advanced to by the dialog.
       val selected = selectedFiles.toHashSet()
-      for (file in files) {
+      for ((index, file) in files.withIndex()) {
+        // The viewer opens the next file after this one, so its revisions load while the user resolves this file
+        files.getOrNull(index + 1)?.let(::preloadMergeData)
         val howOpened = if (file in selected) FileOpenedHow.INTENTIONALLY else FileOpenedHow.AUTOMATICALLY
         if (showMergeViewer(file, from, howOpened) == MergeResult.CANCEL) break
       }
@@ -380,6 +391,8 @@ internal class MultipleFileMergeModel(
   private fun launchOperation(operation: suspend () -> Unit) {
     // Publish the run before the coroutine starts, so that a close or a Revert in between sees it
     if (state.getAndUpdate { it.copy(isOperationRunning = true) }.isOperationRunning) return
+    // A preload that still waits for the selection would load the files of the operation a second time
+    pendingPreload?.cancel()
     coroutineScope.launch(Dispatchers.Default + ModalityState.current().asContextElement()) {
       operation()
     }.invokeOnCompletion(handler = { _ ->
@@ -429,6 +442,8 @@ internal class MultipleFileMergeModel(
    * merge viewer.
    */
   private suspend fun loadMergeRequest(file: VirtualFile, configure: MergeRequestBuilder.() -> Unit = {}): MergeRequestResult {
+    // A failed preload keeps nothing, so the load below runs again and reports the error
+    revisionPreloads[file]?.join()
     val mergeData = try {
       withContext(Dispatchers.IO) { loadMergeData(file) }
     }
@@ -504,7 +519,7 @@ internal class MultipleFileMergeModel(
    */
   private fun CoroutineScope.startMergeDataLoads(files: List<VirtualFile>): Map<VirtualFile, Job> {
     return files.filter(mergeSession::canMerge).associateWith { file ->
-      launch(revisionLoadDispatcher) {
+      revisionPreloads[file] ?: launch(revisionLoadDispatcher) {
         try {
           loadMergeData(file)
         }
@@ -513,6 +528,43 @@ internal class MultipleFileMergeModel(
         }
       }
     }
+  }
+
+  /**
+   * Starts to load the revisions of the file that [showMergeViewers] opens first for the [selectedFiles]. The model waits for
+   * [PRELOAD_DELAY] first, so that a selection that changes fast loads nothing. It loads nothing while an operation runs.
+   */
+  @RequiresEdt
+  fun preloadFirstFileToOpen(selectedFiles: List<VirtualFile>) {
+    pendingPreload?.cancel()
+    if (state.value.isOperationRunning) return
+    pendingPreload = coroutineScope.launch(Dispatchers.Default) {
+      delay(PRELOAD_DELAY)
+      getFilesToOpen(selectedFiles).firstOrNull()?.let(::preloadMergeData)
+    }
+  }
+
+  /**
+   * Starts to load the revisions of the [file] in the background, unless the model has them or loads them already. A later open of the
+   * file then finds them ready.
+   */
+  private fun preloadMergeData(file: VirtualFile) {
+    if (loadedMergeData.containsKey(file) || revisionPreloads.containsKey(file)) return
+    // A job that ends before its handler is registered runs the handler at once, so the job starts after the map holds it
+    val job = coroutineScope.launch(revisionLoadDispatcher, start = CoroutineStart.LAZY) {
+      try {
+        loadMergeData(file)
+      }
+      catch (e: VcsException) {
+        // The open of the file loads it again and reports the error
+      }
+    }
+    if (revisionPreloads.putIfAbsent(file, job) != null) {
+      job.cancel()
+      return
+    }
+    job.invokeOnCompletion { revisionPreloads.remove(file, job) }
+    job.start()
   }
 
   /**
@@ -837,6 +889,9 @@ private fun <T> tryCompute(task: () -> T): T? {
 }
 
 private val LOG = logger<MultipleFileMergeModel>()
+
+/** The selection must stay the same for this time before the model preloads the revisions of a file. */
+private val PRELOAD_DELAY = 100.milliseconds
 
 private fun checkMarkModifiedProject(project: Project, file: VirtualFile) {
   MergeUtil.reportProjectFileChangeIfNeeded(project, file)

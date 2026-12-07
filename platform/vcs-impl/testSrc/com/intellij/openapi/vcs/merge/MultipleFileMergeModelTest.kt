@@ -23,6 +23,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.ColumnInfo
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -282,6 +283,89 @@ internal class MultipleFileMergeModelTest {
   }
 
   @Test
+  fun nextFileLoadsWhileTheMergeViewerShowsAFile(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val first = LightVirtualFile("a.txt", "")
+      val second = LightVirtualFile("b.txt", "")
+      val secondLoaded = CompletableDeferred<Unit>()
+      val provider = TestMergeProvider(mergeable = setOf(first, second), onLoad = { if (it == second) secondLoaded.complete(Unit) })
+      val model = createModel(listOf(first, second), provider, disposable)
+
+      withContext(Dispatchers.EDT) { model.showMergeViewers(listOf(first), FileOpenedFrom.RESOLVE_BUTTON) }
+      val mergeRequest = model.awaitMergeRequestToShow()
+      // The viewer of the first file is open, and the user did not open the second file yet
+      secondLoaded.await()
+      withContext(Dispatchers.EDT) {
+        mergeRequest.applyResult(MergeResult.CANCEL)
+        model.onMergeViewerClosed()
+      }
+      model.awaitOperation()
+      model.openAndCancel(second)
+
+      // Each file loads once. The second file starts to load while the first one loads.
+      assertEquals(listOf(first, second), provider.loadedFiles.sortedBy { it.name })
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun openOfAFileWaitsForTheRunningPreloadOfTheFile(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val file = LightVirtualFile("file.txt", "")
+      val preloadStarted = CompletableDeferred<Unit>()
+      val preloadCanEnd = CountDownLatch(1)
+      val provider = TestMergeProvider(mergeable = setOf(file), onLoad = {
+        preloadStarted.complete(Unit)
+        check(preloadCanEnd.await(5, TimeUnit.SECONDS)) { "The test did not let the preload end" }
+      })
+      val model = createModel(listOf(file), provider, disposable)
+
+      withContext(Dispatchers.EDT) { model.preloadFirstFileToOpen(emptyList()) }
+      preloadStarted.await()
+      withContext(Dispatchers.EDT) { model.showMergeViewers(listOf(file), FileOpenedFrom.RESOLVE_BUTTON) }
+      preloadCanEnd.countDown()
+      val mergeRequest = model.awaitMergeRequestToShow()
+      withContext(Dispatchers.EDT) {
+        mergeRequest.applyResult(MergeResult.CANCEL)
+        model.onMergeViewerClosed()
+      }
+      model.awaitOperation()
+
+      assertEquals(listOf(file), provider.loadedFiles)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun selectionThatChangesFastPreloadsOnlyTheLastSelectedFile(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val first = LightVirtualFile("a.txt", "")
+      val second = LightVirtualFile("b.txt", "")
+      val secondLoaded = CompletableDeferred<Unit>()
+      val provider = TestMergeProvider(mergeable = setOf(first, second), onLoad = { if (it == second) secondLoaded.complete(Unit) })
+      val model = createModel(listOf(first, second), provider, disposable)
+
+      withContext(Dispatchers.EDT) {
+        model.preloadFirstFileToOpen(listOf(first))
+        model.preloadFirstFileToOpen(listOf(second))
+      }
+      secondLoaded.await()
+
+      assertEquals(listOf(second), provider.loadedFiles)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
   fun resolveSimpleConflictsGoesOnAfterAFileThatDoesNotLoad(): Unit = timeoutRunBlocking {
     val disposable = Disposer.newDisposable()
     try {
@@ -491,6 +575,17 @@ private fun createPartlyResolvableProvider(
 /** Starts an operation of the model on the EDT, as an action of the user does, and waits for its end. */
 private suspend fun MultipleFileMergeModel.runOperation(start: MultipleFileMergeModel.() -> Unit) {
   withContext(Dispatchers.EDT) { start() }
+  awaitOperation()
+}
+
+/** Opens the [file] in the merge viewer, cancels the viewer, and waits for the end of the operation. */
+private suspend fun MultipleFileMergeModel.openAndCancel(file: VirtualFile) {
+  withContext(Dispatchers.EDT) { showMergeViewers(listOf(file), FileOpenedFrom.RESOLVE_BUTTON) }
+  val mergeRequest = awaitMergeRequestToShow()
+  withContext(Dispatchers.EDT) {
+    mergeRequest.applyResult(MergeResult.CANCEL)
+    onMergeViewerClosed()
+  }
   awaitOperation()
 }
 

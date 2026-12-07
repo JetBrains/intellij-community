@@ -389,6 +389,7 @@ internal class MultipleFileMergePanelTest {
     acceptSideForSelection = { _, _, _ -> },
     revertResolution = { false },
     showMergeViewers = { _, _ -> },
+    preloadFirstFileToOpen = {},
     resolveAutomatically = {},
     setGroupedByDirectory = {},
   )

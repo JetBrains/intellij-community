@@ -88,6 +88,7 @@ internal class MultipleFileMergePanel(
   acceptSideForSelection: (List<VirtualFile>, Side, SideAppliedFrom) -> Unit,
   private val revertResolution: (List<VirtualFile>) -> Boolean,
   private val showMergeViewers: (List<VirtualFile>, FileOpenedFrom) -> Unit,
+  private val preloadFirstFileToOpen: (List<VirtualFile>) -> Unit,
   private val resolveAutomatically: () -> Unit,
   private val setGroupedByDirectory: (Boolean) -> Unit,
 ) {
@@ -276,6 +277,7 @@ internal class MultipleFileMergePanel(
   fun onSelectionChanged(selectedFiles: List<VirtualFile>) {
     this.selectedFiles = selectedFiles
     render(state.value)
+    preloadFirstFileToOpen(selectedFiles)
   }
 
   /**
