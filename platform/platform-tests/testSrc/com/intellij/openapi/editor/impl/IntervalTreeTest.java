@@ -197,7 +197,7 @@ public class IntervalTreeTest {
   /// see [IntervalTreeImpl#nextAvailableFlavorFlag()]; do not waste precious bits for tests
   private static final byte MY_FLAVOR_FLAG = 1;
   @Test
-  public void testDeliciousIterationMustBeFastStress() throws Throwable {
+  public void testDeliciousIterationMustBeFastStress() {
     ApplicationManagerEx.runInStressTest(true, () -> {
       int N = 5000000;
       int delicis=0;

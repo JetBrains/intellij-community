@@ -276,7 +276,7 @@ public class ReformatFilesWithFiltersTest {
   public void assertWasNotFormatted(PsiFile... files) {
     final Set<PsiFile> formattedFiles = myMockCodeStyleManager.getFormattedFiles();
     for (PsiFile file : files) {
-      assertTrue(!formattedFiles.contains(file), file.getName() + " should not be formatted");
+      assertFalse(formattedFiles.contains(file), file.getName() + " should not be formatted");
     }
   }
 

@@ -5,8 +5,8 @@ import com.intellij.codeInsight.navigation.actions.navigateRequest
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.components.ComponentManagerEx
@@ -788,7 +788,7 @@ internal class IdeDocumentHistoryFunctionalTest {
         val request = createNavigationRequest(file, targetOffset)
 
         withContext(Dispatchers.EDT) {
-          ApplicationManager.getApplication().runWriteAction {
+          edtWriteAction {
             navigateRequest(project, request)
             assertThat(editor.caretModel.offset).isEqualTo(sourceOffset)
           }

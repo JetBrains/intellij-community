@@ -13,7 +13,8 @@ import java.util.List;
 import java.util.function.BiFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 // parent task may know nothing about children, so the following may happen (just like in case with `equals` with inheritance):
 // parent.tryMergeWith(child) != parent.tryMergeWith(child)
@@ -59,10 +60,10 @@ public class MergingTaskQueueHierarchyMergeTest {
     ParentTask parent = new ParentTask(1, null);
     ChildTask child = new ChildTask(2, null);
 
-    assertTrue(parent.tryMergeWith(child) == parent, "Precondition failed");
-    assertTrue(parent.tryMergeWith(parent) == parent, "Precondition failed");
-    assertTrue(child.tryMergeWith(parent) == null, "Precondition failed");
-    assertTrue(child.tryMergeWith(child) == child, "Precondition failed");
+    assertSame(parent, parent.tryMergeWith(child), "Precondition failed");
+    assertSame(parent, parent.tryMergeWith(parent), "Precondition failed");
+    assertNull(child.tryMergeWith(parent), "Precondition failed");
+    assertSame(child, child.tryMergeWith(child), "Precondition failed");
   }
 
   @Test

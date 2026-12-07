@@ -52,7 +52,7 @@ class ExplicitModuleGroupTest {
     assertThat(parentGroup.modulesInGroup(myProject)).containsExactlyInAnyOrder(module1)
     assertThat(parentGroup.modulesInGroup(myProject, true)).containsExactlyInAnyOrder(module1, module2)
 
-    assertArrayEquals(parentGroup.childGroups(myProject).single().groupPath, arrayOf("a", "b"))
+    assertArrayEquals(arrayOf("a", "b"), parentGroup.childGroups(myProject).single().groupPath)
     val group = parentGroup.childGroups(grouper).single()
     assertArrayEquals(group.groupPath, arrayOf("a", "b"))
     assertThat(group.modulesInGroup(myProject, false)).containsExactlyInAnyOrder(module2)

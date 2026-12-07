@@ -21,6 +21,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -62,7 +63,7 @@ public class FilePropertyKeyImplTest<T> {
     VirtualFile file = tempDir.createVirtualFile(name, content);
 
     // this should be new physical file with no any data associated with it
-    assertTrue(file instanceof VirtualFileWithId, "VirtualFile should be VirtualFileWithId, actual type is " + file.getClass());
+    assertInstanceOf(VirtualFileWithId.class, file, "VirtualFile should be VirtualFileWithId, actual type is " + file.getClass());
     assertNull(memKey.get(file), "File [" + file + "] should be fresh, no data associated with it");
     assertNull(key.getPersistentValue(file), "File [" + file + "] should be fresh, no data associated with it");
     return file;

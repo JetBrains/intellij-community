@@ -25,6 +25,7 @@ import java.util.stream.Stream;
 import static com.intellij.ui.tree.TreePathUtil.convertArrayToTreePath;
 import static com.intellij.ui.tree.TreeTestUtil.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -1182,7 +1183,7 @@ public final class TreeUtilVisitTest {
     TreeTest.test(TreeUtilVisitTest::rootDeep, test -> function.apply(test)
       .onSuccess(path -> test.invokeSafely(() -> fail("found unexpected path: " + path)))
       .onError(error -> test.invokeSafely(() -> {
-        assertTrue(error instanceof CancellationException);
+        assertInstanceOf(CancellationException.class, error);
         test.assertTree(expected, test::done);
       })));
   }

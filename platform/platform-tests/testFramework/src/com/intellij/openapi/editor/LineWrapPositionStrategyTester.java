@@ -52,7 +52,7 @@ public final class LineWrapPositionStrategyTester {
   }
 
   private static @NotNull Project createProjectStub() {
-    return createStub(Project.class, (method, args) -> {
+    return createStub(Project.class, (method, _) -> {
       throw unexpectedCall(method);
     });
   }

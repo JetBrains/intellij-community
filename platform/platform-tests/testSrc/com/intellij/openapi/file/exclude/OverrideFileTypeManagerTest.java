@@ -305,10 +305,10 @@ public class OverrideFileTypeManagerTest {
     VirtualFile dir = codeInsight.get().getTempDirFixture().findOrCreateDir("dir");
     assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(dir, PlainTextFileType.INSTANCE)));
     VirtualFile iml = codeInsight.get().getTempDirFixture().createFile("x.iml", "");
-    assertTrue(iml.getFileType() instanceof InternalFileType, iml.getFileType().toString());
+    assertInstanceOf(InternalFileType.class, iml.getFileType(), iml.getFileType().toString());
     assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(iml, PlainTextFileType.INSTANCE)));
     VirtualFile text = codeInsight.get().getTempDirFixture().createFile("x.txt", "");
-    assertTrue(text.getFileType() instanceof PlainTextFileType, text.getFileType().toString());
+    assertInstanceOf(PlainTextFileType.class, text.getFileType(), text.getFileType().toString());
     assertThrows(IllegalArgumentException.class, () -> runInEdtAndWait(() -> manager.addFile(text, ProjectFileType.INSTANCE)));
 
     File file = tempDir.resolve("x.skjdhfjksdfkjsdhf").toFile();

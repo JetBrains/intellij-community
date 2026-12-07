@@ -48,8 +48,8 @@ class GroupModulesByQualifiedNamesTest {
     assertThat(parentGroup.modulesInGroup(grouper, true)).containsExactlyInAnyOrder(module)
 
     val group = parentGroup.childGroups(grouper).single()
-    assertArrayEquals(group.groupPath, arrayOf("a", "b"))
-    assertArrayEquals(parentGroup.childGroups(myProject).single().groupPath, arrayOf("a", "b"))
+    assertArrayEquals(arrayOf("a", "b"), group.groupPath)
+    assertArrayEquals(arrayOf("a", "b"), parentGroup.childGroups(myProject).single().groupPath)
     assertThat(group.modulesInGroup(grouper, false)).containsExactlyInAnyOrder(module)
     assertThat(group.modulesInGroup(myProject)).containsExactlyInAnyOrder(module)
     assertThat(group.childGroups(grouper)).isEmpty()
@@ -70,8 +70,8 @@ class GroupModulesByQualifiedNamesTest {
     assertThat(parentGroup.modulesInGroup(grouper, true)).containsExactlyInAnyOrder(module1, module2)
 
     val group = parentGroup.childGroups(grouper).single()
-    assertArrayEquals(group.groupPath, arrayOf("a", "b"))
-    assertArrayEquals(parentGroup.childGroups(myProject).single().groupPath, arrayOf("a", "b"))
+    assertArrayEquals(arrayOf("a", "b"), group.groupPath)
+    assertArrayEquals(arrayOf("a", "b"), parentGroup.childGroups(myProject).single().groupPath)
     assertThat(group.modulesInGroup(grouper, false)).containsExactlyInAnyOrder(module2)
     assertThat(group.modulesInGroup(myProject)).containsExactlyInAnyOrder(module2)
     assertThat(group.childGroups(grouper)).isEmpty()

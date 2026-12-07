@@ -111,6 +111,7 @@ import static java.util.Objects.requireNonNull;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -1111,7 +1112,7 @@ public class FileEncodingTest implements TestDialog {
   public void testSevenBitFileTextOptimisationWorks() throws IOException {
     VirtualFile virtualFile = createFile("x.txt", "some random\nfile content\n");
     CharSequence loaded = LoadTextUtil.loadText(virtualFile);
-    assertTrue(loaded instanceof ByteArrayCharSequence, loaded.getClass().getName());
+    assertInstanceOf(ByteArrayCharSequence.class, loaded, loaded.getClass().getName());
   }
 
   @Test

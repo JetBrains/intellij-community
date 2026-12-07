@@ -234,7 +234,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testGetDocument_FirstGet() throws Throwable {
+  public void testGetDocument_FirstGet() {
     VirtualFile vFile = createFile();
     final PsiFile file = new MockPsiFile(vFile, PsiManager.getInstance(projectFixture.get()));
 
@@ -280,7 +280,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testGetUncommittedDocuments_documentChanged_DontProcessEvents() throws Throwable {
+  public void testGetUncommittedDocuments_documentChanged_DontProcessEvents() {
     final PsiFile file = findFile(createFile());
 
     final Document document = getDocument(file);
@@ -293,7 +293,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testGetUncommittedDocuments_documentNotRegistered() throws Throwable {
+  public void testGetUncommittedDocuments_documentNotRegistered() {
     final Document document = new MockDocument();
 
     WriteCommandAction.runWriteCommandAction(null, () -> changeDocument(document, getPsiDocumentManager()));
@@ -303,7 +303,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testCommitDocument_RemovesFromUncommittedList() throws Throwable {
+  public void testCommitDocument_RemovesFromUncommittedList() {
     PsiFile file = findFile(createFile());
 
     final Document document = getDocument(file);
@@ -363,7 +363,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testCommitAllDocument_RemovesFromUncommittedList() throws Throwable {
+  public void testCommitAllDocument_RemovesFromUncommittedList() {
     PsiFile file = findFile(createFile());
 
     final Document document = getDocument(file);
@@ -414,7 +414,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testCommitInBackground() throws Throwable {
+  public void testCommitInBackground() {
     PsiFile file = findFile(createFile());
     assertNotNull(file);
     assertTrue(file.isPhysical());
@@ -801,7 +801,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testPerformWhenAllCommittedMustNotNest() throws Throwable {
+  public void testPerformWhenAllCommittedMustNotNest() {
     PsiFile file = findFile(createFile());
     assertNotNull(file);
     assertTrue(file.isPhysical());
@@ -940,7 +940,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testPerformLaterWhenAllCommittedFromCommitHandler() throws Throwable {
+  public void testPerformLaterWhenAllCommittedFromCommitHandler() {
     Document document = ReadAction.computeBlocking(() -> {
       PsiFile file = PsiFileFactory.getInstance(projectFixture.get()).createFileFromText("a.txt", PlainTextFileType.INSTANCE, "", 0, true);
       return file.getViewProvider().getDocument();
@@ -1083,7 +1083,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testNonPhysicalDocumentCommitsDoNotInterruptBackgroundTasks() throws Throwable {
+  public void testNonPhysicalDocumentCommitsDoNotInterruptBackgroundTasks() {
     EdtTestUtil.runInEdtAndWait(() -> NonBlockingReadActionImpl.waitForAsyncTaskCompletion());
 
     PsiFileFactory factory = PsiFileFactory.getInstance(projectFixture.get());
@@ -1142,7 +1142,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testPerformForCommittedDocumentWithoutReadAccessSchedulesActionOnEdt() throws Throwable {
+  public void testPerformForCommittedDocumentWithoutReadAccessSchedulesActionOnEdt() {
     PsiFile psiFile = findFile(createFile());
     Document document = getDocument(psiFile);
     assertTrue(getPsiDocumentManager().isCommitted(document));
@@ -1167,7 +1167,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testPerformWhenAllCommittedDoesNotRaceWithBackgroundLightCommitsResultingInExceptions(TestInfo testInfo) throws Throwable {
+  public void testPerformWhenAllCommittedDoesNotRaceWithBackgroundLightCommitsResultingInExceptions(TestInfo testInfo) {
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false), 10);
 
     PsiFile mainFile = findFile(createFile());
@@ -1247,7 +1247,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void test_performWhenAllCommitted_works_eventually_despite_nonPhysical_uncommitted() throws Throwable {
+  public void test_performWhenAllCommitted_works_eventually_despite_nonPhysical_uncommitted() {
     Document ftDocument = createFreeThreadedDocument();
     CompletableFuture<Boolean> called = new CompletableFuture<>();
     WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> {
@@ -1258,7 +1258,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void test_performLaterWhenAllCommitted_works_eventually_despite_nonPhysical_uncommitted() throws Throwable {
+  public void test_performLaterWhenAllCommitted_works_eventually_despite_nonPhysical_uncommitted() {
     Document ftDocument = createFreeThreadedDocument();
     CompletableFuture<Boolean> called = new CompletableFuture<>();
     WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> {
@@ -1269,7 +1269,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void test_AppUIExecutor_withDocumentsCommitted_works_eventually_despite_nonPhysical_uncommitted() throws Throwable {
+  public void test_AppUIExecutor_withDocumentsCommitted_works_eventually_despite_nonPhysical_uncommitted() {
     Document ftDocument = createFreeThreadedDocument();
     CompletableFuture<Boolean> called = new CompletableFuture<>();
     WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> {
@@ -1281,7 +1281,7 @@ public class PsiDocumentManagerImplTest {
 
   @IJIgnore(issue = "IJPL-240189")
   @Test
-  public void test_performWhenAllCommitted_may_be_invoked_from_writeUnsafe_modality() throws Throwable {
+  public void test_performWhenAllCommitted_may_be_invoked_from_writeUnsafe_modality() {
     EdtTestUtil.runInEdtAndWait(() -> {
       Document document = getDocument(findFile(createFile()));
 
@@ -1318,7 +1318,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void test_commitAndRunReadAction_commits_documents_in_needed_modality() throws Throwable {
+  public void test_commitAndRunReadAction_commits_documents_in_needed_modality() {
     Document document = getDocument(findFile(createFile()));
     EdtTestUtil.runInEdtAndWait(() -> {
       WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.insertString(0, " "));
@@ -1333,7 +1333,7 @@ public class PsiDocumentManagerImplTest {
   }
 
   @Test
-  public void testHugeAmountOfChangedDocumentsMustNotCauseSynchronousCommitLeadingToUIFreeze() throws Throwable {
+  public void testHugeAmountOfChangedDocumentsMustNotCauseSynchronousCommitLeadingToUIFreeze() {
     EdtTestUtil.runInEdtAndWait(() -> {
       LoggedErrorProcessor.executeWith(new LoggedErrorProcessor() {
         @Override

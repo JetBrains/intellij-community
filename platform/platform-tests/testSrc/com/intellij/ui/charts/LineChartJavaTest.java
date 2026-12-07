@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 public class LineChartJavaTest {
 
@@ -22,7 +22,7 @@ public class LineChartJavaTest {
     Iterable<Coordinates<Integer, Double>> data = dataset.getData();
     Iterator<Coordinates<Integer, Double>> iterator = data.iterator();
 
-    assertTrue(data instanceof ArrayList);
+    assertInstanceOf(ArrayList.class, data);
     assertEquals(Coordinates.of(0, -1.0), iterator.next());
     assertEquals(Coordinates.of(1, 0.0), iterator.next());
     assertEquals(Coordinates.of(2, 1.0), iterator.next());
@@ -40,7 +40,7 @@ public class LineChartJavaTest {
     Iterable<Coordinates<Integer, Double>> data = dataset.getData();
     Iterator<Coordinates<Integer, Double>> iterator = data.iterator();
 
-    assertTrue(data instanceof ArrayList);
+    assertInstanceOf(ArrayList.class, data);
     assertEquals(Coordinates.of(-1, -100.0), iterator.next());
     assertEquals(Coordinates.of(0, 0.0), iterator.next());
     assertEquals(Coordinates.of(1, 100.0), iterator.next());
@@ -55,7 +55,7 @@ public class LineChartJavaTest {
     MinMax<Integer, Double> xy = chart.findMinMax();
 
     assertEquals(2, chart.getDatasets().size());
-    assertTrue(chart.getComponent() instanceof JComponent);
+    assertInstanceOf(JComponent.class, chart.getComponent());
 
     assertEquals(Integer.valueOf(0), xy.xMin);
     assertEquals(Integer.valueOf(4), xy.xMax);

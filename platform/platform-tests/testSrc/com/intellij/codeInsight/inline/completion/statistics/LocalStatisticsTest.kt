@@ -48,7 +48,7 @@ class LocalStatisticsTest {
 
     val fieldStats = statsForToday!!.values["test_field"]
     assertNotNull(fieldStats, "Statistics for test_field should exist")
-    assertEquals(2, fieldStats!!.count, "Count should be 2")
+    assertEquals(2, fieldStats.count, "Count should be 2")
     assertEquals(30.0f, fieldStats.sum, 0.001f, "Sum should be 30.0")
   }
 
@@ -67,7 +67,7 @@ class LocalStatisticsTest {
 
     val fieldStats = statsForToday!!.values["test_bool_field"]
     assertNotNull(fieldStats, "Statistics for test_bool_field should exist")
-    assertEquals(3, fieldStats!!.count, "Count should be 3")
+    assertEquals(3, fieldStats.count, "Count should be 3")
 
     assertEquals(2, fieldStats.distribution["true"], "Should have 2 true values")
     assertEquals(1, fieldStats.distribution["false"], "Should have 1 false value")
@@ -88,7 +88,7 @@ class LocalStatisticsTest {
 
     val fieldStats = statsForToday!!.values["test_enum_field"]
     assertNotNull(fieldStats, "Statistics for test_enum_field should exist")
-    assertEquals(3, fieldStats!!.count, "Count should be 3")
+    assertEquals(3, fieldStats.count, "Count should be 3")
 
     assertEquals(2, fieldStats.distribution["VALUE1"], "Should have 2 VALUE1 values")
     assertEquals(1, fieldStats.distribution["VALUE2"], "Should have 1 VALUE2 value")
@@ -124,7 +124,7 @@ class LocalStatisticsTest {
 
     val fieldStats = statsForMockedDate!!.values["test_field_mocked_date"]
     assertNotNull(fieldStats, "Statistics for test_field_mocked_date should exist")
-    assertEquals(1, fieldStats!!.count, "Count should be 1")
+    assertEquals(1, fieldStats.count, "Count should be 1")
     assertEquals(10.0f, fieldStats.sum, 0.001f, "Sum should be 10.0")
   }
 
@@ -144,7 +144,7 @@ class LocalStatisticsTest {
 
     val fieldStatsDay1 = statistics.state[day1]!!.values["test_field_across_days"]
     assertNotNull(fieldStatsDay1, "Statistics for test_field_across_days on day 1 should exist")
-    assertEquals(1, fieldStatsDay1!!.count, "Count for day 1 should be 1")
+    assertEquals(1, fieldStatsDay1.count, "Count for day 1 should be 1")
     assertEquals(10.0f, fieldStatsDay1.sum, 0.001f, "Sum for day 1 should be 10.0")
 
     // Save statistics for day 2
@@ -155,7 +155,7 @@ class LocalStatisticsTest {
 
     val fieldStatsDay2 = statistics.state[day2]!!.values["test_field_across_days"]
     assertNotNull(fieldStatsDay2, "Statistics for test_field_across_days on day 2 should exist")
-    assertEquals(1, fieldStatsDay2!!.count, "Count for day 2 should be 1")
+    assertEquals(1, fieldStatsDay2.count, "Count for day 2 should be 1")
     assertEquals(20.0f, fieldStatsDay2.sum, 0.001f, "Sum for day 2 should be 20.0")
   }
 
@@ -213,11 +213,11 @@ class LocalStatisticsTest {
 
     val statsHour1 = state[hour1Date]
     assertNotNull(statsHour1, "Statistics for hour1 should exist")
-    assertEquals(100.0f, statsHour1!!.values["test_hourly_field"]!!.sum, 0.001f, "Hour1 should have value 100")
+    assertEquals(100.0f, statsHour1.values["test_hourly_field"]!!.sum, 0.001f, "Hour1 should have value 100")
 
     val statsHour2 = state[hour2Date]
     assertNotNull(statsHour2, "Statistics for hour2 should exist")
-    assertEquals(200.0f, statsHour2!!.values["test_hourly_field"]!!.sum, 0.001f, "Hour2 should have value 200")
+    assertEquals(200.0f, statsHour2.values["test_hourly_field"]!!.sum, 0.001f, "Hour2 should have value 200")
   }
 
   enum class TestEnum {

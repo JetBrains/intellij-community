@@ -200,7 +200,7 @@ public class FileTypesTest {
   }
 
   @AfterEach
-  void tearDown() throws Exception {
+  void tearDown() {
     if (myFileTypeManager == null) return;
     try {
       myFileTypeManager.setConflictResultConsumer(null);
@@ -327,7 +327,7 @@ public class FileTypesTest {
     VirtualFile virtualFile = getVirtualFile(file);
     assertNotNull(virtualFile);
     PsiFile psi = findFile(virtualFile);
-    assertTrue(psi instanceof PsiPlainTextFile, String.valueOf(psi));
+    assertInstanceOf(PsiPlainTextFile.class, psi, String.valueOf(psi));
     assertEquals(FileTypes.PLAIN_TEXT, getFileType(virtualFile));
   }
 
@@ -503,9 +503,9 @@ public class FileTypesTest {
   @Test
   public void testReDetectOnContentChange() throws IOException {
     FileType fileType = myFileTypeManager.getFileTypeByFileName("x" + ModuleFileType.DOT_DEFAULT_EXTENSION);
-    assertTrue(fileType instanceof ModuleFileType, fileType.toString());
+    assertInstanceOf(ModuleFileType.class, fileType, fileType.toString());
     fileType = myFileTypeManager.getFileTypeByFileName("x" + ProjectFileType.DOT_DEFAULT_EXTENSION);
-    assertTrue(fileType instanceof ProjectFileType, fileType.toString());
+    assertInstanceOf(ProjectFileType.class, fileType, fileType.toString());
     FileType moduleType = myFileTypeManager.findFileTypeByName("IDEA_MODULE");
     assertNotNull(moduleType);
     assertFalse(moduleType.equals(PlainTextFileType.INSTANCE));
@@ -536,17 +536,17 @@ public class FileTypesTest {
       File f = createTempFile("xx.asf_das_dfs", "akj_dhf_ksd_jgf");
       VirtualFile vFile = getVirtualFile(f);
       ensureReDetected(vFile, detectorCalled);
-      assertTrue(getFileType(vFile) instanceof PlainTextFileType, getFileType(vFile).toString());
+      assertInstanceOf(PlainTextFileType.class, getFileType(vFile), getFileType(vFile).toString());
 
       log("T: ------ TYPE:IDEA_MODULE");
       setFileText(vFile,  "TYPE:IDEA_MODULE");
       ensureReDetected(vFile, detectorCalled);
-      assertTrue(getFileType(vFile) instanceof ModuleFileType, getFileType(vFile).toString());
+      assertInstanceOf(ModuleFileType.class, getFileType(vFile), getFileType(vFile).toString());
 
       log("T: ------ TYPE:IDEA_PROJECT");
       setFileText(vFile, "TYPE:IDEA_PROJECT");
       ensureReDetected(vFile, detectorCalled);
-      assertTrue(getFileType(vFile) instanceof ProjectFileType, getFileType(vFile).toString());
+      assertInstanceOf(ProjectFileType.class, getFileType(vFile), getFileType(vFile).toString());
       log("T: ------");
     });
   }
@@ -1001,7 +1001,7 @@ public class FileTypesTest {
       File f = createTempFile("xx.asf_das_dfs", "akj_dhf_ksd_jgf");
       VirtualFile file = getVirtualFile(f);
       ensureReDetected(file, detectorCalled);
-      assertTrue(getFileType(file) instanceof PlainTextFileType, getFileType(file).toString());
+      assertInstanceOf(PlainTextFileType.class, getFileType(file), getFileType(file).toString());
 
       log("T: ------ my");
       setFileText(file,  "#!stuff\nxx");
@@ -2157,7 +2157,7 @@ public class FileTypesTest {
     runWithDetector(detector, () -> {
       VirtualFile vFile = createTempVirtualFile(magicName, null, "", StandardCharsets.UTF_8);
       ensureReDetected(vFile, detectorCalled);
-      assertTrue(getFileType(vFile) instanceof MyTestFileType, getFileType(vFile).toString());
+      assertInstanceOf(MyTestFileType.class, getFileType(vFile), getFileType(vFile).toString());
     });
   }
 

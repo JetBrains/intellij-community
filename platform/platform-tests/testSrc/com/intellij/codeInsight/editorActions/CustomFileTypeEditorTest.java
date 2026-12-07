@@ -24,7 +24,7 @@ import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.Cod
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
 import static com.intellij.testFramework.EditorTestUtil.BACKSPACE_FAKE_CHAR;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 /**
  * @author Maxim.Mossienko
@@ -77,7 +77,7 @@ public class CustomFileTypeEditorTest {
     myFixture.checkResultByFile("InsertDeleteQuote.cs");
 
     FileType extension = FileTypeManager.getInstance().getFileTypeByExtension("pl");
-    assertTrue(extension instanceof AbstractFileType, "Test is not set up correctly:" + extension);
+    assertInstanceOf(AbstractFileType.class, extension, "Test is not set up correctly:" + extension);
     myFixture.configureByFile("InsertDeleteQuote.pl");
     runInEdtAndWait(() -> EditorTestUtil.performTypingAction(myFixture.getEditor(), '"'));
     myFixture.checkResultByFile("InsertDeleteQuote_after.pl");

@@ -5,6 +5,7 @@ import com.intellij.codeInsight.intention.AbstractIntentionAction
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
@@ -80,7 +81,7 @@ class DaemonTooltipActionProviderTest {
 
   private suspend fun extractTooltipFix(virtualFile: VirtualFile, fix: IntentionAction): IntentionAction? {
     IndexingTestUtil.waitUntilIndexesAreReady(project)
-    val psiFile = runReadActionBlocking { PsiManager.getInstance(project).findFile(virtualFile)!! }
+    val psiFile = readAction { PsiManager.getInstance(project).findFile(virtualFile)!! }
     val info = HighlightInfo.newHighlightInfo(HighlightInfoType.ERROR)
       .range(0, FILE_TEXT.length)
       .descriptionAndTooltip("Test problem")
@@ -89,7 +90,7 @@ class DaemonTooltipActionProviderTest {
     return withContext(Dispatchers.EDT) {
       val editor = createEditorFor(psiFile)
       try {
-        runReadActionBlocking { extractMostPriorityFixFromHighlightInfo(info, editor, psiFile) }
+        readAction { extractMostPriorityFixFromHighlightInfo(info, editor, psiFile) }
       }
       finally {
         EditorFactory.getInstance().releaseEditor(editor)
