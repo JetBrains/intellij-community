@@ -58,6 +58,8 @@ jvm_library(
         "//platform/analysis-api:analysis",
         "//platform/analysis-impl",
         "//platform/core-impl",
+        "//platform/code-style-api:codeStyle",
+        "//platform/code-style-impl:codeStyle-impl",
         "//platform/core-ui",
         "//platform/lang-api:lang",
         "//platform/lang-impl",
