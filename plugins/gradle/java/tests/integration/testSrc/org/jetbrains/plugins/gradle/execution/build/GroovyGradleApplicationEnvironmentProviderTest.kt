@@ -13,6 +13,7 @@ import com.intellij.util.LocalTimeCounter
 import org.assertj.core.api.Assertions
 import org.gradle.util.GradleVersion
 import org.jetbrains.plugins.gradle.execution.build.GroovyGradleProjectTaskRunnerTest.Companion.GROOVY5_PROJECT
+import org.jetbrains.plugins.gradle.importing.BuildViewMessagesImportingTestCase.Companion.assertNodeWithDeprecatedGradleWarning
 import org.jetbrains.plugins.groovy.runner.GroovyScriptRunConfiguration
 import org.jetbrains.plugins.groovy.runner.GroovyScriptRunConfigurationType
 import org.junit.jupiter.params.ParameterizedTest
@@ -47,6 +48,7 @@ class GroovyGradleApplicationEnvironmentProviderTest : GradleExecutionTestCase()
 
       assertBuildViewTree(runView) {
         assertNode("successful") {
+          assertNodeWithDeprecatedGradleWarning(gradleVersion)
           assertNode(":compileJava")
           assertNode(":compileGroovy")
           assertNode(":processResources")

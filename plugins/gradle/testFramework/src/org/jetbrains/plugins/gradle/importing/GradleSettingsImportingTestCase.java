@@ -70,6 +70,15 @@ public abstract class GradleSettingsImportingTestCase extends GradleImportingTes
     }
   }
 
+  /**
+   * On Gradle 6.x, the idea-ext plugin causes a deprecation warning, and our test scripts cannot remove it.
+   * All the idea-ext settings tests now accept that warning on 6.x
+   */
+  @Override
+  protected boolean isWarningsAllowed() {
+    return isGradleOlderThan("7.0");
+  }
+
   @NotNull
   @Override
   protected String injectRepo(String config) {

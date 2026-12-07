@@ -907,18 +907,10 @@ public class GradleDependenciesImportingTest extends GradleImportingTestCase {
               if (isGradleAtLeast("8.2")) {
                 task.code("archiveBaseName = \"${project.base.archivesName}-tests\"");
               }
-              else if (isGradleAtLeast("7.0")) {
+              else {
                 task.code("archiveBaseName = \"${project.archivesBaseName}-tests\"");
               }
-              else {
-                task.code("baseName = \"${project.archivesBaseName}-tests\"");
-              }
-              if (isGradleOlderThan("8.0")) {
-                task.code("classifier 'test'");
-              }
-              else {
-                task.code("archiveClassifier = 'test'");
-              }
+              task.code("archiveClassifier = 'test'");
               task.code("from sourceSets.test.output");
               return null;
             })
