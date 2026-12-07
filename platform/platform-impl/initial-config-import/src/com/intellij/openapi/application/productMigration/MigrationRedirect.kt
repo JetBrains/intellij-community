@@ -369,7 +369,8 @@ private class MigrationRedirectWindow(
 
     val width = maxOf(JBUI.scale(texts.width - 2 * MIGRATION_SIDE_INSET), bar.preferredSize.width - JBUI.scale(2 * MIGRATION_SIDE_INSET))
     val message = migrationHeaderPanel(sourceLogo, targetLogo, texts.title, texts.body, width).apply {
-      border = JBUI.Borders.empty(MIGRATION_TOP_INSET, MIGRATION_SIDE_INSET, 24, MIGRATION_SIDE_INSET)
+      // the gap above the buttons equals the top inset
+      border = JBUI.Borders.empty(MIGRATION_TOP_INSET, MIGRATION_SIDE_INSET)
     }
 
     // the picture is drawn under the text, at the top right corner, as in the offer window
@@ -401,7 +402,13 @@ private class MigrationRedirectWindow(
     pack()
     setLocationRelativeTo(null)
     // the rounded corners need the services of the platform, so a failure leaves square corners and does not stop the window
-    runCatching { WindowRoundedCornersManager.setRoundedCorners(this) }
+    try {
+      WindowRoundedCornersManager.setRoundedCorners(this)
+    }
+    catch (e: Throwable) {
+      rethrowControlFlowException(e)
+      LOG.info("the migration redirect window has square corners: ${e}")
+    }
   }
 
   private fun close(choice: MigrationRedirectChoice) {
