@@ -9,12 +9,13 @@ import java.awt.Rectangle
 import java.awt.Window
 import java.awt.event.MouseEvent
 import java.awt.peer.MouseInfoPeer
+import java.lang.ref.WeakReference
 import javax.swing.SwingUtilities
 
 object IdeMouseInfoPeer: MouseInfoPeer {
   private val lastMouseCoords = Point()
-  private var lastWindowUnderMouse: Component? = null
-  private var lastComponentUnderCursor: Component? = null
+  private var lastWindowUnderMouse: WeakReference<Window>? = null
+  private var lastComponentUnderCursor: WeakReference<Component>? = null
 
   override fun fillPointWithCoords(point: Point): Int {
     point.location = lastMouseCoords
@@ -31,18 +32,20 @@ object IdeMouseInfoPeer: MouseInfoPeer {
   }
 
   override fun isWindowUnderMouse(w: Window): Boolean {
-    return w == lastWindowUnderMouse
+    return w == lastWindowUnderMouse?.get()
   }
 
-  fun getComponentUnderCursor(): Component? = lastComponentUnderCursor
+  fun getComponentUnderCursor(): Component? = lastComponentUnderCursor?.get()
 
   fun processMouseEvent(event: MouseEvent, window: Window) {
     lastMouseCoords.setLocation(event.xOnScreen, event.yOnScreen)
-    lastWindowUnderMouse = window
+    lastWindowUnderMouse = WeakReference(window)
     val component = SwingUtilities.getDeepestComponentAt(window, event.x, event.y)
-    lastComponentUnderCursor = component
-    if (event.id == MouseEvent.MOUSE_EXITED && component == window) {
+    if (component == null || event.id == MouseEvent.MOUSE_EXITED && component === window) {
       lastComponentUnderCursor = null
+    }
+    else {
+      lastComponentUnderCursor = WeakReference(component)
     }
   }
 }
