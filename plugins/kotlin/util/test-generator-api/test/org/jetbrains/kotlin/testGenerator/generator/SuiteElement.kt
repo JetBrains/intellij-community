@@ -241,9 +241,9 @@ class SuiteElement private constructor(
             junit5.classAnnotations.forEach { appendLine("@$it") }
         }
         if (!isNested) {
-            appendLine("@TestRoot(\"${group.modulePath}\")")
+            appendTestRootKotlin(group)
         }
-        appendLine("@TestDataPath(\"\\\$PROJECT_ROOT/community/plugins/kotlin/${group.modulePath}\")")
+        appendTestDataPathKotlin(group)
         appendLine("@TestMetadata(\"$testDataPath\")")
 
         val header = buildString {
@@ -268,4 +268,12 @@ class SuiteElement private constructor(
             }
         }
     }
+}
+
+internal fun Code.appendTestRootKotlin(group: TGroup) {
+    appendLine("@TestRoot(\"${group.modulePath}\")")
+}
+
+internal fun Code.appendTestDataPathKotlin(group: TGroup) {
+    appendLine("@TestDataPath(\"\\\$PROJECT_ROOT/community/plugins/kotlin/${group.modulePath}\")")
 }

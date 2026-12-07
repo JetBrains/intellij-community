@@ -23,7 +23,6 @@ import org.jetbrains.kotlin.idea.framework.KotlinSdkType
 import org.jetbrains.kotlin.idea.test.CompilerTestDirectives.COMPILER_ARGUMENTS_DIRECTIVE
 import org.jetbrains.kotlin.idea.test.util.slashedPath
 import java.io.File
-import java.io.IOException
 
 /**
  * Creates a project with one module of [descriptor] for all the tests of a class. Declare it in a companion object.
@@ -47,6 +46,15 @@ fun kotlinProjectFixture(
  *
  * The fixture sets the Kotlin official code style for the test and resets it after the test.
  * The test data path is the test data directory of the test class.
+ *
+ * A test whose descriptor is not equal to the descriptor of [projectFixture] gets a new module, and the module of the class
+ * comes back after the test. When most tests of a class select the same descriptor, give that descriptor to both fixtures.
+ *
+ * The fixture differs from the JUnit 3 base in three points:
+ * - The source root is a directory on disk, not in `temp:///`.
+ * - A descriptor that overrides [LightProjectDescriptor.setUpProject] fails, for example [KotlinMultiModuleProjectDescriptor].
+ *   No file directive selects such a descriptor.
+ * - The fixture does not collect the logged exceptions, as `captureExceptions` does.
  */
 @TestOnly
 fun kotlinLightCodeInsightFixture(
@@ -82,93 +90,90 @@ fun kotlinLightCodeInsightFixture(
  * Returns the descriptor that the directives of [file] select, as [KotlinLightCodeInsightFixtureTestCase] reads them.
  * Without a directive, or without the file, it returns [defaultDescriptor].
  */
+@TestOnly
 fun kotlinProjectDescriptorFromFileDirective(file: File, defaultDescriptor: LightProjectDescriptor): LightProjectDescriptor {
     if (!file.exists()) {
         return defaultDescriptor
     }
 
-    try {
-        val fileText = FileUtil.loadFile(file, true)
+    val fileText = FileUtil.loadFile(file, true)
 
-        val minJavaVersion = InTextDirectivesUtils.findStringWithPrefixes(fileText, "MIN_JAVA_VERSION:")?.toInt()
+    val minJavaVersion = InTextDirectivesUtils.findStringWithPrefixes(fileText, "MIN_JAVA_VERSION:")?.toInt()
 
-        if (minJavaVersion != null && !(InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME") ||
-                    InTextDirectivesUtils.isDirectiveDefined(fileText, "WITH_STDLIB"))
-        ) {
-            error("MIN_JAVA_VERSION so far is supported for RUNTIME/WITH_STDLIB only")
-        }
-        return when {
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "NO_DIRECTORY_PACKAGES") ->
-                KotlinWithoutDirectoryPackagesProjectDescriptor
+    if (minJavaVersion != null && !(InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME") ||
+                InTextDirectivesUtils.isDirectiveDefined(fileText, "WITH_STDLIB"))
+    ) {
+        error("MIN_JAVA_VERSION so far is supported for RUNTIME/WITH_STDLIB only")
+    }
+    return when {
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "NO_DIRECTORY_PACKAGES") ->
+            KotlinWithoutDirectoryPackagesProjectDescriptor
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "SINGLE_FILE_SOURCE_ROOT") ->
-                KotlinSingleFileSourceRootProjectDescriptor
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "SINGLE_FILE_SOURCE_ROOT") ->
+            KotlinSingleFileSourceRootProjectDescriptor
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_SOURCES") ->
-                ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources()
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_SOURCES") ->
+            ProjectDescriptorWithStdlibSources.getInstanceWithStdlibSources()
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITHOUT_SOURCES") ->
-                ProjectDescriptorWithStdlibSources.getInstanceNoSources()
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITHOUT_SOURCES") ->
+            ProjectDescriptorWithStdlibSources.getInstanceNoSources()
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_KOTLIN_TEST") ->
-                KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithKotlinTest()
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_KOTLIN_TEST") ->
+            KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithKotlinTest()
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_FULL_JDK") ->
-                KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk()
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_FULL_JDK") ->
+            KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk()
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_JDK_10") ->
-                KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithStdlibJdk10()
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_JDK_10") ->
+            KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithStdlibJdk10()
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_REFLECT") ->
-                KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithReflect()
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_REFLECT") ->
+            KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithReflect()
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_SCRIPT_RUNTIME") ->
-                KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithScriptRuntime()
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_SCRIPT_RUNTIME") ->
+            KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithScriptRuntime()
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_STDLIB_JDK8") ->
-                KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithStdlibJdk8()
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME_WITH_STDLIB_JDK8") ->
+            KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceWithStdlibJdk8()
 
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME") ||
-                    InTextDirectivesUtils.isDirectiveDefined(fileText, "WITH_STDLIB") -> {
-                val instance = InTextDirectivesUtils.findStringWithPrefixes(fileText, "// WITH_STDLIB ")
-                    ?.let { version -> KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance(version) }
-                    ?: KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
-                if (minJavaVersion != null) {
-                    object : KotlinWithJdkAndRuntimeLightProjectDescriptor(
-                        instance.libraryFiles,
-                        instance.librarySourceFiles,
-                        LanguageLevel.parse(minJavaVersion.toString())!!,
-                    ) {
-                        val sdkValue by lazy { mockSdkOfJavaVersion(minJavaVersion) }
-                        override fun getSdk(): Sdk = sdkValue
-                    }
-                } else {
-                    instance
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "RUNTIME") ||
+                InTextDirectivesUtils.isDirectiveDefined(fileText, "WITH_STDLIB") -> {
+            val instance = InTextDirectivesUtils.findStringWithPrefixes(fileText, "// WITH_STDLIB ")
+                ?.let { version -> KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance(version) }
+                ?: KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+            if (minJavaVersion != null) {
+                object : KotlinWithJdkAndRuntimeLightProjectDescriptor(
+                    instance.libraryFiles,
+                    instance.librarySourceFiles,
+                    LanguageLevel.parse(minJavaVersion.toString())!!,
+                ) {
+                    val sdkValue by lazy { mockSdkOfJavaVersion(minJavaVersion) }
+                    override fun getSdk(): Sdk = sdkValue
                 }
+            } else {
+                instance
             }
-
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "JS_WITH_STDLIB") ->
-                KotlinStdJSWithStdLibProjectDescriptor
-
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "JS_WITH_DOM_API_COMPAT") ->
-                KotlinStdJSWithDomApiCompatProjectDescriptor
-
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "JS") ->
-                KotlinStdJSProjectDescriptor
-
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "ENABLE_MULTIPLATFORM") ->
-                KotlinProjectDescriptorWithFacet.KOTLIN_STABLE_WITH_MULTIPLATFORM
-
-            InTextDirectivesUtils.isDirectiveDefined(fileText, "WITH_COROUTINES") ->
-                KotlinWithJdkAndRuntimeLightProjectDescriptor(
-                    KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance().libraryFiles +
-                            listOf(TestKotlinArtifacts.kotlinxCoroutines, TestKotlinArtifacts.coroutineContext), emptyList()
-                )
-
-            else -> defaultDescriptor
         }
-    } catch (e: IOException) {
-        throw e
+
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "JS_WITH_STDLIB") ->
+            KotlinStdJSWithStdLibProjectDescriptor
+
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "JS_WITH_DOM_API_COMPAT") ->
+            KotlinStdJSWithDomApiCompatProjectDescriptor
+
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "JS") ->
+            KotlinStdJSProjectDescriptor
+
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "ENABLE_MULTIPLATFORM") ->
+            KotlinProjectDescriptorWithFacet.KOTLIN_STABLE_WITH_MULTIPLATFORM
+
+        InTextDirectivesUtils.isDirectiveDefined(fileText, "WITH_COROUTINES") ->
+            KotlinWithJdkAndRuntimeLightProjectDescriptor(
+                KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance().libraryFiles +
+                        listOf(TestKotlinArtifacts.kotlinxCoroutines, TestKotlinArtifacts.coroutineContext), emptyList()
+            )
+
+        else -> defaultDescriptor
     }
 }
 

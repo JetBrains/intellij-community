@@ -96,8 +96,8 @@ object TestGenerator {
                 with(element) { renderKotlin() }
             } else {
                 // As in the Java output, each model becomes a static nested class of an abstract class without tests.
-                appendLine("@TestRoot(\"${group.modulePath}\")")
-                appendLine("@TestDataPath(\"\\\$PROJECT_ROOT/community/plugins/kotlin/${group.modulePath}\")")
+                appendTestRootKotlin(group)
+                appendTestDataPathKotlin(group)
                 appendBlock("abstract class $className") {
                     val children = suite.models.map { SuiteElement.create(group, suite, it, it.testClassName, platform, isNested = true) }
                     appendList(children, separator = "\n\n") { with(it) { renderKotlin() } }
