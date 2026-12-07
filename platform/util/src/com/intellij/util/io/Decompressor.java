@@ -371,7 +371,7 @@ public abstract class Decompressor {
           continue;
         }
 
-        proceedToNext = true; // will be set to false if EH returns RETRY
+        proceedToNext = true;  // set to `false` if the error handler returns `RETRY`
         try {
           Path processedEntry = processEntry(outputDir, realOutputDir, entry, isWindows);
           if (processedEntry != null) {

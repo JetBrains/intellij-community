@@ -25,7 +25,6 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -124,8 +123,8 @@ public final class StartupActionScriptManager {
       if (bytes.length > 2 && bytes[0] == (byte)0xAC && bytes[1] == (byte)0xED) {  // `ObjectStreamConstants.STREAM_MAGIC`
         try (var ois = new ObjectInputStream(new ByteArrayInputStream(bytes))) {
           var data = ois.readObject();
-          if (data instanceof ActionCommand[]) {
-            return Arrays.asList((ActionCommand[])data);
+          if (data instanceof ActionCommand[] commands) {
+            return List.of(commands);
           }
           else {
             throw new IOException("An unexpected object: " + data + "/" + data.getClass() + " in " + scriptFile);
