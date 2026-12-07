@@ -1,1 +1,5 @@
 owner 'IJ Build Scripts Maintainers'
+
+/dist_content_sets.bzl
+# review-class: generated
+owner 'IJ Build Scripts Maintainers'
