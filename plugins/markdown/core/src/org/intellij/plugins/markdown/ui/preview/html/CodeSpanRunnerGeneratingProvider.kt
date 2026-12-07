@@ -2,6 +2,7 @@
 package org.intellij.plugins.markdown.ui.preview.html
 
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.flavours.gfm.TableAwareCodeSpanGeneratingProvider
@@ -20,10 +21,10 @@ internal class CodeSpanRunnerGeneratingProvider(
     }
     val isInsideTable = isInsideTable(node)
     val nodes = collectContentNodes(node)
-    val content = nodes.joinToString(separator = "") { processChild(it, text, isInsideTable) }.trim()
-    val lineRunner = codeViewExtension.processCodeLine(content, false)
+    val escapedContent = nodes.joinToString(separator = "") { processChild(it, text, isInsideTable) }.trim()
+    val lineRunner = codeViewExtension.processCodeLine(StringUtil.unescapeXmlEntities(escapedContent), false)
     visitor.consumeTagOpen(node, "code")
-    visitor.consumeHtml("$lineRunner$content")
+    visitor.consumeHtml("$lineRunner$escapedContent")
     visitor.consumeTagClose("code")
   }
 }

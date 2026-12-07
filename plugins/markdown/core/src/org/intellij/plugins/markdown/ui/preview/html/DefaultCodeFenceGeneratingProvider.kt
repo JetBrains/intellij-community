@@ -3,6 +3,7 @@ package org.intellij.plugins.markdown.ui.preview.html
 
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
@@ -37,7 +38,7 @@ internal class DefaultCodeFenceGeneratingProvider(
         highlightedRanges = emptyList(),
         node,
         useAbsoluteOffsets = true,
-        additionalLineProcessor = ::processCodeLine
+        additionalLineProcessor = ::processEscapedCodeLine
       )
     }
     val html = when (val provider = cacheProviders.firstOrNull { it.canProcess(language) }) {
@@ -46,7 +47,7 @@ internal class DefaultCodeFenceGeneratingProvider(
         highlightedRanges = emptyList(),
         node,
         useAbsoluteOffsets = true,
-        additionalLineProcessor = ::processCodeLine
+        additionalLineProcessor = ::processEscapedCodeLine
       )
       else -> provider.generateHtmlWithFile(language, codeFenceRawContent, node, file)
     }
@@ -71,6 +72,10 @@ internal class DefaultCodeFenceGeneratingProvider(
 
   private fun processCodeLine(rawCodeLine: String): String {
     return file?.let(MarkdownCommandRunnerPreviewExtension::getByFile)?.processCodeLine(rawCodeLine, true) ?: ""
+  }
+
+  private fun processEscapedCodeLine(escapedCodeLine: String): String {
+    return processCodeLine(StringUtil.unescapeXmlEntities(escapedCodeLine))
   }
 
   override fun processNode(visitor: HtmlGenerator.HtmlGeneratingVisitor, text: String, node: ASTNode) {

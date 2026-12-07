@@ -3,6 +3,7 @@ package org.intellij.plugins.markdown.extensions
 
 import com.intellij.codeInsight.daemon.impl.LineMarkersPass.getDisplayedLineMarkers
 import com.intellij.icons.AllIcons
+import com.intellij.ide.actions.runAnything.activity.CommandRunAnythingProvider
 import com.intellij.ide.actions.runAnything.activity.RunAnythingProvider
 import com.intellij.ide.actions.runAnything.activity.RunAnythingProviderBase
 import com.intellij.lang.Language
@@ -43,6 +44,7 @@ import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.util.concurrency.annotations.RequiresEdt
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.CommandRunnerExtension
@@ -63,6 +65,8 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.awt.Point
 import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
@@ -362,6 +366,35 @@ class MarkdownCommandRunnerLineMarkersTest {
     assertFalse(html.contains("class='run-icon code-block'"), "No block runner handles a text fence: $html")
     clickPreviewLine(pipe, html)
     assertEquals(command, runnability.executedCommand?.trim())
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = [
+    "```\necho \"GreenKIntro\"\n```",
+    "`echo \"GreenKIntro\"`",
+    "```\necho a && echo \"<b>\"\n```",
+    "```\necho \"&quot;\"\n```",
+    "`echo \"&quot;\"`",
+  ])
+  fun `preview run button preserves shell commands`(markdown: String): Unit = timeoutRunBlocking {
+    MarkdownSettings.getInstance().useFileDirectoryForCommands = true
+    val executedCommand = CompletableDeferred<String>()
+    val provider = object : CommandRunAnythingProvider("echo") {
+      override fun execute(dataContext: DataContext, value: String) {
+        executedCommand.complete(value)
+      }
+    }
+    ExtensionTestUtil.maskExtensions(RunAnythingProvider.EP_NAME, listOf(provider), disposable)
+    val file = myFixture.addFileToProject("foo/quoted-command.md", markdown).virtualFile
+    val pipe = TestBrowserPipe()
+    createRegisteredPreviewExtension(createPreviewPanel(file, pipe))
+    val html = renderPreview(file)
+
+    withContext(Dispatchers.EDT) {
+      clickPreviewLine(pipe, html)
+    }
+
+    assertEquals(markdown.trim('`', '\n'), executedCommand.await())
   }
 
   @Test
