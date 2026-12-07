@@ -26,6 +26,8 @@ import org.intellij.plugins.markdown.ui.preview.MarkdownEditorWithPreview
 import org.intellij.plugins.markdown.ui.preview.MarkdownHtmlPanel
 import org.intellij.plugins.markdown.ui.preview.MarkdownHtmlPanelProvider
 import org.intellij.plugins.markdown.ui.preview.MarkdownPreviewFileEditor
+import org.jetbrains.ide.BuiltInServerManager
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import javax.swing.JComponent
@@ -88,6 +90,14 @@ class MarkdownEditorCreationTest {
     }
     dispatchAllEventsInIdeEventQueue()
     manager.closeFile(file)
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-172454"])
+  fun `jcef provider starts the built-in server when it prepares`() {
+    assumeTrue(JCEFHtmlPanelProvider.canBeUsed(), "JCEF is not supported")
+    JCEFHtmlPanelProvider().prepare()
+    assertThat(BuiltInServerManager.getInstance().serverDisposable).isNotNull()
   }
 
   @Disabled("It is not clear what should be a fallback if the preview provider failed.")

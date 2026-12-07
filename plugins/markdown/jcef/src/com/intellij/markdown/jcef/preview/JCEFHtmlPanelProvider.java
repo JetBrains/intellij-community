@@ -11,6 +11,7 @@ import com.intellij.ui.jcef.JBCefApp;
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread;
 import org.intellij.plugins.markdown.ui.preview.MarkdownHtmlPanel;
 import org.intellij.plugins.markdown.ui.preview.MarkdownHtmlPanelProvider;
+import org.intellij.plugins.markdown.ui.preview.PreviewStaticServer;
 import org.intellij.plugins.markdown.ui.preview.SourceTextPreprocessor;
 import org.jetbrains.annotations.NotNull;
 
@@ -45,6 +46,8 @@ public final class JCEFHtmlPanelProvider extends MarkdownHtmlPanelProvider {
         // createHtmlPanel calls JBCefApp.getInstance() again and reports the failure.
       }
     });
+    // A new panel puts the port of the built-in server into the URL of its page.
+    PreviewStaticServer.waitForStart();
   }
 
   @Override

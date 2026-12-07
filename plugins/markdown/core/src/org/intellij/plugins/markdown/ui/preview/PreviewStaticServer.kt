@@ -4,6 +4,7 @@ package org.intellij.plugins.markdown.ui.preview
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationInfo
 import com.intellij.util.Urls
+import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import io.netty.buffer.Unpooled
 import io.netty.channel.Channel
 import io.netty.channel.ChannelHandlerContext
@@ -99,8 +100,19 @@ class PreviewStaticServer : HttpRequestHandler() {
     """
 
     /**
+     * Waits until the built-in server starts.
+     *
+     * Before the start, [getStaticUrl] returns a URL with the default port, and another IDE can own that port.
+     */
+    @JvmStatic
+    @RequiresBackgroundThread
+    fun waitForStart() {
+      BuiltInServerManager.getInstance().waitForStart()
+    }
+
+    /**
      * Expected to return same URL on each call for same [resourceProvider] and [staticPath],
-     * if [resourceProvider] was not unregistered between those calls.
+     * if [resourceProvider] was not unregistered between those calls and the server started before the first call (see [waitForStart]).
      */
     @JvmStatic
     fun getStaticUrl(resourceProvider: ResourceProvider, staticPath: String): String {
