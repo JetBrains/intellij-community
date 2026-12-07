@@ -1573,6 +1573,74 @@ jvm_import(
 )
 
 copy_file(
+    name = "org.clojure/clojure-1.10.1.jar_copy",
+    src = "@org_clojure-clojure-1_10_1_http//file",
+    out = "org.clojure/clojure-1.10.1.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.clojure/spec.alpha-0.2.176.jar_copy",
+    src = "@org_clojure-spec_alpha-0_2_176_http//file",
+    out = "org.clojure/spec.alpha-0.2.176.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
+    name = "org.clojure/core.specs.alpha-0.2.44.jar_copy",
+    src = "@org_clojure-core_specs_alpha-0_2_44_http//file",
+    out = "org.clojure/core.specs.alpha-0.2.44.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+java_library(
+    name = "fleet-andel-test-org-clojure-clojure-1-10-1",
+    visibility = ["//visibility:public"],
+    exports = [
+        # do not sort,
+        ":org_clojure-clojure-1_10_1_http_import",
+        ":org_clojure-spec_alpha-0_2_176_http_import",
+        ":org_clojure-core_specs_alpha-0_2_44_http_import",
+    ],
+)
+
+jvm_import(
+    name = "org_clojure-clojure-1_10_1_http_import",
+    jar = "@org_clojure-clojure-1_10_1_http//file",
+    source_jar = "@org_clojure-clojure-1_10_1-sources_http//file",
+)
+
+jvm_import(
+    name = "org_clojure-spec_alpha-0_2_176_http_import",
+    jar = "@org_clojure-spec_alpha-0_2_176_http//file",
+    source_jar = "@org_clojure-spec_alpha-0_2_176-sources_http//file",
+)
+
+jvm_import(
+    name = "org_clojure-core_specs_alpha-0_2_44_http_import",
+    jar = "@org_clojure-core_specs_alpha-0_2_44_http//file",
+    source_jar = "@org_clojure-core_specs_alpha-0_2_44-sources_http//file",
+)
+
+copy_file(
+    name = "org.clojure/test.check-0.9.0.jar_copy",
+    src = "@org_clojure-test_check-0_9_0_http//file",
+    out = "org.clojure/test.check-0.9.0.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+jvm_import(
+    name = "fleet-andel-test-org-clojure-test-check-0-9-0",
+    jar = "@org_clojure-test_check-0_9_0_http//file",
+    source_jar = "@org_clojure-test_check-0_9_0-sources_http//file",
+    visibility = ["//visibility:public"],
+)
+
+copy_file(
     name = "aws.sdk.kotlin/s3-jvm-1.0.69.jar_copy",
     src = "@aws_sdk_kotlin-s3-jvm-1_0_69_http//file",
     out = "aws.sdk.kotlin/s3-jvm-1.0.69.jar",
@@ -2524,6 +2592,21 @@ jvm_import(
     name = "ch_qos_logback-logback-core-1_3_14_http_import",
     jar = "@ch_qos_logback-logback-core-1_3_14_http//file",
     source_jar = "@ch_qos_logback-logback-core-1_3_14-sources_http//file",
+)
+
+copy_file(
+    name = "org.quicktheories/quicktheories-0.26.jar_copy",
+    src = "@org_quicktheories-quicktheories-0_26_http//file",
+    out = "org.quicktheories/quicktheories-0.26.jar",
+    allow_symlink = True,
+    visibility = ["//visibility:public"],
+)
+
+jvm_import(
+    name = "fleet-org-quicktheories-quicktheories",
+    jar = "@org_quicktheories-quicktheories-0_26_http//file",
+    source_jar = "@org_quicktheories-quicktheories-0_26-sources_http//file",
+    visibility = ["//visibility:public"],
 )
 
 copy_file(

@@ -234,6 +234,7 @@ commandInterface intellij.commandInterface
 community-resources intellij.idea.community.customization
 community-resources/ide-customization intellij.idea.community.ide.customization
 fleet/andel fleet.andel
+fleet/andel/test fleet.andel.test
 fleet/bifurcan fleet.bifurcan
 fleet/build/bundles fleet.build.bundles
 fleet/build/cli fleet.build.cli

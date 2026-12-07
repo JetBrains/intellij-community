@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$MODULE_DIR$">
+      <sourceFolder url="file://$MODULE_DIR$/clj" type="java-test-resource" />
+      <sourceFolder url="file://$MODULE_DIR$/resources" type="java-test-resource" />
+      <sourceFolder url="file://$MODULE_DIR$/srcJvmTest" isTestSource="true" />
+      <sourceFolder url="file://$MODULE_DIR$/srcCommonTest" isTestSource="true" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="library" scope="TEST" name="kotlin-stdlib" level="project" />
+    <orderEntry type="library" scope="TEST" name="fleet:org.quicktheories:quicktheories" level="project" />
+    <orderEntry type="module" module-name="fleet.test.runtime" scope="TEST" />
+    <orderEntry type="module-library" scope="TEST">
+      <library name="org.clojure:clojure:1.10.1" type="repository">
+        <properties maven-id="org.clojure:clojure:1.10.1">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/clojure/clojure/1.10.1/clojure-1.10.1.jar">
+              <sha256sum>d4f6f991fd9ed2a59e7ea4779010b3b069a2b905f3463136c42201106b4ad21a</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/clojure/spec.alpha/0.2.176/spec.alpha-0.2.176.jar">
+              <sha256sum>fc4e96ecff34ddd2ab7fd050e74ae1379342ee09daa6028da52024c5de836cc4</sha256sum>
+            </artifact>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/clojure/core.specs.alpha/0.2.44/core.specs.alpha-0.2.44.jar">
+              <sha256sum>3b1ec4d6f0e8e41bf76842709083beb3b56adf3c82f9a4f174c3da74774b381c</sha256sum>
+            </artifact>
+          </verification>
+          <exclude>
+            <dependency maven-id="org.clojure:test.check" />
+          </exclude>
+        </properties>
+        <CLASSES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/clojure/clojure/1.10.1/clojure-1.10.1.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/clojure/spec.alpha/0.2.176/spec.alpha-0.2.176.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/clojure/core.specs.alpha/0.2.44/core.specs.alpha-0.2.44.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/clojure/clojure/1.10.1/clojure-1.10.1-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/clojure/spec.alpha/0.2.176/spec.alpha-0.2.176-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/clojure/core.specs.alpha/0.2.44/core.specs.alpha-0.2.44-sources.jar!/" />
+        </SOURCES>
+      </library>
+    </orderEntry>
+    <orderEntry type="module-library" scope="TEST">
+      <library name="org.clojure:test.check:0.9.0" type="repository">
+        <properties maven-id="org.clojure:test.check:0.9.0">
+          <verification>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/clojure/test.check/0.9.0/test.check-0.9.0.jar">
+              <sha256sum>1f58e12ad48f576b9e6a8728852ce507cd4b84c777bf01472eba6a9bcb90ca29</sha256sum>
+            </artifact>
+          </verification>
+          <exclude>
+            <dependency maven-id="org.clojure:clojure" />
+          </exclude>
+        </properties>
+        <CLASSES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/clojure/test.check/0.9.0/test.check-0.9.0.jar!/" />
+        </CLASSES>
+        <JAVADOC />
+        <SOURCES>
+          <root url="jar://$MAVEN_REPOSITORY$/org/clojure/test.check/0.9.0/test.check-0.9.0-sources.jar!/" />
+        </SOURCES>
+      </library>
+    </orderEntry>
+    <orderEntry type="module" module-name="fleet.andel" scope="TEST" />
+    <orderEntry type="library" scope="TEST" name="jmh-core" level="project" />
+    <orderEntry type="library" scope="TEST" name="jmh-generator-annprocess" level="project" />
+    <orderEntry type="module" module-name="fleet.util.core" exported="" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinx.serialization.core" scope="TEST" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinx.serialization.json" scope="TEST" />
+    <orderEntry type="module" module-name="fleet.jmhunit" scope="TEST" />
+    <orderEntry type="module" module-name="fleet.util.codepoints" scope="TEST" />
+  </component>
+</module>

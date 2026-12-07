@@ -1051,6 +1051,62 @@ http_file(
 )
 
 http_file(
+    name = "org_clojure-clojure-1_10_1_http",
+    downloaded_file_path = "clojure-1.10.1.jar",
+    sha256 = "d4f6f991fd9ed2a59e7ea4779010b3b069a2b905f3463136c42201106b4ad21a",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/clojure/clojure/1.10.1/clojure-1.10.1.jar",
+)
+
+http_file(
+    name = "org_clojure-spec_alpha-0_2_176_http",
+    downloaded_file_path = "spec.alpha-0.2.176.jar",
+    sha256 = "fc4e96ecff34ddd2ab7fd050e74ae1379342ee09daa6028da52024c5de836cc4",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/clojure/spec.alpha/0.2.176/spec.alpha-0.2.176.jar",
+)
+
+http_file(
+    name = "org_clojure-core_specs_alpha-0_2_44_http",
+    downloaded_file_path = "core.specs.alpha-0.2.44.jar",
+    sha256 = "3b1ec4d6f0e8e41bf76842709083beb3b56adf3c82f9a4f174c3da74774b381c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/clojure/core.specs.alpha/0.2.44/core.specs.alpha-0.2.44.jar",
+)
+
+http_file(
+    name = "org_clojure-clojure-1_10_1-sources_http",
+    downloaded_file_path = "clojure-1.10.1-sources.jar",
+    sha256 = "51117023394c2d95cba74dcbecfd275fbfdb52d03129c131387c4e23dd5be101",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/clojure/clojure/1.10.1/clojure-1.10.1-sources.jar",
+)
+
+http_file(
+    name = "org_clojure-spec_alpha-0_2_176-sources_http",
+    downloaded_file_path = "spec.alpha-0.2.176-sources.jar",
+    sha256 = "e6a289184c0fab0372d76f8694809cda94035802b6e2034caf23222c23fe206c",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/clojure/spec.alpha/0.2.176/spec.alpha-0.2.176-sources.jar",
+)
+
+http_file(
+    name = "org_clojure-core_specs_alpha-0_2_44-sources_http",
+    downloaded_file_path = "core.specs.alpha-0.2.44-sources.jar",
+    sha256 = "41f7a8df3064c4dfa579c2a0ccbb6a80737c5e5ffe7f367371690ca5fa9f50fb",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/clojure/core.specs.alpha/0.2.44/core.specs.alpha-0.2.44-sources.jar",
+)
+
+http_file(
+    name = "org_clojure-test_check-0_9_0_http",
+    downloaded_file_path = "test.check-0.9.0.jar",
+    sha256 = "1f58e12ad48f576b9e6a8728852ce507cd4b84c777bf01472eba6a9bcb90ca29",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/clojure/test.check/0.9.0/test.check-0.9.0.jar",
+)
+
+http_file(
+    name = "org_clojure-test_check-0_9_0-sources_http",
+    downloaded_file_path = "test.check-0.9.0-sources.jar",
+    sha256 = "165806794a69698c121253a17ed14f3c9baf16323500cffacef73978f90a2c57",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/clojure/test.check/0.9.0/test.check-0.9.0-sources.jar",
+)
+
+http_file(
     name = "aws_sdk_kotlin-s3-jvm-1_0_69_http",
     downloaded_file_path = "s3-jvm-1.0.69.jar",
     sha256 = "3d6cd0bf48c65e965903fa4720d713badeeaa5433bd7b278075c484e3a5709a8",
@@ -1909,6 +1965,20 @@ http_file(
     downloaded_file_path = "logback-core-1.3.14-sources.jar",
     sha256 = "5178f8508319dfadfa771559bdfb2d921ab3009730d2d65a5c100ea9dadf3209",
     url = "https://cache-redirector.jetbrains.com/maven-central/ch/qos/logback/logback-core/1.3.14/logback-core-1.3.14-sources.jar",
+)
+
+http_file(
+    name = "org_quicktheories-quicktheories-0_26_http",
+    downloaded_file_path = "quicktheories-0.26.jar",
+    sha256 = "3e2af5d5d5337608c803eb5259a2a440a61f50f5735a89bc82060fe844f5fdb8",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/quicktheories/quicktheories/0.26/quicktheories-0.26.jar",
+)
+
+http_file(
+    name = "org_quicktheories-quicktheories-0_26-sources_http",
+    downloaded_file_path = "quicktheories-0.26-sources.jar",
+    sha256 = "482b5a2b9861f61811e4d6fe402786ffdb81728a860e9b285a3c4da4825d08a3",
+    url = "https://cache-redirector.jetbrains.com/maven-central/org/quicktheories/quicktheories/0.26/quicktheories-0.26-sources.jar",
 )
 
 http_file(

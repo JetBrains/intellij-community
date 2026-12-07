@@ -1,0 +1,18 @@
+<component name="libraryTable">
+  <library name="fleet:org.quicktheories:quicktheories" type="repository">
+    <properties maven-id="org.quicktheories:quicktheories:0.26">
+      <verification>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/quicktheories/quicktheories/0.26/quicktheories-0.26.jar">
+          <sha256sum>3e2af5d5d5337608c803eb5259a2a440a61f50f5735a89bc82060fe844f5fdb8</sha256sum>
+        </artifact>
+      </verification>
+    </properties>
+    <CLASSES>
+      <root url="jar://$MAVEN_REPOSITORY$/org/quicktheories/quicktheories/0.26/quicktheories-0.26.jar!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES>
+      <root url="jar://$MAVEN_REPOSITORY$/org/quicktheories/quicktheories/0.26/quicktheories-0.26-sources.jar!/" />
+    </SOURCES>
+  </library>
+</component>

@@ -1,0 +1,85 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@community//fleet/build:fleet.bzl", "fleet_wasmjs_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library", "resourcegroup")
+
+fleet_wasmjs_module(
+    name = "wasmjs_module",
+    kotlinc_opts = "@rules_jvm//:default-kotlinc-opts",
+    module_name = "fleet.andel.test",
+    test_deps = [
+        "@community//fleet/andel:wasmjs_module_lib",
+        "@community//fleet/test-runtime:wasmjs_module_lib",
+        "@community//fleet/util/codepoints:wasmjs_module_lib",
+        "@kmp_deps_wasmjs//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@kmp_deps_wasmjs//:org_jetbrains_kotlinx_kotlinx_serialization_core",
+        "@kmp_deps_wasmjs//:org_jetbrains_kotlinx_kotlinx_serialization_json",
+    ],
+    test_exported_deps = ["@community//fleet/util/core:wasmjs_module_lib"],
+    visibility = ["//visibility:public"],
+)
+
+# Clojure casts the URL connection of a jar resource to JarURLConnection, and the class loader of the runner gives one only with this flag.
+jps_test(
+    name = "test_test",
+    jvm_flags = ["-Didea.mimic.jar.url.connection=true"],
+    runtime_deps = [":test_test_lib"],
+)
+### skip generation section `test fleet.andel.test`
+
+### auto-generated section `build fleet.andel.test` start
+resourcegroup(
+    name = "test_test_resources",
+    srcs = glob(
+        ["resources/**/*"],
+    ),
+    strip_prefix = "resources",
+)
+
+jvm_library(
+    name = "test_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "srcJvmTest/**/*.kt",
+            "srcJvmTest/**/*.java",
+            "srcJvmTest/**/*.form",
+            "srcCommonTest/**/*.kt",
+            "srcCommonTest/**/*.java",
+            "srcCommonTest/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "fleet.andel.test",
+    resource_jars = [":test_test_resources"],
+    resource_strip_prefix = "clj",
+    resources = glob(
+        ["clj/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = ["//fleet/util/core"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "@lib//:fleet-org-quicktheories-quicktheories",
+        "//fleet/test-runtime",
+        "@lib//:fleet-andel-test-org-clojure-clojure-1-10-1",
+        "@lib//:fleet-andel-test-org-clojure-test-check-0-9-0",
+        "//fleet/andel",
+        "@lib//:jmh-core",
+        "@lib//:jmh-generator-annprocess",
+        "//fleet/util/core",
+        "//libraries/kotlinx/serialization/core",
+        "//libraries/kotlinx/serialization/json",
+        "//fleet/jmhunit",
+        "//fleet/util/codepoints",
+    ],
+)
+### auto-generated section `build fleet.andel.test` end
+
+### auto-generated section `iml fleet.andel.test` start
+jps_module(
+    name = "fleet.andel.test",
+    target = "test_test_lib",
+)
+### auto-generated section `iml fleet.andel.test` end
