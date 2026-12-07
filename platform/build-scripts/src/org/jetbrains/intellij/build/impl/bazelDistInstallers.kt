@@ -66,6 +66,9 @@ private const val LINUX_ARCHIVE_PROPERTY_PREFIX = "intellij.build.bazel.dist.lin
 /** The system property with the `$(rlocationpath)` of the plugin index of the published plugins. */
 private const val PLUGIN_INDEX_PROPERTY = "intellij.build.bazel.dist.plugin.index"
 
+/** The system property with the `$(rlocationpath)` of the layout of the published plugins, see [buildPublishedPlugins]. */
+private const val PUBLISHED_PLUGINS_PROPERTY = "intellij.build.bazel.dist.published.plugins"
+
 /** The system property with the `$(rlocationpath)` of the artifact directory of Bazel, see [publishBazelArtifacts]. */
 private const val ARTIFACTS_PROPERTY = "intellij.build.bazel.dist.artifacts"
 
@@ -94,10 +97,11 @@ class BazelDistExport(
 /**
  * The inputs of [buildDistributionsFromBazelDist].
  *
- * [distTool] is the `dist` tool of the build. It stages a home and writes the plugin repository. [pluginIndex] is the plugin
- * index of the published plugins, or `null` when the build publishes no plugin. [pluginRoot] holds the packages of the main
- * repository in the runfiles, and the pools of the index below them. [artifacts] is the artifact directory of Bazel, or
- * `null`: the files that the build publishes beside the installers, with their artifact names.
+ * [distTool] is the `dist` tool of the build. It stages a home and writes the published plugins again with the signed files.
+ * [publishedPlugins] is the output directory of `light_published_plugins` of `build/light_installers.bzl`, or `null` when
+ * the build publishes no plugin. [pluginIndex] is the plugin index of the published plugins, and [pluginRoot] holds the
+ * packages of the main repository in the runfiles, with the pools of the index below them. [artifacts] is the artifact
+ * directory of Bazel, or `null`: the files that the build publishes beside the installers, with their artifact names.
  */
 @ApiStatus.Internal
 class BazelDistInstallerInputs(
@@ -106,6 +110,7 @@ class BazelDistInstallerInputs(
   @JvmField val pluginIndex: Path?,
   @JvmField val pluginRoot: Path?,
   @JvmField val artifacts: Path? = null,
+  @JvmField val publishedPlugins: Path? = null,
 )
 
 /**
@@ -126,7 +131,8 @@ internal fun bazelDistPlatform(os: OsFamily, arch: JvmArchitecture): String {
  * Reads the [BazelDistInstallerInputs] from the system properties of a `bazel run` target.
  *
  * Each property holds a `$(rlocationpath)`. An export is optional per platform. The launch metadata and the content of an
- * export are required, and so is the archive of a Linux export. The plugin index and the artifact directory are optional.
+ * export are required, and so is the archive of a Linux export. The published plugins, the plugin index and the artifact
+ * directory are optional, and the published plugins need the plugin index.
  */
 @ApiStatus.Internal
 fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
@@ -160,12 +166,17 @@ fun readBazelDistInstallerInputs(): BazelDistInstallerInputs {
   }
   val pluginIndexLocation = System.getProperty(PLUGIN_INDEX_PROPERTY)
   val pluginIndex = pluginIndexLocation?.let { BazelRunfiles.resolveRunfilePath(it) }
+  val publishedPlugins = System.getProperty(PUBLISHED_PLUGINS_PROPERTY)?.let { BazelRunfiles.resolveRunfilePath(it) }
+  check(publishedPlugins == null || pluginIndex != null) {
+    "The property $PUBLISHED_PLUGINS_PROPERTY is set, and $PLUGIN_INDEX_PROPERTY is not"
+  }
   return BazelDistInstallerInputs(
     exports = exports,
     distTool = distTool,
     pluginIndex = pluginIndex,
     pluginRoot = pluginIndex?.let { runfilesRepositoryRoot(file = it, rlocationPath = pluginIndexLocation) },
     artifacts = System.getProperty(ARTIFACTS_PROPERTY)?.let { BazelRunfiles.resolveRunfilePath(it) },
+    publishedPlugins = publishedPlugins,
   )
 }
 
@@ -213,7 +224,7 @@ private class StagedHome(
  * 2. a staged home for each export in its OS and architecture directory, by `dist stage-home`; the export holds the final
  *    bytes, also `bin/brokenPlugins.db` and the IJent executables that a CI build gives to Bazel;
  * 3. the files of the artifact directory of Bazel, such as the built-in modules and the ZKM logs, see [publishBazelArtifacts];
- * 4. the published plugins and their repository, by `dist plugin-repository`, see [buildPublishedPlugins];
+ * 4. the published plugins of Bazel, signed, see [buildPublishedPlugins];
  * 5. the signing of the natives inside the jars, once per jar content, and of the Windows natives outside `bin`;
  * 6. the installers of each macOS and Windows home, the Linux archive of Bazel with its signed checksums, the software bill
  *    of materials, the sources archive and the Maven artifacts.
@@ -404,11 +415,12 @@ private fun sha256(file: Path): String {
 }
 
 /**
- * Writes the published plugins into [BuildContext.nonBundledPlugins] with `dist plugin-repository`, from the pools of the
- * installer plugin index of [inputs]. The tool writes the layout of `buildNonBundledPlugins`: `<plugin directory>-<version>.zip`
- * of each pool, the zips of `build/plugins-autoupload.txt` in [BuildContext.nonBundledPluginsToBePublished], a block map and
- * a hash beside each zip, the keymap plugins, and `plugins.xml` of both directories. The layout always has the keymap plugins
- * and the block maps, also when the build skips the step `keymap_plugins` or does not compress the zips.
+ * Copies the published plugins of Bazel into [BuildContext.nonBundledPlugins]. Bazel writes them with `dist plugin-repository`
+ * from the pools of the installer plugin index, see `light_published_plugins` of `build/light_installers.bzl`. The layout is
+ * the one of `buildNonBundledPlugins`: `<plugin directory>-<version>.zip` of each pool, the zips of
+ * `build/plugins-autoupload.txt` in [BuildContext.nonBundledPluginsToBePublished], a block map and a hash beside each zip,
+ * the keymap plugins, and `plugins.xml` of both directories. The layout always has the keymap plugins and the block maps,
+ * also when the build skips the step `keymap_plugins` or does not compress the zips.
  *
  * With signing, a plugin with native binaries must hold the signed files in its zip. So the build unpacks the zip of each such
  * plugin, signs the unpacked plugin, and the tool writes the layout again with the changed files, see
@@ -417,7 +429,7 @@ private fun sha256(file: Path): String {
  * `build/light_zkm.bzl`.
  */
 private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstallerInputs) {
-  val index = inputs.pluginIndex ?: return
+  val published = inputs.publishedPlugins ?: return
   context.executeStep(spanBuilder("build published plugins from the Bazel pools"), BuildOptions.NON_BUNDLED_PLUGINS_STEP) {
     if (context.isStepSkipped(BuildOptions.ARCHIVE_PLUGINS)) {
       Span.current().addEvent("skip the plugin archives, because the step '${BuildOptions.ARCHIVE_PLUGINS}' is skipped")
@@ -426,19 +438,22 @@ private fun buildPublishedPlugins(context: BuildContext, inputs: BazelDistInstal
 
     val stageDir = context.paths.tempDir.resolve("published-plugins")
     NioFiles.deleteRecursively(stageDir)
-    val first = runPluginRepository(context = context, inputs = inputs, index = index, out = stageDir.resolve("first"))
-    val additions = generateOmittedPluginResources(context = context, zips = first.zips, generatedDir = stageDir.resolve("generated"))
-    val replacements = preparePublishedPluginReplacements(context = context, layout = first, unpackDir = stageDir.resolve("unpacked"))
-    val layout = if (replacements.isEmpty() && additions.isEmpty()) {
-      first
-    }
-    else {
-      runPluginRepository(context = context, inputs = inputs, index = index, out = stageDir.resolve("changed"), replacements = replacements, additions = additions)
-    }
+    val bazelLayout = PublishedPluginLayout(dir = published.resolve("repository"), zips = readPublishedPluginManifest(published.resolve("plugins.tsv")))
+    val additions = generateOmittedPluginResources(context = context, zips = bazelLayout.zips, generatedDir = stageDir.resolve("generated"))
+    val replacements = preparePublishedPluginReplacements(context = context, layout = bazelLayout, unpackDir = stageDir.resolve("unpacked"))
 
     NioFiles.deleteRecursively(context.nonBundledPlugins)
     Files.createDirectories(context.nonBundledPlugins.parent)
-    Files.move(layout.dir, context.nonBundledPlugins)
+    val layout = if (replacements.isEmpty() && additions.isEmpty()) {
+      copyDir(sourceDir = bazelLayout.dir, targetDir = context.nonBundledPlugins)
+      bazelLayout
+    }
+    else {
+      val index = checkNotNull(inputs.pluginIndex) { "The published plugins of Bazel need the plugin index for the signed files" }
+      val changed = runPluginRepository(context = context, inputs = inputs, index = index, out = stageDir.resolve("changed"), replacements = replacements, additions = additions)
+      Files.move(changed.dir, context.nonBundledPlugins)
+      changed
+    }
     if (!context.isStepSkipped(BuildOptions.VALIDATE_PLUGINS_TO_BE_PUBLISHED)) {
       for (zip in layout.zips) {
         validatePublishedPlugin(file = context.nonBundledPlugins.resolve(zip.path), mainModule = zip.module, context = context)
@@ -572,8 +587,9 @@ private fun unpackZip(zip: Path, targetDir: Path) {
 }
 
 /**
- * Writes the layout of the published plugins into [out] with `dist plugin-repository`. The zip of each key of [replacements]
- * takes its files from the directory, and the zip of each key of [additions] also holds the files of the directory.
+ * Writes the layout of the published plugins into [out] with `dist plugin-repository`, as Bazel writes it, see
+ * `light_published_plugins` of `build/light_installers.bzl`. The zip of each key of [replacements] takes its files from the
+ * directory, and the zip of each key of [additions] also holds the files of the directory.
  */
 private fun runPluginRepository(
   context: BuildContext,

@@ -10,6 +10,13 @@ content_module_jar(module = ":resources")
 # the file the IDE bundles: //idecli:trace_consent_up_to_date in the root workspace compares the two.
 exports_files(["src/localConsents.json"])
 
+# The keymap plugins of the published plugins of an installer build hold these files.
+filegroup(
+    name = "keymaps",
+    srcs = glob(["src/keymaps/*.xml"]),
+    visibility = ["//visibility:public"],
+)
+
 ### auto-generated section `build intellij.platform.resources` start
 resourcegroup(
     name = "resources_resources",
