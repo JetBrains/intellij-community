@@ -38,6 +38,7 @@ import org.intellij.plugins.markdown.editor.tables.ui.alignment.MarkdownTableAli
 import org.intellij.plugins.markdown.editor.tables.ui.alignment.TablePadRenderer
 import org.intellij.plugins.markdown.lang.isAirPrompt
 import org.intellij.plugins.markdown.lang.supportsMarkdown
+import org.intellij.plugins.markdown.settings.MarkdownSettings
 import org.intellij.plugins.markdown.util.MarkdownApplicationScope
 import org.jetbrains.annotations.ApiStatus
 import kotlin.time.Duration.Companion.milliseconds
@@ -76,6 +77,7 @@ class MarkdownTableAlignmentController(private val editor: Editor) : Disposable 
   @OptIn(FlowPreview::class)
   private fun startRefreshLoop() {
     coroutineScope.launch {
+      MarkdownSettings.getInstanceAsync()
       refreshRequests.receiveAsFlow()
         .debounce(REFRESH_DELAY)
         .collectLatest {
