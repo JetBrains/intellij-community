@@ -201,6 +201,7 @@ internal suspend fun shouldConfirmClosingOfStoredTab(project: Project, storedTab
  * The mark is in the project, not in [TerminalSessionsManager], because the close can create the manager after this event.
  * A close that stops after the save leaves the mark.
  */
+@Suppress("SplitModeApiUsage")
 internal class TerminalProjectClosingListener : ProjectCloseListener {
   override fun projectClosingBeforeSave(project: Project) {
     project.putUserData(PROJECT_CLOSING_KEY, true)
