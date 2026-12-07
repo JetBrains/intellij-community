@@ -11,8 +11,8 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import java.nio.file.Path
 
-/** Checks existing inspection data through the fixtures of the current analysis host. */
-@AnalysisHostTest
+/** Checks LSP warnings for inspection data covered by the existing IDE tests. */
+@AnalysisHostTest(hosts = [AnalysisHostTest.Host.LSP])
 @Execution(ExecutionMode.SAME_THREAD)
 abstract class AbstractKotlinInspectionWarningsTest {
     companion object {
