@@ -1,0 +1,11 @@
+interface I {
+  default String foo() { return "I"; }
+}
+
+class C implements I {
+
+    void run() {
+        String s = I.super.foo();
+    System.out.println(s);
+  }
+}

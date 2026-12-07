@@ -588,6 +588,21 @@ public class InlineMethodTest {
   }
 
   @Test
+  public void testInterfaceQualifiedSuperSameClass() {
+    doTest();
+  }
+
+  @Test
+  public void testInterfaceQualifiedSuperInnerClass() {
+    doTestConflict("Inlined method calls I.super.foo() which won't be accessed in class <b><code>C.Inner</code></b>");
+  }
+
+  @Test
+  public void testInterfaceQualifiedSuperInAnonymousClass() {
+    doTest();
+  }
+
+  @Test
   public void testInaccessibleConstructorInInlinedMethod() {
     doTestConflict("Constructor <b><code>SomeClass.SomeClass()</code></b> will not be accessible when method " +
                    "<b><code>SomeClass.createInstance()</code></b> is inlined into method " +

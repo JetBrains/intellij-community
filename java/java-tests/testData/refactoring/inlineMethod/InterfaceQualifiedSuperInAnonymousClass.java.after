@@ -1,0 +1,19 @@
+interface I {
+  default String foo() { return "I"; }
+}
+
+class C {
+}
+
+class D {
+  void run(C c) {
+      I i = new I() {
+        @Override
+        public String foo() {
+          return I.super.foo();
+        }
+      };
+      String s = i.foo();
+    System.out.println(s);
+  }
+}
