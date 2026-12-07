@@ -12,7 +12,7 @@ import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.EditorsSplitters
 import com.intellij.openapi.fileEditor.impl.FileEditorOpenOptions
 import com.intellij.openapi.fileEditor.impl.TabToOpenOnStartup
-import com.intellij.openapi.fileEditor.impl.editorTabKey
+import com.intellij.openapi.fileEditor.impl.editorTabKeyImpl
 import com.intellij.openapi.fileEditor.impl.tabActions.CloseTab
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck
@@ -130,7 +130,7 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
       assertThat((tab.`object` as EditorTabKey).project).isSameAs(project)
     }
 
-    val tabOfFirst = tabs.first { it.editorTabKey?.composite?.file == getSourceFile("1.txt") }
+    val tabOfFirst = tabs.first { it.editorTabKeyImpl?.composite?.file == getSourceFile("1.txt") }
     (tabOfFirst.`object` as EditorTabKey).close()
 
     assertOpenFiles("2.txt")
@@ -146,12 +146,12 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
       secondWindow.closeFile(composite.file, composite, disposeIfNeeded = false)
     }
 
-    val tabOfFirst = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKey?.composite?.file == getSourceFile("1.txt") }
-    val tabOfSecond = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKey?.composite?.file == getSourceFile("2.txt") }
+    val tabOfFirst = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKeyImpl?.composite?.file == getSourceFile("1.txt") }
+    val tabOfSecond = firstWindow.tabbedPane.editorTabs.tabs.first { it.editorTabKeyImpl?.composite?.file == getSourceFile("2.txt") }
     val oldKey = tabOfFirst.`object` as EditorTabKey
-    val composite = assertThatNotNull(tabOfFirst.editorTabKey?.composite)
+    val composite = assertThatNotNull(tabOfFirst.editorTabKeyImpl?.composite)
     assertThat(firstWindow.detachComposite(composite)).isSameAs(tabOfFirst)
-    assertThat(firstWindow.detachComposite(assertThatNotNull(tabOfSecond.editorTabKey?.composite))).isSameAs(tabOfSecond)
+    assertThat(firstWindow.detachComposite(assertThatNotNull(tabOfSecond.editorTabKeyImpl?.composite))).isSameAs(tabOfSecond)
     manager.openTabsOnStartup(
       window = secondWindow,
       requestFocus = false,
@@ -169,7 +169,7 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
   @RegistryKey(key = "ide.editor.tabs.interactive.pin.button", value = "true")
   fun testPinButtonUnpinsWithTheKey(): Unit = timeoutRunBlocking(context = Dispatchers.UiWithModelAccess) {
     openSourceFiles("1.txt", "2.txt")
-    val tab = currentWindow().tabbedPane.editorTabs.tabs.first { it.editorTabKey?.composite?.file == getSourceFile("1.txt") }
+    val tab = currentWindow().tabbedPane.editorTabs.tabs.first { it.editorTabKeyImpl?.composite?.file == getSourceFile("1.txt") }
     (tab.`object` as EditorTabKey).setPinned(true)
     val closeTab = (tab.tabLabelActions as DefaultActionGroup).getChildActionsOrStubs().filterIsInstance<CloseTab>().single()
 
@@ -226,7 +226,7 @@ class FileEditorManagerTabPlacementTest : FileEditorManagerTestBase() {
     val editorTabs = window.tabbedPane.editorTabs
     editorTabs.setBounds(0, 0, 1000, 500)
     editorTabs.doLayout()
-    val label = editorTabs.getTabLabel(editorTabs.tabs.first { it.editorTabKey?.composite?.file == file })!!
+    val label = editorTabs.getTabLabel(editorTabs.tabs.first { it.editorTabKeyImpl?.composite?.file == file })!!
     val event = MouseEvent(label, MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), modifiers,
                            label.width / 2, label.height / 2, 1, false, MouseEvent.BUTTON1)
     label.dispatchEvent(event)

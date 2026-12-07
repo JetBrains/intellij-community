@@ -273,7 +273,7 @@ class EditorTabbedContainer internal constructor(
     parentDisposable: Disposable,
     holderCreator: (TabInfo) -> TabInfoIconHolder,
   ): TabInfo {
-    editorTabs.tabs.firstOrNull { it.editorTabKey?.composite === composite }?.let {
+    editorTabs.tabs.firstOrNull { it.editorTabKeyImpl?.composite === composite }?.let {
       return it
     }
 
@@ -444,7 +444,7 @@ private class TabMouseListener(private val window: EditorWindow, private val edi
       val filesToClose = mutableListOf<Pair<EditorComposite, EditorWindow>>()
       for (tabInfo in allTabs) {
         if (tabInfo != info) {
-          tabInfo.editorTabKey?.composite?.let { filesToClose.add(Pair.create(it, window)) }
+          tabInfo.editorTabKeyImpl?.composite?.let { filesToClose.add(Pair.create(it, window)) }
         }
       }
       window.manager.closeFilesWithChecks(filesToClose)
