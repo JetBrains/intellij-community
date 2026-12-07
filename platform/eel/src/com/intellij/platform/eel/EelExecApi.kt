@@ -18,6 +18,7 @@ import org.jetbrains.annotations.CheckReturnValue
 import java.io.IOException
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -188,12 +189,10 @@ sealed interface EelExecApi {
   @ApiStatus.Experimental
   @ApiStatus.Obsolete
   suspend fun fetchLoginShellEnvVariables(): Map<String, String> {
-    when (val delegateToMode = `_private useEnvironmentVariableDefaultInFetchLoginShellEnvVariables`()) {
-      null -> {}
-      else -> {
-        @Suppress("checkedExceptions")
-        return environmentVariables().mode(delegateToMode).eelIt().await()
-      }
+    val delegateToMode = `_private useEnvironmentVariableDefaultInFetchLoginShellEnvVariables`()
+    if (delegateToMode != null) {
+      @Suppress("checkedExceptions")
+      return environmentVariables().mode(delegateToMode).eelIt().await()
     }
 
     return when (this) {
@@ -203,47 +202,40 @@ sealed interface EelExecApi {
           return environmentVariables().default().eelIt().await()
         }
 
-        var now = 0L
-        val cacheDuration = fetchLoginShellEnvVariablesCacheExpirationTime.inWholeNanoseconds
-
-        // The previous implementation used the same timeout, and in the previous implementation it was chosen as a wild guess.
-        val (expireAt, completedSuccessfullyLastTime) = cacheForObsoleteEnvVarExpireAt.compute(descriptor) { _, expireAtAndSucceeded ->
-          now = System.nanoTime()
-          when {
-            expireAtAndSucceeded != null && expireAtAndSucceeded.first <= now -> expireAtAndSucceeded
-            cacheDuration == Long.MAX_VALUE -> Long.MAX_VALUE to true
-            else -> now + cacheDuration to true
-          }
-        }!!
+        val now = System.nanoTime()
+        val previousEntry = cacheForObsoleteEnvVarExpireAt[descriptor]
+        val hasValidCache = previousEntry != null && previousEntry.second && now - previousEntry.first < 0L
         try {
-          when {
-            expireAt <= now -> {
-              val result = environmentVariables().loginInteractive().onlyActual(true).eelIt().await()
-              cacheForObsoleteEnvVarExpireAt.compute(descriptor) { _, expireAtAndSucceeded ->
-                if (expireAtAndSucceeded == expireAt to true)
-                  now + cacheDuration to true
-                else
-                  expireAtAndSucceeded
-              }
-              return result
-            }
-            completedSuccessfullyLastTime ->
-              return environmentVariables().loginInteractive().onlyActual(false).eelIt().await()
-
-            else -> Unit
+          if (hasValidCache) {
+            return environmentVariables().loginInteractive().onlyActual(false).eelIt().await()
           }
+          val result = environmentVariables().loginInteractive().onlyActual(true).eelIt().await()
+          val cacheDuration = fetchLoginShellEnvVariablesCacheExpirationTime.inWholeNanoseconds.coerceAtLeast(0L)
+          val newExpireAt = System.nanoTime() + cacheDuration
+          cacheForObsoleteEnvVarExpireAt.compute(descriptor) { _, existing ->
+            if (existing != null && existing.second && existing.first - newExpireAt > 0L) {
+              existing
+            }
+            else {
+              newExpireAt to true
+            }
+          }
+          return result
         }
         catch (err: Exception) {
-          cacheForObsoleteEnvVarExpireAt.compute(descriptor) { _, expireAtAndSucceeded ->
-            if (expireAtAndSucceeded == expireAt to true)
-              expireAt to false
-            else
-              expireAtAndSucceeded
+          if (err is CancellationException) {
+            currentCoroutineContext().ensureActive()
+            if (err !is TimeoutCancellationException) {
+              throw err
+            }
           }
-          when (err) {
-            is EnvironmentVariablesException -> Unit
-            is TimeoutCancellationException -> currentCoroutineContext().ensureActive()
-            else -> throw err
+          if (previousEntry != null) {
+            cacheForObsoleteEnvVarExpireAt.compute(descriptor) { _, existing ->
+              if (existing == previousEntry) existing.first to false else existing
+            }
+          }
+          if (err !is EnvironmentVariablesException && err !is TimeoutCancellationException) {
+            throw err
           }
         }
         @Suppress("checkedExceptions")
@@ -796,12 +788,13 @@ suspend fun EelExecApi.execInShell(vararg commands: String): EelExecApiHelpers.S
 interface LocalEelExecApi
 
 /**
- * Value:
- * * Cache write time in nanoseconds
- * * `true` if the cache corresponds to a success record, false otherwise.
+ * Maps an [EelDescriptor] to its cache state for [EelExecApi.fetchLoginShellEnvVariables]:
+ * * Expiration timestamp in nanoseconds from [System.nanoTime].
+ * * `true` if the last refresh succeeded, `false` otherwise.
  */
 @ApiStatus.Internal
 @VisibleToClasses(
+  "com.intellij.platform.eel.FetchLoginShellEnvVariablesTest",
   "com.intellij.platform.ijent.functional.processes.EelExecApiTest",
 )
 val cacheForObsoleteEnvVarExpireAt: MutableMap<EelDescriptor, Pair<Long, Boolean>> = Collections.synchronizedMap(WeakHashMap())
@@ -809,6 +802,7 @@ val cacheForObsoleteEnvVarExpireAt: MutableMap<EelDescriptor, Pair<Long, Boolean
 // The previous implementation used the same timeout, and in the previous implementation it was chosen as a wild guess.
 @ApiStatus.Internal
 @VisibleToClasses(
+  "com.intellij.platform.eel.FetchLoginShellEnvVariablesTest",
   "com.intellij.platform.ijent.LoginShellEnvVarMode",
   "com.intellij.platform.ijent.functional.processes.EelExecApiTest",
 )
