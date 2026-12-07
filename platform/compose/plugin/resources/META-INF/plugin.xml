@@ -9,6 +9,7 @@
   ]]></description>
 
   <dependencies>
+    <!-- OS/ARCH-DEPENDENCY-PLACEHOLDER -->
     <plugin id="com.intellij.modules.platform"/>
   </dependencies>
 

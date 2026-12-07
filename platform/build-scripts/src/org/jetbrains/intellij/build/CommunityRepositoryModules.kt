@@ -33,6 +33,7 @@ import org.jetbrains.intellij.build.io.copyDir
 import org.jetbrains.intellij.build.io.copyFile
 import org.jetbrains.intellij.build.io.copyFileToDir
 import org.jetbrains.intellij.build.kotlin.CommunityKotlinPluginBuilder
+import org.jetbrains.intellij.build.productLayout.COMPOSE_PLUGIN_MODULE
 import org.jetbrains.intellij.build.productLayout.JNA_PLUGIN_MODULE
 import org.jetbrains.intellij.build.productLayout.PTY4J_PLUGIN_MODULE
 import org.jetbrains.intellij.build.python.PythonCommunityPluginModules
@@ -213,6 +214,7 @@ fun getCommunityRepositoryPlugins(): PersistentList<PluginLayout> {
     .addingAll(createJnaPluginLayouts())
     .addingAll(createPty4jPluginLayouts())
     .addingAll(createVcsPluginLayouts())
+    .addingAll(createComposePluginLayouts())
     .addingAll(allJcefPlugins().toList())
 }
 
@@ -300,6 +302,14 @@ fun createPty4jPluginLayouts(): PersistentList<PluginLayout> {
  */
 private fun createVcsPluginLayouts(): PersistentList<PluginLayout> {
   return createPlatformSpecificLayouts("intellij.platform.vcs.plugin")
+}
+
+/**
+ * Returns layouts of the Compose plugin for different operating systems and architectures.
+ * Compose plugin has different distributions because it unpacks platform-dependent libraries from `intellij.libraries.skiko` library.
+ */
+private fun createComposePluginLayouts(): PersistentList<PluginLayout> {
+  return createPlatformSpecificLayouts(COMPOSE_PLUGIN_MODULE)
 }
 
 /**
