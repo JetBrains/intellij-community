@@ -97,12 +97,14 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
             document.replaceString(bounds.startOffset, bounds.endOffset, importBlock.textWithoutImports)
             PsiDocumentManager.getInstance(project).commitDocument(document)
 
-            for ((importPath, trailingComment) in importBlock.imports) {
+            for ((importPath, trailingComments) in importBlock.imports) {
                 val directive = targetFile.addImport(importPath.fqName, importPath.isAllUnder, importPath.alias)
-                if (trailingComment != null && directive.trailingComment() == null) {
+                if (trailingComments.isNotEmpty() && directive.trailingComments().isEmpty()) {
                     val importList = directive.parent
-                    importList.addAfter(trailingComment, directive)
-                    importList.addAfter(KtPsiFactory(project).createWhiteSpace(" "), directive)
+                    for (comment in trailingComments.asReversed()) {
+                        importList.addAfter(comment, directive)
+                        importList.addAfter(KtPsiFactory(project).createWhiteSpace(" "), directive)
+                    }
                 }
             }
 
@@ -148,7 +150,7 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
         val imports = KtPsiFactory(project)
             .createFile(importLines.joinToString(separator = "\n", postfix = "\nfun __pasteImportBlockSentinel() {}"))
             .importDirectives
-            .mapNotNull { directive -> directive.importPath?.let { PastedImport(it, directive.trailingComment()) } }
+            .mapNotNull { directive -> directive.importPath?.let { PastedImport(it, directive.trailingComments()) } }
 
         if (imports.size != importLines.size) return null
 
@@ -165,8 +167,10 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
         val keptLines = mutableListOf<String>()
         var blockEndOffset = 0
         var keptLineCountAtBlockEnd = 0
+        var importLineCountAtBlockEnd = 0
         var offset = 0
         var blockCommentDepth = 0
+        var isCommentAfterImport = false
 
         while (offset < pastedText.length) {
             val nextLineStart = pastedText.indexOf('\n', offset).let {
@@ -176,13 +180,23 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
             val trimmedLine = line.trim()
 
             when {
+                blockCommentDepth > 0 && isCommentAfterImport -> {
+                    blockCommentDepth = blockCommentDepthAfter(trimmedLine, blockCommentDepth)
+                    if (blockCommentDepth < 0) break
+                    importLines[importLines.lastIndex] += "\n" + trimmedLine
+                }
                 blockCommentDepth > 0 || trimmedLine.startsWith("/*") -> {
                     blockCommentDepth = blockCommentDepthAfter(trimmedLine, blockCommentDepth)
                     if (blockCommentDepth < 0) break
                     keptLines += line
                 }
                 trimmedLine.isEmpty() -> keptLines += line
-                trimmedLine.startsWith("import ") -> importLines += trimmedLine
+                trimmedLine.startsWith("import ") -> {
+                    blockCommentDepth = blockCommentDepthAfter(trimmedLine.substringBeforeLineComment(), 0)
+                    if (blockCommentDepth < 0) break
+                    isCommentAfterImport = blockCommentDepth > 0
+                    importLines += trimmedLine
+                }
                 trimmedLine.startsWith("//") -> keptLines += line
                 else -> break
             }
@@ -190,23 +204,34 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
             if (blockCommentDepth == 0) {
                 blockEndOffset = nextLineStart
                 keptLineCountAtBlockEnd = keptLines.size
+                importLineCountAtBlockEnd = importLines.size
             }
             offset = nextLineStart
         }
 
-        if (importLines.isEmpty()) return null
+        if (importLineCountAtBlockEnd == 0) return null
 
         val blockKeptLines = keptLines.subList(0, keptLineCountAtBlockEnd)
         val keptText = blockKeptLines
             .filterIndexed { index, line -> line.isNotBlank() || index > 0 && blockKeptLines[index - 1].isNotBlank() }
             .joinToString(separator = "")
 
-        return ScannedImportBlock(importLines, keptText + pastedText.substring(blockEndOffset))
+        return ScannedImportBlock(importLines.subList(0, importLineCountAtBlockEnd), keptText + pastedText.substring(blockEndOffset))
+    }
+
+    /**
+     * Returns the text before a line comment, when the line comment starts before any block comment.
+     */
+    private fun String.substringBeforeLineComment(): String {
+        val lineCommentStart = indexOf("//")
+        if (lineCommentStart < 0) return this
+        val blockCommentStart = indexOf("/*")
+        return if (blockCommentStart < 0 || lineCommentStart < blockCommentStart) substring(0, lineCommentStart) else this
     }
 
     /**
      * Returns the depth of nested block comments at the end of [line], which starts at [depth].
-     * Returns -1 when code follows the end of the outermost comment.
+     * Returns -1 when code other than a line comment follows the end of the outermost comment.
      */
     private fun blockCommentDepthAfter(line: String, depth: Int): Int {
         var currentDepth = depth
@@ -220,7 +245,7 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
                 line.startsWith("*/", index) -> {
                     currentDepth--
                     index += 2
-                    if (currentDepth == 0) return if (line.substring(index).isBlank()) 0 else -1
+                    if (currentDepth == 0) return if (line.substring(index).trim().let { it.isEmpty() || it.startsWith("//") }) 0 else -1
                 }
                 else -> index++
             }
@@ -234,21 +259,22 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
     )
 
     /**
-     * Returns the comment that follows this import on the same line.
+     * Returns the comments that follow this import on the same line.
      * The parser can put such a comment inside the directive or after it.
      */
-    private fun KtImportDirective.trailingComment(): PsiComment? {
-        var leaf = PsiTreeUtil.firstChild(this).takeIf { it !== this } ?: return null
+    private fun KtImportDirective.trailingComments(): List<PsiComment> {
+        val comments = mutableListOf<PsiComment>()
+        var leaf = PsiTreeUtil.firstChild(this).takeIf { it !== this } ?: return comments
         while (true) {
-            if (leaf is PsiComment) return leaf
-            if (leaf is PsiWhiteSpace && leaf.textContains('\n')) return null
-            leaf = PsiTreeUtil.nextLeaf(leaf) ?: return null
+            if (leaf is PsiComment) comments += leaf
+            else if (leaf is PsiWhiteSpace && leaf.textContains('\n')) return comments
+            leaf = PsiTreeUtil.nextLeaf(leaf) ?: return comments
         }
     }
 
     private data class PastedImport(
         val path: ImportPath,
-        val trailingComment: PsiComment?,
+        val trailingComments: List<PsiComment>,
     )
 
     private data class ImportBlock(
