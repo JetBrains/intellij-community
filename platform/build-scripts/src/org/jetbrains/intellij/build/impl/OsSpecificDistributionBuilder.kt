@@ -139,8 +139,8 @@ interface OsSpecificDistributionBuilder {
    * [HOME_RUNTIME_DIR_NAME]. On macOS, it is the content of `Contents`. The method does not call [copyFilesForOsDistribution],
    * and it reads neither [org.jetbrains.intellij.build.BuildPaths.distAllDir] nor the bundled runtime of the build.
    *
-   * The method changes [home] in place. It removes [org.jetbrains.intellij.build.ProductProperties.excludedRuntimePaths] from
-   * the runtime, and it sets the file times and the executable bits. A Windows or a macOS build also signs the binaries of [home].
+   * `dist stage-home` gives [home] the modes of the export, and [home] keeps every runtime file. The method changes [home] in
+   * place: it sets the file times. A Windows or a macOS build also signs the binaries of [home].
    */
   fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture) {
     throw UnsupportedOperationException("${targetOs.osName} has no artifacts from an IDE home")
@@ -228,16 +228,6 @@ interface OsSpecificDistributionBuilder {
 
 /** The directory of the bundled runtime in an IDE home, for [OsSpecificDistributionBuilder.buildArtifactsFromHome]. */
 internal const val HOME_RUNTIME_DIR_NAME: String = "jbr"
-
-/**
- * Deletes from [runtimeHome] the files and directories that [excludedRuntimePaths] lists. Each path is relative to [runtimeHome].
- * The result is the same as the copy of [stageRuntimeWithoutExcludedPaths], without a copy.
- */
-internal fun deleteExcludedRuntimePaths(runtimeHome: Path, excludedRuntimePaths: List<String>) {
-  for (path in excludedRuntimePaths) {
-    NioFiles.deleteRecursively(runtimeHome.resolve(path))
-  }
-}
 
 /**
  * Stages [home] without the runtime into [targetDir], for an artifact without a runtime, and returns [targetDir].

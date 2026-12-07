@@ -163,10 +163,7 @@ class MacDistributionBuilder(
 
   override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture) {
     context.executeStep(spanBuilder("build macOS artifacts").setAttribute("arch", arch.name), BuildOptions.MAC_ARTIFACTS_STEP) {
-      val runtimeHome = home.resolve(HOME_RUNTIME_DIR_NAME).resolve(MAC_RUNTIME_HOME_PATH)
-      deleteExcludedRuntimePaths(runtimeHome, context.productProperties.excludedRuntimePaths)
       setLastModifiedTime(home, context)
-      updateExecutablePermissions(home, generateExecutableFilesMatchers(includeRuntime = true, arch).keys)
 
       if (context.isMacCodeSignEnabled) {
         signMacBinaries(home, listOf(home), arch)

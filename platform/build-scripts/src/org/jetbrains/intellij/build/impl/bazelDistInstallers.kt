@@ -226,12 +226,17 @@ private class StagedHome(
  * The step 5 changes the jars of the macOS and Windows homes, so their installers come last. The Linux archive holds the jars
  * of the export, see [LinuxDistributionBuilder.publishBazelArchive]. Bazel checks each export for junk files. The
  * build of each other product keeps [buildDistributions].
+ *
+ * An export keeps every file of the runtime, so the product must exclude no runtime path.
  */
 @ApiStatus.Internal
 fun buildDistributionsFromBazelDist(
   context: BuildContext,
   inputs: BazelDistInstallerInputs = readBazelDistInstallerInputs(),
 ): Unit = block("build distributions from Bazel dist") {
+  check(context.productProperties.excludedRuntimePaths.isEmpty()) {
+    "A Bazel distribution export keeps every runtime file, and the product excludes ${context.productProperties.excludedRuntimePaths}"
+  }
   prepareDistributionBuild(context)
 
   val homes = stageHomes(inputs, context)

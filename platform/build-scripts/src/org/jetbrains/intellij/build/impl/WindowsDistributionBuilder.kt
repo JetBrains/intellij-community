@@ -168,7 +168,6 @@ internal class WindowsDistributionBuilder(
 
   override fun buildArtifactsFromHome(home: Path, arch: JvmArchitecture) {
     checkBuildNumber()
-    deleteExcludedRuntimePaths(home.resolve(HOME_RUNTIME_DIR_NAME), context.productProperties.excludedRuntimePaths)
     signWindowsBinaries(home)
     val homeContent = WinContent(directories = listOf(home), productJsonFile = home.resolve(PRODUCT_INFO_FILE_NAME))
     buildWindowsArtifacts(

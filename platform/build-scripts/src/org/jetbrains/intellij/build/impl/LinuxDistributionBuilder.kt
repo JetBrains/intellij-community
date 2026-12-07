@@ -175,11 +175,10 @@ class LinuxDistributionBuilder(
    * Bazel writes the archive with the modes and the links of the export, see `light_linux_archive` of `build/light_installers.bzl`.
    * The validation action `dist check-linux-archive` of the rule compares the archive with the export and checks the paths of
    * its `product-info.json`. This method checks the root directory against [rootDirectoryName] and `product-info.json` against
-   * its schema. The archive keeps every runtime file, so the product must exclude no runtime path.
+   * its schema. The archive keeps every runtime file, see [buildDistributionsFromBazelDist].
    */
   fun publishBazelArchive(archive: Path, home: Path, arch: JvmArchitecture) {
     check(!customizer.buildArtifactWithoutRuntime) { "A Bazel installer export gives no Linux .tar.gz without the runtime" }
-    check(context.productProperties.excludedRuntimePaths.isEmpty()) { "The Linux archive of Bazel keeps the excluded runtime paths" }
     context.executeStep(
       spanBuilder("Build Linux artifacts").setAttribute("arch", arch.name).setAttribute("targetLibcImpl", targetLibcImpl.name),
       BuildOptions.LINUX_ARTIFACTS_STEP

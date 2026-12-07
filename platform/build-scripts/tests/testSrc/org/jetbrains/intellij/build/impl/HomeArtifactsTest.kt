@@ -53,18 +53,6 @@ class HomeArtifactsTest {
   }
 
   @Test
-  fun `the excluded runtime paths leave the runtime of the home`(@TempDir tempDir: Path) {
-    val home = fakeLinuxHome(tempDir.resolve("home"))
-    home.resolve("jbr/lib/src.zip").writeText("sources")
-
-    deleteExcludedRuntimePaths(home.resolve(HOME_RUNTIME_DIR_NAME), listOf("lib/src.zip", "include", "missing"))
-
-    assertThat(home.resolve("jbr/lib/src.zip")).doesNotExist()
-    assertThat(home.resolve("jbr/include")).doesNotExist()
-    assertThat(home.resolve("jbr/bin/java")).exists()
-  }
-
-  @Test
   fun `a Linux tar of the home and of its stage keep the root directory, the modes and the runtime split`(@TempDir tempDir: Path) {
     val home = fakeLinuxHome(tempDir.resolve("home"))
     val stage = stageHomeWithoutRuntime(home, PRODUCT_INFO_FILE_NAME, tempDir.resolve("stage"), BUILD_DATE_IN_SECONDS)
