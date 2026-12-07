@@ -1369,8 +1369,13 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
       private void writeToDisk(@NotNull NewVirtualFileSystem fs,
                                @NotNull VFileContentChangeEvent event,
                                @NotNull List<VFileEvent> events) throws IOException {
+        boolean writeFails = false;
         try (OutputStream ioFileStream = fs.getOutputStream(file, requestor, modStamp, timeStamp)) {
           ioFileStream.write(buf, 0, count);
+        }
+        catch (Throwable t) {
+          writeFails = true;
+          throw t;
         }
         finally {
           closed = true;
@@ -1381,7 +1386,7 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
           //TODO RC: why we even read attribute.length here -- (how) could it be (file.length != count)?
           long newLength = attributes != null ? attributes.length : DEFAULT_LENGTH;
 
-          executeTouch(file, false, event.getModificationStamp(), newLength, newTimestamp);
+          executeTouch(file, /*reloadContentFromFS: */ writeFails, event.getModificationStamp(), newLength, newTimestamp);
           fireAfterEvents(getPublisherEdt(), getPublisherBackgroundable(), AsyncEventSupport.ChangeAppliers.EMPTY, events);
         }
       }
