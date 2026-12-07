@@ -222,6 +222,7 @@ intellij.performanceTesting.ui.tests
 intellij.platform.analysis.impl.tests
 intellij.platform.backend.observation.tests
 intellij.platform.buildScripts.bazelExecutionReport.tests
+intellij.platform.buildScripts.downloader.tests
 intellij.platform.buildScripts.productDsl.tests
 intellij.platform.buildScripts.runtimeModuleRepository.tests
 intellij.platform.buildScripts.tests
