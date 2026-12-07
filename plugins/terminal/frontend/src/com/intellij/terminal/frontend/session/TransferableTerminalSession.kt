@@ -243,12 +243,14 @@ class TransferableTerminalSessionFactory(private val coroutineScope: CoroutineSc
    * the view actually has, instead of the default [options] fall back to. Callers that must observe a running
    * process as soon as `create` returns keep the default; callers that show the view right away should not, because
    * a process started before layout paints its first frame at a guessed size.
+   * @param connectorDecorator wraps the connector of the process of the session, see [TerminalProcessConnectorDecorator].
    */
   suspend fun create(
     project: Project,
     options: ShellStartupOptions,
     startupFusInfo: TerminalStartupFusInfo? = null,
     deferSessionStartUntilUiShown: Boolean = false,
+    connectorDecorator: TerminalProcessConnectorDecorator? = null,
   ): TransferableTerminalSession {
     return TransferableTerminalSessionImpl.create(
       parentScope = coroutineScope,
@@ -256,6 +258,7 @@ class TransferableTerminalSessionFactory(private val coroutineScope: CoroutineSc
       requestedOptions = options,
       startupFusInfo = startupFusInfo,
       deferSessionStartUntilUiShown = deferSessionStartUntilUiShown,
+      connectorDecorator = connectorDecorator,
     )
   }
 
@@ -493,12 +496,14 @@ private class TransferableTerminalSessionImpl(
       requestedOptions: ShellStartupOptions,
       startupFusInfo: TerminalStartupFusInfo?,
       deferSessionStartUntilUiShown: Boolean = false,
+      connectorDecorator: TerminalProcessConnectorDecorator? = null,
       sessionStarter: (Project, ShellStartupOptions, CoroutineScope) -> TerminalSession = { project, options, scope ->
         val started = startStandardTerminalSession(
           project = project,
           options = options,
           scope = scope,
           statisticsProject = null,
+          connectorDecorator = connectorDecorator,
         )
         // The runtime owns the process: the end of the runtime scope ends it.
         scope.awaitCancellationAndInvoke { started.processConnector.close() }
