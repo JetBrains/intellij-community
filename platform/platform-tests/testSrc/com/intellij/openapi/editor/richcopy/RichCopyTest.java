@@ -4,13 +4,18 @@ package com.intellij.openapi.editor.richcopy;
 import com.intellij.openapi.editor.richcopy.view.HtmlTransferableData;
 import com.intellij.openapi.editor.richcopy.view.RtfTransferableData;
 import com.intellij.openapi.ide.CopyPasteManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.io.FileUtilRt;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
-import junit.framework.AssertionFailedError;
-import junit.framework.ComparisonFailure;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.opentest4j.AssertionFailedError;
 
 import java.awt.Font;
 import java.awt.datatransfer.Transferable;
@@ -20,20 +25,41 @@ import java.io.InputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 
-public class RichCopyTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class RichCopyTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
   private static final String PLATFORM_SPECIFIC_PLACEHOLDER = "___PLATFORM_SPECIFIC___";
 
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
+  }
+
+  @Test
   public void testNormalSelection() throws Exception {
     doTest(false);
   }
 
+  @Test
   public void testBlockSelection() throws Exception {
     doTest(true);
   }
 
   private void doTest(boolean columnMode) throws Exception {
-    myFixture.configureByFile(getTestName(false) + ".java");
-    myFixture.getEditor().getColorsScheme().setEditorFontName(Font.MONOSPACED);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(testName + ".java");
+    runInEdtAndWait(() -> myFixture.getEditor().getColorsScheme().setEditorFontName(Font.MONOSPACED));
     if (columnMode) {
       myFixture.performEditorAction("EditorToggleColumnMode");
     }
@@ -42,12 +68,12 @@ public class RichCopyTest extends BasePlatformTestCase {
     assertNotNull(contents);
 
     assertTrue(contents.isDataFlavorSupported(HtmlTransferableData.FLAVOR));
-    String expectedHtml = getFileContents(getTestName(false) + ".html");
+    String expectedHtml = getFileContents(testName + ".html");
     String actualHtml = readFully((Reader)contents.getTransferData(HtmlTransferableData.FLAVOR));
     assertMatches("HTML contents differs", expectedHtml, actualHtml);
 
     assertTrue(contents.isDataFlavorSupported(RtfTransferableData.FLAVOR));
-    String expectedRtf = getFileContents(getTestName(false) + ".rtf" + (SystemInfo.isMac ? ".mac" : ""));
+    String expectedRtf = getFileContents(testName + ".rtf" + (SystemInfo.isMac ? ".mac" : ""));
     String actualRtf = readFully((InputStream)contents.getTransferData(RtfTransferableData.FLAVOR));
     assertMatches("RTF contents differs", expectedRtf, actualRtf);
   }
@@ -63,13 +89,13 @@ public class RichCopyTest extends BasePlatformTestCase {
           return;
         }
         else {
-          throw new ComparisonFailure(message, expected, actual);
+          throw new AssertionFailedError(message, expected, actual);
         }
       }
       String fixedSubstring = expected.substring(posInExpected, placeholderPos);
       int matchedPosInActual = actual.indexOf(fixedSubstring, posInActual);
       if (matchedPosInActual < 0 || posInExpected == 0 && matchedPosInActual > 0) {
-        throw new ComparisonFailure(message, expected, actual);
+        throw new AssertionFailedError(message, expected, actual);
       }
       posInExpected = placeholderPos + PLATFORM_SPECIFIC_PLACEHOLDER.length();
       posInActual = matchedPosInActual + fixedSubstring.length();
@@ -95,9 +121,7 @@ public class RichCopyTest extends BasePlatformTestCase {
     return FileUtilRt.loadFile(new File(getTestDataPath() + fileName), true);
   }
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
+  private static @NotNull String getTestDataPath() {
     return PlatformTestUtil.getPlatformTestDataPath() + "editor/richcopy/";
   }
 }

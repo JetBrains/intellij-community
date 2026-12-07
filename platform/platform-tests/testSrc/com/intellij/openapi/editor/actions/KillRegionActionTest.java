@@ -21,18 +21,21 @@ import org.jetbrains.annotations.NotNull;
 
 import java.awt.datatransfer.DataFlavor;
 
+import static com.intellij.openapi.editor.actions.EditorActionTestUtil.executeAction;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 public class KillRegionActionTest extends AbstractRegionToKillRingTest {
 
   @Override
   protected void doTest(@NotNull String text) {
-    configureFromFileText(getTestName(false) + ".txt", text);
+    codeInsightFixture.get().configureByText(testName + ".txt", text);
     Pair<String,String> parseResult = parse();
-    killRegion();
+    executeAction(codeInsightFixture.get(), "EditorKillRegion");
     if (parseResult.first != null) {
       String contents = CopyPasteManager.getInstance().getContents(DataFlavor.stringFlavor);
       assertEquals(parseResult.first, contents);
     }
 
-    assertEquals(parseResult.second, getEditor().getDocument().getText());
+    assertEquals(parseResult.second, codeInsightFixture.get().getEditor().getDocument().getText());
   }
 }

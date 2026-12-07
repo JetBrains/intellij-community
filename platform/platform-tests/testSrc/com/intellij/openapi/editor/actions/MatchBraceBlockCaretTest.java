@@ -15,16 +15,27 @@
  */
 package com.intellij.openapi.editor.actions;
 
-import com.intellij.testFramework.FileBasedTestCaseHelper;
+import com.intellij.testFramework.FileBasedArgumentProvider;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import org.jetbrains.annotations.NotNull;
 
-@TestDataPath("/testData/../../../platform/platform-tests/testData/editor/matchBrace/")
-public class MatchBraceBlockCaretTest extends MatchBraceTest implements FileBasedTestCaseHelper {
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+
+@TestDataPath("$PROJECT_ROOT/community/platform/platform-tests/testData/editor/matchBrace")
+public class MatchBraceBlockCaretTest extends MatchBraceTest {
+  /**
+   * {@link FileBasedArgumentProvider} finds this method by its name in this class, and calls it on a new instance of the class.
+   */
+  private static @NotNull String getTestDataPath() {
+    return PlatformTestUtil.getPlatformTestDataPath() + "editor/matchBrace/";
+  }
+
   @Override
-  protected void executeAction(@NotNull String actionId) {
-    getEditor().getSettings().setBlockCursor(true);
-    super.executeAction(actionId);
+  protected void executeAction(@NotNull CodeInsightTestFixture fixture, @NotNull String actionId) {
+    runInEdtAndWait(() -> fixture.getEditor().getSettings().setBlockCursor(true));
+    super.executeAction(fixture, actionId);
   }
 
 

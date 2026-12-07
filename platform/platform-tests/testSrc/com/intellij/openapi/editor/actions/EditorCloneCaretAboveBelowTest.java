@@ -16,9 +16,31 @@
 package com.intellij.openapi.editor.actions;
 
 import com.intellij.openapi.actionSystem.IdeActions;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-public class EditorCloneCaretAboveBelowTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+
+@TestApplication
+public class EditorCloneCaretAboveBelowTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+  }
+
+  @Test
   public void testStoringDesiredXPosition() {
     init("""
            long line<caret>
@@ -45,6 +67,7 @@ public class EditorCloneCaretAboveBelowTest extends BasePlatformTestCase {
                   very long<caret> line""");
   }
 
+  @Test
   public void testCloneAndMove() {
     init("""
            long line<caret>
@@ -58,6 +81,7 @@ public class EditorCloneCaretAboveBelowTest extends BasePlatformTestCase {
                   long line<caret>""");
   }
 
+  @Test
   public void testCloneBelowAndAbove() {
     init("""
            line
@@ -85,6 +109,7 @@ public class EditorCloneCaretAboveBelowTest extends BasePlatformTestCase {
                   line""");
   }
 
+  @Test
   public void testCloneWithSelection() {
     init("""
            long <selection>line<caret></selection>
@@ -98,22 +123,27 @@ public class EditorCloneCaretAboveBelowTest extends BasePlatformTestCase {
   }
 
   private void cloneCaretBelow() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.performEditorAction(IdeActions.ACTION_EDITOR_CLONE_CARET_BELOW);
   }
 
   private void cloneCaretAbove() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.performEditorAction(IdeActions.ACTION_EDITOR_CLONE_CARET_ABOVE);
   }
 
   private void moveCaretDown() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.performEditorAction(IdeActions.ACTION_EDITOR_MOVE_CARET_DOWN);
   }
 
   private void init(String text) {
-    myFixture.configureByText(getTestName(false) + ".txt", text);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText(testName + ".txt", text);
   }
 
   private void checkResult(String text) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.checkResult(text);
   }
 }

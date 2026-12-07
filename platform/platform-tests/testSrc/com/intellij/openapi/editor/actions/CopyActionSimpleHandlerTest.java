@@ -16,16 +16,24 @@
 package com.intellij.openapi.editor.actions;
 
 import com.intellij.codeInsight.CodeInsightSettings;
-import com.intellij.util.ThrowableRunnable;
-import org.jetbrains.annotations.NotNull;
+import org.jdom.Element;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 
 public class CopyActionSimpleHandlerTest extends CopyActionTest {
-  @Override
-  protected void runTestRunnable(@NotNull ThrowableRunnable<Throwable> testRunnable) throws Throwable {
-    CodeInsightSettings.runWithTemporarySettings(settings -> {
-      settings.ADD_IMPORTS_ON_PASTE = CodeInsightSettings.NO;
-      super.runTestRunnable(testRunnable);
-      return null;
-    });
+  private Element savedSettings;
+
+  @BeforeEach
+  void setUpSettings() {
+    CodeInsightSettings settings = CodeInsightSettings.getInstance();
+    savedSettings = settings.getState();
+    settings.ADD_IMPORTS_ON_PASTE = CodeInsightSettings.NO;
+  }
+
+  @AfterEach
+  void restoreSettings() {
+    if (savedSettings != null) {
+      CodeInsightSettings.getInstance().loadState(savedSettings);
+    }
   }
 }

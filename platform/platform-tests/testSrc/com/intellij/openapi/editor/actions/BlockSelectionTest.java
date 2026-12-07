@@ -18,18 +18,31 @@ package com.intellij.openapi.editor.actions;
 import com.intellij.ide.ClipboardSynchronizer;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.editor.LogicalPosition;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.awt.datatransfer.StringSelection;
 
-public class BlockSelectionTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
 
+@TestApplication
+public class BlockSelectionTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  @Test
   public void test_paste_tabs_into_block_selection() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("a.txt", """
       <li></li>
       <li></li>
       """);
-    myFixture.getEditor().getSelectionModel().setBlockSelection(new LogicalPosition(0, 4), new LogicalPosition(1, 4));
+    runInEdtAndWait(() -> myFixture.getEditor().getSelectionModel().setBlockSelection(new LogicalPosition(0, 4), new LogicalPosition(1, 4)));
     StringSelection content = new StringSelection("""
                                                     \tCo-ed basketball
                                                     \tCo-ed handball""");
@@ -41,12 +54,14 @@ public class BlockSelectionTest extends BasePlatformTestCase {
                             """);
   }
 
+  @Test
   public void test_paste_single_tabbed_string_into_block_selection() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("a.txt", """
       <li></li>
       <li></li>
       """);
-    myFixture.getEditor().getSelectionModel().setBlockSelection(new LogicalPosition(0, 4), new LogicalPosition(1, 4));
+    runInEdtAndWait(() -> myFixture.getEditor().getSelectionModel().setBlockSelection(new LogicalPosition(0, 4), new LogicalPosition(1, 4)));
     StringSelection content = new StringSelection("\tCo-ed handball");
     ClipboardSynchronizer.getInstance().setContent(content, content);
     myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE);

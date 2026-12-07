@@ -1,38 +1,65 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.editor.actions;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.CharsetToolkit;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 
-public class AddBomTest extends LightPlatformCodeInsightTestCase {
-  public void testMustAddBomForUtf() {
-    configureFromFileText("x.txt", "abc");
-    assertEquals(StandardCharsets.UTF_8, getVFile().getCharset());
-    assertNull(getVFile().getBOM());
-    executeAction("AddBom", getEditor(), getProject());
-    assertEquals(StandardCharsets.UTF_8, getVFile().getCharset());
-    assertOrderedEquals(CharsetToolkit.UTF8_BOM, getVFile().getBOM());
-  }
-  
-  public void testMustBeDisabledForAnsi() {
-    configureFromFileText("x.txt", "abc");
-    assertEquals(StandardCharsets.UTF_8, getVFile().getCharset());
-    assertNull(getVFile().getBOM());
-    getVFile().setCharset(StandardCharsets.ISO_8859_1);
-    assertThrows(AssertionError.class, () -> executeAction("AddBom", getEditor(), getProject()));
-    assertNull(getVFile().getBOM());
-  }
-  public void testMustBeDisabledForAlreadyBOMed() {
-    configureFromFileText("x.txt", "abc");
-    assertEquals(StandardCharsets.UTF_8, getVFile().getCharset());
-    assertNull(getVFile().getBOM());
-    executeAction("AddBom", getEditor(), getProject());
-    assertEquals(StandardCharsets.UTF_8, getVFile().getCharset());
-    assertOrderedEquals(CharsetToolkit.UTF8_BOM, getVFile().getBOM());
+import static com.intellij.openapi.editor.actions.EditorActionTestUtil.executeAction;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-    assertThrows(AssertionError.class, () -> executeAction("AddBom", getEditor(), getProject()));
-    assertOrderedEquals(CharsetToolkit.UTF8_BOM, getVFile().getBOM());
+@TestApplication
+public class AddBomTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  @Test
+  public void testMustAddBomForUtf() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("x.txt", "abc");
+    VirtualFile vFile = myFixture.getFile().getVirtualFile();
+    assertEquals(StandardCharsets.UTF_8, vFile.getCharset());
+    assertNull(vFile.getBOM());
+    executeAction(myFixture, "AddBom");
+    assertEquals(StandardCharsets.UTF_8, vFile.getCharset());
+    assertArrayEquals(CharsetToolkit.UTF8_BOM, vFile.getBOM());
+  }
+
+  @Test
+  public void testMustBeDisabledForAnsi() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("x.txt", "abc");
+    VirtualFile vFile = myFixture.getFile().getVirtualFile();
+    assertEquals(StandardCharsets.UTF_8, vFile.getCharset());
+    assertNull(vFile.getBOM());
+    vFile.setCharset(StandardCharsets.ISO_8859_1);
+    assertThrows(AssertionError.class, () -> executeAction(myFixture, "AddBom"));
+    assertNull(vFile.getBOM());
+  }
+
+  @Test
+  public void testMustBeDisabledForAlreadyBOMed() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("x.txt", "abc");
+    VirtualFile vFile = myFixture.getFile().getVirtualFile();
+    assertEquals(StandardCharsets.UTF_8, vFile.getCharset());
+    assertNull(vFile.getBOM());
+    executeAction(myFixture, "AddBom");
+    assertEquals(StandardCharsets.UTF_8, vFile.getCharset());
+    assertArrayEquals(CharsetToolkit.UTF8_BOM, vFile.getBOM());
+
+    assertThrows(AssertionError.class, () -> executeAction(myFixture, "AddBom"));
+    assertArrayEquals(CharsetToolkit.UTF8_BOM, vFile.getBOM());
   }
 }

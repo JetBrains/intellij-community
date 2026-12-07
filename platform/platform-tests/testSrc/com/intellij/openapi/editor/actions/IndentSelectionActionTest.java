@@ -15,39 +15,67 @@
  */
 package com.intellij.openapi.editor.actions;
 
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-public class IndentSelectionActionTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndGet;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@TestApplication
+public class IndentSelectionActionTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+  }
+
+  @Test
   public void testWithoutSelection() {
     verifyAction("some text",
                  null);
   }
 
+  @Test
   public void testWithInlineSelection() {
     verifyAction("some <selection>text</selection>",
                  "    some <selection>text</selection>");
   }
 
+  @Test
   public void testWithInlineWhitespaceOnlySelection() {
     verifyAction("some<selection> </selection>text",
                  null);
   }
 
+  @Test
   public void testWithLineSelection() {
     verifyAction("<selection>some text</selection>",
                  "<selection>    some text</selection>");
   }
 
+  @Test
   public void testWithLineSelectionExcludingSpaces() {
     verifyAction(" <selection>some text</selection>",
                  "     <selection>some text</selection>");
   }
 
   private void verifyAction(String input, String expectedResult) {
-    myFixture.configureByText(getTestName(false) + ".txt", input);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText(testName + ".txt", input);
     IndentSelectionAction action = new IndentSelectionAction();
-    assertEquals(expectedResult != null, myFixture.testAction(action).isEnabled());
+    assertEquals(expectedResult != null, runInEdtAndGet(() -> myFixture.testAction(action).isEnabled()));
     if (expectedResult != null) {
       myFixture.checkResult(expectedResult);
     }

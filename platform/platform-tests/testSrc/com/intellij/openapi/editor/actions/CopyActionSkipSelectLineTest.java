@@ -16,17 +16,24 @@
 package com.intellij.openapi.editor.actions;
 
 import com.intellij.openapi.options.advanced.AdvancedSettings;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 
 import static com.intellij.openapi.editor.actions.CopyAction.SKIP_SELECTING_LINE_AFTER_COPY_EMPTY_SELECTION_KEY;
 
 public class CopyActionSkipSelectLineTest extends CopyActionTest {
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    boolean savedValue = AdvancedSettings.getBoolean(SKIP_SELECTING_LINE_AFTER_COPY_EMPTY_SELECTION_KEY);
-    disposeOnTearDown(() -> {
-      AdvancedSettings.setBoolean(SKIP_SELECTING_LINE_AFTER_COPY_EMPTY_SELECTION_KEY, savedValue);
-    });
+  private Boolean savedValue;
+
+  @BeforeEach
+  void setUpSkipSelectLine() {
+    savedValue = AdvancedSettings.getBoolean(SKIP_SELECTING_LINE_AFTER_COPY_EMPTY_SELECTION_KEY);
     AdvancedSettings.setBoolean(SKIP_SELECTING_LINE_AFTER_COPY_EMPTY_SELECTION_KEY, true);
+  }
+
+  @AfterEach
+  void restoreSkipSelectLine() {
+    if (savedValue != null) {
+      AdvancedSettings.setBoolean(SKIP_SELECTING_LINE_AFTER_COPY_EMPTY_SELECTION_KEY, savedValue);
+    }
   }
 }

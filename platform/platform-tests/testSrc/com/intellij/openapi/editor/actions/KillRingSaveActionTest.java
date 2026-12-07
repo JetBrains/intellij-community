@@ -21,20 +21,23 @@ import org.jetbrains.annotations.NotNull;
 
 import java.awt.datatransfer.DataFlavor;
 
+import static com.intellij.openapi.editor.actions.EditorActionTestUtil.executeAction;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 public class KillRingSaveActionTest extends AbstractRegionToKillRingTest {
 
   @Override
   protected void doTest(@NotNull String text) {
-    configureFromFileText(getTestName(false) + ".txt", text);
+    codeInsightFixture.get().configureByText(testName + ".txt", text);
     Pair<String,String> parseResult = parse();
-    String textBefore = getEditor().getDocument().getText();
-    killRingSave();
+    String textBefore = codeInsightFixture.get().getEditor().getDocument().getText();
+    executeAction(codeInsightFixture.get(), "EditorKillRingSave");
     if (parseResult.first == null) {
       return;
     }
 
     String contents = CopyPasteManager.getInstance().getContents(DataFlavor.stringFlavor);
     assertEquals(parseResult.first, contents);
-    assertEquals(textBefore, getEditor().getDocument().getText());
+    assertEquals(textBefore, codeInsightFixture.get().getEditor().getDocument().getText());
   }
 }

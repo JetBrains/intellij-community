@@ -15,12 +15,8 @@
  */
 package com.intellij.openapi.editor.actions;
 
-import com.intellij.openapi.util.registry.Registry;
+import com.intellij.testFramework.junit5.RegistryKey;
 
+@RegistryKey(key = "editor.action.copy.entireLineFromEmptySelection.moveCaretToLineStart", value = "true")
 public class CopyActionMoveCaretToLineStartTest extends CopyActionTest {
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    Registry.get("editor.action.copy.entireLineFromEmptySelection.moveCaretToLineStart").setValue(true, getTestRootDisposable());
-  }
 }

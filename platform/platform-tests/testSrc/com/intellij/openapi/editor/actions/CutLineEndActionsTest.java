@@ -15,11 +15,33 @@
  */
 package com.intellij.openapi.editor.actions;
 
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-public class CutLineEndActionsTest extends LightPlatformCodeInsightTestCase {
+import static com.intellij.openapi.editor.actions.EditorActionTestUtil.executeAction;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+
+@TestApplication
+public class CutLineEndActionsTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+  }
   
+  @Test
   public void testNonEmptyLineEnd() {
     doTest(
       """
@@ -33,6 +55,7 @@ public class CutLineEndActionsTest extends LightPlatformCodeInsightTestCase {
     );
   }
 
+  @Test
   public void testEmptyLineEnd() {
     doTest(
       """
@@ -47,6 +70,7 @@ public class CutLineEndActionsTest extends LightPlatformCodeInsightTestCase {
     );
   }
   
+  @Test
   public void testAtLineEnd() {
     doTest(
       """
@@ -61,6 +85,7 @@ public class CutLineEndActionsTest extends LightPlatformCodeInsightTestCase {
     );
   }
   
+  @Test
   public void testAtDocumentEnd() {
     String text = 
       "class Test{\n" +
@@ -68,6 +93,7 @@ public class CutLineEndActionsTest extends LightPlatformCodeInsightTestCase {
     doTest(text, text);
   }
   
+  @Test
   public void testEmptyLastLineEnd() {
     doTest(
       "class Test {\n" +
@@ -78,8 +104,8 @@ public class CutLineEndActionsTest extends LightPlatformCodeInsightTestCase {
   }
   
   private void doTest(@NotNull String before, @NotNull String after) {
-    configureFromFileText(getTestName(false) + ".txt", before);
-    cutToLineEnd();
-    checkResultByText(after);
+    codeInsightFixture.get().configureByText(testName + ".txt", before);
+    executeAction(codeInsightFixture.get(), "EditorCutLineEnd");
+    codeInsightFixture.get().checkResult(after);
   }
 }

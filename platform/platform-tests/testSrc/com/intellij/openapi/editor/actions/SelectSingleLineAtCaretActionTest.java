@@ -1,36 +1,63 @@
 // Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.editor.actions;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.EditorTestUtil;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-public class SelectSingleLineAtCaretActionTest extends LightPlatformCodeInsightTestCase {
+import static com.intellij.openapi.editor.actions.EditorActionTestUtil.executeAction;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndGet;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class SelectSingleLineAtCaretActionTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+  }
+
+  @Test
   public void test() {
     prepare("""
               first line
               second<caret> line
               third line""");
     selectSingleLine();
-    checkResultByText("""
+    codeInsightFixture.get().checkResult("""
                         first line
                         <selection><caret>second line
                         </selection>third line"""
     );
   }
 
+  @Test
   public void testWithSoftWraps() {
     prepare("first line\n" +
             "second line<caret>\n" + // this line will be wrapped and caret is positioned after the wrap
             "third line");
-    assertTrue("Failed to activate soft wrapping", EditorTestUtil.configureSoftWraps(getEditor(), 6));
+    assertTrue(runInEdtAndGet(() -> EditorTestUtil.configureSoftWraps(codeInsightFixture.get().getEditor(), 6)), "Failed to activate soft wrapping");
     selectSingleLine();
-    checkResultByText("""
+    codeInsightFixture.get().checkResult("""
                         first line
                         <selection><caret>second line
                         </selection>third line"""
     );
   }
 
+  @Test
   public void testWithExistingSelection() {
     prepare("""
               first line
@@ -40,14 +67,14 @@ public class SelectSingleLineAtCaretActionTest extends LightPlatformCodeInsightT
               fifth line""");
 
     selectSingleLine();
-    checkResultByText("""
+    codeInsightFixture.get().checkResult("""
                         first line
                         <selection><caret>second line
                         </selection>third line
                         fourth line
                         fifth line""");
     selectSingleLine();
-    checkResultByText("""
+    codeInsightFixture.get().checkResult("""
                         first line
                         <selection><caret>second line
                         </selection>third line
@@ -55,6 +82,7 @@ public class SelectSingleLineAtCaretActionTest extends LightPlatformCodeInsightT
                         fifth line""");
   }
 
+  @Test
   public void testWithExistingSelectionWithCaretInTheMiddle() {
     prepare("""
               first line
@@ -64,7 +92,7 @@ public class SelectSingleLineAtCaretActionTest extends LightPlatformCodeInsightT
               fifth line""");
 
     selectSingleLine();
-    checkResultByText("""
+    codeInsightFixture.get().checkResult("""
                         first line
                         second line
                         <selection><caret>third line
@@ -73,10 +101,10 @@ public class SelectSingleLineAtCaretActionTest extends LightPlatformCodeInsightT
   }
 
   private void selectSingleLine() {
-    executeAction("EditorSelectSingleLineAtCaret");
+    executeAction(codeInsightFixture.get(), "EditorSelectSingleLineAtCaret");
   }
 
   private void prepare(String documentContents) {
-    configureFromFileText(getTestName(false) + ".txt", documentContents);
+    codeInsightFixture.get().configureByText(testName + ".txt", documentContents);
   }
 }

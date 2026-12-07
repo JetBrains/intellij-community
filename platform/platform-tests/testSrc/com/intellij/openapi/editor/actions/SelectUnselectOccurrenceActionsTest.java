@@ -16,6 +16,7 @@
 package com.intellij.openapi.editor.actions;
 
 import com.intellij.codeInsight.hint.EditorHintListener;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.editor.Caret;
@@ -25,30 +26,47 @@ import com.intellij.openapi.editor.FoldRegion;
 import com.intellij.openapi.editor.FoldingModel;
 import com.intellij.openapi.editor.VisualPosition;
 import com.intellij.openapi.fileTypes.FileTypes;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.EditorTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.HintHint;
 import com.intellij.ui.LightweightHint;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 
-public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndGet;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class SelectUnselectOccurrenceActionsTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
   private int hintCount;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp(@TestDisposable Disposable disposable) {
     EditorHintListener listener = new EditorHintListener() {
       @Override
       public void hintShown(@NotNull Editor editor, @NotNull LightweightHint hint, int flags, @NotNull HintHint hintInfo) {
         hintCount++;
       }
     };
-    ApplicationManager.getApplication().getMessageBus().connect(myFixture.getTestRootDisposable()).subscribe(EditorHintListener.TOPIC, listener);
+    ApplicationManager.getApplication().getMessageBus().connect(disposable).subscribe(EditorHintListener.TOPIC, listener);
   }
 
+  @Test
   public void testAllWithoutInitialSelection() {
     init("""
            some t<caret>ext
@@ -62,6 +80,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
                   another <selection>t<caret>ext</selection> here""");
   }
 
+  @Test
   public void testAllWithInitialWholeWordSelection() {
     init("""
            some <selection>t<caret>ext</selection>
@@ -77,6 +96,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
     assertEquals(0, hintCount);
   }
 
+  @Test
   public void testNoInitialSelection() {
     init("""
            some t<caret>ext
@@ -96,6 +116,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
     assertEquals(0, hintCount);
   }
 
+  @Test
   public void testInitialWholeWordSelection() {
     init("""
            some <selection>t<caret>ext</selection>
@@ -109,6 +130,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
     assertEquals(0, hintCount);
   }
 
+  @Test
   public void testShowingHint() {
     init("some <selection>t<caret>ext</selection>\n" +
          "another <selection>t<caret>ext</selection> here");
@@ -122,6 +144,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
                 "another <selection>t<caret>ext</selection> here");
   }
 
+  @Test
   public void testRevert() {
     init("some <selection>t<caret>ext</selection>\n" +
          "another <selection>t<caret>ext</selection> here");
@@ -131,6 +154,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
     assertEquals(0, hintCount);
   }
 
+  @Test
   public void testRevertSingleSelection() {
     init("""
            some <selection>t<caret>ext</selection>
@@ -144,6 +168,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
     assertEquals(0, hintCount);
   }
 
+  @Test
   public void testSelectAfterHint() {
     init("""
            some text
@@ -163,6 +188,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
     assertEquals(1, hintCount);
   }
 
+  @Test
   public void testInitialNonWholeWordSelection() {
     init("""
            some <selection>t<caret>ex</selection>t
@@ -181,24 +207,27 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
     assertEquals(0, hintCount);
   }
 
+  @Test
   public void testOccurrenceInCollapsedRegion() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     init("normal <selection><caret>line</selection>\n" +
          "collapsed line");
     final FoldingModel foldingModel = myFixture.getEditor().getFoldingModel();
     final Document document = myFixture.getEditor().getDocument();
-    foldingModel.runBatchFoldingOperation(() -> {
+    runInEdtAndWait(() -> foldingModel.runBatchFoldingOperation(() -> {
       FoldRegion foldRegion = foldingModel.addFoldRegion(document.getLineStartOffset(1), document.getLineEndOffset(1), "...");
       assertNotNull(foldRegion);
       foldRegion.setExpanded(false);
-    });
+    }));
     executeAction();
     checkResult("normal <selection><caret>line</selection>\n" +
                 "collapsed <selection><caret>line</selection>");
-    FoldRegion[] foldRegions = foldingModel.getAllFoldRegions();
+    FoldRegion[] foldRegions = runInEdtAndGet(() -> foldingModel.getAllFoldRegions());
     assertEquals(1, foldRegions.length);
     assertTrue(foldRegions[0].isExpanded());
   }
 
+  @Test
   public void testSelectAfterNotFoundAndUnselect() {
     init("text <selection><caret>text</selection> <selection><caret>text</selection>");
     executeAction();
@@ -207,7 +236,9 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
     checkResult("text <selection><caret>text</selection> <selection><caret>text</selection>");
   }
 
+  @Test
   public void testEscapeReturnsToInitialPosition() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     init("l<caret>ine\n" +
          "another line");
     executeAction();
@@ -216,6 +247,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
                 "another line");
   }
 
+  @Test
   public void testSelectingAdjacentFragments() {
     init("fragment<selection>fragment<caret></selection>");
     executeAction();
@@ -223,6 +255,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
     checkResult("<selection>fragment<caret></selection><selection>fragment<caret></selection>");
   }
 
+  @Test
   public void testSkippingOccurrence() {
     init("""
            fr<caret>uit
@@ -241,6 +274,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
                   <selection>fr<caret>uit</selection>""");
   }
 
+  @Test
   public void testMovingSelectionBackAndForth() {
     init("""
            fr<caret>uit
@@ -261,6 +295,7 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
                   <selection>fr<caret>uit</selection>""");
   }
 
+  @Test
   public void testSkipDoesNotRemovePreviousSelections() {
     init("""
            <caret>fruit
@@ -279,44 +314,55 @@ public class SelectUnselectOccurrenceActionsTest extends BasePlatformTestCase {
                   <selection><caret>fruit</selection>""");
   }
 
+  @Test
   public void testNearInlays() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     init("cat cat");
-    EditorTestUtil.addInlay(myFixture.getEditor(), 0);
-    EditorTestUtil.addInlay(myFixture.getEditor(), 4);
-    myFixture.getEditor().getCaretModel().moveToVisualPosition(new VisualPosition(0, 1));
+    runInEdtAndWait(() -> {
+      EditorTestUtil.addInlay(myFixture.getEditor(), 0);
+      EditorTestUtil.addInlay(myFixture.getEditor(), 4);
+      myFixture.getEditor().getCaretModel().moveToVisualPosition(new VisualPosition(0, 1));
+    });
     executeAction();
     executeAction();
     checkResult("<selection><caret>cat</selection> <selection><caret>cat</selection>");
     assertEquals(Arrays.asList(new VisualPosition(0, 1),
                                new VisualPosition(0, 6)),
-                 ContainerUtil.map(myFixture.getEditor().getCaretModel().getAllCarets(), Caret::getVisualPosition));
+                 runInEdtAndGet(() -> ContainerUtil.map(myFixture.getEditor().getCaretModel().getAllCarets(), Caret::getVisualPosition)));
   }
 
   private void init(String text) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText(FileTypes.PLAIN_TEXT, text);
   }
 
   private void checkResult(String text) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.checkResult(text);
   }
 
   private void executeAction() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.performEditorAction(IdeActions.ACTION_SELECT_NEXT_OCCURENCE);
   }
 
   private void executeFindNext() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.performEditorAction(IdeActions.ACTION_FIND_NEXT);
   }
 
   private void executeFindPrevious() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.performEditorAction(IdeActions.ACTION_FIND_PREVIOUS);
   }
 
   private void executeReverseAction() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.performEditorAction(IdeActions.ACTION_UNSELECT_PREVIOUS_OCCURENCE);
   }
 
   private void executeSelectAllAction() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.performEditorAction(IdeActions.ACTION_SELECT_ALL_OCCURRENCES);
   }
 }

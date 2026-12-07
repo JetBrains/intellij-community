@@ -15,26 +15,52 @@
  */
 package com.intellij.openapi.editor.actions;
 
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.FileBasedArgumentProvider;
 import com.intellij.testFramework.FileBasedTestCaseHelper;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ArgumentsSource;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
 
 /**
  * @author Dennis.Ushakov
  */
-@RunWith(com.intellij.testFramework.Parameterized.class)
-@TestDataPath("/testData/../../../platform/platform-tests/testData/editor/matchBrace/")
-public class MatchBraceTest extends LightPlatformCodeInsightTestCase implements FileBasedTestCaseHelper {
-  @Test
-  public void testAction() {
-    configureByFile(getBeforeFileName());
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/platform/platform-tests/testData/editor/matchBrace")
+public class MatchBraceTest implements FileBasedTestCaseHelper {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  /**
+   * {@link FileBasedArgumentProvider} finds this method by its name, and calls it on a new instance of the class.
+   */
+  private static @NotNull String getTestDataPath() {
+    return PlatformTestUtil.getPlatformTestDataPath() + "editor/matchBrace/";
+  }
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
+  }
+
+  @ParameterizedTest(name = "{0}", quoteTextArguments = false)
+  @ArgumentsSource(FileBasedArgumentProvider.class)
+  public void testAction(String fileSuffix) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(getBeforeFileName(fileSuffix));
     //EditorTestUtil.setEditorVisibleSize(myEditor, 120, 20); // some actions require visible area to be defined, like EditorPageUp
-    executeAction("EditorMatchBrace");
-    checkResultByFile(getAfterFileName());
+    executeAction(myFixture, "EditorMatchBrace");
+    myFixture.checkResultByFile(getAfterFileName(fileSuffix));
   }
 
   @Nullable
@@ -47,14 +73,18 @@ public class MatchBraceTest extends LightPlatformCodeInsightTestCase implements 
     return fileName.substring(0, pos) + '(' + fileName.substring(pos + 8) + ')';
   }
 
-  private String getBeforeFileName() {
-    int pos = myFileSuffix.indexOf('(');
-    return myFileSuffix.substring(0, pos) + "-before." + myFileSuffix.substring(pos + 1, myFileSuffix.length() - 1);
+  private static String getBeforeFileName(String fileSuffix) {
+    int pos = fileSuffix.indexOf('(');
+    return fileSuffix.substring(0, pos) + "-before." + fileSuffix.substring(pos + 1, fileSuffix.length() - 1);
   }
 
-  private String getAfterFileName() {
-    int pos = myFileSuffix.indexOf('(');
-    return myFileSuffix.substring(0, pos) + getAnswersSuffix() + myFileSuffix.substring(pos + 1, myFileSuffix.length() - 1);
+  private String getAfterFileName(String fileSuffix) {
+    int pos = fileSuffix.indexOf('(');
+    return fileSuffix.substring(0, pos) + getAnswersSuffix() + fileSuffix.substring(pos + 1, fileSuffix.length() - 1);
+  }
+
+  protected void executeAction(@NotNull CodeInsightTestFixture fixture, @NotNull String actionId) {
+    EditorActionTestUtil.executeAction(fixture, actionId);
   }
 
   @NotNull

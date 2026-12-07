@@ -16,11 +16,33 @@
 package com.intellij.openapi.editor.actions;
 
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase {
+import static com.intellij.openapi.editor.actions.EditorActionTestUtil.executeAction;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightProjectFixture;
 
+@TestApplication
+public class KillToWordStartActionTest {
+  private final TestFixture<Project> projectFixture = codeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = codeInsightFixture(projectFixture);
+
+  private String testName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.getTestMethod().orElseThrow().getName(), false);
+  }
+
+  @Test
   public void testAfterWordEnd() {
     doTest(
       "this is a test string    <caret>",
@@ -28,6 +50,7 @@ public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase 
     );
   }
 
+  @Test
   public void testAtWordEnd() {
     doTest(
       "this is a test string<caret>",
@@ -35,6 +58,7 @@ public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase 
     );
   }
 
+  @Test
   public void testInTheMiddleOfTheWord() {
     doTest(
       "this is a test str<caret>ing",
@@ -42,6 +66,7 @@ public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase 
     );
   }
 
+  @Test
   public void testInTheWordStart() {
     doTest(
       "this is a test <caret>string",
@@ -49,6 +74,7 @@ public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase 
     );
   }
   
+  @Test
   public void testInWhiteSpaceAtLineStart() {
     doTest(
       "this is the first string  \n" +
@@ -57,6 +83,7 @@ public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase 
     );
   }
 
+  @Test
   public void testAtLineStart() {
     doTest(
       "this is the first string  \n" +
@@ -65,6 +92,7 @@ public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase 
     );
   }
 
+  @Test
   public void testInWhiteSpaceAtDocumentStart() {
     doTest(
       "    <caret>  this is the first string",
@@ -72,6 +100,7 @@ public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase 
     );
   }
 
+  @Test
   public void testAtDocumentStart() {
     doTest(
       "<caret>  this is the first string",
@@ -79,12 +108,14 @@ public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase 
     );
   }
 
+  @Test
   public void testEscapeChars() {
-    configureFromFileText(getTestName(false) + ".java", "class Foo { String s = \"a\\nb<caret>\"; }");
-    killToWordStart();
-    checkResultByText("class Foo { String s = \"a\\n<caret>\"; }");
+    codeInsightFixture.get().configureByText(testName + ".java", "class Foo { String s = \"a\\nb<caret>\"; }");
+    executeAction(codeInsightFixture.get(), "EditorKillToWordStart");
+    codeInsightFixture.get().checkResult("class Foo { String s = \"a\\n<caret>\"; }");
   }
   
+  @Test
   public void testNearDocumentStartInCamelHumpsMode() {
     EditorSettingsExternalizable editorSettings = EditorSettingsExternalizable.getInstance();
     boolean savedValue = editorSettings.isCamelWords();
@@ -98,9 +129,9 @@ public class KillToWordStartActionTest extends LightPlatformCodeInsightTestCase 
   }
 
   private void doTest(@NotNull String before, @NotNull String after) {
-    configureFromFileText(getTestName(false) + ".txt", before);
-    killToWordStart();
-    checkResultByText(after);
+    codeInsightFixture.get().configureByText(testName + ".txt", before);
+    executeAction(codeInsightFixture.get(), "EditorKillToWordStart");
+    codeInsightFixture.get().checkResult(after);
   }
 
 }

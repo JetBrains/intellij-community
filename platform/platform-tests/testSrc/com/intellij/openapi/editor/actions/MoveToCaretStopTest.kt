@@ -3,15 +3,32 @@ package com.intellij.openapi.editor.actions
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.actions.MoveToCaretStopTest.Action.DELETE
 import com.intellij.openapi.editor.actions.MoveToCaretStopTest.Action.MOVE
 import com.intellij.openapi.editor.actions.MoveToCaretStopTest.Direction.BACKWARD
 import com.intellij.openapi.editor.actions.MoveToCaretStopTest.Direction.FORWARD
 import com.intellij.openapi.editor.ex.EditorSettingsExternalizable
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.util.Disposer
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class MoveToCaretStopTest : BasePlatformTestCase() {
+@TestApplication
+class MoveToCaretStopTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
+
+  @TestDisposable
+  lateinit var disposable: Disposable
+
   enum class Action { MOVE, DELETE }
 
   enum class Direction : Comparator<Int> {
@@ -25,7 +42,8 @@ class MoveToCaretStopTest : BasePlatformTestCase() {
     }
   }
 
-  fun `test Move to Next Word IDEA default`() {
+  @Test
+  fun `test Move to Next Word IDEA default`(): Unit = timeoutRunBlocking {
     doTest(MOVE, FORWARD, """doTest^(^"^test^"^,^ Direction^.^FORWARD^)^""")
     doTest(MOVE, FORWARD, """
 ^      assert^(^i^ <^ expectedCaretOffset^)^ {^ "^Duplicate^ carets^:^ '^${'$'}stringWithCaretStops^'^"^ }^
@@ -70,7 +88,8 @@ class MoveToCaretStopTest : BasePlatformTestCase() {
 """)
   }
 
-  fun `test Move to Previous Word IDEA default`() {
+  @Test
+  fun `test Move to Previous Word IDEA default`(): Unit = timeoutRunBlocking {
     doTest(MOVE, BACKWARD, """^doTest^(^"^test^"^, ^Direction^.^FORWARD^)""")
     doTest(MOVE, BACKWARD, """
       ^assert^(^i ^< ^expectedCaretOffset^) ^{ ^"^Duplicate ^carets^: ^'^${'$'}stringWithCaretStops^'^" ^}^
@@ -115,7 +134,8 @@ class MoveToCaretStopTest : BasePlatformTestCase() {
 """)
   }
 
-  fun `test Move to Next Word on Unix`() {
+  @Test
+  fun `test Move to Next Word on Unix`(): Unit = timeoutRunBlocking {
     setupTestCaretStops(CaretStopOptionsTransposed.DEFAULT_UNIX)
 
     doTest(MOVE, FORWARD, """doTest^(^"^test^"^,^ Direction^.^FORWARD^)^""")
@@ -162,7 +182,8 @@ my_list^ =^ [^"^one^"^,^ "^two^"^,^ "^three^"^,^
 """)
   }
 
-  fun `test Move to Previous Word on Unix`() {
+  @Test
+  fun `test Move to Previous Word on Unix`(): Unit = timeoutRunBlocking {
     setupTestCaretStops(CaretStopOptionsTransposed.DEFAULT_UNIX)
 
     doTest(MOVE, BACKWARD, """^doTest^(^"^test^"^, ^Direction^.^FORWARD^)""")
@@ -209,17 +230,19 @@ my_list^ =^ [^"^one^"^,^ "^two^"^,^ "^three^"^,^
 """)
   }
 
-  fun `test Move to Next Word on Windows`() {
+  @Test
+  fun `test Move to Next Word on Windows`(): Unit = timeoutRunBlocking {
     setupTestCaretStops(CaretStopOptionsTransposed.DEFAULT_WINDOWS)
     `do test Move to Neighbor Word on Windows`(FORWARD)
   }
 
-  fun `test Move to Previous Word on Windows`() {
+  @Test
+  fun `test Move to Previous Word on Windows`(): Unit = timeoutRunBlocking {
     setupTestCaretStops(CaretStopOptionsTransposed.DEFAULT_WINDOWS)
     `do test Move to Neighbor Word on Windows`(BACKWARD)
   }
 
-  private fun `do test Move to Neighbor Word on Windows`(direction: Direction) {
+  private suspend fun `do test Move to Neighbor Word on Windows`(direction: Direction) {
     doTest(MOVE, direction, """doTest^(^"^test^"^, ^Direction^.^FORWARD^)""")
     doTest(MOVE, direction, """
 ^      ^assert^(^i ^< ^expectedCaretOffset^) ^{ ^"^Duplicate ^carets^: ^'^${'$'}stringWithCaretStops^'^" ^}^
@@ -264,17 +287,19 @@ my_list^ =^ [^"^one^"^,^ "^two^"^,^ "^three^"^,^
 """)
   }
 
-  fun `test Delete to Word End on Unix`() {
+  @Test
+  fun `test Delete to Word End on Unix`(): Unit = timeoutRunBlocking {
     setupTestCaretStops(CaretStopOptionsTransposed.DEFAULT_UNIX)
     `do test Delete to Word End`()
   }
 
-  fun `test Delete to Word End on Windows`() {
+  @Test
+  fun `test Delete to Word End on Windows`(): Unit = timeoutRunBlocking {
     setupTestCaretStops(CaretStopOptionsTransposed.DEFAULT_WINDOWS)
     `do test Delete to Word End`()
   }
 
-  private fun `do test Delete to Word End`() {
+  private suspend fun `do test Delete to Word End`() {
     doTest(DELETE, FORWARD, """doTest^(^"`test`"^,^ ^Direction^.^FORWARD^)^""")
     doTest(DELETE, FORWARD, """
 ^      ^assert^(^i^ ^<^ ^expectedCaretOffset^)^ ^{^ ^"^Duplicate^ ^carets^:^ ^'^${'$'}stringWithCaretStops^'^"^ ^}^
@@ -306,18 +331,20 @@ my_list^ =^ [^"^one^"^,^ "^two^"^,^ "^three^"^,^
 """)
   }
 
-  fun `test Delete to Word Start on Unix`() {
+  @Test
+  fun `test Delete to Word Start on Unix`(): Unit = timeoutRunBlocking {
     setupTestCaretStops(CaretStopOptionsTransposed.DEFAULT_UNIX)
     `do test Delete to Word Start`()
   }
 
-  fun `test Delete to Word Start on Windows`() {
+  @Test
+  fun `test Delete to Word Start on Windows`(): Unit = timeoutRunBlocking {
     setupTestCaretStops(CaretStopOptionsTransposed.DEFAULT_WINDOWS)
     `do test Delete to Word Start`()
   }
 
   // TODO for some reason this test performs 4-5 time slower than its twin "Delete to Word End" test
-  private fun `do test Delete to Word Start`() {
+  private suspend fun `do test Delete to Word Start`() {
     doTest(DELETE, BACKWARD, """^doTest^(^"`test`"^, ^Direction^.^FORWARD^)""")
     doTest(DELETE, BACKWARD, """
 ^      ^assert^(^i ^< ^expectedCaretOffset^) ^{ ^"^Duplicate ^carets^: ^'^${'$'}stringWithCaretStops^'^" ^}^
@@ -349,40 +376,42 @@ my_list^ =^ [^"^one^"^,^ "^two^"^,^ "^three^"^,^
 """)
   }
 
-  private fun doTest(action: Action,
-                     direction: Direction,
-                     stringWithCaretStops: String) {
+  private suspend fun doTest(action: Action,
+                             direction: Direction,
+                             stringWithCaretStops: String) {
     val (str, caretOffsets: List<CaretOffset>) = stringWithCaretStops.extractCaretOffsets()
 
     myFixture.configureByText("a.java", str)
     val editor = myFixture.editor
     val document = editor.document
 
-    str.offsets(direction).forEach { i ->
-      val expectedCaretOffset = caretOffsets.nextTo(i, direction)
+    withContext(Dispatchers.EDT) {
+      str.offsets(direction).forEach { i ->
+        val expectedCaretOffset = caretOffsets.nextTo(i, direction)
 
-      editor.caretModel.moveToOffset(i)
+        editor.caretModel.moveToOffset(i)
 
-      try {
-        myFixture.performEditorAction(ideAction(action, direction))
+        try {
+          myFixture.performEditorAction(ideAction(action, direction))
 
-        val expectedWithReadableCarets = when (action) {
-          MOVE -> str.withCaretMarkerAt(i, expectedCaretOffset.offset)
-          DELETE -> str.withCaretMarkerBetween(i, expectedCaretOffset.offset)
+          val expectedWithReadableCarets = when (action) {
+            MOVE -> str.withCaretMarkerAt(i, expectedCaretOffset.offset)
+            DELETE -> str.withCaretMarkerBetween(i, expectedCaretOffset.offset)
+          }
+          val actualWithReadableCarets = when (action) {
+            MOVE -> document.text.withCaretMarkerAt(i, myFixture.caretOffset)
+            DELETE -> document.text.withCaretMarkerAt(myFixture.caretOffset)
+          }
+          assertEquals(expectedWithReadableCarets, actualWithReadableCarets)
         }
-        val actualWithReadableCarets = when (action) {
-          MOVE -> document.text.withCaretMarkerAt(i, myFixture.caretOffset)
-          DELETE -> document.text.withCaretMarkerAt(myFixture.caretOffset)
-        }
-        assertEquals(expectedWithReadableCarets, actualWithReadableCarets)
-      }
-      finally {
-        if (action == DELETE) {
-          WriteCommandAction.runWriteCommandAction(project) {
-            // for some reason moving the caret forward makes "Delete to Word Start" tests run 2-3 times faster
-            val caretOffset = (myFixture.caretOffset + 1).coerceIn(0, document.textLength)
-            editor.caretModel.moveToOffset(caretOffset)
-            document.setText(str)
+        finally {
+          if (action == DELETE) {
+            WriteCommandAction.runWriteCommandAction(myFixture.project) {
+              // for some reason moving the caret forward makes "Delete to Word Start" tests run 2-3 times faster
+              val caretOffset = (myFixture.caretOffset + 1).coerceIn(0, document.textLength)
+              editor.caretModel.moveToOffset(caretOffset)
+              document.setText(str)
+            }
           }
         }
       }
@@ -392,7 +421,7 @@ my_list^ =^ [^"^one^"^,^ "^two^"^,^ "^three^"^,^
   private fun setupTestCaretStops(caretStopSettings: CaretStopOptionsTransposed) {
     val savedCaretStopOptions = EditorSettingsExternalizable.getInstance().caretStopOptions
     EditorSettingsExternalizable.getInstance().caretStopOptions = caretStopSettings.toCaretStopOptions()
-    disposeOnTearDown(Disposable {
+    Disposer.register(disposable, Disposable {
       EditorSettingsExternalizable.getInstance().caretStopOptions = savedCaretStopOptions
     })
   }
