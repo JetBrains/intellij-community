@@ -33,7 +33,7 @@ fun suggestGradleVersion(options: SuggestGradleVersionOptions): GradleVersion? {
       versions.addAll(project.getLinkedGradleVersions())
     }
   }
-  versions.add(GradleVersion.current())
+  versions.add(GradleJvmSupportMatrix.suggestRecommendedGradleVersionByIdea())
   versions.addAll(GradleJvmSupportMatrix.getAllSupportedGradleVersionsByIdea().asReversed())
   return versions.find { v -> options.filters.all { it(v) } }
 }

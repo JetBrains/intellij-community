@@ -18,7 +18,7 @@ import java.util.UUID
 
 abstract class GradleInstallationManagerTestCase : GradleImportingTestCase() {
 
-  fun doTestGradleVersion(expectedVersion: GradleVersion,
+  fun doTestGradleVersion(expectedVersion: GradleVersion?,
                           distributionType: DistributionType,
                           wrapperVersionToGenerate: GradleVersion?) {
     val settings = GradleProjectSettings().apply {
@@ -29,7 +29,7 @@ abstract class GradleInstallationManagerTestCase : GradleImportingTestCase() {
       }
     }
 
-    val actualVersion = GradleInstallationManager.guessGradleVersion(settings) ?: GradleVersion.current()
+    val actualVersion = GradleInstallationManager.guessGradleVersion(settings)
     assertEquals(expectedVersion, actualVersion)
   }
 
