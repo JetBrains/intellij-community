@@ -140,7 +140,6 @@
     <orderEntry type="module" module-name="intellij.libraries.mockk.jvm" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.searchEverywhere" scope="TEST" />
     <orderEntry type="module" module-name="intellij.platform.vcs.impl.backend" scope="RUNTIME" />
-    <orderEntry type="module" module-name="intellij.platform.vcs.impl.lang" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.vcs.impl.lang.todo" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.todo.plugin" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.platform.structureView.plugin" scope="RUNTIME" />
