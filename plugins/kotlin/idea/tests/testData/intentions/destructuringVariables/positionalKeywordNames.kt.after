@@ -1,0 +1,6 @@
+data class Keywords(val `in`: Int, val `fun`: Int)
+
+fun sum(kw: Keywords): Int {
+    val (`in`, `fun`) = kw
+    return `in` + `fun`
+}

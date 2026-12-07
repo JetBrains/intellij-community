@@ -1483,6 +1483,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             runTest("../../../idea/tests/testData/intentions/destructuringVariables/nameBasedAnnotationSameLine.kt");
         }
 
+        @TestMetadata("nameBasedKeywordNames.kt")
+        public void testNameBasedKeywordNames() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/destructuringVariables/nameBasedKeywordNames.kt");
+        }
+
         @TestMetadata("nameBasedSkippedComponents.kt")
         public void testNameBasedSkippedComponents() throws Exception {
             runTest("../../../idea/tests/testData/intentions/destructuringVariables/nameBasedSkippedComponents.kt");
@@ -1506,6 +1511,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
         @TestMetadata("noInitializer.kt")
         public void testNoInitializer() throws Exception {
             runTest("../../../idea/tests/testData/intentions/destructuringVariables/noInitializer.kt");
+        }
+
+        @TestMetadata("positionalKeywordNames.kt")
+        public void testPositionalKeywordNames() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/destructuringVariables/positionalKeywordNames.kt");
         }
 
         @TestMetadata("sameNameReferences.kt")

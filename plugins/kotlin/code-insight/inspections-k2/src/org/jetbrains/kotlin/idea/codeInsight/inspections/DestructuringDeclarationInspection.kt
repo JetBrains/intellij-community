@@ -79,6 +79,7 @@ import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForReceiver
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
+import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 
 internal class DestructuringDeclarationInspection(
     @JvmField var reportNonParameterCases: Boolean = false,
@@ -195,7 +196,7 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
             runWriteActionIfPhysical(element) {
                 variableToDrop?.delete()
                 usagesToReplace.forEach {
-                    val replaced = it.replace(psiFactory.createExpression(suggestedName))
+                    val replaced = it.replace(psiFactory.createExpression(suggestedName.quoteIfNeeded()))
                     (replaced.parent as? KtBlockStringTemplateEntry)?.dropCurlyBracketsIfPossible()
                 }
             }
@@ -203,7 +204,7 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
             val entry = if (context.useFullFormNameBasedDestructuring) {
                 buildFullNameBasedDestructuringEntry(suggestedName, descriptor)
             } else {
-                suggestedName
+                suggestedName.quoteIfNeeded()
             }
             entries.add(entry)
         }
@@ -224,7 +225,7 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
             is KtFunctionLiteral -> {
                 val lambda = element.parent as KtLambdaExpression
                 specifyExplicitLambdaSignature(
-                    lambda, modifiableEntries.joinToString(prefix = "(", postfix = ")") { it.componentName })
+                    lambda, modifiableEntries.joinToString(prefix = "(", postfix = ")") { it.componentName.quoteIfNeeded() })
                 runWriteActionIfPhysical(element) {
                     lambda.functionLiteral.valueParameters.singleOrNull()?.replace(
                         psiFactory.createDestructuringParameter("($joinedNames)")
@@ -264,7 +265,7 @@ internal class UseDestructureDeclarationFix<T: KtDeclaration>(private val contex
     }
 
     private fun buildFullNameBasedDestructuringEntry(name: String, componentName: String): String =
-        if (name == componentName) "val $name" else "val $name = $componentName"
+        if (name == componentName) "val ${name.quoteIfNeeded()}" else "val ${name.quoteIfNeeded()} = ${componentName.quoteIfNeeded()}"
 }
 
 internal data class UsagesToRemove(
