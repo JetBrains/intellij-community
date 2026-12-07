@@ -6,6 +6,7 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.ui.components.ActionLink
+import com.intellij.ui.scale.JBUIScale
 import com.intellij.ui.scale.ScaleContext
 import com.intellij.ui.scale.ScaleType
 import com.intellij.ui.svg.getSvgDocumentSize
@@ -127,7 +128,7 @@ fun plainTextArea(text: @NlsSafe String, font: Font, width: Int, lineHeight: Int
     this.font = font
     foreground = UIUtil.getLabelForeground()
     // a blank line between paragraphs is not an empty line of text: the gap is a fixed space above the next paragraph
-    this.text = if (lineHeight != null) text.trim().replace(Regex("\\n\\s*\\n+"), "\n") else text
+    this.text = if (lineHeight != null) withoutBlankLines(text) else text
     if (lineHeight != null) {
       val fontHeight = getFontMetrics(font).height
       val spacing = (JBUI.scale(lineHeight) - fontHeight).coerceAtLeast(0) / fontHeight.toFloat()
@@ -145,6 +146,15 @@ fun plainTextArea(text: @NlsSafe String, font: Font, width: Int, lineHeight: Int
     // a wrapped text computes its height from its current width
     setSize(width, Short.MAX_VALUE.toInt())
     preferredSize = Dimension(width, preferredSize.height)
+  }
+}
+
+/** The lines of [text] that are not blank, so that one line break separates two paragraphs. */
+private fun withoutBlankLines(text: @NlsSafe String): @NlsSafe String = buildString {
+  for (line in text.trim().lines()) {
+    if (line.isBlank()) continue
+    if (isNotEmpty()) append('\n')
+    append(line)
   }
 }
 
@@ -322,7 +332,7 @@ class MigrationBackground(private val image: MigrationImageData, private val isD
   }
 
   private fun createIcon(data: ByteArray): Icon {
-    val scale = JBUI.scale(1f)
+    val scale = JBUIScale.scale(1f)
     if (!isMigrationPng(data)) {
       val size = getSvgDocumentSize(data)
       return migrationSvgIcon(data, size, kotlin.math.ceil(size.width * scale).toInt().coerceAtLeast(1),
