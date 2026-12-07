@@ -96,6 +96,7 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
     @PluginTargetVersions(pluginVersion = "2.0.20-dev-0+")
     @Test
     fun testNativeTest() {
+        setRegistryPropertyForTest("gradle.build.toolwindow.single.console", "false")
         doTest {
             onlyModules(".*nativeTest")
             executeRunConfiguration("foo.bar.NativeTest")
@@ -141,6 +142,7 @@ class KotlinMppRunConfigurationsTest : AbstractKotlinMppGradleImportingTest() {
     @PluginTargetVersions(pluginVersion = "2.0.20-dev-0+")
     @Test
     fun testCommonTest() {
+        setRegistryPropertyForTest("gradle.build.toolwindow.single.console", "false")
         doTest {
             onlyModules(".*commonTest")
             executeRunConfiguration("foo.bar.CommonTest")
