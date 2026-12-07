@@ -151,7 +151,11 @@ public final class ScratchTreeStructureProvider implements TreeStructureProvider
     NonUrgentExecutor.getInstance().execute(() -> {
       ReadAction.runBlocking(() -> {
         if (rootDisposable.isDisposed()) return;
-        rootType.registerTreeUpdater(project, rootDisposable, onUpdate);
+        var updaterDisposable = Disposer.newDisposable();
+        rootType.registerTreeUpdater(project, updaterDisposable, onUpdate);
+        if (!Disposer.tryRegister(rootDisposable, updaterDisposable)) {
+          Disposer.dispose(updaterDisposable);
+        }
       });
     });
   }
