@@ -27438,6 +27438,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             runTest("../../../idea/tests/testData/inspectionsLocal/unusedReceiverParameter/functionInSameClass2.kt");
         }
 
+        @TestMetadata("functionInSameClassEscapedName.kt")
+        public void testFunctionInSameClassEscapedName() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/unusedReceiverParameter/functionInSameClassEscapedName.kt");
+        }
+
         @TestMetadata("functionWithTypeParameter.kt")
         public void testFunctionWithTypeParameter() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/unusedReceiverParameter/functionWithTypeParameter.kt");

@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
+import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 
 /**
  * Returns the label that can be used to refer to this declaration symbol.
@@ -42,5 +43,5 @@ internal fun KaDeclarationSymbol.getThisLabelName(): String? {
  */
 internal fun KaDeclarationSymbol.getThisWithLabel(): String {
     val labelName = getThisLabelName()
-    return if (labelName == null || labelName.isEmpty()) "this" else "this@$labelName"
+    return if (labelName == null || labelName.isEmpty()) "this" else "this@${labelName.quoteIfNeeded()}"
 }
