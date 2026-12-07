@@ -143,7 +143,6 @@ internal class DependenciesPsiProviderTest {
     listOf(
       "[build-system].requires" to "poetry-core",
       "[project.optional-dependencies] table" to "sphinx",
-      "inline [project].optional-dependencies" to "pytest",
       "[dependency-groups]" to "ruff",
     ).forEach { (sectionDescr, pkg) ->
       assertTrue(
@@ -153,6 +152,18 @@ internal class DependenciesPsiProviderTest {
     }
     val warning = warnings.single { it.text == "\"mypy\"" }
     assertEquals("Package mypy is not installed", warning.description)
+  }
+
+  /**
+   * The inline form of `optional-dependencies` is in a file of its own: a `pyproject.toml` with the inline form and the
+   * `[project.optional-dependencies]` table defines the key twice, and a TOML tool such as Ruff reports it.
+   */
+  @Test
+  fun pyProjectTomlInlineOptionalDependencies() = runTest(RequirementsProviderType.PYPROJECT_TOML) {
+    fixture.checkHighlighting(true, false, true, false)
+    val warnings = fixture.doHighlighting(HighlightSeverity.WARNING)
+    assertTrue(warnings.none { it.text == "\"pytest\"" }, "inline [project].optional-dependencies should not produce a 'package not installed' warning")
+    assertEquals("Package mypy is not installed", warnings.single { it.text == "\"mypy\"" }.description)
   }
 
   @Test

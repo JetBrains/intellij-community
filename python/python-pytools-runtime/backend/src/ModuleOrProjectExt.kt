@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.pytools.backend.runtime
 
+import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.eel.provider.toEelApi
@@ -47,13 +48,16 @@ import java.nio.file.Path
  */
 private const val UVX_COMMAND: String = "uvx"
 
+/** The uv command. `uv tool run` is the same command as [UVX_COMMAND], so it runs a tool when uvx is missing. */
+private const val UV_COMMAND: String = "uv"
+
 /**
  * How to launch [tool] here: the binary to exec, plus the leading arguments that binary needs.
  *
  * The resolution chain is fixed (discovery mode is no longer selectable): the scripts directory of the interpreter of
  * the Python project, then the user's custom path of the [executableName], then `PATH`. When none of those has it,
- * the tool is run through `uvx`, which needs `--from <package> <executable>` whenever the executable's name differs
- * from its package's (pyright → pyright-langserver).
+ * the tool is run through `uvx`, or through `uv tool run` when uvx is missing. Both need `--from <package> <executable>`
+ * whenever the executable's name differs from its package's (pyright → pyright-langserver).
  *
  * The custom path belongs to the entry of [PyTool.executables] whose id is [executableName]. Each entry is a different
  * command, so the custom path of one command never runs as another.
@@ -98,13 +102,20 @@ private suspend fun ModuleOrProject.toolExecutableWithBaseArgs(
   if (toolBinaryPath != null) {
     return PyResult.success(BinOnEel(toolBinaryPath, workDir = workDir) to emptyList())
   }
-  // uvx (installed with uv) may live in a per-user dir off PATH, so detect it like any other tool.
-  val uvxPath = PyTool.findExecutable(UVX_COMMAND)?.let { PyExecutableCache.getInstance().get(eelDescriptor, it) }
-                ?: return PyResult.localizedError(PyToolsBundle.message("uvx.is.not.installed"))
-  val uvxArgs = if (executableName == tool.packageName.name) listOf(executableName)
+  val toolArgs = if (executableName == tool.packageName.name) listOf(executableName)
   else listOf("--from", tool.packageName.name, executableName)
-  return PyResult.success(BinOnEel(uvxPath, workDir = workDir) to uvxArgs)
+  // uvx and uv may live in a per-user dir off PATH, so detect them like any other tool.
+  findCachedExecutable(eelDescriptor, UVX_COMMAND)?.let { uvx ->
+    return PyResult.success(BinOnEel(uvx, workDir = workDir) to toolArgs)
+  }
+  // A uv from a package manager can come without uvx.
+  val uv = findCachedExecutable(eelDescriptor, UV_COMMAND)
+           ?: return PyResult.localizedError(PyToolsBundle.message("uvx.is.not.installed"))
+  return PyResult.success(BinOnEel(uv, workDir = workDir) to listOf("tool", "run") + toolArgs)
 }
+
+private suspend fun findCachedExecutable(eelDescriptor: EelDescriptor, name: String): Path? =
+  PyTool.findExecutable(name)?.let { PyExecutableCache.getInstance().get(eelDescriptor, it) }
 
 /** Runs [tool] here with [args], returning its stdout, or its stderr as the failure. */
 suspend fun ModuleOrProject.executeTool(

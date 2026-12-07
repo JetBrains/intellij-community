@@ -1,0 +1,5 @@
+[project]
+dependencies = [
+  <warning descr="Package mypy is not installed">"mypy"</warning>
+]
+optional-dependencies = { test = ["pytest"] }

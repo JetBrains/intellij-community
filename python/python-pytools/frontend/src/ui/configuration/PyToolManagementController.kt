@@ -212,15 +212,15 @@ internal class PyToolManagementController(
     }
 
   /**
-   * Whether uvx resolves to an executable. This asks for the path alone: a full state also runs the
-   * tool manager and a `--version` process, which the pages already pay for once through their own
-   * state call.
+   * Whether uvx or uv resolves to an executable. A tool runs through `uv tool run` when uvx is missing, so either one
+   * is enough. This asks for the paths alone: a full state also runs the tool manager and a `--version` process,
+   * which the pages already pay for once through their own state call.
    */
   private suspend fun refreshUvAvailability() {
-    val state = PyToolApi.getInstance().getPaths(
-      PyToolsRequest(project.projectId(), listOf(FusId("uvx"))),
-    ).singleOrNull()
-    uvAvailable.set(state?.path != null)
+    val states = PyToolApi.getInstance().getPaths(
+      PyToolsRequest(project.projectId(), listOf(FusId("uvx"), FusId("uv"))),
+    )
+    uvAvailable.set(states.any { it.path != null })
     onStateChanged()
   }
 
