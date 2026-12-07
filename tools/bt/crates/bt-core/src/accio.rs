@@ -24,14 +24,25 @@ pub fn accio_failed(message: impl Into<String>) -> Refusal {
 pub struct SymbolAnswer {
     #[serde(default)]
     pub hits: Vec<SymbolHit>,
-    /// `false` when the limit cut the hits.
+    /// `false` when the limit cut the hits, and also for a lead without a cut: accio then lists every record of the
+    /// name, but a macro that accio does not expand may declare more. [`SymbolAnswer::cut`] tells the two apart.
     #[serde(default)]
     pub complete: bool,
+    /// The count of the records of the name before the limit.
+    #[serde(default)]
+    pub total: usize,
     /// The note of accio, such as the `did you mean` text of a name without a hit.
     #[serde(default)]
     pub note: Option<String>,
     #[serde(default)]
     available: Option<bool>,
+}
+
+impl SymbolAnswer {
+    /// The count of the records of the name when the limit cut the hits, else `None`.
+    pub fn cut(&self) -> Option<usize> {
+        (self.total > self.hits.len()).then_some(self.total)
+    }
 }
 
 /// One declaration that `accio symbol` found.

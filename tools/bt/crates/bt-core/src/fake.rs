@@ -168,8 +168,11 @@ pub struct FakeAccio {
     pub modules: Vec<String>,
     /// The scripted answers by the arguments of a call joined by spaces. The model answers only a call without one.
     pub answers: BTreeMap<String, Result<String, Refusal>>,
-    /// The names whose `symbol` answer the limit cuts: `complete` is `false`.
+    /// The names whose `symbol` answer the limit cuts: `complete` is `false`, and `total` is over the limit.
     pub incomplete: BTreeSet<String>,
+    /// The names whose `symbol` answer is a lead: `complete` is `false`, but the hits are every record, as for a name
+    /// that a macro which accio does not expand may declare.
+    pub leads: BTreeSet<String>,
 }
 
 impl FakeAccio {
@@ -212,14 +215,18 @@ impl FakeAccio {
             })
             .map(|(file, fqn)| class_hit(file, fqn, self.lines.get(fqn).copied().unwrap_or(1)))
             .collect();
+        let cut = self.incomplete.contains(query);
+        let lead = self.leads.contains(query);
         let mut answer = serde_json::json!({
-            "complete": !self.incomplete.contains(query),
-            "total": hits.len(),
+            "complete": !cut && !lead,
+            "total": if cut { hits.len().max(crate::selector::SYMBOL_LIMIT) + 1 } else { hits.len() },
             "match": if hits.is_empty() { "none" } else { "exact" },
             "quality": "exact",
             "hits": hits,
         });
-        if answer["hits"].as_array().is_some_and(Vec::is_empty) {
+        if lead {
+            answer["note"] = serde_json::Value::from(format!("`{query}` may be declared by a macro accio does not expand"));
+        } else if answer["hits"].as_array().is_some_and(Vec::is_empty) {
             answer["note"] = serde_json::Value::from(format!("no declaration named {query}"));
         }
         answer

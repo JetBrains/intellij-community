@@ -73,6 +73,22 @@ fn a_class_that_a_suite_document_names_resolves_to_the_test_label_of_its_lane() 
     );
 }
 
+// A generated suite class has no declaration, so accio may answer its name with a lead. Such a lead is not complete,
+// but the suite document still names the class.
+#[test]
+fn a_documented_class_resolves_when_accio_answers_a_lead() {
+    let fake = with_documents(fake_air_tree(), &[("rename-session", "UI", RENAME)]);
+    fake.state().accio.leads.insert("AirRenameSessionGeneratedFlowUiTest".to_owned());
+    assert_eq!(
+        resolve_in(&fake, "AirRenameSessionGeneratedFlowUiTest"),
+        Ok(Resolution {
+            labels: vec![UI_LANE_TEST.to_owned()],
+            filter: Some(RENAME.to_owned()),
+            ..Resolution::default()
+        })
+    );
+}
+
 // The answer for a documented class depends on the lane row alone. When the row of the ui lane names another test
 // label, the class resolves to that label, and every other field of the answer stays the same.
 #[test]

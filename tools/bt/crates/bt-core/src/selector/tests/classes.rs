@@ -89,7 +89,29 @@ fn a_name_that_accio_cuts_is_refused_as_too_many_classes() {
         (failure.exit, failure.message.as_str()),
         (
             exit::USAGE,
-            "accio finds more than 200 classes named AgentThreadCliTest; pass the fully-qualified name"
+            "accio finds 201 classes named AgentThreadCliTest, more than the limit 200; pass the fully-qualified name"
+        )
+    );
+}
+
+/// A lead of accio is not complete, but the limit did not cut it, so its hits are every class of the name. One class
+/// resolves, and a lead without a class passes on the note of accio.
+#[test]
+fn a_lead_of_accio_resolves_like_a_complete_answer() {
+    let fake = fake_air_tree();
+    fake.state().accio.leads.insert("AgentThreadIdentityTest".to_owned());
+    assert_eq!(
+        resolve_in(&fake, "AgentThreadIdentityTest").map(|resolution| resolution.filter),
+        Ok(Some("com.intellij.air.shared.core.AgentThreadIdentityTest".to_owned()))
+    );
+
+    fake.state().accio.leads.insert("AgentThreadMissingTest".to_owned());
+    let failure = refusal(resolve_in(&fake, "AgentThreadMissingTest"));
+    assert_eq!(
+        (failure.exit, failure.message.as_str()),
+        (
+            exit::USAGE,
+            "No test class named AgentThreadMissingTest\n  accio: `AgentThreadMissingTest` may be declared by a macro accio does not expand"
         )
     );
 }

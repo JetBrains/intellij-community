@@ -625,9 +625,10 @@ fn resolve_class(runtime: &dyn Runtime, selector: &Selector, inputs: &Resolution
     let simple_name = wanted_simple_name(selector);
     let documented = documented_classes(runtime, inputs.areas(), simple_name)?;
     let symbols = inputs.symbols(&selector.name)?;
-    if !symbols.complete {
+    // An answer that is not complete but not cut is a lead: its hits are every record, so resolution goes on.
+    if let Some(total) = symbols.cut() {
         return Err(fail_usage(format!(
-            "accio finds more than {SYMBOL_LIMIT} classes named {}; pass the fully-qualified name",
+            "accio finds {total} classes named {}, more than the limit {SYMBOL_LIMIT}; pass the fully-qualified name",
             selector.name
         )));
     }
