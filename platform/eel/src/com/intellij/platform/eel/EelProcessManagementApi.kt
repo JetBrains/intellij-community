@@ -26,6 +26,7 @@ sealed interface EelProcessManagementApi {
    *
    * When only a single process is of interest, prefer [processInfo]: [listProcesses] enumerates the whole process table, which is an
    * expensive call.
+   *  TODO Return a `Collection`, not a `List`: the order of the processes carries no meaning.
    */
   @ApiStatus.Experimental
   suspend fun listProcesses(): List<EelProcessInfo>

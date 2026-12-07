@@ -39,6 +39,7 @@ data class EelSearchOptions(
    * Directories to search under; overlapping roots are deduplicated by the server (an ancestor wins).
    * The roots themselves are never reported as hits; a hit is attributed to its root
    * through [EelSearchEvent.Hit.pathFromRoot].
+   *  TODO Accept a `Collection`, not a `List`: the order of the roots carries no meaning.
    */
   val roots: List<EelPath>,
   /**
@@ -58,11 +59,13 @@ data class EelSearchOptions(
    * matched case-sensitively against the whole path relative to the root, anchored: `.git` matches only
    * a top-level entry; prefix a glob with `**` and a separator to match at any depth. A matching path
    * is skipped entirely, including the whole subtree for a directory; exclusions produce no skip events.
+   *  TODO Accept a `Collection`, not a `List`: the order of the globs carries no meaning.
    */
   val excludeGlobs: List<String> = emptyList(),
   /**
    * Globs in Rust `globset` syntax over the bare file name, case-insensitive; when non-empty,
    * only matching files are content-searched. Ignored in name mode.
+   *  TODO Accept a `Collection`, not a `List`: the order of the globs carries no meaning.
    */
   val includeNameGlobs: List<String> = emptyList(),
   /** In content mode, files larger than this are reported as skipped. 0 means no limit. */

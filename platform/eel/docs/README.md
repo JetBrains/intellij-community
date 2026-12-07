@@ -10,7 +10,8 @@ The documentation is split by audience. Each folder has its own `README.md` inde
 | --- | --- | --- |
 | [`overview/`](overview/README.md) | Everyone | [Eel Architecture](overview/architecture.md): the goal, the model, and the Eel and IJent split. |
 | [`api/`](api/README.md) | Plugin and platform developers who call Eel | [Eel API Tutorial](api/EelApi_Tutorial.md), then the [Quick Reference](api/quick-reference.md). |
-| [`internal/`](internal/README.md) | Developers who change Eel or IJent | [Module Layout](internal/module-layout.md) and [Testing](internal/testing.md). |
+| [`internal/`](internal/README.md) | Developers who change Eel or IJent | [Module Layout](internal/module-layout.md), [Testing](internal/testing.md), [How to Design an Eel API](internal/api-design.md), and [Deprecation and Removal Policy](internal/api-deprecation.md). |
+| [`decisions/`](decisions/README.md) | Developers who change Eel or IJent | [Decision Records](decisions/README.md): one dated file per Eel-wide API decision, with its options and its reason. |
 | [`agents/`](agents/README.md) | AI agents | The key rules, the reading order, and where a new document goes. |
 
 ## Public and Internal Parts
