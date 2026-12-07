@@ -31,7 +31,9 @@ import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import org.eclipse.lsp4j.DocumentLink
 import org.eclipse.lsp4j.DocumentLinkOptions
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.Range
+import org.eclipse.lsp4j.jsonrpc.messages.Either
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -256,6 +258,59 @@ internal class LspDocumentLinkTest {
 
       serverSession.awaitExpected()
       assertTrue(symbols.isEmpty(), "Expected no symbol for a target that resolves to no file: $symbols")
+    }
+  }
+
+  @Nested
+  inner class PartialResults {
+    /** `details` at offsets 13..20 of [TEXT]: a second range that no other test uses. */
+    private val secondLinkRange = Range(Position(0, 13), Position(0, 20))
+    private val secondLinkTextRange = TextRange(13, 20)
+
+    private suspend fun awaitLinkRanges(): List<TextRange> =
+      awaitLinkHighlighting().map { TextRange(it.startOffset, it.endOffset) }.sortedBy { it.startOffset }
+
+    @Test
+    fun `partial result chunks become the document links when the final response is empty`() = timeoutRunBlocking {
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("partialChunks.txt", TEXT).virtualFile
+      serverSession.expectRequest(serverSession.DOCUMENT_LINK, { it.textDocument.uri == serverSession.fileUri(virtualFile) }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(documentLink(target = URL))))
+        }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(DocumentLink(secondLinkRange, URL, null, null))))
+        }
+        // A server that streams the links returns an empty final response
+        emptyList()
+      }
+      codeInsightFixture.configureFromExistingVirtualFile(virtualFile)
+
+      val ranges = awaitLinkRanges()
+
+      serverSession.awaitExpected()
+      assertEquals(listOf(LINK_TEXT_RANGE, secondLinkTextRange), ranges)
+    }
+
+    @Test
+    fun `a link in a chunk and in the final response becomes one link`() = timeoutRunBlocking {
+      val serverSession = fakeLspIntegration.unstartedServerSession()
+      val virtualFile = codeInsightFixture.addFileToProject("partialDedupe.txt", TEXT).virtualFile
+      serverSession.expectRequest(serverSession.DOCUMENT_LINK, { it.textDocument.uri == serverSession.fileUri(virtualFile) }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(documentLink(target = URL))))
+        }
+        // A misbehaving server repeats the streamed link in the final response
+        listOf(documentLink(target = URL), DocumentLink(secondLinkRange, URL, null, null))
+      }
+      codeInsightFixture.configureFromExistingVirtualFile(virtualFile)
+
+      val ranges = awaitLinkRanges()
+
+      serverSession.awaitExpected()
+      assertEquals(listOf(LINK_TEXT_RANGE, secondLinkTextRange), ranges)
     }
   }
 

@@ -1,6 +1,7 @@
 package com.intellij.platform.lsp.impl.features.highlighting
 
 import com.intellij.ide.IdeBundle
+import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
@@ -10,9 +11,13 @@ import com.intellij.platform.lsp.impl.aggregateToPullResult
 import com.intellij.platform.lsp.impl.features.highlightingCommon.LspHighlightingCache
 import com.intellij.platform.lsp.impl.features.highlightingCommon.LspPullResult
 import com.intellij.platform.lsp.impl.supportsDocumentLink
+import com.intellij.platform.lsp.impl.util.decodeTypedChunk
 import org.eclipse.lsp4j.DocumentLink
 import org.eclipse.lsp4j.DocumentLinkParams
+import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.Range
+import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
+import java.util.Collections
 
 /**
  * [textDocument/documentLink](https://microsoft.github.io/language-server-protocol/specification/#textDocument_documentLink)
@@ -24,10 +29,24 @@ internal class LspDocumentLinkCache(private val lspClient: LspClientImpl) : LspH
 
   override suspend fun sendRequest(file: VirtualFile): LspPullResult<LspDocumentLink> {
     val perDocument = lspClient.documentMapping.forEachDocumentInFile(file) { lspDocument ->
-      val params = DocumentLinkParams(lspDocument.id)
-      lspClient.sendRequest { it.textDocumentService.documentLink(params) }?.map {
-        lspDocument.toHostRange(it.range) to LspDocumentLink(it)
+      // The consumer runs on the thread that reads the messages of the server and must not block: it only records the chunk
+      val chunkParams = Collections.synchronizedList(mutableListOf<ProgressParams>())
+      val response = try {
+        lspClient.sendRequestWithPartialResults(chunkParams::add) { server, partialResultToken ->
+          val params = DocumentLinkParams(lspDocument.id)
+          params.partialResultToken = partialResultToken
+          server.textDocumentService.documentLink(params)
+        }
       }
+      catch (e: ResponseErrorException) {
+        // The links of the chunks that arrived before the error stay usable
+        thisLogger().warn("textDocument/documentLink failed for ${file.name}: ${e.responseError}")
+        null
+      }
+      val chunkLinks = synchronized(chunkParams) { chunkParams.toList() }
+        .flatMap { decodeTypedChunk(it, Array<DocumentLink>::class.java) }
+      if (response == null && chunkLinks.isEmpty()) null
+      else (chunkLinks + response.orEmpty()).distinct().map { lspDocument.toHostRange(it.range) to LspDocumentLink(it) }
     }
     return perDocument.aggregateToPullResult()
   }
