@@ -33,6 +33,7 @@ import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.components.JBLoadingPanel
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.ui.jcef.JBCefBrowserBase.ErrorPage
+import com.intellij.ui.jcef.JBCefClient
 import com.intellij.ui.jcef.JBCefJSQuery
 import com.intellij.ui.jcef.JCEFHtmlPanel
 import com.intellij.util.ui.EdtInvocationManager
@@ -89,7 +90,9 @@ internal class HTMLFileEditorImpl(
   private val request: HTMLEditorProvider.Request,
 ) : UserDataHolderBase(), HTMLEditorProvider.HTMLFileEditor {
   private val loadingPanel = JBLoadingPanel(BorderLayout(), this)
-  private val contentPanel = JCEFHtmlPanel(true, null, null)
+  private val contentPanel = JCEFHtmlPanel(true, null, null).apply {
+    jbCefClient.setProperty(JBCefClient.Properties.JS_QUERY_POOL_SIZE, 2)
+  }
   private val contentWithSearchBar = JPanel(BorderLayout()).apply { add(contentPanel.component, BorderLayout.CENTER) }
   private var searchSession: Deferred<JcefSearchSession>? = null
   private val timeoutJob = AtomicReference<Job>()
@@ -258,7 +261,7 @@ internal class HTMLFileEditorImpl(
 
   private fun showSearchBar() {
     val session = searchSession ?: htmlTabScope.async(Dispatchers.EDT) {
-      val created = JcefSearchSession.create(project, contentPanel.cefBrowser, contentPanel.component)
+      val created = JcefSearchSession.create(project, contentPanel, contentPanel.component, htmlTabScope)
       contentWithSearchBar.add(created.component, BorderLayout.NORTH)
       contentWithSearchBar.revalidate()
       created

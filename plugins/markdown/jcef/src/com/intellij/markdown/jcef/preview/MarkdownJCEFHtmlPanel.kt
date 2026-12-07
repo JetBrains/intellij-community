@@ -165,6 +165,7 @@ class MarkdownJCEFHtmlPanel(private val project: Project?, private val virtualFi
 
   private val panelComponent by lazy { createComponent() }
 
+  @Volatile
   private var searchSession: JcefSearchSession? = null
 
   override fun showSearchBar() {
@@ -282,6 +283,7 @@ class MarkdownJCEFHtmlPanel(private val project: Project?, private val virtualFi
       })();
     """.trimIndent()
     executeCancellableJavaScript(code)
+    searchSession?.updateMatches()
   }
 
   override fun setHtml(html: String, initialScrollOffset: Int, document: VirtualFile?) {
@@ -438,7 +440,7 @@ class MarkdownJCEFHtmlPanel(private val project: Project?, private val virtualFi
 
     coroutineScope.launch(context = Dispatchers.EDT, start = CoroutineStart.UNDISPATCHED) {
       panel.startLoading()
-      val session = JcefSearchSession.create(project, cefBrowser, previewInnerComponent)
+      val session = JcefSearchSession.create(project, this@MarkdownJCEFHtmlPanel, previewInnerComponent, coroutineScope)
       previewInnerComponent.add(session.getComponent(), BorderLayout.NORTH)
       searchSession = session
       val viewPort = ViewPort()
