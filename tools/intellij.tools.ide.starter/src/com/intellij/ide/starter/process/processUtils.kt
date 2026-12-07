@@ -85,7 +85,12 @@ private suspend fun getProcessWithChildrenList(pid: Long): List<ProcessInfo> =
  * IDEA-256265: shared-indexes tests on Linux suspiciously fail with 137 (killed by OOM)
  */
 suspend fun findAndKillLeftoverProcessesFromTestRuns(reportErrors: Boolean = false, testClassWithLeftoverProcesses: String? = null) {
-  findAndKillProcessesBySubPathInArguments(IDE_TESTS_SUBSTRING) { processes ->
+  findAndKillLeftoverProcessesBySubPath(IDE_TESTS_SUBSTRING, reportErrors, testClassWithLeftoverProcesses)
+}
+
+/** [findAndKillLeftoverProcessesFromTestRuns] for the processes whose arguments contain [pathSegment] as a path segment. */
+internal suspend fun findAndKillLeftoverProcessesBySubPath(pathSegment: String, reportErrors: Boolean, testClassWithLeftoverProcesses: String?) {
+  findAndKillProcessesBySubPathInArguments(pathSegment) { processes ->
     if (reportErrors) {
       processes.reportEachOutdatedProcessSeparately(testClassWithLeftoverProcesses)
     }
