@@ -51,6 +51,7 @@ import com.intellij.util.containers.CollectionFactory
 import com.intellij.util.indexing.EntityIndexingService
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileKind
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetWithCustomData
+import com.intellij.workspaceModel.core.fileIndex.impl.CustomFileSetWithWatchRootData
 import com.intellij.workspaceModel.core.fileIndex.impl.SkipAddingToWatchedRootsData
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
 import kotlinx.coroutines.CoroutineScope
@@ -407,7 +408,7 @@ open class ProjectRootManagerComponent(
     fileIndex.visitFileSets { set, _ ->
       set as WorkspaceFileSetWithCustomData<*>
 
-      if (set.kind == WorkspaceFileKind.CUSTOM) return@visitFileSets
+      if (set.kind == WorkspaceFileKind.CUSTOM && set.data !is CustomFileSetWithWatchRootData) return@visitFileSets
       if (set.data is SkipAddingToWatchedRootsData) return@visitFileSets
 
       val paths = if (set.recursive) recursivePaths else flatPaths
