@@ -14,6 +14,7 @@ import com.jetbrains.python.PyTokenTypes
 import com.jetbrains.python.ast.PyAstAssignmentStatement
 import com.jetbrains.python.ast.PyAstBinaryExpression
 import com.jetbrains.python.ast.PyAstBreakStatement
+import com.jetbrains.python.ast.PyAstClass
 import com.jetbrains.python.ast.PyAstContinueStatement
 import com.jetbrains.python.ast.PyAstExpression
 import com.jetbrains.python.ast.PyAstExpressionStatement
@@ -22,6 +23,7 @@ import com.jetbrains.python.ast.PyAstIfStatement
 import com.jetbrains.python.ast.PyAstListLiteralExpression
 import com.jetbrains.python.ast.PyAstLoopStatement
 import com.jetbrains.python.ast.PyAstParenthesizedExpression
+import com.jetbrains.python.ast.PyAstQualifiedExpression
 import com.jetbrains.python.ast.PyAstSequenceExpression
 import com.jetbrains.python.ast.PyAstStarExpression
 import com.jetbrains.python.ast.PyAstStatement
@@ -31,6 +33,7 @@ import com.jetbrains.python.ast.PyAstStringLiteralExpression
 import com.jetbrains.python.ast.PyAstTupleExpression
 import com.jetbrains.python.ast.controlFlow.AstScopeOwner
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtilCore.getScopeOwner
+import com.jetbrains.python.psi.LanguageLevel
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Contract
 import java.util.regex.Pattern
@@ -154,6 +157,13 @@ object PyUtilCore {
   @JvmStatic
   fun isSpecialName(name: String): Boolean {
     return name.length > 4 && name.startsWith("__") && name.endsWith("__")
+  }
+
+  @JvmStatic
+  fun isDunderAttribute(expression: PyAstQualifiedExpression): Boolean {
+    val name = expression.referencedName ?: return false
+    return (name in PyNames.UNDERSCORED_ATTRIBUTES || PyNames.getBuiltinMethods(LanguageLevel.forElement(expression)).containsKey(name)) &&
+           (expression.isQualified || getScopeOwner(expression) is PyAstClass)
   }
 
   @JvmStatic

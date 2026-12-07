@@ -5,10 +5,14 @@ import com.intellij.lang.ASTNode;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.psi.PsiElement;
 import com.jetbrains.python.PyNames;
+import com.jetbrains.python.PyTokenTypes;
 import com.jetbrains.python.ast.PyAstClass;
 import com.jetbrains.python.ast.PyAstDecorator;
 import com.jetbrains.python.ast.PyAstElementVisitor;
 import com.jetbrains.python.ast.PyAstFunction;
+import com.jetbrains.python.ast.PyAstQualifiedExpression;
+import com.jetbrains.python.ast.PyAstReferenceExpression;
+import com.jetbrains.python.ast.PyAstTargetExpression;
 import com.jetbrains.python.ast.impl.PyUtilCore;
 import com.jetbrains.python.codeInsight.dataflow.scope.ScopeUtilCore;
 import com.jetbrains.python.highlighting.PyHighlighter;
@@ -19,10 +23,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Objects;
 
 /**
- * Highlights class definitions, function definitions, and decorators from the AST. It runs in dumb mode, so a process
- * without indexes, such as JetBrains Light before the smart mode, gets the colors too.
+ * Highlights class definitions, function definitions, decorators, and dunder attributes from the AST.
  * <p>
- * A {@code __new__} method needs the class hierarchy to tell a new-style class from an old-style one.
+ * In Python 2, a {@code __new__} method needs the class hierarchy to tell a new-style class from an old-style one.
  * {@code PyNewMethodHighlightingAnnotator} in {@code intellij.python.psi.impl} colors it with the stub-based PSI.
  */
 @ApiStatus.Internal
@@ -58,7 +61,7 @@ public final class PyDefinitionsHighlightingAnnotator extends PyAnnotatorBase im
         final String name = node.getName();
         LanguageLevel languageLevel = LanguageLevel.forElement(node);
         if (PyNames.UNDERSCORED_ATTRIBUTES.contains(name) || PyNames.getBuiltinMethods(languageLevel).containsKey(name)) {
-          if (!PyUtilCore.isNewMethod(node)) {
+          if (!PyUtilCore.isNewMethod(node) || !languageLevel.isPython2()) {
             myHolder.addHighlightingAnnotation(nameNode, PyHighlighter.PY_PREDEFINED_DEFINITION);
           }
         }
@@ -69,6 +72,25 @@ public final class PyDefinitionsHighlightingAnnotator extends PyAnnotatorBase im
           else {
             myHolder.addHighlightingAnnotation(nameNode, PyHighlighter.PY_FUNC_DEFINITION);
           }
+        }
+      }
+    }
+
+    @Override
+    public void visitPyReferenceExpression(@NotNull PyAstReferenceExpression node) {
+      highlightDunderAttribute(node);
+    }
+
+    @Override
+    public void visitPyTargetExpression(@NotNull PyAstTargetExpression node) {
+      highlightDunderAttribute(node);
+    }
+
+    private void highlightDunderAttribute(@NotNull PyAstQualifiedExpression node) {
+      if (PyUtilCore.isDunderAttribute(node)) {
+        ASTNode name = node.getNode().findChildByType(PyTokenTypes.IDENTIFIER);
+        if (name != null) {
+          myHolder.addHighlightingAnnotation(name, PyHighlighter.PY_PREDEFINED_USAGE);
         }
       }
     }

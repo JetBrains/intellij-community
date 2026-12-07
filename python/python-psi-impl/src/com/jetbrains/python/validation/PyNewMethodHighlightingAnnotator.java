@@ -5,6 +5,7 @@ import com.intellij.lang.ASTNode;
 import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.psi.PsiElement;
 import com.jetbrains.python.highlighting.PyHighlighter;
+import com.jetbrains.python.psi.LanguageLevel;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyElementVisitor;
 import com.jetbrains.python.psi.PyFunction;
@@ -12,8 +13,8 @@ import com.jetbrains.python.psi.PyUtil;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Highlights a {@code __new__} method of a new-style class as a predefined definition.
- * {@link PyDefinitionsHighlightingAnnotator} colors every other definition from the AST and skips {@code __new__},
+ * Highlights a {@code __new__} method of a new-style class in Python 2 as a predefined definition.
+ * {@link PyDefinitionsHighlightingAnnotator} colors every other definition from the AST and skips this {@code __new__},
  * because the new-style check needs the class hierarchy.
  */
 public final class PyNewMethodHighlightingAnnotator extends PyAnnotatorBase {
@@ -36,7 +37,7 @@ public final class PyNewMethodHighlightingAnnotator extends PyAnnotatorBase {
     @Override
     public void visitPyFunction(@NotNull PyFunction node) {
       ASTNode nameNode = node.getNameNode();
-      if (nameNode == null || !PyUtil.isNewMethod(node)) return;
+      if (nameNode == null || !PyUtil.isNewMethod(node) || !LanguageLevel.forElement(node).isPython2()) return;
       PyClass cls = node.getContainingClass();
       boolean newStyleClass = false;
       try {

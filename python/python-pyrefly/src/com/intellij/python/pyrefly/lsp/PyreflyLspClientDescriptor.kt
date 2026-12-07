@@ -21,6 +21,8 @@ import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer
 import com.intellij.platform.lsp.api.customization.LspFoldingRangeDisabled
 import com.intellij.platform.lsp.api.customization.LspHoverCustomizer
 import com.intellij.platform.lsp.api.customization.LspHoverDisabled
+import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer
+import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
 import com.intellij.python.lsp.core.PyLspServer
 import com.intellij.python.lsp.core.PyLspServerCallbacks
 import com.intellij.python.lsp.core.PyLspToolCustomization
@@ -34,7 +36,9 @@ import com.intellij.python.pyrefly.PyreflyConfiguration
 import com.intellij.python.pyrefly.PyreflyExecutableProvider
 import com.intellij.python.pyrefly.PyreflyPyTool
 import com.intellij.python.pyrefly.PyreflyUsageCollector
+import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.psi.PsiFile
+import com.jetbrains.python.highlighting.PyHighlighter
 import com.jetbrains.python.project.PyProject
 import com.jetbrains.python.project.name
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +47,8 @@ import org.eclipse.lsp4j.ClientCapabilities
 import org.eclipse.lsp4j.ConfigurationItem
 import org.eclipse.lsp4j.DidChangeConfigurationParams
 import org.eclipse.lsp4j.InitializeResult
+import org.eclipse.lsp4j.SemanticTokenModifiers
+import org.eclipse.lsp4j.SemanticTokenTypes
 import java.nio.file.Path
 import kotlin.io.path.isExecutable
 
@@ -91,6 +97,9 @@ class PyreflyLspClientDescriptor(
     // Without `documentHighlight`, caret highlighting searches the usages in the whole workspace.
     override val documentHighlightsCustomizer: LspDocumentHighlightsCustomizer =
       if (runsBundledPyrefly) PyreflyDocumentHighlights else super.documentHighlightsCustomizer
+
+    override val semanticTokensCustomizer: LspSemanticTokensCustomizer =
+      if (runsBundledPyrefly) PyreflyBuiltinNameTokens else super.semanticTokensCustomizer
 
     override val diagnosticsSupport: PyLspToolDiagnosticsSupport = object : PyLspToolDiagnosticsSupport() {
       override val showSourceAndCode: Boolean
@@ -270,4 +279,15 @@ class PyreflyLspClientDescriptor(
 
 private object PyreflyDocumentHighlights : LspDocumentHighlightsSupport() {
   override fun shouldAskServerForDocumentHighlights(psiFile: PsiFile): Boolean = true
+}
+
+/** The syntax annotators color the tokens without `defaultLibrary`. */
+private object PyreflyBuiltinNameTokens : LspSemanticTokensSupport() {
+  override fun shouldAskServerForSemanticTokens(psiFile: PsiFile): Boolean = true
+
+  override fun getTextAttributesKey(tokenType: String, modifiers: List<String>): TextAttributesKey? = when (tokenType) {
+    SemanticTokenTypes.Class, SemanticTokenTypes.Function, SemanticTokenTypes.Variable ->
+      if (SemanticTokenModifiers.DefaultLibrary in modifiers) PyHighlighter.PY_BUILTIN_NAME else null
+    else -> null
+  }
 }

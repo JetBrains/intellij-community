@@ -911,6 +911,7 @@ f:com.jetbrains.python.ast.PyAstElementKt
 - sf:getTypeCommentValueRange(java.lang.String):com.intellij.openapi.util.TextRange
 - sf:isAssignmentToModuleLevelDunderName(com.intellij.psi.PsiElement):Z
 - sf:isConstructorLikeMethod(com.intellij.psi.PsiElement):Z
+- sf:isDunderAttribute(com.jetbrains.python.ast.PyAstQualifiedExpression):Z
 - sf:isInitOrNewMethod(com.intellij.psi.PsiElement):Z
 - sf:isNewMethod(com.intellij.psi.PsiElement):Z
 - sf:isSpecialName(java.lang.String):Z

@@ -41,6 +41,7 @@ jvm_library(
         "//platform/lang-impl",
         "//platform/analysis-api:analysis",
         "//python/openapi:community",
+        "//python/python-syntax-core:syntax-core",
         "//python/python-sdk/backend",
         "//platform/platform-impl:ide-impl",
         "//platform/ide-core",
