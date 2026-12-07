@@ -279,6 +279,7 @@ fleet/test-runtime fleet.test.runtime
 fleet/util/codepoints fleet.util.codepoints
 fleet/util/codepoints/test fleet.util.codepoints.test
 fleet/util/core fleet.util.core
+fleet/util/core/test fleet.util.core.test
 fleet/util/logging/api fleet.util.logging.api
 fleet/util/logging/slf4j fleet.util.logging.slf4j
 fleet/util/multiplatform fleet.util.multiplatform

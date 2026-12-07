@@ -1,0 +1,74 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@community//fleet/build:fleet.bzl", "fleet_wasmjs_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+fleet_wasmjs_module(
+    name = "wasmjs_module",
+    kotlinc_opts = ":custom_test",
+    module_name = "fleet.util.core.test",
+    test_deps = [
+        "@community//fleet/test-runtime:wasmjs_module_lib",
+        "@community//fleet/util/core:wasmjs_module_lib",
+        "@kmp_deps_wasmjs//:org_jetbrains_intellij_deps_kotlinx_kotlinx_coroutines_core",
+        "@kmp_deps_wasmjs//:org_jetbrains_intellij_deps_kotlinx_kotlinx_coroutines_test",
+        "@kmp_deps_wasmjs//:org_jetbrains_kotlin_kotlin_stdlib",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+### auto-generated section `build fleet.util.core.test` start
+create_kotlinc_options(
+    name = "custom_test",
+    opt_in = ["kotlin.concurrent.atomics.ExperimentalAtomicApi"],
+    x_consistent_data_class_copy_visibility = True,
+    x_context_parameters = True,
+    x_lambdas = "class",
+)
+
+jvm_library(
+    name = "test_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "srcCommonTest/**/*.kt",
+            "srcCommonTest/**/*.java",
+            "srcCommonTest/**/*.form",
+            "srcJvmTest/**/*.kt",
+            "srcJvmTest/**/*.java",
+            "srcJvmTest/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = ":custom_test",
+    module_name = "fleet.util.core.test",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "//fleet/util/core",
+        "@lib//:kotlin-stdlib",
+        "//fleet/test-runtime",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlinx/coroutines/test",
+    ],
+)
+### auto-generated section `build fleet.util.core.test` end
+
+### auto-generated section `iml fleet.util.core.test` start
+jps_module(
+    name = "fleet.util.core.test",
+    target = "test_test_lib",
+)
+### auto-generated section `iml fleet.util.core.test` end
+
+### auto-generated section `test fleet.util.core.test` start
+jps_test(
+    name = "test_test",
+    runtime_deps = [":test_test_lib"],
+)
+### auto-generated section `test fleet.util.core.test` end
