@@ -528,8 +528,8 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
   }
 
   override fun getGenericSubstitutions(cls: PyClass, context: Context): Map<PyType?, PyType?> {
-    return PyUtil.getParameterizedCachedValue(cls, context) {
-      calculateGenericSubstitutions(cls, it)
+    return PyUtil.getParameterizedCachedValue(cls, context.typeContext to context.isComputeLegacyTypeParameterBoundsEnabled) {
+      calculateGenericSubstitutions(cls, context)
     }
   }
 
@@ -663,6 +663,8 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
     val typeAliasStack: Stack<PyQualifiedNameOwner> = Stack()
     var isComputeTypeParameterScopeEnabled: Boolean = true
       private set
+    var isComputeLegacyTypeParameterBoundsEnabled: Boolean = true
+      private set
 
     init {
       recomputeStrongHashValue()
@@ -712,6 +714,19 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
       return prev
     }
 
+    internal fun <T> withoutLegacyTypeParameterBounds(action: () -> T): T {
+      if (!isComputeLegacyTypeParameterBoundsEnabled) return action()
+      isComputeLegacyTypeParameterBoundsEnabled = false
+      recomputeStrongHashValue()
+      try {
+        return action()
+      }
+      finally {
+        isComputeLegacyTypeParameterBoundsEnabled = true
+        recomputeStrongHashValue()
+      }
+    }
+
     fun getKnownType(expression: PyExpression): PyType? {
       if (typeContext.isExternal()) {
         return typeContext.getContextTypeCache()[expression.text to contextStrongHashValue]
@@ -734,6 +749,7 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
       // Runs on each push and pop of the type alias stack, so hash one buffer without intermediate strings
       val chars = StringBuilder()
       chars.append(if (isComputeTypeParameterScopeEnabled) '1' else '0').append('#')
+      if (!isComputeLegacyTypeParameterBoundsEnabled) chars.append('#')
       typeAliasStack.joinTo(chars, prefix = "[", postfix = "]") { it.qualifiedName.toString() }
       myContextStrongHashValue = Hashing.xxh3_128().hashCharsTo128Bits(chars)
     }
@@ -1153,7 +1169,8 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
         PyCodeInsightCounters.inc(PyCodeInsightCounters.Counter.TYPE_PARAMETER_BYPASSES)
         return computeTypeParameters(cls, context)
       }
-      return PyUtil.getParameterizedCachedValueOutsideRecursion(cls, context.typeContext) {
+      val cacheKey = context.typeContext to context.isComputeLegacyTypeParameterBoundsEnabled
+      return PyUtil.getParameterizedCachedValueOutsideRecursion(cls, cacheKey) {
         Collections.unmodifiableList(computeTypeParameters(cls, context))
       }
     }
@@ -2294,7 +2311,7 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
       if (nameArgument !is PyStringLiteralExpression) return null
       val name: String = nameArgument.stringValue
       val defaultExpression = element.getKeywordArgument("default")
-      val boundExpression = element.getKeywordArgument("bound")
+      val boundExpression = if (context.isComputeLegacyTypeParameterBoundsEnabled) element.getKeywordArgument("bound") else null
       val bound = boundExpression?.let { Ref.deref(getType(it, context)) } ?: PyAnyType.unknown
       val defaultType = if (defaultExpression != null) getType(defaultExpression, context) else null
       val variance: PyVariance = getTypeVarVarianceFromDeclaration(element)
@@ -2302,10 +2319,10 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
         PyAstTypeParameter.Kind.TypeVar -> {
           // TypeVar __init__ parameters:
           // (name, *constraints, bound = None, contravariant = False, covariant = False, infer_variance = False, default = ...)
-          val constraints = arguments
-            .drop(1)
-            .takeWhile { it !is PyKeywordArgument }
-            .map { getType(it, context).derefOrUnknown() }
+          val constraints = if (context.isComputeLegacyTypeParameterBoundsEnabled) {
+            arguments.drop(1).takeWhile { it !is PyKeywordArgument }.map { getType(it, context).derefOrUnknown() }
+          }
+          else emptyList()
           val assignStmt = element.getParent() as? PyAssignmentStatement
           val mappingPair = assignStmt?.targetsToValuesMapping?.firstOrNull { pair -> pair.second == element }
           val declarationElement = mappingPair?.first as? PyQualifiedNameOwner
@@ -2707,7 +2724,7 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
       context: Context,
     ): PyClassType? {
       val genericDefinitionType = RecursionManager.doPreventingRecursion(pyClass, false) {
-        PyTypeChecker.findGenericDefinitionType(pyClass, context.typeContext)
+        findGenericDefinitionForParameterization(pyClass, context.typeContext)
       } ?: return null
       val typeParameters = genericDefinitionType.typeArguments
       val hasDefaults = typeParameters.any { it is PyTypeParameterType && it.defaultType != null }
@@ -2739,10 +2756,18 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
       }
 
       val genericDef = RecursionManager.doPreventingRecursion(classType.pyClass, false) {
-        PyTypeChecker.findGenericDefinitionType(classType.pyClass, context)
+        findGenericDefinitionForParameterization(classType.pyClass, context)
       } ?: return null
 
       return PyTypeChecker.parameterizeType(genericDef, emptyList(), context) as? PyClassType
+    }
+
+    private fun findGenericDefinitionForParameterization(pyClass: PyClass, context: TypeEvalContext): PyClassType? {
+      if (pyClass.typeParameterList != null) return PyTypeChecker.findGenericDefinitionType(pyClass, context)
+      // Applying the arguments needs the defaults and parameter shape. A bound can refer back to this class.
+      return staticWithCustomContext(context) {
+        it.withoutLegacyTypeParameterBounds { PyTypeChecker.findGenericDefinitionType(pyClass, context) }
+      }
     }
 
     private fun getTypeFromTypeAlias(
