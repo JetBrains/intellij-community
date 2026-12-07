@@ -17,7 +17,6 @@ import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.kotlin.asJava.unwrapped
 import org.jetbrains.kotlin.idea.refactoring.memberInfo.lightElementForMemberInfo
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.util.findElementsByCommentPrefix
 import org.jetbrains.kotlin.psi.NotNullableUserDataProperty
@@ -31,18 +30,6 @@ import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.pathString
 import kotlin.io.path.readText
-
-abstract class AbstractMemberPullPushTest : KotlinLightCodeInsightFixtureTestCase() {
-    val fixture: JavaCodeInsightTestFixture get() = myFixture
-
-    protected fun doTest(path: String, action: (mainFile: PsiFile) -> Unit) {
-        doMemberPullPushTest(fixture, path, getSuffix(), action)
-    }
-
-    protected open fun getSuffix(): String? {
-        return null
-    }
-}
 
 /**
  * Configures the main file [path] and its extra files `<name>.*.kt` and `<name>.*.java` in [fixture], marks the members, and runs [action].

@@ -280,9 +280,9 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("pullUp/k2k", pattern = KT_WITHOUT_DOTS, flatten = true, testClassName = "K2K")
             model("pullUp/k2j", pattern = KT, flatten = true, testClassName = "K2J")
         }
-        testClass<AbstractK2PushDownTest> {
-            model("pushDown/k2k", pattern = KT_WITHOUT_DOTS, flatten = true, testClassName = "K2K", testMethodName = "doKotlinTest")
-            model("pushDown/k2j", pattern = KT, flatten = true, testClassName = "K2J", testMethodName = "doKotlinTest")
+        testClass<AbstractK2PushDownTest>(junit5 = Junit5Suite()) {
+            model("pushDown/k2k", pattern = KT_WITHOUT_DOTS, flatten = true, testClassName = "K2K")
+            model("pushDown/k2j", pattern = KT, flatten = true, testClassName = "K2J")
         }
         testClass<AbstractK2ExtractionTest> {
             model("extractSuperclass", pattern = KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doExtractSuperclassTest")
