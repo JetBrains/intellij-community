@@ -621,7 +621,7 @@ public class LexerEditorHighlighter implements EditorHighlighter, PrioritizedDoc
     } else {
       state = myInitialState;
     }
-    if (offset == 0 && myLexer instanceof RestartableLexer lexer) {
+    if (startOffset == 0 && myLexer instanceof RestartableLexer lexer) {
       myLexer.start(text, startOffset, text.length(), lexer.getStartState());
     } else {
       if (myLexer instanceof RestartableLexer lexer) {
