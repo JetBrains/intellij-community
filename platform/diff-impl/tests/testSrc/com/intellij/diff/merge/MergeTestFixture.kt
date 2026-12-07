@@ -104,13 +104,24 @@ class MergeTestFixture internal constructor(private val project: Project) {
     left: String, base: String, right: String, changesCount: Int, policy: IgnorePolicy,
     conflictType: ConflictType, f: TestBuilder.() -> Unit,
   ) {
+    doTest(left, base, right, "", changesCount, policy, conflictType, f)
+  }
+
+  /**
+   * Tests a merge whose output starts with the [output] text, as a conflicted file with its markers does. The merge writes the base into
+   * the output.
+   */
+  fun doTest(
+    left: String, base: String, right: String, output: String, changesCount: Int, policy: IgnorePolicy,
+    conflictType: ConflictType, f: TestBuilder.() -> Unit,
+  ) {
     timeoutRunBlocking(timeout = 1.minutes) {
       withContext(Dispatchers.EDT) {
         val contentFactory = DiffContentFactoryImpl()
         val leftContent: DocumentContent = contentFactory.create(parseSource(left))
         val baseContent: DocumentContent = contentFactory.create(parseSource(base))
         val rightContent: DocumentContent = contentFactory.create(parseSource(right))
-        val outputContent: DocumentContent = contentFactory.create(parseSource(""))
+        val outputContent: DocumentContent = contentFactory.create(parseSource(output))
         outputContent.document.setReadOnly(false)
 
         val context = MockMergeContext(project)

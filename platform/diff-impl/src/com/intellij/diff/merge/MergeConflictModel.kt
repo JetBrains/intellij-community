@@ -58,6 +58,8 @@ class MergeConflictModel(
 
   private val dispatcher: EventDispatcher<MergeModelEventListener> = EventDispatcher.create(MergeModelEventListener::class.java)
 
+  /** The merge diff data of the last rediff. The output holds its base, and the changes come from it. */
+  @Volatile
   var precalculatedData: MergeDiffData? = null
     private set
 
@@ -72,14 +74,6 @@ class MergeConflictModel(
    */
   var chosenSide: Side? = null
 
-  @RequiresBlockingContext
-  fun rediffBlocking(
-    ignorePolicy: IgnorePolicy,
-    isAutoResolveImportConflicts: Boolean,
-  ): MergeRediffResult = runBlockingCancellable {
-    rediff(ignorePolicy, isAutoResolveImportConflicts)
-  }
-
   /**
    * Computes the merge diff data and writes the base into the output. Returns the [MergeRediffResult.Failure] that stopped it,
    * also when the output is read-only.
@@ -87,38 +81,52 @@ class MergeConflictModel(
   suspend fun rediff(
     ignorePolicy: IgnorePolicy,
     isAutoResolveImportConflicts: Boolean,
-  ): MergeRediffResult = withContext(Dispatchers.EDT) {
+  ): MergeRediffResult = when (val result = computeDiffData(ignorePolicy, isAutoResolveImportConflicts)) {
+    is MergeRediffResult.Success -> withContext(Dispatchers.EDT) { applyDiffData(result.data) }
+    is MergeRediffResult.Failure -> result
+  }
+
+  /**
+   * Computes the merge diff data without the EDT, for [applyDiffData]. Returns the data of the last rediff when its settings are the same.
+   */
+  suspend fun computeDiffData(ignorePolicy: IgnorePolicy, isAutoResolveImportConflicts: Boolean): MergeRediffResult {
     val precalculated = precalculatedData
     if (precalculated != null &&
         precalculated.ignorePolicy == ignorePolicy &&
         precalculated.isAutoResolveImportConflicts == isAutoResolveImportConflicts) {
-      return@withContext MergeRediffResult.Success(precalculated)
+      return MergeRediffResult.Success(precalculated)
     }
+    return mergeDiffBuilder.rediff(ignorePolicy = ignorePolicy, isAutoResolveImportConflicts = isAutoResolveImportConflicts)
+  }
 
+  @RequiresBlockingContext
+  fun computeDiffDataBlocking(ignorePolicy: IgnorePolicy, isAutoResolveImportConflicts: Boolean): MergeRediffResult =
+    runBlockingCancellable { computeDiffData(ignorePolicy, isAutoResolveImportConflicts) }
+
+  /**
+   * Writes the base into the output and takes the changes of the [data] from [computeDiffData]. The data of the last rediff needs
+   * nothing. Returns [MergeRediffResult.ReadOnlyOutput] when the output is read-only.
+   */
+  @RequiresEdt
+  fun applyDiffData(data: MergeDiffData): MergeRediffResult {
+    if (data === precalculatedData) return MergeRediffResult.Success(data)
     precalculatedData = null
-    val result = mergeDiffBuilder.rediff(ignorePolicy = ignorePolicy, isAutoResolveImportConflicts = isAutoResolveImportConflicts)
-    when (result) {
-      is MergeRediffResult.Success -> {
-        val document = mergeRequest.getOutputContent().getDocument()
-        val success = setInitialOutputContent(document, ThreeSide.BASE.select(mergeRequest.contents).document.immutableCharSequence)
-        if (!success) return@withContext MergeRediffResult.ReadOnlyOutput
+    val document = mergeRequest.getOutputContent().getDocument()
+    val success = setInitialOutputContent(document, ThreeSide.BASE.select(mergeRequest.contents).document.immutableCharSequence)
+    if (!success) return MergeRediffResult.ReadOnlyOutput
 
-        contentModified = false
-        precalculatedData = result.data
-        initWithData(result.data)
-      }
-      is MergeRediffResult.Failure -> Unit
-    }
-    result
+    contentModified = false
+    precalculatedData = data
+    initWithData(data)
+    return MergeRediffResult.Success(data)
   }
 
   @RequiresEdt
-  private suspend fun setInitialOutputContent(document: Document, content: CharSequence): Boolean = withContext(Dispatchers.EDT) {
+  private fun setInitialOutputContent(document: Document, content: CharSequence): Boolean =
     DiffUtil.executeWriteCommand(document, project, DiffBundle.message("message.init.merge.content.command")) {
       document.setText(content)
       DiffUtil.putNonundoableOperation(project, document)
     }
-  }
 
   fun addListener(listener: MergeModelEventListener, parentDisposable: Disposable): Unit =
     dispatcher.addListener(listener, parentDisposable)

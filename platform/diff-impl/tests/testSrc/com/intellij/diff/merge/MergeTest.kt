@@ -1108,6 +1108,17 @@ class MergeTest {
     }
   }
 
+  @Test
+  fun testOutputWithMoreLinesThanTheBase() {
+    // The markers of a conflicted file add lines, and the merge writes the base into the output. The folding of the unchanged lines
+    // must count the lines of the base.
+    val unchanged = "u_".repeat(20)
+    merge.doTest("A1_A2_A3_A4_A5_$unchanged", "B_$unchanged", "C1_C2_C3_C4_C5_$unchanged",
+                 "<<<<<<<_A1_A2_A3_A4_A5_=======_C1_C2_C3_C4_C5_>>>>>>>_$unchanged", 1, IgnorePolicy.DEFAULT, ConflictType.DEFAULT) {
+      assertContent("B_$unchanged")
+    }
+  }
+
   // IJPL-248454: closing the merge window disposes the viewer (and with it the merge model, whose line
   // arrays get cleared) before the result document is saved. Saving builds a UI data context (e.g. via
   // TrailingSpacesStripper) that snapshots the already-disposed viewer. The snapshot must not read line
