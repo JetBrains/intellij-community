@@ -8,6 +8,7 @@ import com.intellij.mcpserver.McpTool
 import com.intellij.mcpserver.McpToolCallResult
 import com.intellij.mcpserver.McpToolCallResultContent
 import com.intellij.mcpserver.ToolCallListener
+import com.intellij.mcpserver.checkProjectTrusted
 import com.intellij.mcpserver.launchOriginOf
 import com.intellij.mcpserver.mcpCallOwnerIdsOf
 import com.intellij.mcpserver.statistics.McpServerCounterUsagesCollector
@@ -95,6 +96,8 @@ internal suspend fun runMcpToolCall(
       try {
         @Suppress("IncorrectCancellationExceptionHandling")
         val toolCallResult = try {
+          callInfo.project?.let { checkProjectTrusted(it) }
+
           application.messageBus.syncPublisher(ToolCallListener.TOPIC)
             .beforeMcpToolCall(mcpTool.descriptor, callInfo)
 
