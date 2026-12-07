@@ -12,6 +12,7 @@ import com.intellij.openapi.vcs.changes.shelf.ShelveChangesManager
 import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.testFramework.OpenProjectTaskBuilder
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.text.DateFormatUtil
@@ -103,6 +104,7 @@ class UnshelvedChangelistsCleaningTest {
     assert(beforeXmlInfo.exists())
     val element = JDOMUtil.load(beforeXmlInfo)
     val shelveChangesManager = ShelveChangesManager.getInstance(project)
+    timeoutRunBlocking { shelveChangesManager.scheduleShelvesLoading().await() }
     shelveChangesManager.loadState(element)
     shelfDir!!.refresh(false, true)
 
