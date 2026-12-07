@@ -39,7 +39,7 @@ import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentState
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadSubjectType
 import org.jetbrains.plugins.github.pullrequest.comment.ui.GHPRNewThreadCommentViewModel
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
@@ -88,7 +88,7 @@ internal class UpdateableGHPRTimelineThreadViewModel internal constructor(
   private val dataContext: GHPRDataContext,
   private val dataProvider: GHPRDataProvider,
   private val viewModelWithTextCompletion: GHViewModelWithTextCompletion,
-  initialData: GHPullRequestReviewThread,
+  initialData: GHPullRequestReviewThreadDTO,
 ) : GHPRTimelineThreadViewModel {
   private val cs = parentCs.childScope("GitHub Pull Request Timeline Thread View Model")
   private val reviewData: GHPRReviewDataProvider = dataProvider.reviewData
@@ -205,11 +205,11 @@ internal class UpdateableGHPRTimelineThreadViewModel internal constructor(
     showDiffRequests.tryEmit(selection)
   }
 
-  fun update(data: GHPullRequestReviewThread) {
+  fun update(data: GHPullRequestReviewThreadDTO) {
     dataState.value = data
   }
 
-  private fun calcDiffWithAnchor(thread: GHPullRequestReviewThread): Pair<PatchHunk, LineRange?>? {
+  private fun calcDiffWithAnchor(thread: GHPullRequestReviewThreadDTO): Pair<PatchHunk, LineRange?>? {
     // GitHub returns an empty diff hunk for file-level comments and some outdated threads: there is nothing to anchor a diff to.
     if (thread.diffHunk.isBlank()) return null
 

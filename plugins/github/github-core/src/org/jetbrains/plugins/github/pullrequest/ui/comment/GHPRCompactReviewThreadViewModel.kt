@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.pullrequest.comment.ui.GHPRNewThreadCommentViewModel
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
 import org.jetbrains.plugins.github.pullrequest.data.provider.GHPRDataProvider
@@ -68,8 +68,8 @@ internal class UpdateableGHPRCompactReviewThreadViewModel(
   parentCs: CoroutineScope,
   private val dataContext: GHPRDataContext,
   private val dataProvider: GHPRDataProvider,
-  initialData: GHPullRequestReviewThread,
-  private val viewModelWithTextCompletion: GHViewModelWithTextCompletion
+  initialData: GHPullRequestReviewThreadDTO,
+  private val viewModelWithTextCompletion: GHViewModelWithTextCompletion,
 ) : GHPRCompactReviewThreadViewModel {
   private val cs = parentCs.childScope(javaClass.name)
   private val reviewData: GHPRReviewDataProvider = dataProvider.reviewData
@@ -149,7 +149,7 @@ internal class UpdateableGHPRCompactReviewThreadViewModel(
     }
   }
 
-  fun update(data: GHPullRequestReviewThread) {
+  fun update(data: GHPullRequestReviewThreadDTO) {
     dataState.value = data
   }
 

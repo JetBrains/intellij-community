@@ -38,7 +38,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.plugins.github.api.data.GHUser
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.isVisible
 import org.jetbrains.plugins.github.api.data.pullrequest.mapToRange
 import org.jetbrains.plugins.github.pullrequest.config.GithubPullRequestsProjectUISettings
@@ -144,7 +144,7 @@ internal class GHPRDiffViewModelImpl(
 
   private val changeVmsMap = mutableMapOf<RefComparisonChange, StateFlow<GHPRDiffReviewViewModelImpl?>>()
 
-  private val threads: StateFlow<ComputedResult<List<GHPullRequestReviewThread>>> =
+  private val threads: StateFlow<ComputedResult<List<GHPullRequestReviewThreadDTO>>> =
     reviewDataProvider.threadsComputationFlow.stateInNow(cs, ComputedResult.loading())
 
   private val _discussionsViewOption: MutableStateFlow<DiscussionsViewOption> = MutableStateFlow(settings.editorReviewViewOption)
@@ -252,7 +252,7 @@ internal class GHPRDiffViewModelImpl(
 }
 
 private fun mapThreadsToChanges(
-  threadsData: List<GHPullRequestReviewThread>,
+  threadsData: List<GHPullRequestReviewThreadDTO>,
   viewOption: DiscussionsViewOption,
   changeVms: List<GHPRDiffChangeViewModel>,
 ): Map<String, GHPRReviewThreadDiffViewModel.MappingData> =
@@ -266,7 +266,7 @@ private fun mapThreadsToChanges(
 
 private fun findChangeVmForThread(
   changeVms: List<GHPRDiffChangeViewModel>,
-  threadData: GHPullRequestReviewThread,
+  threadData: GHPullRequestReviewThreadDTO,
 ): GHPRDiffChangeViewModel? {
   val filePath = threadData.path
   val commitSha = threadData.commit?.oid ?: return null
@@ -274,7 +274,7 @@ private fun findChangeVmForThread(
 }
 
 private fun mapThreadToChange(
-  threadData: GHPullRequestReviewThread,
+  threadData: GHPullRequestReviewThreadDTO,
   viewOption: DiscussionsViewOption,
   changeVm: GHPRDiffChangeViewModel,
 ): GHPRReviewThreadDiffViewModel.MappingData {

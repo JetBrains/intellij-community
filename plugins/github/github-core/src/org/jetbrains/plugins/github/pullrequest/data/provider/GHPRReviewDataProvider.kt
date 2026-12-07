@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.plugins.github.api.data.GHPullRequestReviewEvent
 import org.jetbrains.plugins.github.api.data.GHUser
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPullRequestPendingReview
 import org.jetbrains.plugins.github.pullrequest.ui.comment.GHPRReviewCommentLocation
@@ -28,7 +28,7 @@ interface GHPRReviewDataProvider {
   val participantsNeedReloadSignal: Flow<Unit>
 
   suspend fun loadPendingReview(): GHPullRequestPendingReview?
-  suspend fun loadThreads(): List<GHPullRequestReviewThread>
+  suspend fun loadThreads(): List<GHPullRequestReviewThreadDTO>
 
   suspend fun signalPendingReviewNeedsReload()
   suspend fun signalThreadsNeedReload()
@@ -72,11 +72,11 @@ interface GHPRReviewDataProvider {
     startLine: Int,
     startSide: Side,
     fileName: String,
-  ): GHPullRequestReviewThread
+  ): GHPullRequestReviewThreadDTO
 
-  suspend fun resolveThread(id: String): GHPullRequestReviewThread
+  suspend fun resolveThread(id: String): GHPullRequestReviewThreadDTO
 
-  suspend fun unresolveThread(id: String): GHPullRequestReviewThread
+  suspend fun unresolveThread(id: String): GHPullRequestReviewThreadDTO
 
   fun participantsBatches(): Flow<List<GHUser>>
 }
@@ -84,5 +84,5 @@ interface GHPRReviewDataProvider {
 val GHPRReviewDataProvider.pendingReviewComputationFlow: Flow<ComputedResult<GHPullRequestPendingReview?>>
   get() = computationStateFlow(pendingReviewNeedsReloadSignal.withInitial(Unit)) { loadPendingReview() }
 
-val GHPRReviewDataProvider.threadsComputationFlow: Flow<ComputedResult<List<GHPullRequestReviewThread>>>
+val GHPRReviewDataProvider.threadsComputationFlow: Flow<ComputedResult<List<GHPullRequestReviewThreadDTO>>>
   get() = computationStateFlow(threadsNeedReloadSignal.withInitial(Unit)) { loadThreads() }

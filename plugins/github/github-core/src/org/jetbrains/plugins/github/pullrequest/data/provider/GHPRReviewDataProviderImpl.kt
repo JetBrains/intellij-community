@@ -23,7 +23,7 @@ import org.jetbrains.plugins.github.api.data.GHPullRequestReviewEvent
 import org.jetbrains.plugins.github.api.data.GHUser
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
 import org.jetbrains.plugins.github.pullrequest.data.GHPullRequestPendingReview
@@ -48,7 +48,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
   private val threadsLoader = LoaderWithMutableCache(cs) { reviewService.loadReviewThreads(pullRequestId) }
   override val threadsNeedReloadSignal = threadsLoader.updatedSignal
 
-  override suspend fun loadThreads(): List<GHPullRequestReviewThread> = threadsLoader.load()
+  override suspend fun loadThreads(): List<GHPullRequestReviewThreadDTO> = threadsLoader.load()
 
   override suspend fun signalThreadsNeedReload() {
     threadsLoader.clearCache()
@@ -202,7 +202,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
   }
 
   override suspend fun createThread(reviewId: String, body: String, line: Int, side: Side, startLine: Int, startSide: Side, fileName: String)
-    : GHPullRequestReviewThread {
+    : GHPullRequestReviewThreadDTO {
     try {
       val thread = reviewService.addThread(reviewId, body, line, side, startLine, startSide, fileName)
       withContext(NonCancellable) {
@@ -216,7 +216,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     }
   }
 
-  override suspend fun resolveThread(id: String): GHPullRequestReviewThread {
+  override suspend fun resolveThread(id: String): GHPullRequestReviewThreadDTO {
     val thread = reviewService.resolveThread(pullRequestId, id)
     withContext(NonCancellable) {
       updateThreads { list -> list.map { if (it.id == thread.id) thread else it } }
@@ -224,7 +224,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     return thread
   }
 
-  override suspend fun unresolveThread(id: String): GHPullRequestReviewThread {
+  override suspend fun unresolveThread(id: String): GHPullRequestReviewThreadDTO {
     val thread = reviewService.unresolveThread(pullRequestId, id)
     withContext(NonCancellable) {
       updateThreads { list -> list.map { if (it.id == thread.id) thread else it } }
@@ -248,7 +248,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     updateReview { if (it?.id == reviewId) updater(it) else it }
   }
 
-  private suspend fun updateThreads(updater: (List<GHPullRequestReviewThread>) -> List<GHPullRequestReviewThread>) {
+  private suspend fun updateThreads(updater: (List<GHPullRequestReviewThreadDTO>) -> List<GHPullRequestReviewThreadDTO>) {
     threadsLoader.updateLoaded {
       try {
         updater(it)
@@ -265,15 +265,17 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
 internal fun GHPullRequestPendingReviewDTO.toModel(): GHPullRequestPendingReview =
   GHPullRequestPendingReview(id, state, comments.totalCount)
 
-private fun updateCommentBody(threads: List<GHPullRequestReviewThread>, commentId: String, newBody: String) =
+private fun updateCommentBody(threads: List<GHPullRequestReviewThreadDTO>, commentId: String, newBody: String) =
   threads.map {
     it.copy(commentsNodes = GraphQLNodesDTO(it.comments.map { comment ->
       if (comment.id == commentId) comment.copy(body = newBody) else comment
     }))
   }
 
-private fun removeComment(threads: List<GHPullRequestReviewThread>,
-                          commentId: String): List<GHPullRequestReviewThread> = threads.mapNotNull {
+private fun removeComment(
+  threads: List<GHPullRequestReviewThreadDTO>,
+  commentId: String,
+): List<GHPullRequestReviewThreadDTO> = threads.mapNotNull {
   val comments = it.comments.filter { comment -> comment.id != commentId }
   if (comments.isEmpty())
     null

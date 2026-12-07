@@ -30,7 +30,7 @@ import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestMergeabili
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReview
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestShort
 import org.jetbrains.plugins.github.api.data.pullrequest.GHTeam
 import org.jetbrains.plugins.github.api.data.pullrequest.timeline.GHPRTimelineItem
@@ -454,7 +454,7 @@ object GHGQLRequests {
       repository: GHRepositoryCoordinates,
       number: Long,
       pagination: GraphQLRequestPagination? = null,
-    ): GQLQuery<GraphQLPagedResponseDataDTO<GHPullRequestReviewThread>> =
+    ): GQLQuery<GraphQLPagedResponseDataDTO<GHPullRequestReviewThreadDTO>> =
       GQLQuery.TraversedParsed(
         repository.serverPath.toGraphQLUrl(), GHGQLQueries.pullRequestReviewThreads,
         parameters(repository, number, pagination),
@@ -464,8 +464,8 @@ object GHGQLRequests {
         withOperationName("get review threads")
       }
 
-    private class ThreadsConnection(pageInfo: GraphQLCursorPageInfoDTO, nodes: List<GHPullRequestReviewThread?> = listOf())
-      : GraphQLConnectionDTO<GHPullRequestReviewThread>(pageInfo, nodes.filterNotNull())
+    private class ThreadsConnection(pageInfo: GraphQLCursorPageInfoDTO, nodes: List<GHPullRequestReviewThreadDTO?> = listOf()) :
+      GraphQLConnectionDTO<GHPullRequestReviewThreadDTO>(pageInfo, nodes.filterNotNull())
 
     fun commits(
       repository: GHRepositoryCoordinates,
@@ -679,7 +679,7 @@ object GHGQLRequests {
       fun addThread(
         server: GithubServerPath, reviewId: String,
         body: String, line: Int, side: Side, startLine: Int, startSide: Side, fileName: String,
-      ): GQLQuery<GHPullRequestReviewThread> {
+      ): GQLQuery<GHPullRequestReviewThreadDTO> {
         val params = mutableMapOf("pullRequestReviewId" to reviewId,
                                   "path" to fileName,
                                   "side" to side.name,
@@ -693,7 +693,7 @@ object GHGQLRequests {
         return GQLQuery.TraversedParsed(
           server.toGraphQLUrl(), GHGQLQueries.addPullRequestReviewThread,
           params,
-          GHPullRequestReviewThread::class.java,
+          GHPullRequestReviewThreadDTO::class.java,
           "addPullRequestReviewThread", "thread"
         ).apply {
           withOperation(GithubApiRequestOperation.GraphQLCreateReviewThread)
@@ -701,22 +701,22 @@ object GHGQLRequests {
         }
       }
 
-      fun resolveThread(server: GithubServerPath, threadId: String): GQLQuery<GHPullRequestReviewThread> =
+      fun resolveThread(server: GithubServerPath, threadId: String): GQLQuery<GHPullRequestReviewThreadDTO> =
         GQLQuery.TraversedParsed(
           server.toGraphQLUrl(), GHGQLQueries.resolveReviewThread,
           mapOf("threadId" to threadId),
-          GHPullRequestReviewThread::class.java,
+          GHPullRequestReviewThreadDTO::class.java,
           "resolveReviewThread", "thread"
         ).apply {
           withOperation(GithubApiRequestOperation.GraphQLResolveReviewThread)
           withOperationName("resolve review thread")
         }
 
-      fun unresolveThread(server: GithubServerPath, threadId: String): GQLQuery<GHPullRequestReviewThread> =
+      fun unresolveThread(server: GithubServerPath, threadId: String): GQLQuery<GHPullRequestReviewThreadDTO> =
         GQLQuery.TraversedParsed(
           server.toGraphQLUrl(), GHGQLQueries.unresolveReviewThread,
           mapOf("threadId" to threadId),
-          GHPullRequestReviewThread::class.java,
+          GHPullRequestReviewThreadDTO::class.java,
           "unresolveReviewThread", "thread"
         ).apply {
           withOperation(GithubApiRequestOperation.GraphQLUnresolveReviewThread)

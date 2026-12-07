@@ -268,7 +268,7 @@ class GHPullRequestReviewThreadTest {
     val thread = Util.createPRThread(subjectType = GHPullRequestReviewThreadSubjectType.FILE)
 
     val json = GithubApiContentHelper.toJson(thread, gqlNaming = true)
-    val parsed = GithubApiContentHelper.fromJson(json, GHPullRequestReviewThread::class.java, gqlNaming = true)
+    val parsed = GithubApiContentHelper.fromJson(json, GHPullRequestReviewThreadDTO::class.java, gqlNaming = true)
 
     assertThat(parsed.subjectType).isEqualTo(GHPullRequestReviewThreadSubjectType.FILE)
   }
@@ -280,7 +280,7 @@ class GHPullRequestReviewThreadTest {
     // Older GitHub Enterprise servers may not return the field at all.
     val jsonWithoutSubjectType = GithubApiContentHelper.toJson(thread, gqlNaming = true)
       .replace(Regex(""""subjectType"\s*:\s*"[^"]*"\s*,?"""), "")
-    val parsed = GithubApiContentHelper.fromJson(jsonWithoutSubjectType, GHPullRequestReviewThread::class.java, gqlNaming = true)
+    val parsed = GithubApiContentHelper.fromJson(jsonWithoutSubjectType, GHPullRequestReviewThreadDTO::class.java, gqlNaming = true)
 
     assertThat(parsed.subjectType).isEqualTo(GHPullRequestReviewThreadSubjectType.LINE)
   }
@@ -368,7 +368,7 @@ class GHPullRequestReviewThreadTest {
       originalCommit: Commit? = null,
 
       subjectType: GHPullRequestReviewThreadSubjectType = GHPullRequestReviewThreadSubjectType.LINE,
-    ): GHPullRequestReviewThread = GHPullRequestReviewThread(
+    ): GHPullRequestReviewThreadDTO = GHPullRequestReviewThreadDTO(
       id = "",
       isResolved = false,
       isOutdated = false,

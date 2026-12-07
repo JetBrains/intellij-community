@@ -14,11 +14,11 @@ import git4idea.changes.GitTextFilePatchWithHistory
 import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.GHCommitHash
 import org.jetbrains.plugins.github.api.data.GHNode
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread.Companion.LOG
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO.Companion.LOG
 import java.util.Date
 
 @GraphQLFragment("/graphql/fragment/pullRequestReviewThread.graphql")
-data class GHPullRequestReviewThread(
+data class GHPullRequestReviewThreadDTO(
   override val id: String,
   val isResolved: Boolean,
   val isOutdated: Boolean,
@@ -64,11 +64,11 @@ data class GHPullRequestReviewThread(
   val reviewId: String? = root.reviewId
 
   companion object {
-    internal val LOG = Logger.getInstance(GHPullRequestReviewThread::class.java)
+    internal val LOG = Logger.getInstance(GHPullRequestReviewThreadDTO::class.java)
   }
 }
 
-fun GHPullRequestReviewThread.isVisible(viewOption: DiscussionsViewOption): Boolean =
+fun GHPullRequestReviewThreadDTO.isVisible(viewOption: DiscussionsViewOption): Boolean =
   when (viewOption) {
     DiscussionsViewOption.ALL -> true
     DiscussionsViewOption.UNRESOLVED_ONLY -> !isResolved
@@ -84,13 +84,13 @@ private data class LineOnCommit(
   val lineIndex: Int,
 )
 
-fun GHPullRequestReviewThread.mapToLeftSideLine(diffData: GitTextFilePatchWithHistory): Int? =
+fun GHPullRequestReviewThreadDTO.mapToLeftSideLine(diffData: GitTextFilePatchWithHistory): Int? =
   mapToSidedLine(diffData, Side.LEFT)
 
-fun GHPullRequestReviewThread.mapToRightSideLine(diffData: GitTextFilePatchWithHistory): Int? =
+fun GHPullRequestReviewThreadDTO.mapToRightSideLine(diffData: GitTextFilePatchWithHistory): Int? =
   mapToSidedLine(diffData, Side.RIGHT)
 
-private fun GHPullRequestReviewThread.mapToSidedLine(
+private fun GHPullRequestReviewThreadDTO.mapToSidedLine(
   diffData: GitTextFilePatchWithHistory,
   side: Side,
 ): Int? {
@@ -98,7 +98,7 @@ private fun GHPullRequestReviewThread.mapToSidedLine(
   return diffData.forcefullyMapLine(fromCommit, lineIndex - 1, side)
 }
 
-fun GHPullRequestReviewThread.mapToRange(
+fun GHPullRequestReviewThreadDTO.mapToRange(
   diffData: GitTextFilePatchWithHistory,
   sideBias: Side = Side.LEFT,
 ): DiffLineRange? {
@@ -118,7 +118,7 @@ fun GHPullRequestReviewThread.mapToRange(
   return (initialStartSide to initialStartLine) to (initialEndSide to initialEndLine)
 }
 
-private fun GHPullRequestReviewThread.mapToLocation(
+private fun GHPullRequestReviewThreadDTO.mapToLocation(
   diffData: GitTextFilePatchWithHistory,
   startOrEnd: StartOrEnd,
   sideBias: Side,
@@ -128,7 +128,7 @@ private fun GHPullRequestReviewThread.mapToLocation(
 }
 
 
-fun GHPullRequestReviewThread.mapToInEditorRange(diffData: GitTextFilePatchWithHistory): IntRange? {
+fun GHPullRequestReviewThreadDTO.mapToInEditorRange(diffData: GitTextFilePatchWithHistory): IntRange? {
   val threadData = this
 
   // already on latest and there's a mapped line, then use that one
@@ -160,7 +160,7 @@ fun GHPullRequestReviewThread.mapToInEditorRange(diffData: GitTextFilePatchWithH
  * @param sideBias Indicates what side we would prefer the lines to be mapped to.
  * We choose the line and commit that are closest to the preferred side.
  */
-private fun GHPullRequestReviewThread.lineOnCommit(
+private fun GHPullRequestReviewThreadDTO.lineOnCommit(
   diffData: GitTextFilePatchWithHistory,
   startOrEnd: StartOrEnd,
   sideBias: Side,

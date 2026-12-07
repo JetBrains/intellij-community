@@ -17,7 +17,7 @@ import org.jetbrains.plugins.github.api.data.GHUser
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReview
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
 
@@ -33,11 +33,11 @@ class GHPRReviewServiceImpl(private val securityService: GHPRSecurityService,
       LOG.info("Error occurred while loading pending review", it)
     }
 
-  override suspend fun loadReviewThreads(pullRequestId: GHPRIdentifier): List<GHPullRequestReviewThread> =
+  override suspend fun loadReviewThreads(pullRequestId: GHPRIdentifier): List<GHPullRequestReviewThreadDTO> =
     runCatching {
       ApiPageUtil.createGQLPagesFlow {
         requestExecutor.execute(GHGQLRequests.PullRequest.reviewThreads(repository, pullRequestId.number, it))
-      }.fold(mutableListOf<GHPullRequestReviewThread>()) { acc, value ->
+      }.fold(mutableListOf<GHPullRequestReviewThreadDTO>()) { acc, value ->
         acc.addAll(value.nodes)
         acc
       }
@@ -119,21 +119,21 @@ class GHPRReviewServiceImpl(private val securityService: GHPRSecurityService,
     }
 
   override suspend fun addThread(reviewId: String, body: String, line: Int, side: Side, startLine: Int, startSide: Side, fileName: String)
-    : GHPullRequestReviewThread = runCatching {
+          : GHPullRequestReviewThreadDTO = runCatching {
     requestExecutor.execute(GHGQLRequests.PullRequest.Review
                               .addThread(repository.serverPath, reviewId, body, line, side, startLine, startSide, fileName))
   }.processErrorAndGet {
     LOG.info("Error occurred while adding review thread", it)
   }
 
-  override suspend fun resolveThread(pullRequestId: GHPRIdentifier, id: String): GHPullRequestReviewThread =
+  override suspend fun resolveThread(pullRequestId: GHPRIdentifier, id: String): GHPullRequestReviewThreadDTO =
     runCatching {
       requestExecutor.execute(GHGQLRequests.PullRequest.Review.resolveThread(repository.serverPath, id))
     }.processErrorAndGet {
       LOG.info("Error occurred while resolving review thread", it)
     }
 
-  override suspend fun unresolveThread(pullRequestId: GHPRIdentifier, id: String): GHPullRequestReviewThread =
+  override suspend fun unresolveThread(pullRequestId: GHPRIdentifier, id: String): GHPullRequestReviewThreadDTO =
     runCatching {
       requestExecutor.execute(GHGQLRequests.PullRequest.Review.unresolveThread(repository.serverPath, id))
     }.processErrorAndGet {

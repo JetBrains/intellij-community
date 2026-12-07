@@ -14,7 +14,7 @@ import kotlinx.coroutines.test.runTest
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewState
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
 import org.jetbrains.plugins.github.pullrequest.data.service.GHPRReviewService
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -136,7 +136,7 @@ class GHPRReviewDataProviderImplTest {
 
   @Test
   fun testCachingThreadsLoad() = runTest {
-    val result = mockk<List<GHPullRequestReviewThread>>()
+    val result = mockk<List<GHPullRequestReviewThreadDTO>>()
     coEvery { reviewService.loadReviewThreads(PR_ID) } returns result
     coEvery { reviewService.getReviewParticipantsBatchesFlow(eq(PR_ID)) } returns mockk()
 

@@ -32,7 +32,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.mapToLeftSideLine
 import org.jetbrains.plugins.github.api.data.pullrequest.mapToRightSideLine
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
@@ -61,7 +61,7 @@ internal interface GHPRThreadsViewModels {
   fun cancelNewComment(change: RefComparisonChange, side: Side, lineIdx: Int)
 
   data class ThreadMappingData(
-    val threadData: GHPullRequestReviewThread,
+    val threadData: GHPullRequestReviewThreadDTO,
     val change: RefComparisonChange?,
     val diffData: GitTextFilePatchWithHistory?,
   )
@@ -115,7 +115,7 @@ internal class GHPRThreadsViewModelsImpl(
   private val unorderedCompactThreads: StateFlow<Collection<GHPRCompactReviewThreadViewModel>> =
     dataProvider.reviewData.threadsComputationFlow
       .transformConsecutiveSuccesses(false) {
-        mapDataToModel(GHPullRequestReviewThread::id,
+        mapDataToModel(GHPullRequestReviewThreadDTO::id,
                        { createThread(it) },
                        { update(it) })
       }.map { it.getOrNull().orEmpty() }
@@ -133,7 +133,7 @@ internal class GHPRThreadsViewModelsImpl(
         }
       }
 
-  private fun CoroutineScope.createThread(initialData: GHPullRequestReviewThread) =
+  private fun CoroutineScope.createThread(initialData: GHPullRequestReviewThreadDTO) =
     UpdateableGHPRCompactReviewThreadViewModel(project, this, dataContext, dataProvider, initialData, viewModelWithTextCompletion)
 
   override val threadMappingData: StateFlow<Map<String, GHPRThreadsViewModels.ThreadMappingData>> =
@@ -142,7 +142,7 @@ internal class GHPRThreadsViewModelsImpl(
         combine(this, changesFetchFlow) { threads, allChangesOrNull ->
           val allChanges = allChangesOrNull.getOrNull() ?: return@combine null
 
-          threads.associateBy(GHPullRequestReviewThread::id) { threadData ->
+          threads.associateBy(GHPullRequestReviewThreadDTO::id) { threadData ->
             val commitOid = threadData.commit?.oid
                             ?: return@associateBy GHPRThreadsViewModels.ThreadMappingData(threadData, null, null)
             val change = allChanges.findCumulativeChange(commitOid, threadData.path)
@@ -261,7 +261,7 @@ internal class GHPRThreadsViewModelsImpl(
 
     private fun createSortedThreadPositionsAndIds(
       allChanges: GitBranchComparisonResult,
-      allThreads: List<GHPullRequestReviewThread>,
+      allThreads: List<GHPullRequestReviewThreadDTO>,
       newComments: Array<NewCommentAndPosition>,
     ): TreeSet<ThreadIdAndPosition> {
       val changeIndices = allChanges.changes.mapIndexed { idx, change -> change to idx }.toMap()

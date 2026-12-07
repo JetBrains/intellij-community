@@ -8,7 +8,7 @@ import org.jetbrains.plugins.github.api.data.GHUser
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReview
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThread
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
 
@@ -17,7 +17,7 @@ interface GHPRReviewService {
 
   suspend fun loadPendingReview(pullRequestId: GHPRIdentifier): GHPullRequestPendingReviewDTO?
 
-  suspend fun loadReviewThreads(pullRequestId: GHPRIdentifier): List<GHPullRequestReviewThread>
+    suspend fun loadReviewThreads(pullRequestId: GHPRIdentifier): List<GHPullRequestReviewThreadDTO>
 
   suspend fun createReview(pullRequestId: GHPRIdentifier,
                            event: GHPullRequestReviewEvent? = null,
@@ -35,15 +35,23 @@ interface GHPRReviewService {
 
   suspend fun addComment(reviewId: String, body: String, commitSha: String, fileName: String, diffLine: Int): GHPullRequestReviewComment
 
-  suspend fun addThread(reviewId: String, body: String, line: Int, side: Side, startLine: Int, startSide: Side, fileName: String): GHPullRequestReviewThread
+    suspend fun addThread(
+      reviewId: String,
+      body: String,
+      line: Int,
+      side: Side,
+      startLine: Int,
+      startSide: Side,
+      fileName: String,
+    ): GHPullRequestReviewThreadDTO
 
   suspend fun deleteComment(pullRequestId: GHPRIdentifier, commentId: String): GHPullRequestPendingReviewDTO
 
   suspend fun updateComment(pullRequestId: GHPRIdentifier, commentId: String, newText: String): GHPullRequestReviewComment
 
-  suspend fun resolveThread(pullRequestId: GHPRIdentifier, id: String): GHPullRequestReviewThread
+    suspend fun resolveThread(pullRequestId: GHPRIdentifier, id: String): GHPullRequestReviewThreadDTO
 
-  suspend fun unresolveThread(pullRequestId: GHPRIdentifier, id: String): GHPullRequestReviewThread
+    suspend fun unresolveThread(pullRequestId: GHPRIdentifier, id: String): GHPullRequestReviewThreadDTO
 
   fun getReviewParticipantsBatchesFlow(pullRequestId: GHPRIdentifier): Flow<List<GHUser>>
 }
