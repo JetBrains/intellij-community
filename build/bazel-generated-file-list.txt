@@ -275,6 +275,7 @@ fleet/rhizomedb.transactor.rebase fleet.rhizomedb.transactor.rebase
 fleet/rhizomedb.transactor.rebase/test fleet.rhizomedb.transactor.rebase.test
 fleet/rpc fleet.rpc
 fleet/rpc.server fleet.rpc.server
+fleet/rpc/test fleet.rpc.test
 fleet/test-runtime fleet.test.runtime
 fleet/util/codepoints fleet.util.codepoints
 fleet/util/codepoints/test fleet.util.codepoints.test

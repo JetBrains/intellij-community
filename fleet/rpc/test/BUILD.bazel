@@ -1,0 +1,65 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+
+### auto-generated section `build fleet.rpc.test` start
+create_kotlinc_options(
+    name = "custom_test",
+    opt_in = [
+        "kotlinx.coroutines.ExperimentalCoroutinesApi",
+        "kotlin.ExperimentalStdlibApi",
+        "kotlin.concurrent.atomics.ExperimentalAtomicApi",
+    ],
+    x_consistent_data_class_copy_visibility = True,
+    x_context_parameters = True,
+    x_lambdas = "class",
+)
+
+jvm_library(
+    name = "test_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "srcJvmTest/**/*.kt",
+            "srcJvmTest/**/*.java",
+            "srcJvmTest/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = ":custom_test",
+    module_name = "fleet.rpc.test",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "//fleet/rpc",
+        "//fleet/rpc.server",
+        "//fleet/util/core",
+        "//fleet/util/logging/slf4j",
+        "@lib//:slf4j-jdk14",
+        "@lib//:kotlin-stdlib",
+        "//fleet/test-runtime",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlinx/serialization/core",
+        "//libraries/kotlinx/serialization/json",
+    ],
+)
+### auto-generated section `build fleet.rpc.test` end
+
+### auto-generated section `iml fleet.rpc.test` start
+jps_module(
+    name = "fleet.rpc.test",
+    target = "test_test_lib",
+)
+### auto-generated section `iml fleet.rpc.test` end
+
+### auto-generated section `test fleet.rpc.test` start
+jps_test(
+    name = "test_test",
+    runtime_deps = [":test_test_lib"],
+)
+### auto-generated section `test fleet.rpc.test` end

@@ -44,6 +44,7 @@
       <module fileurl="file://$PROJECT_DIR$/fleet/rhizomedb.transactor.rebase/test/fleet.rhizomedb.transactor.rebase.test.iml" filepath="$PROJECT_DIR$/fleet/rhizomedb.transactor.rebase/test/fleet.rhizomedb.transactor.rebase.test.iml" />
       <module fileurl="file://$PROJECT_DIR$/fleet/rpc/fleet.rpc.iml" filepath="$PROJECT_DIR$/fleet/rpc/fleet.rpc.iml" />
       <module fileurl="file://$PROJECT_DIR$/fleet/rpc.server/fleet.rpc.server.iml" filepath="$PROJECT_DIR$/fleet/rpc.server/fleet.rpc.server.iml" />
+      <module fileurl="file://$PROJECT_DIR$/fleet/rpc/test/fleet.rpc.test.iml" filepath="$PROJECT_DIR$/fleet/rpc/test/fleet.rpc.test.iml" />
       <module fileurl="file://$PROJECT_DIR$/fleet/test-runtime/fleet.test.runtime.iml" filepath="$PROJECT_DIR$/fleet/test-runtime/fleet.test.runtime.iml" />
       <module fileurl="file://$PROJECT_DIR$/fleet/util/codepoints/fleet.util.codepoints.iml" filepath="$PROJECT_DIR$/fleet/util/codepoints/fleet.util.codepoints.iml" />
       <module fileurl="file://$PROJECT_DIR$/fleet/util/codepoints/test/fleet.util.codepoints.test.iml" filepath="$PROJECT_DIR$/fleet/util/codepoints/test/fleet.util.codepoints.test.iml" />
