@@ -2,6 +2,7 @@
 package com.intellij.terminal.tests.reworked.frontend.session.ghostty
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.project.Project
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.tests.reworked.frontend.session.setDefault
@@ -35,6 +36,8 @@ internal abstract class GhosttyTerminalSessionTestCase {
   @Rule
   @JvmField
   val ruleChain: RuleChain = RuleChain(projectRule, disposableRule)
+
+  protected val project: Project get() = projectRule.project
 
   /** Disposed at the end of each test; for registering per-test cleanup. */
   protected val testDisposable: Disposable get() = disposableRule.disposable

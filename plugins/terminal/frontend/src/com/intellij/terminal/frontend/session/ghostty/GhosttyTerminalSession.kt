@@ -16,6 +16,7 @@ import com.intellij.terminal.emulator.TerminalGridGeometry
 import com.intellij.terminal.emulator.TerminalListener
 import com.intellij.terminal.emulator.createTerminalEmulator
 import com.intellij.terminal.emulator.restoreTerminalEmulator
+import com.intellij.terminal.frontend.session.TerminalClipboardWriter
 import com.intellij.terminal.frontend.session.TerminalShellIntegrationController
 import com.intellij.terminal.frontend.session.addWorkingDirectoryListener
 import com.intellij.terminal.frontend.session.getInitialWorkingDirectory
@@ -84,6 +85,8 @@ import kotlin.time.Duration.Companion.milliseconds
  *   `TerminalShellIntegrationEvent`s (and the shell-integration state flag).
  *   Each command forces a projection at its own position, off the [OUTPUT_POLL_INTERVAL] cadence.
  * - the bell ([TerminalListener.onBell]) becomes a `TerminalBeepEvent`;
+ * - a clipboard write of the program ([TerminalListener.onClipboardWrite]) goes to [TerminalClipboardWriter]
+ *   during the write to the emulator, and not through [getOutputFlow];
  * - emulator responses ([TerminalListener.onRespondToHost]) and input events are
  *   written back to the PTY;
  * - key and mouse events ([processKeyEvent] / [processMouseEvent]) are encoded into
