@@ -196,7 +196,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("extractFunctionModifier", pattern = Patterns.KT_OR_KTS)
         }
 
-        testClass<AbstractK2InplaceIntroduceFunctionTest> {
+        testClass<AbstractK2InplaceIntroduceFunctionTest>(junit5 = Junit5Suite()) {
             model("extractFunctionInplace")
         }
 
