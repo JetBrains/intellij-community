@@ -284,6 +284,7 @@ fleet/util/logging/api fleet.util.logging.api
 fleet/util/logging/slf4j fleet.util.logging.slf4j
 fleet/util/multiplatform fleet.util.multiplatform
 fleet/util/serialization fleet.util.serialization
+fleet/util/serialization/test fleet.util.serialization.test
 grid/api intellij.grid
 grid/core-impl intellij.grid.core.impl
 grid/csv intellij.grid.csv.core.impl
