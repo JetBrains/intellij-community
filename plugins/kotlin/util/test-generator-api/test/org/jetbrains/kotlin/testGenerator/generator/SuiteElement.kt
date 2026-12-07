@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.testGenerator.generator.methods.GetTestPlatformMetho
 import org.jetbrains.kotlin.testGenerator.generator.methods.RunTestMethod
 import org.jetbrains.kotlin.testGenerator.generator.methods.SetUpMethod
 import org.jetbrains.kotlin.testGenerator.generator.methods.TestCaseMethod
+import org.jetbrains.kotlin.testGenerator.model.DEFAULT_TEST_METHOD_NAME
 import org.jetbrains.kotlin.testGenerator.model.TAnnotation
 import org.jetbrains.kotlin.testGenerator.model.TGroup
 import org.jetbrains.kotlin.testGenerator.model.TModel
@@ -264,7 +265,9 @@ class SuiteElement private constructor(
                 appendList(nestedSuites, separator = "\n\n") { with(it) { renderKotlin() } }
             }
             else {
-                appendList(methods.filterIsInstance<TestCaseMethod>(), separator = "\n\n") { with(it) { renderKotlin() } }
+                appendList(methods.filterIsInstance<TestCaseMethod>(), separator = "\n\n") {
+                    with(it) { renderKotlin(model.testMethodName.takeIf { name -> name != DEFAULT_TEST_METHOD_NAME }) }
+                }
             }
         }
     }

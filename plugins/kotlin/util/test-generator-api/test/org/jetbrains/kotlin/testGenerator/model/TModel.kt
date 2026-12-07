@@ -67,13 +67,16 @@ object Patterns {
     val KT_WITHOUT_DOT_AND_FIR_PREFIX: ModelMatcher = forRegex("""^([^.]+)(?<!\.fir)\.kt$""")
 }
 
+/** The method that a generated test calls when its model names no other method. */
+const val DEFAULT_TEST_METHOD_NAME: String = "doTest"
+
 fun MutableTSuite.model(
     path: String,
     pattern: ModelMatcher = Patterns.KT,
     isRecursive: Boolean = true,
     isIgnored: Boolean = false,
     testClassName: String = File(path).toJavaIdentifier().capitalize(),
-    testMethodName: String = "doTest",
+    testMethodName: String = DEFAULT_TEST_METHOD_NAME,
     flatten: Boolean = false,
     targetBackend: TargetBackend = TargetBackend.ANY,
     excludedDirectories: List<String> = emptyList(),

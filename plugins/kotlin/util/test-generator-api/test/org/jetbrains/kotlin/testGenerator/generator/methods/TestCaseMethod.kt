@@ -57,13 +57,20 @@ data class TestCaseMethod(
         }
     }
 
-    /** JUnit 5 counterpart of [render]: a `@Test fun` that delegates to the base's `runTest` bridge. */
-    fun Code.renderKotlin() {
+    /**
+     * JUnit 5 counterpart of [render]: a `@Test fun` that delegates to the base's `runTest` bridge.
+     * When [testMethodName] is set, the call also passes a reference to that method of the base.
+     */
+    fun Code.renderKotlin(testMethodName: String? = null) {
         if (ignored) return
         appendLine("@Test")
         appendLine("@TestMetadata(\"$localPath\")")
         appendBlock("fun $methodName()") {
-            append("runTest(\"$contentRootPath\")")
+            if (testMethodName == null) {
+                append("runTest(\"$contentRootPath\")")
+            } else {
+                append("runTest(\"$contentRootPath\", ::$testMethodName)")
+            }
         }
     }
 }
