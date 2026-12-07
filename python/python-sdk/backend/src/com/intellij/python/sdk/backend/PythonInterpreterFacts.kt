@@ -1,6 +1,8 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.sdk.backend
 
+import com.jetbrains.python.PythonInfo
+import com.jetbrains.python.packaging.requirement.PyRequirementEnvMarkerType
 import org.jetbrains.annotations.ApiStatus
 import java.nio.file.Path
 
@@ -23,6 +25,11 @@ data class PythonInterpreterFacts(
    * interpreter library excludes them, and they stay roots of the interpreter.
    */
   val excludedFolders: Set<Path> = emptySet(),
+  /**
+   * The values of the PEP 508 environment markers of the interpreter, such as `sys_platform`, see [PythonInfo.markers].
+   * Empty before the first measure. A requirement whose marker does not match them does not apply to the interpreter.
+   */
+  val markers: Map<PyRequirementEnvMarkerType, String> = emptyMap(),
 )
 
 /**

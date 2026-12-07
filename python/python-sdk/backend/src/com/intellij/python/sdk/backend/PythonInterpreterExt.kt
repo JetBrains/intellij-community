@@ -34,6 +34,8 @@ import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence
 import com.jetbrains.python.PyNames
 import com.jetbrains.python.PythonInfo
 import com.jetbrains.python.errorProcessing.PyResult
+import com.jetbrains.python.packaging.PyRequirement
+import com.jetbrains.python.packaging.requirement.PyRequirementEnvMarkerType
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.run.PythonInterpreterTargetEnvironmentFactory
 import com.jetbrains.python.run.target.HelpersAwareTargetEnvironmentRequest
@@ -164,6 +166,22 @@ suspend fun PythonInterpreter.writePathMappings(mappings: PathMappingSettings) {
 val PythonInterpreter.languageLevel: LanguageLevel
   get() = PythonInterpreterDetails.getInstance(project).version(this)?.let { LanguageLevel.getLanguageLevelFromVersionStringStaticSafe(it) }
           ?: LanguageLevel.getDefault()
+
+/**
+ * The PEP 508 environment markers of this interpreter, see [PythonInterpreterDetails.markers]. Empty before the first
+ * probe. It never starts the interpreter, so an inspection can read it.
+ */
+@get:Internal
+val PythonInterpreter.environmentMarkers: Map<PyRequirementEnvMarkerType, String>
+  get() = PythonInterpreterDetails.getInstance(project).markers(this)
+
+/**
+ * Whether [requirement] applies to this interpreter: it has no environment marker, or its marker matches
+ * [environmentMarkers]. A marker variable without a value matches, so a requirement applies until the probe reads the
+ * markers, as before markers were read.
+ */
+@Internal
+fun PythonInterpreter.appliesTo(requirement: PyRequirement): Boolean = requirement.appliesTo(environmentMarkers)
 
 /**
  * The class roots of this interpreter: the directories its `sys.path` holds, the skeletons and the bundled stubs,

@@ -12,7 +12,9 @@ import com.intellij.python.junit5Tests.framework.pyProjectFixture
 import com.intellij.python.pyproject.model.evolution.setPythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreter
 import com.intellij.python.sdk.backend.PythonInterpreterDetails
+import com.intellij.python.sdk.backend.PythonInterpreterRecords
 import com.intellij.python.sdk.backend.PythonInterpreterRegistry
+import com.intellij.python.sdk.backend.key
 import com.intellij.python.sdk.backend.PythonInterpreterRoots
 import com.intellij.python.sdk.backend.addMockPythonInterpreter
 import com.intellij.testFramework.IndexingTestUtil
@@ -21,8 +23,10 @@ import com.intellij.testFramework.junit5.RegistryKeyAppLevel
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.util.xmlb.XmlSerializer
 import com.jetbrains.python.allure.Layers
 import com.jetbrains.python.allure.Subsystems
+import com.jetbrains.python.packaging.requirement.PyRequirementEnvMarkerType
 import com.jetbrains.python.psi.LanguageLevel
 import com.jetbrains.python.psi.impl.PythonLanguageLevelPusher
 import com.jetbrains.python.psi.impl.awaitPythonLanguageLevelsForTests
@@ -93,6 +97,33 @@ internal class PythonInterpreterDetailsTest {
 
       assertThat(details.writeVersion(interpreter, null)).isFalse()
       assertThat(details.version(interpreter)).isEqualTo(version)
+    }
+  }
+
+  /** The record saves the markers by their PEP 508 names, so a project reads them after a restart without a probe. */
+  @Test
+  fun `the markers that the probe read reach the record`(): Unit = timeoutRunBlocking {
+    withMockInterpreter { interpreter ->
+      val markers = mapOf(PyRequirementEnvMarkerType.SYS_PLATFORM to "win32", PyRequirementEnvMarkerType.OS_NAME to "nt")
+
+      assertThat(details.writeMarkers(interpreter, markers)).isTrue()
+
+      assertThat(details.markers(interpreter)).isEqualTo(markers)
+      val stored = checkNotNull(PythonInterpreterRecords.getInstance(projectFixture.get()).recordOf(interpreter.key))
+      assertThat(XmlSerializer.serialize(stored).getChild("markers")?.getChildren("marker")?.map { it.getAttributeValue("name") })
+        .containsExactly("os_name", "sys_platform")
+    }
+  }
+
+  @Test
+  fun `markers that the probe could not read leave the markers alone`(): Unit = timeoutRunBlocking {
+    withMockInterpreter { interpreter ->
+      val markers = mapOf(PyRequirementEnvMarkerType.SYS_PLATFORM to "linux")
+      details.writeMarkers(interpreter, markers)
+
+      assertThat(details.writeMarkers(interpreter, emptyMap())).isFalse()
+      assertThat(details.writeFacts(interpreter, details.facts(interpreter).copy(markers = emptyMap()))).isFalse()
+      assertThat(details.markers(interpreter)).isEqualTo(markers)
     }
   }
 

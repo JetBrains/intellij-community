@@ -15,17 +15,21 @@ import com.intellij.python.community.execService.execute
 import com.intellij.python.community.execService.python.PyHelper
 import com.intellij.python.community.execService.python.ZeroCodeVersionStringTransformer
 import com.intellij.python.community.execService.python.executeHelper
+import com.intellij.python.community.execService.python.probePythonInfo
 import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.concurrency.annotations.RequiresReadLockAbsence
 import com.jetbrains.python.PYTHON_VERSION_ARG
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyError
 import com.jetbrains.python.errorProcessing.PyResult
+import com.jetbrains.python.getOrNull
+import com.jetbrains.python.packaging.requirement.PyRequirementEnvMarkerType
 import com.jetbrains.python.sdk.impl.asBinToExecuteImpl
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * Reads the version and the `sys.path` of a Python environment by running its binary, see [PythonEnvironmentFacts].
+ * Reads the version, the environment markers and the `sys.path` of a Python environment by running its binary, see
+ * [PythonEnvironmentFacts].
  *
  * Only a local environment gets its `sys.path` here. A target environment gets its paths with its skeletons, because
  * they are local copies of the remote ones.
@@ -49,21 +53,41 @@ object PythonInterpreterProbe {
     PyResult.success(Unit)
   }
 
-  /** The facts of the environment that [binary] runs. A target gets only its version. */
+  /** The facts of the environment that [binary] runs. A target gets only its version and its markers. */
   internal suspend fun read(binary: BinaryToExec): PyResult<PythonEnvironmentFacts> {
-    val version = ExecService().execute(binary, Args(PYTHON_VERSION_ARG), processOutputTransformer = ZeroCodeVersionStringTransformer)
-      .getOr { return it }
+    val (version, markers) = versionAndMarkers(binary).getOr { return it }
     val path = when (binary) {
       is BinOnEel -> binary.path
-      is BinOnTarget -> return PyResult.success(PythonEnvironmentFacts(version, null))
+      is BinOnTarget -> return PyResult.success(PythonEnvironmentFacts(version, null, markers = markers))
     }
 
     val start = System.currentTimeMillis()
     val output = ExecService().executeHelper(binary, PyHelper(SYSPATH_HELPER)).getOr { return it }
     LOG.info("Reading sys.path of $path took ${System.currentTimeMillis() - start} ms")
     val sysPath = localSysPathOf(output.lines().filter { it.isNotBlank() }, path.getEelDescriptor())
-    return PyResult.success(PythonEnvironmentFacts(version, sysPath))
+    return PyResult.success(PythonEnvironmentFacts(version, sysPath, markers = markers))
   }
+
+  /**
+   * The version string of [binary], such as `Python 3.12.1`, and its environment markers, from one run of the
+   * interpreter, see [probePythonInfo]. The version string comes from `--version` when that run fails, and for GraalPy,
+   * whose `--version` names GraalPy and not Python.
+   */
+  private suspend fun versionAndMarkers(binary: BinaryToExec): PyResult<Pair<String, Map<PyRequirementEnvMarkerType, String>>> {
+    val info = binary.probePythonInfo().getOrNull()
+    val markers = info?.markers.orEmpty()
+    val version = info?.version?.takeIf { markers[PyRequirementEnvMarkerType.PLATFORM_PYTHON_IMPLEMENTATION] != GRAALPY_IMPLEMENTATION }
+    if (version != null) return PyResult.success("$PYTHON_VERSION_PREFIX$version" to markers)
+    val versionString = ExecService().execute(binary, Args(PYTHON_VERSION_ARG), processOutputTransformer = ZeroCodeVersionStringTransformer)
+      .getOr { return it }
+    return PyResult.success(versionString to markers)
+  }
+
+  /** The start of the version string that `--version` of CPython and PyPy prints. */
+  private const val PYTHON_VERSION_PREFIX = "Python "
+
+  /** The `platform_python_implementation` of GraalPy. */
+  private const val GRAALPY_IMPLEMENTATION = "GraalVM"
 
   private const val SYSPATH_HELPER = "syspath.py"
 }
@@ -77,7 +101,11 @@ internal class PythonEnvironmentProbeStep : PythonEnvironmentStep {
 
   override suspend fun update(context: PythonEnvironmentContext, facts: PythonEnvironmentFacts): PythonEnvironmentFacts =
     when (val read = PythonInterpreterProbe.read(context.binary)) {
-      is Result.Success -> facts.copy(version = read.result.version ?: facts.version, sysPath = read.result.sysPath ?: facts.sysPath)
+      is Result.Success -> facts.copy(
+        version = read.result.version ?: facts.version,
+        sysPath = read.result.sysPath ?: facts.sysPath,
+        markers = read.result.markers.ifEmpty { facts.markers },
+      )
       is Result.Failure -> facts.copy(awaitedError = read.error)
     }
 }
@@ -130,5 +158,6 @@ internal class PythonInterpreterBackgroundFactsStep : PythonInterpreterUpdateSte
 private suspend fun writeEnvironmentFacts(project: Project, interpreter: PythonInterpreter, facts: PythonEnvironmentFacts) {
   val details = PythonInterpreterDetails.getInstance(project)
   details.writeVersion(interpreter, facts.version)
+  details.writeMarkers(interpreter, facts.markers)
   facts.sysPath?.let { details.writeSysPath(interpreter, it) }
 }

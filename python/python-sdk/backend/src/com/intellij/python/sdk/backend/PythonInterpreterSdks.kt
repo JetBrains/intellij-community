@@ -176,6 +176,7 @@ internal fun recordOf(
       addedPaths += existing.addedPaths
       excludedPaths += existing.excludedPaths
       excludedFolders += existing.excludedFolders
+      markers += existing.markers
     }
     else {
       version = sdk.versionString

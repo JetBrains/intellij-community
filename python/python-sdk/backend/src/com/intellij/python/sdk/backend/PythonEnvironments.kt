@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.sdk.backend
 
+import com.jetbrains.python.packaging.requirement.PyRequirementEnvMarkerType
 import com.intellij.execution.target.FullPathOnTarget
 import com.intellij.execution.target.TargetedCommandLineBuilder
 import com.intellij.openapi.components.Service
@@ -115,6 +116,8 @@ data class PythonEnvironmentFacts(
    * skeletons, see [PythonEnvironmentStep.awaited].
    */
   val sysPath: List<String>? = null,
+  /** The PEP 508 environment markers, such as `sys_platform`, see [PythonInterpreterFacts.markers]. Empty when no update read them. */
+  val markers: Map<PyRequirementEnvMarkerType, String> = emptyMap(),
   /** Why an awaited step could not read the environment, or `null`, such as a probe of a binary that does not run. */
   val awaitedError: PyError? = null,
   /**

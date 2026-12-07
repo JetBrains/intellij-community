@@ -3,6 +3,7 @@ package com.jetbrains.python.packaging.requirement
 
 import org.jetbrains.annotations.ApiStatus
 
+/** A variable of a PEP 508 environment marker. Its name in a marker is the lowercase name of the entry. */
 @ApiStatus.Internal
 enum class PyRequirementEnvMarkerType() {
   OS_NAME,
@@ -15,5 +16,6 @@ enum class PyRequirementEnvMarkerType() {
   PYTHON_VERSION,
   PYTHON_FULL_VERSION,
   IMPLEMENTATION_VERSION,
+  IMPLEMENTATION_NAME,
   EXTRA
 }

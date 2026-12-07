@@ -89,6 +89,10 @@ class PythonInterpreterRecords(private val project: Project) : PersistentStateCo
     @XCollection(propertyElementName = "mappings")
     var pathMappings: MutableList<StoredPathMapping> = mutableListOf()
 
+    /** The PEP 508 environment markers of the interpreter, as the probe read them last, see [PythonInterpreterFacts.markers]. */
+    @XCollection(propertyElementName = "markers")
+    var markers: MutableList<StoredMarker> = mutableListOf()
+
     /**
      * The key of this record in the project at [projectDir], or `null` when its ref or its owner does not parse. A
      * project that is moved or renamed so reads its records at its new directory, as its modules read their
@@ -99,6 +103,16 @@ class PythonInterpreterRecords(private val project: Project) : PersistentStateCo
       val owner = PyInterpreterOwnerDir.parse(ownerDir) ?: return null
       return PythonInterpreterKey(owner.resolveIn(projectDir), ref)
     }
+  }
+
+  /** One environment marker of an interpreter, by its PEP 508 name, such as `sys_platform`, see [StoredInterpreter.markers]. */
+  @Tag("marker")
+  class StoredMarker {
+    @Attribute("name")
+    var name: String = ""
+
+    @Attribute("value")
+    var value: String = ""
   }
 
   /** One path mapping of a target interpreter, see [StoredInterpreter.pathMappings]. */
@@ -178,4 +192,5 @@ private fun PythonInterpreterRecords.StoredInterpreter.sameAs(other: PythonInter
   ownerDir == other.ownerDir && ref == other.ref && uuid == other.uuid && requirementsFile == other.requirementsFile &&
   addedPaths == other.addedPaths && excludedPaths == other.excludedPaths && excludedFolders == other.excludedFolders &&
   version == other.version && sysPath == other.sysPath &&
-  pathMappings.map { it.local to it.remote } == other.pathMappings.map { it.local to it.remote }
+  pathMappings.map { it.local to it.remote } == other.pathMappings.map { it.local to it.remote } &&
+  markers.map { it.name to it.value } == other.markers.map { it.name to it.value }

@@ -16,6 +16,7 @@ import com.intellij.python.community.execService.python.impl.execGetStdoutImpl
 import com.intellij.python.community.execService.python.impl.validatePythonAndGetInfoImpl
 import com.jetbrains.python.PythonInfo
 import com.jetbrains.python.errorProcessing.PyResult
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * Python binary itself (i.e python.exe)
@@ -53,9 +54,16 @@ suspend fun ExecService.executeHelper(
 @Deprecated("Currently used only for targets, for eel paths use PythonBinary.detectPythonEnvironment()", ReplaceWith(
   "PythonBinary.detectPythonEnvironment().mapResult { it.getPythonInfo() }"
 ))
-suspend fun PythonBinaryOnEelOrTarget.validatePythonAndGetInfo(): PyResult<PythonInfo> {
-  return ExecService().validatePythonAndGetInfoImpl(ExecutablePython.vanillaExecutablePython(this))
-}
+suspend fun PythonBinaryOnEelOrTarget.validatePythonAndGetInfo(): PyResult<PythonInfo> = probePythonInfo()
+
+/**
+ * Runs this python once and returns what it reports: its version, its threading model and its PEP 508 environment
+ * markers, see [PythonInfo.markers]. It is for the probe of the facts of an environment, which must ask the interpreter.
+ * A caller that needs only the version reads it from the files of the environment, see `PythonEnvironment.getPythonInfo`.
+ */
+@ApiStatus.Internal
+suspend fun PythonBinaryOnEelOrTarget.probePythonInfo(): PyResult<PythonInfo> =
+  ExecService().validatePythonAndGetInfoImpl(ExecutablePython.vanillaExecutablePython(this))
 
 /**
  * Execute [pythonCode] on [ExecutablePython] and (if exitcode is 0) return stdout

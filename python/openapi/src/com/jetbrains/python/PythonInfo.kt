@@ -2,6 +2,7 @@
 package com.jetbrains.python
 
 import com.intellij.openapi.util.NlsSafe
+import com.jetbrains.python.packaging.requirement.PyRequirementEnvMarkerType
 import com.jetbrains.python.psi.LanguageLevel
 import org.jetbrains.annotations.ApiStatus
 
@@ -17,6 +18,14 @@ data class PythonInfo(
    * to show a version should fall back to [languageLevel] rather than run the interpreter again for it.
    */
   val version: @NlsSafe String? = null,
+  /**
+   * The values of the PEP 508 environment markers that the interpreter reported, such as `sys_platform`. A variable
+   * that the interpreter could not report is not in the map. Empty when no probe asked for them. [EXTRA] is never in it:
+   * it is no property of the interpreter.
+   *
+   * [EXTRA]: PyRequirementEnvMarkerType.EXTRA
+   */
+  val markers: Map<PyRequirementEnvMarkerType, @NlsSafe String> = emptyMap(),
 ) : Comparable<PythonInfo> {
   // [version] takes no part in this, which is historical rather than considered: the comparator predates the field.
   // Arguably it should take part — a newer patch of the same language level is the better pick, by the same reasoning

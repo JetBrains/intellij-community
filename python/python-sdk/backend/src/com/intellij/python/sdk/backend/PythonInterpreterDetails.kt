@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.sdk.backend
 
+import com.jetbrains.python.packaging.requirement.PyRequirementEnvMarkerType
 import com.intellij.openapi.application.ApplicationManager
 import com.jetbrains.python.target.PyTargetAwareAdditionalData
 import com.intellij.openapi.application.PathManager
@@ -101,9 +102,16 @@ class PythonInterpreterDetails(private val project: Project, scope: CoroutineSco
   fun version(interpreter: PythonInterpreter): String? = facts(interpreter).version
 
   /**
+   * The PEP 508 environment markers of [interpreter], as the probe read them last, see [PythonInterpreterFacts.markers].
+   * Empty before the first probe, and always in the legacy flow, which keeps no markers.
+   */
+  fun markers(interpreter: PythonInterpreter): Map<PyRequirementEnvMarkerType, String> = facts(interpreter).markers
+
+  /**
    * Writes [facts] as the facts of [interpreter], where its flow keeps them, see [PythonInterpreterDetails]. A `null`
    * version is a probe that could not answer, so it leaves the version alone: a remote host that is down must not erase
-   * a good version. Returns whether a fact changed, and reports the change on [changes] only then.
+   * a good version. Empty markers leave the markers alone for the same reason. Returns whether a fact changed, and
+   * reports the change on [changes] only then.
    */
   suspend fun writeFacts(interpreter: PythonInterpreter, facts: PythonInterpreterFacts): Boolean {
     val written = facts.withVersionOf(facts(interpreter))
@@ -120,6 +128,10 @@ class PythonInterpreterDetails(private val project: Project, scope: CoroutineSco
   /** Writes [version] as the version of [interpreter], and keeps its other facts, see [writeFacts]. */
   suspend fun writeVersion(interpreter: PythonInterpreter, version: String?): Boolean =
     version != null && writeFacts(interpreter, facts(interpreter).copy(version = version))
+
+  /** Writes [markers] as the environment markers of [interpreter], and keeps its other facts, see [writeFacts]. */
+  suspend fun writeMarkers(interpreter: PythonInterpreter, markers: Map<PyRequirementEnvMarkerType, String>): Boolean =
+    markers.isNotEmpty() && writeFacts(interpreter, facts(interpreter).copy(markers = markers))
 
   /**
    * Writes [sysPath] as the `sys.path` of [interpreter], and keeps its other facts, see [writeFacts]. A path that is on
@@ -225,6 +237,7 @@ class PythonInterpreterDetails(private val project: Project, scope: CoroutineSco
       addedPaths = record?.addedPaths.orEmpty().mapNotNull(::urlToPathOrNull),
       excludedPaths = record?.excludedPaths.orEmpty().mapNotNullTo(HashSet(), ::urlToPathOrNull),
       excludedFolders = record?.excludedFolders.orEmpty().mapNotNullTo(HashSet(), ::urlToPathOrNull),
+      markers = record?.markers.orEmpty().markersOf(),
     )
   }
 
@@ -400,7 +413,7 @@ private suspend fun commitAsync(sdk: Sdk, change: (SdkModificator) -> Unit) {
 
 /** These facts, with the version of [current] when they have none: a probe that could not answer. */
 private fun PythonInterpreterFacts.withVersionOf(current: PythonInterpreterFacts): PythonInterpreterFacts =
-  if (version == null) copy(version = current.version) else this
+  copy(version = version ?: current.version, markers = markers.ifEmpty { current.markers })
 
 /** A copy of this record with [facts]. The record keeps what is no fact. */
 private fun PythonInterpreterRecords.StoredInterpreter.copyWith(facts: PythonInterpreterFacts): PythonInterpreterRecords.StoredInterpreter {
@@ -416,6 +429,7 @@ private fun PythonInterpreterRecords.StoredInterpreter.copyWith(facts: PythonInt
     pathMappings += source.pathMappings
     version = facts.version
     sysPath += facts.sysPath.map { it.toString() }.distinct()
+    markers += facts.markers.toStoredMarkers()
   }
 }
 
@@ -435,6 +449,7 @@ private fun PythonInterpreterRecords.StoredInterpreter.withPathMappings(
     this.pathMappings += pathMappings
     version = source.version
     sysPath += source.sysPath
+    markers += source.markers
   }
 }
 
@@ -452,6 +467,7 @@ private fun PythonInterpreterRecords.StoredInterpreter.withRequirementsFile(requ
     pathMappings += source.pathMappings
     version = source.version
     sysPath += source.sysPath
+    markers += source.markers
   }
 }
 
@@ -468,7 +484,22 @@ private fun requirementsFileOf(ownerDir: Path, path: Path): String {
 private fun PythonInterpreterRecords.StoredInterpreter.sameAsRecord(other: PythonInterpreterRecords.StoredInterpreter): Boolean =
   version == other.version && sysPath == other.sysPath &&
   addedPaths == other.addedPaths && excludedPaths.toSet() == other.excludedPaths.toSet() &&
-  excludedFolders.toSet() == other.excludedFolders.toSet()
+  excludedFolders.toSet() == other.excludedFolders.toSet() &&
+  markers.map { it.name to it.value } == other.markers.map { it.name to it.value }
+
+/** The markers of a record, by their PEP 508 names. A name that this build does not know is left out. */
+private fun List<PythonInterpreterRecords.StoredMarker>.markersOf(): Map<PyRequirementEnvMarkerType, String> =
+  mapNotNull { stored -> PyRequirementEnvMarkerType.entries.firstOrNull { it.name.lowercase() == stored.name }?.let { it to stored.value } }
+    .toMap()
+
+/** The form of [this] markers that a record saves, by their PEP 508 names, in the order of the marker types. */
+private fun Map<PyRequirementEnvMarkerType, String>.toStoredMarkers(): List<PythonInterpreterRecords.StoredMarker> =
+  entries.sortedBy { it.key.ordinal }.map { (type, value) ->
+    PythonInterpreterRecords.StoredMarker().apply {
+      name = type.name.lowercase()
+      this.value = value
+    }
+  }
 
 private fun PythonSdkAdditionalData?.addedPaths(): List<Path> = this?.addedPathFiles.orEmpty().mapNotNull(::nioPathOf)
 

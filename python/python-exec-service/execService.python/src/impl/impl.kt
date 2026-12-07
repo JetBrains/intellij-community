@@ -18,6 +18,7 @@ import com.jetbrains.python.PythonInfo
 import com.jetbrains.python.Result
 import com.jetbrains.python.errorProcessing.PyResult
 import com.jetbrains.python.errorProcessing.getOr
+import com.jetbrains.python.packaging.requirement.PyRequirementEnvMarkerType
 import com.jetbrains.python.psi.LanguageLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,20 +41,65 @@ private const val IS_GIL_ENABLED_FUNCTION = "_is_gil_enabled"
  */
 private val PYTHON_INFO_ARGS = arrayOf("-E", "-s", "-S", "-B", "-c")
 
+/** The first word of the line of the environment markers that [PYTHON_INFO_CMD] prints. */
+private const val MARKERS_LINE_PREFIX = "pep508"
+
 /**
- * Prints the version of the interpreter on one line, and `True` when the GIL is on, on the next line.
- *
- * One process answers both questions. An environment can run a startup hook on each start of the interpreter, so
- * the number of starts matters, see PY-88315. `sys.version` also removes the need for `--version`, which Python 2
- * writes to `stderr`, see https://bugs.python.org/issue18338.
+ * The PEP 508 environment markers that [PYTHON_INFO_CMD] reports, in the order of its line, with the Python expression of
+ * each, as `packaging.markers.default_environment` computes it. `i` is `sys.implementation`, or `None` on Python 2.
+ */
+private val MARKER_EXPRESSIONS: List<Pair<PyRequirementEnvMarkerType, String>> = listOf(
+  PyRequirementEnvMarkerType.OS_NAME to "os.name",
+  PyRequirementEnvMarkerType.SYS_PLATFORM to "sys.platform",
+  PyRequirementEnvMarkerType.PLATFORM_MACHINE to "platform.machine()",
+  PyRequirementEnvMarkerType.PLATFORM_PYTHON_IMPLEMENTATION to "platform.python_implementation()",
+  PyRequirementEnvMarkerType.PLATFORM_RELEASE to "platform.release()",
+  PyRequirementEnvMarkerType.PLATFORM_SYSTEM to "platform.system()",
+  PyRequirementEnvMarkerType.PLATFORM_VERSION to "platform.version()",
+  PyRequirementEnvMarkerType.PYTHON_VERSION to "'.'.join(platform.python_version_tuple()[:2])",
+  PyRequirementEnvMarkerType.PYTHON_FULL_VERSION to "platform.python_version()",
+  PyRequirementEnvMarkerType.IMPLEMENTATION_VERSION to
+    "'%d.%d.%d' % tuple(i.version[:3]) + ('' if i.version[3] == 'final' else i.version[3][0] + str(i.version[4]))",
+  PyRequirementEnvMarkerType.IMPLEMENTATION_NAME to "i.name",
+)
+
+/**
+ * Prints the environment markers on one line, after [MARKERS_LINE_PREFIX]: the values of [MARKER_EXPRESSIONS], in their
+ * order, separated by tabs. A value that fails is empty, and it costs no other line: the version comes first.
  */
 @Language("Python")
-private const val PYTHON_INFO_CMD =
+private val MARKERS_CODE: String = """
+  import os, platform
+  i = getattr(sys, 'implementation', None)
+  def f(g):
+      try:
+          return str(g()).replace(chr(9), ' ').replace(chr(10), ' ')
+      except Exception:
+          return ''
+  print('$MARKERS_LINE_PREFIX' + chr(9) + chr(9).join([f(g) for g in [${MARKER_EXPRESSIONS.joinToString { "lambda: ${it.second}" }}]]))
+""".trimIndent()
+
+/**
+ * Prints the version of the interpreter on one line, `True` when the GIL is on on the next line, and the environment
+ * markers on the last line, see [MARKERS_CODE].
+ *
+ * One process answers all of them. An environment can run a startup hook on each start of the interpreter, so the
+ * number of starts matters, see PY-88315. `sys.version` also removes the need for `--version`, which Python 2 writes to
+ * `stderr`, see https://bugs.python.org/issue18338. The markers run through `exec` of one string, so the command stays
+ * on one line and a failure of a marker is caught.
+ */
+@Language("Python")
+private val PYTHON_INFO_CMD: String =
   "from __future__ import print_function; import $SYS_MODULE; " +
   "print($SYS_MODULE.version.split()[0]); " +
   "print($SYS_MODULE.$IS_GIL_ENABLED_FUNCTION()) " +
   "if hasattr($SYS_MODULE, '$IS_GIL_ENABLED_FUNCTION') and callable(getattr($SYS_MODULE, '$IS_GIL_ENABLED_FUNCTION')) " +
-  "else print(True)"
+  "else print(True); " +
+  "exec(${pythonStringLiteral(MARKERS_CODE)})"
+
+/** [text] as a Python string literal on one line. */
+private fun pythonStringLiteral(text: String): String =
+  "'" + text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"
 
 internal suspend fun ExecService.validatePythonAndGetInfoImpl(python: ExecutablePython): PyResult<PythonInfo> =
   withContext(Dispatchers.IO) {
@@ -67,12 +113,15 @@ internal suspend fun ExecService.validatePythonAndGetInfoImpl(python: Executable
   }
 
 /**
- * Reads the two lines that [PYTHON_INFO_CMD] prints.
+ * Reads the lines that [PYTHON_INFO_CMD] prints: the version and the threading model, then the markers.
  *
- * The last two lines, because anything an environment prints of its own comes first, while the interpreter starts.
+ * The last lines, because anything an environment prints of its own comes first, while the interpreter starts. A line
+ * of markers that is missing gives no markers, and the two lines before it still give the version.
  */
 private fun parsePythonInfo(python: ExecutablePython, stdout: String): Result<PythonInfo, @NlsSafe String> {
-  val lines = stdout.lines().map { it.trim() }.filter { it.isNotEmpty() }.takeLast(2)
+  val all = stdout.lines().map { it.trim() }.filter { it.isNotEmpty() }
+  val markersLine = all.lastOrNull()?.takeIf { it == MARKERS_LINE_PREFIX || it.startsWith(MARKERS_LINE_PREFIX + "\t") }
+  val lines = (if (markersLine != null) all.dropLast(1) else all).takeLast(2)
   val version = if (lines.size == 2) lines[0] else null
   val languageLevel = version?.let { LanguageLevel.fromPythonVersionSafe(it) }
                       ?: return Result.failure(message("python.get.version.wrong.version", python.userReadableName, stdout))
@@ -81,7 +130,16 @@ private fun parsePythonInfo(python: ExecutablePython, stdout: String): Result<Py
     "False" -> false
     else -> return Result.failure(message("python.check.threading.fail"))
   }
-  return Result.success(PythonInfo(languageLevel, freeThreaded = !gilEnabled, version = version))
+  val markers = markersLine?.let(::parseMarkers).orEmpty()
+  return Result.success(PythonInfo(languageLevel, freeThreaded = !gilEnabled, version = version, markers = markers))
+}
+
+/** The markers of the line that [MARKERS_CODE] prints. An empty value is a marker that the interpreter did not report. */
+private fun parseMarkers(line: String): Map<PyRequirementEnvMarkerType, String> {
+  val values = line.removePrefix(MARKERS_LINE_PREFIX).removePrefix("\t").split('\t')
+  return MARKER_EXPRESSIONS.zip(values)
+    .filter { (_, value) -> value.isNotEmpty() }
+    .associate { (marker, value) -> marker.first to value }
 }
 
 internal suspend fun ExecService.execGetStdoutBoolImpl(python: ExecutablePython, command: @NlsSafe String): PyResult<Boolean> =
