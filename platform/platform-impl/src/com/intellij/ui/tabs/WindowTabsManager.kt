@@ -6,7 +6,6 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.impl.InternalUICustomization
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.openapi.util.registry.Registry
@@ -145,18 +144,6 @@ internal object WindowTabsManager : ProjectTabsHandler {
   fun isTabbedWindow(frame: JFrame): Boolean {
     val entry = findEntry(frame) ?: return false
     return model.isTabbed(entry)
-  }
-
-  /**
-   * Returns the projects of the tab group in the order of the tabs.
-   * Returns an empty list when [frame] does not share the tab group with other frames.
-   */
-  fun getTabGroupProjects(frame: JFrame): List<Project> {
-    val entry = findEntry(frame) ?: return emptyList()
-    if (!model.isTabbed(entry)) {
-      return emptyList()
-    }
-    return model.getGroupItems().mapNotNull { it.frame.frameHelper?.project }
   }
 
   /**

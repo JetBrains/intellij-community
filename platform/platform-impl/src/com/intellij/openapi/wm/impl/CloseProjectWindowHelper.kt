@@ -67,24 +67,23 @@ open class CloseProjectWindowHelper {
   }
 
   /**
-   * Returns the projects of the [WindowTabsManager] tab group of [project] when the close of the frame closes the whole group.
-   * Returns an empty list when the frame closes only its own tab, or when the frame is not in a tab group.
+   * Returns `true` when the frame of [project] is in a [WindowTabsManager] tab group, and the close of the frame closes the whole group.
+   * Returns `false` when the frame closes only its own tab.
    */
   @ApiStatus.Internal
-  protected open fun getTabGroupProjectsToClose(project: Project?): List<Project> {
+  protected open fun isCloseTabGroup(project: Project?): Boolean {
     if (project == null || !WindowTabsManager.enabled || isCloseTab(project)) {
-      return emptyList()
+      return false
     }
-    val frame = WindowManager.getInstance().getFrame(project) ?: return emptyList()
-    return WindowTabsManager.getTabGroupProjects(frame)
+    val frame = WindowManager.getInstance().getFrame(project) ?: return false
+    return WindowTabsManager.isTabbedWindow(frame)
   }
 
   @RequiresEdt
   open fun windowClosing(project: Project?) {
     WriteIntentReadAction.run {
-      val tabGroupProjects = getTabGroupProjectsToClose(project)
-      if (project != null && tabGroupProjects.isNotEmpty()) {
-        closeTabGroupAndShowWelcomeFrameIfNoProjectOpened(project, tabGroupProjects)
+      if (isCloseTabGroup(project)) {
+        quitApp()
         return@run
       }
 
@@ -113,26 +112,7 @@ open class CloseProjectWindowHelper {
 
   @RequiresEdt
   protected open fun closeProjectAndShowWelcomeFrameIfNoProjectOpened(project: Project?) {
-    closeProjectsAndShowWelcomeFrameIfNoProjectOpened(project, emptyList())
-  }
-
-  /**
-   * Closes [tabGroupProjects] in one pass, and [project] as the last one.
-   * Then shows the welcome screen once, when no project stays open.
-   */
-  @RequiresEdt
-  protected open fun closeTabGroupAndShowWelcomeFrameIfNoProjectOpened(project: Project, tabGroupProjects: List<Project>) {
-    closeProjectsAndShowWelcomeFrameIfNoProjectOpened(project, tabGroupProjects)
-  }
-
-  @RequiresEdt
-  private fun closeProjectsAndShowWelcomeFrameIfNoProjectOpened(project: Project?, otherProjects: List<Project>) {
     SaveAndSyncHandler.getInstance().withDisabledAutoSaveBlocking {
-      for (other in otherProjects) {
-        if (other !== project && other.isOpen) {
-          closeAndDisposeProject(other, keepFrame = false)
-        }
-      }
       if (project != null && project.isOpen) {
         // the welcome screen project opens in the frame of the last closed project
         val keepFrame = getNumberOfOpenedProjects() == 1 && opensWelcomeScreenProjectAfterClose(project)

@@ -134,21 +134,20 @@ class CloseProjectWindowHelperTest {
   }
 
   @Test
-  fun `on Windows closing a frame with project tabs closes the tab group`(): Unit = timeoutRunBlocking {
+  fun `on Windows closing a frame with project tabs leads to exit`(): Unit = timeoutRunBlocking {
     val project = ProjectManager.getInstance().defaultProject
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = false
 
-      override fun getNumberOfOpenedProjects() = 1
-      override fun getTabGroupProjectsToClose(project: Project?): List<Project> = listOfNotNull(project)
+      override fun getNumberOfOpenedProjects() = 2
+      override fun isCloseTabGroup(project: Project?): Boolean = true
     }
 
     withContext(Dispatchers.EDT) {
       helper.windowClosing(project)
     }
 
-    assertThat(helper.closedTabGroupProjects).containsExactly(project)
-    assertThat(helper.wasQuitAppCalled).isFalse()
+    assertThat(helper.wasQuitAppCalled).isTrue()
     assertThat(helper.wasShowWelcomeFrameIfNoProjectOpenedCalled).isFalse()
   }
 
@@ -159,23 +158,19 @@ class CloseProjectWindowHelperTest {
       override val isMacSystemMenu = false
 
       override fun getNumberOfOpenedProjects() = 2
-      override fun getTabGroupProjectsToClose(project: Project?): List<Project> = emptyList()
+      override fun isCloseTabGroup(project: Project?): Boolean = false
     }
 
     withContext(Dispatchers.EDT) {
       helper.windowClosing(project)
     }
 
-    assertThat(helper.closedTabGroupProjects).isNull()
     assertThat(helper.wasQuitAppCalled).isFalse()
     assertThat(helper.wasShowWelcomeFrameIfNoProjectOpenedCalled).isTrue()
   }
 }
 
 open class TestCloseProjectWindowHelper : CloseProjectWindowHelper() {
-  var closedTabGroupProjects: List<Project>? = null
-    private set
-
   var wasQuitAppCalled = false
     private set
 
@@ -192,10 +187,5 @@ open class TestCloseProjectWindowHelper : CloseProjectWindowHelper() {
   override fun closeProjectAndShowWelcomeFrameIfNoProjectOpened(project: Project?) {
     assertThat(wasShowWelcomeFrameIfNoProjectOpenedCalled).isFalse()
     wasShowWelcomeFrameIfNoProjectOpenedCalled = true
-  }
-
-  override fun closeTabGroupAndShowWelcomeFrameIfNoProjectOpened(project: Project, tabGroupProjects: List<Project>) {
-    assertThat(closedTabGroupProjects).isNull()
-    closedTabGroupProjects = tabGroupProjects
   }
 }
