@@ -2,6 +2,7 @@
 package com.intellij.platform.lsp
 
 import com.intellij.find.actions.FindUsagesAction
+import com.intellij.find.usages.api.Usage
 import com.intellij.find.usages.impl.DefaultUsageSearchParameters
 import com.intellij.model.search.SearchService
 import com.intellij.openapi.actionSystem.ActionManager
@@ -13,6 +14,7 @@ import com.intellij.openapi.project.DumbService
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspFindReferencesCustomizer
 import com.intellij.platform.lsp.api.customization.LspFindReferencesDisabled
+import com.intellij.platform.lsp.common.UnansweredRequest
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.common.nullResponse
 import com.intellij.platform.lsp.impl.features.usages.LspSearchTarget
@@ -21,6 +23,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.common.waitUntilAssertSucceeds
 import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
@@ -28,10 +31,15 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.usages.UsageViewManager
 import com.intellij.usages.impl.UsageViewImpl
+import com.intellij.util.Processor
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.eclipse.lsp4j.ConfigurationItem
+import org.eclipse.lsp4j.ConfigurationParams
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
 import org.eclipse.lsp4j.jsonrpc.messages.Either
@@ -42,6 +50,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.util.Collections
+import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
 internal class LspFindReferencesTest {
@@ -286,6 +296,164 @@ internal class LspFindReferencesTest {
       }
 
       serverSession.awaitExpected()
+    }
+  }
+
+  @Nested
+  inner class PartialResults {
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      configureServerCapabilities = {
+        referencesProvider = Either.forLeft(true)
+      },
+    )
+
+    @Test
+    fun `partial result chunks become the usages when the final response is empty`() = timeoutRunBlocking {
+      val otherFile = codeInsightFixture.addFileToProject("chunkOther.txt", "use world here").virtualFile
+      val virtualFile = codeInsightFixture.configureByText("chunks.txt", "hello wor<caret>ld\nworld again").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      val otherUri = serverSession.fileUri(otherFile)
+
+      serverSession.expectRequest(serverSession.REFERENCES) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(
+            Location(fileUri, Range(Position(0, 6), Position(0, 11))),
+            Location(fileUri, Range(Position(1, 0), Position(1, 5))))))
+        }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(Location(otherUri, Range(Position(0, 4), Position(0, 9))))))
+        }
+        // A server that streams the results returns an empty final response
+        emptyList()
+      }
+
+      val usages = findUsagesUsingAction()
+
+      serverSession.awaitExpected()
+      assertEquals("""
+        <root> (3)
+         Targets
+          chunks.txt:1:10
+         Usages in Project Files (3)
+          <project> (3)
+            (3)
+            chunkOther.txt (1)
+             1use world here
+            chunks.txt (2)
+             1hello world
+             2world again
+      """.trimIndent(), usages)
+    }
+
+    @Test
+    fun `a reference in a chunk and in the final response becomes one usage`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("chunkDedupe.txt", "hello wor<caret>ld\nworld").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      val repeated = Location(fileUri, Range(Position(0, 6), Position(0, 11)))
+
+      serverSession.expectRequest(serverSession.REFERENCES) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(repeated)))
+        }
+        // A misbehaving server repeats the streamed result in the final response
+        listOf(repeated, Location(fileUri, Range(Position(1, 0), Position(1, 5))))
+      }
+
+      val usages = findUsagesUsingAction()
+
+      serverSession.awaitExpected()
+      assertEquals("""
+        <root> (2)
+         Targets
+          chunkDedupe.txt:1:10
+         Usages in Project Files (2)
+          <project> (2)
+            (2)
+            chunkDedupe.txt (2)
+             1hello world
+             2world
+      """.trimIndent(), usages)
+    }
+
+    @Test
+    fun `a server error keeps the usages from the chunks that arrived`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("chunkError.txt", "hello wor<caret>ld\nworld").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      serverSession.expectRequest(serverSession.REFERENCES) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(
+            Location(fileUri, Range(Position(0, 6), Position(0, 11))),
+            Location(fileUri, Range(Position(1, 0), Position(1, 5))))))
+        }
+        throw ResponseErrorException(ResponseError(ResponseErrorCode.InternalError, "the test error", null))
+      }
+
+      val usages = findUsagesUsingAction()
+
+      serverSession.awaitExpected()
+      assertEquals("""
+        <root> (2)
+         Targets
+          chunkError.txt:1:10
+         Usages in Project Files (2)
+          <project> (2)
+            (2)
+            chunkError.txt (2)
+             1hello world
+             2world
+      """.trimIndent(), usages)
+    }
+
+    @Test
+    fun `a stopped search cancels the request on the server`() = timeoutRunBlocking(30.seconds) {
+      val virtualFile = codeInsightFixture.configureByText("chunkCancel.txt", "hello wor<caret>ld\nworld").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      val unanswered = UnansweredRequest()
+      val tokenOfTheRequest = CompletableDeferred<Either<String, Int>>()
+      serverSession.expectRequest(serverSession.REFERENCES) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        tokenOfTheRequest.complete(token)
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(Location(fileUri, Range(Position(0, 6), Position(0, 11))))))
+        }
+        unanswered.hold()
+      }
+
+      // No fixture closes the usage popup after the first row. So this runs the search that the popup runs,
+      // `LspUsageSearcher` included, and stops after the first usage, as a closed popup does.
+      val searchTarget = lspSearchTargets().single()
+      val project = codeInsightFixture.project
+      val processed = Collections.synchronizedList(mutableListOf<Usage>())
+      withContext(Dispatchers.Default) {
+        val params = DefaultUsageSearchParameters(project, searchTarget, GlobalSearchScope.projectScope(project))
+        SearchService.getInstance().searchParameters(params).forEach(Processor { usage ->
+          processed.add(usage)
+          false
+        })
+      }
+      // The search ended while the server still holds the final response: the usage came from the chunk
+      assertEquals(1, processed.size, "The search should end after the processor stops it")
+
+      waitUntilAssertSucceeds(message = "the client must cancel the abandoned request via $/cancelRequest") {
+        assertTrue(unanswered.isCancelled)
+      }
+
+      // A late chunk must not reach the stopped search: its token is no longer registered
+      serverSession.sendNotification(serverSession.PROGRESS) {
+        ProgressParams(tokenOfTheRequest.getCompleted(), Either.forRight(listOf(Location(fileUri, Range(Position(1, 0), Position(1, 5))))))
+      }
+      // The client answers a request on the thread that reads the notifications, so the answer proves that the chunk was handled
+      serverSession.sendRequest(serverSession.CONFIGURATION) { ConfigurationParams(listOf(ConfigurationItem())) }
+      assertEquals(1, processed.size, "A chunk of an unregistered token must not reach the processor")
     }
   }
 

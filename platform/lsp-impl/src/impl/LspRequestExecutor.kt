@@ -35,8 +35,10 @@ import org.eclipse.lsp4j.DocumentSymbolParams
 import org.eclipse.lsp4j.Hover
 import org.eclipse.lsp4j.HoverParams
 import org.eclipse.lsp4j.ImplementationParams
+import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.LocationLink
 import org.eclipse.lsp4j.Range
+import org.eclipse.lsp4j.ReferenceParams
 import org.eclipse.lsp4j.SelectionRange
 import org.eclipse.lsp4j.SelectionRangeParams
 import org.eclipse.lsp4j.SignatureHelp
@@ -298,6 +300,43 @@ class LspRequestExecutor(
     if (range == null) return null
     resolvedWorkspaceSymbolRanges[workspaceSymbol] = range
     return range
+  }
+
+  /**
+   * Streams the references for [params] to [processor] in host coordinates, one list per arrived chunk,
+   * and the final response as the last list. The caller holds no read lock, so [processor] may take one per batch.
+   * The request has no idle timeout: a cancellation of the calling progress ends the wait.
+   * Returns `false` when [processor] stopped the search. The request to the server is then cancelled.
+   */
+  @RequiresBackgroundThread
+  internal fun processReferences(params: ReferenceParams, processor: Processor<in List<Location>>): Boolean {
+    val seenLocations = HashSet<Location>()
+    var keepGoing = true
+
+    fun feed(locations: List<Location>) {
+      val hostLocations = locations
+        .map { documentMapping.findDocumentByUrl(it.uri)?.mapLocation(it) ?: it }
+        .filter(seenLocations::add)
+      if (hostLocations.isEmpty()) return
+      if (!processor.process(hostLocations)) {
+        keepGoing = false
+      }
+    }
+
+    val lsp4jResponse = sendRequestWithPartialResultsSync(
+      chunkConsumer = { chunks ->
+        feed(chunks.flatMap { decodeTypedChunk(it, Array<Location>::class.java) })
+        keepGoing
+      },
+    ) { server, partialResultToken ->
+      params.partialResultToken = partialResultToken
+      server.textDocumentService.references(params)
+    }
+    // A server that streams returns an empty final response. A server that ignores the token answers only here.
+    if (keepGoing && lsp4jResponse != null) {
+      feed(lsp4jResponse)
+    }
+    return keepGoing
   }
 
   @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
