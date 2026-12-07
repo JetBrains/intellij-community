@@ -437,7 +437,7 @@ abstract class GradleNewProjectWizardStep<ParentStep>(parent: ParentStep) :
       if (autoSelectGradleVersion) {
         dontCheckDefaultProjectSettingsVersion()
       }
-    } ?: GradleVersion.current()
+    } ?: GradleJvmSupportMatrix.getRecommendedGradleVersionByIdea()
     return gradleVersion.version
   }
 

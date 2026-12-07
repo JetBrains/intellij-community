@@ -16,7 +16,7 @@ import java.util.*
 
 abstract class GradleInstallationManagerTestCase : GradleImportingTestCase() {
 
-  fun doTestGradleVersion(expectedVersion: GradleVersion,
+  fun doTestGradleVersion(expectedVersion: GradleVersion?,
                           distributionType: DistributionType,
                           wrapperVersionToGenerate: GradleVersion?) {
     val settings = GradleProjectSettings().apply {
@@ -27,7 +27,7 @@ abstract class GradleInstallationManagerTestCase : GradleImportingTestCase() {
       }
     }
 
-    val actualVersion = settings.resolveGradleVersion()
+    val actualVersion = GradleInstallationManager.guessGradleVersion(settings)
     assertEquals(expectedVersion, actualVersion)
   }
 
