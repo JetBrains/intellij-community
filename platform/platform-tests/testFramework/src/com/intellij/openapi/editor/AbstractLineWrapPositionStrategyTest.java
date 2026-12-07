@@ -25,6 +25,10 @@ import org.jmock.lib.legacy.ClassImposteriser;
 
 import static org.junit.Assert.assertSame;
 
+/**
+ * @deprecated Use the static helpers of {@link LineWrapPositionStrategyTester} in a JUnit 6 test.
+ */
+@Deprecated
 public abstract class AbstractLineWrapPositionStrategyTest {
   private static final String EDGE_MARKER = "<EDGE>";
   private static final String WRAP_MARKER          = "<WRAP>";

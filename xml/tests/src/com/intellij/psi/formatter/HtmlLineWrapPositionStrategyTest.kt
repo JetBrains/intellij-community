@@ -1,20 +1,13 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi.formatter
 
-import com.intellij.openapi.editor.AbstractLineWrapPositionStrategyTest
 import com.intellij.openapi.editor.LineWrapPositionStrategy
-import org.junit.Before
-import org.junit.Test
+import com.intellij.openapi.editor.LineWrapPositionStrategyTester.doTest
+import org.junit.jupiter.api.Test
 
-class HtmlLineWrapPositionStrategyTest : AbstractLineWrapPositionStrategyTest() {
+class HtmlLineWrapPositionStrategyTest {
 
-  private lateinit var myStrategy: LineWrapPositionStrategy
-
-  @Before
-  override fun prepare() {
-    super.prepare()
-    myStrategy = MarkupLineWrapPositionStrategy()
-  }
+  private val myStrategy: LineWrapPositionStrategy = MarkupLineWrapPositionStrategy()
 
   @Test
   fun doNotWrapWithinClosingTagStart1() {

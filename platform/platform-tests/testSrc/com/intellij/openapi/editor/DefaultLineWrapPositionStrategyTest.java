@@ -15,18 +15,13 @@
  */
 package com.intellij.openapi.editor;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-public class DefaultLineWrapPositionStrategyTest extends AbstractLineWrapPositionStrategyTest {
-  private LineWrapPositionStrategy myStrategy;
+import static com.intellij.openapi.editor.LineWrapPositionStrategyTester.doTest;
+import static com.intellij.openapi.editor.LineWrapPositionStrategyTester.doTestDefaultWrap;
 
-  @Override
-  @Before
-  public void prepare() {
-    super.prepare();
-    myStrategy = new DefaultLineWrapPositionStrategy();
-  }
+public class DefaultLineWrapPositionStrategyTest {
+  private final LineWrapPositionStrategy myStrategy = new DefaultLineWrapPositionStrategy();
 
   @Test
   public void commaNotSeparated() {
