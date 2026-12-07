@@ -5,9 +5,6 @@ import com.intellij.openapi.util.SystemInfoRt
 import com.intellij.util.io.Compressor
 import com.intellij.util.io.Decompressor
 import com.intellij.util.io.PosixFilePermissionsUtil
-import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
-import java.io.BufferedInputStream
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -45,14 +42,6 @@ private class FileSystemIndependentTarGzCompressor(
     symlinkTarget: String?,
   ) {
     super.writeFileEntry(name, source, length, timestamp, mode(name, fileSystemMode), symlinkTarget)
-  }
-}
-
-/** The root directory of the `.tar.gz` [archive]: the name of its first entry up to the first `/`. */
-internal fun readTarRootDirectoryName(archive: Path): String {
-  TarArchiveInputStream(GzipCompressorInputStream(BufferedInputStream(Files.newInputStream(archive)))).use { stream ->
-    val entry = checkNotNull(stream.nextEntry) { "The archive $archive has no entry" }
-    return entry.name.substringBefore('/')
   }
 }
 

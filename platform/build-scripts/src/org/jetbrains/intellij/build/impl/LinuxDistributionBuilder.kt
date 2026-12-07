@@ -173,9 +173,10 @@ class LinuxDistributionBuilder(
    * [home] is the staged home of the same export.
    *
    * Bazel writes the archive with the modes and the links of the export, see `light_linux_archive` of `build/light_installers.bzl`.
-   * The validation action `dist check-linux-archive` of the rule compares the archive with the export and checks the paths of
-   * its `product-info.json`. This method checks the root directory against [rootDirectoryName] and `product-info.json` against
-   * its schema. The archive keeps every runtime file, see [buildDistributionsFromBazelDist].
+   * The validation action `dist check-linux-archive` of the rule checks the root directory, compares the archive with the export
+   * and checks the paths of its `product-info.json`. The rule takes the root directory name from the generated plan, which
+   * [rootDirectoryName] of the customizer states. This method checks `product-info.json` against its schema and its build
+   * number against the build number of the build, so the root directory of the archive is [rootDirectoryName]. The archive keeps every runtime file, see [buildDistributionsFromBazelDist].
    */
   fun publishBazelArchive(archive: Path, home: Path, arch: JvmArchitecture) {
     check(!customizer.buildArtifactWithoutRuntime) { "A Bazel installer export gives no Linux .tar.gz without the runtime" }
@@ -191,11 +192,13 @@ class LinuxDistributionBuilder(
           val tarPath = context.paths.artifactDir.resolve(context.productProperties.getBaseArtifactName(context) + suffix(arch, targetLibcImpl) + ".tar.gz")
           Files.createDirectories(tarPath.parent)
           Files.copy(archive, tarPath, StandardCopyOption.REPLACE_EXISTING)
-          val root = readTarRootDirectoryName(tarPath)
-          check(root == rootDirectoryName) { "The root directory of $archive is '$root', and the build expects '$rootDirectoryName'" }
           val tarProductInfoJsonPath = tarPath.resolveProductInfoJsonSibling()
           copyFile(home.resolve(PRODUCT_INFO_FILE_NAME), tarProductInfoJsonPath)
-          decodeProductJson(Files.readString(tarProductInfoJsonPath), context)
+          val exportBuildNumber = decodeProductJson(Files.readString(tarProductInfoJsonPath), context).buildNumber
+          check(exportBuildNumber == context.buildNumber) {
+            "The export of $archive has the build number $exportBuildNumber, and the build has ${context.buildNumber}. " +
+            "Pass the same build number to the build scripts and to Bazel (--ide_build_number)."
+          }
           context.notifyArtifactBuilt(tarProductInfoJsonPath)
           context.notifyArtifactBuilt(tarPath)
           tarPath
