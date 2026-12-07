@@ -158,10 +158,10 @@ internal val COMMON_FRAME_CLASS_NAMES: List<String> = listOf(
   ),
   classNames(
     "com.intellij.ui.treeStructure.",
-    "CachingTreePath", "TreeBulkExpansionEvent", "Tree\$NodeFilter", "TreeUiBulkExpandCollapseSupport", "TreeSwingModelListener",
+    "CachingTreePath", "TreeBulkExpansionEvent", "Tree\$NodeFilter", "TreeUiBulkExpandCollapseSupport",
     "Tree\$MyTreeModelListener", "Tree\$MySelectionModel", "Tree\$MyUISettingsListener", "Tree\$ExpandImpl", "Tree\$MyMouseListener",
     "Tree\$MyFocusListener", "TreeNodePresentation", "TreeNodePresentationImpl", "BgtAwareTreeModel",
-    "Tree\$ExpandImpl\$TreeModelListenerImpl", "TreeNodeWithPresentation", "TreeNodeViewModel", "TreeSwingModel", "Tree",
+    "Tree\$ExpandImpl\$TreeModelListenerImpl", "TreeNodeWithPresentation", "Tree",
   ),
   classNames(
     "com.intellij.util.ui.",

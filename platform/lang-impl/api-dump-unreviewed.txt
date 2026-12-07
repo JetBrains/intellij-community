@@ -4482,7 +4482,6 @@ pc:com.intellij.ide.projectView.impl.ProjectViewPane$ProjectViewPaneTreeStructur
 - isUseFileNestingRules():Z
 a:com.intellij.ide.projectView.impl.ProjectViewPaneSelectionHelper
 - <init>():V
-- pa:computeAdjustedNodes(java.util.List):java.util.List
 c:com.intellij.ide.projectView.impl.ProjectViewRenderer
 - p:getPresentation(java.lang.Object):com.intellij.navigation.ItemPresentation
 f:com.intellij.ide.projectView.impl.ProjectViewSharedSettings

@@ -329,9 +329,6 @@
     <action id="ToolbarDemo" internal="true" class="com.intellij.devkit.ide.internal.ui.ToolbarDemoAction">
       <add-to-group group-id="Internal.UI.Demos"/>
     </action>
-    <action id="TreeViewModelDemo" internal="true" class="com.intellij.devkit.ide.internal.ui.TreeViewModelDemoAction">
-      <add-to-group group-id="Internal.UI.Demos"/>
-    </action>
 
     <group id="Internal.UI.Animation" internal="true" popup="true">
       <action id="AnimationPanelTestAction" internal="true" class="com.intellij.devkit.ide.internal.ui.AnimationPanelTestAction"/>

@@ -104,7 +104,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.intellij.ide.util.treeView.CachedTreePresentationKt.CACHED_TREE_PRESENTATION_PROPERTY;
@@ -148,7 +147,6 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
   private final @NotNull Tree.ExpandImpl expandImpl;
   private final @NotNull AtomicInteger suspendedExpandAccessibilityAnnouncements = new AtomicInteger();
   private final @NotNull AtomicInteger bulkOperationsInProgress = new AtomicInteger();
-  private final @NotNull AtomicBoolean applyingViewModelChanges = new AtomicBoolean();
   private transient boolean settingUI;
   private transient TreeExpansionListener uiTreeExpansionListener;
 
@@ -1056,7 +1054,7 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
     ClientProperty.remove(this, AUTO_SCROLL_FROM_SOURCE_BLOCKED);
   }
 
-  private class MySelectionModel extends DefaultTreeSelectionModel {
+  private static class MySelectionModel extends DefaultTreeSelectionModel {
 
     private TreePath[] myHeldSelection;
 
@@ -1065,15 +1063,6 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
       if (myHeldSelection == null) {
         ActivityTracker.getInstance().inc();
         super.fireValueChanged(e);
-        if (!applyingViewModelChanges.get() && treeModel instanceof TreeSwingModel swingModel) {
-          var newSelection = new ArrayList<TreeNodeViewModel>();
-          for (TreePath path : getSelectionPaths()) {
-            if (path.getLastPathComponent() instanceof TreeNodeViewModel viewModel) {
-              newSelection.add(viewModel);
-            }
-          }
-          swingModel.getViewModel().setSelection(newSelection);
-        }
       }
     }
 
@@ -1577,19 +1566,6 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
       if (cachedPresentation != null) {
         cachedPresentation.setExpanded(path, expanded);
       }
-      // If the change came from the view model, we shouldn't translate it back to the view model,
-      // because the change might not be the latest.
-      // E.g., we received expanded=true, but there's another expanded=false update pending.
-      // If we translate expanded=true back to the model, it'll overwrite that expanded=false (which is a newer state!).
-      if (path.getLastPathComponent() instanceof TreeNodeViewModel viewModel) {
-        if (applyingViewModelChanges.get()) {
-          LOG.debug("Not forwarding the new state to the view model because it came from the model itself");
-        }
-        else {
-          LOG.debug("Forwarding the new state to the view model");
-          viewModel.setExpanded(expanded);
-        }
-      }
     }
 
     @NotNull Set<TreePath> getExpandedPaths() {
@@ -1882,27 +1858,6 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
       }
     }
 
-    /**
-     * Applies the expanded state from the view model
-     * <p>
-     *   Unlike the regular {@link #setExpandedState(TreePath, boolean)}, does not expand parent paths
-     *   if the node is invisible.
-     * </p>
-     * @param path the path to the node (must be leading to a {@link TreeNodeViewModel})
-     * @param state the new expanded state
-     */
-    void setExpandedStateFromViewModel(@NotNull TreePath path, boolean state) {
-      if (LOG.isDebugEnabled()) {
-        LOG.debug("Setting expanded state=" + state + " from the view model " + path);
-      }
-      if (isVisible(path)) {
-        setExpandedState(path, state);
-      }
-      else {
-        markPathExpandedState(path, state);
-      }
-    }
-
     private boolean expandParentPaths(@NotNull TreePath path) {
       Deque<TreePath> stack = null;
       TreePath parentPath = path.getParentPath();
@@ -2009,28 +1964,9 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
       return new TreeModelListenerImpl();
     }
 
-    private class TreeModelListenerImpl implements TreeSwingModelListener {
+    private class TreeModelListenerImpl implements TreeModelListener {
       @Override
-      public void treeNodesChanged(TreeModelEvent e) {
-        var path = e.getTreePath();
-        if (path.getLastPathComponent() instanceof TreeNodeViewModel viewModel) {
-          applyViewModelChange(() -> {
-            expandImpl.setExpandedStateFromViewModel(path, viewModel.stateSnapshot().isExpanded());
-          });
-        }
-      }
-
-      private void applyViewModelChange(@NotNull Runnable runnable) {
-        if (!applyingViewModelChanges.compareAndSet(false, true)) {
-          throw new IllegalStateException("Already applying a view model change, changes should not be recursive, it's a bug");
-        }
-        try {
-          runnable.run();
-        }
-        finally {
-          applyingViewModelChanges.set(false);
-        }
-      }
+      public void treeNodesChanged(TreeModelEvent e) { }
 
       @Override
       public void treeNodesInserted(TreeModelEvent e) {
@@ -2047,11 +1983,6 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
             LOG.debug("Inserted child " + i + " " + newChild + " of parent " + parent);
           }
           var childPath = path.pathByAddingChild(newChild);
-          if (newChild instanceof TreeNodeViewModel) {
-            applyViewModelChange(() -> {
-              applyNewNodeExpandedState(model, childPath);
-            });
-          }
           if (cachedPresentation != null) {
             if (expandedPaths == null) {
               expandedPaths = new ArrayList<>();
@@ -2059,28 +1990,8 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
             expandedPaths.addAll(cachedPresentation.collectCachedExpandedPaths(childPath));
           }
         }
-        // This has to be done AFTER applying the model's state,
-        // as we should preserve the cached presentation's state to avoid
-        // expand/collapse flickering.
-        // So what happens is that we first apply the model's state (usually collapsed) to the tree
-        // and then reset it right back in case it was expanded in the cached state.
         if (expandedPaths != null) {
           expandPaths(expandedPaths);
-        }
-      }
-
-      private void applyNewNodeExpandedState(@NotNull TreeModel model, @NotNull TreePath path) {
-        var node = (TreeNodeViewModel)path.getLastPathComponent();
-        var isExpanded = node.stateSnapshot().isExpanded();
-        expandImpl.setExpandedStateFromViewModel(path, isExpanded);
-        if (isExpanded) {
-          var childCount = model.getChildCount(node);
-          for (int i = 0; i < childCount; i++) {
-            var child = model.getChild(node, i);
-            if (child instanceof TreeNodeViewModel) {
-              applyNewNodeExpandedState(model, path.pathByAddingChild(child));
-            }
-          }
         }
       }
 
@@ -2160,20 +2071,6 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
           }
         }
       }
-
-      @Override
-      public void selectionChanged(@NotNull TreeSwingModelSelectionEvent event) {
-        applyViewModelChange(() -> {
-          Tree.this.setSelectionPaths(event.getNewSelection());
-        });
-      }
-
-      @Override
-      public void scrollRequested(@NotNull TreeSwingModelScrollEvent event) {
-        applyViewModelChange(() -> {
-          TreeUtil.scrollToVisible(Tree.this, event.getScrollTo(), Registry.is("ide.tree.autoscrollToVCenter", false));
-        });
-      }
     }
   }
 
@@ -2222,7 +2119,7 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
     }
   }
 
-  private class MyTreeModelListener implements TreeSwingModelListener {
+  private class MyTreeModelListener implements TreeModelListener {
     private final @NotNull LazyInitializer.LazyValue<@NotNull TreeModelListener> delegate = LazyInitializer.create(() -> {
       return expandImpl.createTreeModelListener();
     });
@@ -2264,20 +2161,6 @@ public class Tree extends JTree implements ComponentWithEmptyText, ComponentWith
       var delegate = delegate();
       if (delegate != null) {
         delegate.treeStructureChanged(e);
-      }
-    }
-
-    @Override
-    public void selectionChanged(@NotNull TreeSwingModelSelectionEvent event) {
-      if (delegate() instanceof TreeSwingModelListener treeSwingModelListener) {
-        treeSwingModelListener.selectionChanged(event);
-      }
-    }
-
-    @Override
-    public void scrollRequested(@NotNull TreeSwingModelScrollEvent event) {
-      if (delegate() instanceof TreeSwingModelListener treeSwingModelListener) {
-        treeSwingModelListener.scrollRequested(event);
       }
     }
   }

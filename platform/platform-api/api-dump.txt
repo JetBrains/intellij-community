@@ -10860,8 +10860,6 @@ com.intellij.ui.treeStructure.TreeBulkExpansionListener
 - treeBulkCollapseStarted(com.intellij.ui.treeStructure.TreeBulkExpansionEvent):V
 - treeBulkExpansionEnded(com.intellij.ui.treeStructure.TreeBulkExpansionEvent):V
 - treeBulkExpansionStarted(com.intellij.ui.treeStructure.TreeBulkExpansionEvent):V
-f:com.intellij.ui.treeStructure.TreeSwingModelKt
-f:com.intellij.ui.treeStructure.TreeViewModelKt
 c:com.intellij.ui.treeStructure.WeightBasedComparator
 - java.util.Comparator
 - sf:FULL_INSTANCE:com.intellij.ui.treeStructure.WeightBasedComparator
