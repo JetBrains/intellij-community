@@ -17,6 +17,7 @@ class LombokMavenProjectImportHandler(project: Project) : AbstractMavenImportHan
     override val pluginName: String = MAVEN_SUBPLUGIN_NAME
     override val mavenPluginArtifactName: String = "kotlin-maven-lombok"
     override val pluginJarFileFromIdea: Path = KotlinArtifacts.lombokCompilerPluginPath
+    override val embeddableArtifactId: String = "kotlin-lombok-compiler-plugin-embeddable"
 
     override fun getOptions(
         mavenProject: MavenProject,

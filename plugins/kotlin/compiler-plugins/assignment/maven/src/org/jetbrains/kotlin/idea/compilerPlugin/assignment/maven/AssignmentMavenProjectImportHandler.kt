@@ -23,6 +23,7 @@ class AssignmentMavenProjectImportHandler(project: Project) : AbstractMavenImpor
     override val pluginName: String = "assignment"
     override val mavenPluginArtifactName: String = "kotlin-maven-assignment"
     override val pluginJarFileFromIdea: Path = KotlinArtifacts.assignmentCompilerPluginPath
+    override val embeddableArtifactId: String = "kotlin-assignment-compiler-plugin-embeddable"
 
     override fun getOptions(
         mavenProject: MavenProject,

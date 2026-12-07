@@ -19,6 +19,7 @@ class AllOpenMavenProjectImportHandler(project: Project) : AbstractMavenImportHa
     override val pluginName: String = "allopen"
     override val mavenPluginArtifactName: String = "kotlin-maven-allopen"
     override val pluginJarFileFromIdea: Path = KotlinArtifacts.allopenCompilerPluginPath
+    override val embeddableArtifactId: String = "kotlin-allopen-compiler-plugin-embeddable"
 
     override fun getOptions(
         mavenProject: MavenProject,

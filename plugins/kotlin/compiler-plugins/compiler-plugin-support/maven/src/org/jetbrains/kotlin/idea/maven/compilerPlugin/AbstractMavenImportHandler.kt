@@ -8,6 +8,10 @@ import org.jdom.Text
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.idea.maven.project.MavenProject
 import org.jetbrains.kotlin.config.IKotlinFacetSettings
+import org.jetbrains.kotlin.idea.base.plugin.artifacts.KotlinArtifactConstants
+import org.jetbrains.kotlin.idea.compiler.configuration.IdeKotlinVersion
+import org.jetbrains.kotlin.idea.compiler.configuration.KotlinArtifactsDownloader
+import org.jetbrains.kotlin.idea.compiler.configuration.KotlinJpsPluginSettings
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinPluginLayout
 import org.jetbrains.kotlin.idea.compiler.configuration.KotlinPluginLayoutService
 import org.jetbrains.kotlin.idea.compilerPlugin.CompilerPluginSetup
@@ -23,6 +27,7 @@ abstract class AbstractMavenImportHandler(protected val project: Project) : Mave
     abstract val pluginName: String
     abstract val mavenPluginArtifactName: String
     abstract val pluginJarFileFromIdea: Path
+    abstract val embeddableArtifactId: String
 
     override fun invoke(facetSettings: IKotlinFacetSettings, mavenProject: MavenProject) {
         modifyCompilerArgumentsForPluginWithFacetSettings(
@@ -58,11 +63,17 @@ abstract class AbstractMavenImportHandler(protected val project: Project) : Mave
         // resolve to remote kotlinc could take some time (e.g. copying files), and it is worth having it on the import phase
         layoutService.resolveRelativeToRemoteKotlinc(pluginJarFileFromIdea)
 
-        // We can't use the plugin from Gradle as it may have the incompatible version
-        val classpath = listOf(pluginJarFileFromIdea.toJpsVersionAgnosticKotlinBundledPath())
-
         val options = getOptions(mavenProject, enabledCompilerPlugins, compilerPluginOptions) ?: return null
-        return CompilerPluginSetup(options, classpath)
+        return CompilerPluginSetup(options, listOf(pluginClasspathEntry()))
+    }
+
+    private fun pluginClasspathEntry(): String {
+        val bundledJarPath = pluginJarFileFromIdea.toJpsVersionAgnosticKotlinBundledPath()
+        val jpsVersion = IdeKotlinVersion.opt(KotlinJpsPluginSettings.jpsVersion(project)) ?: return bundledJarPath
+        if (!KotlinArtifactsDownloader.isBuildToolsApiEnabled(jpsVersion.kotlinVersion)) return bundledJarPath
+        return KotlinArtifactsDownloader.resolveProjectCompilerPluginArtifact(
+            project, KotlinArtifactConstants.KOTLIN_MAVEN_GROUP_ID, embeddableArtifactId, jpsVersion.artifactVersion,
+        )?.toString() ?: bundledJarPath
     }
 
     private fun Element.getElement(name: String) = content.firstOrNull { it is Element && it.name == name } as? Element

@@ -15,6 +15,7 @@ class KotlinSerializationMavenImportHandler(project: Project) : AbstractMavenImp
     override val mavenPluginArtifactName: String = "kotlin-maven-serialization"
     override val pluginJarFileFromIdea: Path
         get() = KotlinArtifacts.kotlinxSerializationCompilerPluginPath
+    override val embeddableArtifactId: String = "kotlin-serialization-compiler-plugin-embeddable"
 
     override fun getOptions(
         mavenProject: MavenProject,

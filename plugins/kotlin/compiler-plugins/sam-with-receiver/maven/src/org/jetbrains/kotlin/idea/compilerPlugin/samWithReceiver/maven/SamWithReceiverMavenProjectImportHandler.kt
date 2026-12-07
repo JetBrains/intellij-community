@@ -15,6 +15,7 @@ class SamWithReceiverMavenProjectImportHandler(project: Project) : AbstractMaven
     override val pluginName: String = "samWithReceiver"
     override val mavenPluginArtifactName: String = "kotlin-maven-sam-with-receiver"
     override val pluginJarFileFromIdea: Path = KotlinArtifacts.samWithReceiverCompilerPluginPath
+    override val embeddableArtifactId: String = "kotlin-sam-with-receiver-compiler-plugin-embeddable"
 
     override fun getOptions(
         mavenProject: MavenProject,

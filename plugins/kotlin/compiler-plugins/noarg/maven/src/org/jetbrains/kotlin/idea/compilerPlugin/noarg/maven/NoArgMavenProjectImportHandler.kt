@@ -18,6 +18,7 @@ class NoArgMavenProjectImportHandler(project: Project) : AbstractMavenImportHand
     override val pluginName: String = "noarg"
     override val mavenPluginArtifactName: String = "kotlin-maven-noarg"
     override val pluginJarFileFromIdea: Path = KotlinArtifacts.noargCompilerPluginPath
+    override val embeddableArtifactId: String = "kotlin-noarg-compiler-plugin-embeddable"
 
     override fun getOptions(
         mavenProject: MavenProject,

@@ -15,6 +15,7 @@ class KotlinDataFrameMavenImportHandler(project: Project) : AbstractMavenImportH
     override val mavenPluginArtifactName: String = "kotlin-maven-dataframe"
     override val pluginJarFileFromIdea: Path
         get() = KotlinArtifacts.kotlinDataFrameCompilerPluginPath
+    override val embeddableArtifactId: String = "kotlin-dataframe-compiler-plugin-embeddable"
 
     override fun getOptions(
         mavenProject: MavenProject,
