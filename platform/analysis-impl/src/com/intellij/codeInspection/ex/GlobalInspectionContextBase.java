@@ -359,7 +359,7 @@ public class GlobalInspectionContextBase extends UserDataHolderBase implements G
         );
         return;
       }
-      catch (ReadAction.CannotReadException e) {
+      catch (ReadAction.CannotReadException | IndexNotReadyException e) {
         if (isOfflineInspections) throw e;
         ProgressManager.checkCanceled();
         ApplicationManager.getApplication().invokeAndWait(() -> {
