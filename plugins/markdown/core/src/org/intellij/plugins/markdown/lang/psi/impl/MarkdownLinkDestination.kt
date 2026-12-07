@@ -17,6 +17,7 @@ import com.intellij.util.IncorrectOperationException
 import org.intellij.plugins.markdown.MarkdownIcons
 import org.intellij.plugins.markdown.lang.psi.MarkdownElementVisitor
 import org.intellij.plugins.markdown.lang.psi.MarkdownPsiElement
+import org.intellij.plugins.markdown.lang.psi.MarkdownPsiElementFactory
 
 class MarkdownLinkDestination(node: ASTNode): ASTWrapperPsiElement(node), PsiExternalReferenceHost, NavigationTarget, MarkdownPsiElement {
   companion object {
@@ -38,11 +39,13 @@ class MarkdownLinkDestination(node: ASTNode): ASTWrapperPsiElement(node), PsiExt
   internal class Manipulator: AbstractElementManipulator<MarkdownLinkDestination>() {
     @Throws(IncorrectOperationException::class)
     override fun handleContentChange(element: MarkdownLinkDestination, range: TextRange, newContent: String): MarkdownLinkDestination {
-      when (val child = element.firstChild) {
-        is LeafPsiElement -> child.replaceWithText(range.replace(child.text, newContent))
-        else -> throw IncorrectOperationException("Bad child")
+      val child = element.firstChild
+      if (child is LeafPsiElement && child === element.lastChild) {
+        child.replaceWithText(range.replace(child.text, newContent))
+        return element
       }
-      return element
+      val text = range.replace(element.text, newContent)
+      return element.replace(MarkdownPsiElementFactory.createLinkDestination(element.project, text)) as MarkdownLinkDestination
     }
 
     override fun getRangeInElement(element: MarkdownLinkDestination): TextRange {

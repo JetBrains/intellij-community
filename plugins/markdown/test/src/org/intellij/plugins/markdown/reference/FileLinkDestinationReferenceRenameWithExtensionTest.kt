@@ -67,6 +67,33 @@ class FileLinkDestinationReferenceWithExtensionTest {
   }
 
   @Test
+  @TestFor(issues = ["IJPL-264176"])
+  fun testMoveLinkTargetInAngleBrackets() {
+    links.fixture.configureByFile("moveLinkTargetInAngleBrackets.md")
+    timeoutRunBlocking {
+      val target = readAction { PsiUtilCore.findFileSystemItem(links.fixture.project, links.fixture.findFileInTempDir("underscore_/moved_stub.md"))!! }
+      val targetDirectory = runWriteActionAndWait { links.fixture.file.containingDirectory.createSubdirectory("moved") }
+      withContext(Dispatchers.EDT) {
+        MoveFilesOrDirectoriesHandler().doMove(links.fixture.project, arrayOf<PsiElement>(target), targetDirectory, null)
+        links.fixture.checkResultByFile("moveLinkTargetInAngleBracketsAfter.md")
+      }
+    }
+  }
+
+  @Test
+  @TestFor(issues = ["IJPL-264176"])
+  fun testMoveFileWithLinkInAngleBrackets() {
+    links.fixture.configureByFile("moveFileWithLinkInAngleBrackets.md")
+    timeoutRunBlocking {
+      val targetDirectory = runWriteActionAndWait { links.fixture.file.containingDirectory.createSubdirectory("moved") }
+      withContext(Dispatchers.EDT) {
+        MoveFilesOrDirectoriesHandler().doMove(links.fixture.project, arrayOf<PsiElement>(links.fixture.file), targetDirectory, null)
+        links.fixture.checkResultByFile("moveFileWithLinkInAngleBracketsAfter.md")
+      }
+    }
+  }
+
+  @Test
   @TestFor(issues = ["IJPL-257043"])
   fun testRenameWithFileNameInLinkText(): Unit = links.testRenameFile(Path.of("stub_in_root.md"), "renamed.md")
 
