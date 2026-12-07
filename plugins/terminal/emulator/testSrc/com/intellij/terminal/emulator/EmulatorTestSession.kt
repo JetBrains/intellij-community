@@ -3,6 +3,7 @@ package com.intellij.terminal.emulator
 
 import org.assertj.core.api.Assertions.assertThat
 import java.nio.charset.StandardCharsets
+import java.util.Base64
 
 /**
  * Runs [block] against a fresh [EmulatorTestSession] of the given size, closing it afterward. Lets a
@@ -44,6 +45,12 @@ internal class EmulatorTestSession(val emulator: TerminalEmulator) : AutoCloseab
   // Counts BEL (0x07) rings delivered via [TerminalListener.onBell]; asserted via assertBellCount().
   private var bellCount = 0
 
+  // Records the clipboard writes delivered via [TerminalListener.onClipboardWrite]; asserted via assertClipboardWrites().
+  private val clipboardWrites = ArrayList<TerminalClipboardWrite>()
+
+  /** The answer of this session to each clipboard write. */
+  var clipboardWriteResult: TerminalClipboardWriteResult = TerminalClipboardWriteResult.ACCEPTED
+
   // A second view of the screen + scrollback rebuilt ONLY from the emulator's incremental API, validated
   // against the naive full read in every assert so each assertion also checks the change-tracking contract.
   private val incrementalBuffer: IncrementalTextBuffer = IncrementalTextBuffer(emulator)
@@ -56,6 +63,11 @@ internal class EmulatorTestSession(val emulator: TerminalEmulator) : AutoCloseab
 
       override fun onBell() {
         bellCount++
+      }
+
+      override fun onClipboardWrite(write: TerminalClipboardWrite): TerminalClipboardWriteResult {
+        clipboardWrites.add(write)
+        return clipboardWriteResult
       }
     }
 
@@ -247,6 +259,12 @@ internal class EmulatorTestSession(val emulator: TerminalEmulator) : AutoCloseab
     assertThat(bellCount).isEqualTo(expected)
   }
 
+  /** Asserts that the clipboard writes recorded so far equal [expectedWrites], in order. */
+  fun assertClipboardWrites(vararg expectedWrites: TerminalClipboardWrite) {
+    // Compares pairs: `TerminalClipboardWrite.toString` omits the text, and a failure must show it.
+    assertThat(clipboardWrites.map { it.location to it.text }).isEqualTo(expectedWrites.map { it.location to it.text })
+  }
+
   var customCommandListener: TerminalCustomCommandListener?
     get() = emulator.customCommandListener
     set(value) {
@@ -309,6 +327,9 @@ internal fun apc(body: String): String = "${ESC_STR}_$body${OscTerminator.ST.seq
 internal fun osc(body: String, terminator: OscTerminator = OscTerminator.BELL): String {
   return "$ESC_STR]$body${terminator.sequence}"
 }
+
+/** The base64 form of the UTF-8 bytes of [text], as the payload of an OSC 52. */
+internal fun base64(text: String): String = Base64.getEncoder().encodeToString(text.encodeToByteArray())
 
 // ---- grid rendering helpers (used by the session above and by cell-level tests) ----
 

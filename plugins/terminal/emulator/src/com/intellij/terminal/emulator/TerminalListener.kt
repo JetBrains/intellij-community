@@ -3,20 +3,20 @@ package com.intellij.terminal.emulator
 
 import org.jetbrains.annotations.ApiStatus
 
-// Push callbacks, both fired synchronously inside TerminalEmulator.write (and onRespondToHost also inside
+// Push callbacks, all fired synchronously inside TerminalEmulator.write (and onRespondToHost also inside
 // TerminalEmulator.setColorScheme). Everything else about the terminal is polled state. Part of the
 // backend-agnostic API; see TerminalEmulator.kt.
 
 /**
  * Events emitted while processing input. Callbacks fire synchronously inside
  * [TerminalEmulator.write], and [onRespondToHost] also inside [TerminalEmulator.setColorScheme];
- * they must not re-enter the emulator. All methods default to no-ops.
+ * they must not re-enter the emulator. Each method has a default implementation.
  *
- * Only [onRespondToHost] is guaranteed to be delivered by every backend. [onBell] and
- * [onTitleChanged] are optional and backend-dependent: a backend that does not surface them simply
+ * Only [onRespondToHost] is guaranteed to be delivered by every backend. [onBell], [onTitleChanged]
+ * and [onClipboardWrite] are optional and backend-dependent: a backend that does not surface them simply
  * never calls them, so consumers must not depend on them for correctness. In particular, the bundled
- * Ghostty backend delivers [onRespondToHost] and [onBell]; the window title is instead available by
- * polling [TerminalEmulator.title].
+ * Ghostty backend delivers [onRespondToHost], [onBell] and [onClipboardWrite]; the window title is
+ * instead available by polling [TerminalEmulator.title].
  */
 @ApiStatus.Internal
 interface TerminalListener {
@@ -28,6 +28,14 @@ interface TerminalListener {
 
   /** The window/tab title changed (OSC 0/2). Optional; backend-dependent (not delivered by the Ghostty backend). */
   fun onTitleChanged(title: String) {}
+
+  /**
+   * The program asks to write a clipboard. Delivered by the Ghostty backend.
+   *
+   * Answer at once, and write the clipboard later: the terminal processes no input until
+   * this function returns. Without a listener, the backend denies each write.
+   */
+  fun onClipboardWrite(write: TerminalClipboardWrite): TerminalClipboardWriteResult = TerminalClipboardWriteResult.DENIED
 }
 
 /**

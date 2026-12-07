@@ -27,6 +27,8 @@ import org.jetbrains.annotations.ApiStatus
 //   TerminalColorScheme.kt   ColorScheme — dark or light, for the color scheme query (CSI ? 996 n)
 //   TerminalChangeTracking.kt ScreenChange, HistoryMark — what to repaint / append
 //   TerminalListener.kt      TerminalListener, TerminalCustomCommandListener — the push callbacks
+//   TerminalClipboard.kt     TerminalClipboardWrite (+ TerminalClipboardLocation,
+//                            TerminalClipboardWriteResult) — a clipboard write of the program
 //
 // Add a new concept as its own file rather than growing this one; keep this list in sync.
 

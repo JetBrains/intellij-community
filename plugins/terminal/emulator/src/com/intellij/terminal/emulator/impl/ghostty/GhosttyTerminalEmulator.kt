@@ -148,12 +148,13 @@ internal class GhosttyTerminalEmulator private constructor(
 
   private val sizeHandler: GhosttySizeHandler = GhosttySizeHandler(initialCellSize, ::terminalGetU16)
   private val xtversion: GhosttyXtversion = GhosttyXtversion()
+  private val clipboardWrite: GhosttyClipboardWrite = GhosttyClipboardWrite { listener }
 
   // One instance for each place that makes a native call with callbacks. See [GhosttyWindowsCallbackStackCommitter].
 
   /**
    * Covers the callbacks from `ghostty_terminal_vt_write`: [onWritePty], [onBell], [onProgressReport],
-   * [onColorSchemeQuery], the size query, the XTVERSION query, and the log callback.
+   * [onColorSchemeQuery], the size query, the XTVERSION query, the clipboard write, and the log callback.
    */
   private val writeStackCommitter: GhosttyWindowsCallbackStackCommitter = GhosttyWindowsCallbackStackCommitter()
 
@@ -329,6 +330,7 @@ internal class GhosttyTerminalEmulator private constructor(
 
       sizeHandler.install(terminal, arena)
       xtversion.install(terminal, arena)
+      clipboardWrite.install(terminal, arena)
 
       keyEncoderHandle = createInputHandle("ghostty_key_encoder_new", LibGhosttyVt::keyEncoderNew)
       keyEventHandle = createInputHandle("ghostty_key_event_new", LibGhosttyVt::keyEventNew)
