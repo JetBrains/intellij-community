@@ -58,6 +58,14 @@ data class WorkspaceSymbolParams(
      * Other servers ignore it.
      */
     val limit: Int? = null,
+    /**
+     * JetBrains extension: when true, the client needs only the symbols whose name is the name part of [query], in the same letter case.
+     * The server can then read the symbols of that name and skip the search over all names. It can still return other symbols.
+     * The part of a qualified [query] before the name is then the owner: the name of a class, simple or qualified, or the full name
+     * of a package. The server can skip a symbol whose owner has a longer name, e.g. `OtherBox.size` for the query `Box.size`.
+     * Other servers ignore it, so clients should still filter.
+     */
+    val exactName: Boolean? = null,
 ) : WorkDoneProgressParams, PartialResultParams
 
 
