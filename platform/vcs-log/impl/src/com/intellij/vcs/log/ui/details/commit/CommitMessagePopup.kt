@@ -3,8 +3,6 @@ package com.intellij.vcs.log.ui.details.commit
 
 import com.intellij.CommonBundle
 import com.intellij.icons.AllIcons
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ui.componentsList.components.ScrollablePanel
 import com.intellij.openapi.ui.OnePixelDivider
@@ -12,7 +10,6 @@ import com.intellij.openapi.ui.popup.IconButton
 import com.intellij.openapi.ui.popup.JBPopup
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.vcs.ui.FontUtil
-import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.SeparatorComponent
 import com.intellij.ui.components.JBLabel
@@ -21,14 +18,12 @@ import com.intellij.ui.components.panels.ListLayout.GrowPolicy
 import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.ui.JBDimension
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.components.BorderLayoutPanel
+import com.intellij.util.ui.initOnShow
 import com.intellij.vcs.log.CommitId
 import com.intellij.vcs.log.VcsLogBundle
 import com.intellij.vcs.log.ui.frame.CommitPresentationUtil.CommitPresentation
 import java.awt.Rectangle
-import java.awt.event.HierarchyEvent
-import java.awt.event.HierarchyListener
-import javax.swing.JComponent
-import javax.swing.JScrollPane
 import javax.swing.ScrollPaneConstants
 import kotlin.math.roundToInt
 
@@ -41,8 +36,9 @@ private val prefWidth: Int
 internal object CommitMessagePopup {
   /**
    * Creates a resizable popup that shows the messages of [presentations] in the given order.
+   * Each message has a line with the commit hash and the author below it.
    * When [selectedCommitCount] is larger than the list, a label states how many commits are shown.
-   * The popup scrolls to the message of [focusedCommit] and focuses it. Without it, the first message gets the focus.
+   * The popup scrolls to the message of [focusedCommit].
    * A click on a commit link closes the popup and calls [navigate].
    */
   fun createPopup(
@@ -58,16 +54,24 @@ internal object CommitMessagePopup {
         popup?.cancel()
         navigate(commitId)
       }.apply {
-        border = JBUI.Borders.empty(CommitDetailsPanel.INTERNAL_BORDER, CommitDetailsPanel.SIDE_BORDER)
+        border = JBUI.Borders.emptyBottom(CommitDetailsPanel.INTERNAL_BORDER)
         updateMessage(presentation)
+      }
+    }
+    val commitPanels = messagePanels.map { messagePanel ->
+      BorderLayoutPanel().apply {
+        isOpaque = false
+        border = JBUI.Borders.empty(CommitDetailsPanel.INTERNAL_BORDER, CommitDetailsPanel.SIDE_BORDER)
+        addToCenter(messagePanel)
+        addToBottom(HashAndAuthorPanel().apply { presentation = messagePanel.presentation })
       }
     }
 
     val content = ScrollablePanel(ListLayout.vertical(0, horGrow = GrowPolicy.GROW)).apply {
       isOpaque = false
-      messagePanels.forEachIndexed { index, messagePanel ->
+      commitPanels.forEachIndexed { index, commitPanel ->
         if (index != 0) add(SeparatorComponent(0, OnePixelDivider.BACKGROUND, null))
-        add(messagePanel)
+        add(commitPanel)
       }
       if (selectedCommitCount > presentations.size) {
         add(SeparatorComponent(0, OnePixelDivider.BACKGROUND, null))
@@ -86,17 +90,11 @@ internal object CommitMessagePopup {
 
     val focusedIndex = presentations.indexOfFirst { it.commitId == focusedCommit }
     if (focusedIndex > 0) {
-      scrollPane.addHierarchyListener(object : HierarchyListener {
-        override fun hierarchyChanged(e: HierarchyEvent) {
-          if ((e.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong()) == 0L || !scrollPane.isShowing) return
-          scrollPane.removeHierarchyListener(this)
-          // the layout is done only after the popup is shown
-          ApplicationManager.getApplication().invokeLater({
-            scrollToTop(messagePanels[focusedIndex], scrollPane)
-            IdeFocusManager.getInstance(project).requestFocus(messagePanels[focusedIndex], true)
-          }, ModalityState.any())
-        }
-      })
+      scrollPane.initOnShow("scroll to the focused commit") {
+        val commitPanel = commitPanels[focusedIndex]
+        // with the viewport height, the commit goes to the top of the popup and not to its bottom edge
+        commitPanel.scrollRectToVisible(Rectangle(0, 0, commitPanel.width, scrollPane.viewport.height))
+      }
     }
 
     return JBPopupFactory.getInstance().createComponentPopupBuilder(scrollPane, messagePanels.firstOrNull() ?: content)
@@ -109,9 +107,5 @@ internal object CommitMessagePopup {
       .createPopup().also {
         popup = it
       }
-  }
-
-  private fun scrollToTop(component: JComponent, scrollPane: JScrollPane) {
-    component.scrollRectToVisible(Rectangle(0, 0, component.width, scrollPane.viewport.height))
   }
 }

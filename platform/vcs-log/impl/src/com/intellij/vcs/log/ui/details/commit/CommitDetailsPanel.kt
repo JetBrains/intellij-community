@@ -335,7 +335,7 @@ private class ContainingBranchesPanel : JPanel() {
   }
 }
 
-private class HashAndAuthorPanel : HtmlPanel() {
+internal class HashAndAuthorPanel : HtmlPanel() {
 
   init {
     editorKit = HTMLEditorKitBuilder()
