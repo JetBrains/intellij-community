@@ -40,8 +40,13 @@ internal class OnGroupingChangeTreeStateStrategy : TreeTableStateStrategy<OnGrou
     TreeUtil.expandAll(table.tree)
 
     val newRoot = table.tree.model.root as DefaultMutableTreeNode
+    // One walk finds the nodes of all the selected files. A selected group node selects each of its files.
+    val nodesByUserObject = HashMap<Any?, DefaultMutableTreeNode>()
+    TreeUtil.treeNodeTraverser(newRoot).filter(DefaultMutableTreeNode::class.java).forEach { node ->
+      nodesByUserObject.putIfAbsent(node.userObject, node)
+    }
     val treePaths = state.selectedFiles
-      .mapNotNull { file -> TreeUtil.findNodeWithObject(newRoot, file) }
+      .mapNotNull { file -> nodesByUserObject[file] }
       .map { node -> TreeUtil.getPath(newRoot, node) }
     TreeUtil.selectPaths(table.tree, treePaths)
 
