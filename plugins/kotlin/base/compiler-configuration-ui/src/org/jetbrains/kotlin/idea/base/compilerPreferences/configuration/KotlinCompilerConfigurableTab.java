@@ -25,6 +25,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.ui.MutableCollectionComboBoxModel;
 import com.intellij.ui.PopupMenuListenerAdapter;
 import com.intellij.ui.RawCommandLineEditor;
+import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.text.VersionComparatorUtil;
 import com.intellij.util.ui.ThreeStateCheckBox;
@@ -98,9 +99,7 @@ import static org.jetbrains.kotlin.idea.base.compilerPreferences.facet.Descripti
 public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
   private static final Logger LOG = Logger.getInstance(KotlinCompilerConfigurableTab.class);
 
-  private final KotlinCompilerConfigurableUi ui = new KotlinCompilerConfigurableUi(() -> {
-      updateOutputDirEnabled();
-  });
+  private @Nullable KotlinCompilerConfigurableUi ui = null;
   private final @Nullable KotlinCompilerWorkspaceSettings compilerWorkspaceSettings;
   private final Project project;
   private final boolean isProjectSettings;
@@ -109,6 +108,8 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
   private K2JVMCompilerArguments k2jvmCompilerArguments;
   private CompilerSettings compilerSettings;
   private final @Nullable JpsPluginSettings jpsPluginSettings;
+  private final boolean isMultiEditor;
+  private final List<@NlsSafe String> modulesOverridingProjectSettings;
   private JpsVersionItem defaultJpsVersionItem;
   private boolean isEnabled = true;
 
@@ -135,7 +136,54 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
     this.compilerWorkspaceSettings = compilerWorkspaceSettings;
     this.k2jvmCompilerArguments = k2jvmCompilerArguments;
     this.isProjectSettings = isProjectSettings;
+    this.isMultiEditor = isMultiEditor;
+    this.modulesOverridingProjectSettings = isProjectSettings ? findModulesOverridingProjectSettings(project) : List.of();
+  }
 
+  @SuppressWarnings("unused") // Empty constructor fixes 'Extension should not have constructor with parameters (except Project)'
+  public KotlinCompilerConfigurableTab(Project project) {
+    this(project,
+         FreezableKt.unfrozen(KotlinCommonCompilerArgumentsHolder.getInstance(project).getSettings()),
+         FreezableKt.unfrozen(Kotlin2JsCompilerArgumentsHolder.getInstance(project).getSettings()),
+         FreezableKt.unfrozen(Kotlin2JvmCompilerArgumentsHolder.getInstance(project).getSettings()),
+         FreezableKt.unfrozen(KotlinCompilerSettings.getInstance(project).getSettings()),
+         KotlinCompilerWorkspaceSettings.getInstance(project),
+         true,
+         false);
+  }
+
+  private static @NotNull List<@NlsSafe String> findModulesOverridingProjectSettings(@NotNull Project project) {
+    List<String> result = ArraysKt.mapNotNull(
+      ModuleManager.getInstance(project).getModules(),
+      module -> {
+        KotlinFacet facet = KotlinFacet.Companion.get(module);
+        if (facet == null) return null;
+        IKotlinFacetSettings facetSettings = facet.getConfiguration().getSettings();
+        if (facetSettings.getUseProjectSettings()) return null;
+        return module.getName();
+      }
+    );
+    CollectionsKt.sort(result);
+    return result;
+  }
+
+  /**
+   * Creates the UI on the first use, usually from {@link #createComponent()}.
+   * The constructor must not create it, because a background thread can run the constructor.
+   * Swing components are available on the EDT only.
+   */
+  private @NotNull KotlinCompilerConfigurableUi getUi() {
+    ThreadingAssertions.assertEventDispatchThread();
+    KotlinCompilerConfigurableUi result = ui;
+    if (result == null) {
+      result = new KotlinCompilerConfigurableUi(this::updateOutputDirEnabled);
+      ui = result;
+      initUi(result);
+    }
+    return result;
+  }
+
+  private void initUi(@NotNull KotlinCompilerConfigurableUi ui) {
     if (isJpsCompilerVisible()) {
       ui.kotlinJpsPluginVersionComboBox.addActionListener(
         e -> onLanguageLevelChanged(getSelectedKotlinJpsPluginVersionView()));
@@ -155,34 +203,12 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
     ui.reportWarningsCheckBox.setThirdStateEnabled(isMultiEditor);
 
     if (isProjectSettings) {
-      List<String> modulesOverridingProjectSettings = ArraysKt.mapNotNull(
-        ModuleManager.getInstance(project).getModules(),
-        module -> {
-          KotlinFacet facet = KotlinFacet.Companion.get(module);
-          if (facet == null) return null;
-          IKotlinFacetSettings facetSettings = facet.getConfiguration().getSettings();
-          if (facetSettings.getUseProjectSettings()) return null;
-          return module.getName();
-        }
-      );
-      CollectionsKt.sort(modulesOverridingProjectSettings);
       ui.updateWarning(modulesOverridingProjectSettings);
     }
   }
 
-  @SuppressWarnings("unused") // Empty constructor fixes 'Extension should not have constructor with parameters (except Project)'
-  public KotlinCompilerConfigurableTab(Project project) {
-    this(project,
-         FreezableKt.unfrozen(KotlinCommonCompilerArgumentsHolder.getInstance(project).getSettings()),
-         FreezableKt.unfrozen(Kotlin2JsCompilerArgumentsHolder.getInstance(project).getSettings()),
-         FreezableKt.unfrozen(Kotlin2JvmCompilerArgumentsHolder.getInstance(project).getSettings()),
-         FreezableKt.unfrozen(KotlinCompilerSettings.getInstance(project).getSettings()),
-         KotlinCompilerWorkspaceSettings.getInstance(project),
-         true,
-         false);
-  }
-
   private void initializeNonCidrSettings(boolean isMultiEditor) {
+    KotlinCompilerConfigurableUi ui = getUi();
     setupFileChooser(ui.outputDirectory,
                      KotlinBaseCompilerConfigurationUiBundle.message("configuration.title.choose.output.directory"),
                      false, project);
@@ -235,8 +261,10 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
   }
 
   private void updateOutputDirEnabled() {
-    if (isEnabled) {
-        ui.outputDirectoryRow.enabled(ui.copyRuntimeFilesCheckBox.isSelected());
+    // The checkbox calls this method from its constructor, before the field holds the UI.
+    KotlinCompilerConfigurableUi ui = this.ui;
+    if (ui != null && isEnabled) {
+      ui.outputDirectoryRow.enabled(ui.copyRuntimeFilesCheckBox.isSelected());
     }
   }
 
@@ -250,6 +278,7 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
   }
 
   private void restrictAPIVersions(VersionView upperBoundView) {
+    KotlinCompilerConfigurableUi ui = getUi();
     VersionView selectedAPIView = getSelectedAPIVersionView();
     LanguageOrApiVersion selectedAPIVersion = selectedAPIView.getVersion();
     LanguageOrApiVersion upperBound = upperBoundView.getVersion();
@@ -301,7 +330,7 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
       }
 
       if (addedDescriptions.add(description)) {
-        ui.jvmVersionComboBox.addItem(description);
+        getUi().jvmVersionComboBox.addItem(description);
       }
     }
   }
@@ -351,6 +380,7 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
   }
 
   private void fillVersions() {
+    KotlinCompilerConfigurableUi ui = getUi();
     if (isJpsCompilerVisible()) {
       defaultJpsVersionItem = JpsVersionItem.createFromRawVersion(
         KotlinJpsPluginSettingsKt.getVersionWithFallback(jpsPluginSettings)
@@ -473,7 +503,7 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
   }
 
   public void setTargetPlatform(@Nullable IdePlatformKind targetPlatform) {
-    ui.k2jsGroup.visible(JsIdePlatformUtil.isJavaScript(targetPlatform));
+    getUi().k2jsGroup.visible(JsIdePlatformUtil.isJavaScript(targetPlatform));
   }
 
   @Override
@@ -483,6 +513,7 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
 
   @Override
   public @Nullable JComponent createComponent() {
+    KotlinCompilerConfigurableUi ui = getUi();
     if (validatorsDisposable != null) {
       LOG.error(new IllegalStateException("validatorsDisposable is not null. Disposing and rewriting it."));
       Disposer.dispose(validatorsDisposable);
@@ -496,6 +527,7 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
 
   @Override
   public boolean isModified() {
+    KotlinCompilerConfigurableUi ui = getUi();
     return isCheckboxModified(ui.reportWarningsCheckBox, !commonCompilerArguments.getSuppressWarnings()) ||
            !getSelectedLanguageVersionView().equals(getCurrentLanguageVersion()) ||
            !getSelectedAPIVersionView().equals(getCurrentApiVersion()) ||
@@ -520,29 +552,29 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
   }
 
   private @NotNull @NonNls String getSelectedModuleKind() {
-    return getModuleKindOrDefault((String)ui.moduleKindComboBox.getSelectedItem());
+    return getModuleKindOrDefault((String)getUi().moduleKindComboBox.getSelectedItem());
   }
 
   private @NotNull @NonNls String getSelectedSourceMapSourceEmbedding() {
-    return getSourceMapSourceEmbeddingOrDefault((String)ui.sourceMapEmbedSources.getSelectedItem());
+    return getSourceMapSourceEmbeddingOrDefault((String)getUi().sourceMapEmbedSources.getSelectedItem());
   }
 
   public @NotNull String getSelectedJvmVersion() {
-    return getJvmVersionOrDefault((String)ui.jvmVersionComboBox.getSelectedItem());
+    return getJvmVersionOrDefault((String)getUi().jvmVersionComboBox.getSelectedItem());
   }
 
   public @NotNull VersionView getSelectedLanguageVersionView() {
-    Object item = ui.languageVersionComboBox.getSelectedItem();
+    Object item = getUi().languageVersionComboBox.getSelectedItem();
     return item != null ? (VersionView)item : getLatestStableVersion();
   }
 
   private @NotNull VersionView getSelectedAPIVersionView() {
-    Object item = ui.apiVersionComboBox.getSelectedItem();
+    Object item = getUi().apiVersionComboBox.getSelectedItem();
     return item != null ? (VersionView)item : getLatestStableVersion();
   }
 
   public VersionView getSelectedKotlinJpsPluginVersionView() {
-    JpsVersionItem selectedItem = (JpsVersionItem)ui.kotlinJpsPluginVersionComboBox.getSelectedItem();
+    JpsVersionItem selectedItem = (JpsVersionItem)getUi().kotlinJpsPluginVersionComboBox.getSelectedItem();
     IdeKotlinVersion version = selectedItem != null ? selectedItem.getVersion() : null;
     LanguageVersion languageVersion = version != null ? LanguageVersion.fromFullVersionString(version.toString()) : null;
     VersionView versionView;
@@ -557,7 +589,7 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
   }
 
   private @NotNull String getSelectedKotlinJpsPluginVersion() {
-    JpsVersionItem item = (JpsVersionItem)ui.kotlinJpsPluginVersionComboBox.getSelectedItem();
+    JpsVersionItem item = (JpsVersionItem)getUi().kotlinJpsPluginVersionComboBox.getSelectedItem();
     return normalizeKotlinJpsPluginVersion(item != null ? item.getRawVersion() : null);
   }
 
@@ -575,6 +607,7 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
     K2JSCompilerArguments k2jsCompilerArguments,
     CompilerSettings compilerSettings
   ) throws ConfigurationException {
+    KotlinCompilerConfigurableUi ui = getUi();
     if (isProjectSettings) {
       boolean shouldInvalidateCaches =
         !getSelectedLanguageVersionView().equals(getCurrentLanguageVersion()) ||
@@ -654,6 +687,7 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
 
   @Override
   public void reset() {
+    KotlinCompilerConfigurableUi ui = getUi();
     ui.reportWarningsCheckBox.setSelected(!commonCompilerArguments.getSuppressWarnings());
     if (jpsPluginSettings != null) {
       setSelectedItem(ui.kotlinJpsPluginVersionComboBox, defaultJpsVersionItem);
@@ -730,43 +764,43 @@ public class KotlinCompilerConfigurableTab implements SearchableConfigurable {
   }
 
   public JPanel getContentPane() {
-    return ui.panel;
+    return getUi().panel;
   }
 
   public ThreeStateCheckBox getReportWarningsCheckBox() {
-    return ui.reportWarningsCheckBox;
+    return getUi().reportWarningsCheckBox;
   }
 
   public RawCommandLineEditor getAdditionalArgsOptionsField() {
-    return ui.additionalArgsOptionsField;
+    return getUi().additionalArgsOptionsField;
   }
 
   public ThreeStateCheckBox getGenerateSourceMapsCheckBox() {
-    return ui.generateSourceMapsCheckBox;
+    return getUi().generateSourceMapsCheckBox;
   }
 
   public TextFieldWithBrowseButton getOutputDirectory() {
-    return ui.outputDirectory;
+    return getUi().outputDirectory;
   }
 
   public ThreeStateCheckBox getCopyRuntimeFilesCheckBox() {
-    return ui.copyRuntimeFilesCheckBox;
+    return getUi().copyRuntimeFilesCheckBox;
   }
 
   public ThreeStateCheckBox getKeepAliveCheckBox() {
-    return ui.keepAliveCheckBox;
+    return getUi().keepAliveCheckBox;
   }
 
   public JComboBox<String> getModuleKindComboBox() {
-    return ui.moduleKindComboBox;
+    return getUi().moduleKindComboBox;
   }
 
   public JComboBox<VersionView> getLanguageVersionComboBox() {
-    return ui.languageVersionComboBox;
+    return getUi().languageVersionComboBox;
   }
 
   public JComboBox<VersionView> getApiVersionComboBox() {
-    return ui.apiVersionComboBox;
+    return getUi().apiVersionComboBox;
   }
 
   public void setEnabled(boolean value) {
