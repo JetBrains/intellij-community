@@ -51,8 +51,9 @@ import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.intellij.vcs.VcsDisposable
 import com.intellij.vcsUtil.VcsUtil
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -124,13 +125,6 @@ internal class MultipleFileMergeModel(
   private val fileOpenCounts = mutableMapOf<VirtualFile, Int>()
 
   /**
-   * The revisions of the files that the model loaded. The conflict of a file stays the same while the dialog is open, so the model loads
-   * the revisions of each file once, also when the user opens the file again in the merge viewer. The dialog never shows a processed file
-   * again, so the model drops its revisions, see [markFilesProcessed].
-   */
-  private val loadedMergeData = ConcurrentHashMap<VirtualFile, MergeData>()
-
-  /**
    * The number of files whose revisions load at a time. A load waits for the processes of the VCS, and each process needs a core of the
    * CPU. So by default it is the number of cores, but at least 8. The registry key `vcs.merge.parallel.revision.loads` can set it.
    */
@@ -140,8 +134,21 @@ internal class MultipleFileMergeModel(
   /** Runs the loads of the revisions of the dialog, at most [parallelRevisionLoads] at a time. */
   private val revisionLoadDispatcher = Dispatchers.IO.limitedParallelism(parallelRevisionLoads)
 
-  /** The loads of the revisions that the model started before the user opens the files, see [preloadMergeData]. */
-  private val revisionPreloads = ConcurrentHashMap<VirtualFile, Job>()
+  /**
+   * The loads of the revisions of the files. The conflict of a file stays the same while the dialog is open, so the model loads the
+   * revisions of each file once, also when the user opens the file again in the merge viewer. A preload, the steps of an operation and an
+   * open share the load of a file. The dialog never shows a processed file again, so the model drops its revisions, see
+   * [markFilesProcessed].
+   */
+  private val mergeDataLoads = FileLoads(revisionLoadDispatcher, compute = { file -> mergeProvider.loadRevisions(file) })
+
+  /**
+   * The loads of the titles of the merge viewer of the files. The [mergeDialogCustomizer] can read the VCS for them, so the preload of a
+   * file computes them before the open, see [preloadFirstFileToOpen].
+   */
+  private val titleLoads = FileLoads(revisionLoadDispatcher, compute = { file ->
+    loadMergeRequestTitles(mergeDialogCustomizer, file, mergeDataLoads.start(file, coroutineScope).await())
+  })
 
   /** Waits for the selection to stay the same before it preloads a file, see [preloadFirstFileToOpen]. */
   private var pendingPreload: Job? = null
@@ -187,14 +194,13 @@ internal class MultipleFileMergeModel(
       val files = if (isPrepared) unresolvedFiles else emptyList()
       val errors = mutableListOf<MergeConflictsMessage>()
       withModalProgress(modalTaskOwner, "", TaskCancellation.cancellable()) {
-        val loads = startMergeDataLoads(files.filterNot(mergeProvider::isBinary))
+        startMergeDataLoads(files.filterNot(mergeProvider::isBinary))
         val before = state.updateAndGet { it.copy(autoResolve = AutoResolveState.Running) }
         try {
           withProgressText(VcsBundle.message("multiple.file.merge.modal.progress.title.resolving.conflicts")) {
             reportSequentialProgress(files.size) { reporter ->
               for ([index, file] in files.withIndex()) {
                 reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
-                  loads[file]?.join()
                   // A binary file gets no merge model, so its revisions do not load
                   val modelResult = if (mergeProvider.isBinary(file)) MergeModelResult.Skipped else prepareMergeModel(file)
                   when (modelResult) {
@@ -302,8 +308,8 @@ internal class MultipleFileMergeModel(
       // the rest are auto-advanced to by the dialog.
       val selected = selectedFiles.toHashSet()
       for ((index, file) in files.withIndex()) {
-        // The viewer opens the next file after this one, so its revisions load while the user resolves this file
-        files.getOrNull(index + 1)?.let(::preloadMergeData)
+        // The viewer opens the next file after this one, so its revisions and titles load while the user resolves this file
+        files.getOrNull(index + 1)?.let { next -> titleLoads.start(next, coroutineScope) }
         val howOpened = if (file in selected) FileOpenedHow.INTENTIONALLY else FileOpenedHow.AUTOMATICALLY
         if (showMergeViewer(file, from, howOpened) == MergeResult.CANCEL) break
       }
@@ -319,7 +325,8 @@ internal class MultipleFileMergeModel(
                                    VcsBundle.message("multiple.file.merge.dialog.progress.title.loading.revisions"),
                                    TaskCancellation.cancellable()) {
       val requestResult = loadMergeRequest(file, configure = {
-        withTitles()
+        // Waits for the titles of the preload of the file, or computes them
+        withTitles(titleLoads.start(file, coroutineScope).await())
         withCallback { result: MergeResult ->
           mergeResult = result
           val resolution = applyViewerResult(file, result)
@@ -441,25 +448,16 @@ internal class MultipleFileMergeModel(
    * Loads the revisions of the [file] and builds its merge request. The [configure] function sets the titles and the callback of the
    * merge viewer.
    */
-  private suspend fun loadMergeRequest(file: VirtualFile, configure: MergeRequestBuilder.() -> Unit = {}): MergeRequestResult {
-    // A failed preload keeps nothing, so the load below runs again and reports the error
-    revisionPreloads[file]?.join()
+  private suspend fun loadMergeRequest(file: VirtualFile, configure: suspend MergeRequestBuilder.() -> Unit = {}): MergeRequestResult {
     val mergeData = try {
-      withContext(Dispatchers.IO) { loadMergeData(file) }
+      mergeDataLoads.start(file, coroutineScope).await()
     }
     catch (e: VcsException) {
       // The merge provider reports an error of the load with an exception
       return MergeRequestResult.Failed(MergeConflictsMessage.RevisionsNotLoaded(file, e.message))
     }
-    return MergeRequestBuilder(project, mergeProvider, mergeDialogCustomizer, file, mergeData).apply(configure).build()
+    return MergeRequestBuilder(project, mergeProvider, file, mergeData).also { it.configure() }.build()
   }
-
-  /**
-   * Returns the revisions of the [file]. Only the first call for the file loads them, and it blocks the thread during the load. A failed
-   * load keeps nothing, so the next call loads again.
-   */
-  private fun loadMergeData(file: VirtualFile): MergeData =
-    loadedMergeData[file] ?: mergeProvider.loadRevisions(file).also { loadedMergeData[file] = it }
 
   /**
    * Prepares the merge model of the [file]. A file that the merge session cannot merge by its content is [MergeModelResult.Skipped].
@@ -497,13 +495,12 @@ internal class MultipleFileMergeModel(
    */
   @VisibleForTesting
   suspend fun prepareSideAcceptance(files: List<VirtualFile>): SideAcceptance = coroutineScope {
-    val loads = startMergeDataLoads(files.filterNot(mergeProvider::isBinary))
+    startMergeDataLoads(files.filterNot(mergeProvider::isBinary))
     val filesWithModel = mutableListOf<VirtualFile>()
     val filesWithoutModel = mutableListOf<VirtualFile>()
     reportSequentialProgress(files.size) { reporter ->
       files.forEachIndexed { index, file ->
         reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
-          loads[file]?.join()
           val modelResult = if (mergeProvider.isBinary(file)) MergeModelResult.Skipped else prepareMergeModel(file)
           when (modelResult) {
             MergeModelResult.Prepared -> filesWithModel.add(file)
@@ -518,20 +515,11 @@ internal class MultipleFileMergeModel(
   /**
    * Starts to load the revisions of the [files] that the merge session can merge, in their order and at most
    * [parallelRevisionLoads] at a time. Each load waits for a command of the VCS, so the loads run in parallel while the caller
-   * builds the merge models in order. The caller joins the load of a file before it builds the merge model of the file, so that no
-   * file loads twice. A failed load keeps nothing, so the step of its file loads it again and reports the error.
+   * builds the merge models in order. The step of a file waits for the load of the file, so that no file loads twice. The loads end
+   * with the operation.
    */
-  private fun CoroutineScope.startMergeDataLoads(files: List<VirtualFile>): Map<VirtualFile, Job> {
-    return files.filter(mergeSession::canMerge).associateWith { file ->
-      revisionPreloads[file] ?: launch(revisionLoadDispatcher) {
-        try {
-          loadMergeData(file)
-        }
-        catch (e: VcsException) {
-          // The step of the file loads it again and reports the error
-        }
-      }
-    }
+  private fun CoroutineScope.startMergeDataLoads(files: List<VirtualFile>) {
+    files.filter(mergeSession::canMerge).forEach { file -> mergeDataLoads.start(file, this) }
   }
 
   /**
@@ -544,31 +532,8 @@ internal class MultipleFileMergeModel(
     if (state.value.isOperationRunning) return
     pendingPreload = coroutineScope.launch(Dispatchers.Default) {
       delay(PRELOAD_DELAY)
-      getFilesToOpen(selectedFiles).firstOrNull()?.let(::preloadMergeData)
+      getFilesToOpen(selectedFiles).firstOrNull()?.let { file -> titleLoads.start(file, coroutineScope) }
     }
-  }
-
-  /**
-   * Starts to load the revisions of the [file] in the background, unless the model has them or loads them already. A later open of the
-   * file then finds them ready.
-   */
-  private fun preloadMergeData(file: VirtualFile) {
-    if (loadedMergeData.containsKey(file) || revisionPreloads.containsKey(file)) return
-    // A job that ends before its handler is registered runs the handler at once, so the job starts after the map holds it
-    val job = coroutineScope.launch(revisionLoadDispatcher, start = CoroutineStart.LAZY) {
-      try {
-        loadMergeData(file)
-      }
-      catch (e: VcsException) {
-        // The open of the file loads it again and reports the error
-      }
-    }
-    if (revisionPreloads.putIfAbsent(file, job) != null) {
-      job.cancel()
-      return
-    }
-    job.invokeOnCompletion { revisionPreloads.remove(file, job) }
-    job.start()
   }
 
   /**
@@ -599,7 +564,7 @@ internal class MultipleFileMergeModel(
     val resolution = side.toMergeResolution()
     return files.mapNotNull { file ->
       val data = try {
-        loadMergeData(file)
+        mergeDataLoads.start(file, coroutineScope).await()
       }
       catch (e: VcsException) {
         // The merge provider reports an error of the load with an exception
@@ -640,7 +605,7 @@ internal class MultipleFileMergeModel(
     state.update { current ->
       current.copy(files = current.files.map { if (it.file in processedFiles) it.copy(isProcessed = true) else it })
     }
-    files.forEach(loadedMergeData::remove)
+    files.forEach(mergeDataLoads::remove)
 
     VcsDirtyScopeManager.getInstance(project).filesDirty(files, emptyList())
   }
@@ -773,34 +738,87 @@ internal class MultipleFileMergeModel(
  */
 internal class SideAcceptance(val filesWithModel: List<VirtualFile>, val filesWithoutModel: List<VirtualFile>)
 
+/**
+ * The titles of the merge viewer of a file.
+ */
+internal class MergeRequestTitles(
+  val title: @NlsContexts.DialogTitle String?,
+  val contentTitles: List<@NlsContexts.Label String?>,
+  val titleCustomizers: MergeDialogCustomizer.DiffEditorTitleCustomizerList,
+)
+
+/**
+ * Computes the titles of the merge viewer of the [file] with its [mergeData]. The [mergeDialogCustomizer] can read the VCS. A title that
+ * fails stays empty.
+ */
+private fun loadMergeRequestTitles(
+  mergeDialogCustomizer: MergeDialogCustomizer,
+  file: VirtualFile,
+  mergeData: MergeData,
+): MergeRequestTitles = MergeRequestTitles(
+  title = tryCompute { mergeDialogCustomizer.getMergeWindowTitle(file) },
+  contentTitles = listOf(
+    tryCompute { mergeDialogCustomizer.getLeftPanelTitle(file) },
+    tryCompute { mergeDialogCustomizer.getCenterPanelTitle(file) },
+    tryCompute { mergeDialogCustomizer.getRightPanelTitle(file, mergeData.LAST_REVISION_NUMBER) }
+  ),
+  titleCustomizers = tryCompute { mergeDialogCustomizer.getTitleCustomizerList(VcsUtil.getFilePath(file)) }
+                     ?: MergeDialogCustomizer.DEFAULT_CUSTOMIZER_LIST,
+)
+
+/**
+ * Runs one load of a value for each file, and keeps the value. The callers of a file share the load that runs or ended. A load runs on
+ * the [dispatcher] and ends with the scope of the call that starts it. A failed or cancelled load leaves the map, so that the next call
+ * loads the file again.
+ */
+private class FileLoads<T>(private val dispatcher: CoroutineDispatcher, private val compute: suspend (VirtualFile) -> T) {
+  private val loads = ConcurrentHashMap<VirtualFile, Deferred<T>>()
+
+  /** Returns the load of the [file] that runs or ended, or starts a load in the [scope]. */
+  fun start(file: VirtualFile, scope: CoroutineScope): Deferred<T> {
+    loads[file]?.let { return it }
+    val result = CompletableDeferred<T>()
+    loads.putIfAbsent(file, result)?.let { return it }
+    // A failed or cancelled load leaves the map, so that the next call loads the file again
+    result.invokeOnCompletion { cause -> if (cause != null) loads.remove(file, result) }
+    val load = scope.launch(dispatcher) {
+      try {
+        result.complete(compute(file))
+      }
+      catch (e: Exception) {
+        // The error goes to the callers of the load, not to the scope
+        result.completeExceptionally(e)
+        rethrowControlFlowException(e)
+      }
+    }
+    // The scope can cancel the load before it runs
+    load.invokeOnCompletion { cause -> if (cause != null) result.completeExceptionally(cause) }
+    return result
+  }
+
+  /** Drops the value of the [file]. */
+  fun remove(file: VirtualFile) {
+    loads.remove(file)
+  }
+}
+
 internal class MergeRequestBuilder(
   private val project: Project,
   private val mergeProvider: MergeProvider,
-  private val mergeDialogCustomizer: MergeDialogCustomizer,
   private val file: VirtualFile,
   private val mergeData: MergeData,
 ) {
-  private var title: @NlsContexts.DialogTitle String? = null
-  private var contentTitles: List<@NlsContexts.Label String?> = listOf(null, null, null)
-  private var titleCustomizers: MergeDialogCustomizer.DiffEditorTitleCustomizerList? = null
+  private var titles: MergeRequestTitles? = null
   private var callback: ((MergeResult) -> Unit)? = null
 
-  fun withTitles() = apply {
-    val filePath = VcsUtil.getFilePath(file)
-    title = tryCompute { mergeDialogCustomizer.getMergeWindowTitle(file) }
-    contentTitles = listOf(
-      tryCompute { mergeDialogCustomizer.getLeftPanelTitle(file) },
-      tryCompute { mergeDialogCustomizer.getCenterPanelTitle(file) },
-      tryCompute { mergeDialogCustomizer.getRightPanelTitle(file, mergeData.LAST_REVISION_NUMBER) }
-    )
-    titleCustomizers = tryCompute { mergeDialogCustomizer.getTitleCustomizerList(filePath) }
-                       ?: MergeDialogCustomizer.DEFAULT_CUSTOMIZER_LIST
-  }
+  fun withTitles(titles: MergeRequestTitles) = apply { this.titles = titles }
 
   fun withCallback(cb: (MergeResult) -> Unit) = apply { callback = cb }
 
   fun build(requestFactory: DiffRequestFactory = DiffRequestFactory.getInstance()): MergeRequestResult {
     val byteContents = listOf(mergeData.CURRENT, mergeData.ORIGINAL, mergeData.LAST)
+    val title = titles?.title
+    val contentTitles = titles?.contentTitles ?: listOf(null, null, null)
     val request = try {
       if (mergeProvider.isBinary(file)) {
         requestFactory.createBinaryMergeRequest(project, file, byteContents, title, contentTitles, callback)
@@ -820,7 +838,7 @@ internal class MergeRequestBuilder(
     }
 
     MergeUtils.putRevisionInfos(request, mergeData)
-    titleCustomizers?.run {
+    titles?.titleCustomizers?.run {
       DiffUtil.addTitleCustomizers(request, listOf(leftTitleCustomizer, centerTitleCustomizer, rightTitleCustomizer))
     }
     return MergeRequestResult.Loaded(request)

@@ -12,6 +12,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vfs.VirtualFile
@@ -22,6 +23,7 @@ import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.ColumnInfo
+import com.intellij.vcsUtil.VcsUtil
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -343,6 +345,34 @@ internal class MultipleFileMergeModelTest {
   }
 
   @Test
+  fun openOfAPreloadedFileUsesTheTitlesOfThePreload(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val file = LightVirtualFile("file.txt", "")
+      val titleFiles = CopyOnWriteArrayList<FilePath>()
+      val titlesComputed = CompletableDeferred<Unit>()
+      val customizer = object : MergeDialogCustomizer() {
+        override fun getTitleCustomizerList(file: FilePath): MergeDialogCustomizer.DiffEditorTitleCustomizerList {
+          titleFiles.add(file)
+          titlesComputed.complete(Unit)
+          return MergeDialogCustomizer.DEFAULT_CUSTOMIZER_LIST
+        }
+      }
+      val model = createModel(listOf(file), TestMergeProvider(mergeable = setOf(file)), disposable, mergeDialogCustomizer = customizer)
+
+      withContext(Dispatchers.EDT) { model.preloadFirstFileToOpen(emptyList()) }
+      titlesComputed.await()
+      model.openAndCancel(file)
+
+      // The preload computed the titles, and the open took them
+      assertEquals(listOf(VcsUtil.getFilePath(file)), titleFiles)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
   fun selectionThatChangesFastPreloadsOnlyTheLastSelectedFile(): Unit = timeoutRunBlocking {
     val disposable = Disposer.newDisposable()
     try {
@@ -572,10 +602,11 @@ internal class MultipleFileMergeModelTest {
     provider: MergeProvider,
     disposable: Disposable,
     beforeResolve: (List<VirtualFile>) -> Boolean = { true },
+    mergeDialogCustomizer: MergeDialogCustomizer = MergeDialogCustomizer(),
   ): MultipleFileMergeModel = MultipleFileMergeModel(project = project,
                                                      files = files,
                                                      mergeProvider = provider,
-                                                     mergeDialogCustomizer = MergeDialogCustomizer(),
+                                                     mergeDialogCustomizer = mergeDialogCustomizer,
                                                      vcsConfiguration = VcsConfiguration.getInstance(project),
                                                      beforeResolve = beforeResolve,
                                                      modalTaskOwner = ModalTaskOwner.project(project),
