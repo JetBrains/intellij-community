@@ -184,34 +184,34 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
         }
     }
     testGroup("refactorings/kotlin.refactorings.tests.k2", category = EXTRACT_REFACTORING) {
-        testClass<AbstractK2IntroduceFunctionTest> {
-            model("extractFunction", pattern = Patterns.KT_OR_KTS, testMethodName = "doExtractFunctionTest")
+        testClass<AbstractK2IntroduceFunctionTest>(junit5 = Junit5Suite()) {
+            model("extractFunction", pattern = Patterns.KT_OR_KTS)
         }
 
-        testClass<AbstractK2IntroduceTypeAliasTest> {
-            model("introduceTypeAlias", pattern = Patterns.KT_OR_KTS, testMethodName = "doIntroduceTypeAliasTest")
+        testClass<AbstractK2IntroduceTypeAliasTest>(junit5 = Junit5Suite()) {
+            model("introduceTypeAlias", pattern = Patterns.KT_OR_KTS)
         }
 
-        testClass<AbstractK2IntroduceFunctionWithExtractFunctionModifierTest> {
-            model("extractFunctionModifier", pattern = Patterns.KT_OR_KTS, testMethodName = "doExtractFunctionTest")
+        testClass<AbstractK2IntroduceFunctionWithExtractFunctionModifierTest>(junit5 = Junit5Suite()) {
+            model("extractFunctionModifier", pattern = Patterns.KT_OR_KTS)
         }
 
         testClass<AbstractK2InplaceIntroduceFunctionTest> {
             model("extractFunctionInplace")
         }
 
-        testClass<AbstractK2IntroduceParameterTest> {
+        testClass<AbstractK2IntroduceParameterTest>(junit5 = Junit5Suite()) {
             model("introduceParameter", pattern = Patterns.KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doIntroduceParameterTest")
             model("introduceJavaParameter", pattern = Patterns.JAVA, testMethodName = "doIntroduceJavaParameterTest")
             model("introduceLambdaParameter", pattern = Patterns.KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doIntroduceFunctionalParameterTest")
         }
 
-        testClass<AbstractK2IntroducePropertyTest> {
-            model("introduceProperty", pattern = Patterns.KT_OR_KTS, testMethodName = "doIntroducePropertyTest")
+        testClass<AbstractK2IntroducePropertyTest>(junit5 = Junit5Suite()) {
+            model("introduceProperty", pattern = Patterns.KT_OR_KTS)
         }
 
-        testClass<AbstractK2IntroduceConstantTest> {
-            model("introduceConstant", pattern = Patterns.KT_OR_KTS, testMethodName = "doIntroduceConstantTest")
+        testClass<AbstractK2IntroduceConstantTest>(junit5 = Junit5Suite()) {
+            model("introduceConstant", pattern = Patterns.KT_OR_KTS)
         }
     }
 
@@ -270,8 +270,8 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
     }
 
     testGroup("refactorings/kotlin.refactorings.tests.k2", category = EXTRACT_REFACTORING) {
-        testClass<AbstractK2IntroduceVariableTest> {
-            model("introduceVariable", pattern = Patterns.KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doIntroduceVariableTest")
+        testClass<AbstractK2IntroduceVariableTest>(junit5 = Junit5Suite()) {
+            model("introduceVariable", pattern = Patterns.KT_OR_KTS_WITHOUT_DOTS)
         }
         testClass<AbstractK2PsiUnifierTest> {
             model("../../../idea/tests/testData/unifier")
@@ -284,7 +284,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("pushDown/k2k", pattern = KT_WITHOUT_DOTS, flatten = true, testClassName = "K2K")
             model("pushDown/k2j", pattern = KT, flatten = true, testClassName = "K2J")
         }
-        testClass<AbstractK2ExtractionTest> {
+        testClass<AbstractK2ExtractionTest>(junit5 = Junit5Suite()) {
             model("extractSuperclass", pattern = KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doExtractSuperclassTest")
             model("extractInterface", pattern = KT_OR_KTS_WITHOUT_DOTS, testMethodName = "doExtractInterfaceTest")
         }
