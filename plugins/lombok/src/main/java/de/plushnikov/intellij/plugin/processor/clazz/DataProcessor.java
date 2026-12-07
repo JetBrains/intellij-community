@@ -103,11 +103,15 @@ public final class DataProcessor extends AbstractClassProcessor {
         getEqualsAndHashCodeProcessor().validateCallSuperParamExtern(psiAnnotation, psiClass, builder);
       }
 
-      if (shouldGenerateConstructor(psiClass)) {
+      if (shouldGenerateConstructor(psiClass) && isNotAnnotatedWithSuperBuilder(psiClass)) {
         getRequiredArgsConstructorProcessor().validateBaseClassConstructor(psiClass, builder);
       }
     }
     return builder.success();
+  }
+
+  private static boolean isNotAnnotatedWithSuperBuilder(@NotNull PsiClass psiClass) {
+    return PsiAnnotationSearchUtil.isNotAnnotatedWith(psiClass, LombokClassNames.SUPER_BUILDER, LombokClassNames.EXPERIMENTAL_SUPER_BUILDER);
   }
 
   private static void validateAnnotationOnRightType(@NotNull PsiClass psiClass, @NotNull ProblemSink builder) {
@@ -142,7 +146,7 @@ public final class DataProcessor extends AbstractClassProcessor {
     final String staticName = getStaticConstructorNameValue(psiAnnotation);
     if (nameHint != null && !nameHint.equals(staticName) && !nameHint.equals(psiClass.getName())) return;
 
-    if (!hasLombokConstructorAnnotations(psiClass) && PsiAnnotationSearchUtil.isNotAnnotatedWith(psiClass, LombokClassNames.SUPER_BUILDER, LombokClassNames.EXPERIMENTAL_SUPER_BUILDER)) {
+    if (!hasLombokConstructorAnnotations(psiClass) && isNotAnnotatedWithSuperBuilder(psiClass)) {
       target.addAll(
         getRequiredArgsConstructorProcessor().createRequiredArgsConstructor(psiClass, PsiModifier.PUBLIC, psiAnnotation, staticName, true));
       // if there are no required fields, it will already have a default constructor without parameters

@@ -46,4 +46,9 @@ public class DefaultConstructorInspectionTest {
   public void testDataWithParentClassWithoutDefaultConstructor771() {
     inspectionFixture.get().doTest();
   }
+
+  @Test
+  public void testDataWithSuperBuilderParentClass() {
+    inspectionFixture.get().doTest();
+  }
 }
