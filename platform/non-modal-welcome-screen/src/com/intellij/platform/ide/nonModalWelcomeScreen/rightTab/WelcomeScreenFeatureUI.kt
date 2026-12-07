@@ -100,8 +100,12 @@ abstract class WelcomeScreenFeatureUI {
 
     companion object {
       /**
-       * A section that the tab builds with [createComponent] on the EDT, in the step that fills its body. The tab
-       * disposes [disposable] also when it never builds the section.
+       * A section that the tab builds with [createComponent] in the step that fills its body.
+       *
+       * That step runs on [com.intellij.openapi.application.UI], which forbids the write-intent lock and the read lock.
+       * The section is not on screen yet, so [createComponent] only constructs Swing components. It creates no editor,
+       * and it adds nothing to a component on screen. The mount of the tab creates the editors later, on the EDT. The
+       * tab disposes [disposable] also when it never builds the section.
        */
       fun builtOnUiThread(
         createComponent: () -> JComponent,
