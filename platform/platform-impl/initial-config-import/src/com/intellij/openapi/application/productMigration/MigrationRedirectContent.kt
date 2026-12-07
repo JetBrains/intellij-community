@@ -49,8 +49,13 @@ class MigrationRedirectTexts(
   val cancelButton: @NlsSafe String? = null,
 )
 
+@ApiStatus.Internal
 const val MIN_REDIRECT_WIDTH: Int = 420
+
+@ApiStatus.Internal
 const val MAX_REDIRECT_WIDTH: Int = 600
+
+@ApiStatus.Internal
 const val DEFAULT_REDIRECT_WIDTH: Int = 460
 
 /** Everything that the redirect window shows. The window loads nothing from the network. */
