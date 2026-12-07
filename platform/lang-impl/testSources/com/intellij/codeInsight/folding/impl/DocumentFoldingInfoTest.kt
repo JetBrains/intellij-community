@@ -247,6 +247,35 @@ class DocumentFoldingInfoTest {
     assertThat(savedRanges).containsExactly("$manualStart:${manualStart + length}")
   }
 
+  @Test
+  fun `a saved region that cannot be created does not stop the restore`(): Unit = timeoutRunBlocking {
+    val manualStart = TEXT.indexOf("System.out.println(1)")
+    val manualEnd = manualStart + "System".length
+    withEditor { firstEditor ->
+      initializeFoldings(firstEditor)
+      val state = withContext(Dispatchers.EDT) {
+        firstEditor.foldingModel.runBatchFoldingOperation {
+          requireNotNull(firstEditor.foldingModel.addFoldRegion(manualStart, manualEnd, "manual"))
+        }
+        val collapsed = saveState(firstEditor, expanded = false)
+        setExpanded(firstEditor, true)
+        collapsed
+      }
+      withEditor(firstEditor.document) { secondEditor ->
+        initializeFoldings(secondEditor)
+        withContext(Dispatchers.EDT) {
+          assertThat(methodRegion(secondEditor).isExpanded).isTrue()
+          secondEditor.foldingModel.runBatchFoldingOperation {
+            requireNotNull(secondEditor.foldingModel.addFoldRegion(manualStart + 2, manualEnd + 4, "blocker"))
+          }
+          manager.restoreFoldingState(secondEditor, state)
+          NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+          assertThat(methodRegion(secondEditor).isExpanded).isFalse()
+        }
+      }
+    }
+  }
+
   private suspend fun collapsedState(): Element = withEditor { editor ->
     initializeFoldings(editor)
     withContext(Dispatchers.EDT) {

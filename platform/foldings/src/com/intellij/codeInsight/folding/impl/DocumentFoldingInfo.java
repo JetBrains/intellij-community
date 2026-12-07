@@ -250,7 +250,7 @@ final class DocumentFoldingInfo implements CodeFoldingState {
           region = editor.getFoldingModel().addFoldRegion(marker.getStartOffset(), marker.getEndOffset(), info.placeHolder);
         }
         if (region == null) {
-          return;
+          continue;
         }
       }
 
