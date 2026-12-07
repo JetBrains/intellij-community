@@ -212,6 +212,7 @@ fun getCommunityRepositoryPlugins(): PersistentList<PluginLayout> {
   )
     .addingAll(createJnaPluginLayouts())
     .addingAll(createPty4jPluginLayouts())
+    .addingAll(createVcsPluginLayouts())
     .addingAll(allJcefPlugins().toList())
 }
 
@@ -291,6 +292,14 @@ fun createJnaPluginLayouts(): PersistentList<PluginLayout> {
  */
 fun createPty4jPluginLayouts(): PersistentList<PluginLayout> {
   return createPlatformSpecificLayouts(PTY4J_PLUGIN_MODULE)
+}
+
+/**
+ * Returns layouts of the VCS plugin for different operating systems and architectures.
+ * VCS plugin has different distributions because it unpacks platform-dependent libraries from `intellij.libraries.sqlite.native` library.
+ */
+private fun createVcsPluginLayouts(): PersistentList<PluginLayout> {
+  return createPlatformSpecificLayouts("intellij.platform.vcs.plugin")
 }
 
 /**

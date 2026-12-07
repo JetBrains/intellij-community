@@ -12,6 +12,11 @@
   ]]></description>
   <vendor>JetBrains</vendor>
 
+  <!--suppress PluginXmlValidity -->
+  <dependencies>
+    <!-- OS/ARCH-DEPENDENCY-PLACEHOLDER -->
+  </dependencies>
+
   <content namespace="jetbrains">
     <module name="intellij.platform.vcs"/>
     <module name="intellij.platform.vcs.impl"/>
