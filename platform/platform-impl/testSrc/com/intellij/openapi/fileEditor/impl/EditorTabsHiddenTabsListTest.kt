@@ -45,7 +45,7 @@ internal class EditorTabsHiddenTabsListTest {
       val tabs = openTabs()
       withInterceptedPopups { _, _ ->
         val list = HiddenTabsList(tabs)
-        val clickedFile = requireNotNull(list.tabAt(0).editorTabKey?.composite?.file)
+        val clickedFile = requireNotNull(list.tabAt(0).editorTabKey?.file)
         val composite = requireNotNull(managerFixture.get().currentWindow?.getComposite(clickedFile))
         list.clickAction(0, 0)
         CloseResult(clickedFile, managerFixture.get().openFiles.toList(), composite.isDisposed())
@@ -62,7 +62,7 @@ internal class EditorTabsHiddenTabsListTest {
       val tabs = openTabs()
       withInterceptedPopups { _, _ ->
         val list = HiddenTabsList(tabs)
-        val clickedFile = requireNotNull(list.tabAt(0).editorTabKey?.composite?.file)
+        val clickedFile = requireNotNull(list.tabAt(0).editorTabKey?.file)
         list.clickAction(0, InputEvent.ALT_DOWN_MASK)
         clickedFile to managerFixture.get().openFiles.toList()
       }
@@ -83,7 +83,7 @@ internal class EditorTabsHiddenTabsListTest {
         withInterceptedPopups { _, _ ->
           val list = HiddenTabsList(tabs)
           // the tab shows the modified dot instead of the close button
-          requireNotNull(list.tabAt(0).editorTabKey?.composite?.file).putUserData(ALWAYS_SHOW_MODIFIED_MARKER, true)
+          requireNotNull(list.tabAt(0).editorTabKey?.file).putUserData(ALWAYS_SHOW_MODIFIED_MARKER, true)
           list.clickAction(0, modifiers)
           managerFixture.get().openFiles.toList()
         }

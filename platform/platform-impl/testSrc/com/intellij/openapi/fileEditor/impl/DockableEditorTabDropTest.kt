@@ -354,7 +354,7 @@ private fun EditorWindow.tabNames(): List<String> = fileList.map { it.nameWithou
 private fun EditorWindow.pinnedTabNames(): List<String> = composites().filter { it.isPinned }.map { it.file.nameWithoutExtension }.toList()
 
 private fun JBTabs.labelBounds(name: String): Rectangle {
-  val info = tabs.first { it.editorTabKey?.composite?.file?.nameWithoutExtension == name }
+  val info = tabs.first { it.editorTabKey?.file?.nameWithoutExtension == name }
   return requireNotNull(getTabLabel(info)).bounds
 }
 
