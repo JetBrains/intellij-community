@@ -114,6 +114,20 @@ open class SetEditorSettingsActionGroup @ApiStatus.Internal constructor(
           }
         }
       },
+      object : EditorSettingToggleAction("EditorToggleShowGutterIcons") {
+        override var isSelected: Boolean
+          get() = textSettings.isShowGutterIcons
+          set(value) {
+            textSettings.isShowGutterIcons = value
+          }
+
+        override fun apply(editor: Editor, value: Boolean) {
+          if (editor.getSettings().areGutterIconsShown() != value) {
+            editor.getSettings().setGutterIconsShown(value)
+            editor.getComponent().repaint()
+          }
+        }
+      },
       object : EditorSettingToggleAction("EditorToggleShowIndentLines") {
         override var isSelected: Boolean
           get() = textSettings.isShowIndentLines

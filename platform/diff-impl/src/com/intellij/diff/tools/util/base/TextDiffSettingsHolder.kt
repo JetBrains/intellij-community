@@ -51,6 +51,7 @@ class TextDiffSettingsHolder : PersistentStateComponent<TextDiffSettingsHolder.S
     // Editor settings
     var SHOW_WHITESPACES: Boolean = false,
     var SHOW_LINE_NUMBERS: Boolean = true,
+    var SHOW_GUTTER_ICONS: Boolean = true,
     var SHOW_INDENT_LINES: Boolean = false,
     var USE_SOFT_WRAPS: Boolean = false,
     var HIGHLIGHTING_LEVEL: HighlightingLevel = HighlightingLevel.INSPECTIONS,
@@ -112,6 +113,8 @@ class TextDiffSettingsHolder : PersistentStateComponent<TextDiffSettingsHolder.S
     // Editor settings
 
     var isShowLineNumbers: Boolean by placeDelegate(PlaceSettings::SHOW_LINE_NUMBERS)
+
+    var isShowGutterIcons: Boolean by placeDelegate(PlaceSettings::SHOW_GUTTER_ICONS)
 
     var isShowWhitespaces: Boolean by placeDelegate(PlaceSettings::SHOW_WHITESPACES)
 

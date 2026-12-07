@@ -1441,6 +1441,7 @@ f:com.intellij.diff.tools.util.base.TextDiffSettingsHolder$TextDiffSettings
 - f:isEnableSyncScroll():Z
 - f:isExpandByDefault():Z
 - f:isReadOnlyLock():Z
+- f:isShowGutterIcons():Z
 - f:isShowIndentLines():Z
 - f:isShowLineNumbers():Z
 - f:isShowWhitespaces():Z
@@ -1457,6 +1458,7 @@ f:com.intellij.diff.tools.util.base.TextDiffSettingsHolder$TextDiffSettings
 - f:setHighlightingLevel(com.intellij.diff.tools.util.base.HighlightingLevel):V
 - f:setIgnorePolicy(com.intellij.diff.tools.util.base.IgnorePolicy):V
 - f:setReadOnlyLock(Z):V
+- f:setShowGutterIcons(Z):V
 - f:setShowIndentLines(Z):V
 - f:setShowLineNumbers(Z):V
 - f:setShowWhitespaces(Z):V

@@ -21,7 +21,7 @@ import com.intellij.internal.statistic.service.fus.collectors.ApplicationUsagesC
 
 internal class DiffUsagesCollector : ApplicationUsagesCollector() {
 
-  private val GROUP = EventLogGroup("vcs.diff", 9)
+  private val GROUP = EventLogGroup("vcs.diff", 10)
   private val places = listOf(DiffPlaces.DEFAULT,
                               DiffPlaces.CHANGES_VIEW,
                               DiffPlaces.VCS_LOG_VIEW,
@@ -43,6 +43,7 @@ internal class DiffUsagesCollector : ApplicationUsagesCollector() {
   private val SHOW_WARNINGS_POLICY = GROUP.registerVarargEvent("show.warnings.policy", DIFF_PLACE, HIGHLIGHTING_LEVEL_VALUE)
   private val COLLAPSE_UNCHANGED = GROUP.registerVarargEvent("collapse.unchanged", DIFF_PLACE, EventFields.Enabled)
   private val SHOW_LINE_NUMBERS = GROUP.registerVarargEvent("show.line.numbers", DIFF_PLACE, EventFields.Enabled)
+  private val SHOW_GUTTER_ICONS = GROUP.registerVarargEvent("show.gutter.icons", DIFF_PLACE, EventFields.Enabled)
   private val SHOW_WHITE_SPACES = GROUP.registerVarargEvent("show.white.spaces", DIFF_PLACE, EventFields.Enabled)
   private val SHOW_INDENT_LINES = GROUP.registerVarargEvent("show.indent.lines", DIFF_PLACE, EventFields.Enabled)
   private val USE_SOFT_WRAPS = GROUP.registerVarargEvent("use.soft.wraps", DIFF_PLACE, EventFields.Enabled)
@@ -79,6 +80,7 @@ internal class DiffUsagesCollector : ApplicationUsagesCollector() {
       addIfDiffers(set, textSettings, defaultTextSettings, { it.contextRange }, CONTEXT_RANGE, CONTEXT_RANGE_VALUE, data)
       addBoolIfDiffers(set, textSettings, defaultTextSettings, { !it.isExpandByDefault }, COLLAPSE_UNCHANGED, data)
       addBoolIfDiffers(set, textSettings, defaultTextSettings, { it.isShowLineNumbers }, SHOW_LINE_NUMBERS, data)
+      addBoolIfDiffers(set, textSettings, defaultTextSettings, { it.isShowGutterIcons }, SHOW_GUTTER_ICONS, data)
       addBoolIfDiffers(set, textSettings, defaultTextSettings, { it.isShowWhitespaces }, SHOW_WHITE_SPACES, data)
       addBoolIfDiffers(set, textSettings, defaultTextSettings, { it.isShowIndentLines }, SHOW_INDENT_LINES, data)
       addBoolIfDiffers(set, textSettings, defaultTextSettings, { it.isUseSoftWraps }, USE_SOFT_WRAPS, data)
