@@ -563,6 +563,21 @@ public class InlineMethodTest {
   }
 
   @Test
+  public void testQualifiedSuperInAnonymousClassQualifiedCall() {
+    doTestConflict("Inlined method calls A.super.toString() which won't be accessible on qualifier a");
+  }
+
+  @Test
+  public void testQualifiedSuperInAnonymousClassSameThis() {
+    doTest();
+  }
+
+  @Test
+  public void testQualifiedSuperInAnonymousClassInnerSubclass() {
+    doTestConflict("Inlined method calls A.super.toString() which won't be accessed in class <b><code>Test.A.Inner</code></b>");
+  }
+
+  @Test
   public void testInaccessibleConstructorInInlinedMethod() {
     doTestConflict("Constructor <b><code>SomeClass.SomeClass()</code></b> will not be accessible when method " +
                    "<b><code>SomeClass.createInstance()</code></b> is inlined into method " +

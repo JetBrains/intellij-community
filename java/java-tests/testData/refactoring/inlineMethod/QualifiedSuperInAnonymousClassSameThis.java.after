@@ -1,0 +1,15 @@
+public class Test {
+  static class A {
+
+      void run() {
+          Runnable r = new Runnable() {
+            public void run() {
+              System.out.println(A.super.toString() != null);
+            }
+          };
+          r.run();
+          String s = "done";
+      System.out.println(s);
+    }
+  }
+}
