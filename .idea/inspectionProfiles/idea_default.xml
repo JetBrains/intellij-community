@@ -1402,6 +1402,7 @@
             <module name="intellij.database.plugin" />
             <module name="intellij.database.sql" />
             <module name="intellij.database.sql.impl" />
+            <module name="intellij.database.sql.ui" />
             <module name="intellij.datagrip.impl" />
           </modules-set>
           <modules-set>
@@ -1629,6 +1630,7 @@
           <module name="intellij.database.plugin" />
           <module name="intellij.database.sql" />
           <module name="intellij.database.sql.impl" />
+          <module name="intellij.database.sql.ui" />
           <module name="intellij.datagrip.impl" />
         </modules-set>
         <modules-set>
