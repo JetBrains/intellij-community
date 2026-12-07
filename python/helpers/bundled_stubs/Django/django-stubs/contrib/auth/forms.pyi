@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.fields import _ErrorMessagesDict
 from django.forms.fields import _ClassLevelWidgetT
+from django.forms.models import _Fields
 from django.forms.widgets import Widget
 from django.http.request import HttpRequest
 from django.utils.functional import _StrOrPromise
@@ -86,7 +87,7 @@ class UserChangeForm(forms.ModelForm[_UserType]):
 
     class Meta:
         model: ClassVar[type[_User]]
-        fields: ClassVar[str]
+        fields: ClassVar[_Fields]
         field_classes: ClassVar[dict[str, type[forms.Field]]]
 
     def __init__(self, *args: Any, **kwargs: Any) -> None: ...
@@ -97,7 +98,7 @@ class AuthenticationForm(forms.Form):
     error_messages: _ErrorMessagesDict
     request: HttpRequest | None
     user_cache: _User | None
-    username_field: models.Field[Any, Any]
+    username_field: models.Field
     def __init__(self, request: HttpRequest | None = ..., *args: Any, **kwargs: Any) -> None: ...
     def confirm_login_allowed(self, user: _User) -> None: ...
     def get_user(self) -> _User: ...

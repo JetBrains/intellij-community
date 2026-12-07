@@ -1,6 +1,7 @@
 from collections.abc import Callable, Sequence
 from typing import Any, ClassVar, TypeAlias
 
+from _typeshed import StrPath
 from django.http.request import HttpRequest
 from django.template.base import Origin
 from django.template.context import Context
@@ -15,7 +16,7 @@ _Loader: TypeAlias = Any
 
 class Engine:
     default_builtins: ClassVar[list[str]]
-    dirs: list[str]
+    dirs: list[StrPath]
     app_dirs: bool
     autoescape: bool
     context_processors: list[str] | tuple[str, ...]
@@ -29,7 +30,7 @@ class Engine:
     template_builtins: list[Library]
     def __init__(
         self,
-        dirs: list[str] | None = None,
+        dirs: list[StrPath] | None = None,
         app_dirs: bool = False,
         context_processors: list[str] | tuple[str, ...] | None = None,
         debug: bool = False,
