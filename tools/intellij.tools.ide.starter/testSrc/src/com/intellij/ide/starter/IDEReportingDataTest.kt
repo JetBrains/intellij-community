@@ -494,6 +494,16 @@ class IDEReportingDataTest {
   }
 
   /**
+   * async-profiler takes its agent options as one comma-separated string, and the snapshot path below the launch directory is one of them.
+   */
+  @Test
+  fun `a comma in a launch name does not reach its directory`() {
+    val launchName = "restored tab, bash on Ubuntu"
+
+    launchDirNameOf(launchName) shouldBe "restored tab- bash o-${ReportingPathUtils.nameHash(launchName)}"
+  }
+
+  /**
    * Whoever names the published artifacts of a launch has to spell the path the way the CI takes it, which is what `artifactPath` is for.
    */
   @Test

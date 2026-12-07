@@ -184,10 +184,13 @@ object ReportingPathUtils {
    * The one directory a launch reports in: the last level [launchName] names, cut to [MAX_LAUNCH_DIR_NAME_LENGTH_IN_BYTES]. A name that
    * lost anything — a level above the last, or bytes over the bound — carries a hash of the whole of it instead, which is what tells one
    * launch of a method from another once the rest is gone. `null` when [launchName] names no level at all, being nothing but separators.
+   *
+   * A comma becomes a hyphen: async-profiler takes its agent options as one comma-separated string with no escaping, and the snapshot
+   * path below this directory is one of them. The hash of the whole name keeps names apart that differ only by the comma.
    */
   fun launchDirNameOf(launchName: String): String? {
     // the last level that names something: a name trailing off into separators has already been spelled out one level up
-    val lastLevel = launchName.split('/').lastOrNull(String::isNotEmpty)?.escapeDotSegment() ?: return null
+    val lastLevel = launchName.split('/').lastOrNull(String::isNotEmpty)?.escapeDotSegment()?.replace(',', '-') ?: return null
     return shortenWithHashIfNeeded(lastLevel, MAX_LAUNCH_DIR_NAME_LENGTH_IN_BYTES, hashedName = launchName)
   }
 
