@@ -44,6 +44,7 @@ public final class GitRepositoryFiles {
   public static final @NonNls String MERGE_MSG = "MERGE_MSG";
   private static final @NonNls String ORIG_HEAD = "ORIG_HEAD";
   private static final @NonNls String REBASE_APPLY = "rebase-apply";
+  private static final @NonNls String REBASE_HEAD = "REBASE_HEAD";
   private static final @NonNls String REBASE_MERGE = "rebase-merge";
   private static final @NonNls String PACKED_REFS = "packed-refs";
   private static final @NonNls String REFTABLE = "reftable";
@@ -80,6 +81,7 @@ public final class GitRepositoryFiles {
   private final @NonNls String myMergeHeadPath;
   private final @NonNls String myFetchHeadPath;
   private final @NonNls String myCherryPickHeadPath;
+  private final @NonNls String myRebaseHeadPath;
   private final @NonNls String myRevertHeadPath;
   private final @NonNls String myOrigHeadPath;
   private final @NonNls String myRebaseApplyPath;
@@ -135,6 +137,7 @@ public final class GitRepositoryFiles {
     myMergeHeadPath = worktreePath + slash(MERGE_HEAD);
     myFetchHeadPath = worktreePath + slash(FETCH_HEAD);
     myCherryPickHeadPath = worktreePath + slash(CHERRY_PICK_HEAD);
+    myRebaseHeadPath = worktreePath + slash(REBASE_HEAD);
     myRevertHeadPath = worktreePath + slash(REVERT_HEAD);
     mySequencerTodoPath = worktreePath + slash(SEQUENCER_TODO);
     myOrigHeadPath = worktreePath + slash(ORIG_HEAD);
@@ -270,6 +273,11 @@ public final class GitRepositoryFiles {
 
   public @NotNull File getCherryPickHead() {
     return file(myCherryPickHeadPath);
+  }
+
+  @ApiStatus.Internal
+  public @NotNull File getRebaseHeadFile() {
+    return file(myRebaseHeadPath);
   }
 
   public @NotNull File getRevertHead() {
