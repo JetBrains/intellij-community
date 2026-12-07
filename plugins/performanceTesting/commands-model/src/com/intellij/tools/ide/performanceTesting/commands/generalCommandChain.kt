@@ -1358,6 +1358,26 @@ fun <T : CommandChain> T.expandProjectView(relativePath: String): T = apply {
   addCommand("${CMD_PREFIX}expandProjectView $relativePath")
 }
 
+/**
+ * Collapses all nodes of the current Project View pane, so the next start of the IDE shows them collapsed.
+ *
+ * @see com.jetbrains.performancePlugin.commands.CollapseProjectViewCommand
+ */
+@Suppress("KDocUnresolvedReference")
+fun <T : CommandChain> T.collapseProjectView(): T = apply {
+  addCommand("${CMD_PREFIX}collapseProjectView")
+}
+
+/**
+ * Expands the directory at the [relativePath] in the Project View and measures the time until its real children appear.
+ *
+ * @see com.jetbrains.performancePlugin.commands.ExpandProjectViewDirectoryCommand
+ */
+@Suppress("KDocUnresolvedReference")
+fun <T : CommandChain> T.expandProjectViewDirectory(relativePath: String): T = apply {
+  addCommand("${CMD_PREFIX}expandProjectViewDirectory $relativePath")
+}
+
 fun <T : CommandChain> T.startNewSpan(spanName: String): T = apply {
   addCommand("${CMD_PREFIX}handleSpan $spanName")
 }

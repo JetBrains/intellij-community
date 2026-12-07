@@ -8,7 +8,11 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.project.projectId
 import com.intellij.platform.projectView.actions.SelectInSplitProjectView
+import com.intellij.platform.projectView.pane.ProjectViewNodeModel
 import com.intellij.platform.projectView.rpc.ProjectViewRpc
+import com.intellij.platform.projectView.window.ProjectViewToolWindowService
+import com.intellij.ui.treeStructure.TreeNodePresentationImpl
+import com.intellij.util.ui.tree.TreeUtil
 import com.jetbrains.performancePlugin.commands.SplitProjectViewSupport
 
 internal class SplitProjectViewSupportImpl : SplitProjectViewSupport {
@@ -23,5 +27,16 @@ internal class SplitProjectViewSupportImpl : SplitProjectViewSupport {
       target = getProjectViewSelectInTargets(project).first(),
       requestFocus = false,
     )
+  }
+
+  @Suppress("TestOnlyProblems") // this is not production code, so calling awaitInitialization is fine
+  override suspend fun awaitInitialization(project: Project) {
+    ProjectViewToolWindowService.getInstance(project).awaitInitialization()
+  }
+
+  override fun isDirectoryNode(node: Any?, name: String): Boolean {
+    val model = TreeUtil.getUserObject(node) as? ProjectViewNodeModel ?: return false
+    val text = (model.presentation as? TreeNodePresentationImpl)?.mainText ?: return false
+    return model.isDirectory() && text.endsWith(name)
   }
 }

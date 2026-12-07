@@ -20,6 +20,7 @@ import com.jetbrains.performancePlugin.commands.CloseLookupCommand;
 import com.jetbrains.performancePlugin.commands.CloseOtherProjectsCommand;
 import com.jetbrains.performancePlugin.commands.CloseProjectCommand;
 import com.jetbrains.performancePlugin.commands.CodeAnalysisCommand;
+import com.jetbrains.performancePlugin.commands.CollapseProjectViewCommand;
 import com.jetbrains.performancePlugin.commands.CollectAllFilesCommand;
 import com.jetbrains.performancePlugin.commands.CompletionCommand;
 import com.jetbrains.performancePlugin.commands.ConditionalMemoryDumpCommand;
@@ -41,6 +42,7 @@ import com.jetbrains.performancePlugin.commands.ExpandEditorMenuCommand;
 import com.jetbrains.performancePlugin.commands.ExpandMainMenuCommand;
 import com.jetbrains.performancePlugin.commands.ExpandProjectMenuCommand;
 import com.jetbrains.performancePlugin.commands.ExpandProjectViewCommand;
+import com.jetbrains.performancePlugin.commands.ExpandProjectViewDirectoryCommand;
 import com.jetbrains.performancePlugin.commands.FindInFilesCommand;
 import com.jetbrains.performancePlugin.commands.FindUsagesInToolWindowCommand;
 import com.jetbrains.performancePlugin.commands.FinishInlineRename;
@@ -228,6 +230,8 @@ public final class BaseCommandProvider implements CommandProvider {
       Map.entry(RenameModuleCommand.PREFIX, RenameModuleCommand::new),
       Map.entry(WaitForProjectViewCommand.PREFIX, WaitForProjectViewCommand::new),
       Map.entry(ExpandProjectViewCommand.PREFIX, ExpandProjectViewCommand::new),
+      Map.entry(CollapseProjectViewCommand.PREFIX, CollapseProjectViewCommand::new),
+      Map.entry(ExpandProjectViewDirectoryCommand.PREFIX, ExpandProjectViewDirectoryCommand::new),
       Map.entry(MoveFilesCommand.PREFIX, MoveFilesCommand::new),
       Map.entry(SystemGCCommand.PREFIX, SystemGCCommand::new),
       Map.entry(JBRFullGCCommand.PREFIX, JBRFullGCCommand::new),

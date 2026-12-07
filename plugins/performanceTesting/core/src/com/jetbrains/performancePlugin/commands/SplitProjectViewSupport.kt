@@ -33,4 +33,15 @@ interface SplitProjectViewSupport {
    * Selects the [file] in the current Project View pane with Select In, and waits for the selection.
    */
   suspend fun selectIn(project: Project, file: VirtualFile)
+
+  /**
+   * Waits until the tool window of the split Project View has a current pane.
+   */
+  suspend fun awaitInitialization(project: Project)
+
+  /**
+   * Tells if the [node] of the split Project View tree is a directory whose main text ends with the [name].
+   * The main text of a compacted node holds the names of several directories, so it can end with the [name].
+   */
+  fun isDirectoryNode(node: Any?, name: String): Boolean
 }

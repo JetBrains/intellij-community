@@ -4,6 +4,7 @@
     <plugin id="com.jetbrains.performancePlugin"/>
     <module name="fleet.rpc"/>
     <module name="intellij.platform.core"/>
+    <module name="intellij.platform.editor.ui"/>
     <module name="intellij.platform.ide"/>
     <module name="intellij.platform.ide.rpc"/>
     <module name="intellij.platform.lang.impl"/>
