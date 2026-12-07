@@ -415,6 +415,7 @@ c:com.jetbrains.python.psi.PyElementVisitor
 - visitPyIfStatement(com.jetbrains.python.psi.PyIfStatement):V
 - visitPyImportElement(com.jetbrains.python.psi.PyImportElement):V
 - visitPyImportStatement(com.jetbrains.python.psi.PyImportStatement):V
+- visitPyImportStatementBase(com.jetbrains.python.psi.PyImportStatementBase):V
 - visitPyKeyValueExpression(com.jetbrains.python.psi.PyKeyValueExpression):V
 - visitPyKeyValuePattern(com.jetbrains.python.psi.PyKeyValuePattern):V
 - visitPyKeywordArgument(com.jetbrains.python.psi.PyKeywordArgument):V

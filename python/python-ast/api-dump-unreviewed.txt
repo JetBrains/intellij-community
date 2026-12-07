@@ -45,6 +45,7 @@ c:com.jetbrains.python.ast.PyAstElementVisitor
 - visitPyIfStatement(com.jetbrains.python.ast.PyAstIfStatement):V
 - visitPyImportElement(com.jetbrains.python.ast.PyAstImportElement):V
 - visitPyImportStatement(com.jetbrains.python.ast.PyAstImportStatement):V
+- visitPyImportStatementBase(com.jetbrains.python.ast.PyAstImportStatementBase):V
 - visitPyKeyValueExpression(com.jetbrains.python.ast.PyAstKeyValueExpression):V
 - visitPyKeyValuePattern(com.jetbrains.python.ast.PyAstKeyValuePattern):V
 - visitPyKeywordArgument(com.jetbrains.python.ast.PyAstKeywordArgument):V

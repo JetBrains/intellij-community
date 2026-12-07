@@ -131,6 +131,10 @@ open class PyAstElementVisitor : PsiElementVisitor() {
   }
 
   open fun visitPyFromImportStatement(node: PyAstFromImportStatement) {
+    visitPyImportStatementBase(node)
+  }
+
+  open fun visitPyImportStatementBase(node: PyAstImportStatementBase) {
     visitPyStatement(node)
   }
 
@@ -223,7 +227,7 @@ open class PyAstElementVisitor : PsiElementVisitor() {
   }
 
   open fun visitPyImportStatement(node: PyAstImportStatement) {
-    visitPyStatement(node)
+    visitPyImportStatementBase(node)
   }
 
   open fun visitPyReprExpression(node: PyAstReprExpression) {

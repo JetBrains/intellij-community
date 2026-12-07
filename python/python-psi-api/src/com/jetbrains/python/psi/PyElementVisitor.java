@@ -143,6 +143,10 @@ public class PyElementVisitor extends PsiElementVisitor {
   }
 
   public void visitPyFromImportStatement(@NotNull PyFromImportStatement node) {
+    visitPyImportStatementBase(node);
+  }
+
+  public void visitPyImportStatementBase(@NotNull PyImportStatementBase node) {
     visitPyStatement(node);
   }
 
@@ -235,7 +239,7 @@ public class PyElementVisitor extends PsiElementVisitor {
   }
 
   public void visitPyImportStatement(@NotNull PyImportStatement node) {
-    visitPyStatement(node);
+    visitPyImportStatementBase(node);
   }
 
   public void visitPyReprExpression(@NotNull PyReprExpression node) {

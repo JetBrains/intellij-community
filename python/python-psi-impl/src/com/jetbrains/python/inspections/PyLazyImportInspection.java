@@ -11,7 +11,6 @@ import com.jetbrains.python.PyPsiBundle;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFromImportStatement;
 import com.jetbrains.python.psi.PyFunction;
-import com.jetbrains.python.psi.PyImportStatement;
 import com.jetbrains.python.psi.PyImportStatementBase;
 import com.jetbrains.python.psi.PyTryExceptStatement;
 import com.jetbrains.python.psi.types.TypeEvalContext;
@@ -43,16 +42,7 @@ public final class PyLazyImportInspection extends PyInspection {
     }
 
     @Override
-    public void visitPyImportStatement(@NotNull PyImportStatement node) {
-      checkLazyModulesImport(node);
-    }
-
-    @Override
-    public void visitPyFromImportStatement(@NotNull PyFromImportStatement node) {
-      checkLazyModulesImport(node);
-    }
-
-    private void checkLazyModulesImport(@NotNull PyImportStatementBase node) {
+    public void visitPyImportStatementBase(@NotNull PyImportStatementBase node) {
       if (node.isLazy() || !node.isEffectivelyLazy()) return;
       if (PsiTreeUtil.getParentOfType(node, FORBIDDEN_LAZY_IMPORT_CONTAINERS) != null ||
           node instanceof PyFromImportStatement from && from.isStarImport()) {

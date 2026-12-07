@@ -329,12 +329,8 @@ open class PyControlFlowBuilder(private val myLanguageLevel: LanguageLevel?) : P
     }
   }
 
-  override fun visitPyImportStatement(node: PyImportStatement) {
-    visitPyImportStatementBase(node)
-  }
-
   override fun visitPyFromImportStatement(node: PyFromImportStatement) {
-    visitPyImportStatementBase(node)
+    super.visitPyFromImportStatement(node)
     val starImportElement = node.starImportElement
     starImportElement?.accept(this)
   }
@@ -343,7 +339,7 @@ open class PyControlFlowBuilder(private val myLanguageLevel: LanguageLevel?) : P
     builder.startNode(node)
   }
 
-  private fun visitPyImportStatementBase(node: PyImportStatementBase) {
+  override fun visitPyImportStatementBase(node: PyImportStatementBase) {
     builder.startNode(node)
     for (importElement in node.importElements) {
       val instruction = ReadWriteInstruction.write(

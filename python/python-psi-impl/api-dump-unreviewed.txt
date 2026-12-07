@@ -281,7 +281,7 @@ c:com.jetbrains.python.codeInsight.controlflow.PyControlFlowBuilder
 - visitPyFunction(com.jetbrains.python.psi.PyFunction):V
 - visitPyGroupPattern(com.jetbrains.python.psi.PyGroupPattern):V
 - visitPyIfStatement(com.jetbrains.python.psi.PyIfStatement):V
-- visitPyImportStatement(com.jetbrains.python.psi.PyImportStatement):V
+- visitPyImportStatementBase(com.jetbrains.python.psi.PyImportStatementBase):V
 - visitPyLambdaExpression(com.jetbrains.python.psi.PyLambdaExpression):V
 - visitPyMatchStatement(com.jetbrains.python.psi.PyMatchStatement):V
 - visitPyNamedParameter(com.jetbrains.python.psi.PyNamedParameter):V
