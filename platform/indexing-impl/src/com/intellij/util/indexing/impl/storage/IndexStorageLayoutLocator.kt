@@ -5,7 +5,6 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.util.indexing.FileBasedIndexExtension
 import com.intellij.util.indexing.IndexExtension
 import com.intellij.util.indexing.impl.storage.IndexStorageLayoutLocator.customIndexLayoutProviderBean
-import com.intellij.util.indexing.impl.storage.IndexStorageLayoutLocator.getLayout
 import com.intellij.util.indexing.storage.FileBasedIndexLayoutProvider.STORAGE_LAYOUT_EP_NAME
 import com.intellij.util.indexing.storage.FileBasedIndexLayoutProviderBean
 import com.intellij.util.indexing.storage.VfsAwareIndexStorageLayout
@@ -58,6 +57,26 @@ object IndexStorageLayoutLocator {
       .filterNot { it === primaryProviderBeanForExtension }
       .map { it.layoutProvider }
     return primaryProviderBeanForExtension.layoutProvider.getLayout(indexExtension, otherApplicableProviders)
+  }
+
+  @JvmStatic
+  @Throws(IOException::class)
+  fun verifyApplicableProviders(extensions: Iterable<FileBasedIndexExtension<*, *>>) {
+    val prioritizedLayoutProviders = prioritizedLayoutProviders(forceTopProviderBean = customIndexLayoutProviderBean)
+    extensions.map { extension ->
+      val applicableLayoutProviders = prioritizedLayoutProviders.filter { it.layoutProvider.isApplicable(extension) }
+
+      val primaryProviderBeanForExtension = applicableLayoutProviders.firstOrNull()
+      if (primaryProviderBeanForExtension == null) {
+        //default provider should be applicable to anything, so this is an exceptional case:
+        throw UnsupportedOperationException(
+          "${extension}: no suitable index storage provider was found in a " + prioritizedLayoutProviders.joinToString(separator = "\n")
+        )
+      }
+      primaryProviderBeanForExtension
+    }
+      .distinct()
+      .forEach { providerBean -> providerBean.layoutProvider.verifyStorage() }
   }
 
   /** Layout providers beans supported on the current platform/IDE, ordered by priority (desc) */

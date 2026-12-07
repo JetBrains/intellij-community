@@ -578,6 +578,10 @@ public final class FileBasedIndexImpl extends FileBasedIndexEx {
       if (extension instanceof CustomImplementationFileBasedIndexExtension) {
         ((CustomImplementationFileBasedIndexExtension<?, ?>)extension).handleInitializationError(e);
       }
+      //noinspection InstanceofCatchParameter
+      if(e instanceof CorruptedException) {
+        CorruptionMarker.requestInvalidation();
+      }
       throw e;
     }
     return registerIndexer(extension, layout, state, versionRegistrationStatusSink, dirtyFiles);
@@ -1654,6 +1658,7 @@ public final class FileBasedIndexImpl extends FileBasedIndexEx {
 
   /**
    * Builds indexing changes tied to the request instance that this attempt is allowed to remove
+   *
    * @param coveredRequest request by which the indexing is initiated -- this request is the 'task' for the indexing process,
    *                       and this 'task' should be removed from {@link #myFilesToUpdateCollector} after indexing completes
    *                       successfully, or skipped because the request is not applicable -- but it should NOT be removed if

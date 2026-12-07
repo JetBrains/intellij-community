@@ -138,8 +138,15 @@ class DurableDatabaseIndexLayoutProvider @JvmOverloads constructor(
 
   override fun isSupported(): Boolean = true
 
-  override fun isApplicable(extension: FileBasedIndexExtension<*, *>): Boolean =
-    applicableIndexIds.test(extension.name.name)
+  override fun isApplicable(extension: FileBasedIndexExtension<*, *>): Boolean = applicableIndexIds.test(extension.name.name)
+
+  @Throws(IOException::class)
+  @Synchronized
+  override fun verifyStorage() {
+    check(!closed)
+    //ensure DB is opened successfully:
+    val _ = lazyDatabaseHolder.value
+  }
 
   @Synchronized
   override fun <K, V> getLayout(

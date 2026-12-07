@@ -39,7 +39,7 @@ public interface FileBasedIndexLayoutProvider extends Closeable {
   @NotNull <K, V> VfsAwareIndexStorageLayout<K, V> getLayout(
     @NotNull FileBasedIndexExtension<K, V> extension,
     @NotNull @Unmodifiable Iterable<? extends FileBasedIndexLayoutProvider> otherApplicableProviders
-  );
+  ) throws IOException;
 
   /** @return true if the provider is applicable <i>for the specific extension</i> -- i.e. is able to provide index storage layout for it */
   default boolean isApplicable(@NotNull FileBasedIndexExtension<?, ?> extension) {
@@ -50,6 +50,15 @@ public interface FileBasedIndexLayoutProvider extends Closeable {
   default boolean isSupported() {
     return true;
   }
+
+  /**
+   * Must be called before first {@link #getLayout(FileBasedIndexExtension, Iterable)} call.
+   * Implementation should verify that an underlying storage is ready to serve requests -- or throw an exception if the storage
+   * is not ready (corrupted, incompatible, already opened by another process, etc...).
+   * Implementation can be empty, e.g. if there is no shared storage, and each index has its own storage -- in which case
+   * the verification is left to specific {@link #getLayout(FileBasedIndexExtension, Iterable)} call.
+   */
+  default void verifyStorage() throws IOException { }
 
   /**
    * Closes shared resources and preserves stored data.

@@ -35,12 +35,12 @@ import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
@@ -67,58 +67,86 @@ final class FileBasedIndexDataInitialization extends IndexDataInitializer<FileBa
     myRegisteredIndexes = registeredIndexes;
   }
 
-  private @NotNull Collection<ThrowableRunnable<?>> initAssociatedDataForExtensions(@NotNull OrphanDirtyFilesQueue orphanDirtyFilesQueue) {
+  private @NotNull Collection<ThrowableRunnable<?>> initAssociatedDataForExtensions(
+    @NotNull OrphanDirtyFilesQueue orphanDirtyFilesQueue
+  ) throws IOException {
     Activity activity = StartUpMeasurer.startActivity("file index extensions iteration");
-    Iterator<FileBasedIndexExtension<?, ?>> extensions = FileBasedIndexExtension.EXTENSION_POINT_NAME.getIterable().iterator();
-    List<ThrowableRunnable<?>> tasks = new ArrayList<>(FileBasedIndexExtension.EXTENSION_POINT_NAME.getPoint().size());
+    try {
+      Iterable<FileBasedIndexExtension<?, ?>> extensions = FileBasedIndexExtension.EXTENSION_POINT_NAME.getIterable();
+      List<ThrowableRunnable<?>> tasks = new ArrayList<>(FileBasedIndexExtension.EXTENSION_POINT_NAME.getPoint().size());
 
-    IntSet allDirtyFiles = new IntOpenHashSet(orphanDirtyFilesQueue.getFileIds());
-    if (StaleIndexesChecker.shouldCheckStaleIndexesOnStartup()) {
-      readAllProjectDirtyFilesQueues(allDirtyFiles);
+      IntSet allDirtyFiles = new IntOpenHashSet(orphanDirtyFilesQueue.getFileIds());
+      if (StaleIndexesChecker.shouldCheckStaleIndexesOnStartup()) {
+        readAllProjectDirtyFilesQueues(allDirtyFiles);
+      }
+
+      //Ensure applicable index-storage providers are ready to work -- or fail early, before per-index layouts will be
+      // initialized asynchronously:
+      try {
+        IndexStorageLayoutLocator.verifyApplicableProviders(extensions);
+      }
+      catch (IOException e) {
+        LOG.warn("Index storage is corrupted, dropping the indexes to rebuild them", e);
+        //No index storage is opened yet, so the indexes can be safely dropped now:
+        dropIndexesAndInvalidateStamps();
+        //The providers should re-create their storages on retry
+        // (If the retry fails too => the exception goes up as is)
+        IndexStorageLayoutLocator.verifyApplicableProviders(extensions);
+      }
+
+      // todo: init contentless indices first ?
+      for (FileBasedIndexExtension<?, ?> extension : extensions) {
+        RebuildStatus.registerIndex(extension.getName());
+
+        tasks.add(() -> {
+          if (IOUtil.isSharedCachesEnabled()) {
+            IOUtil.OVERRIDE_BYTE_BUFFERS_USE_NATIVE_BYTE_ORDER_PROP.set(false);
+          }
+          try {
+            IntSet dirtyFileIds = FileBasedIndexImpl.registerIndexer(
+              extension,
+              myState,
+              myRegistrationResultSink,
+              allDirtyFiles
+            );
+            myStaleIds.addAll(dirtyFileIds);
+
+            // FileBasedIndexImpl.registerIndexer may throw, then the line below will not be executed
+            myRegisteredIndexes.registerIndexExtension(extension);
+          }
+          catch (ProcessCanceledException e) {
+            LOG.warn("Could not register indexing extension: " + extension + ". reason: PCE");
+            ID.unloadId(extension.getName());
+            throw e;
+          }
+          catch (IOException e) {
+            LOG.warnWithDebug("Could not register indexing extension: " + extension + ". reason: " + e, e);
+            ID.unloadId(extension.getName());
+            throw e;
+          }
+          catch (Throwable t) {
+            LOG.warnWithDebug("Could not register indexing extension: " + extension + ". reason: " + t, t);
+            ID.unloadId(extension.getName());
+            handleComponentError(t, extension.getClass().getName(), null);
+          }
+          finally {
+            IOUtil.OVERRIDE_BYTE_BUFFERS_USE_NATIVE_BYTE_ORDER_PROP.remove();
+          }
+        });
+      }
+
+      myRegisteredIndexes.extensionsDataWasLoaded();
+
+      return tasks;
     }
-    // todo: init contentless indices first ?
-    while (extensions.hasNext()) {
-      FileBasedIndexExtension<?, ?> extension = extensions.next();
-      RebuildStatus.registerIndex(extension.getName());
-
-      tasks.add(() -> {
-        if (IOUtil.isSharedCachesEnabled()) {
-          IOUtil.OVERRIDE_BYTE_BUFFERS_USE_NATIVE_BYTE_ORDER_PROP.set(false);
-        }
-        try {
-          myStaleIds.addAll(FileBasedIndexImpl.registerIndexer(extension,
-                                                               myState,
-                                                               myRegistrationResultSink,
-                                                               allDirtyFiles));
-
-          // FileBasedIndexImpl.registerIndexer may throw, then the line below will not be executed
-          myRegisteredIndexes.registerIndexExtension(extension);
-        }
-        catch (ProcessCanceledException e) {
-          LOG.warn("Could not register indexing extension: " + extension + ". reason: PCE");
-          ID.unloadId(extension.getName());
-          throw e;
-        }
-        catch (IOException e) {
-          LOG.warnWithDebug("Could not register indexing extension: " + extension + ". reason: " + e, e);
-          ID.unloadId(extension.getName());
-          throw e;
-        }
-        catch (Throwable t) {
-          LOG.warnWithDebug("Could not register indexing extension: " + extension + ". reason: " + t, t);
-          ID.unloadId(extension.getName());
-          handleComponentError(t, extension.getClass().getName(), null);
-        }
-        finally {
-          IOUtil.OVERRIDE_BYTE_BUFFERS_USE_NATIVE_BYTE_ORDER_PROP.remove();
-        }
-      });
+    finally {
+      activity.end();
     }
+  }
 
-    myRegisteredIndexes.extensionsDataWasLoaded();
-    activity.end();
-
-    return tasks;
+  private static void dropIndexesAndInvalidateStamps() {
+    CorruptionMarker.dropIndexes();
+    ApplicationManager.getApplication().getService(AppIndexingDependenciesService.class).invalidateAllStamps("Indexes corrupted");
   }
 
   public static void readAllProjectDirtyFilesQueues(@NotNull IntSet dirtyFiles) {
@@ -162,7 +190,13 @@ final class FileBasedIndexDataInitialization extends IndexDataInitializer<FileBa
                                                                 pFS.getCreationTimestamp());
     myOrphanDirtyFilesQueue = p.getFirst();
     myOrphanDirtyFilesQueueRecreationReason = p.getSecond();
-    Collection<ThrowableRunnable<?>> tasks = initAssociatedDataForExtensions(myOrphanDirtyFilesQueue);
+    Collection<ThrowableRunnable<?>> tasks;
+    try {
+      tasks = initAssociatedDataForExtensions(myOrphanDirtyFilesQueue);
+    }
+    catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
 
     PersistentIndicesConfiguration.loadConfiguration();
 
