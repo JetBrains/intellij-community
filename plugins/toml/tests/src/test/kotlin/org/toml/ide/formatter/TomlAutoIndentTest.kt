@@ -5,10 +5,20 @@
 
 package org.toml.ide.formatter
 
-import org.toml.ide.typing.TomlTypingTestBase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.intellij.lang.annotations.Language
+import org.junit.jupiter.api.Test
+import org.toml.checkByText
 
-class TomlAutoIndentTest : TomlTypingTestBase() {
-    fun `test new array element`() = doTestByText("""
+@TestApplication
+class TomlAutoIndentTest {
+    private val projectFixture = codeInsightProjectFixture()
+    private val myFixture by codeInsightFixture(projectFixture)
+
+    @Test
+    fun `test new array element`(): Unit = doTestByText("""
         [key]
         foo = [
             "text",<caret>
@@ -21,7 +31,8 @@ class TomlAutoIndentTest : TomlTypingTestBase() {
         ]
     """)
 
-    fun `test array brackets`() = doTestByText("""
+    @Test
+    fun `test array brackets`(): Unit = doTestByText("""
         [key]
         foo = [<caret>]
     """, """
@@ -31,7 +42,8 @@ class TomlAutoIndentTest : TomlTypingTestBase() {
         ]
     """)
 
-    fun `test new table element`() = doTestByText("""
+    @Test
+    fun `test new table element`(): Unit = doTestByText("""
         [key]
         foo = {
             text = "text",<caret>
@@ -44,7 +56,8 @@ class TomlAutoIndentTest : TomlTypingTestBase() {
         }
     """)
 
-    fun `test table brackets`() = doTestByText("""
+    @Test
+    fun `test table brackets`(): Unit = doTestByText("""
         [key]
         foo = {<caret>}
     """, """
@@ -53,4 +66,8 @@ class TomlAutoIndentTest : TomlTypingTestBase() {
             <caret>
         }
     """)
+    private fun doTestByText(@Language("TOML") before: String, @Language("TOML") after: String, c: Char = '\n') =
+        myFixture.checkByText(before.trimIndent(), after.trimIndent()) {
+            myFixture.type(c)
+        }
 }

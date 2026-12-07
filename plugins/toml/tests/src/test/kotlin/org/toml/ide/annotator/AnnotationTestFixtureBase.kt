@@ -12,11 +12,9 @@ import com.intellij.openapi.project.Project
 import com.intellij.testFramework.InspectionTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import com.intellij.testFramework.fixtures.impl.BaseFixture
-import junit.framework.TestCase
 import kotlin.reflect.KClass
 
 abstract class AnnotationTestFixtureBase(
-    protected val testCase: TestCase,
     protected val codeInsightFixture: CodeInsightTestFixture,
     private val annotatorClasses: List<KClass<out AnnotatorBase>> = emptyList(),
     private val inspectionClasses: List<KClass<out InspectionProfileEntry>> = emptyList()

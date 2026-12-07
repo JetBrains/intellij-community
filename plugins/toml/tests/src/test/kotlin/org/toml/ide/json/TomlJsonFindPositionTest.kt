@@ -1,74 +1,99 @@
 package org.toml.ide.json
 
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.PsiElement
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.annotations.Language
-import org.toml.TomlTestBase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class TomlJsonFindPositionTest : TomlTestBase() {
+@TestApplication
+class TomlJsonFindPositionTest {
+    private val projectFixture = codeInsightProjectFixture()
+    private val myFixture by codeInsightFixture(projectFixture)
+
+    @Test
     fun `test empty`() {
         myFixture.configureByText("example.toml", "")
         assertElementPosition(myFixture.file, "/")
     }
 
-    fun `test single segment key`() = assertPosition("""
+    @Test
+    fun `test single segment key`(): Unit = assertPosition("""
         foo<caret> = 1
     """, "/foo")
 
-    fun `test multiple segment key`() = assertPosition("""
+    @Test
+    fun `test multiple segment key`(): Unit = assertPosition("""
         foo.bar<caret> = 1
     """, "/foo/bar")
 
-    fun `test key segment caret in the middle`() = assertPosition("""
+    @Test
+    fun `test key segment caret in the middle`(): Unit = assertPosition("""
         foo<caret>.bar = 1
     """, "/foo")
 
-    fun `test value`() = assertPosition("""
+    @Test
+    fun `test value`(): Unit = assertPosition("""
         foo = 1<caret>
     """, "/foo")
 
-    fun `test value with multiple key segments`() = assertPosition("""
+    @Test
+    fun `test value with multiple key segments`(): Unit = assertPosition("""
         foo.bar = 1<caret>
     """, "/foo/bar")
 
-    fun `test table header`() = assertPosition("""
+    @Test
+    fun `test table header`(): Unit = assertPosition("""
         [foo<caret>]
     """, "/foo")
 
-    fun `test inside table header`() = assertPosition("""
+    @Test
+    fun `test inside table header`(): Unit = assertPosition("""
         [foo<caret>]
     """, "/foo")
 
-    fun `test multiple segments inside table header`() = assertPosition("""
+    @Test
+    fun `test multiple segments inside table header`(): Unit = assertPosition("""
         [foo.bar<caret>]
     """, "/foo/bar")
 
-    fun `test in middle multiple segments inside table header`() = assertPosition("""
+    @Test
+    fun `test in middle multiple segments inside table header`(): Unit = assertPosition("""
         [foo<caret>.bar]
     """, "/foo")
 
-    fun `test value in table`() = assertPosition("""
+    @Test
+    fun `test value in table`(): Unit = assertPosition("""
         [foo]
         bar = 1<caret>
     """, "/foo/bar")
 
-    fun `test value in array table`() = assertPosition("""
+    @Test
+    fun `test value in array table`(): Unit = assertPosition("""
         [[foo]]
         bar = 1<caret>
     """, "/foo/0/bar")
 
-    fun `test inline table value`() = assertPosition("""
+    @Test
+    fun `test inline table value`(): Unit = assertPosition("""
         foo.bar = { baz = { qux = 1<caret>} }
     """, "/foo/bar/baz/qux")
 
-    fun `test inline array value`() = assertPosition("""
+    @Test
+    fun `test inline array value`(): Unit = assertPosition("""
         foo.bar = [1, 2, 3<caret>, 4]
     """, "/foo/bar/2")
 
-    fun `test inline table and array value`() = assertPosition("""
+    @Test
+    fun `test inline table and array value`(): Unit = assertPosition("""
         foo.bar = { baz = [ 1, 2, 3, 4, { qux = 1<caret>} } }
     """, "/foo/bar/baz/4/qux")
 
-    fun `test value with multiple array tables`() = assertPosition("""
+    @Test
+    fun `test value with multiple array tables`(): Unit = assertPosition("""
         [[foo]]
         
         [[foo]]
@@ -77,7 +102,8 @@ class TomlJsonFindPositionTest : TomlTestBase() {
         [[foo]]
     """, "/foo/1/bar")
 
-    fun `test inline array`() = assertPosition("""
+    @Test
+    fun `test inline array`(): Unit = assertPosition("""
         [[foo]]
         
         [[foo]]
@@ -86,7 +112,8 @@ class TomlJsonFindPositionTest : TomlTestBase() {
         [[foo]]
     """, "/foo/1/bar")
 
-    fun `test nested tables in array`() = assertPosition("""
+    @Test
+    fun `test nested tables in array`(): Unit = assertPosition("""
         [[fruits]]
         name = "apple"
         
@@ -101,7 +128,8 @@ class TomlJsonFindPositionTest : TomlTestBase() {
         name = "granny smith"
     """, "/fruits/0/varieties/0/name")
 
-    fun `test nested tables in array multiple`() = assertPosition("""
+    @Test
+    fun `test nested tables in array multiple`(): Unit = assertPosition("""
         [[fruits]]
           
         [[fruits]]
@@ -124,7 +152,8 @@ class TomlJsonFindPositionTest : TomlTestBase() {
         name = "granny smith"<caret>
     """, "/fruits/2/varieties/1/name")
 
-    fun `test mixed at one level nested array tables`() = assertPosition("""
+    @Test
+    fun `test mixed at one level nested array tables`(): Unit = assertPosition("""
         [fruits]
         
         [[fruits.foo]]
@@ -140,7 +169,8 @@ class TomlJsonFindPositionTest : TomlTestBase() {
         name = "bar_1"<caret>
     """, "/fruits/bar/1/name")
 
-    fun `test mixed nested array tables`() = assertPosition("""
+    @Test
+    fun `test mixed nested array tables`(): Unit = assertPosition("""
         [foo]
         a = 0
         
@@ -162,13 +192,15 @@ class TomlJsonFindPositionTest : TomlTestBase() {
 
     private fun assertPosition(@Language("TOML") code: String, expectedPosition: String) {
         myFixture.configureByText("example.toml", code.trimIndent())
-        val caretOffset = myFixture.caretOffset - 1
-        val element = myFixture.file.findElementAt(caretOffset)!!
+        val element = runReadActionBlocking {
+            val caretOffset = myFixture.caretOffset - 1
+            myFixture.file.findElementAt(caretOffset)!!
+        }
         assertElementPosition(element, expectedPosition)
     }
 
     private fun assertElementPosition(element: PsiElement, expectedPosition: String) {
-        val position = TomlJsonPsiWalker.findPosition(element, true)
+        val position = runReadActionBlocking { TomlJsonPsiWalker.findPosition(element, true) }
         assertEquals(expectedPosition, position.toJsonPointer())
     }
 }

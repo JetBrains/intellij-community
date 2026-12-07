@@ -6,16 +6,17 @@
 package org.toml.lang.lexer
 
 import com.intellij.psi.tree.IElementType
-import org.junit.Assert
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import org.toml.lang.psi.TomlElementTypes.BASIC_STRING
 import org.toml.lang.psi.TomlElementTypes.LITERAL_STRING
 import org.toml.lang.psi.TomlElementTypes.MULTILINE_BASIC_STRING
 import org.toml.lang.psi.TomlElementTypes.MULTILINE_LITERAL_STRING
 
-@RunWith(Parameterized::class)
+@ParameterizedClass(name = "{index}: ({0}, {1}) → {2}")
+@MethodSource("data")
 class TomlEscapeTextTest(
     private val tokenType: IElementType,
     private val str: String,
@@ -25,11 +26,10 @@ class TomlEscapeTextTest(
     @Test
     fun test() {
         val decodedActual = str.unescapeToml(tokenType)
-        Assert.assertEquals(decoded, decodedActual)
+        assertEquals(decoded, decodedActual)
     }
 
     companion object {
-        @Parameterized.Parameters(name = "{index}: (\"{0}\", \"{1}\") → \"{2}\"")
         @JvmStatic fun data(): Collection<Array<Any>> = listOf(
             arrayOf(BASIC_STRING, "aaa", "aaa"),
             arrayOf(BASIC_STRING, "a\\na", "a\na"),

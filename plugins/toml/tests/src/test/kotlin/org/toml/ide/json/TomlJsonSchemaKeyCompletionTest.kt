@@ -5,64 +5,89 @@
 
 package org.toml.ide.json
 
-class TomlJsonSchemaKeyCompletionTest : TomlJsonSchemaCompletionTestBase() {
-    fun `test top level completion`() = checkContainsCompletion(setOf("package", "dependencies"), """
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
+import org.toml.ide.completion.TomlCompletionFixture
+
+@TestApplication
+class TomlJsonSchemaKeyCompletionTest {
+    private val projectFixture = codeInsightProjectFixture()
+    private val myFixture by codeInsightFixture(projectFixture).withTomlJsonSchema()
+    private val completion: TomlCompletionFixture get() = TomlCompletionFixture(myFixture, "Cargo.toml")
+
+    @Test
+    fun `test top level completion`(): Unit = completion.checkContainsCompletion(setOf("package", "dependencies"), """
         <caret>
     """)
 
-    fun `test completion inside table`() = checkContainsCompletion(setOf("name", "version", "authors", "edition"), """
+    @Test
+    fun `test completion inside table`(): Unit = completion.checkContainsCompletion(setOf("name", "version", "authors", "edition"), """
         [package]
         <caret>
     """)
 
-    fun `test single completion`() = checkContainsCompletion(setOf("package"), """
+    @Test
+    fun `test single completion`(): Unit = completion.checkContainsCompletion(setOf("package"), """
         [packa<caret>]
         <caret>
     """)
 
-    fun `test completion inside array table`() = checkContainsCompletion(setOf("name", "path"), """
+    @Test
+    fun `test completion inside array table`(): Unit = completion.checkContainsCompletion(setOf("name", "path"), """
         [[bin]]
         <caret>
     """)
 
-    fun `test completion in key segments`() = checkContainsCompletion(setOf("name", "version", "authors", "edition"), """
+    @Test
+    fun `test completion in key segments`(): Unit = completion.checkContainsCompletion(setOf("name", "version", "authors", "edition"), """
         package.<caret>
     """)
 
-    fun `test completion in table header`() = checkContainsCompletion(setOf("authors"), """
+    @Test
+    fun `test completion in table header`(): Unit = completion.checkContainsCompletion(setOf("authors"), """
         [package.<caret>]
     """)
 
-    fun `test no completion of literals in table key`() = checkNotContainsCompletion(setOf("name", "version", "edition"), """
+    @Test
+    fun `test no completion of literals in table key`(): Unit = completion.checkNotContainsCompletion(setOf("name", "version", "edition"), """
         [package.<caret>]
     """)
 
-    fun `test completion in table key`() = checkContainsCompletion(setOf("dependencies", "package"), """
+    @Test
+    fun `test completion in table key`(): Unit = completion.checkContainsCompletion(setOf("dependencies", "package"), """
         [<caret>]
     """)
 
-    fun `test completion in array key`() = checkContainsCompletion(setOf("bin"), """
+    @Test
+    fun `test completion in array key`(): Unit = completion.checkContainsCompletion(setOf("bin"), """
         [[<caret>]]
     """)
 
-    fun `test completion inside inline tables`() = checkContainsCompletion(setOf("name", "version", "authors", "edition"), """
+    @Test
+    fun `test completion inside inline tables`(): Unit = completion.checkContainsCompletion(setOf("name", "version", "authors", "edition"), """
         package = { <caret> }
     """)
 
-    fun `test completion inside inline array`() =  checkContainsCompletion(setOf("name", "path"), """
+    @Test
+    fun `test completion inside inline array`(): Unit =  completion.checkContainsCompletion(setOf("name", "path"), """
         bin = [{<caret>}]
     """)
 
-    fun `test completion in variable path`() = checkContainsCompletion(setOf("version", "features"), """
+    @Test
+    fun `test completion in variable path`(): Unit = completion.checkContainsCompletion(setOf("version", "features"), """
         [dependencies]
         foo = { <caret> }
     """)
 
-    fun `test key segment completion`() = checkContainsCompletion(setOf("version", "features"), """
+    @Test
+    fun `test key segment completion`(): Unit = completion.checkContainsCompletion(setOf("version", "features"), """
         target.'cfg(unix)'.dependencies.rocket.<caret>
     """)
 
-    fun `test mixed nested tables completion`() = checkContainsCompletion(setOf("d"), """
+    @Test
+    fun `test mixed nested tables completion`(): Unit = completion.checkContainsCompletion(setOf("d"), """
         [foo]
         a = 0
         

@@ -5,9 +5,20 @@
 
 package org.toml
 
-import junit.framework.TestCase
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture
+import org.intellij.lang.annotations.Language
 
+@Suppress("TestFunctionName")
+fun CodeInsightTestFixture.InlineFile(@Language("TOML") text: String, name: String = "example.toml") {
+    configureByText(name, text.trimIndent())
+}
 
-/** Tries to find the specified annotation on the current test method and then on the current class */
-inline fun <reified T : Annotation> TestCase.findAnnotationInstance(): T? =
-    javaClass.getMethod(name).getAnnotation(T::class.java) ?: javaClass.getAnnotation(T::class.java)
+fun CodeInsightTestFixture.checkByText(
+    @Language("TOML") before: String,
+    @Language("TOML") after: String,
+    action: () -> Unit
+) {
+    InlineFile(before)
+    action()
+    checkResult(after)
+}

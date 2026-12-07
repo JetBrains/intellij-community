@@ -5,46 +5,64 @@
 
 package org.toml.lang.psi
 
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.util.parentOfType
+import com.intellij.testFramework.junit5.TestApplication
 import org.intellij.lang.annotations.Language
-import org.toml.TomlTestBase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.toml.InlineFile
 import kotlin.reflect.KClass
 
-class TomlVisitorTest : TomlTestBase() {
+@TestApplication
+class TomlVisitorTest {
+    private val projectFixture = codeInsightProjectFixture()
+    private val myFixture by codeInsightFixture(projectFixture)
 
-    fun `test visit key segment`() = doTest<TomlKeySegment>("""
+    @Test
+    fun `test visit key segment`(): Unit = doTest<TomlKeySegment>("""
         <caret>a = 5
     """)
 
-    fun `test visit key`() = doTest<TomlKey>("""
+    @Test
+    fun `test visit key`(): Unit = doTest<TomlKey>("""
         <caret>a = 5
     """)
 
-    fun `test visit literal`() = doTest<TomlLiteral>("""
+    @Test
+    fun `test visit literal`(): Unit = doTest<TomlLiteral>("""
         a = <caret>5
     """, TomlValue::class)
 
-    fun `test visit key value`() = doTest<TomlKeyValue>("""
+    @Test
+    fun `test visit key value`(): Unit = doTest<TomlKeyValue>("""
         <caret>a = 5
     """)
 
-    fun `test visit array`() = doTest<TomlArray>("""
+    @Test
+    fun `test visit array`(): Unit = doTest<TomlArray>("""
         a = <caret>[5]
     """, TomlValue::class)
 
-    fun `test visit table`() = doTest<TomlTable>("""
+    @Test
+    fun `test visit table`(): Unit = doTest<TomlTable>("""
         <caret>[foo]
     """, TomlKeyValueOwner::class)
 
-    fun `test visit table header`() = doTest<TomlTableHeader>("""
+    @Test
+    fun `test visit table header`(): Unit = doTest<TomlTableHeader>("""
         [<caret>foo]
     """)
 
-    fun `test visit inline table`() = doTest<TomlInlineTable>("""
+    @Test
+    fun `test visit inline table`(): Unit = doTest<TomlInlineTable>("""
         a = { b = <caret>5 }
     """, TomlKeyValueOwner::class)
 
-    fun `test visit array table`() = doTest<TomlArrayTable>("""
+    @Test
+    fun `test visit array table`(): Unit = doTest<TomlArrayTable>("""
         [[<caret>foo]]
     """, TomlKeyValueOwner::class)
 
@@ -52,8 +70,8 @@ class TomlVisitorTest : TomlTestBase() {
         @Language("TOML") code: String,
         vararg additionalVisits: KClass<out TomlElement>
     ) {
-        InlineFile(code)
-        val element = myFixture.file.findElementAt(myFixture.caretOffset)!!.parentOfType<T>(true)!!
+        myFixture.InlineFile(code)
+        val element = runReadActionBlocking { myFixture.file.findElementAt(myFixture.caretOffset)!!.parentOfType<T>(true)!! }
 
         val visits = mutableListOf<KClass<out TomlElement>>()
         val visitor = object : TomlVisitor() {
@@ -117,7 +135,7 @@ class TomlVisitorTest : TomlTestBase() {
                 super.visitArrayTable(element)
             }
         }
-        element.accept(visitor)
+        runReadActionBlocking { element.accept(visitor) }
         assertEquals(listOf(T::class, *additionalVisits, TomlElement::class), visits)
     }
 }

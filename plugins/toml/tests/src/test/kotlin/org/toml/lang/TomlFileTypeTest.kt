@@ -7,19 +7,34 @@ package org.toml.lang
 
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.vfs.VfsUtil
-import org.toml.TomlTestBase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.toml.lang.psi.TomlFileType
 
-class TomlFileTypeTest : TomlTestBase() {
+@TestApplication
+class TomlFileTypeTest {
+    private val projectFixture = codeInsightProjectFixture()
+    private val myFixture by codeInsightFixture(projectFixture)
 
-    fun `test toml file by extension`() = doTest("example.toml")
-    fun `test Cargo lock`() = doTest("Cargo.lock")
-    fun `test Cargo toml orig`() = doTest("Cargo.toml.orig")
-    fun `test Gopkg lock`() = doTest("Gopkg.lock")
-    fun `test PDM lock file`() = doTest("pdm.lock")
-    fun `test Pipfile`() = doTest("Pipfile")
-    fun `test Poetry lock file`() = doTest("poetry.lock")
-    fun `test Cargo config`() = doTest(".cargo/config")
+    @Test
+    fun `test toml file by extension`(): Unit = doTest("example.toml")
+    @Test
+    fun `test Cargo lock`(): Unit = doTest("Cargo.lock")
+    @Test
+    fun `test Cargo toml orig`(): Unit = doTest("Cargo.toml.orig")
+    @Test
+    fun `test Gopkg lock`(): Unit = doTest("Gopkg.lock")
+    @Test
+    fun `test PDM lock file`(): Unit = doTest("pdm.lock")
+    @Test
+    fun `test Pipfile`(): Unit = doTest("Pipfile")
+    @Test
+    fun `test Poetry lock file`(): Unit = doTest("poetry.lock")
+    @Test
+    fun `test Cargo config`(): Unit = doTest(".cargo/config")
 
     private fun doTest(path: String) {
         val root = myFixture.findFileInTempDir(".")

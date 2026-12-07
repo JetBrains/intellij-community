@@ -7,65 +7,86 @@ import com.intellij.codeInsight.completion.CompletionResultSet
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.registerExtension
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.toml.ide.completion.TomlCompletionFixture
 import org.toml.ide.json.TomlJsonSchemaValueCompletionTest.TestCompletionContributor.Companion.TEST_COMPLETION_VARIANT
 import org.toml.lang.TomlLanguage
 
-class TomlJsonSchemaValueCompletionTest : TomlJsonSchemaCompletionTestBase() {
-    fun `test enum variants`() = checkContainsCompletion(setOf("\"2015\"", "\"2018\"", "\"2021\""), """
+@TestApplication
+class TomlJsonSchemaValueCompletionTest {
+    private val projectFixture = codeInsightProjectFixture()
+    private val myFixture by codeInsightFixture(projectFixture).withTomlJsonSchema()
+    private val completion: TomlCompletionFixture get() = TomlCompletionFixture(myFixture, "Cargo.toml")
+
+    @Test
+    fun `test enum variants`(): Unit = completion.checkContainsCompletion(setOf("\"2015\"", "\"2018\"", "\"2021\""), """
         [package]
         edition = <caret>
     """)
 
-    fun `test variants inside array table`() = checkContainsCompletion(setOf("\"\""), """
+    @Test
+    fun `test variants inside array table`(): Unit = completion.checkContainsCompletion(setOf("\"\""), """
         [[bin]]
         name = <caret>
     """)
 
-    fun `test string literal inside literal variants 1`() = checkNotContainsCompletion(setOf("\"\"", "{}", "[]"), """
+    @Test
+    fun `test string literal inside literal variants 1`(): Unit = completion.checkNotContainsCompletion(setOf("\"\"", "{}", "[]"), """
         [package]
         name = "<caret>"
     """)
 
-    fun `test string literal inside literal variants 2`() = checkNotContainsCompletion(setOf("\"\"", "{}", "[]"), """
+    @Test
+    fun `test string literal inside literal variants 2`(): Unit = completion.checkNotContainsCompletion(setOf("\"\"", "{}", "[]"), """
         bar = '<caret>'
     """)
 
-    fun `test string literal inside literal variants 3`() = checkNotContainsCompletion(setOf("\"\"", "{}", "[]"), """
+    @Test
+    fun `test string literal inside literal variants 3`(): Unit = completion.checkNotContainsCompletion(setOf("\"\"", "{}", "[]"), """
         baz = "<caret>"
     """)
 
-    fun `test boolean value variants`() = checkContainsCompletion(setOf("true", "false"), """
+    @Test
+    fun `test boolean value variants`(): Unit = completion.checkContainsCompletion(setOf("true", "false"), """
         [[bin]]
         test = <caret>
     """)
 
     // TODO: Support value completion in inline tables
+    @Test
     fun `test variants inside inline table`() {
         assertThrows(IllegalStateException::class.java) {
-            checkContainsCompletion(setOf("\"\""), """
+            completion.checkContainsCompletion(setOf("\"\""), """
                 package = { name = <caret> } 
             """)
         }
     }
 
+    @Test
     fun `test inside inside inline array`() {
         assertThrows(IllegalStateException::class.java) {
-            checkContainsCompletion(setOf("{}"), """
+            completion.checkContainsCompletion(setOf("{}"), """
             bin = [<caret>]
         """)
         }
     }
 
+    @Test
     fun `test variants inside inline array and table`() {
         assertThrows(IllegalStateException::class.java) {
-            checkContainsCompletion(setOf("\"\""), """
+            completion.checkContainsCompletion(setOf("\"\""), """
                 bin = [{ name = <caret> }]
             """)
         }
     }
 
-    fun `test enum string value completion in literal`() = doSingleCompletion("""
+    @Test
+    fun `test enum string value completion in literal`(): Unit = completion.doSingleCompletion("""
         [package]
         edition = "21<caret>"
     """, """
@@ -73,7 +94,8 @@ class TomlJsonSchemaValueCompletionTest : TomlJsonSchemaCompletionTestBase() {
         edition = "2021<caret>"
     """)
 
-    fun `test enum string value completion`() = doSingleCompletion("""
+    @Test
+    fun `test enum string value completion`(): Unit = completion.doSingleCompletion("""
         [package]
         edition = 21<caret>
     """, """
@@ -81,7 +103,8 @@ class TomlJsonSchemaValueCompletionTest : TomlJsonSchemaCompletionTestBase() {
         edition = "2021"<caret>
     """)
 
-    fun `test array completion`() = doSingleCompletion("""
+    @Test
+    fun `test array completion`(): Unit = completion.doSingleCompletion("""
         [package]
         authors = <caret>
     """, """
@@ -89,7 +112,8 @@ class TomlJsonSchemaValueCompletionTest : TomlJsonSchemaCompletionTestBase() {
         authors = [<caret>]
     """)
 
-    fun `test inline table completion`() = doSingleCompletion("""
+    @Test
+    fun `test inline table completion`(): Unit = completion.doSingleCompletion("""
         [dependencies]
         foo = <caret>
     """, """
@@ -97,7 +121,8 @@ class TomlJsonSchemaValueCompletionTest : TomlJsonSchemaCompletionTestBase() {
         foo = {<caret>}
     """)
 
-    fun `test string literal completion`() = doSingleCompletion("""
+    @Test
+    fun `test string literal completion`(): Unit = completion.doSingleCompletion("""
         [package]
         name = <caret>
     """, """
@@ -105,11 +130,13 @@ class TomlJsonSchemaValueCompletionTest : TomlJsonSchemaCompletionTestBase() {
         name = "<caret>"
     """)
 
-    fun `test number enum variants`() = checkContainsCompletion(setOf("1", "2"), """
+    @Test
+    fun `test number enum variants`(): Unit = completion.checkContainsCompletion(setOf("1", "2"), """
         [foo]
         number-enum = <caret>
     """)
 
+    @Test
     fun `test ordering`() {
         val completionContributorEP = CompletionContributorEP(
             TomlLanguage.id,
@@ -117,8 +144,10 @@ class TomlJsonSchemaValueCompletionTest : TomlJsonSchemaCompletionTestBase() {
             DefaultPluginDescriptor("testTomlPluginDescriptor")
         )
 
-        ApplicationManager.getApplication().registerExtension(CompletionContributor.EP, completionContributorEP, testRootDisposable)
-        checkCompletionList(listOf(TEST_COMPLETION_VARIANT, "\"\""), """
+        ApplicationManager.getApplication().registerExtension(
+            CompletionContributor.EP, completionContributorEP, myFixture.testRootDisposable
+        )
+        completion.checkCompletionList(listOf(TEST_COMPLETION_VARIANT, "\"\""), """
             [package]
             name = <caret>    
         """)

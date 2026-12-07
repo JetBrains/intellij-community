@@ -8,18 +8,18 @@ package org.toml.ide.completion
 import com.intellij.codeInsight.CodeInsightSettings
 import com.intellij.codeInsight.lookup.LookupElement
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
-import com.intellij.testFramework.fixtures.impl.BaseFixture
-import org.junit.Assert
+import org.intellij.lang.annotations.Language
+import org.junit.jupiter.api.Assertions.assertEquals
 
 class TomlCompletionFixture(
     private val myFixture: CodeInsightTestFixture,
     private val defaultFileName: String = "example.toml"
-) : BaseFixture() {
+) {
 
     fun checkContainsCompletion(
         variants: Set<String>,
-        code: String,
-        render: LookupElement.() -> String
+        @Language("TOML") code: String,
+        render: LookupElement.() -> String = { lookupString }
     ) = withNoAutoCompletion {
         myFixture.configureByText(defaultFileName, code.trimIndent())
         doContainsCompletion(variants, render)
@@ -27,15 +27,15 @@ class TomlCompletionFixture(
 
     fun checkNotContainsCompletion(
         variants: Set<String>,
-        code: String,
-        render: LookupElement.() -> String
+        @Language("TOML") code: String,
+        render: LookupElement.() -> String = { lookupString }
     ) = withNoAutoCompletion {
         myFixture.configureByText(defaultFileName, code.trimIndent())
         doNotContainsCompletion(variants, render)
     }
 
     fun checkNotContainsCompletions(
-        code: String,
+        @Language("TOML") code: String,
     ) = withNoAutoCompletion {
         myFixture.configureByText(defaultFileName, code.trimIndent())
         val lookups = myFixture.completeBasic()
@@ -46,8 +46,8 @@ class TomlCompletionFixture(
 
     fun checkCompletionList(
         variants: List<String>,
-        code: String,
-        render: LookupElement.() -> String
+        @Language("TOML") code: String,
+        render: LookupElement.() -> String = { lookupString }
     ) = withNoAutoCompletion {
         myFixture.configureByText(defaultFileName, code.trimIndent())
         val lookups = myFixture.completeBasic()
@@ -57,7 +57,7 @@ class TomlCompletionFixture(
         }
 
         val renderedLookups = lookups.map { it.render() }
-        Assert.assertEquals(variants, renderedLookups)
+        assertEquals(variants, renderedLookups)
     }
 
     private fun withNoAutoCompletion(block: () -> Unit) {
@@ -113,7 +113,7 @@ class TomlCompletionFixture(
         }
     }
 
-    fun doSingleCompletion(code: String, after: String) {
+    fun doSingleCompletion(@Language("TOML") code: String, @Language("TOML") after: String) {
         myFixture.configureByText(defaultFileName, code.trimIndent())
         executeSoloCompletion()
         myFixture.checkResult(after.trimIndent())
