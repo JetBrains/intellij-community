@@ -254,6 +254,7 @@ fleet/compiler-plugins/expects fleet.compiler.plugins.expects
 fleet/compiler-plugins/noria fleet.compiler.plugins.noria
 fleet/compiler-plugins/rpc fleet.compiler.plugins.rpc
 fleet/fastutil fleet.fastutil
+fleet/jmhunit fleet.jmhunit
 fleet/kernel fleet.kernel
 fleet/ktor/client/core fleet.ktor.client.core
 fleet/lsp.protocol fleet.lsp.protocol

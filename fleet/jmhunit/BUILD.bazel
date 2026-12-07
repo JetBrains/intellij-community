@@ -1,0 +1,46 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library", "kt_javac_options")
+
+### auto-generated section `build fleet.jmhunit` start
+kt_javac_options(
+    name = "custom-javac-options",
+    add_exports = [],
+    no_proc = False,
+    warn = "off",
+    x_ep_disable_all_checks = True,
+)
+
+jvm_library(
+    name = "jmhunit",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    javac_opts = ":custom-javac-options",
+    module_name = "fleet.jmhunit",
+    plugins = ["@lib//:jmh-benchmark-processor"],
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = ["@lib//:jmh-core"],
+    deps = [
+        # do not sort,
+        "//fleet/test-runtime",
+        "@lib//:jmh-core",
+        "@lib//:jmh-generator-annprocess",
+    ],
+)
+### auto-generated section `build fleet.jmhunit` end
+
+### auto-generated section `iml fleet.jmhunit` start
+jps_module(
+    name = "fleet.jmhunit",
+    target = "jmhunit",
+)
+### auto-generated section `iml fleet.jmhunit` end
