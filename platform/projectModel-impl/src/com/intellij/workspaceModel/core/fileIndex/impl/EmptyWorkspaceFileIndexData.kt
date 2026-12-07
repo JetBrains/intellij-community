@@ -10,6 +10,7 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.util.EmptyQuery
 import com.intellij.util.Query
 import com.intellij.workspaceModel.core.fileIndex.EntityStorageKind
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetWithCustomData
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -44,6 +45,7 @@ open class EmptyWorkspaceFileIndexData(private val version: Int, private val deb
   override fun getNonExistentFileSets(url: VirtualFileUrl): Collection<NonExistingFileSetData> = emptyList()
   override fun iterateNonExistingFilesets(action: (VirtualFileUrl, NonExistingWorkspaceFileSet) -> Unit) {}
   override fun getFileSetsAt(file: VirtualFile): WorkspaceFileSets = WorkspaceFileSets.EMPTY
+  override fun getFileSetsOf(entityPointer: EntityPointer<WorkspaceEntity>): Collection<WorkspaceFileSetWithCustomData<*>> = emptyList()
 
   override fun analyzeVfsChanges(events: List<VFileEvent>): VfsChangeApplier? = null
   override fun onLowMemory() {}

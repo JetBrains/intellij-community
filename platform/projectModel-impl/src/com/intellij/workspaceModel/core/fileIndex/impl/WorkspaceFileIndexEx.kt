@@ -182,6 +182,16 @@ interface WorkspaceFileIndexEx : WorkspaceFileIndex {
    */
   @ApiStatus.Internal
   fun getFileSetsAt(url: VirtualFileUrl): WorkspaceFileSets
+
+  /**
+   * Returns the file sets that the contributors registered for [entity] of the main storage.
+   * The roots of the file sets exist. The result is empty for an entity without file sets.
+   *
+   * The first call after a change of the index visits each file set one time. The next calls are lookups.
+   */
+  @ApiStatus.Internal
+  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
+  fun getFileSetsOf(entity: WorkspaceEntity): Collection<WorkspaceFileSetWithCustomData<*>>
 }
 
 internal class WorkspaceFileIndexCleaner: PersistentFsConnectionListener {

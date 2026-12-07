@@ -194,6 +194,9 @@ internal class WorkspaceFileIndexDataImpl(
   private val dirtyFiles = HashSet<VirtualFile>()
   @Volatile
   private var hasDirtyEntities = false
+  // The file sets of the main storage by their entity. `null` until the first query after a change of [fileSets].
+  @Volatile
+  private var fileSetsByEntity: Map<EntityPointer<WorkspaceEntity>, List<WorkspaceFileSetImpl>>? = null
 
   override fun getFileInfo(
     file: VirtualFile,
@@ -685,6 +688,7 @@ internal class WorkspaceFileIndexDataImpl(
   }
 
   override fun resetFileCache() {
+    fileSetsByEntity = null
     fileIdWithoutFileSets.clear()
     fileIdWithoutUnscopedConditionsAbove.clear()
     fileIdWithoutUnscopedMatch.clear()
@@ -809,6 +813,29 @@ internal class WorkspaceFileIndexDataImpl(
   override fun getFileSetsAt(file: VirtualFile): WorkspaceFileSets {
     ensureIsUpToDate()
     return fileSets[file]?.toFileSetsAt() ?: WorkspaceFileSets.EMPTY
+  }
+
+  override fun getFileSetsOf(entityPointer: EntityPointer<WorkspaceEntity>): Collection<WorkspaceFileSetWithCustomData<*>> {
+    ensureIsUpToDate()
+    val byEntity = fileSetsByEntity ?: computeFileSetsByEntity().also { fileSetsByEntity = it }
+    return byEntity[entityPointer] ?: emptyList()
+  }
+
+  private fun computeFileSetsByEntity(): Map<EntityPointer<WorkspaceEntity>, List<WorkspaceFileSetImpl>> {
+    val result = HashMap<EntityPointer<WorkspaceEntity>, MutableList<WorkspaceFileSetImpl>>()
+    //forEach call below isn't inlined, so the lambda is stored in a variable to prevent creation of many identical instances (IJPL-14542)
+    val action = { storedFileSet: StoredFileSet ->
+      // A pointer names an entity of one storage only. A contributor that is not incremental has no entity.
+      if (storedFileSet is WorkspaceFileSetImpl &&
+          storedFileSet.entityStorageKind == EntityStorageKind.MAIN &&
+          !NonIncrementalContributors.isPlaceholderReference(storedFileSet.entityPointer)) {
+        result.computeIfAbsent(storedFileSet.entityPointer) { SmartList() }.add(storedFileSet)
+      }
+    }
+    for (value in fileSets.values) {
+      value.forEach(action)
+    }
+    return result
   }
 
   override fun analyzeVfsChanges(events: List<VFileEvent>): VfsChangeApplier? = nonExistingFilesRegistry.analyzeVfsChanges(events, this)

@@ -530,6 +530,10 @@ class WorkspaceFileIndexImpl : WorkspaceFileIndexEx, Disposable.Default {
   }
 
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
+  override fun getFileSetsOf(entity: WorkspaceEntity): Collection<WorkspaceFileSetWithCustomData<*>> =
+    getMainIndexData().getFileSetsOf(entity.createPointer())
+
+  @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   override fun visitFileSets(visitor: WorkspaceFileSetVisitor) {
     getMainIndexData().visitFileSets(visitor)
   }
