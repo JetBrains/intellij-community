@@ -524,6 +524,10 @@ object KDocRenderer {
                     sb.append(" ")
                 }
 
+                MarkdownTokenTypes.HARD_LINE_BREAK -> {
+                    sb.append("<br>")
+                }
+
                 MarkdownTokenTypes.HTML_TAG,
                 MarkdownElementTypes.HTML_BLOCK -> {
                     sb.append(KDocHtmlSanitizer.sanitize(nodeText, baseUrl))
