@@ -23,6 +23,7 @@ import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.updateSettings.impl.pluginsAdvertisement.PluginsAdvertiser;
+import com.intellij.platform.ide.productMode.IdeProductMode;
 import com.intellij.openapi.util.BuildNumber;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.openapi.util.text.HtmlBuilder;
@@ -43,6 +44,7 @@ import static java.util.Objects.requireNonNull;
 final class CheckRequiredPluginsWorker {
   private static final Logger LOG = Logger.getInstance(CheckRequiredPluginsWorker.class);
   private static final String NOTIFICATION_GROUP_ID = "Required Plugins";
+  private static final PluginId JETBRAINS_LIGHT_ALIAS = PluginId.getId("com.intellij.modules.jetbrains.unified");
 
   CheckRequiredPluginsWorker() {
     if (ApplicationManager.getApplication().isHeadlessEnvironment()) {
@@ -70,6 +72,8 @@ final class CheckRequiredPluginsWorker {
   }
 
   public static void runCheck(@NotNull Project project, @NotNull ExternalDependenciesManager dependencyManager) {
+    // A light session loads no plugin yet, and JetBrains Light does not support required plugins in the smart mode either
+    if (IdeProductMode.isLight() || isJetBrainsLight()) return;
     if (!TrustedProjects.isProjectTrusted(project)) return;
 
     var dependencies = getRequiredPlugins(dependencyManager);
@@ -224,6 +228,11 @@ final class CheckRequiredPluginsWorker {
     message.appendRaw("</ul>");
 
     return message.toString();
+  }
+
+  private static boolean isJetBrainsLight() {
+    var pluginSet = PluginManagerCore.getPluginSetOrNull();
+    return pluginSet != null && pluginSet.isPluginEnabled(JETBRAINS_LIGHT_ALIAS);
   }
 
   private static boolean enablePlugins(List<IdeaPluginDescriptor> descriptors, PluginEnabler pluginEnabler) {
