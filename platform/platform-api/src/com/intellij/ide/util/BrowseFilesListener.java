@@ -1,12 +1,11 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.util;
 
-import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
+import com.intellij.openapi.fileChooser.NioFileChooserBuilder;
 import com.intellij.openapi.util.NlsContexts;
-import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.vfs.StandardFileSystems;
+import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -14,7 +13,9 @@ import org.jetbrains.annotations.Nullable;
 import javax.swing.JTextField;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 
 public class BrowseFilesListener implements ActionListener {
   /** @deprecated mutable object; use {@link FileChooserDescriptorFactory#createSingleFolderDescriptor} instead */
@@ -54,18 +55,32 @@ public class BrowseFilesListener implements ActionListener {
     myChooserDescriptor = chooserDescriptor;
   }
 
+  /**
+   * The default implementation returns {@code null}.
+   * If a subclass returns a file that has a NIO path, {@link #actionPerformed} uses it instead of {@link #getPathToSelect}.
+   *
+   * @deprecated override {@link #getPathToSelect} instead
+   */
+  @Deprecated(forRemoval = true)
   protected @Nullable VirtualFile getFileToSelect() {
-    var path = myTextField.getText().trim().replace(File.separatorChar, '/');
-    if (!path.isEmpty()) {
-      var file = new File(path);
-      while (file != null && !file.exists()) {
-        file = file.getParentFile();
-      }
-      if (file != null) {
-        return StandardFileSystems.local().findFileByPath(file.getAbsolutePath());
-      }
-    }
     return null;
+  }
+
+  /**
+   * Returns the path that the file chooser selects when it opens.
+   * The default implementation takes the text of the text field and returns its nearest existing ancestor.
+   * A relative path resolves against the working directory.
+   */
+  protected @Nullable Path getPathToSelect() {
+    var text = myTextField.getText().trim();
+    if (text.isEmpty()) return null;
+    var path = NioFiles.toPath(text);
+    if (path == null) return null;
+    path = path.toAbsolutePath();
+    while (path != null && !Files.exists(path)) {
+      path = path.getParent();
+    }
+    return path;
   }
 
   protected void doSetText(final @NotNull String path) {
@@ -74,13 +89,22 @@ public class BrowseFilesListener implements ActionListener {
 
   @Override
   public void actionPerformed(ActionEvent e ) {
-    var fileToSelect = getFileToSelect();
+    var builder = new NioFileChooserBuilder(myChooserDescriptor);
     if (myTitle != null) {
-      myChooserDescriptor.setTitle(myTitle);
+      builder.withTitle(myTitle);
     }
     if (myDescription != null) {
-      myChooserDescriptor.setDescription(myDescription);
+      builder.withDescription(myDescription);
     }
-    FileChooser.chooseFiles(myChooserDescriptor, null, fileToSelect, files -> doSetText(FileUtil.toSystemDependentName(files.get(0).getPath())));
+    List<Path> paths = builder.chooseFiles(null, getEffectivePathToSelect(), myTextField);
+    if (!paths.isEmpty()) {
+      doSetText(paths.getFirst().toString());
+    }
+  }
+
+  private @Nullable Path getEffectivePathToSelect() {
+    var file = getFileToSelect();
+    var path = file != null ? file.getFileSystem().getNioPath(file) : null;
+    return path != null ? path : getPathToSelect();
   }
 }

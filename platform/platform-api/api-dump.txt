@@ -1313,6 +1313,7 @@ c:com.intellij.ide.util.BrowseFilesListener
 - actionPerformed(java.awt.event.ActionEvent):V
 - p:doSetText(java.lang.String):V
 - p:getFileToSelect():com.intellij.openapi.vfs.VirtualFile
+- p:getPathToSelect():java.nio.file.Path
 c:com.intellij.ide.util.DelegatingProgressIndicator
 - com.intellij.openapi.progress.StandardProgressIndicator
 - com.intellij.openapi.progress.WrappedProgressIndicator
