@@ -2,47 +2,45 @@
 package com.intellij.ide.codeStyleSettings;
 
 import com.intellij.application.options.CodeStyle;
-import com.intellij.openapi.project.impl.ProjectServiceContainerCustomizer;
-import com.intellij.openapi.util.JDOMUtil;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
 import com.intellij.psi.codeStyle.CodeStyleSettingsManager;
-import com.intellij.psi.codeStyle.LegacyCodeStyleSettingsManager;
 import com.intellij.psi.codeStyle.ProjectCodeStyleSettingsManager;
-import com.intellij.testFramework.LightProjectDescriptor;
-import com.intellij.testFramework.ServiceContainerUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jdom.Element;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-import java.io.File;
-import java.util.Collections;
-
+import static com.intellij.ide.codeStyleSettings.LegacyCodeStyleProjectFixtureKt.legacyCodeStyleProjectFixture;
 import static com.intellij.psi.codeStyle.CodeStyleScheme.CODE_STYLE_TAG_NAME;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class ProjectCodeStyleMigrationTest extends CodeStyleTestCase {
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    CodeStyle.dropTemporarySettings(getProject());
+@TestApplication
+public class ProjectCodeStyleMigrationTest {
+  private final TestFixture<Project> projectFixture =
+    legacyCodeStyleProjectFixture(CodeStyleTestUtil.getTestDataPath("projectSettingsMigration"));
+
+  @BeforeEach
+  void setUp() {
+    CodeStyle.dropTemporarySettings(projectFixture.get());
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      CodeStyle.getSettings(getProject()).copyFrom(CodeStyleSettings.getDefaults());
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    CodeStyle.getSettings(projectFixture.get()).copyFrom(CodeStyleSettings.getDefaults());
   }
 
   @SuppressWarnings("deprecation")
+  @Test
   public void testMigrateDefault() {
-    CodeStyleSettingsManager settingsManager = CodeStyleSettingsManager.getInstance(getProject());
-    assertInstanceOf(settingsManager, ProjectCodeStyleSettingsManager.class);
+    CodeStyleSettingsManager settingsManager = CodeStyleSettingsManager.getInstance(projectFixture.get());
+    assertThat(settingsManager).isInstanceOf(ProjectCodeStyleSettingsManager.class);
     CodeStyleSettings projectSettings = settingsManager.getCurrentSettings();
     assertTrue(settingsManager.USE_PER_PROJECT_SETTINGS);
     assertEquals(CodeStyleSettings.getDefaults(), projectSettings);
@@ -52,40 +50,16 @@ public class ProjectCodeStyleMigrationTest extends CodeStyleTestCase {
   }
 
   @SuppressWarnings("deprecation")
+  @Test
   public void testMigrateChanged() {
-    CodeStyleSettingsManager settingsManager = CodeStyleSettingsManager.getInstance(getProject());
-    assertInstanceOf(settingsManager, ProjectCodeStyleSettingsManager.class);
+    CodeStyleSettingsManager settingsManager = CodeStyleSettingsManager.getInstance(projectFixture.get());
+    assertThat(settingsManager).isInstanceOf(ProjectCodeStyleSettingsManager.class);
     CodeStyleSettings projectSettings = settingsManager.getCurrentSettings();
     assertTrue(settingsManager.USE_PER_PROJECT_SETTINGS);
     assertEquals(77, projectSettings.RIGHT_MARGIN);
-    assertEmpty(projectSettings.FIELD_NAME_PREFIX);
+    assertThat(projectSettings.FIELD_NAME_PREFIX).isNullOrEmpty();
     Element state = settingsManager.getState();
     Element codeStyle = state.getChild(CODE_STYLE_TAG_NAME);
     assertNotNull(codeStyle);
-  }
-
-  @Override
-  protected @NotNull LightProjectDescriptor getProjectDescriptor() {
-    setupLegacyManager();
-    return super.getProjectDescriptor();
-  }
-
-  private void setupLegacyManager() {
-    ProjectServiceContainerCustomizer.Companion.getEp().maskAll(Collections.singletonList(project -> {
-      try {
-        LegacyCodeStyleSettingsManager legacyCodeStyleSettingsManager = new LegacyCodeStyleSettingsManager();
-        Element element = JDOMUtil.load(new File(getTestDataPath() + getTestName(true) + ".xml"));
-        legacyCodeStyleSettingsManager.loadState(element);
-        ServiceContainerUtil.registerServiceInstance(project, LegacyCodeStyleSettingsManager.class, legacyCodeStyleSettingsManager);
-      }
-      catch (Exception e) {
-        LOG.error(e);
-      }
-    }), getTestRootDisposable(), false);
-  }
-
-  @Override
-  protected @Nullable String getTestDir() {
-    return "projectSettingsMigration";
   }
 }

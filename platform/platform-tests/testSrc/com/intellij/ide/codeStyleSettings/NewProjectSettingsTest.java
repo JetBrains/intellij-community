@@ -1,10 +1,21 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ide.codeStyleSettings;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.codeStyle.CodeStyleSettingsManager;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class NewProjectSettingsTest extends CodeStyleTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+
+@TestApplication
+public class NewProjectSettingsTest {
+  private final TestFixture<Project> projectFixture = projectFixture();
+
   //private final static Map<String,Runnable> ourSetupMap = new HashMap<>();
   //
   //static {
@@ -17,23 +28,14 @@ public class NewProjectSettingsTest extends CodeStyleTestCase {
   //  });
   //}
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    CodeStyleSettingsManager.getInstance(getProject()).dropTemporarySettings();
+  @BeforeEach
+  void setUp() {
+    CodeStyleSettingsManager.getInstance(projectFixture.get()).dropTemporarySettings();
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      restoreDefaults();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    restoreDefaults();
   }
 
   //@Override
@@ -44,7 +46,7 @@ public class NewProjectSettingsTest extends CodeStyleTestCase {
 
   private void restoreDefaults() {
     restoreDefaults(CodeStyleSettingsManager.getInstance());
-    restoreDefaults(CodeStyleSettingsManager.getInstance(getProject()));
+    restoreDefaults(CodeStyleSettingsManager.getInstance(projectFixture.get()));
   }
 
   private static void restoreDefaults(@NotNull CodeStyleSettingsManager manager) {
@@ -52,6 +54,7 @@ public class NewProjectSettingsTest extends CodeStyleTestCase {
     manager.setMainProjectCodeStyle(null);
   }
 
+  @Test
   public void testNonDefaultSettings() {
     //CodeStyleSettings settings = CodeStyleSettingsManager.getSettings(getProject());
     //CodeStyleSettings appSettings = CodeStyleSettingsManager.getInstance().getMainProjectCodeStyle();

@@ -9,17 +9,26 @@ import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
 import com.intellij.psi.codeStyle.CodeStyleSettingsCustomizable;
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jdom.Element;
+import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.List;
 
-public class CodeStyleConfigurationTest extends CodeStyleTestCase {
+import static com.intellij.ide.codeStyleSettings.CodeStyleTestUtil.assertXmlOutputEquals;
+import static com.intellij.ide.codeStyleSettings.CodeStyleTestUtil.createOption;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class CodeStyleConfigurationTest {
   /**
    * Check that indent options are correctly read if mixed with other language options
    */
+  @Test
   public void testIndentOptionsRead() {
     org.jdom.Element rootElement = new Element("option");
 
@@ -47,6 +56,7 @@ public class CodeStyleConfigurationTest extends CodeStyleTestCase {
     assertEquals(3, langSettings.IF_BRACE_FORCE);
   }
 
+  @Test
   public void testCodeStyleSettingsCustomizableOptions() {
     Field[] commonFields = CommonCodeStyleSettings.class.getFields();    
     for (Field field : commonFields) {      
@@ -88,11 +98,12 @@ public class CodeStyleConfigurationTest extends CodeStyleTestCase {
             }
           }
         }
-        assertTrue("Field " + field.getName() + " is not declared in CodeStyleSettingsCustomizable", fieldExistsInCustomizable);
+        assertTrue(fieldExistsInCustomizable, "Field " + field.getName() + " is not declared in CodeStyleSettingsCustomizable");
       }
     }
   }
 
+  @Test
   public void testSaveOtherOptionsChanged() throws Exception {
     CodeStyleSettings settings = CodeStyle.createTestSettings();
     settings.OTHER_INDENT_OPTIONS.INDENT_SIZE = 2;
@@ -111,6 +122,7 @@ public class CodeStyleConfigurationTest extends CodeStyleTestCase {
       root);
   }
 
+  @Test
   public void testSaveSoftMargins() throws Exception {
     CodeStyleSettings settings = CodeStyle.createTestSettings();
     settings.setDefaultRightMargin(110);
@@ -127,6 +139,7 @@ public class CodeStyleConfigurationTest extends CodeStyleTestCase {
       root);
   }
 
+  @Test
   public void testReadSoftMargins() throws Exception {
     CodeStyleSettings settings = CodeStyle.createTestSettings();
     String source =
@@ -145,6 +158,7 @@ public class CodeStyleConfigurationTest extends CodeStyleTestCase {
     assertEquals(140, softMargins.get(2).intValue());
   }
 
+  @Test
   public void testSaveExcludedFiles() throws Exception {
     CodeStyleSettings settings = CodeStyle.createTestSettings();
     settings.getExcludedFiles().addDescriptor(new GlobPatternDescriptor("*.java"));
@@ -165,6 +179,7 @@ public class CodeStyleConfigurationTest extends CodeStyleTestCase {
       root);
   }
 
+  @Test
   public void testReadExcludedFiles() throws Exception {
     CodeStyleSettings settings = CodeStyle.createTestSettings();
     String source =
@@ -180,11 +195,12 @@ public class CodeStyleConfigurationTest extends CodeStyleTestCase {
     Element root = JDOMUtil.load(source);
     settings.readExternal(root);
     List<FileSetDescriptor> descriptors = settings.getExcludedFiles().getDescriptors();
-    assertSize(2, descriptors);
+    assertEquals(2, descriptors.size());
     assertEquals("*.java", descriptors.get(0).getPattern());
     assertEquals("/lib/**/*.min.js", descriptors.get(1).getPattern());
   }
 
+  @Test
   public void testKeepExistingKeys() throws Exception {
     CodeStyleSettings settings = CodeStyle.createTestSettings();
     String source =

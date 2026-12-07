@@ -4,26 +4,23 @@ package com.intellij.ide.codeStyleSettings;
 import com.intellij.application.options.codeStyle.properties.GeneralCodeStylePropertyMapper;
 import com.intellij.psi.codeStyle.CodeStyleScheme;
 import com.intellij.psi.impl.source.codeStyle.json.CodeStyleSchemeJsonExporter;
-import org.jetbrains.annotations.Nullable;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 
-public class JsonInterchangeTest extends CodeStyleTestCase {
+@TestApplication
+public class JsonInterchangeTest {
 
+  @Test
   public void testExportToJson() throws IOException {
-    CodeStyleScheme testScheme = createTestScheme();
+    CodeStyleScheme testScheme = CodeStyleTestUtil.createTestScheme();
     testScheme.getCodeStyleSettings().setDefaultSoftMargins(Arrays.asList(42,62));
     CodeStyleSchemeJsonExporter exporter = new CodeStyleSchemeJsonExporter();
     ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
     exporter.exportScheme(testScheme, outputStream, Arrays.asList(GeneralCodeStylePropertyMapper.COMMON_DOMAIN_ID, "html"));
-    compareWithExpected(outputStream.toString(), "json");
-  }
-
-  @Nullable
-  @Override
-  protected String getTestDir() {
-    return "json";
+    CodeStyleTestUtil.compareWithExpected(outputStream.toString(), CodeStyleTestUtil.getTestDataPath("json") + "exportToJson.json");
   }
 }

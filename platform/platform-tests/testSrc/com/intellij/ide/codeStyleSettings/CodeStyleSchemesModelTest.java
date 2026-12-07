@@ -23,8 +23,14 @@ import com.intellij.psi.codeStyle.CodeStyleSchemes;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
 import com.intellij.psi.codeStyle.CodeStyleSettingsManager;
 import com.intellij.psi.impl.source.codeStyle.CodeStyleSchemeImpl;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.impl.source.codeStyle.CodeStyleSchemesImpl;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,42 +43,49 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+@TestApplication
+public class CodeStyleSchemesModelTest {
+  private final TestFixture<Project> projectFixture = projectFixture();
+
   private CodeStyleSchemesModel myModel;
   private CodeStyleScheme myDefaultScheme;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    CodeStyle.dropTemporarySettings(getProject());
-    myModel = new CodeStyleSchemesModel(getProject());
+  @BeforeEach
+  void setUp() {
+    CodeStyle.dropTemporarySettings(projectFixture.get());
+    myModel = new CodeStyleSchemesModel(projectFixture.get());
     myDefaultScheme = CodeStyleSchemes.getInstance().getDefaultScheme();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      for (CodeStyleScheme scheme : myModel.getSchemes().toArray(new CodeStyleScheme[0])) {
-        if (myModel.canDeleteScheme(scheme)) {
-          myModel.removeScheme(scheme);
-        }
-        else if (myModel.canResetScheme(scheme)) {
-          myModel.restoreDefaults(scheme);
-        }
+  @AfterEach
+  void tearDown() {
+    if (myModel == null) {
+      return;
+    }
+    for (CodeStyleScheme scheme : myModel.getSchemes().toArray(new CodeStyleScheme[0])) {
+      if (myModel.canDeleteScheme(scheme)) {
+        myModel.removeScheme(scheme);
       }
-      CodeStyleScheme projectScheme = myModel.getProjectScheme();
-      ((CodeStyleSchemeImpl)projectScheme).setCodeStyleSettings(CodeStyle.createTestSettings());
-      myModel.selectScheme(myDefaultScheme, null);
-      myModel.apply();
+      else if (myModel.canResetScheme(scheme)) {
+        myModel.restoreDefaults(scheme);
+      }
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+    CodeStyleScheme projectScheme = myModel.getProjectScheme();
+    ((CodeStyleSchemeImpl)projectScheme).setCodeStyleSettings(CodeStyle.createTestSettings());
+    myModel.selectScheme(myDefaultScheme, null);
+    myModel.apply();
   }
 
+  @Test
   public void testDefaults() {
     CodeStyleScheme defaultScheme = myModel.getSelectedScheme();
     assertEquals(CodeStyleScheme.DEFAULT_SCHEME_NAME, defaultScheme.getName());
@@ -81,6 +94,7 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     assertFalse(myModel.isUsePerProjectSettings());
   }
 
+  @Test
   public void testCopyToIde() {
     CodeStyleScheme projectScheme = myModel.getProjectScheme();
     myModel.selectScheme(projectScheme, null);
@@ -92,6 +106,7 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     assertNotSame(projectScheme.getCodeStyleSettings(), newScheme.getCodeStyleSettings());
   }
 
+  @Test
   public void testCopyToProject() {
     myModel.selectScheme(myModel.getProjectScheme(), null);
     assertTrue(myModel.isUsePerProjectSettings());
@@ -104,10 +119,11 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     CodeStyleSettings settings = scheme.getCodeStyleSettings();
     settings.setDefaultRightMargin(66);
     myModel.copyToProject(scheme);
-    CodeStyleSettings currentSettings = CodeStyle.getSettings(getProject());
+    CodeStyleSettings currentSettings = CodeStyle.getSettings(projectFixture.get());
     assertEquals(66, currentSettings.getDefaultRightMargin());
   }
 
+  @Test
   public void testDiffersFromDefault() {
     CodeStyleScheme scheme = myModel.getSelectedScheme();
     CodeStyleSettings settings = myModel.getCloneSettings(scheme);
@@ -118,6 +134,7 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     assertFalse(myModel.differsFromDefault(scheme));
   }
 
+  @Test
   public void testVisualGuidesDifferFromDefault() {
     CodeStyleScheme scheme = myModel.getSelectedScheme();
     CodeStyleSettings settings = myModel.getCloneSettings(scheme);
@@ -128,6 +145,7 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     assertFalse(myModel.differsFromDefault(scheme));
   }
 
+  @Test
   public void testListOrder() {
     CodeStyleScheme scheme1 = myModel.createNewScheme("New Scheme", myModel.getSelectedScheme());
     CodeStyleScheme scheme2 = myModel.createNewScheme("Another Scheme", myModel.getSelectedScheme());
@@ -150,6 +168,7 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     );
   }
 
+  @Test
   public void testReset() {
     CodeStyleScheme newScheme = myModel.createNewScheme("New Scheme", myModel.getSelectedScheme());
     myModel.addScheme(newScheme, false);
@@ -165,8 +184,9 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     assertEquals(2, myModel.getSchemes().size());
   }
 
+  @Test
   public void testNewModelLoadsSchemesAtFirstUse() {
-    CodeStyleSchemesModel model = new CodeStyleSchemesModel(getProject());
+    CodeStyleSchemesModel model = new CodeStyleSchemesModel(projectFixture.get());
     assertFalse(model.isLoaded());
     assertFalse(model.isUsePerProjectSettings());
     assertFalse(model.isSchemeListModified());
@@ -180,12 +200,13 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     assertFalse(model.containsModifiedCodeStyleSettings());
   }
 
+  @Test
   public void testNewModelReadsUsePerProjectSettings() {
-    CodeStyleSettingsManager settingsManager = CodeStyleSettingsManager.getInstance(getProject());
+    CodeStyleSettingsManager settingsManager = CodeStyleSettingsManager.getInstance(projectFixture.get());
     boolean wasUsingPerProjectSettings = settingsManager.USE_PER_PROJECT_SETTINGS;
     settingsManager.USE_PER_PROJECT_SETTINGS = true;
     try {
-      CodeStyleSchemesModel model = new CodeStyleSchemesModel(getProject());
+      CodeStyleSchemesModel model = new CodeStyleSchemesModel(projectFixture.get());
       assertFalse(model.isLoaded());
       assertTrue(model.isUsePerProjectSettings());
       assertFalse(model.isSchemeListModified());
@@ -201,8 +222,9 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     }
   }
 
+  @Test
   public void testNewModelShowsSchemeAddedBeforeFirstUse() {
-    CodeStyleSchemesModel model = new CodeStyleSchemesModel(getProject());
+    CodeStyleSchemesModel model = new CodeStyleSchemesModel(projectFixture.get());
     CodeStyleScheme addedScheme = new CodeStyleSchemeImpl("Added Before First Use", false, myDefaultScheme);
     try {
       CodeStyleSchemesImpl.getSchemeManager().addScheme(addedScheme);
@@ -215,8 +237,9 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     }
   }
 
+  @Test
   public void testResetOfNewModelLoadsSchemesAndFiresEvents() {
-    CodeStyleSchemesModel model = new CodeStyleSchemesModel(getProject());
+    CodeStyleSchemesModel model = new CodeStyleSchemesModel(projectFixture.get());
     AtomicInteger schemeListEvents = new AtomicInteger();
     AtomicInteger currentSchemeEvents = new AtomicInteger();
     model.addListener(new CodeStyleSchemesModelListener() {
@@ -243,11 +266,12 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     assertEquals(2, currentSchemeEvents.get());
   }
 
+  @Test
   public void testConcurrentFirstUseReturnsSameCloneSettings() throws Exception {
     ExecutorService executor = Executors.newFixedThreadPool(8);
     CountDownLatch ready = new CountDownLatch(8);
     CountDownLatch start = new CountDownLatch(1);
-    CodeStyleSchemesModel model = new CodeStyleSchemesModel(getProject());
+    CodeStyleSchemesModel model = new CodeStyleSchemesModel(projectFixture.get());
     try {
       List<Future<CodeStyleSettings>> futures = new ArrayList<>();
       for (int i = 0; i < 8; i++) {
@@ -260,7 +284,7 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
         }));
       }
 
-      assertTrue("Workers did not become ready", ready.await(30, TimeUnit.SECONDS));
+      assertTrue(ready.await(30, TimeUnit.SECONDS), "Workers did not become ready");
       start.countDown();
       CodeStyleSettings cloneSettings = null;
       for (Future<CodeStyleSettings> future : futures) {
@@ -281,10 +305,11 @@ public class CodeStyleSchemesModelTest extends CodeStyleTestCase {
     }
   }
 
+  @Test
   public void testFailedFirstUseCanRetry() {
     FailingScheme failingScheme = addFailingScheme();
     try {
-      CodeStyleSchemesModel model = new CodeStyleSchemesModel(getProject());
+      CodeStyleSchemesModel model = new CodeStyleSchemesModel(projectFixture.get());
       failingScheme.failNextSettingsRequest();
 
       try {

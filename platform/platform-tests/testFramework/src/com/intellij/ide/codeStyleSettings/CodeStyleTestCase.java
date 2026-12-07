@@ -2,7 +2,6 @@
 package com.intellij.ide.codeStyleSettings;
 
 import com.intellij.editor.EditorColorSchemeTestUtil;
-import com.intellij.openapi.application.ex.PathManagerEx;
 import com.intellij.openapi.options.SchemeImportException;
 import com.intellij.psi.codeStyle.CodeStyleScheme;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
@@ -15,6 +14,10 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.IOException;
 
+/**
+ * @deprecated Use the static helpers of {@link CodeStyleTestUtil} in a JUnit 6 test.
+ */
+@Deprecated
 @SuppressWarnings("SameParameterValue")
 public abstract class CodeStyleTestCase extends LightPlatformTestCase {
 
@@ -63,6 +66,6 @@ public abstract class CodeStyleTestCase extends LightPlatformTestCase {
   }
 
   protected String getBasePath() {
-    return PathManagerEx.getTestDataPath("/../../../platform/platform-tests/testData/codeStyle/");
+    return CodeStyleTestUtil.getBasePath();
   }
 }
