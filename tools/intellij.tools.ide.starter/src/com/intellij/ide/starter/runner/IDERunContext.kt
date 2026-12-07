@@ -229,7 +229,7 @@ data class IDERunContext(
   }
 
   internal fun getStderr(): ExecOutputRedirect {
-    val prefix = "[ide-${contextName}-err]"
+    val prefix = outputPrefix("err")
     return if (stdOut != null) {
       ExecOutputRedirect.DelegatedWithPrefix(prefix, stdOut)
     }
@@ -242,7 +242,20 @@ data class IDERunContext(
     if (stdOut != null) {
       return stdOut
     }
-    return if (verboseOutput) ExecOutputRedirect.ToStdOut("[ide-${contextName}-out]") else ExecOutputRedirect.ToString()
+    return if (verboseOutput) ExecOutputRedirect.ToStdOut(outputPrefix("out")) else ExecOutputRedirect.ToString()
+  }
+
+  /**
+   * The prefix of the output lines of this run. In split mode it names the frontend or the backend, because both have the same
+   * [contextName].
+   */
+  private fun outputPrefix(stream: String): String {
+    val role = when {
+      testContext.testCase.ideInfo.isFrontend -> "-frontend"
+      testContext.isRemDevContext() -> "-backend"
+      else -> ""
+    }
+    return "[ide-$contextName$role-$stream]"
   }
 
 
