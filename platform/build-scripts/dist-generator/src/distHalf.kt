@@ -183,6 +183,12 @@ data class SplitDistribution(
    */
   @JvmField val updatePluginHoldOuts: Map<String, String> = emptyMap(),
   /**
+   * The launcher name of the run configuration that loads every update plugin of the product, or an empty value. The
+   * run fails when the row misses an update plugin or names a bundled plugin, see [checkUpdatePluginsRows]. The row can
+   * name more plugins, such as an internal plugin that the product does not publish.
+   */
+  @JvmField val updatePluginsRow: String = "",
+  /**
    * Whether the installer of the product takes its content from the distribution. The plan then has the runtime module
    * repository component without a row that asks for it, as `BuildContext.generateRuntimeModuleRepository` gives one to
    * every installer, and the platform set of each installer platform asks for the component. The plan also has the table

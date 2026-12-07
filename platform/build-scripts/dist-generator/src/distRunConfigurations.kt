@@ -450,6 +450,39 @@ internal fun distRunConfigurationModules(rows: List<DevRunConfigurationRow>, spl
 }
 
 /**
+ * Fails when the update plugins row of a product misses an update plugin or names a bundled plugin, see
+ * [SplitDistribution.updatePluginsRow].
+ *
+ * [updatePluginModules] holds the update plugins of each updater product, without the hold-outs. [bundledModules]
+ * answers the bundled plugins of a product on any host platform. The message names the XML file of the row and each
+ * module to add or to remove. A row that no run configuration gives fails too.
+ */
+internal fun checkUpdatePluginsRows(
+  splitDistributions: Map<String, SplitDistribution>,
+  rows: List<DevRunConfigurationRow>,
+  updatePluginModules: Map<String, List<String>>,
+  bundledModules: (String) -> Collection<String>,
+) {
+  for ((product, distribution) in splitDistributions) {
+    val rowName = distribution.updatePluginsRow
+    if (rowName.isEmpty()) {
+      continue
+    }
+    val row = checkNotNull(rows.firstOrNull { it.name == rowName && it.product == product }) {
+      "The update plugins row '$rowName' of the product '$product' is not a run configuration of the product in $RUN_CONFIGURATIONS_DIRECTORY"
+    }
+    val modules = row.additionalModules.toHashSet()
+    val missing = updatePluginModules.get(product).orEmpty().filterNot(modules::contains)
+    val bundled = bundledModules(product).toHashSet()
+    val redundant = row.additionalModules.filter(bundled::contains)
+    check(missing.isEmpty() && redundant.isEmpty()) {
+      "${row.xmlFileName}: the -D$ADDITIONAL_MODULES_PROPERTY of the update plugins row of '$product' must name every update plugin" +
+      " of the product (DIST_UPDATE_PLUGINS) and no bundled plugin. Add $missing, remove $redundant"
+    }
+  }
+}
+
+/**
  * The products of [splitProducts] with one of [rows] that sets `-Dintellij.build.generate.runtime.module.repository=true`.
  * The plan emits the `platform_runtime_module_repository` component for such a product, and only a row that sets the
  * property composes it.

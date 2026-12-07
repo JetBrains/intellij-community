@@ -485,6 +485,15 @@ internal fun computeDistPlan(
       modularLoader = product.modularLoader,
     ))
   }
+  checkUpdatePluginsRows(
+    splitDistributions = half.splitDistributions,
+    rows = runConfigurations,
+    updatePluginModules = sections.updatePluginModules,
+    bundledModules = { product ->
+      val bundled = pluginExecutions.bundledModules.get(product)
+      bundled?.modules.orEmpty() + bundled?.platformModules?.keys.orEmpty()
+    },
+  )
   val indexProducts = distIndexProducts(plannedIndexProducts, communityProducts, upstreamIndexProducts)
   val moduleSets = recordedModuleSets(collected.moduleSets, index)
   val fileContents = buildSpan("distribution plan: render files") { renderSpan ->

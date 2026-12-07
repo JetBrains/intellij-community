@@ -721,6 +721,36 @@ class DistRunConfigurationModulesTest {
     val result = distRunConfigurationModules(named = mapOf("idea" to listOf("intellij.a")), moduleReason = reasons::get)
     assertThat(result).containsExactly(entry("idea", listOf("intellij.a")))
   }
+
+  @Test
+  fun `the update plugins row names every update plugin and may name an internal plugin`() {
+    val distributions = mapOf("Light" to SplitDistribution(updatePlugins = DistUpdatePlugins.ALL, updatePluginsRow = "all"), "idea" to SplitDistribution())
+    val rows = listOf(row("all", product = "Light", additionalModules = listOf("intellij.internal", "intellij.published")), row("idea"))
+
+    checkUpdatePluginsRows(distributions, rows, mapOf("Light" to listOf("intellij.published"))) { listOf("intellij.bundled") }
+  }
+
+  @Test
+  fun `an update plugins row that misses an update plugin or names a bundled plugin fails`() {
+    val distributions = mapOf("Light" to SplitDistribution(updatePlugins = DistUpdatePlugins.ALL, updatePluginsRow = "all"))
+    val rows = listOf(row("all", product = "Light", additionalModules = listOf("intellij.bundled", "intellij.published")))
+    val updatePlugins = mapOf("Light" to listOf("intellij.missing", "intellij.published"))
+
+    assertThatThrownBy { checkUpdatePluginsRows(distributions, rows, updatePlugins) { listOf("intellij.bundled") } }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("all.xml")
+      .hasMessageContaining("Add [intellij.missing], remove [intellij.bundled]")
+  }
+
+  @Test
+  fun `an update plugins row without a run configuration of the product fails`() {
+    val distributions = mapOf("Light" to SplitDistribution(updatePlugins = DistUpdatePlugins.ALL, updatePluginsRow = "all"))
+
+    assertThatThrownBy { checkUpdatePluginsRows(distributions, listOf(row("all", product = "idea")), emptyMap()) { emptyList() } }
+      .isInstanceOf(IllegalStateException::class.java)
+      .hasMessageContaining("'all'")
+      .hasMessageContaining("'Light'")
+  }
 }
 
 /** The macro file of a synthetic half. */
