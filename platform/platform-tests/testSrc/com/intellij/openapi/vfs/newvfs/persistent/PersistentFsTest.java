@@ -63,6 +63,7 @@ import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.testFramework.rules.TempDirectoryExtension;
 import com.intellij.testFramework.utils.vfs.CheckVFSHealthExtension;
 import com.intellij.util.ArrayUtil;
+import com.intellij.util.FileContentUtilCore;
 import com.intellij.util.PathUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.Compressor;
@@ -615,6 +616,19 @@ public class PersistentFsTest {
 
                 new VFileDeleteEvent(this, file2),
                 new VFilePropertyChangeEvent(this, file, VirtualFile.PROP_NAME, file.getName(), file2.getName()));
+  }
+
+  @Test
+  public void testReparseEventsDoNotChangeStructure() {
+    VirtualFile file = tempDirectory.newVirtualFile("a/test.txt");
+    VirtualFile cacheAvoidingFile = ((NewVirtualFile)tempDirectory.newVirtualFile("a/test2.txt")).asCacheAvoiding();
+
+    WriteCommandAction.runWriteCommandAction(null, () -> {
+      int structureCountBefore = PersistentFS.getInstance().getStructureModificationCount();
+      RefreshQueue.getInstance().processEvents(false, FileContentUtilCore.createReparseEvents(List.of(file, cacheAvoidingFile)));
+      assertEquals(structureCountBefore, PersistentFS.getInstance().getStructureModificationCount());
+    });
+    assertEquals("test.txt", file.getName());
   }
 
   @Test

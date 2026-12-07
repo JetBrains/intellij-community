@@ -2649,7 +2649,13 @@ public final class PersistentFSImpl extends PersistentFS implements Disposable {
         VirtualFile file = propertyChangeEvent.getFile();
         Object newValue = propertyChangeEvent.getNewValue();
         switch (propertyChangeEvent.getPropertyName()) {
-          case VirtualFile.PROP_NAME -> executeRename(file, (String)newValue);
+          // A PROP_NAME event with the same old and new name is a reparse request, see FileContentUtilCore.createReparseEvents.
+          // It changes nothing in the VFS, and its file can be outside the persistent FS.
+          case VirtualFile.PROP_NAME -> {
+            if (!newValue.equals(propertyChangeEvent.getOldValue())) {
+              executeRename(file, (String)newValue);
+            }
+          }
           case VirtualFile.PROP_WRITABLE -> {
             executeSetWritable(file, ((Boolean)newValue).booleanValue());
             if (LOG.isDebugEnabled()) {
