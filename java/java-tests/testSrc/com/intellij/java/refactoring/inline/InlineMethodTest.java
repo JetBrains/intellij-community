@@ -558,6 +558,11 @@ public class InlineMethodTest {
   }
 
   @Test
+  public void testInaccessibleSuperFieldWhenQualifiedInline() {
+    doTestConflict("Inlined method accesses super.field which won't be accessed in class <b><code>B</code></b>");
+  }
+
+  @Test
   public void testInaccessibleSuperCallWhenQualifiedInInheritor() {
     doTestConflict("Inlined method calls super.foo() which won't be accessible on qualifier c");
   }
@@ -565,6 +570,11 @@ public class InlineMethodTest {
   @Test
   public void testQualifiedSuperInAnonymousClassQualifiedCall() {
     doTestConflict("Inlined method calls A.super.toString() which won't be accessible on qualifier a");
+  }
+
+  @Test
+  public void testQualifiedSuperFieldQualifiedCall() {
+    doTestConflict("Inlined method accesses A.super.field which won't be accessible on qualifier a");
   }
 
   @Test
