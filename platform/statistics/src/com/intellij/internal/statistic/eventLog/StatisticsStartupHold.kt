@@ -30,7 +30,9 @@ object StatisticsStartupHold {
       return
     }
     try {
-      released.await(20, TimeUnit.SECONDS)
+      if (!released.await(20, TimeUnit.SECONDS)) {
+        release()
+      }
     }
     catch (_: InterruptedException) {
       Thread.currentThread().interrupt()
