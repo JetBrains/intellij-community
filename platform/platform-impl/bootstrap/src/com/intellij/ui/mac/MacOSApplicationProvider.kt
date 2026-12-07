@@ -128,7 +128,7 @@ fun initMacApplication(mainScope: CoroutineScope) {
     if (LoadingState.COMPONENTS_LOADED.isOccurred) {
       val project = getNonDefaultProject()
       mainScope.launch {
-        ProjectUtil.openOrImportFilesAsync(list = list, location = "MacMenu", projectToClose = project)
+        requestFocusForFrameOf(ProjectUtil.openOrImportFilesAsync(list = list, location = "MacMenu", projectToClose = project))
       }
     }
     else {
@@ -233,6 +233,21 @@ private fun submit(name: String, scope: CoroutineScope, task: suspend CoroutineS
   }
 }
 
+/**
+ * Requests the focus for the frame that shows [project]. The request restores a minimized frame.
+ * Without a project, the newest visible frame gets the request. A closed project has no frame, so nothing gets the request.
+ */
+private suspend fun requestFocusForFrameOf(project: Project?) {
+  withContext(Dispatchers.EDT) {
+    if (project == null) {
+      CommandLineProcessor.findVisibleFrame()?.let { AppIcon.getInstance().requestFocus(it) }
+    }
+    else {
+      WindowManager.getInstance().getIdeFrame(project)?.let { AppIcon.getInstance().requestFocus(it) }
+    }
+  }
+}
+
 /** The protocol command of [uri] for [CommandLineProcessor]. An `open?file=` URI gets [CommandLineProcessor.SCHEME_INTERNAL]. */
 internal fun protocolCommand(uri: URI): String {
   val uriString = uri.toString()
@@ -257,19 +272,7 @@ private fun installProtocolHandler(desktop: Desktop, mainScope: CoroutineScope) 
     val uriString = protocolCommand(uri)
     if (LoadingState.APP_STARTED.isOccurred) {
       mainScope.launch {
-       val result = CommandLineProcessor.processProtocolCommand(uriString)
-        withContext(Dispatchers.EDT) {
-          if (result.project != null) {
-            WindowManager.getInstance().getIdeFrame(result.project)?.let { frame ->
-              AppIcon.getInstance().requestFocus(frame)
-            }
-          }
-          else {
-            CommandLineProcessor.findVisibleFrame()?.let { frame ->
-              AppIcon.getInstance().requestFocus(frame)
-            }
-          }
-        }
+        requestFocusForFrameOf(CommandLineProcessor.processProtocolCommand(uriString).project)
       }
     }
     else {
