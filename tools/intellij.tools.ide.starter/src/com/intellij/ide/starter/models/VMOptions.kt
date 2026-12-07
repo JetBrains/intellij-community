@@ -39,6 +39,9 @@ data class VMOptions(
     /** The system property from which the platform loads additional plugins, see [addPluginPath]. */
     private const val PLUGIN_PATH_PROPERTY: String = "plugin.path"
 
+    /** Whether the test JVM runs under a debugger. */
+    fun isTestJvmUnderDebug(): Boolean = ManagementFactory.getRuntimeMXBean().inputArguments.any { it.startsWith("-agentlib:jdwp") }
+
     fun readIdeVMOptions(ide: InstalledIde, file: Path): VMOptions {
       return VMOptions(
         ide = ide,
@@ -498,7 +501,8 @@ data class VMOptions(
     error("There is no such option")
   }
 
-  fun isUnderDebug(): Boolean = ManagementFactory.getRuntimeMXBean().inputArguments.any { it.startsWith("-agentlib:jdwp") }
+  /** Whether the test JVM runs under a debugger. Then Starter starts the IDE processes with a debug port. */
+  fun isUnderDebug(): Boolean = isTestJvmUnderDebug()
 
   fun enforceSplash() {
     addLine("-Dsplash=true")

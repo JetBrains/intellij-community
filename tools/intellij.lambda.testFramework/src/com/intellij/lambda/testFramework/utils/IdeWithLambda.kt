@@ -4,6 +4,7 @@ import com.intellij.driver.client.Driver
 import com.intellij.ide.starter.driver.driver.remoteDev.RemoteDevBackgroundRun
 import com.intellij.ide.starter.driver.engine.BackgroundRun
 import com.intellij.ide.starter.driver.reused.restartReusedIde
+import com.intellij.ide.starter.models.VMOptions
 import com.intellij.lambda.testFramework.starter.LambdaIdeSession
 import com.intellij.remoteDev.tests.LambdaBackendContext
 import com.intellij.remoteDev.tests.LambdaFrontendContext
@@ -18,6 +19,7 @@ import java.io.Serializable
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 class IdeWithLambda(internal val backgroundRun: BackgroundRun, val rdSession: LambdaRdTestSession, val backendIdeWithLambda: IdeWithLambda?) {
@@ -31,7 +33,11 @@ class IdeWithLambda(internal val backgroundRun: BackgroundRun, val rdSession: La
   fun defaultStepName(): String = "Step " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss.SSS"))
   val driver: Driver = backgroundRun.driver
   val isRemoteDev: Boolean = backgroundRun is RemoteDevBackgroundRun
-  val defaultTimeout: Duration = 1.minutes
+  /**
+   * The timeout of a lambda call. It is 1 hour when the test JVM runs under a debugger, because Starter then starts the IDE
+   * processes with a debug port, and a breakpoint in the IDE stops the lambda.
+   */
+  val defaultTimeout: Duration = if (VMOptions.isTestJvmUnderDebug()) 1.hours else 1.minutes
 
   /** The context of the test that got this IDE as a parameter. [restart] restarts the session of that test. */
   internal var testContext: ExtensionContext? = null
