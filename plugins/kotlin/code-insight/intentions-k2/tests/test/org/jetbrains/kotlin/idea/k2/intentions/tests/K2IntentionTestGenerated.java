@@ -13832,6 +13832,16 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
             runTest("../../../idea/tests/testData/intentions/convertParameterToReceiver/lambdaParameter.kt");
         }
 
+        @TestMetadata("libraryAndKotlinBaseMethods.kt")
+        public void testLibraryAndKotlinBaseMethods() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/convertParameterToReceiver/libraryAndKotlinBaseMethods.kt");
+        }
+
+        @TestMetadata("libraryBaseMethod.kt")
+        public void testLibraryBaseMethod() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/convertParameterToReceiver/libraryBaseMethod.kt");
+        }
+
         @TestMetadata("localFun.kt")
         public void testLocalFun() throws Exception {
             runTest("../../../idea/tests/testData/intentions/convertParameterToReceiver/localFun.kt");

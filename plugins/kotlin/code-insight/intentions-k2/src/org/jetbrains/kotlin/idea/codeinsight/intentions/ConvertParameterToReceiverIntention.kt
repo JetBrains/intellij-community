@@ -6,14 +6,12 @@ import com.intellij.openapi.actionSystem.impl.Utils.computeWithProgressIcon
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.Editor
-import com.intellij.psi.PsiMethod
 import com.intellij.refactoring.RefactoringBundle
 import com.intellij.ui.awt.RelativePoint
 import org.jetbrains.kotlin.analysis.api.session.analyze
-import org.jetbrains.kotlin.analysis.api.symbols.allOverriddenSymbols
-import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.classic.intentions.SelfTargetingIntention
+import org.jetbrains.kotlin.idea.codeinsight.intentions.contexts.ContextParameterUtils.overridesOnlyModifiableDeclarations
 import org.jetbrains.kotlin.idea.codeinsight.utils.findExistingEditor
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeInfo
 import org.jetbrains.kotlin.idea.k2.refactoring.changeSignature.KotlinChangeSignatureProcessor
@@ -40,24 +38,24 @@ internal class ConvertParameterToReceiverIntention : SelfTargetingIntention<KtPa
         val namedFunction = element.ownerFunction as? KtNamedFunction ?: return false
         if (namedFunction.receiverTypeReference != null) return false
         if (namedFunction.hasModifier(OVERRIDE_KEYWORD)) {
-            val overridesJava = {
+            val canModifyOverrides = {
                 analyze(namedFunction) {
-                    namedFunction.symbol.allOverriddenSymbols.any { it.psi is PsiMethod }
+                    overridesOnlyModifiableDeclarations(namedFunction)
                 }
             }
 
-            val hasJavaOverride = if (ApplicationManager.getApplication().isDispatchThread()) {
+            val canModify = if (ApplicationManager.getApplication().isDispatchThread()) {
                 val editor = element.findExistingEditor()!!
                 val aComponent = editor.contentComponent
                 val point = RelativePoint(aComponent, editor.logicalPositionToXY(editor.offsetToLogicalPosition(caretOffset)))
                 computeWithProgressIcon(point, aComponent, ActionPlaces.UNKNOWN) {
-                    readAction { overridesJava() }
+                    readAction { canModifyOverrides() }
                 }
             } else {
-                overridesJava()
+                canModifyOverrides()
             }
 
-            if (hasJavaOverride) return false
+            if (!canModify) return false
         }
         return true
     }
