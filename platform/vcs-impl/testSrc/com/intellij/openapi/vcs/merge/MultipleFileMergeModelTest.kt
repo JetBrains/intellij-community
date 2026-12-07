@@ -211,6 +211,31 @@ internal class MultipleFileMergeModelTest {
   }
 
   @Test
+  fun revisionsOfAFileLoadOnceWhileTheDialogIsOpen(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val file = LightVirtualFile("file.txt", "")
+      val provider = TestMergeProvider(mergeable = setOf(file))
+      val model = createModel(listOf(file), provider, disposable)
+
+      model.runOperation { resolveSimpleConflicts() }
+      withContext(Dispatchers.EDT) { model.showMergeViewers(listOf(file), FileOpenedFrom.RESOLVE_BUTTON) }
+      val mergeRequest = model.awaitMergeRequestToShow()
+      withContext(Dispatchers.EDT) {
+        mergeRequest.applyResult(MergeResult.CANCEL)
+        model.onMergeViewerClosed()
+      }
+      model.awaitOperation()
+
+      // The merge viewer reuses the revisions that Resolve All Simple Conflicts loaded
+      assertEquals(listOf(file), provider.loadedFiles)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
   fun resolveSimpleConflictsGoesOnAfterAFileThatDoesNotLoad(): Unit = timeoutRunBlocking {
     val disposable = Disposer.newDisposable()
     try {
@@ -446,9 +471,13 @@ private class TestMergeProvider(
   private val loadErrors: Map<VirtualFile, VcsException> = emptyMap(),
   private val markErrors: Map<VirtualFile, RuntimeException> = emptyMap(),
 ) : MergeProvider2 {
+  /** The files whose revisions loaded, once for each load. */
+  val loadedFiles: MutableList<VirtualFile> = CopyOnWriteArrayList()
+
   override fun loadRevisions(file: VirtualFile): MergeData {
     check(file in mergeable) { "A file that cannot be merged must not load revisions: ${file.name}" }
     loadErrors[file]?.let { throw it }
+    loadedFiles.add(file)
     return MergeData().apply {
       ORIGINAL = base.toByteArray()
       CURRENT = yours.toByteArray()

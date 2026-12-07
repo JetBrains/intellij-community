@@ -64,6 +64,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
 import org.jetbrains.annotations.VisibleForTesting
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The state and the operations of [MultipleFileMergeDialog]. The operations run in the [coroutineScope] one at a time, and they show
@@ -114,6 +115,12 @@ internal class MultipleFileMergeModel(
 
   /** How many times each file has been opened in the merge viewer (1 on the first open). */
   private val fileOpenCounts = mutableMapOf<VirtualFile, Int>()
+
+  /**
+   * The revisions of the files that the model loaded. The conflict of a file stays the same while the dialog is open, so the model loads
+   * the revisions of each file once, also when the user opens the file again in the merge viewer.
+   */
+  private val loadedMergeData = ConcurrentHashMap<VirtualFile, MergeData>()
 
   /** Returns the files that wait for a resolution and have unresolved changes or no merge model. */
   private fun getUnresolvedFiles(): List<VirtualFile> = state.value.unprocessedFiles.filterNot { it.isResolved }.map { it.file }
@@ -404,7 +411,7 @@ internal class MultipleFileMergeModel(
    */
   private suspend fun loadMergeRequest(file: VirtualFile, configure: MergeRequestBuilder.() -> Unit = {}): MergeRequestResult {
     val mergeData = try {
-      withContext(Dispatchers.IO) { mergeProvider.loadRevisions(file) }
+      withContext(Dispatchers.IO) { loadMergeData(file) }
     }
     catch (e: VcsException) {
       // The merge provider reports an error of the load with an exception
@@ -412,6 +419,13 @@ internal class MultipleFileMergeModel(
     }
     return MergeRequestBuilder(project, mergeProvider, mergeDialogCustomizer, file, mergeData).apply(configure).build()
   }
+
+  /**
+   * Returns the revisions of the [file]. Only the first call for the file loads them, and it blocks the thread during the load. A failed
+   * load keeps nothing, so the next call loads again.
+   */
+  private fun loadMergeData(file: VirtualFile): MergeData =
+    loadedMergeData[file] ?: mergeProvider.loadRevisions(file).also { loadedMergeData[file] = it }
 
   /**
    * Prepares the merge model of the [file]. A file that the merge session cannot merge by its content is [MergeModelResult.Skipped].
@@ -489,7 +503,7 @@ internal class MultipleFileMergeModel(
     val resolution = side.toMergeResolution()
     return files.mapNotNull { file ->
       val data = try {
-        mergeProvider.loadRevisions(file)
+        loadMergeData(file)
       }
       catch (e: VcsException) {
         // The merge provider reports an error of the load with an exception
