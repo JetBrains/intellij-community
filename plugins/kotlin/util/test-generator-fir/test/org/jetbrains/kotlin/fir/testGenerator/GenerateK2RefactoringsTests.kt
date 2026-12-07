@@ -171,11 +171,11 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
         }
     }
     testGroup("refactorings/kotlin.refactorings.tests.k2", category = INLINE_REFACTORING) {
-        testClass<AbstractKotlinFirInlineTest> {
+        testClass<AbstractKotlinFirInlineTest>(junit5 = Junit5Suite()) {
             model("inline", pattern = Patterns.KT_WITHOUT_DOTS, excludedDirectories = listOf("withFullJdk"))
         }
 
-        testClass<AbstractInlineTestWithSomeDescriptors> {
+        testClass<AbstractInlineTestWithSomeDescriptors>(junit5 = Junit5Suite()) {
             model("inline/withFullJdk", pattern = KT_WITHOUT_DOTS)
         }
 
