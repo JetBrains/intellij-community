@@ -3906,6 +3906,7 @@ a:com.intellij.openapi.wm.impl.ExpandableComboAction
 - com.intellij.openapi.actionSystem.ex.CustomComponentAction
 - <init>():V
 - a:createPopup(com.intellij.openapi.actionSystem.AnActionEvent):com.intellij.openapi.ui.popup.JBPopup
+- p:showPopup(com.intellij.openapi.ui.popup.JBPopup,com.intellij.openapi.wm.impl.ToolbarComboButton):V
 f:com.intellij.openapi.wm.impl.FocusManagerImpl
 - com.intellij.openapi.wm.IdeFocusManager
 - com.intellij.openapi.Disposable

@@ -1,7 +1,6 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.wm.impl
 
-import com.intellij.ide.DataManager
 import com.intellij.ide.IdeEventQueue
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.AnAction
@@ -34,7 +33,7 @@ abstract class ExpandableComboAction : AnAction(), CustomComponentAction {
         }
       })
       PopupShowingTimeTracker.showElapsedMillisIfConfigured(start, popup)
-      popup.showUnderneathOf(combo)
+      showPopup(popup, combo)
     }
     return createToolbarComboButton(model)
   }
@@ -50,6 +49,15 @@ abstract class ExpandableComboAction : AnAction(), CustomComponentAction {
   }
 
   abstract fun createPopup(event: AnActionEvent): JBPopup?
+
+  /**
+   * Shows [popup] after a click on [combo].
+   * By default, the popup opens underneath [combo].
+   * Override this function to show the popup at a different place, for example with [com.intellij.openapi.ui.popup.PopupShowOptions.aboveComponent].
+   */
+  protected open fun showPopup(popup: JBPopup, combo: ToolbarComboButton) {
+    popup.showUnderneathOf(combo)
+  }
 
   override fun actionPerformed(e: AnActionEvent) {
     e.project?.let { createPopup(e)?.showCenteredInCurrentWindow(it) }
