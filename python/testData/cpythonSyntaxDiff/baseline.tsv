@@ -112,9 +112,6 @@ backslash-space-after	3.14	error	clean
 type-oneline-suite	3.15	OK	parse error
 type-after-semicolon	3.15	OK	parse error
 type-in-class-oneline	3.15	OK	parse error
-lazy-in-func	3.15	error	clean
-lazy-in-try	3.15	error	clean
-lazy-star	3.15	error	clean
 case-imag-plus-imag	3.15	error	clean
 case-dstar-not-last	3.15	error	clean
 case-dup-key	3.15	error	clean
@@ -162,8 +159,6 @@ compound-after-semicolon-in-suite	3.15	error	clean
 star-after-kwunpack	3.15	error	clean
 nonlocal-and-global	3.15	error	clean
 assign-before-global	3.15	error	clean
-lazy-class	3.15	error	clean
-lazy-future	3.15	error	clean
 typeparam-bound-tuple-one	3.15	OK	annotator error
 typealias-walrus	3.15	error	clean
 fstring-yield	3.15	OK	parse error

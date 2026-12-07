@@ -13,21 +13,12 @@ import com.jetbrains.python.psi.PyFromImportStatement;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyImportStatement;
 import com.jetbrains.python.psi.PyImportStatementBase;
-import com.jetbrains.python.psi.PyStatement;
 import com.jetbrains.python.psi.PyTryExceptStatement;
 import com.jetbrains.python.psi.types.TypeEvalContext;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Reports invalid placement of {@code lazy} imports (PEP 810):
- * <ul>
- *   <li>inside a function, class, or any part of a {@code try} statement</li>
- *   <li>{@code lazy from ... import *}</li>
- *   <li>{@code lazy from __future__ import ...}</li>
- * </ul>
- */
 @ApiStatus.Internal
 public final class PyLazyImportInspection extends PyInspection {
 
@@ -53,39 +44,21 @@ public final class PyLazyImportInspection extends PyInspection {
 
     @Override
     public void visitPyImportStatement(@NotNull PyImportStatement node) {
-      if (!node.isEffectivelyLazy()) return;
-      checkPlacement(node, node.isLazy());
+      checkLazyModulesImport(node);
     }
 
     @Override
     public void visitPyFromImportStatement(@NotNull PyFromImportStatement node) {
-      if (!node.isEffectivelyLazy()) return;
-      boolean keyword = node.isLazy();
-      if (node.isStarImport()) {
-        String key = keyword ? "INSP.lazy.import.cannot.be.star.import" : "INSP.lazy.import.should.not.be.star.import";
-        ProblemHighlightType highlight = keyword ? ProblemHighlightType.GENERIC_ERROR : ProblemHighlightType.GENERIC_ERROR_OR_WARNING;
-        registerProblem(anchor(node), PyPsiBundle.message(key), highlight);
-        return;
-      }
-      if (node.isFromFuture()) {
-        registerProblem(anchor(node), PyPsiBundle.message("INSP.lazy.import.cannot.import.from.future"),
-                        ProblemHighlightType.GENERIC_ERROR);
-        return;
-      }
-      checkPlacement(node, keyword);
+      checkLazyModulesImport(node);
     }
 
-    private void checkPlacement(@NotNull PyImportStatementBase node, boolean keyword) {
-      if (PsiTreeUtil.getParentOfType(node, FORBIDDEN_LAZY_IMPORT_CONTAINERS) != null) {
-        String key = keyword ? "INSP.lazy.import.must.appear.at.module.level" : "INSP.lazy.import.should.appear.at.module.level";
-        ProblemHighlightType highlight = keyword ? ProblemHighlightType.GENERIC_ERROR : ProblemHighlightType.GENERIC_ERROR_OR_WARNING;
-        registerProblem(anchor(node), PyPsiBundle.message(key), highlight);
+    private void checkLazyModulesImport(@NotNull PyImportStatementBase node) {
+      if (node.isLazy() || !node.isEffectivelyLazy()) return;
+      if (PsiTreeUtil.getParentOfType(node, FORBIDDEN_LAZY_IMPORT_CONTAINERS) != null ||
+          node instanceof PyFromImportStatement from && from.isStarImport()) {
+        registerProblem(node, PyPsiBundle.message("INSP.lazy.import.will.be.evaluated.eagerly"),
+                        ProblemHighlightType.GENERIC_ERROR_OR_WARNING);
       }
-    }
-
-    private static @NotNull PsiElement anchor(@NotNull PyStatement node) {
-      PsiElement first = node.getFirstChild();
-      return first != null ? first : node;
     }
   }
 }

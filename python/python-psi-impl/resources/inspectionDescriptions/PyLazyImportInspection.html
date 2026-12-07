@@ -1,24 +1,18 @@
 <html>
 <body>
-<p>Reports invalid uses of <code>lazy</code> imports introduced by
-  <a href="https://peps.python.org/pep-0810/">PEP 810</a>.</p>
-<p>The following uses are flagged:</p>
+<p>Reports imports of modules listed in the module-level <code>__lazy_modules__</code> attribute
+  that will still be evaluated eagerly at runtime, contrary to PEP 810.</p>
+<p>An import is evaluated eagerly even when its module is in <code>__lazy_modules__</code> if it is:</p>
 <ul>
-  <li>a <code>lazy</code> import placed inside a function, class, or
-    <code>try</code> body &mdash; <code>lazy</code> imports must appear at
-    the module level;
-  </li>
-  <li><code>lazy from ... import *</code> &mdash; star imports cannot be
-    lazy;
-  </li>
-  <li><code>lazy from __future__ import ...</code> &mdash;
-    <code>__future__</code> imports cannot be lazy.
-  </li>
+  <li>placed inside a function, class, or <code>try</code> body;</li>
+  <li>a <code>from ... import *</code>.</li>
 </ul>
 <p><b>Example:</b></p>
 <pre><code>
+__lazy_modules__ = ["os"]
+
 def f():
-    lazy import os  # lazy imports must appear at module level
+    import os  # this import will be evaluated eagerly
 </code></pre>
 </body>
 </html>

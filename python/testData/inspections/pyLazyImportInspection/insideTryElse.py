@@ -3,4 +3,4 @@ try:
 except ImportError:
     pass
 else:
-    <error descr="lazy imports must appear at module level">lazy</error> import json
+    <error descr="Lazy imports must appear at module level">lazy</error> import json

@@ -1,2 +1,2 @@
 def f():
-    <error descr="lazy imports must appear at module level">lazy</error> import os
+    <error descr="Lazy imports must appear at module level">lazy</error> import os

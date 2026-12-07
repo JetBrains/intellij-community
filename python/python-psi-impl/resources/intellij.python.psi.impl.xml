@@ -375,7 +375,7 @@
                      implementationClass="com.jetbrains.python.inspections.PyFromFutureImportInspection"/>
     <localInspection language="Python" shortName="PyLazyImportInspection" suppressId="PyLazyImport" bundle="messages.PyPsiBundle"
                      groupPathKey="INSP.GROUP.python" groupKey="INSP.GROUP.python.general" key="INSP.NAME.lazy.import"
-                     enabledByDefault="true" level="ERROR"
+                     enabledByDefault="true" level="WEAK WARNING"
                      implementationClass="com.jetbrains.python.inspections.PyLazyImportInspection"/>
     <localInspection language="Python" shortName="PyRedundantLazyImportInspection" suppressId="PyRedundantLazyImport" bundle="messages.PyPsiBundle"
                      groupPathKey="INSP.GROUP.python" groupKey="INSP.GROUP.python.general" key="INSP.NAME.redundant.lazy.import"

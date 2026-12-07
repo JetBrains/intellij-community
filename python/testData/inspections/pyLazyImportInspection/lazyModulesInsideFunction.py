@@ -1,4 +1,4 @@
 __lazy_modules__ = ["os"]
 
 def f():
-    <warning descr="lazy imports should appear at module level (will be evaluated eagerly)">import</warning> os
+    <weak_warning descr="This import will be evaluated eagerly">import os</weak_warning>
