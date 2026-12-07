@@ -58,7 +58,7 @@ impl Fixture {
     }
 
     fn wired(wiring: &Wiring) -> Self {
-        let directory = tempfile::tempdir().unwrap();
+        let directory = crate::lane::live::tests::isolated_tempdir();
         let root = real_path(directory.path()).unwrap();
         let fixture = Self {
             account: root.join("account"),
