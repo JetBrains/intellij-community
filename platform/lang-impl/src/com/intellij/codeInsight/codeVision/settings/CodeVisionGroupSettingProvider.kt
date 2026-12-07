@@ -55,7 +55,7 @@ interface CodeVisionGroupSettingProvider {
     }
 
   fun createModel(project: Project): CodeVisionGroupSettingModel {
-    val providers = CodeVisionProviderFactory.createAllProviders(project).filter { it.groupId == groupId }
+    val providers = CodeVisionProviderFactory.createApplicableProviders(project).filter { it.groupId == groupId }
     val settings = CodeVisionSettings.getInstance()
     val isEnabled = settings.codeVisionEnabled && settings.isProviderEnabled(groupId)
     return createSettingsModel(isEnabled, providers)
@@ -125,7 +125,7 @@ interface CodeVisionGroupSettingProvider {
      */
     fun findSingleModels(project: Project): List<CodeVisionGroupSettingProvider> {
       val registeredGroupIds = EXTENSION_POINT_NAME.extensions.distinctBy { it.groupId }.map { it.groupId }
-      val providersWithoutGroup = CodeVisionProviderFactory.createAllProviders(project).filter { registeredGroupIds.contains(it.groupId).not() }
+      val providersWithoutGroup = CodeVisionProviderFactory.createApplicableProviders(project).filter { registeredGroupIds.contains(it.groupId).not() }
       return providersWithoutGroup.map { CodeVisionUngroupedSettingProvider(it.groupId, it.name) }
     }
   }

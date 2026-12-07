@@ -14,7 +14,7 @@ class CodeVisionInlaySettingProvider : InlaySettingsProvider {
   override fun createModels(project: Project, language: Language): List<InlayProviderSettingsModel> {
     if (!Registry.`is`("editor.codeVision.new")) return emptyList()
     if (language != Language.ANY) return emptyList()
-    val providers = CodeVisionProviderFactory.createAllProviders(project)
+    val providers = CodeVisionProviderFactory.createApplicableProviders(project)
     val groupIdsOfExistingProviders = providers.asSequence().filter { it.isAvailableFor(project) }.map { it.groupId }.toHashSet()
     val codeVisionGroupModels = CodeVisionGroupSettingProvider.EP.findGroupModels() + CodeVisionGroupSettingProvider.EP.findSingleModels(project)
     return codeVisionGroupModels.filter { it.groupId in groupIdsOfExistingProviders }.map { it.createModel(project) }

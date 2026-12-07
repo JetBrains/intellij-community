@@ -2,7 +2,9 @@
 package com.intellij.codeInsight.codeVision
 
 import com.intellij.codeInsight.codeVision.ui.model.TextCodeVisionEntry
+import com.intellij.codeInsight.codeVision.settings.CodeVisionInlaySettingProvider
 import com.intellij.codeInsight.hints.OneModuleTechnologyFilter
+import com.intellij.lang.Language
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
@@ -79,6 +81,22 @@ internal class CodeVisionTechnologiesTest {
           EditorHistoryManager.getInstance(project).removeFile(psiFile.virtualFile)
         }
       }
+    }
+  }
+
+  @Test
+  fun `the settings page skips a provider of a module that does not apply to the project`(@TestDisposable disposable: Disposable) {
+    timeoutRunBlocking(60.seconds) {
+      Registry.get("editor.codeVision.new").setValue(true, disposable)
+      CodeVisionProvider.providersExtensionPoint.point.registerExtension(MarkingCodeVisionProvider(), providerModule, disposable)
+      val filter = OneModuleTechnologyFilter(project, providerModule)
+      ApplicationManager.getApplication().registerOrReplaceServiceInstance(TechnologyFilter::class.java, filter, disposable)
+      val settingProvider = CodeVisionInlaySettingProvider()
+
+      assertThat(settingProvider.createModels(project, Language.ANY).map { it.id }).contains(MARKING_PROVIDER_ID)
+
+      filter.changeApplicable(false)
+      assertThat(settingProvider.createModels(project, Language.ANY).map { it.id }).doesNotContain(MARKING_PROVIDER_ID)
     }
   }
 
