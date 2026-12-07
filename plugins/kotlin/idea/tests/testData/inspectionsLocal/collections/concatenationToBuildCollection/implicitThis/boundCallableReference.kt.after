@@ -1,0 +1,10 @@
+// FIX: Convert to collection builder
+
+class Holder(private val k: Int) {
+    fun transform(v: Int) = v * k
+
+    fun build() = buildList {
+        listOf(1, 2, 3).mapTo(this, this@Holder::transform)
+        add(7)
+    }
+}

@@ -13496,6 +13496,16 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
                 KotlinTestUtils.runTest(this::doTest, this, testDataFilePath);
             }
 
+            @TestMetadata("boundCallableReference.kt")
+            public void testBoundCallableReference() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReference.kt");
+            }
+
+            @TestMetadata("callableReferenceWithoutReceiver.kt")
+            public void testCallableReferenceWithoutReceiver() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/callableReferenceWithoutReceiver.kt");
+            }
+
             @TestMetadata("extensionFunction.kt")
             public void testExtensionFunction() throws Exception {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/extensionFunction.kt");

@@ -1,0 +1,7 @@
+// FIX: Convert to collection builder
+
+class Holder(private val k: Int) {
+    fun transform(v: Int) = v * k
+
+    fun build() = listOf(1, 2, 3).map(::transform) <caret>+ 7
+}
