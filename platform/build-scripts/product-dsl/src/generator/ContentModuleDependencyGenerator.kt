@@ -415,7 +415,7 @@ fun isTestSupportContentModule(moduleName: ContentModuleName, descriptorPath: Pa
          name.startsWith("intellij.ide.starter.") ||
          name.startsWith("intellij.tools.ide.starter.") ||
          name.startsWith("intellij.tools.ide.metrics.") ||
-         descriptorPath.toString().contains("/testFramework/")
+         descriptorPath.any { it.toString() == "testFramework" }
 }
 
 /**
