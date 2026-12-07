@@ -4,7 +4,6 @@ package com.intellij.openapi.fileEditor.impl
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.actionSystem.Presentation
 import com.intellij.openapi.application.UiWithModelAccess
-import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -118,7 +117,7 @@ internal class DockableEditorTabDropAreaTest {
     val container = manager.dockContainer as DockableEditorTabbedContainer
     container.splitters.border = JBUI.Borders.empty(borderWidth)
     container.splitters.size = Dimension(WIDTH + leftWindowWidth + 2 * borderWidth, HEIGHT + 2 * borderWidth)
-    val tabKey = source.`object` as EditorTabKey
+    val tabKey = source.editorTabKey!!
     val dropInfo = TabInfo(JLabel()).setText(dragged).setObject(tabKey)
     val content = DockableEditor(
       img = null,
