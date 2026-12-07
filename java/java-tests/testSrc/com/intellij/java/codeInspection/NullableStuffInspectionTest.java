@@ -950,4 +950,12 @@ public class NullableStuffInspectionTest {
     setupTypeUseAnnotations("org.jspecify.annotations", myFixture);
     doTest();
   }
+
+  @Test
+  public void testJSpecifyUnboundedWildcardInNestedTypeArgument() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    addJSpecifyNullMarked(myFixture);
+    setupTypeUseAnnotations("org.jspecify.annotations", myFixture);
+    doTest();
+  }
 }

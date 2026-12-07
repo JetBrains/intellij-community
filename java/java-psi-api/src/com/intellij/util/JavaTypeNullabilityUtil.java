@@ -430,7 +430,10 @@ public final class JavaTypeNullabilityUtil {
       // capture conversion in nullness-subtyping.
       // We approximate that captured upper bound as nullable so that
       // '? super' is not contained in a non-null '? extends' bound.
+      // The capture of such a wildcard is not-null if the type parameter has a not-null bound.
       if (rightInNullMarkedScope &&
+          (i >= typeParameters.length ||
+           TypeNullability.ofTypeParameter(typeParameters[i]).nullability() != Nullability.NOT_NULL) &&
           rightParameterType instanceof PsiWildcardType &&
           rightParameterType.getNullability().nullability() == Nullability.UNKNOWN &&
           (!((PsiWildcardType)rightParameterType).isBounded() ||

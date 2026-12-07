@@ -15,6 +15,9 @@
  */
 package com.intellij.psi.impl.source.resolve.graphInference.constraints;
 
+import com.intellij.codeInsight.Nullability;
+import com.intellij.codeInsight.NullabilitySource;
+import com.intellij.codeInsight.TypeNullability;
 import com.intellij.core.JavaPsiBundle;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.Comparing;
@@ -31,6 +34,7 @@ import com.intellij.psi.impl.source.resolve.graphInference.InferenceBound;
 import com.intellij.psi.impl.source.resolve.graphInference.InferenceSession;
 import com.intellij.psi.impl.source.resolve.graphInference.InferenceVariable;
 import com.intellij.psi.util.PsiUtil;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
@@ -94,12 +98,12 @@ public class TypeEqualityConstraint implements ConstraintFormula {
 
     InferenceVariable inferenceVariable = session.getInferenceVariable(myS);
     if (inferenceVariable != null && !(myT instanceof PsiPrimitiveType)) {
-      InferenceVariable.addBound(myS, myT, InferenceBound.EQ, session);
+      InferenceVariable.addBound(myS, adjustBoundNullity(myT, myS), InferenceBound.EQ, session);
       return true;
     }
     inferenceVariable = session.getInferenceVariable(myT);
     if (inferenceVariable != null && !(myS instanceof PsiPrimitiveType)) {
-      InferenceVariable.addBound(myT, myS, InferenceBound.EQ, session);
+      InferenceVariable.addBound(myT, adjustBoundNullity(myS, myT), InferenceBound.EQ, session);
       return true;
     }
     if (myT instanceof PsiClassType && myS instanceof PsiClassType) {
@@ -133,6 +137,31 @@ public class TypeEqualityConstraint implements ConstraintFormula {
     session.registerIncompatibleErrorMessage(session.getInferenceVariables(),
                                              JavaPsiBundle.message("type.conforms.to.constraint", session.getPresentableText(myS), session.getPresentableText(myT)));
     return false;
+  }
+
+  /**
+   * The explicit nullness of the usage of an inference variable holds for each instantiation of the variable.
+   * Thus {@code @NonNull a == @NonNull X} gives the bound {@code a == X}, not {@code a == @NonNull X}.
+   * The case (in a {@code @NullMarked} scope):
+   * <pre>{@code
+   * static <A extends @Nullable Object> Bar<@NonNull A> get(Foo<A> foo) { ... }
+   *
+   * <T extends @Nullable Object> void test(Foo<T> foo) {
+   *   // A is T, not @NonNull T, so foo is a valid argument
+   *   Bar<@NonNull T> bar = get(foo);
+   * }}</pre>
+   *
+   * @param bound the type that the inference variable is equal to
+   * @param variableUsage the usage of the inference variable
+   */
+  private static @NotNull PsiType adjustBoundNullity(@NotNull PsiType bound, @NotNull PsiType variableUsage) {
+    TypeNullability usageNullability = variableUsage.getNullability();
+    Nullability nullability = usageNullability.nullability();
+    return nullability != Nullability.UNKNOWN &&
+           !(usageNullability.source() instanceof NullabilitySource.ExtendsBound) &&
+           bound.getNullability().nullability() == nullability
+           ? bound.withNullability(TypeNullability.UNKNOWN)
+           : bound;
   }
 
   @Override
