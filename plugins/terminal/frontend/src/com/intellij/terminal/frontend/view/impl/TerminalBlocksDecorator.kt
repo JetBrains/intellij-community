@@ -1,6 +1,9 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.frontend.view.impl
 
+import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.diagnostic.debug
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.markup.HighlighterLayer
@@ -130,10 +133,17 @@ class TerminalBlocksDecorator(
 
   private fun createFinishedBlockDecoration(block: TerminalCommandBlock): BlockDecoration {
     val startOffset = block.startOffset.coerceAtLeast(outputModel.startOffset)
-    // End offset of the finished block is located after the line break.
-    // But we need to place the end inlay before the line break and limit the height of the highlighters to the block content.
-    // So adjust the offset by 1.
-    val endOffset = (block.endOffset - 1).coerceAtLeast(outputModel.startOffset)
+    // The decoration ends at the line break before the line where the next block starts,
+    // even if the block end offset is in the middle of that line.
+    // If the block holds a single line and the next block starts on it, the range collapses to the block start.
+    // The highlighters cover whole lines, so the decoration still paints that one line and shares it with the next block.
+    val blockEndOffset = block.endOffset.coerceAtMost(outputModel.endOffset).coerceAtLeast(startOffset)
+    val nextBlockLineStart = outputModel.getStartOfLine(outputModel.getLineByOffset(blockEndOffset))
+    // Do not log a clamped end offset: the trim of the output can cut a line.
+    if (blockEndOffset == block.endOffset && blockEndOffset != nextBlockLineStart) {
+      LOG.debug { "The finished block ${block.id} ends in the middle of a line: end offset $blockEndOffset, line start $nextBlockLineStart" }
+    }
+    val endOffset = (nextBlockLineStart - 1).coerceAtLeast(startOffset)
 
     val topInlay = createTopInlay(block)
     val bottomInlay = createBottomInlay(endOffset)
@@ -223,3 +233,5 @@ class TerminalBlocksDecorator(
     val bottomInlay: Inlay<*>?,
   )
 }
+
+private val LOG: Logger = logger<TerminalBlocksDecorator>()
