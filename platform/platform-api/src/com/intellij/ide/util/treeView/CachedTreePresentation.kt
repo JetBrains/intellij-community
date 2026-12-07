@@ -4,6 +4,7 @@ package com.intellij.ide.util.treeView
 import com.intellij.ide.projectView.PresentationData
 import com.intellij.ide.util.treeView.TreeState.CachedPresentationDataImpl
 import com.intellij.ui.SimpleTextAttributes
+import com.intellij.ui.tree.PlaceholderNode
 import com.intellij.ui.treeStructure.CachingTreePath
 import com.intellij.ui.treeStructure.TreeNodePresentationImpl
 import com.intellij.ui.treeStructure.TreeNodeWithPresentation
@@ -164,7 +165,7 @@ data class CachedIconPresentation(
 @Internal
 class CachedTreePresentationNode(
   val data: CachedTreePresentationData,
-) : PresentableNodeDescriptor<CachedTreePresentationData>(null, null), PathElementIdProvider, TreeNodeWithCacheableAttributes {
+) : PresentableNodeDescriptor<CachedTreePresentationData>(null, null), PathElementIdProvider, TreeNodeWithCacheableAttributes, PlaceholderNode {
 
   val isLeaf: Boolean
     get() = data.presentation.isLeaf

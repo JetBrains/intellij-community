@@ -26,6 +26,7 @@ import com.intellij.ui.SimpleColoredComponent;
 import com.intellij.ui.awt.RelativePoint;
 import com.intellij.ui.scale.JBUIScale;
 import com.intellij.ui.tree.DelegatingEdtBgtTreeVisitor;
+import com.intellij.ui.tree.PlaceholderNode;
 import com.intellij.ui.tree.TreeVisitor;
 import com.intellij.ui.treeStructure.CachingTreePath;
 import com.intellij.ui.treeStructure.Tree;
@@ -1477,6 +1478,19 @@ public final class TreeUtil {
   public static boolean isLoadingNode(@Nullable Object node) {
     while (node != null) {
       if (node instanceof LoadingNode) return true;
+      if (!(node instanceof DefaultMutableTreeNode)) return false;
+      node = ((DefaultMutableTreeNode)node).getUserObject();
+    }
+    return false;
+  }
+
+  /**
+   * Tells if the {@code node} is a {@link PlaceholderNode}, or holds one as its user object.
+   */
+  @ApiStatus.Internal
+  public static boolean isPlaceholderNode(@Nullable Object node) {
+    while (node != null) {
+      if (node instanceof PlaceholderNode) return true;
       if (!(node instanceof DefaultMutableTreeNode)) return false;
       node = ((DefaultMutableTreeNode)node).getUserObject();
     }

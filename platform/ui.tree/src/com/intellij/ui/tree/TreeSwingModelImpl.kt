@@ -616,7 +616,7 @@ private class CachedViewModel(
   override val domainModel: CachedDomainModel,
   override val parent: TreeNodeViewModel?,
   treePresentation: CachedTreePresentation,
-) : TreeNodeViewModel {
+) : TreeNodeViewModel, PlaceholderNode {
   val cachedPresentation: TreeNodePresentationImpl = domainModel.cachedPresentation
   val cachedChildren: List<CachedViewModel>? = domainModel.cachedChildren?.map {
     CachedViewModel(it, this, treePresentation)
@@ -675,7 +675,7 @@ private class LoadingDomainModel : TreeNodeDomainModel {
 private class LoadingNodeViewModel(
   override val domainModel: LoadingDomainModel,
   override val parent: TreeNodeViewModel?,
-) : TreeNodeViewModel {
+) : TreeNodeViewModel, PlaceholderNode {
   private val _state = TreeNodeStateImpl(
     presentation = domainModel.presentation,
     isExpanded = false,
