@@ -14,6 +14,13 @@ object PlanCheck {
   /** The variable that turns the check on, with the value `1`. */
   const val CHECK_ENV: String = "JB_TEST_PLAN_CHECK"
 
+  /**
+   * Whether the run of [shard] does the check. Each shard scans the same jars against the same plan and gets the same
+   * answer, so only the first shard and a run without shards do the check.
+   */
+  @JvmStatic
+  fun runsIn(shard: PlanShard): Boolean = (shard.index ?: 0) == 0
+
   /** The top-level classes with tests that a discovery of [selectors] finds and that [plan] has as no unit, sorted. */
   @JvmStatic
   fun missingUnits(plan: TestPlanFile, selectors: List<DiscoverySelector>): List<String> {

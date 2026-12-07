@@ -36,6 +36,15 @@ class PlanCheckTest {
     PlanCheck.check(plan, "x.testplan", selectors, javaClass.classLoader)
   }
 
+  @Test
+  fun `only the first shard and a run without shards do the check`() {
+    val plan = TestPlanFile(2, setOf("tests.jar"), mapOf(Covered::class.java.name to 0, Missed::class.java.name to 1))
+
+    assertThat(PlanCheck.runsIn(PlanShard.of(plan, null, null))).isTrue()
+    assertThat(PlanCheck.runsIn(PlanShard.of(plan, "2", "0"))).isTrue()
+    assertThat(PlanCheck.runsIn(PlanShard.of(plan, "2", "1"))).isFalse()
+  }
+
   class Covered {
     @Test
     fun covered() {

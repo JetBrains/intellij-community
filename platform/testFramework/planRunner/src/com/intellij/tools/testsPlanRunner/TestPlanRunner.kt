@@ -76,9 +76,11 @@ object TestPlanRunner {
     val explicitSelectors = explicitSelectors(classLoader)
     val classPath = BazelTestRun.classPathFiles(classLoader)
     val runfilesPaths = RunfilesPaths.fromEnvironment()
-    if (System.getenv(PlanCheck.CHECK_ENV) == "1" && explicitSelectors.isEmpty()) {
+    if (System.getenv(PlanCheck.CHECK_ENV) == "1" && explicitSelectors.isEmpty() && PlanCheck.runsIn(shard)) {
+      val checkStart = System.nanoTime()
       val roots = PlanSelection.roots(plan, classPath, runfilesPaths)
       PlanCheck.check(plan, planPath, DiscoverySelectors.selectClasspathRoots(roots), classLoader)
+      System.err.println("The plan check took ${(System.nanoTime() - checkStart) / 1_000_000} ms")
     }
     val selection = PlanSelection.create(plan, shard, explicitSelectors, classPath, runfilesPaths, runFilters(),
                                          testBridgeFilter = System.getenv(BazelTestRun.bazelEnvTestBridgeTestOnly))
