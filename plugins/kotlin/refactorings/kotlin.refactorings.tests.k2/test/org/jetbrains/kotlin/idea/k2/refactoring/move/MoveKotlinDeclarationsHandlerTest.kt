@@ -2,18 +2,22 @@
 
 package org.jetbrains.kotlin.idea.k2.refactoring.move
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.JavaPsiFacade
-import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
-import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.core.util.toPsiDirectory
 import org.jetbrains.kotlin.idea.core.util.toPsiFile
 import org.jetbrains.kotlin.idea.base.test.KotlinRoot
-import org.jetbrains.kotlin.idea.test.KotlinMultiFileTestCase
 import org.jetbrains.kotlin.idea.test.extractMultipleMarkerOffsets
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleProjectFixture
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
@@ -22,29 +26,35 @@ import org.jetbrains.kotlin.psi.KtObjectDeclaration
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtTypeAlias
 import org.jetbrains.kotlin.psi.psiUtil.getNonStrictParentOfType
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
-import java.nio.file.Path
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
+/**
+ * Checks which elements [K2MoveHandler] can move. The tests of the class share one project.
+ *
+ * Before each test, the fixture removes the caret markers of all files of the test on the EDT, and keeps their offsets.
+ * Then the test runs in one read action.
+ */
+@TestApplication
+class MoveKotlinDeclarationsHandlerTest {
+    private val fixture by kotlinMultiModuleFixture(projectFixture)
 
-    override fun getTestDataDirectory() = KotlinRoot.DIR.resolve("refactorings/kotlin.refactorings.tests.k2/testData")
+    private val project: Project
+        get() = fixture.project
 
-    override fun getTestRoot() = "/moveHandler/declarations"
+    private val caretOffsets = HashMap<VirtualFile, List<Int>>()
 
     private fun doTest(action: (rootDir: VirtualFile, handler: K2MoveHandler) -> Unit) {
-        val filesToDelete = mutableListOf<Path>()
-
-        try {
-            val path = "$testDataPath$testRoot/${getTestName(true)}"
-            val rootDir = PsiTestUtil.createTestProjectStructure(myProject, myModule, path, filesToDelete, false)
-            prepareProject(rootDir)
-            PsiDocumentManager.getInstance(myProject).commitAllDocuments()
-            action(rootDir, K2MoveHandler())
-        } finally {
-            filesToDelete.forEach { it.toFile().deleteRecursively() }
+        val path = KotlinRoot.DIR.resolve("refactorings/kotlin.refactorings.tests.k2/testData/moveHandler/declarations")
+            .resolve(fixture.heavyFixture.getTestName(true)).path
+        val rootDir = fixture.prepareTestDirectory(path, isMultiModule = false)
+        runInEdtAndWait {
+            VfsUtilCore.iterateChildrenRecursively(rootDir, null) { file ->
+                val document = if (file.isDirectory) null else FileDocumentManager.getInstance().getDocument(file)
+                if (document != null) caretOffsets[file] = document.extractMultipleMarkerOffsets(project)
+                true
+            }
         }
+        runReadAction { action(rootDir, K2MoveHandler()) }
     }
 
     private fun getPsiDirectory(rootDir: VirtualFile, path: String) = rootDir.findFileByRelativePath(path)!!.toPsiDirectory(project)!!
@@ -55,81 +65,95 @@ class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
 
     private fun getElementsAtCarets(rootDir: VirtualFile, path: String): List<PsiElement> {
         val file = getPsiFile(rootDir, path)
-        val document = FileDocumentManager.getInstance().getDocument(file.virtualFile)!!
-        return document.extractMultipleMarkerOffsets(project).map { file.findElementAt(it)!! }
+        return caretOffsets.getValue(file.virtualFile).map { file.findElementAt(it)!! }
     }
 
-    fun testObjectLiteral() = doTest { rootDir, handler ->
+    @Test
+    fun testObjectLiteral(): Unit = doTest { rootDir, handler ->
         val objectDeclaration = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtObjectDeclaration>()!!
         assert(handler.canMove(arrayOf<PsiElement>(objectDeclaration), null, null))
     }
 
-    fun testLocalClass() = doTest { rootDir, handler ->
+    @Test
+    fun testLocalClass(): Unit = doTest { rootDir, handler ->
         val klass = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtClass>()!!
         assert(handler.canMove(arrayOf<PsiElement>(klass), null, null))
     }
 
-    fun testLocalFun() = doTest { rootDir, handler ->
+    @Test
+    fun testLocalFun(): Unit = doTest { rootDir, handler ->
         val function = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtNamedFunction>()!!
         assert(handler.canMove(arrayOf<PsiElement>(function), null, null))
     }
 
-    fun testLocalVal() = doTest { rootDir, handler ->
+    @Test
+    fun testLocalVal(): Unit = doTest { rootDir, handler ->
         val property = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtProperty>()!!
         assert(handler.canMove(arrayOf<PsiElement>(property), null, null))
     }
 
-    fun testMemberFun() = doTest { rootDir, handler ->
+    @Test
+    fun testMemberFun(): Unit = doTest { rootDir, handler ->
         val function = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtNamedFunction>()!!
         assert(handler.canMove(arrayOf<PsiElement>(function), null, null))
     }
 
-    fun testMemberVal() = doTest { rootDir, handler ->
+    @Test
+    fun testMemberVal(): Unit = doTest { rootDir, handler ->
         val property = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtProperty>()!!
         assert(handler.canMove(arrayOf<PsiElement>(property), null, null))
     }
 
-    fun testNestedClass() = doTest { rootDir, handler ->
+    @Test
+    fun testNestedClass(): Unit = doTest { rootDir, handler ->
         val klass = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtClass>()!!
         assert(handler.canMove(arrayOf<PsiElement>(klass), null, null))
     }
 
-    fun testInnerClass() = doTest { rootDir, handler ->
+    @Test
+    fun testInnerClass(): Unit = doTest { rootDir, handler ->
         val klass = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtClass>()!!
         assert(handler.canMove(arrayOf<PsiElement>(klass), null, null))
     }
 
-    fun testTopLevelClass() = doTest { rootDir, handler ->
+    @Test
+    fun testTopLevelClass(): Unit = doTest { rootDir, handler ->
         val klass = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtClass>()!!
         assert(handler.canMove(arrayOf<PsiElement>(klass), null, null))
     }
 
-    fun testTopLevelFun() = doTest { rootDir, handler ->
+    @Test
+    fun testTopLevelFun(): Unit = doTest { rootDir, handler ->
         val function = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtNamedFunction>()!!
         assert(handler.canMove(arrayOf<PsiElement>(function), null, null))
     }
 
-    fun testTopLevelVal() = doTest { rootDir, handler ->
+    @Test
+    fun testTopLevelVal(): Unit = doTest { rootDir, handler ->
         val property = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtProperty>()!!
         assert(handler.canMove(arrayOf<PsiElement>(property), null, null))
     }
 
-    fun testMultipleNestedClasses() = doTest { rootDir, handler ->
+    @Test
+    fun testMultipleNestedClasses(): Unit = doTest { rootDir, handler ->
         val classes = getElementsAtCarets(rootDir, "test.kt").map { it.getNonStrictParentOfType<KtClass>()!! }
         assert(handler.canMove(classes.toTypedArray(), null, null))
     }
 
-    fun testNestedAndTopLevelClass() = doTest { rootDir, handler ->
+    @Test
+    fun testNestedAndTopLevelClass(): Unit = doTest { rootDir, handler ->
         val classes = getElementsAtCarets(rootDir, "test.kt").map { it.getNonStrictParentOfType<KtClass>()!! }
         assert(handler.canMove(classes.toTypedArray(), null, null))
     }
 
-    fun testMultipleTopLevelDeclarations() = doTest { rootDir, handler ->
+    @Test
+    fun testMultipleTopLevelDeclarations(): Unit = doTest { rootDir, handler ->
         val declarations = getElementsAtCarets(rootDir, "test.kt").map { it.getNonStrictParentOfType<KtNamedDeclaration>()!! }
         assert(handler.canMove(declarations.toTypedArray(), null, null))
     }
 
-    fun testMultipleTopLevelDeclarationsInDifferentFiles() = doTest { rootDir, handler ->
+    @Test
+    fun testMultipleTopLevelDeclarationsInDifferentFiles(): Unit = doTest { rootDir, handler ->
         val declarations = listOf("test.kt", "test2.kt").flatMap { getElementsAtCarets(rootDir, it) }
             .map { it.getNonStrictParentOfType<KtNamedDeclaration>()!! }
         assert(handler.canMove(declarations.toTypedArray(), null, null))
@@ -138,7 +162,8 @@ class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
         assert(handler.canMove(files.toTypedArray(), null, null))
     }
 
-    fun testMultipleTopLevelDeclarationsInDifferentDirs() = doTest { rootDir, handler ->
+    @Test
+    fun testMultipleTopLevelDeclarationsInDifferentDirs(): Unit = doTest { rootDir, handler ->
         val declarations = listOf("test1/test.kt", "test2/test2.kt").flatMap { getElementsAtCarets(rootDir, it) }
             .map { it.getNonStrictParentOfType<KtNamedDeclaration>()!! }
         assert(handler.canMove(declarations.toTypedArray(), null, null))
@@ -147,7 +172,8 @@ class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
         assert(handler.canMove(files.toTypedArray(), null, null))
     }
 
-    fun testFileAndTopLevelDeclarations() = doTest { rootDir, handler ->
+    @Test
+    fun testFileAndTopLevelDeclarations(): Unit = doTest { rootDir, handler ->
         val elements = getElementsAtCarets(rootDir, "test.kt").map { it.getNonStrictParentOfType<KtNamedDeclaration>()!! } + getPsiFile(
             rootDir,
             "test2.kt"
@@ -155,7 +181,8 @@ class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
         assert(handler.canMove(elements.toTypedArray<PsiElement>(), null, null))
     }
 
-    fun testCommonTargets() = doTest { rootDir, handler ->
+    @Test
+    fun testCommonTargets(): Unit = doTest { rootDir, handler ->
         val elementsToMove = arrayOf<PsiElement>(getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtClass>()!!)
 
         val targetPackage = JavaPsiFacade.getInstance(project).findPackage("pack")!!
@@ -168,7 +195,8 @@ class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
         assert(handler.canMove(elementsToMove, targetFile, null))
     }
 
-    fun testTopLevelClassToClass() = doTest { rootDir, handler ->
+    @Test
+    fun testTopLevelClassToClass(): Unit = doTest { rootDir, handler ->
         val elementsToMove = arrayOf<PsiElement>(getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtClass>()!!)
         val targetFile = getPsiFile(rootDir, "test2.kt") as KtFile
 
@@ -184,7 +212,8 @@ class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
         assert(handler.canMove(elementsToMove, nestedTarget, null))
     }
 
-    fun testNestedClassToClass() = doTest { rootDir, handler ->
+    @Test
+    fun testNestedClassToClass(): Unit = doTest { rootDir, handler ->
         val elementsToMove = arrayOf<PsiElement>(getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtClass>()!!)
         val targetFile = getPsiFile(rootDir, "test2.kt") as KtFile
 
@@ -200,45 +229,57 @@ class MoveKotlinDeclarationsHandlerTest : KotlinMultiFileTestCase() {
         assert(handler.canMove(elementsToMove, nestedTarget, null))
     }
 
-    fun testTypeAlias() = doTest { rootDir, handler ->
+    @Test
+    fun testTypeAlias(): Unit = doTest { rootDir, handler ->
         val typeAlias = getElementAtCaret(rootDir, "test.kt").getNonStrictParentOfType<KtTypeAlias>()!!
         assert(handler.canMove(arrayOf<PsiElement>(typeAlias), null, null))
     }
 
-    fun testTopLevelClassInScript() = doTest { rootDir, handler ->
+    @Test
+    fun testTopLevelClassInScript(): Unit = doTest { rootDir, handler ->
         val klass = getElementAtCaret(rootDir, "test.kts").getNonStrictParentOfType<KtClass>()!!
         assert(handler.canMove(arrayOf<PsiElement>(klass), null, null))
     }
 
-    fun testTopLevelFunInScript() = doTest { rootDir, handler ->
+    @Test
+    fun testTopLevelFunInScript(): Unit = doTest { rootDir, handler ->
         val function = getElementAtCaret(rootDir, "test.kts").getNonStrictParentOfType<KtNamedFunction>()!!
         assert(handler.canMove(arrayOf<PsiElement>(function), null, null))
     }
 
-    fun testTopLevelValInScript() = doTest { rootDir, handler ->
+    @Test
+    fun testTopLevelValInScript(): Unit = doTest { rootDir, handler ->
         val property = getElementAtCaret(rootDir, "test.kts").getNonStrictParentOfType<KtProperty>()!!
         assert(handler.canMove(arrayOf<PsiElement>(property), null, null))
     }
 
-    fun testJavaFile() = doTest { rootDir, handler ->
+    @Test
+    fun testJavaFile(): Unit = doTest { rootDir, handler ->
         val javaFile = getElementAtCaret(rootDir, "JavaClass.java").getNonStrictParentOfType<PsiFile>()!!
         assert(!handler.canMove(arrayOf<PsiElement>(javaFile), null, null))
     }
 
-    fun testJavaClass() = doTest { rootDir, handler ->
+    @Test
+    fun testJavaClass(): Unit = doTest { rootDir, handler ->
         val javaClass = getElementAtCaret(rootDir, "JavaClass.java")
         assert(!handler.canMove(arrayOf(javaClass), null, null))
     }
 
-    fun testKotlinAndJavaFiles() = doTest { rootDir, handler ->
+    @Test
+    fun testKotlinAndJavaFiles(): Unit = doTest { rootDir, handler ->
         val javaFile = getElementAtCaret(rootDir, "pkg/JavaClass.java").getNonStrictParentOfType<PsiFile>()!!
         val kotlinFile = getElementAtCaret(rootDir, "pkg/test.kt").getNonStrictParentOfType<PsiFile>()!!
         assert(handler.canMove(arrayOf<PsiElement>(javaFile, kotlinFile), null, null))
     }
 
-    fun testKotlinAndPython() = doTest { rootDir, handler ->
+    @Test
+    fun testKotlinAndPython(): Unit = doTest { rootDir, handler ->
         val pythonFun = getElementAtCaret(rootDir, "test.py")
         val kotlinClass = getElementAtCaret(rootDir, "test.kt")
         assert(!handler.canMove(arrayOf<PsiElement>(pythonFun, kotlinClass), null, null))
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleProjectFixture()
     }
 }

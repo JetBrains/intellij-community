@@ -262,7 +262,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
         testClass<AbstractK2MoveNestedTest>(junit5 = Junit5Suite()) {
             model("moveNested", pattern = TEST, flatten = true)
         }
-        testClass<AbstractK2MultiModuleMoveTest> {
+        testClass<AbstractK2MultiModuleMoveTest>(junit5 = Junit5Suite()) {
             model("moveMultiModule", pattern = TEST, flatten = true)
         }
         testClass<AbstractK2MoveToClassWithConversionTest>(junit5 = Junit5Suite()) {

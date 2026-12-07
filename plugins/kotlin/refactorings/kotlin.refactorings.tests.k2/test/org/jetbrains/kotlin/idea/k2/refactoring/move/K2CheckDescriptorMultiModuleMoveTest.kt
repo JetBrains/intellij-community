@@ -2,30 +2,55 @@
 
 package org.jetbrains.kotlin.idea.k2.refactoring.move
 
+import com.google.gson.JsonObject
+import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
+import com.intellij.openapi.observable.util.whenDisposed
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiFile
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.TestDataPath
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndWait
+import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
+import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
+import org.jetbrains.kotlin.idea.base.test.KotlinRoot
 import org.jetbrains.kotlin.idea.base.test.TestRoot
 import org.jetbrains.kotlin.idea.base.util.module
+import org.jetbrains.kotlin.idea.codeinsight.utils.findExistingEditor
 import org.jetbrains.kotlin.idea.core.util.toPsiDirectory
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveDescriptor
 import org.jetbrains.kotlin.idea.k2.refactoring.move.descriptor.K2MoveOperationDescriptor
+import org.jetbrains.kotlin.idea.k2.refactoring.move.ui.BoundMoveModelSetting
 import org.jetbrains.kotlin.idea.k2.refactoring.move.ui.K2MoveModel
 import org.jetbrains.kotlin.idea.k2.refactoring.move.ui.K2MoveTargetModel
+import org.jetbrains.kotlin.idea.refactoring.loadTestConfiguration
+import org.jetbrains.kotlin.idea.refactoring.move.withConfiguredRuntime
+import org.jetbrains.kotlin.idea.refactoring.runRefactoringTest
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleProjectFixture
 import org.jetbrains.kotlin.idea.util.sourceRoot
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.test.TestMetadata
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Test
+import java.io.File
 
 /**
  * This test is **NOT** auto-generated to allow move model configuration with move descriptor checks after conversion.
  * Most of the other generated tests set up descriptors from the test data directly, which doesn't allow checking the conversion.
  */
-@TestDataPath($$"$CONTENT_ROOT")
-@RunWith(JUnit38ClassRunner::class)
+@TestApplication
+@TestDataPath($$"$PROJECT_ROOT/community/plugins/kotlin/refactorings/kotlin.refactorings.tests.k2")
 @TestRoot("refactorings/kotlin.refactorings.tests.k2")
 @TestMetadata("testData/refactoring/moveDescriptors")
-class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModuleMoveTest() {
+class K2CheckDescriptorMultiModuleMoveTest {
+    private val fixture by kotlinMultiModuleFixture(projectFixture)
 
+    private val project: Project
+        get() = fixture.project
+
+    @Test
     @TestMetadata("moveExpectProperty")
     @Throws(Exception::class)
     fun testMoveExpectProperty() {
@@ -39,6 +64,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveActualFunction")
     @Throws(Exception::class)
     fun testMoveActualFunction() {
@@ -52,6 +78,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveActualAndRegularFunctionConventionalSourceSetNames")
     @Throws(Exception::class)
     fun testMoveActualAndRegularFunctionConventionalSourceSetNames() {
@@ -66,6 +93,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveActualClass")
     @Throws(Exception::class)
     fun testMoveActualClass() {
@@ -79,6 +107,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveExpectFunctionToExistingPackage")
     @Throws(Exception::class)
     fun testMoveExpectFunctionToExistingPackage() {
@@ -92,6 +121,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveTheOnlyDeclarationInFile")
     @Throws(Exception::class)
     fun testMoveTheOnlyDeclarationInFile() {
@@ -108,6 +138,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveTheOnlyDeclarationInFileChangeFileName")
     @Throws(Exception::class)
     fun testMoveTheOnlyDeclarationInFileChangeFileName() {
@@ -125,6 +156,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveTheOnlyDeclarationInFileToExistingPackageChangeFileName")
     @Throws(Exception::class)
     fun testMoveTheOnlyDeclarationInFileToExistingPackageChangeFileName() {
@@ -142,6 +174,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveTheOnlyDeclarationInFileWithKmpEnabled")
     @Throws(Exception::class)
     fun testMoveTheOnlyDeclarationInFileWithKmpEnabled() {
@@ -158,6 +191,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveTheOnlyDeclarationToExistingFile")
     @Throws(Exception::class)
     fun testMoveTheOnlyDeclarationToExistingFile() {
@@ -174,6 +208,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveOneOfTwoDeclarationsInFile")
     @Throws(Exception::class)
     fun testMoveOneOfTwoDeclarationsInFile() {
@@ -190,6 +225,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveTwoOfTwoDeclarationsInFile")
     @Throws(Exception::class)
     fun testMoveTwoOfTwoDeclarationsInFile() {
@@ -206,6 +242,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveClassWithCopyrightHeader")
     @Throws(Exception::class)
     fun testMoveClassWithCopyrightHeader() {
@@ -222,6 +259,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveDeclarationsAsFileRefsInJava")
     @Throws(Exception::class)
     fun testMoveDeclarationsAsFileRefsInJava() {
@@ -239,6 +277,7 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         )
     }
 
+    @Test
     @TestMetadata("moveAllDeclarationsWithFileLevelAnnotation")
     @Throws(Exception::class)
     fun testMoveAllDeclarationsWithFileLevelAnnotation() {
@@ -254,6 +293,52 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
                 assert(isFileMove(it)) { "File move was expected, but found ${it::class.java.canonicalName}" }
             },
         )
+    }
+
+    /**
+     * Runs the move test of the JSON configuration file [path] in the `moveDescriptors` test data, in [withConfiguredRuntime].
+     * The action creates the move model, lets [configureMoveModel] change it, checks the descriptor with [checkMoveDescriptor],
+     * and runs the processor. The action runs on the EDT, because the event dispatch after the processor continues its work there.
+     */
+    @OptIn(KaAllowAnalysisOnEdt::class)
+    private fun doTest(path: String, configureMoveModel: (K2MoveModel) -> Unit, checkMoveDescriptor: (K2MoveOperationDescriptor<*>) -> Unit) {
+        val testDataPath = KotlinRoot.DIR.resolve("refactorings/kotlin.refactorings.tests.k2/testData/moveDescriptors").resolve(path).path
+        val config = loadTestConfiguration(File(testDataPath))
+        fixture.doTest(File(testDataPath).parent) { rootDir, _ ->
+            withConfiguredRuntime(fixture, config) {
+                runRefactoringTest(testDataPath, config, rootDir, project, object : KotlinMoveRefactoringAction {
+                    override fun runRefactoring(
+                        rootDir: VirtualFile,
+                        mainFile: PsiFile,
+                        elementsAtCaret: List<PsiElement>,
+                        config: JsonObject
+                    ) {
+                        runInEdtAndWait {
+                            allowAnalysisOnEdt {
+                                val firstElementAtCaret = elementsAtCaret.first()
+                                val editor = firstElementAtCaret.findExistingEditor()
+                                val moveModel = K2MoveModel.create(elementsAtCaret.toTypedArray<PsiElement>(), null, editor)
+                                    ?: error("Failed to create move model")
+                                configureMoveModel(moveModel)
+                                val descriptor = moveModel.toDescriptor()
+                                checkMoveDescriptor(descriptor)
+                                descriptor.refactoringProcessor().run()
+                                PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+                                NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+                            }
+                        }
+                    }
+                })
+            }
+        }
+    }
+
+    private fun setMoveModelSetting(setting: BoundMoveModelSetting, newValue: Boolean) {
+        val oldSettingValue = setting.state
+        setting.state = newValue
+        fixture.heavyFixture.testRootDisposable.whenDisposed {
+            setting.state = oldSettingValue
+        }
     }
 
     /**
@@ -325,5 +410,9 @@ class K2CheckDescriptorMultiModuleMoveTest : AbstractK2CheckDescriptorMultiModul
         setMoveModelSetting(moveModel.searchReferences, true)
         setMoveModelSetting(moveModel.searchInComments, true)
         setMoveModelSetting(moveModel.searchForText, true)
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleProjectFixture()
     }
 }
