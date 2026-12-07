@@ -808,25 +808,40 @@ public final class KotlinTestUtils {
         runTestImpl(testWithCustomIgnoreDirective(test, targetBackend, IGNORE_BACKEND_DIRECTIVE_PREFIX, testCase), testCase, testDataFilePath);
     }
 
-    private static void runTestImpl(@NotNull DoTest test, @Nullable TestCase testCase, String testDataFilePath) throws Exception {
-        String absoluteTestDataFilePath;
+    /**
+     * Runs {@code test} for {@code testDataFile} as {@link #runTest(DoTest, TestCase, String)} does, for a JUnit 5 test of {@code testClass}.
+     * A relative {@code testDataFile} resolves against the {@code @TestRoot} of {@code testClass}.
+     * A test data file with the {@code IGNORE_BACKEND} directive must fail.
+     */
+    public static void runTest(@NotNull DoTest test, @NotNull Class<?> testClass, @TestDataFile String testDataFile) throws Exception {
+        TestLoggerKt.rethrowLoggedErrorsIn(() -> {
+            testWithCustomIgnoreDirective(test, TargetBackend.ANY, IGNORE_BACKEND_DIRECTIVE_PREFIX, null)
+                    .invoke(resolveTestDataFilePath(testClass, testDataFile));
+        });
+    }
 
+    private static String resolveTestDataFilePath(@Nullable Class<?> testClass, String testDataFilePath) {
         File testDataFile = new File(testDataFilePath);
         if (testDataFile.isAbsolute()) {
-            absoluteTestDataFilePath = testDataFilePath;
-        } else {
-            if (BazelTestUtil.isUnderBazelTest()) {
-                absoluteTestDataFilePath = TestMetadataUtil.resolvePathInBazelProvidedTestData(testCase.getClass(), testDataFilePath).toString();
-            } else if ("true".equals(System.getProperty("kombo.compiler.tests.mode", "false"))) {
-                absoluteTestDataFilePath = TestKotlinArtifacts.jpsPluginTestData(testDataFilePath).toFile().getAbsolutePath();
-            } else {
-                File testRoot = TestMetadataUtil.getTestRoot(testCase.getClass());
-                if (testRoot == null) {
-                    throw new IllegalStateException("@TestRoot annotation was not found on " + testCase.getName());
-                }
-                absoluteTestDataFilePath = new File(testRoot, testDataFilePath).getAbsolutePath();
-            }
+            return testDataFilePath;
         }
+        if (BazelTestUtil.isUnderBazelTest()) {
+            return TestMetadataUtil.resolvePathInBazelProvidedTestData(testClass, testDataFilePath).toString();
+        }
+        if ("true".equals(System.getProperty("kombo.compiler.tests.mode", "false"))) {
+            return TestKotlinArtifacts.jpsPluginTestData(testDataFilePath).toFile().getAbsolutePath();
+        }
+        File testRoot = TestMetadataUtil.getTestRoot(testClass);
+        if (testRoot == null) {
+            throw new IllegalStateException("@TestRoot annotation was not found on " + testClass.getName());
+        }
+        return new File(testRoot, testDataFilePath).getAbsolutePath();
+    }
+
+    private static void runTestImpl(@NotNull DoTest test, @Nullable TestCase testCase, String testDataFilePath) throws Exception {
+        String absoluteTestDataFilePath = new File(testDataFilePath).isAbsolute()
+                                          ? testDataFilePath
+                                          : resolveTestDataFilePath(testCase == null ? null : testCase.getClass(), testDataFilePath);
 
         if (testCase instanceof KMPTest) {
             KMPTestRunner.run(absoluteTestDataFilePath, test, (KMPTest) testCase);

@@ -117,6 +117,7 @@ jvm_library(
         "//libraries/junit6",
         "//plugins/editorconfig/backend",
         "//platform/scratch/plugin",
+        "//platform/testFramework/junit5",
     ],
 )
 ### auto-generated section `build intellij.kotlin.refactorings.tests` end

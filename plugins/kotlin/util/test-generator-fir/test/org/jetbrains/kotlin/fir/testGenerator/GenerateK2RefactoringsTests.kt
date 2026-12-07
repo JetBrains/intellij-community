@@ -42,6 +42,7 @@ import org.jetbrains.kotlin.testGenerator.model.GroupCategory.EXTRACT_REFACTORIN
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.INLINE_REFACTORING
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.MOVE_REFACTORING
 import org.jetbrains.kotlin.testGenerator.model.GroupCategory.REFACTORING
+import org.jetbrains.kotlin.testGenerator.model.Junit5Suite
 import org.jetbrains.kotlin.testGenerator.model.MutableTWorkspace
 import org.jetbrains.kotlin.testGenerator.model.Patterns
 import org.jetbrains.kotlin.testGenerator.model.Patterns.KT
@@ -275,7 +276,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
         testClass<AbstractK2PsiUnifierTest> {
             model("../../../idea/tests/testData/unifier")
         }
-        testClass<AbstractK2PullUpTest> {
+        testClass<AbstractK2PullUpTest>(junit5 = Junit5Suite()) {
             model("pullUp/k2k", pattern = KT_WITHOUT_DOTS, flatten = true, testClassName = "K2K", testMethodName = "doKotlinTest")
             model("pullUp/k2j", pattern = KT, flatten = true, testClassName = "K2J", testMethodName = "doKotlinTest")
         }

@@ -80,9 +80,6 @@ object TestGenerator {
         val packageName = suite.generatedClassPackage
         val className = suite.generatedClassShortName(platform)
 
-        val model = suite.models.singleOrNull()
-            ?: error("JUnit 5 test generation supports a single model per suite, but ${suite.defaultGeneratedClassFqName} has ${suite.models.size}")
-
         val content = buildCode {
             appendCopyrightComment()
             newLine()
@@ -93,8 +90,19 @@ object TestGenerator {
             appendImportsKotlin(getKotlinImports(suite))
             appendGeneratedComment()
 
-            val element = SuiteElement.create(group, suite, model, className, platform, isNested = false)
-            with(element) { renderKotlin() }
+            val singleModel = suite.models.singleOrNull()
+            if (singleModel != null) {
+                val element = SuiteElement.create(group, suite, singleModel, className, platform, isNested = false)
+                with(element) { renderKotlin() }
+            } else {
+                // As in the Java output, each model becomes a static nested class of an abstract class without tests.
+                appendLine("@TestRoot(\"${group.modulePath}\")")
+                appendLine("@TestDataPath(\"\\\$PROJECT_ROOT/community/plugins/kotlin/${group.modulePath}\")")
+                appendBlock("abstract class $className") {
+                    val children = suite.models.map { SuiteElement.create(group, suite, it, it.testClassName, platform, isNested = true) }
+                    appendList(children, separator = "\n\n") { with(it) { renderKotlin() } }
+                }
+            }
             newLine()
         }
 
