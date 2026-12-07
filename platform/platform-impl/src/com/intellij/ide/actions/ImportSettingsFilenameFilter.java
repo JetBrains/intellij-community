@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.actions;
 
+import com.intellij.openapi.util.io.OSAgnosticPathUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -32,9 +33,8 @@ public final class ImportSettingsFilenameFilter implements Predicate<String>, Se
       return false;
     }
 
-    relativePath = relativePath.replace('\\', '/');
-    for (var allowedRelPath : myRelativeNamesToExtract) {
-      if (relativePath.startsWith(allowedRelPath)) {
+    for (var prefix : myRelativeNamesToExtract) {
+      if (OSAgnosticPathUtil.startsWith(relativePath, prefix)) {
         return true;
       }
     }
