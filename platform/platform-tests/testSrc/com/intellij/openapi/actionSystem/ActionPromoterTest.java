@@ -2,20 +2,25 @@
 package com.intellij.openapi.actionSystem;
 
 import com.intellij.openapi.actionSystem.impl.UtilsKt;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
+import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 /**
  * @author gregsh
  */
-public class ActionPromoterTest extends LightPlatformTestCase {
+@TestApplication
+public class ActionPromoterTest {
 
+  @Test
   public void testPromotion() {
     AnAction copy = newAction("copy"), paste = newAction("paste"), cut = newAction("cut");
     copy.getTemplatePresentation().setText("copy");
@@ -24,26 +29,27 @@ public class ActionPromoterTest extends LightPlatformTestCase {
     List<AnAction> actions = List.of(copy, paste, cut);
     DataContext ctx = DataContext.EMPTY_CONTEXT;
     assertEquals(
-      "promoteAll", List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
-        actions, ctx, List.of(newPromoter(o -> (List<AnAction>)o))));
+      List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
+        actions, ctx, List.of(newPromoter(o -> (List<AnAction>)o))), "promoteAll");
     assertEquals(
-      "promoteNull", List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
-        actions, ctx, List.of(newPromoter(o -> null))));
+      List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
+        actions, ctx, List.of(newPromoter(o -> null))), "promoteNull");
     assertEquals(
-      "promoteNullAction", List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
-        actions, ctx, List.of(newPromoter(o -> Collections.singletonList(null)))));
+      List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
+        actions, ctx, List.of(newPromoter(o -> Collections.singletonList(null)))), "promoteNullAction");
     assertEquals(
-      "promoteLast", List.of(cut, copy, paste), UtilsKt.rearrangeByPromotersImpl(
-        actions, ctx, List.of(newPromoter(o -> Collections.singletonList(cut)))));
+      List.of(cut, copy, paste), UtilsKt.rearrangeByPromotersImpl(
+        actions, ctx, List.of(newPromoter(o -> Collections.singletonList(cut)))), "promoteLast");
     assertEquals(
-      "promoteDemote", List.of(cut, paste, copy), UtilsKt.rearrangeByPromotersImpl(
-        actions, ctx, List.of(newPromoter(o -> List.of(cut, paste, copy)))));
+      List.of(cut, paste, copy), UtilsKt.rearrangeByPromotersImpl(
+        actions, ctx, List.of(newPromoter(o -> List.of(cut, paste, copy)))), "promoteDemote");
     assertEquals(
-      "promoteDoubleShift", List.of(cut, copy, paste), UtilsKt.rearrangeByPromotersImpl(
+      List.of(cut, copy, paste), UtilsKt.rearrangeByPromotersImpl(
         actions, ctx, List.of(newPromoter(o -> List.of(o.get(1), o.get(2), o.get(0))),
-                              newPromoter(o -> List.of(o.get(1), o.get(2), o.get(0))))));
+                              newPromoter(o -> List.of(o.get(1), o.get(2), o.get(0))))), "promoteDoubleShift");
   }
 
+  @Test
   public void testSuppression() {
     AnAction copy = newAction("copy"), paste = newAction("paste"), cut = newAction("cut");
     copy.getTemplatePresentation().setText("copy");
@@ -52,17 +58,17 @@ public class ActionPromoterTest extends LightPlatformTestCase {
     List<AnAction> actions = List.of(copy, paste, cut);
     DataContext ctx = DataContext.EMPTY_CONTEXT;
     assertEquals(
-      "suppressAll", List.of(), UtilsKt.rearrangeByPromotersImpl(
-        actions, ctx, List.of(newSuppressor(o -> (List<AnAction>)o))));
+      List.of(), UtilsKt.rearrangeByPromotersImpl(
+        actions, ctx, List.of(newSuppressor(o -> (List<AnAction>)o))), "suppressAll");
     assertEquals(
-      "suppressNull", List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
-        actions, ctx, List.of(newSuppressor(o -> null))));
+      List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
+        actions, ctx, List.of(newSuppressor(o -> null))), "suppressNull");
     assertEquals(
-      "suppressNullAction", List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
-        actions, ctx, List.of(newSuppressor(o -> Collections.singletonList(null)))));
+      List.of(copy, paste, cut), UtilsKt.rearrangeByPromotersImpl(
+        actions, ctx, List.of(newSuppressor(o -> Collections.singletonList(null)))), "suppressNullAction");
     assertEquals(
-      "suppressLast", List.of(copy, paste), UtilsKt.rearrangeByPromotersImpl(
-        actions, ctx, List.of(newSuppressor(o -> Collections.singletonList(cut)))));
+      List.of(copy, paste), UtilsKt.rearrangeByPromotersImpl(
+        actions, ctx, List.of(newSuppressor(o -> Collections.singletonList(cut)))), "suppressLast");
   }
 
   private static @NotNull AnAction newAction(@NotNull String name) {

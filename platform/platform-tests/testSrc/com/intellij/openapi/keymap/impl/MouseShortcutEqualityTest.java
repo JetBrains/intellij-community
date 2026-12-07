@@ -17,61 +17,69 @@ package com.intellij.openapi.keymap.impl;
 
 import com.intellij.openapi.actionSystem.MouseShortcut;
 import com.intellij.openapi.actionSystem.PressureShortcut;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-public class MouseShortcutEqualityTest extends LightPlatformTestCase {
+@TestApplication
+public class MouseShortcutEqualityTest {
+  @Test
   public void testTheSameMouseShortcutIsEqual () {
     MouseShortcut mouseShortcut = new MouseShortcut(MouseEvent.BUTTON1, 0, 1);
 
-    assertEquals("The same MouseShortcut should be equals to itself", mouseShortcut, mouseShortcut);
+    assertEquals(mouseShortcut, mouseShortcut, "The same MouseShortcut should be equals to itself");
 
     mouseShortcut = new MouseShortcut(MouseEvent.BUTTON2, 0, 1);
 
-    assertEquals("The same MouseShortcut should be equals to itself", mouseShortcut, mouseShortcut);
+    assertEquals(mouseShortcut, mouseShortcut, "The same MouseShortcut should be equals to itself");
 
     mouseShortcut = new MouseShortcut(MouseEvent.BUTTON1, InputEvent.ALT_DOWN_MASK, 1);
 
-    assertEquals("The same MouseShortcut should be equals to itself", mouseShortcut, mouseShortcut);
+    assertEquals(mouseShortcut, mouseShortcut, "The same MouseShortcut should be equals to itself");
 
     mouseShortcut = new MouseShortcut(MouseEvent.BUTTON1, InputEvent.CTRL_DOWN_MASK, 2);
 
-    assertEquals("The same MouseShortcut should be equals to itself", mouseShortcut, mouseShortcut);
+    assertEquals(mouseShortcut, mouseShortcut, "The same MouseShortcut should be equals to itself");
   }
 
+  @Test
   public void testEqualMouseShortcutsAreEqual () {
-    assertEquals("Mouse shortcuts with equal data are equal",
+    assertEquals(new MouseShortcut(MouseEvent.BUTTON1, 0, 1),
                  new MouseShortcut(MouseEvent.BUTTON1, 0, 1),
-                 new MouseShortcut(MouseEvent.BUTTON1, 0, 1));
+                 "Mouse shortcuts with equal data are equal");
 
-    assertEquals("Mouse shortcuts with equal data are equal",
+    assertEquals(new MouseShortcut(MouseEvent.BUTTON2, InputEvent.ALT_DOWN_MASK, 2),
                  new MouseShortcut(MouseEvent.BUTTON2, InputEvent.ALT_DOWN_MASK, 2),
-                 new MouseShortcut(MouseEvent.BUTTON2, InputEvent.ALT_DOWN_MASK, 2));
+                 "Mouse shortcuts with equal data are equal");
   }
 
+  @Test
   public void testSubclassesOfMouseEventsAreNotEqualToMouseEvents () {
     MouseShortcut mouseShortcut = new MouseShortcut(MouseEvent.BUTTON2, InputEvent.ALT_DOWN_MASK, 2);
     PressureShortcut pressureShortcut = new PressureShortcut(1);
-    assertNotEquals("MouseShortcut is not equal to PressureShortcut", mouseShortcut, pressureShortcut);
-    assertNotEquals("MouseShortcut is not equal to PressureShortcut", pressureShortcut, mouseShortcut);
+    assertNotEquals(mouseShortcut, pressureShortcut, "MouseShortcut is not equal to PressureShortcut");
+    assertNotEquals(pressureShortcut, mouseShortcut, "MouseShortcut is not equal to PressureShortcut");
   }
 
+  @Test
   public void testPressureShortcutsWithTheSameDataAreEqual () {
     PressureShortcut pressureShortcut = new PressureShortcut(1);
     PressureShortcut anotherPressureShortcut = new PressureShortcut(1);
 
-    assertEquals("Pressure shortcuts with the same data are equal", pressureShortcut, anotherPressureShortcut);
+    assertEquals(pressureShortcut, anotherPressureShortcut, "Pressure shortcuts with the same data are equal");
   }
 
+  @Test
   public void testUnequalPressureShortcuts () {
     PressureShortcut pressureShortcut = new PressureShortcut(1);
     PressureShortcut anotherPressureShortcut = new PressureShortcut(2);
 
-    assertNotEquals("Pressure shortcuts with different data are not equal", pressureShortcut, anotherPressureShortcut);
-    assertNotEquals("Pressure shortcuts with different data are not equal", anotherPressureShortcut, pressureShortcut);
+    assertNotEquals(pressureShortcut, anotherPressureShortcut, "Pressure shortcuts with different data are not equal");
+    assertNotEquals(anotherPressureShortcut, pressureShortcut, "Pressure shortcuts with different data are not equal");
   }
 }

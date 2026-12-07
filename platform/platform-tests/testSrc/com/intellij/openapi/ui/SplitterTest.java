@@ -15,13 +15,18 @@
  */
 package com.intellij.openapi.ui;
 
-import junit.framework.TestCase;
+
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JPanel;
 import java.awt.Dimension;
 
-public class SplitterTest extends TestCase{
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+public class SplitterTest {
+
+  @Test
   public void testAll() {
     for (Splitter.LackOfSpaceStrategy strategy : Splitter.LackOfSpaceStrategy.values()) {
       {

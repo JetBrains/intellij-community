@@ -10,11 +10,13 @@ import com.intellij.openapi.actionSystem.Shortcut;
 import com.intellij.openapi.keymap.ex.KeymapManagerEx;
 import com.intellij.openapi.keymap.impl.IdeKeyEventDispatcher;
 import com.intellij.openapi.keymap.impl.KeymapImpl;
-import com.intellij.testFramework.JUnit38AssumeSupportRunner;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.system.OS;
 import org.jetbrains.annotations.NotNull;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
@@ -22,10 +24,13 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-@RunWith(JUnit38AssumeSupportRunner.class)
-public class IdeKeyEventDispatcherTest extends LightPlatformTestCase {
+@TestApplication
+public class IdeKeyEventDispatcherTest {
   private static final String ACTION_EMPTY = "!!!EmptyAction";
   private static final String ACTION_DISABLED_EMPTY = "!!!DisabledEmptyAction";
   private static final String OUR_KEYMAP_NAME = "IdeKeyEventDispatcherTestKeymap";
@@ -34,10 +39,8 @@ public class IdeKeyEventDispatcherTest extends LightPlatformTestCase {
   private KeymapImpl myKeymap;
   private Keymap mySavedKeymap;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-
+  @BeforeEach
+  public void setUp() {
     myKeymap = new KeymapImpl();
     myKeymap.setName(OUR_KEYMAP_NAME);
     KeymapManagerEx.getInstanceEx().getSchemeManager().addScheme(myKeymap, false);
@@ -56,22 +59,15 @@ public class IdeKeyEventDispatcherTest extends LightPlatformTestCase {
     myKeymap.addShortcut(ACTION_DISABLED_EMPTY, new KeyboardShortcut(KeyStroke.getKeyStroke('z'), KeyStroke.getKeyStroke('z')));
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      KeymapManagerEx.getInstanceEx().getSchemeManager().removeScheme(myKeymap);
-      KeymapManagerEx.getInstanceEx().setActiveKeymap(mySavedKeymap);
-      ActionManager.getInstance().unregisterAction(ACTION_EMPTY);
-      ActionManager.getInstance().unregisterAction(ACTION_DISABLED_EMPTY);
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  public void tearDown() {
+    KeymapManagerEx.getInstanceEx().getSchemeManager().removeScheme(myKeymap);
+    KeymapManagerEx.getInstanceEx().setActiveKeymap(mySavedKeymap);
+    ActionManager.getInstance().unregisterAction(ACTION_EMPTY);
+    ActionManager.getInstance().unregisterAction(ACTION_DISABLED_EMPTY);
   }
 
+  @Test
   public void testKeymapIsEmpty() {
     Keymap activeKeymap = KeymapManagerEx.getInstanceEx().getActiveKeymap();
 
@@ -84,37 +80,41 @@ public class IdeKeyEventDispatcherTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testOneKeyTyped() {
     IdeKeyEventDispatcher dispatcher = new IdeKeyEventDispatcher(null);
 
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_A, 'a')));
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, 'a')));
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_A, 'a')));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_A, 'a')));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, 'a')));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_A, 'a')));
   }
 
+  @Test
   public void testGermanTildaSpace() {
     IdeKeyEventDispatcher dispatcher = new IdeKeyEventDispatcher(null);
 
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_SPACE, ' ')));
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, '^')));
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_SPACE, ' ')));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_PRESSED, 0, 0, KeyEvent.VK_SPACE, ' ')));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, '^')));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_SPACE, ' ')));
   }
 
 
+  @Test
   public void testJapan() {
     IdeKeyEventDispatcher dispatcher = new IdeKeyEventDispatcher(null);
 
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_Q, 'q', KeyEvent.KEY_LOCATION_STANDARD)));
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_Q, 'q', KeyEvent.KEY_LOCATION_STANDARD)));
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED,'q', KeyEvent.KEY_LOCATION_UNKNOWN)));
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED,'q', KeyEvent.KEY_LOCATION_UNKNOWN)));
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_ENTER, (char)0, KeyEvent.KEY_LOCATION_STANDARD)));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_Q, 'q', KeyEvent.KEY_LOCATION_STANDARD)));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_Q, 'q', KeyEvent.KEY_LOCATION_STANDARD)));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED,'q', KeyEvent.KEY_LOCATION_UNKNOWN)));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED,'q', KeyEvent.KEY_LOCATION_UNKNOWN)));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_RELEASED, 0, 0, KeyEvent.VK_ENTER, (char)0, KeyEvent.KEY_LOCATION_STANDARD)));
   }
 
+  @Test
   public void testKeyTypedIfBoundActionDisabled() {
     IdeKeyEventDispatcher dispatcher = new IdeKeyEventDispatcher(null);
 
-    assertFalse(dispatcher.dispatchKeyEvent(new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, 'z')));
+    assertFalse(dispatch(dispatcher, new KeyEvent(myTextField, KeyEvent.KEY_TYPED, 0, 0, KeyEvent.VK_UNDEFINED, 'z')));
   }
 
   /**
@@ -122,8 +122,9 @@ public class IdeKeyEventDispatcherTest extends LightPlatformTestCase {
    * instead of redundant events for the same physical key (reported with keyChar '_' / '-' / '_'
    * while the keyCode stays VK_MINUS).
    */
+  @Test
   public void testTripleCallRedundancyUnderscoreAndMinusKeys() {
-    assumeTrue("Only on macOS three events are generated instead of one", OS.CURRENT == OS.macOS);
+    assumeTrue(OS.CURRENT == OS.macOS, "Only on macOS three events are generated instead of one");
     IdeKeyEventDispatcher dispatcher = new IdeKeyEventDispatcher(null);
     AtomicInteger counter = new AtomicInteger();
     AnAction action = new AnAction() {
@@ -138,31 +139,35 @@ public class IdeKeyEventDispatcherTest extends LightPlatformTestCase {
       int metaShift = InputEvent.META_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK;
       myKeymap.addShortcut(actionId, new KeyboardShortcut(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, metaShift), null));
 
-      assertEquals("Wrong init value", 0, counter.get());
+      assertEquals(0, counter.get(), "Wrong init value");
 
       // 1. META+SHIFT+MINUS (reports '_' for a German layout)
       KeyEvent event1 = new KeyEvent(myTextField, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), metaShift, KeyEvent.VK_MINUS, '_');
-      assertTrue(dispatcher.dispatchKeyEvent(event1));
+      assertTrue(dispatch(dispatcher, event1));
 
-      assertEquals("Action have been performed", 1, counter.get());
+      assertEquals(1, counter.get(), "Action have been performed");
 
       // Should be consumed as a redundant event if in STATE_PROCESSED
 
       // 2. META+MINUS (no shift, reports '-')
       KeyEvent event2 = new KeyEvent(myTextField, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), InputEvent.META_DOWN_MASK, KeyEvent.VK_MINUS, '-');
-      assertTrue(dispatcher.dispatchKeyEvent(event2));
+      assertTrue(dispatch(dispatcher, event2));
 
-      assertEquals("Action should be performed only once", 1, counter.get());
+      assertEquals(1, counter.get(), "Action should be performed only once");
 
       // 3. META+SHIFT+MINUS again
       KeyEvent event3 = new KeyEvent(myTextField, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), metaShift, KeyEvent.VK_MINUS, '_');
-      assertTrue(dispatcher.dispatchKeyEvent(event3));
+      assertTrue(dispatch(dispatcher, event3));
 
-      assertEquals("Action should be performed only once", 1, counter.get());
+      assertEquals(1, counter.get(), "Action should be performed only once");
     }
     finally {
       ActionManager.getInstance().unregisterAction(actionId);
     }
+  }
+
+  private static boolean dispatch(@NotNull IdeKeyEventDispatcher dispatcher, @NotNull KeyEvent event) {
+    return EdtTestUtil.runInEdtAndGet(() -> dispatcher.dispatchKeyEvent(event));
   }
 
   private static class EmptyAction extends AnAction {

@@ -3,10 +3,10 @@ package com.intellij.ui.components
 
 import com.intellij.ui.ClientProperty
 import com.intellij.ui.speedSearch.FilteringListModel
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import javax.swing.DefaultListModel
 import javax.swing.ListModel
-import kotlin.test.assertEquals
 
 class WideSelectionListCacheTest {
 

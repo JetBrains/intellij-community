@@ -1,13 +1,11 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.tree;
 
-import com.intellij.testFramework.TestApplicationManager;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.ui.tree.TreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.concurrency.Promise;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.event.TreeExpansionEvent;
 import javax.swing.event.TreeExpansionListener;
@@ -26,14 +24,14 @@ import java.util.stream.Stream;
 
 import static com.intellij.ui.tree.TreePathUtil.convertArrayToTreePath;
 import static com.intellij.ui.tree.TreeTestUtil.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
+@TestApplication
 public final class TreeUtilVisitTest {
-  @Before
-  public void setUp() {
-    TestApplicationManager.getInstance();
-  }
-
-
   @Test
   public void testAcceptDepth1() {
     testFind(() -> new DepthVisitor(1), 1);
@@ -53,7 +51,6 @@ public final class TreeUtilVisitTest {
   public void testAcceptAll() {
     testFind(() -> new Visitor(), 21);
   }
-
 
   @Test
   public void testFindRoot() {
@@ -133,8 +130,8 @@ public final class TreeUtilVisitTest {
     TreeTest.test(TreeUtilVisitTest::root, test -> test.assertTree("+Root\n", () -> {
       @NotNull Visitor visitor = supplier.get();
       TreeUtil.visit(test.getTree(), visitor, path -> test.invokeSafely(() -> {
-        Assert.assertEquals(count, visitor.counter.get());
-        Assert.assertEquals(value, value(path));
+        assertEquals(count, visitor.counter.get());
+        assertEquals(value, value(path));
         test.done();
       }));
     }));
@@ -781,11 +778,11 @@ public final class TreeUtilVisitTest {
     TreeTest.test(TreeUtilVisitTest::rootDeep, test -> TreeUtil.promiseSelect(test.getTree(), Stream.of(array)).onProcessed(paths -> {
       test.invokeSafely(() -> {
         if (count == 0) {
-          Assert.assertNull(paths);
+          assertNull(paths);
         }
         else {
-          Assert.assertNotNull(paths);
-          Assert.assertEquals(count, paths.size());
+          assertNotNull(paths);
+          assertEquals(count, paths.size());
         }
         test.assertTree(expected, true, () -> then.accept(test));
       });
@@ -844,8 +841,8 @@ public final class TreeUtilVisitTest {
   private static void testCollectExpandedPaths(@NotNull Set<String> expected, @NotNull Function<? super TreeTest, ? extends List<TreePath>> getter) {
     testCollectSelection(test -> {
       List<TreePath> paths = getter.apply(test);
-      Assert.assertEquals(expected.size(), paths.size());
-      paths.forEach(path -> Assert.assertTrue(expected.contains(TreeUtil.getLastUserObject(String.class, path))));
+      assertEquals(expected.size(), paths.size());
+      paths.forEach(path -> assertTrue(expected.contains(TreeUtil.getLastUserObject(String.class, path))));
       test.done();
     });
   }
@@ -885,8 +882,8 @@ public final class TreeUtilVisitTest {
   private static void testCollectExpandedUserObjects(@NotNull Set<String> expected, @NotNull Function<? super TreeTest, ? extends List<Object>> getter) {
     testCollectSelection(test -> {
       List<Object> objects = getter.apply(test);
-      Assert.assertEquals(expected.size(), objects.size());
-      objects.forEach(object -> Assert.assertTrue(expected.contains((String)object)));
+      assertEquals(expected.size(), objects.size());
+      objects.forEach(object -> assertTrue(expected.contains((String)object)));
       test.done();
     });
   }
@@ -926,8 +923,8 @@ public final class TreeUtilVisitTest {
   private static void testCollectSelectedPaths(@NotNull Set<String> expected, @NotNull Function<? super TreeTest, ? extends List<TreePath>> getter) {
     testCollectSelection(test -> {
       List<TreePath> paths = getter.apply(test);
-      Assert.assertEquals(expected.size(), paths.size());
-      paths.forEach(path -> Assert.assertTrue(expected.contains(TreeUtil.getLastUserObject(String.class, path))));
+      assertEquals(expected.size(), paths.size());
+      paths.forEach(path -> assertTrue(expected.contains(TreeUtil.getLastUserObject(String.class, path))));
       test.done();
     });
   }
@@ -968,8 +965,8 @@ public final class TreeUtilVisitTest {
   private static void testCollectSelectedUserObjects(@NotNull Set<String> expected, @NotNull Function<? super TreeTest, ? extends List<Object>> getter) {
     testCollectSelection(test -> {
       List<Object> objects = getter.apply(test);
-      Assert.assertEquals(expected.size(), objects.size());
-      objects.forEach(object -> Assert.assertTrue(expected.contains((String)object)));
+      assertEquals(expected.size(), objects.size());
+      objects.forEach(object -> assertTrue(expected.contains((String)object)));
       test.done();
     });
   }
@@ -1021,12 +1018,12 @@ public final class TreeUtilVisitTest {
       -> {
       TreeUtil.visitVisibleRows(test.getTree(), path -> path, path -> test.getTree().addSelectionPath(path));
       test.assertTree("-[true]\n [101]\n [1.1]\n", true, () -> {
-        Assert.assertEquals(3, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Object.class).size());
-        Assert.assertEquals(2, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Number.class).size());
-        Assert.assertEquals(1, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Boolean.class).size());
-        Assert.assertEquals(1, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Integer.class).size());
-        Assert.assertEquals(1, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Float.class).size());
-        Assert.assertEquals(0, TreeUtil.collectSelectedObjectsOfType(test.getTree(), String.class).size());
+        assertEquals(3, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Object.class).size());
+        assertEquals(2, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Number.class).size());
+        assertEquals(1, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Boolean.class).size());
+        assertEquals(1, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Integer.class).size());
+        assertEquals(1, TreeUtil.collectSelectedObjectsOfType(test.getTree(), Float.class).size());
+        assertEquals(0, TreeUtil.collectSelectedObjectsOfType(test.getTree(), String.class).size());
         test.done();
       });
     }))));
@@ -1056,11 +1053,11 @@ public final class TreeUtilVisitTest {
       test.getTree().setRootVisible(visible);
       TreeUtil.promiseSelectFirst(test.getTree()).onProcessed(path -> test.invokeSafely(() -> {
         if (expected.isEmpty()) {
-          Assert.assertNull(path);
+          assertNull(path);
         }
         else {
-          Assert.assertNotNull(path);
-          Assert.assertTrue(test.getTree().isVisible(path));
+          assertNotNull(path);
+          assertTrue(test.getTree().isVisible(path));
         }
         test.assertTree(expected, true, test::done);
       }));
@@ -1124,11 +1121,11 @@ public final class TreeUtilVisitTest {
       test.getTree().setRootVisible(visible);
       TreeUtil.promiseSelectFirstLeaf(test.getTree()).onProcessed(path -> test.invokeSafely(() -> {
         if (expected.isEmpty()) {
-          Assert.assertNull(path);
+          assertNull(path);
         }
         else {
-          Assert.assertNotNull(path);
-          Assert.assertTrue(test.getTree().isVisible(path));
+          assertNotNull(path);
+          assertTrue(test.getTree().isVisible(path));
         }
         test.assertTree(expected, true, test::done);
       }));
@@ -1183,9 +1180,9 @@ public final class TreeUtilVisitTest {
 
   private static void testNonExistent(String expected, Function<? super TreeTest, ? extends Promise<TreePath>> function) {
     TreeTest.test(TreeUtilVisitTest::rootDeep, test -> function.apply(test)
-      .onSuccess(path -> test.invokeSafely(() -> Assert.fail("found unexpected path: " + path)))
+      .onSuccess(path -> test.invokeSafely(() -> fail("found unexpected path: " + path)))
       .onError(error -> test.invokeSafely(() -> {
-        Assert.assertTrue(error instanceof CancellationException);
+        assertTrue(error instanceof CancellationException);
         test.assertTree(expected, test::done);
       })));
   }

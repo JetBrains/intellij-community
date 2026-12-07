@@ -1,21 +1,25 @@
 // Copyright 2000-2019 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.tree.ui;
 
-import com.intellij.ui.RestoreScaleRule;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixtures;
 import com.intellij.ui.scale.JBUIScale;
 import com.intellij.util.ui.EmptyIcon;
+import kotlin.Unit;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
-import org.junit.ClassRule;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import java.awt.Component;
 import java.awt.Graphics;
 
+import static com.intellij.ui.UiTestUtilKt.restoreScaleFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestFixtures
 public class TreeControlPainterTest {
-  @ClassRule
-  public static final RestoreScaleRule MANAGE_STATE = new RestoreScaleRule();
+  private static final TestFixture<Unit> MANAGE_STATE = restoreScaleFixture();
 
   @Test
   public void testClassicDefault() {
@@ -119,11 +123,11 @@ public class TreeControlPainterTest {
 
 
   private static void assertRendererOffset(Control.Painter painter, Control control, int depth, boolean leaf) {
-    Assert.assertTrue("depth=" + depth, painter.getRendererOffset(control, depth, leaf) < 0);
+    assertTrue(painter.getRendererOffset(control, depth, leaf) < 0, "depth=" + depth);
   }
 
   private static void assertRendererOffset(Control.Painter painter, Control control, int depth, boolean leaf, int expected) {
-    Assert.assertEquals("depth=" + depth, expected, painter.getRendererOffset(control, depth, leaf));
+    assertEquals(expected, painter.getRendererOffset(control, depth, leaf), "depth=" + depth);
   }
 
   private static void testRendererOffset(Control.Painter painter, Control control, boolean leaf, int... expected) {
@@ -137,11 +141,11 @@ public class TreeControlPainterTest {
   }
 
   private static void assertControlOffset(Control.Painter painter, Control control, int depth, boolean leaf) {
-    Assert.assertTrue("depth=" + depth, painter.getControlOffset(control, depth, leaf) < 0);
+    assertTrue(painter.getControlOffset(control, depth, leaf) < 0, "depth=" + depth);
   }
 
   private static void assertControlOffset(Control.Painter painter, Control control, int depth, int expected) {
-    Assert.assertEquals("depth=" + depth, expected, painter.getControlOffset(control, depth, false));
+    assertEquals(expected, painter.getControlOffset(control, depth, false), "depth=" + depth);
   }
 
   private static void testControlOffset(Control.Painter painter, Control control, int... expected) {

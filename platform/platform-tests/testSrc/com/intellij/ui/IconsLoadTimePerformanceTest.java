@@ -10,9 +10,9 @@ import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.ui.icons.ImageCacheKt;
 import com.intellij.ui.scale.ScaleContext;
 import com.intellij.ui.scale.TestScaleHelper;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -21,8 +21,8 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Collections;
 
-import static junit.framework.TestCase.assertNotNull;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Estimates SVG icon average load time.
@@ -37,13 +37,13 @@ public class IconsLoadTimePerformanceTest {
   // a list of icons for which we have SVG versions
   private static final String ICONS_LIST_PATH = PlatformTestUtil.getPlatformTestDataPath() + "icons/icons_list.txt";
 
-  @Before
+  @BeforeEach
   public void setState() {
     TestScaleHelper.setSystemProperty("idea.measure.icon.load.time", "true");
     TestScaleHelper.setSystemProperty("idea.ui.icons.svg.disk.cache", "false");
   }
 
-  @After
+  @AfterEach
   public void restoreState() {
     TestScaleHelper.restoreSystemProperties();
     TestScaleHelper.restoreRegistryProperties();
@@ -76,10 +76,10 @@ public class IconsLoadTimePerformanceTest {
 
     StatData svgData = IconsLoadTime.getStatData(false, true);
 
-    assumeTrue("no SVG load statistics gathered", svgData != null);
+    assumeTrue(svgData != null, "no SVG load statistics gathered");
     LOG.debug(String.valueOf(svgData));
 
-    assumeTrue("too few icons loaded: " + svgData.count + "; expecting > " + SVG_ICON_QUORUM_COUNT,
-               svgData.count >= SVG_ICON_QUORUM_COUNT);
+    assumeTrue(svgData.count >= SVG_ICON_QUORUM_COUNT,
+               "too few icons loaded: " + svgData.count + "; expecting > " + SVG_ICON_QUORUM_COUNT);
   }
 }

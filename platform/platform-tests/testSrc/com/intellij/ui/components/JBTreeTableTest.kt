@@ -3,9 +3,12 @@ package com.intellij.ui.components
 
 import com.intellij.ide.util.treeView.AbstractTreeStructure
 import com.intellij.ide.util.treeView.NodeDescriptor
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.testFramework.HeavyPlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.ui.tree.StructureTreeModel
 import com.intellij.ui.tree.TreeTestUtil
 import com.intellij.ui.treeStructure.treetable.TreeTableModel
@@ -13,7 +16,10 @@ import com.intellij.util.concurrency.Invoker
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.SortableColumnModel
 import com.intellij.util.ui.tree.AbstractTreeModel
-import org.junit.Test
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import javax.swing.JTree
 import javax.swing.RowSorter
 import javax.swing.SortOrder
@@ -21,19 +27,24 @@ import javax.swing.event.TreeModelEvent
 import javax.swing.event.TreeModelListener
 import javax.swing.table.TableModel
 import javax.swing.tree.DefaultMutableTreeNode
-import kotlin.test.assertEquals
 
-class JBTreeTableTest : HeavyPlatformTestCase() {
+@TestApplication
+class JBTreeTableTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
 
   @Test
-  fun testSorting() {
-    val model = ElementModel(project)
-    val treeTable = JBTreeTable(model)
-    treeTable.tree.isRootVisible = true
-    val rowSorter = JBTreeTableRowSorter(model, treeTable)
-    treeTable.setRowSorter(rowSorter)
+  fun testSorting(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val (treeTable, rowSorter) = withContext(Dispatchers.EDT) {
+      val model = ElementModel(project)
+      val treeTable = JBTreeTable(model)
+      treeTable.tree.isRootVisible = true
+      val rowSorter = JBTreeTableRowSorter(model, treeTable)
+      treeTable.setRowSorter(rowSorter)
+      treeTable to rowSorter
+    }
 
-    rowSorter.toggleSortOrder(0)
+    withContext(Dispatchers.EDT) { rowSorter.toggleSortOrder(0) }
     assertTree(treeTable.tree,
                """
                |-a:1
@@ -46,7 +57,7 @@ class JBTreeTableTest : HeavyPlatformTestCase() {
                |
                """.trimMargin())
 
-    rowSorter.toggleSortOrder(0)
+    withContext(Dispatchers.EDT) { rowSorter.toggleSortOrder(0) }
     assertTree(treeTable.tree,
                """
                |-a:1
@@ -59,7 +70,7 @@ class JBTreeTableTest : HeavyPlatformTestCase() {
                |
                """.trimMargin())
 
-    rowSorter.toggleSortOrder(1)
+    withContext(Dispatchers.EDT) { rowSorter.toggleSortOrder(1) }
     assertTree(treeTable.tree,
                """
                |-a:1
@@ -72,7 +83,7 @@ class JBTreeTableTest : HeavyPlatformTestCase() {
                |
                """.trimMargin())
 
-    rowSorter.toggleSortOrder(1)
+    withContext(Dispatchers.EDT) { rowSorter.toggleSortOrder(1) }
     assertTree(treeTable.tree,
                """
                |-a:1
@@ -87,8 +98,10 @@ class JBTreeTableTest : HeavyPlatformTestCase() {
   }
 }
 
-private fun assertTree(tree: JTree, expected: String) {
-  val actual = TreeTestUtil(tree).expandAll().setConverter { printNode(it) }.toString()
+private suspend fun assertTree(tree: JTree, expected: String) {
+  val actual = withContext(Dispatchers.EDT) {
+    TreeTestUtil(tree).expandAll().setConverter { printNode(it) }.toString()
+  }
   assertEquals(expected, actual)
 }
 

@@ -15,40 +15,54 @@
  */
 package com.intellij.ui;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.SkipInHeadlessEnvironment;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.ui.components.JBList;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
 import java.util.Arrays;
 import java.util.List;
 
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
 @SkipInHeadlessEnvironment
-public class FinderRecursivePanelSelectionUpdateTest extends LightPlatformTestCase {
+public class FinderRecursivePanelSelectionUpdateTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
 
-  public void testUpdate() {
-    StringFinderRecursivePanel panel_0 = new StringFinderRecursivePanel(getProject());
-    disposeOnTearDown(panel_0);
-    panel_0.setTestSelectedIndex(0);
+  @Test
+  public void testUpdate(@TestDisposable Disposable disposable) {
+    runInEdtAndWait(() -> {
+      StringFinderRecursivePanel panel_0 = new StringFinderRecursivePanel(projectFixture.get());
+      Disposer.register(disposable, panel_0);
+      panel_0.setTestSelectedIndex(0);
 
-    final StringFinderRecursivePanel panel_1 = new StringFinderRecursivePanel(panel_0);
-    panel_1.setTestSelectedIndex(1);
+      final StringFinderRecursivePanel panel_1 = new StringFinderRecursivePanel(panel_0);
+      panel_1.setTestSelectedIndex(1);
 
-    final StringFinderRecursivePanel panel_2 = new StringFinderRecursivePanel(panel_1);
-    panel_2.setTestSelectedIndex(2);
+      final StringFinderRecursivePanel panel_2 = new StringFinderRecursivePanel(panel_1);
+      panel_2.setTestSelectedIndex(2);
 
-    final StringFinderRecursivePanel panel_3 = new StringFinderRecursivePanel(panel_2);
-    panel_3.setTestSelectedIndex(3);
+      final StringFinderRecursivePanel panel_3 = new StringFinderRecursivePanel(panel_2);
+      panel_3.setTestSelectedIndex(3);
 
-    panel_0.updatePanel();
+      panel_0.updatePanel();
 
-    assertEquals("a", panel_0.getSelectedValue());
-    assertEquals("b", panel_1.getSelectedValue());
-    assertEquals("c", panel_2.getSelectedValue());
-    assertEquals("d", panel_3.getSelectedValue());
+      assertEquals("a", panel_0.getSelectedValue());
+      assertEquals("b", panel_1.getSelectedValue());
+      assertEquals("c", panel_2.getSelectedValue());
+      assertEquals("d", panel_3.getSelectedValue());
+    });
   }
 
   @SuppressWarnings("InnerClassMayBeStatic")

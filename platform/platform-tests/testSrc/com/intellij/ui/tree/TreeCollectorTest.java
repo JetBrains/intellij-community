@@ -3,8 +3,7 @@ package com.intellij.ui.tree;
 
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.TimeoutUtil;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.tree.TreePath;
 import java.util.ArrayList;
@@ -13,6 +12,12 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TreeCollectorTest {
   private static final TreePath ROOT = new TreePath("root");
@@ -47,12 +52,12 @@ public class TreeCollectorTest {
   }
 
   private static <T> void testCollect(List<T> paths, List<T> collectedPaths, int count) {
-    Assert.assertTrue(count <= paths.size());
-    Assert.assertEquals(count, collectedPaths.size());
+    assertTrue(count <= paths.size());
+    assertEquals(count, collectedPaths.size());
     int index = 0;
     for (T path : paths) {
       if (index >= count) {
-        Assert.assertFalse("duplicated path found", collectedPaths.contains(path));
+        assertFalse(collectedPaths.contains(path), "duplicated path found");
       }
       else if (path.equals(collectedPaths.get(index))) {
         index++;
@@ -78,7 +83,7 @@ public class TreeCollectorTest {
   }
 
   private static void testCollectDuplicates(List<TreePath> list) {
-    Assert.assertEquals(1, list.size());
+    assertEquals(1, list.size());
   }
 
 
@@ -96,9 +101,9 @@ public class TreeCollectorTest {
 
   private static void testCollectMutable(List<TreePath> list) {
     list.add(new TreePath(new Object()));
-    Assert.assertFalse(list.isEmpty());
+    assertFalse(list.isEmpty());
     list.clear();
-    Assert.assertTrue(list.isEmpty());
+    assertTrue(list.isEmpty());
   }
 
 
@@ -127,7 +132,7 @@ public class TreeCollectorTest {
   }
 
   private static <T> void testCollectNull(List<T> list) {
-    Assert.assertTrue(list.isEmpty());
+    assertTrue(list.isEmpty());
   }
 
 
@@ -154,8 +159,8 @@ public class TreeCollectorTest {
   private static <T> void testCreate(Supplier<TreeCollector<T>> supplier) {
     TreeCollector<T> one = create(supplier);
     TreeCollector<T> two = create(supplier);
-    Assert.assertNotSame(one, two);
-    Assert.assertNotEquals(one, two);
+    assertNotSame(one, two);
+    assertNotEquals(one, two);
   }
 
   private static <T> TreeCollector<T> create(Supplier<TreeCollector<T>> supplier) {
@@ -174,7 +179,7 @@ public class TreeCollectorTest {
     };
     private static final Consumer<TreePath[]> FIND_COMMON_PATH = paths -> {
       measureExecutionTime("findCommonAncestor", () -> TreePathUtil.findCommonAncestor(paths));
-      Assert.assertEquals(TreePathUtil.findCommonAncestor(paths), TreePathUtil.findCommonAncestor(paths));
+      assertEquals(TreePathUtil.findCommonAncestor(paths), TreePathUtil.findCommonAncestor(paths));
     };
 
     // manual performance test

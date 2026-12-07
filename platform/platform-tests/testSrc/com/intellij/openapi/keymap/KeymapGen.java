@@ -7,16 +7,19 @@ import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.keymap.ex.KeymapManagerEx;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
 /**
  * @author Konstantin Bulenkov
  */
+@TestApplication
 @SuppressWarnings("JUnitTestClassNamingConvention")
-public class KeymapGen extends LightPlatformTestCase {
+public class KeymapGen {
   @IgnoreJUnit3
+  @Test
   public void testGenerate() throws Exception {
     StringBuilder xml = new StringBuilder();
     xml.append("<Keymaps>\n");

@@ -8,7 +8,6 @@ import com.intellij.util.concurrency.Invoker;
 import com.intellij.util.concurrency.InvokerSupplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.concurrency.AsyncPromise;
-import org.junit.Assert;
 
 import javax.swing.JTree;
 import javax.swing.event.TreeModelListener;
@@ -23,6 +22,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static java.util.concurrent.TimeUnit.MINUTES;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TreeTest implements Disposable {
   public static final int FAST = 0;
@@ -87,15 +89,15 @@ public class TreeTest implements Disposable {
 
   public void assertTree(@NotNull String expected, boolean showSelection, @NotNull Runnable runnable) {
     invokeSafely(() -> {
-      Assert.assertEquals(expected, new TreeTestUtil(getTree()).setSelection(showSelection).toString());
+      assertEquals(expected, new TreeTestUtil(getTree()).setSelection(showSelection).toString());
       runnable.run();
     });
   }
 
   public void addSelection(TreePath path, @NotNull Runnable runnable) {
     invokeSafely(() -> {
-      Assert.assertNotNull(path);
-      Assert.assertTrue(getTree().isVisible(path));
+      assertNotNull(path);
+      assertTrue(getTree().isVisible(path));
       getTree().addSelectionPath(path);
       runnable.run();
     });

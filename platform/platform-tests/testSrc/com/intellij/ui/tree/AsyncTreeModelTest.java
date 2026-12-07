@@ -1,11 +1,11 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.tree;
 
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.TestApplicationManager;
 import com.intellij.util.ArrayUtilRt;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.concurrency.Invoker;
@@ -17,8 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.concurrency.AsyncPromise;
 import org.jetbrains.concurrency.Promise;
 import org.jetbrains.concurrency.Promises;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
@@ -41,13 +40,14 @@ import java.util.function.Supplier;
 
 import static com.intellij.diagnostic.ThreadDumper.dumpThreadsToString;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
+@TestApplication
 public final class AsyncTreeModelTest {
   /**
    * A bigger threshold increases a probability of restarting current task.
@@ -57,11 +57,6 @@ public final class AsyncTreeModelTest {
    * Set to true to print some debugging information.
    */
   private static final boolean PRINT = false;
-
-  @Before
-  public void setUp() {
-    TestApplicationManager.getInstance();
-  }
 
   @Test
   public void testAggressiveUpdating() {
@@ -153,7 +148,7 @@ public final class AsyncTreeModelTest {
   }
 
   private static void assertTreePath(@NotNull TreePath expected, @NotNull TreePath actual) {
-    assertEquals("expected path should be equal to the actual path", expected, actual);
+    assertEquals(expected, actual, "expected path should be equal to the actual path");
     // do no validate root node, because it is not updated in Swing's viewable row list
     if (expected.getParentPath() == null && actual.getParentPath() == null) return;
     assertComponent(expected.getLastPathComponent(), actual.getLastPathComponent());
@@ -161,7 +156,7 @@ public final class AsyncTreeModelTest {
   }
 
   private static void assertComponent(@NotNull Object expected, @NotNull Object actual) {
-    assertEquals("expected node should be equal to the actual node", expected, actual);
+    assertEquals(expected, actual, "expected node should be equal to the actual node");
     assertNotSame(expected, actual);
   }
 
@@ -337,7 +332,7 @@ public final class AsyncTreeModelTest {
   }
 
   private static void testPathState(@NotNull JTree tree, @NotNull String state, @NotNull Runnable task) {
-    assertEquals("unexpected tree state", state, getPathState(tree));
+    assertEquals(state, getPathState(tree), "unexpected tree state");
     task.run();
   }
 
@@ -542,7 +537,7 @@ public final class AsyncTreeModelTest {
         tree.getModel().addTreeModelListener(new TreeModelAdapter() {
           @Override
           protected void process(@NotNull TreeModelEvent event, @NotNull EventType type) {
-            assertEquals("unexpected tree path", path, event.getTreePath());
+            assertEquals(path, event.getTreePath(), "unexpected tree path");
             //noinspection SSBasedInspection
             SwingUtilities.invokeLater(ModelTest.this::done);
           }
@@ -821,7 +816,6 @@ public final class AsyncTreeModelTest {
       return "'" + content + "'";
     }
   }
-
 
   @Test
   public void testNodePreservingOnEventDispatchThread() {

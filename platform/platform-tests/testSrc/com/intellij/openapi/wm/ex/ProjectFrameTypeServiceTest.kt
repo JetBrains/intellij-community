@@ -1,28 +1,21 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.wm.ex
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.xmlb.XmlSerializer
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class ProjectFrameTypeServiceTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   @Test
   fun `descriptor deserializes plugin xml notation`() {
@@ -128,7 +121,7 @@ class ProjectFrameTypeServiceTest {
   }
 
   private fun maskDescriptors(vararg beans: ProjectFrameTypeBean): ProjectFrameTypeService {
-    ExtensionTestUtil.maskExtensions(ProjectFrameTypeService.EP_NAME, beans.toList(), disposableRule.disposable)
+    ExtensionTestUtil.maskExtensions(ProjectFrameTypeService.EP_NAME, beans.toList(), disposable)
     return ProjectFrameTypeService()
   }
 }

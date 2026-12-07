@@ -1,12 +1,14 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui;
 
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EdtTestUtilKt;
-import com.intellij.testFramework.TestApplicationManager;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.ui.tree.TreeTestUtil;
 import com.intellij.util.ui.tree.TreeUtil;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JTree;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -14,7 +16,11 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeModel;
 import javax.swing.tree.TreePath;
 
-public class TreeExpandCollapseTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class TreeExpandCollapseTest {
   private final DefaultMutableTreeNode myRoot = new DefaultMutableTreeNode();
   private final DefaultTreeModel myTreeModel = new DefaultTreeModel(myRoot);
   private JTree myTree;
@@ -33,21 +39,22 @@ public class TreeExpandCollapseTest extends TestCase {
     return tree;
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    TestApplicationManager.getInstance();
-    myTree = createTree(myTreeModel);
-    myTreeModel.insertNodeInto(myChildA, myRoot, 0);
-    myTreeModel.insertNodeInto(myChildB, myRoot, 1);
-    myTreeModel.insertNodeInto(myChild2, myChildA, 0);
-    myTreeModel.insertNodeInto(new DefaultMutableTreeNode(), myChild2, 0);
-    myTreeModel.insertNodeInto(new DefaultMutableTreeNode(), myChildB, 0);
+  @BeforeEach
+  public void setUp() {
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myTree = createTree(myTreeModel);
+      myTreeModel.insertNodeInto(myChildA, myRoot, 0);
+      myTreeModel.insertNodeInto(myChildB, myRoot, 1);
+      myTreeModel.insertNodeInto(myChild2, myChildA, 0);
+      myTreeModel.insertNodeInto(new DefaultMutableTreeNode(), myChild2, 0);
+      myTreeModel.insertNodeInto(new DefaultMutableTreeNode(), myChildB, 0);
+    });
     myChildAPath = TreeUtil.getPathFromRoot(myChildA);
     myChild2Path = TreeUtil.getPathFromRoot(myChild2);
     myChildBPath = TreeUtil.getPathFromRoot(myChildB);
   }
 
+  @Test
   public void testCollapse() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       myTree.expandPath(myChildAPath);
@@ -61,6 +68,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testCollapseWithoutSelection() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       myTree.clearSelection();
@@ -69,6 +77,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testExpandWithoutSelection() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       myTree.clearSelection();
@@ -77,6 +86,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testExpand() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       TreePath rootPath = collapseRoot();
@@ -88,6 +98,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testTotalFiniteExpand() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       TreePath rootPath = collapseRoot();
@@ -100,6 +111,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testInfiniteExpand() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       InfiniteTreeModel model = new InfiniteTreeModel();
@@ -114,6 +126,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testSubsequentExpand() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       InfiniteTreeModel model = new InfiniteTreeModel();
@@ -130,6 +143,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testTotalExpandWithoutSelection() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       collapseRoot();
@@ -142,6 +156,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testTotalExpandWithSelection() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       myTree.expandPath(new TreePath(myRoot));
@@ -155,6 +170,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testExpandAllWithManyLeafs() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       collapseRoot();
@@ -171,6 +187,7 @@ public class TreeExpandCollapseTest extends TestCase {
     });
   }
 
+  @Test
   public void testExpandManyNotLeafs() {
     EdtTestUtilKt.runInEdtAndWait(() -> {
       collapseRoot();

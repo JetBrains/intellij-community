@@ -4,15 +4,17 @@ package com.intellij.ui;
 import com.intellij.openapi.editor.markup.EffectType;
 import com.intellij.openapi.editor.markup.TextAttributes;
 import com.intellij.openapi.roots.ui.util.CompositeAppearance;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Font;
 
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-public class CompositeAppearanceTest extends TestCase {
+public class CompositeAppearanceTest {
   private static final TextAttributes ATTRIBUTES = new TextAttributes(null, null, null, EffectType.BOXED, Font.PLAIN);
 
+  @Test
   public void testGetText() {
     CompositeAppearance appearance = new CompositeAppearance();
     appearance.getEnding().addText("abc", ATTRIBUTES);
@@ -25,6 +27,7 @@ public class CompositeAppearanceTest extends TestCase {
     assertEquals("123abccommenttext", appearance.getText());
   }
 
+  @Test
   public void testEquals() {
     CompositeAppearance appearance1 = new CompositeAppearance();
     CompositeAppearance appearance2 = new CompositeAppearance();
@@ -39,6 +42,7 @@ public class CompositeAppearanceTest extends TestCase {
     assertNotEquals(appearance1, appearance2);
   }
 
+  @Test
   public void testSuffix() {
     CompositeAppearance appearance = new CompositeAppearance();
     appearance.getEnding().addText("a", ATTRIBUTES);
@@ -50,6 +54,7 @@ public class CompositeAppearanceTest extends TestCase {
     assertEquals("0abc", appearance.getText());
   }
 
+  @Test
   public void testInsertTextAtStart() {
     CompositeAppearance appearance = new CompositeAppearance();
     appearance.getEnding().addText("c", ATTRIBUTES);
@@ -61,6 +66,7 @@ public class CompositeAppearanceTest extends TestCase {
     assertEquals("abcd", appearance.getText());
   }
 
+  @Test
   public void testAppendText() {
     CompositeAppearance appearance = new CompositeAppearance();
     appearance.getEnding().addText(null, (TextAttributes)null);

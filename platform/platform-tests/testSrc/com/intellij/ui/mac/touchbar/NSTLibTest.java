@@ -1,18 +1,18 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.mac.touchbar;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.lang.foreign.MemorySegment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 public class NSTLibTest {
   @Test
   public void testLoadingAndBasicFunctions() {
-    assumeTrue("NST-unsupported OS", NST.isSupportedOS());
+    assumeTrue(NST.isSupportedOS(), "NST-unsupported OS");
 
     NSTLibrary lib = null;
     try {
@@ -25,7 +25,7 @@ public class NSTLibTest {
     assertThat(lib).as("The native Touch Bar library").isNotNull();
 
     // NOTE: it's difficult to promise correct library work in the system without running tb-server (this condition must be equals to isSettingsDomainExists())
-    assumeTrue("touch bar server not running", Helpers.isTouchBarServerRunning());
+    assumeTrue(Helpers.isTouchBarServerRunning(), "touch bar server not running");
 
     try {
       // small check that loaded library can create native objects

@@ -1,14 +1,17 @@
 package com.intellij.ui.charts;
 
 import com.intellij.util.Consumer;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class LineChartJavaTest {
 
@@ -19,13 +22,13 @@ public class LineChartJavaTest {
     Iterable<Coordinates<Integer, Double>> data = dataset.getData();
     Iterator<Coordinates<Integer, Double>> iterator = data.iterator();
 
-    Assert.assertTrue(data instanceof ArrayList);
-    Assert.assertEquals(Coordinates.of(0, -1.0), iterator.next());
-    Assert.assertEquals(Coordinates.of(1, 0.0), iterator.next());
-    Assert.assertEquals(Coordinates.of(2, 1.0), iterator.next());
-    Assert.assertEquals(Coordinates.of(3, 2.0), iterator.next());
-    Assert.assertEquals(Coordinates.of(4, 3.0), iterator.next());
-    Assert.assertFalse(iterator.hasNext());
+    assertTrue(data instanceof ArrayList);
+    assertEquals(Coordinates.of(0, -1.0), iterator.next());
+    assertEquals(Coordinates.of(1, 0.0), iterator.next());
+    assertEquals(Coordinates.of(2, 1.0), iterator.next());
+    assertEquals(Coordinates.of(3, 2.0), iterator.next());
+    assertEquals(Coordinates.of(4, 3.0), iterator.next());
+    assertFalse(iterator.hasNext());
   }
 
   @Test
@@ -37,11 +40,11 @@ public class LineChartJavaTest {
     Iterable<Coordinates<Integer, Double>> data = dataset.getData();
     Iterator<Coordinates<Integer, Double>> iterator = data.iterator();
 
-    Assert.assertTrue(data instanceof ArrayList);
-    Assert.assertEquals(Coordinates.of(-1, -100.0), iterator.next());
-    Assert.assertEquals(Coordinates.of(0, 0.0), iterator.next());
-    Assert.assertEquals(Coordinates.of(1, 100.0), iterator.next());
-    Assert.assertFalse(iterator.hasNext());
+    assertTrue(data instanceof ArrayList);
+    assertEquals(Coordinates.of(-1, -100.0), iterator.next());
+    assertEquals(Coordinates.of(0, 0.0), iterator.next());
+    assertEquals(Coordinates.of(1, 100.0), iterator.next());
+    assertFalse(iterator.hasNext());
   }
 
   @Test
@@ -51,13 +54,13 @@ public class LineChartJavaTest {
     chart.getDatasets().add(negativeValues);
     MinMax<Integer, Double> xy = chart.findMinMax();
 
-    Assert.assertEquals(2, chart.getDatasets().size());
-    Assert.assertTrue(chart.getComponent() instanceof JComponent);
+    assertEquals(2, chart.getDatasets().size());
+    assertTrue(chart.getComponent() instanceof JComponent);
 
-    Assert.assertEquals(Integer.valueOf(0), xy.xMin);
-    Assert.assertEquals(Integer.valueOf(4), xy.xMax);
-    Assert.assertEquals(Double.valueOf(-5.0), xy.yMin);
-    Assert.assertEquals(Double.valueOf(5.0), xy.yMax);
+    assertEquals(Integer.valueOf(0), xy.xMin);
+    assertEquals(Integer.valueOf(4), xy.xMax);
+    assertEquals(Double.valueOf(-5.0), xy.yMin);
+    assertEquals(Double.valueOf(5.0), xy.yMax);
   }
 
   @Test
@@ -68,10 +71,10 @@ public class LineChartJavaTest {
 
     final Consumer<GridLine<Integer, Double, ?>> common = gridline -> {
       MinMax<Integer, Double> xy = gridline.getXY();
-      Assert.assertEquals(Integer.valueOf(0), xy.xMin);
-      Assert.assertEquals(Integer.valueOf(4), xy.xMax);
-      Assert.assertEquals(Double.valueOf(1.0), xy.yMin);
-      Assert.assertEquals(Double.valueOf(5.0), xy.yMax);
+      assertEquals(Integer.valueOf(0), xy.xMin);
+      assertEquals(Integer.valueOf(4), xy.xMax);
+      assertEquals(Double.valueOf(1.0), xy.yMin);
+      assertEquals(Double.valueOf(5.0), xy.yMax);
 
       // mutations:
       xy.setXMin(-1);
@@ -79,16 +82,16 @@ public class LineChartJavaTest {
       xy.setYMin(-1.0);
       xy.setYMax(-60000.0);
 
-      Assert.assertEquals(doubles[counter.getAndIncrement()], gridline.getValue());
+      assertEquals(doubles[counter.getAndIncrement()], gridline.getValue());
     };
 
     chart.getGrid().setXPainter(gridline -> {
-      Assert.assertEquals(Integer.valueOf(counter.getAndIncrement()), gridline.getValue());
+      assertEquals(Integer.valueOf(counter.getAndIncrement()), gridline.getValue());
       common.consume(gridline);
     });
     counter.set(0);
     chart.getGrid().setYPainter(gridline -> {
-      Assert.assertEquals(doubles[counter.getAndIncrement()], gridline.getValue());
+      assertEquals(doubles[counter.getAndIncrement()], gridline.getValue());
       common.consume(gridline);
     });
   }
@@ -103,13 +106,13 @@ public class LineChartJavaTest {
 
     XYLineChart<Double, Double> chart = LineChart.of(maxValuesDataset, minValuesDataset);
 
-    Assert.assertFalse(chart.getDataset("MAX VALUES").getData().iterator().hasNext());
-    Assert.assertFalse(chart.getDataset("MIN VALUES").getData().iterator().hasNext());
+    assertFalse(chart.getDataset("MAX VALUES").getData().iterator().hasNext());
+    assertFalse(chart.getDataset("MIN VALUES").getData().iterator().hasNext());
 
     for (int i = 1; i < 1000; i++) {
       chart.getDataset("MAX VALUES").add(Coordinates.of( Double.valueOf(i), Double.valueOf(i)));
-      Assert.assertEquals(i, ((List<?>) chart.getDataset("MAX VALUES").getData()).size());
-      Assert.assertFalse(chart.getDataset("MIN VALUES").getData().iterator().hasNext());
+      assertEquals(i, ((List<?>) chart.getDataset("MAX VALUES").getData()).size());
+      assertFalse(chart.getDataset("MIN VALUES").getData().iterator().hasNext());
     }
   }
 
@@ -121,15 +124,15 @@ public class LineChartJavaTest {
     });
 
     MinMax<Integer, Double> xy = chart.findMinMax();
-    Assert.assertEquals(Integer.valueOf(-360), xy.xMin);
-    Assert.assertEquals(Integer.valueOf(360), xy.xMax);
+    assertEquals(Integer.valueOf(-360), xy.xMin);
+    assertEquals(Integer.valueOf(360), xy.xMax);
 
     Iterator<Coordinates<Integer, Double>> iterator = chart.getDataset().getData().iterator();
     for (int i = -360; i <= 360; i += 45) {
       Coordinates<Integer, Double> next = iterator.next();
-      Assert.assertEquals(Integer.valueOf(i), next.getX());
-      Assert.assertEquals(Double.valueOf(Math.sin(Math.toRadians(i))), next.getY());
+      assertEquals(Integer.valueOf(i), next.getX());
+      assertEquals(Double.valueOf(Math.sin(Math.toRadians(i))), next.getY());
     }
-    Assert.assertFalse(iterator.hasNext());
+    assertFalse(iterator.hasNext());
   }
 }

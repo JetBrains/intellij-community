@@ -1,17 +1,22 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui;
 
-import junit.framework.TestCase;
+
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JLabel;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.beans.PropertyChangeListener;
 
-public final class RelativeFontTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+public final class RelativeFontTest {
   private static final RelativeFont BOLD_ITALIC_FONT = RelativeFont.NORMAL.style(Font.BOLD | Font.ITALIC);
   private static final RelativeFont MONOSPACED_FONT = RelativeFont.NORMAL.family(Font.MONOSPACED);
 
+  @Test
   public void testInstallUninstall() {
     JLabel label = new JLabel();
     checkInstallUninstall(1, BOLD_ITALIC_FONT.install(label));
@@ -30,6 +35,7 @@ public final class RelativeFontTest extends TestCase {
     assertEquals(expected, actual);
   }
 
+  @Test
   public void testFamily() {
     checkMonospaced(toMonospaced(new Font(Font.DIALOG, Font.PLAIN, 12), false));
   }
@@ -44,18 +50,22 @@ public final class RelativeFontTest extends TestCase {
     return MONOSPACED_FONT.derive(font);
   }
 
+  @Test
   public void testStylePlain() {
     checkFontStyle(Font.PLAIN);
   }
 
+  @Test
   public void testStyleBold() {
     checkFontStyle(Font.BOLD);
   }
 
+  @Test
   public void testStyleItalic() {
     checkFontStyle(Font.ITALIC);
   }
 
+  @Test
   public void testStyleBoldItalic() {
     checkFontStyle(Font.BOLD | Font.ITALIC);
   }
@@ -69,18 +79,22 @@ public final class RelativeFontTest extends TestCase {
     assertEquals(Font.BOLD | Font.ITALIC, BOLD_ITALIC_FONT.derive(font).getStyle());
   }
 
+  @Test
   public void testSize12() {
     checkFontSize(12, 10, 11, 13, 14);
   }
 
+  @Test
   public void testSize16() {
     checkFontSize(16, 13, 15, 17, 19);
   }
 
+  @Test
   public void testSize24() {
     checkFontSize(24, 20, 22, 26, 29);
   }
 
+  @Test
   public void testSize32() {
     checkFontSize(32, 27, 29, 35, 38);
   }
@@ -93,6 +107,7 @@ public final class RelativeFontTest extends TestCase {
     assertEquals(huge, RelativeFont.HUGE.derive(font).getSize());
   }
 
+  @Test
   public void testAutoUpdate() {
     JLabel label = new JLabel();
     label.setFont(new Font(Font.DIALOG, Font.PLAIN, 12));
@@ -102,6 +117,7 @@ public final class RelativeFontTest extends TestCase {
     checkAutoUpdate(label.getFont(), Font.BOLD, 16);
   }
 
+  @Test
   public void testAutoUpdateClash() {
     JLabel label = new JLabel();
     label.setFont(new Font(Font.DIALOG, Font.PLAIN, 12));

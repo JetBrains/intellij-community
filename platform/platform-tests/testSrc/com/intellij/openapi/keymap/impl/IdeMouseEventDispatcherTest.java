@@ -8,23 +8,28 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.MouseShortcut;
 import com.intellij.openapi.keymap.Keymap;
 import com.intellij.openapi.keymap.ex.KeymapManagerEx;
-import com.intellij.testFramework.JUnit38AssumeSupportRunner;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.SkipInHeadlessEnvironment;
+import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.util.ui.JdkConstants;
 import org.jetbrains.annotations.NotNull;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JFrame;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 
-import static org.junit.Assume.assumeFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
-@RunWith(JUnit38AssumeSupportRunner.class)
+@TestApplication
 @SkipInHeadlessEnvironment
-public class IdeMouseEventDispatcherTest extends LightPlatformTestCase {
+public class IdeMouseEventDispatcherTest {
   private static final String OUR_KEYMAP_NAME = "IdeMouseEventDispatcherTestKeymap";
   private static final String OUR_TEST_ACTION = "IdeMouseEventDispatcherTestAction";
   private static final MouseShortcut OUR_SHORTCUT = new MouseShortcut(MouseEvent.BUTTON2, 0, 1);
@@ -40,11 +45,9 @@ public class IdeMouseEventDispatcherTest extends LightPlatformTestCase {
   private int myActionExecutionCount;
   private int myActionActualModifiers;
 
-  @Override
-  public void setUp() throws Exception {
-    assumeFalse("Test cannot be run in headless environment", GraphicsEnvironment.isHeadless());
-
-    super.setUp();
+  @BeforeEach
+  public void setUp() {
+    assumeFalse(GraphicsEnvironment.isHeadless(), "Test cannot be run in headless environment");
 
     ActionManager.getInstance().registerAction(OUR_TEST_ACTION, new EmptyAction());
 
@@ -56,65 +59,71 @@ public class IdeMouseEventDispatcherTest extends LightPlatformTestCase {
     mySavedKeymap = KeymapManagerEx.getInstanceEx().getActiveKeymap();
     KeymapManagerEx.getInstanceEx().setActiveKeymap(keymap);
 
-    myEventSource = new JFrame();
-    myEventSource.setSize(1,1);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myEventSource = new JFrame();
+      myEventSource.setSize(1,1);
+    });
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    try {
-      myEventSource.dispose();
-      KeymapManagerEx.getInstanceEx().getSchemeManager().removeScheme(keymap);
-      KeymapManagerEx.getInstanceEx().setActiveKeymap(mySavedKeymap);
-      ActionManager.getInstance().unregisterAction(OUR_TEST_ACTION);
+  @AfterEach
+  public void tearDown() {
+    if (keymap == null) return;
+    if (myEventSource != null) {
+      EdtTestUtil.runInEdtAndWait(() -> myEventSource.dispose());
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
+    KeymapManagerEx.getInstanceEx().getSchemeManager().removeScheme(keymap);
+    KeymapManagerEx.getInstanceEx().setActiveKeymap(mySavedKeymap);
+    ActionManager.getInstance().unregisterAction(OUR_TEST_ACTION);
   }
 
+  @Test
   public void testActionTriggering() {
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON2)));
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON2)));
     MouseEvent mouseEvent = new MouseEvent(myEventSource, MouseEvent.MOUSE_RELEASED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON2);
-    assertTrue(!myDispatcher.dispatchMouseEvent(mouseEvent) && mouseEvent.isConsumed());
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON2)));
+    assertTrue(!dispatch(mouseEvent) && mouseEvent.isConsumed());
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON2)));
     assertEquals(1, myActionExecutionCount);
   }
 
+  @Test
   public void testActionTriggeringWithModifiers() {
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1)));
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1)));
     MouseEvent mouseEvent = new MouseEvent(myEventSource, MouseEvent.MOUSE_RELEASED, 0, MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1);
-    assertTrue(!myDispatcher.dispatchMouseEvent(mouseEvent) && mouseEvent.isConsumed());
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_CLICKED, 0, MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1)));
+    assertTrue(!dispatch(mouseEvent) && mouseEvent.isConsumed());
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_CLICKED, 0, MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1)));
     assertEquals(1, myActionExecutionCount);
     assertEquals(EXPECTED_MODIFIERS, myActionActualModifiers & EXPECTED_MODIFIERS);
   }
 
+  @Test
   public void testActionTriggeringWithNewModifiers() {
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, NEW_MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1)));
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, NEW_MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1)));
     MouseEvent mouseEvent = new MouseEvent(myEventSource, MouseEvent.MOUSE_RELEASED, 0, NEW_MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1);
-    assertTrue(!myDispatcher.dispatchMouseEvent(mouseEvent) && mouseEvent.isConsumed());
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_CLICKED, 0, NEW_MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1)));
+    assertTrue(!dispatch(mouseEvent) && mouseEvent.isConsumed());
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_CLICKED, 0, NEW_MODIFIERS, 0, 0, 1, false, MouseEvent.BUTTON1)));
     assertEquals(1, myActionExecutionCount);
     assertEquals(EXPECTED_MODIFIERS, myActionActualModifiers & EXPECTED_MODIFIERS);
   }
 
+  @Test
   public void testActionBlocking() {
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON2)));
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON2)));
     MouseEvent dragEvent = new MouseEvent(myEventSource, MouseEvent.MOUSE_DRAGGED, 0, 0, 0, 0, 0, false, MouseEvent.BUTTON2);
-    assertFalse(myDispatcher.dispatchMouseEvent(dragEvent));
-    myDispatcher.blockNextEvents(dragEvent, IdeEventQueue.BlockMode.ACTIONS);
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_RELEASED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON2)));
+    assertFalse(dispatch(dragEvent));
+    EdtTestUtil.runInEdtAndWait(() -> myDispatcher.blockNextEvents(dragEvent, IdeEventQueue.BlockMode.ACTIONS));
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_RELEASED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON2)));
     assertEquals(0, myActionExecutionCount);
   }
 
+  @Test
   public void testModifiersArePickedAtMousePressed() {
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON1)));
-    assertFalse(myDispatcher.dispatchMouseEvent(new MouseEvent(myEventSource, MouseEvent.MOUSE_RELEASED, 0, InputEvent.CTRL_MASK, 0, 0, 1, false, MouseEvent.BUTTON1)));
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false, MouseEvent.BUTTON1)));
+    assertFalse(dispatch(new MouseEvent(myEventSource, MouseEvent.MOUSE_RELEASED, 0, InputEvent.CTRL_MASK, 0, 0, 1, false, MouseEvent.BUTTON1)));
     assertEquals(0, myActionExecutionCount);
+  }
+
+  private boolean dispatch(@NotNull MouseEvent event) {
+    return EdtTestUtil.runInEdtAndGet(() -> myDispatcher.dispatchMouseEvent(event));
   }
 
   private final class EmptyAction extends AnAction {

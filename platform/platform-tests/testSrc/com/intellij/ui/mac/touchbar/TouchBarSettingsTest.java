@@ -7,20 +7,24 @@ import com.intellij.execution.process.ProcessOutput;
 import com.intellij.execution.util.ExecUtil;
 import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.ui.mac.foundation.NSDefaults;
-import junit.framework.TestCase;
-import org.junit.Assume;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-public class TouchBarSettingsTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+public class TouchBarSettingsTest {
   @Test
   public void testGetProcessOutput() {
-    Assume.assumeTrue("NST-unsupported OS", NST.isSupportedOS());
+    assumeTrue(NST.isSupportedOS(), "NST-unsupported OS");
 
     final GeneralCommandLine cmdLine = new GeneralCommandLine("pgrep", "ser");
     try {
       final ProcessOutput out = ExecUtil.execAndGetOutput(cmdLine);
-      assertNotNull("ProcessOutput mustn't be null", out);
-      assertNotNull("ProcessOutput.getStdout() mustn't be null", out.getStdout());
+      assertNotNull(out, "ProcessOutput mustn't be null");
+      assertNotNull(out.getStdout(), "ProcessOutput.getStdout() mustn't be null");
     } catch (ExecutionException e) {
       fail("pgrep failed with exception: " + e.getMessage());
     }
@@ -43,7 +47,7 @@ public class TouchBarSettingsTest extends TestCase {
 
   @Test
   public void testTouchBarSettingsWrite() {
-    Assume.assumeTrue("NST-unsupported OS", NST.isSupportedOS());
+    assumeTrue(NST.isSupportedOS(), "NST-unsupported OS");
     assertNull(NSDefaults.testTouchBarSettingsWrite());
   }
 }

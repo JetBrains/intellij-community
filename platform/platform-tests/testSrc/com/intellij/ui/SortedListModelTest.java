@@ -4,7 +4,7 @@ package com.intellij.ui;
 import com.intellij.util.containers.ContainerUtil;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.event.ListDataEvent;
 import javax.swing.event.ListDataListener;
@@ -12,9 +12,12 @@ import java.util.Comparator;
 import java.util.Iterator;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
-public class SortedListModelTest extends TestCase {
+public class SortedListModelTest {
   private final SortedListModel<String> myModel = new SortedListModel<>(Comparator.naturalOrder());
+  @Test
   public void testAdding() {
     myModel.setAll(new String[]{"5", "0", "9"});
     assertThat(myModel.getItems()).containsExactly("0", "5", "9");
@@ -24,11 +27,13 @@ public class SortedListModelTest extends TestCase {
     assertThat(myModel.getItems()).containsExactly("0", "1", "3", "3", "4", "4", "5", "7", "9");
   }
 
+  @Test
   public void testAccessingViaIterator() {
     myModel.setAll(new String[]{"1", "2", "3", "4"});
     assertThat(ContainerUtil.collect(myModel.iterator())).isEqualTo(myModel.getItems());
   }
 
+  @Test
   public void testRemoveViaIterator() {
     myModel.setAll(new String[]{"1", "2", "3", "4"});
     Iterator iterator = myModel.iterator();

@@ -3,19 +3,13 @@ package com.intellij.wm
 
 import com.intellij.openapi.wm.ToolWindowAnchor
 import com.intellij.openapi.wm.impl.WindowInfoImpl
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.assertions.doSerializerTest
-import org.junit.ClassRule
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 import java.awt.Rectangle
 
+@TestApplication
 internal class WindowInfoTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule()
-  }
-
   @Test
   fun test() {
     val a = WindowInfoImpl()

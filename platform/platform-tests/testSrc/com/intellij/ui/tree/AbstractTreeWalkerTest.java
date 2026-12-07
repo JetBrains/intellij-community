@@ -2,7 +2,7 @@
 package com.intellij.ui.tree;
 
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
@@ -13,7 +13,7 @@ import java.util.concurrent.TimeoutException;
 
 import static com.intellij.ui.tree.TreeTestUtil.node;
 import static com.intellij.util.ReflectionUtil.getField;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class AbstractTreeWalkerTest {
   private final static boolean PRINT = false;
@@ -425,7 +425,7 @@ public class AbstractTreeWalkerTest {
 
   private static void assertResult(Walker walker, TreePath expected) {
     try {
-      assertEquals("unexpected result", expected, walker.promise().blockingGet(1));
+      assertEquals(expected, walker.promise().blockingGet(1), "unexpected result");
     }
     catch (TimeoutException | ExecutionException e) {
       throw new AssertionError(e);

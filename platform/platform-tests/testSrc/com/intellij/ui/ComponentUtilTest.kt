@@ -1,20 +1,13 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ui
 
-import com.intellij.testFramework.UsefulTestCase
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import java.awt.Component
 import java.awt.Point
 import javax.swing.JPanel
 
-@RunWith(JUnit4::class)
-internal class ComponentUtilTest : UsefulTestCase() {
-
-  override fun runInDispatchThread(): Boolean = true
-
+internal class ComponentUtilTest {
   @Test
   fun `convertPoint - to the same component`() {
     val c = JPanel()

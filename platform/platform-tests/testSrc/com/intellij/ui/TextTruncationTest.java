@@ -2,11 +2,12 @@
 package com.intellij.ui;
 
 import com.intellij.util.ui.SwingHelper;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class TextTruncationTest {
   @Test
@@ -28,8 +29,8 @@ public class TextTruncationTest {
       width += calculator.stringWidth(SwingHelper.ELLIPSIS) + calculator.stringWidth(SwingHelper.ERROR_STR);
     }
     final String result = SwingHelper.truncateStringWithEllipsis(string, width, calculator);
-    if (equals) Assert.assertEquals(truncated, result);
-    else Assert.assertEquals(truncated + SwingHelper.ELLIPSIS, result);
+    if (equals) assertEquals(truncated, result);
+    else assertEquals(truncated + SwingHelper.ELLIPSIS, result);
   }
 
   private static final class MyWidthCalculator implements SwingHelper.WidthCalculator {

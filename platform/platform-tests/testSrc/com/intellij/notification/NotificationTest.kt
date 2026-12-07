@@ -5,12 +5,19 @@ import com.intellij.notification.impl.NotificationsConfigurationImpl
 import com.intellij.notification.impl.ui.NotificationsUtil
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * @author Alexander Lobas
  */
-class NotificationTest : LightPlatformTestCase() {
+@TestApplication
+class NotificationTest {
+  @Test
   fun testMessages() {
     assertEquals("Title (Subtitle): Content", buildStatusMessage("Title", "Subtitle", "Content"))
 
@@ -52,6 +59,7 @@ class NotificationTest : LightPlatformTestCase() {
     return NotificationsUtil.buildStatusMessage(notification)
   }
 
+  @Test
   fun testNotificationLocationConfiguration() {
     val configuration = NotificationsConfigurationImpl()
     assertEquals(NotificationLocation.getDefaultLocation(), configuration.notificationLocation)
@@ -68,6 +76,7 @@ class NotificationTest : LightPlatformTestCase() {
     }
   }
 
+  @Test
   fun testNotificationLocationFlags() {
     assertTrue(NotificationLocation.TOP_LEFT.isTop)
     assertTrue(NotificationLocation.TOP_LEFT.isLeft)

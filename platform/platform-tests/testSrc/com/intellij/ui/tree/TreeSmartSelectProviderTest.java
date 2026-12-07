@@ -1,10 +1,8 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ui.tree;
 
-import com.intellij.testFramework.TestApplicationManager;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.JTree;
 import javax.swing.tree.DefaultTreeModel;
@@ -16,7 +14,10 @@ import static com.intellij.ui.tree.TreeTestUtil.node;
 import static com.intellij.util.ui.tree.TreeUtil.promiseExpandAll;
 import static com.intellij.util.ui.tree.TreeUtilTest.waitForTestOnEDT;
 import static java.awt.EventQueue.isDispatchThread;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
+@TestApplication
 public class TreeSmartSelectProviderTest {
   private final TreeSmartSelectProvider provider = new TreeSmartSelectProvider();
 
@@ -60,11 +61,6 @@ public class TreeSmartSelectProviderTest {
       select(tree, row);
       testDecrease(tree, expected, expected);
     });
-  }
-
-  @Before
-  public void setUp() {
-    TestApplicationManager.getInstance();
   }
 
   @Test
@@ -799,7 +795,7 @@ public class TreeSmartSelectProviderTest {
     expandAll(tree);
     waitForTestOnEDT(() -> {
       tree.setSelectionRow(10);
-      Assert.assertEquals(15, tree.getRowCount());
+      assertEquals(15, tree.getRowCount());
       assertTree(tree, """
         -/
          -ktor
@@ -879,7 +875,7 @@ public class TreeSmartSelectProviderTest {
 
   private static void assertTree(JTree tree, String expected) {
     String actual = new TreeTestUtil(tree).withSelection().toString();
-    Assert.assertEquals(expected, !tree.isRootVisible() ? "-Root\n" + actual : actual);
+    assertEquals(expected, !tree.isRootVisible() ? "-Root\n" + actual : actual);
   }
 
   private static void test(Consumer<? super JTree> consumer) {
@@ -927,7 +923,7 @@ public class TreeSmartSelectProviderTest {
   }
 
   private static void expandAll(JTree tree) {
-    Assert.assertFalse("unexpected thread", isDispatchThread());
+    assertFalse(isDispatchThread(), "unexpected thread");
     try {
       // the following method expands nodes on EDT,
       // so in this case we should pause the main thread

@@ -4,7 +4,7 @@ package com.intellij.ui
 import com.intellij.ide.ui.customization.loadCustomIcon
 import com.intellij.openapi.util.IconLoader
 import com.intellij.testFramework.PlatformTestUtil
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class CustomIconLoadingTest {
   @Test

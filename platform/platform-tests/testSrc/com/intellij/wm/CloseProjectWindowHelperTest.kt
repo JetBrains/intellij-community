@@ -1,32 +1,28 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.wm
 
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.wm.impl.CloseProjectWindowHelper
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.runInEdtAndWait
-import org.junit.ClassRule
-import org.junit.Test
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class CloseProjectWindowHelperTest {
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule()
-  }
-
   @Test
-  fun `on Windows closing last project leads to exit`() {
+  fun `on Windows closing last project leads to exit`(): Unit = timeoutRunBlocking {
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = false
 
       override fun getNumberOfOpenedProjects() = 1
     }
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       helper.windowClosing(null)
     }
 
@@ -35,14 +31,14 @@ class CloseProjectWindowHelperTest {
   }
 
   @Test
-  fun `on macOS closing last project leads to show welcome screen`() {
+  fun `on macOS closing last project leads to show welcome screen`(): Unit = timeoutRunBlocking {
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = true
 
       override fun getNumberOfOpenedProjects() = 1
     }
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       helper.windowClosing(null)
     }
 
@@ -52,14 +48,14 @@ class CloseProjectWindowHelperTest {
 
   // well, not clear is listener will be called for the case when no opened projects at all, but just to be sure
   @Test
-  fun `on Windows closing if no opened projects leads to exit`() {
+  fun `on Windows closing if no opened projects leads to exit`(): Unit = timeoutRunBlocking {
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = false
 
       override fun getNumberOfOpenedProjects() = 0
     }
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       helper.windowClosing(null)
     }
 
@@ -68,14 +64,14 @@ class CloseProjectWindowHelperTest {
   }
 
   @Test
-  fun `on macOS closing if no opened projects leads to exit`() {
+  fun `on macOS closing if no opened projects leads to exit`(): Unit = timeoutRunBlocking {
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = true
 
       override fun getNumberOfOpenedProjects() = 0
     }
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       helper.windowClosing(null)
     }
 
@@ -84,7 +80,7 @@ class CloseProjectWindowHelperTest {
   }
 
   @Test
-  fun `on macOS closing a tab with tabbed project view`() {
+  fun `on macOS closing a tab with tabbed project view`(): Unit = timeoutRunBlocking {
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = true
 
@@ -93,7 +89,7 @@ class CloseProjectWindowHelperTest {
       override fun couldReturnToWelcomeScreen(projects: Array<Project>): Boolean = false
     }
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       helper.windowClosing(null)
     }
 
@@ -102,7 +98,7 @@ class CloseProjectWindowHelperTest {
   }
 
   @Test
-  fun `on macOS closing an application with tabbed project view when should show welcome screen`() {
+  fun `on macOS closing an application with tabbed project view when should show welcome screen`(): Unit = timeoutRunBlocking {
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = true
 
@@ -111,7 +107,7 @@ class CloseProjectWindowHelperTest {
       override fun couldReturnToWelcomeScreen(projects: Array<Project>): Boolean = true
     }
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       helper.windowClosing(null)
     }
 
@@ -120,7 +116,7 @@ class CloseProjectWindowHelperTest {
   }
 
   @Test
-  fun `on macOS closing an application with tabbed project view when should not show welcome screen`() {
+  fun `on macOS closing an application with tabbed project view when should not show welcome screen`(): Unit = timeoutRunBlocking {
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = true
 
@@ -129,7 +125,7 @@ class CloseProjectWindowHelperTest {
       override fun couldReturnToWelcomeScreen(projects: Array<Project>): Boolean = false
     }
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       helper.windowClosing(null)
     }
 
@@ -138,7 +134,7 @@ class CloseProjectWindowHelperTest {
   }
 
   @Test
-  fun `on Windows closing a frame with project tabs closes the tab group`() {
+  fun `on Windows closing a frame with project tabs closes the tab group`(): Unit = timeoutRunBlocking {
     val project = ProjectManager.getInstance().defaultProject
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = false
@@ -147,7 +143,7 @@ class CloseProjectWindowHelperTest {
       override fun getTabGroupProjectsToClose(project: Project?): List<Project> = listOfNotNull(project)
     }
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       helper.windowClosing(project)
     }
 
@@ -157,7 +153,7 @@ class CloseProjectWindowHelperTest {
   }
 
   @Test
-  fun `on Windows closing a tab with project tabs closes only the tab`() {
+  fun `on Windows closing a tab with project tabs closes only the tab`(): Unit = timeoutRunBlocking {
     val project = ProjectManager.getInstance().defaultProject
     val helper = object : TestCloseProjectWindowHelper() {
       override val isMacSystemMenu = false
@@ -166,7 +162,7 @@ class CloseProjectWindowHelperTest {
       override fun getTabGroupProjectsToClose(project: Project?): List<Project> = emptyList()
     }
 
-    runInEdtAndWait {
+    withContext(Dispatchers.EDT) {
       helper.windowClosing(project)
     }
 

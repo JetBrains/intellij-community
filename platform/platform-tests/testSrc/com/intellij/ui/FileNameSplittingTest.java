@@ -18,19 +18,23 @@ package com.intellij.ui;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.ui.FilePathSplittingPolicy;
-import junit.framework.TestCase;
 import org.jetbrains.annotations.NonNls;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * author: lesya
  */
-public class FileNameSplittingTest extends TestCase {
+public class FileNameSplittingTest {
   private static final File FILE = new File("c:/dir1/dir2/dir3/dir4/file.txt");
 
   private FilePathSplittingPolicy myPolicy;
 
+  @Test
   public void testSplitByLetter() {
     myPolicy = FilePathSplittingPolicy.SPLIT_BY_LETTER;
     @NonNls String[] expectedStrings = {
@@ -72,6 +76,7 @@ public class FileNameSplittingTest extends TestCase {
 
   }
 
+  @Test
   public void testSplitByFileSeparator(){
     myPolicy = FilePathSplittingPolicy.SPLIT_BY_SEPARATOR;
     @NonNls String[] expectedStrings = {
@@ -110,13 +115,14 @@ public class FileNameSplittingTest extends TestCase {
     for (int i = 0; i < expectedStrings.length; i++) {
       int count = i + 1;
       String expectedString = expectedStrings[i];
-      assertTrue(expectedString,  expectedString.length() <= count || i < 3);
+      assertTrue(expectedString.length() <= count || i < 3,  expectedString);
       doTest(expectedString, count);
     }
 
   }
 
   @PerformanceUnitTest
+  @Test
   public void testPerformance() {
     myPolicy = FilePathSplittingPolicy.SPLIT_BY_SEPARATOR;
 

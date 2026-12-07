@@ -9,9 +9,11 @@ import com.intellij.openapi.actionSystem.MouseShortcut;
 import com.intellij.openapi.actionSystem.Shortcut;
 import com.intellij.openapi.actionSystem.ex.ActionManagerEx;
 import com.intellij.openapi.keymap.Keymap;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.swing.KeyStroke;
 import java.awt.event.InputEvent;
@@ -22,8 +24,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class KeymapTest extends LightPlatformTestCase {
+@TestApplication
+public class KeymapTest {
   private static final String ACTION_1 = "ACTION_1";
   private static final String ACTION_2 = "ACTION_2";
   private static final String ACTION_NON_EXISTENT = "NON_EXISTENT";
@@ -43,10 +50,8 @@ public class KeymapTest extends LightPlatformTestCase {
   private KeymapImpl parent;
   private KeymapImpl child;
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-
+  @BeforeEach
+  public void setUp() {
     parent = new KeymapImpl();
     parent.setName("Parent");
     parent.setCanModify(false);
@@ -61,34 +66,36 @@ public class KeymapTest extends LightPlatformTestCase {
     child.addShortcut(ACTION_1, shortcutA);
   }
 
+  @Test
   public void testParentAndChildShortcuts() {
     assertTrue(parent.hasOwnActionId(ACTION_1));
     assertTrue(parent.hasOwnActionId(ACTION_2));
     assertFalse(parent.hasOwnActionId(ACTION_NON_EXISTENT));
 
-    assertSameElements(parent.getShortcuts(ACTION_1), shortcut1);
-    assertSameElements(parent.getShortcuts(ACTION_2), shortcut2);
-    assertSameElements(parent.getShortcuts(ACTION_NON_EXISTENT));
+    assertThat(parent.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcut1);
+    assertThat(parent.getShortcuts(ACTION_2)).containsExactlyInAnyOrder(shortcut2);
+    assertThat(parent.getShortcuts(ACTION_NON_EXISTENT)).isEmpty();
 
-    assertSameElements(parent.getActionIdList(shortcut1), ACTION_1);
-    assertSameElements(parent.getActionIdList(shortcut2), ACTION_2);
-    assertSameElements(parent.getActionIdList(shortcutA));
-    assertSameElements(parent.getActionIdList(shortcutB));
+    assertThat(parent.getActionIdList(shortcut1)).containsExactlyInAnyOrder(ACTION_1);
+    assertThat(parent.getActionIdList(shortcut2)).containsExactlyInAnyOrder(ACTION_2);
+    assertThat(parent.getActionIdList(shortcutA)).isEmpty();
+    assertThat(parent.getActionIdList(shortcutB)).isEmpty();
 
     assertTrue(child.hasOwnActionId(ACTION_1));
     assertFalse(child.hasOwnActionId(ACTION_2));
     assertFalse(child.hasOwnActionId(ACTION_NON_EXISTENT));
 
-    assertSameElements(child.getShortcuts(ACTION_1), shortcut1, shortcutA);
-    assertSameElements(child.getShortcuts(ACTION_2), shortcut2);
-    assertSameElements(child.getShortcuts(ACTION_NON_EXISTENT));
+    assertThat(child.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcut1, shortcutA);
+    assertThat(child.getShortcuts(ACTION_2)).containsExactlyInAnyOrder(shortcut2);
+    assertThat(child.getShortcuts(ACTION_NON_EXISTENT)).isEmpty();
 
-    assertSameElements(child.getActionIdList(shortcut1), ACTION_1);
-    assertSameElements(child.getActionIdList(shortcut2), ACTION_2);
-    assertSameElements(child.getActionIdList(shortcutA), ACTION_1);
-    assertSameElements(child.getActionIdList(shortcutB));
+    assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(ACTION_1);
+    assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(ACTION_2);
+    assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(ACTION_1);
+    assertThat(child.getActionIdList(shortcutB)).isEmpty();
   }
 
+  @Test
   public void testKeyboardGestureShortcutSerialization() {
     String actionId = "GESTURE_ACTION";
     Shortcut shortcut = KeyboardModifierGestureShortcut.newInstance(KeyboardGestureAction.ModifierType.dblClick,
@@ -108,6 +115,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(shortcutElement.getAttributeValue("keyboard-gesture-shortcut")).isNull();
   }
 
+  @Test
   public void testKeyboardGestureShortcutWriteReadRoundTrip() {
     String actionId = "GESTURE_ACTION";
     Shortcut bareCtrl = KeyboardModifierGestureShortcut.newInstance(KeyboardGestureAction.ModifierType.dblClick,
@@ -126,6 +134,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(restored.getShortcuts(actionId)).containsExactlyInAnyOrder(bareCtrl, altCtrl);
   }
 
+  @Test
   public void testMultipleKeyboardGestureShortcutsForOneAction() {
     String actionId = "GESTURE_ACTION";
     Shortcut doubleCtrl = KeyboardModifierGestureShortcut.newInstance(KeyboardGestureAction.ModifierType.dblClick,
@@ -141,6 +150,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(parent.getActionIdList(altDoubleCtrl)).containsExactly(actionId);
   }
 
+  @Test
   public void testKeyboardGestureShortcutLookupRequiresSameDoubledModifierKey() {
     String doubleCtrlActionId = "DOUBLE_CTRL_ACTION";
     String doubleAltActionId = "DOUBLE_ALT_ACTION";
@@ -156,6 +166,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(parent.getActionIdList(ctrlDoubleAlt)).containsExactly(doubleAltActionId);
   }
 
+  @Test
   public void testRemovingShortcutsFromParentAndChild() {
     parent.removeShortcut(ACTION_1, shortcut1);
 
@@ -163,32 +174,33 @@ public class KeymapTest extends LightPlatformTestCase {
     assertTrue(parent.hasOwnActionId(ACTION_2));
     assertFalse(parent.hasOwnActionId(ACTION_NON_EXISTENT));
 
-    assertSameElements(parent.getShortcuts(ACTION_1));
-    assertSameElements(parent.getShortcuts(ACTION_2), shortcut2);
+    assertThat(parent.getShortcuts(ACTION_1)).isEmpty();
+    assertThat(parent.getShortcuts(ACTION_2)).containsExactlyInAnyOrder(shortcut2);
 
-    assertSameElements(parent.getActionIdList(shortcut1));
-    assertSameElements(parent.getActionIdList(shortcut2), ACTION_2);
+    assertThat(parent.getActionIdList(shortcut1)).isEmpty();
+    assertThat(parent.getActionIdList(shortcut2)).containsExactlyInAnyOrder(ACTION_2);
 
     // child keymap still lists inherited shortcut
-    assertSameElements(child.getShortcuts(ACTION_1), shortcut1, shortcutA);
+    assertThat(child.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcut1, shortcutA);
 
     child.removeShortcut(ACTION_1, shortcut1);
-    assertSameElements(child.getShortcuts(ACTION_1), shortcutA);
-    assertSameElements(child.getActionIdList(shortcut1));
-    assertSameElements(child.getActionIdList(shortcutA), ACTION_1);
+    assertThat(child.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcutA);
+    assertThat(child.getActionIdList(shortcut1)).isEmpty();
+    assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(ACTION_1);
     assertTrue(child.hasOwnActionId(ACTION_1));
 
     child.removeShortcut(ACTION_1, shortcutA);
-    assertSameElements(child.getShortcuts(ACTION_1));
-    assertSameElements(child.getActionIdList(shortcutA));
+    assertThat(child.getShortcuts(ACTION_1)).isEmpty();
+    assertThat(child.getActionIdList(shortcutA)).isEmpty();
     assertFalse(child.hasOwnActionId(ACTION_1)); // since equal to parent list
 
     child.removeShortcut(ACTION_2, shortcut2);
-    assertSameElements(child.getShortcuts(ACTION_2));
-    assertSameElements(child.getActionIdList(shortcut2));
+    assertThat(child.getShortcuts(ACTION_2)).isEmpty();
+    assertThat(child.getActionIdList(shortcut2)).isEmpty();
     assertTrue(child.hasOwnActionId(ACTION_2)); // since different from parent list
   }
 
+  @Test
   public void testRemovingShortcutFromChildWhenInheritedDontChangeTheListIfShortcutIsAbsent() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -214,6 +226,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(child.getShortcuts(ACTION_2)).containsExactly(shortcut2, shortcutB);
   }
 
+  @Test
   public void testRemovingShortcutFirst() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -226,6 +239,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(child.getShortcuts(ACTION_2)).containsExactly(shortcutA, shortcutB);
   }
 
+  @Test
   public void testRemoveMouseShortcut() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -262,6 +276,7 @@ public class KeymapTest extends LightPlatformTestCase {
   //  }
   //}
 
+  @Test
   public void testChangingMouseShortcutInGrandChild() {
     MouseShortcut mouseShortcut = new MouseShortcut(MouseEvent.BUTTON1, 0, 1);
     parent.addShortcut(ACTION_2, mouseShortcut);
@@ -271,6 +286,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(grandChild.getActionIdList(mouseShortcut)).containsExactly(ACTION_1);
   }
 
+  @Test
   public void testRemovingShortcutLast() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -283,6 +299,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(child.getShortcuts(ACTION_2)).containsExactly(shortcut2, shortcutA);
   }
 
+  @Test
   public void testRemovingShortcutFromChildWhenInherited() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -291,18 +308,19 @@ public class KeymapTest extends LightPlatformTestCase {
     parent.addShortcut(ACTION_1, shortcut2);
 
     assertTrue(parent.hasOwnActionId(ACTION_1));
-    assertSameElements(parent.getShortcuts(ACTION_1), shortcut1, shortcut2);
+    assertThat(parent.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcut1, shortcut2);
     assertFalse(child.hasOwnActionId(ACTION_1));
-    assertSameElements(child.getShortcuts(ACTION_1), shortcut1, shortcut2);
+    assertThat(child.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcut1, shortcut2);
 
     child.removeShortcut(ACTION_1, shortcut1);
 
     assertTrue(parent.hasOwnActionId(ACTION_1));
-    assertSameElements(parent.getShortcuts(ACTION_1), shortcut1, shortcut2);
+    assertThat(parent.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcut1, shortcut2);
     assertTrue(child.hasOwnActionId(ACTION_1));
-    assertSameElements(child.getShortcuts(ACTION_1), shortcut2);
+    assertThat(child.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcut2);
   }
 
+  @Test
   public void testRemovingShortcutFromChildWhenInheritedAndBound() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -316,41 +334,42 @@ public class KeymapTest extends LightPlatformTestCase {
       parent.addShortcut(BASE, shortcut2);
 
       assertTrue(parent.hasOwnActionId(BASE));
-      assertSameElements(parent.getShortcuts(BASE), shortcut1, shortcut2);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
 
       assertFalse(child.hasOwnActionId(BASE));
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
       assertFalse(child.hasOwnActionId(DEPENDENT));
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
 
       // child::BASE don't have it's own mapping
       child.removeShortcut(DEPENDENT, shortcut1);
 
       assertFalse(child.hasOwnActionId(BASE));
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
       assertTrue(child.hasOwnActionId(DEPENDENT));
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut2);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut2);
 
       child.clearOwnActionsIds();
 
       // child::BASE has it's own mapping
       child.addShortcut(BASE, shortcutA);
       assertTrue(child.hasOwnActionId(BASE));
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2, shortcutA);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
       assertFalse(child.hasOwnActionId(DEPENDENT));
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2, shortcutA);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
 
       child.removeShortcut(DEPENDENT, shortcut1);
       assertTrue(child.hasOwnActionId(BASE));
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2, shortcutA);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
       assertTrue(child.hasOwnActionId(DEPENDENT));
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut2, shortcutA);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut2, shortcutA);
     }
     finally {
       ActionManagerEx.getInstanceEx().unbindShortcuts(DEPENDENT);
     }
   }
 
+  @Test
   public void testRemovingShortcutNotInheritedBoundAndNotBound() {
     KeymapImpl standalone = new KeymapImpl();
     standalone.setName("standalone");
@@ -382,8 +401,8 @@ public class KeymapTest extends LightPlatformTestCase {
       assertFalse(standalone.hasOwnActionId(ACTION_2));
       assertTrue(standalone.hasOwnActionId(BASE1));
       assertTrue(standalone.hasOwnActionId(DEPENDENT1));
-      assertSameElements(standalone.getShortcuts(BASE1), shortcut1);
-      assertSameElements(standalone.getShortcuts(DEPENDENT1));
+      assertThat(standalone.getShortcuts(BASE1)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(standalone.getShortcuts(DEPENDENT1)).isEmpty();
       assertFalse(standalone.hasOwnActionId(BASE2));
       assertFalse(standalone.hasOwnActionId(DEPENDENT2));
     }
@@ -393,29 +412,31 @@ public class KeymapTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testResettingMappingInChild() {
-    assertSameElements(child.getShortcuts(ACTION_1), shortcut1, shortcutA);
-    assertSameElements(child.getActionIdList(shortcut1), ACTION_1);
-    assertSameElements(child.getActionIdList(shortcutA), ACTION_1);
+    assertThat(child.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcut1, shortcutA);
+    assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(ACTION_1);
+    assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(ACTION_1);
     assertTrue(child.hasOwnActionId(ACTION_1));
 
     child.clearOwnActionsId(ACTION_1);
-    assertSameElements(child.getShortcuts(ACTION_1), shortcut1);
-    assertSameElements(child.getActionIdList(shortcut1), ACTION_1);
-    assertSameElements(child.getActionIdList(shortcutA));
+    assertThat(child.getShortcuts(ACTION_1)).containsExactlyInAnyOrder(shortcut1);
+    assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(ACTION_1);
+    assertThat(child.getActionIdList(shortcutA)).isEmpty();
     assertFalse(child.hasOwnActionId(ACTION_1));
 
     child.removeShortcut(ACTION_2, shortcut2);
-    assertSameElements(child.getShortcuts(ACTION_2));
-    assertSameElements(child.getActionIdList(shortcut2));
+    assertThat(child.getShortcuts(ACTION_2)).isEmpty();
+    assertThat(child.getActionIdList(shortcut2)).isEmpty();
     assertTrue(child.hasOwnActionId(ACTION_2));
     child.clearOwnActionsId(ACTION_2);
 
-    assertSameElements(child.getShortcuts(ACTION_2), shortcut2);
-    assertSameElements(child.getActionIdList(shortcut2), ACTION_2);
+    assertThat(child.getShortcuts(ACTION_2)).containsExactlyInAnyOrder(shortcut2);
+    assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(ACTION_2);
     assertFalse(child.hasOwnActionId(ACTION_2));
   }
 
+  @Test
   public void testChangingAndResettingBoundShortcutsInParentKeymap() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -425,13 +446,13 @@ public class KeymapTest extends LightPlatformTestCase {
 
     ActionManagerEx.getInstanceEx().bindShortcuts(BASE, DEPENDENT);
     try {
-      assertSameElements(parent.getShortcuts(BASE));
-      assertSameElements(parent.getShortcuts(DEPENDENT));
-      assertSameElements(parent.getActionIdList(shortcut1));
+      assertThat(parent.getShortcuts(BASE)).isEmpty();
+      assertThat(parent.getShortcuts(DEPENDENT)).isEmpty();
+      assertThat(parent.getActionIdList(shortcut1)).isEmpty();
 
-      assertSameElements(child.getShortcuts(BASE));
-      assertSameElements(child.getShortcuts(DEPENDENT));
-      assertSameElements(child.getActionIdList(shortcut1));
+      assertThat(child.getShortcuts(BASE)).isEmpty();
+      assertThat(child.getShortcuts(DEPENDENT)).isEmpty();
+      assertThat(child.getActionIdList(shortcut1)).isEmpty();
 
       parent.addShortcut(BASE, shortcut1);
 
@@ -440,15 +461,15 @@ public class KeymapTest extends LightPlatformTestCase {
       //  DEPENDENT -> BASE
       // child:
       //  -
-      assertSameElements(parent.getShortcuts(BASE), shortcut1);
-      assertSameElements(parent.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(parent.getActionIdList(shortcut1), BASE, DEPENDENT);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(parent.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(parent.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
       assertTrue(parent.hasOwnActionId(BASE));
       assertFalse(parent.hasOwnActionId(DEPENDENT));
 
-      assertSameElements(child.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
       assertFalse(child.hasOwnActionId(BASE));
       assertFalse(child.hasOwnActionId(DEPENDENT));
 
@@ -460,10 +481,10 @@ public class KeymapTest extends LightPlatformTestCase {
       //  BASE -> shortcut1, shortcut2
       //  DEPENDENT -> child:BASE
       child.addShortcut(BASE, shortcut2);
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2), BASE, DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
       assertTrue(child.hasOwnActionId(BASE));
       assertFalse(child.hasOwnActionId(DEPENDENT));
 
@@ -476,18 +497,18 @@ public class KeymapTest extends LightPlatformTestCase {
       //  DEPENDENT -> child:BASE
       parent.addShortcut(BASE, shortcutA);
       // parent
-      assertSameElements(parent.getShortcuts(BASE), shortcut1, shortcutA);
-      assertSameElements(parent.getShortcuts(DEPENDENT), shortcut1, shortcutA);
-      assertSameElements(parent.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(parent.getActionIdList(shortcutA), BASE, DEPENDENT);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcutA);
+      assertThat(parent.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcutA);
+      assertThat(parent.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(parent.getActionIdList(shortcutA)).containsExactlyInAnyOrder(BASE, DEPENDENT);
       assertTrue(parent.hasOwnActionId(BASE));
       assertFalse(parent.hasOwnActionId(DEPENDENT));
       // child is not affected since the action is overridden
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutA));
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcutA)).isEmpty();
       assertTrue(child.hasOwnActionId(BASE));
       assertFalse(child.hasOwnActionId(DEPENDENT));
 
@@ -501,21 +522,21 @@ public class KeymapTest extends LightPlatformTestCase {
       parent.removeShortcut(BASE, shortcutA);
       parent.addShortcut(DEPENDENT, shortcutB);
       // parent
-      assertSameElements(parent.getShortcuts(BASE), shortcut1);
-      assertSameElements(parent.getShortcuts(DEPENDENT), shortcut1, shortcutB);
-      assertSameElements(parent.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(parent.getActionIdList(shortcut2));
-      assertSameElements(parent.getActionIdList(shortcutA));
-      assertSameElements(parent.getActionIdList(shortcutB), DEPENDENT);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(parent.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcutB);
+      assertThat(parent.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(parent.getActionIdList(shortcut2)).isEmpty();
+      assertThat(parent.getActionIdList(shortcutA)).isEmpty();
+      assertThat(parent.getActionIdList(shortcutB)).containsExactlyInAnyOrder(DEPENDENT);
       assertTrue(parent.hasOwnActionId(BASE));
       assertTrue(parent.hasOwnActionId(DEPENDENT));
       // child
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutA));
-      assertSameElements(child.getActionIdList(shortcutB));
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcutA)).isEmpty();
+      assertThat(child.getActionIdList(shortcutB)).isEmpty();
       assertTrue(child.hasOwnActionId(BASE));
       assertFalse(child.hasOwnActionId(DEPENDENT));
 
@@ -527,12 +548,12 @@ public class KeymapTest extends LightPlatformTestCase {
       //  BASE -> shortcut1, shortcut2
       //  DEPENDENT -> shortcut1, shortcut2, shortcutA
       child.addShortcut(DEPENDENT, shortcutA);
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2, shortcutA);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutA), DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutB));
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(DEPENDENT);
+      assertThat(child.getActionIdList(shortcutB)).isEmpty();
       assertTrue(child.hasOwnActionId(BASE));
       assertTrue(child.hasOwnActionId(DEPENDENT));
     }
@@ -541,6 +562,7 @@ public class KeymapTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testChangingAndResettingBoundShortcutsInChildKeymap() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -550,13 +572,13 @@ public class KeymapTest extends LightPlatformTestCase {
 
     ActionManagerEx.getInstanceEx().bindShortcuts(BASE, DEPENDENT);
     try {
-      assertSameElements(parent.getShortcuts(BASE));
-      assertSameElements(parent.getShortcuts(DEPENDENT));
-      assertSameElements(parent.getActionIdList(shortcut1));
+      assertThat(parent.getShortcuts(BASE)).isEmpty();
+      assertThat(parent.getShortcuts(DEPENDENT)).isEmpty();
+      assertThat(parent.getActionIdList(shortcut1)).isEmpty();
 
-      assertSameElements(child.getShortcuts(BASE));
-      assertSameElements(child.getShortcuts(DEPENDENT));
-      assertSameElements(child.getActionIdList(shortcut1));
+      assertThat(child.getShortcuts(BASE)).isEmpty();
+      assertThat(child.getShortcuts(DEPENDENT)).isEmpty();
+      assertThat(child.getActionIdList(shortcut1)).isEmpty();
 
       parent.addShortcut(BASE, shortcut1);
 
@@ -565,15 +587,15 @@ public class KeymapTest extends LightPlatformTestCase {
       //  DEPENDENT -> BASE
       // child:
       //  -
-      assertSameElements(parent.getShortcuts(BASE), shortcut1);
-      assertSameElements(parent.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(parent.getActionIdList(shortcut1), BASE, DEPENDENT);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(parent.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(parent.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
       assertTrue(parent.hasOwnActionId(BASE));
       assertFalse(parent.hasOwnActionId(DEPENDENT));
 
-      assertSameElements(child.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
       assertFalse(child.hasOwnActionId(BASE));
       assertFalse(child.hasOwnActionId(DEPENDENT));
 
@@ -585,10 +607,10 @@ public class KeymapTest extends LightPlatformTestCase {
       //  BASE -> shortcut1, shortcut2
       //  DEPENDENT -> child:BASE
       child.addShortcut(BASE, shortcut2);
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2), BASE, DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
       assertTrue(child.hasOwnActionId(BASE));
       assertFalse(child.hasOwnActionId(DEPENDENT));
 
@@ -600,11 +622,11 @@ public class KeymapTest extends LightPlatformTestCase {
       //  BASE -> shortcut1, shortcut2
       //  DEPENDENT -> shortcut1, shortcut2, shortcutA
       child.addShortcut(DEPENDENT, shortcutA);
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2, shortcutA);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutA), DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(DEPENDENT);
       assertTrue(child.hasOwnActionId(BASE));
       assertTrue(child.hasOwnActionId(DEPENDENT));
 
@@ -616,11 +638,11 @@ public class KeymapTest extends LightPlatformTestCase {
       //  BASE -> shortcut2
       //  DEPENDENT -> shortcut1, shortcut2, shortcutA
       child.removeShortcut(BASE, shortcut1);
-      assertSameElements(child.getShortcuts(BASE), shortcut2);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2, shortcutA);
-      assertSameElements(child.getActionIdList(shortcut1), DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutA), DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut2);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(DEPENDENT);
       assertTrue(child.hasOwnActionId(BASE));
       assertTrue(child.hasOwnActionId(DEPENDENT));
 
@@ -632,11 +654,11 @@ public class KeymapTest extends LightPlatformTestCase {
       //  BASE -> -
       //  DEPENDENT -> shortcut1, shortcut2, shortcutA
       child.removeShortcut(BASE, shortcut2);
-      assertSameElements(child.getShortcuts(BASE));
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2, shortcutA);
-      assertSameElements(child.getActionIdList(shortcut1), DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2), DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutA), DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).isEmpty();
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(DEPENDENT);
+      assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(DEPENDENT);
       assertTrue(child.hasOwnActionId(BASE));
       assertTrue(child.hasOwnActionId(DEPENDENT));
 
@@ -648,11 +670,11 @@ public class KeymapTest extends LightPlatformTestCase {
       //  BASE -> parent:BASE
       //  DEPENDENT -> shortcut1, shortcut2, shortcutA
       child.clearOwnActionsId(BASE);
-      assertSameElements(child.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2, shortcutA);
-      assertSameElements(child.getActionIdList(shortcut1), DEPENDENT, BASE);
-      assertSameElements(child.getActionIdList(shortcut2), DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutA), DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(DEPENDENT, BASE);
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(DEPENDENT);
+      assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(DEPENDENT);
       assertFalse(child.hasOwnActionId(BASE));
       assertTrue(child.hasOwnActionId(DEPENDENT));
 
@@ -664,11 +686,11 @@ public class KeymapTest extends LightPlatformTestCase {
       //  BASE -> parent:BASE
       //  DEPENDENT -> child:BASE
       child.clearOwnActionsId(DEPENDENT);
-      assertSameElements(child.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2));
-      assertSameElements(child.getActionIdList(shortcutA));
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).isEmpty();
+      assertThat(child.getActionIdList(shortcutA)).isEmpty();
       assertFalse(child.hasOwnActionId(BASE));
       assertFalse(child.hasOwnActionId(DEPENDENT));
     }
@@ -677,6 +699,7 @@ public class KeymapTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testRemovingChildMappingIsTheSameAsResetting() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -686,13 +709,13 @@ public class KeymapTest extends LightPlatformTestCase {
 
     ActionManagerEx.getInstanceEx().bindShortcuts(BASE, DEPENDENT);
     try {
-      assertSameElements(parent.getShortcuts(BASE));
-      assertSameElements(parent.getShortcuts(DEPENDENT));
-      assertSameElements(parent.getActionIdList(shortcut1));
+      assertThat(parent.getShortcuts(BASE)).isEmpty();
+      assertThat(parent.getShortcuts(DEPENDENT)).isEmpty();
+      assertThat(parent.getActionIdList(shortcut1)).isEmpty();
 
-      assertSameElements(child.getShortcuts(BASE));
-      assertSameElements(child.getShortcuts(DEPENDENT));
-      assertSameElements(child.getActionIdList(shortcut1));
+      assertThat(child.getShortcuts(BASE)).isEmpty();
+      assertThat(child.getShortcuts(DEPENDENT)).isEmpty();
+      assertThat(child.getActionIdList(shortcut1)).isEmpty();
 
       // parent:
       //  BASE -> shortcut1
@@ -709,12 +732,12 @@ public class KeymapTest extends LightPlatformTestCase {
       //  DEPENDENT -> shortcut1, shortcutA, shortcutB
       child.addShortcut(BASE, shortcutA);
       child.addShortcut(DEPENDENT, shortcutB);
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcutA);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcutA, shortcutB);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2));
-      assertSameElements(child.getActionIdList(shortcutA), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutB), DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcutA);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcutA, shortcutB);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).isEmpty();
+      assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcutB)).containsExactlyInAnyOrder(DEPENDENT);
       assertTrue(child.hasOwnActionId(BASE));
       assertTrue(child.hasOwnActionId(DEPENDENT));
       // remove from child:BASE first
@@ -725,12 +748,12 @@ public class KeymapTest extends LightPlatformTestCase {
       //  BASE -> shortcut1
       //  DEPENDENT -> shortcut1, shortcutA, shortcutB
       child.removeShortcut(BASE, shortcutA);
-      assertSameElements(child.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcutA, shortcutB);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2));
-      assertSameElements(child.getActionIdList(shortcutA), DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcutB), DEPENDENT);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcutA, shortcutB);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).isEmpty();
+      assertThat(child.getActionIdList(shortcutA)).containsExactlyInAnyOrder(DEPENDENT);
+      assertThat(child.getActionIdList(shortcutB)).containsExactlyInAnyOrder(DEPENDENT);
       assertFalse(child.hasOwnActionId(BASE));
       assertTrue(child.hasOwnActionId(DEPENDENT));
       // remove dependent child:BASE first
@@ -742,12 +765,12 @@ public class KeymapTest extends LightPlatformTestCase {
       //  DEPENDENT -> shortcut1 == child:BASE
       child.removeShortcut(DEPENDENT, shortcutA);
       child.removeShortcut(DEPENDENT, shortcutB);
-      assertSameElements(child.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut2));
-      assertSameElements(child.getActionIdList(shortcutA));
-      assertSameElements(child.getActionIdList(shortcutB));
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut2)).isEmpty();
+      assertThat(child.getActionIdList(shortcutA)).isEmpty();
+      assertThat(child.getActionIdList(shortcutB)).isEmpty();
       assertFalse(child.hasOwnActionId(BASE));
       assertFalse(child.hasOwnActionId(DEPENDENT));
     }
@@ -756,6 +779,7 @@ public class KeymapTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testLookingForShortcutsInParentFirstAndOnlyThenConsiderBoundActions() {
     parent.clearOwnActionsIds();
     child.clearOwnActionsIds();
@@ -776,13 +800,13 @@ public class KeymapTest extends LightPlatformTestCase {
       //  -
       parent.addShortcut(BASE, shortcut1);
 
-      assertSameElements(parent.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(BASE), shortcut1);
-      assertSameElements(myGrandChild.getShortcuts(BASE), shortcut1);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(myGrandChild.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
 
-      assertSameElements(parent.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(myGrandChild.getShortcuts(DEPENDENT), shortcut1);
+      assertThat(parent.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(myGrandChild.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
 
       assertTrue(parent.hasOwnActionId(BASE));
       assertFalse(parent.hasOwnActionId(DEPENDENT));
@@ -802,20 +826,20 @@ public class KeymapTest extends LightPlatformTestCase {
       //  DEPENDENT -> child:DEPENDENT
       child.addShortcut(DEPENDENT, shortcut2);
 
-      assertSameElements(parent.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(BASE), shortcut1);
-      assertSameElements(myGrandChild.getShortcuts(BASE), shortcut1);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(myGrandChild.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
 
-      assertSameElements(parent.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2);
-      assertSameElements(myGrandChild.getShortcuts(DEPENDENT), shortcut1, shortcut2);
+      assertThat(parent.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(myGrandChild.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
 
-      assertSameElements(parent.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(myGrandChild.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(parent.getActionIdList(shortcut2));
-      assertSameElements(child.getActionIdList(shortcut2), DEPENDENT);
-      assertSameElements(myGrandChild.getActionIdList(shortcut2), DEPENDENT);
+      assertThat(parent.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(myGrandChild.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(parent.getActionIdList(shortcut2)).isEmpty();
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(DEPENDENT);
+      assertThat(myGrandChild.getActionIdList(shortcut2)).containsExactlyInAnyOrder(DEPENDENT);
 
       assertTrue(parent.hasOwnActionId(BASE));
       assertFalse(parent.hasOwnActionId(DEPENDENT));
@@ -835,23 +859,23 @@ public class KeymapTest extends LightPlatformTestCase {
       //  DEPENDENT -> shortcut1, shortcut2, + shortcutA  <-- change is here
       myGrandChild.addShortcut(DEPENDENT, shortcutA);
 
-      assertSameElements(parent.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(BASE), shortcut1);
-      assertSameElements(myGrandChild.getShortcuts(BASE), shortcut1);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(myGrandChild.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
 
-      assertSameElements(parent.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2);
-      assertSameElements(myGrandChild.getShortcuts(DEPENDENT), shortcut1, shortcut2, shortcutA);
+      assertThat(parent.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(myGrandChild.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
 
-      assertSameElements(parent.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(myGrandChild.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(parent.getActionIdList(shortcut2));
-      assertSameElements(child.getActionIdList(shortcut2), DEPENDENT);
-      assertSameElements(myGrandChild.getActionIdList(shortcut2), DEPENDENT);
-      assertSameElements(parent.getActionIdList(shortcutA));
-      assertSameElements(child.getActionIdList(shortcutA));
-      assertSameElements(myGrandChild.getActionIdList(shortcutA), DEPENDENT);
+      assertThat(parent.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(myGrandChild.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(parent.getActionIdList(shortcut2)).isEmpty();
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(DEPENDENT);
+      assertThat(myGrandChild.getActionIdList(shortcut2)).containsExactlyInAnyOrder(DEPENDENT);
+      assertThat(parent.getActionIdList(shortcutA)).isEmpty();
+      assertThat(child.getActionIdList(shortcutA)).isEmpty();
+      assertThat(myGrandChild.getActionIdList(shortcutA)).containsExactlyInAnyOrder(DEPENDENT);
 
       assertTrue(parent.hasOwnActionId(BASE));
       assertFalse(parent.hasOwnActionId(DEPENDENT));
@@ -875,20 +899,20 @@ public class KeymapTest extends LightPlatformTestCase {
       //  DEPENDENT -> child:BASE
       child.addShortcut(BASE, shortcut2);
 
-      assertSameElements(parent.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
-      assertSameElements(myGrandChild.getShortcuts(BASE), shortcut1, shortcut2);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(myGrandChild.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
 
-      assertSameElements(parent.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2);
-      assertSameElements(myGrandChild.getShortcuts(DEPENDENT), shortcut1, shortcut2);
+      assertThat(parent.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(myGrandChild.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
 
-      assertSameElements(parent.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(myGrandChild.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(parent.getActionIdList(shortcut2));
-      assertSameElements(child.getActionIdList(shortcut2), BASE, DEPENDENT);
-      assertSameElements(myGrandChild.getActionIdList(shortcut2), BASE, DEPENDENT);
+      assertThat(parent.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(myGrandChild.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(parent.getActionIdList(shortcut2)).isEmpty();
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(myGrandChild.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
 
       assertTrue(parent.hasOwnActionId(BASE));
       assertFalse(parent.hasOwnActionId(DEPENDENT));
@@ -908,23 +932,23 @@ public class KeymapTest extends LightPlatformTestCase {
       //  DEPENDENT -> grand-child:BASE
       myGrandChild.addShortcut(BASE, shortcutA);
 
-      assertSameElements(parent.getShortcuts(BASE), shortcut1);
-      assertSameElements(child.getShortcuts(BASE), shortcut1, shortcut2);
-      assertSameElements(myGrandChild.getShortcuts(BASE), shortcut1, shortcut2, shortcutA);
+      assertThat(parent.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(myGrandChild.getShortcuts(BASE)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
 
-      assertSameElements(parent.getShortcuts(DEPENDENT), shortcut1);
-      assertSameElements(child.getShortcuts(DEPENDENT), shortcut1, shortcut2);
-      assertSameElements(myGrandChild.getShortcuts(DEPENDENT), shortcut1, shortcut2, shortcutA);
+      assertThat(parent.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1);
+      assertThat(child.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2);
+      assertThat(myGrandChild.getShortcuts(DEPENDENT)).containsExactlyInAnyOrder(shortcut1, shortcut2, shortcutA);
 
-      assertSameElements(parent.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(child.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(myGrandChild.getActionIdList(shortcut1), BASE, DEPENDENT);
-      assertSameElements(parent.getActionIdList(shortcut2));
-      assertSameElements(child.getActionIdList(shortcut2), BASE, DEPENDENT);
-      assertSameElements(myGrandChild.getActionIdList(shortcut2), BASE, DEPENDENT);
-      assertSameElements(parent.getActionIdList(shortcutA));
-      assertSameElements(child.getActionIdList(shortcutA));
-      assertSameElements(myGrandChild.getActionIdList(shortcutA), BASE, DEPENDENT);
+      assertThat(parent.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(child.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(myGrandChild.getActionIdList(shortcut1)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(parent.getActionIdList(shortcut2)).isEmpty();
+      assertThat(child.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(myGrandChild.getActionIdList(shortcut2)).containsExactlyInAnyOrder(BASE, DEPENDENT);
+      assertThat(parent.getActionIdList(shortcutA)).isEmpty();
+      assertThat(child.getActionIdList(shortcutA)).isEmpty();
+      assertThat(myGrandChild.getActionIdList(shortcutA)).containsExactlyInAnyOrder(BASE, DEPENDENT);
 
       assertTrue(parent.hasOwnActionId(BASE));
       assertFalse(parent.hasOwnActionId(DEPENDENT));
@@ -938,6 +962,7 @@ public class KeymapTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testUserAddedShortcutGoesBeforeBundled() {
     parent.addShortcut(A_BUNDLED, shortcutK);
     KeymapImpl user = parent.deriveKeymap("User");
@@ -947,6 +972,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(user.getActionIdList(shortcutK)).containsExactly(Z_USER, A_BUNDLED);
   }
 
+  @Test
   public void testUserOwnedActionWithInheritedShortcutIsNotPromoted() {
     parent.addShortcut(A_OTHER, shortcutK);
     parent.addShortcut(Z_BUNDLED, shortcutK);
@@ -958,6 +984,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(user.getActionIdList(shortcutJ)).containsExactly(Z_BUNDLED);
   }
 
+  @Test
   public void testBundledDerivedKeymapKeepsRegistrationOrder() {
     parent.addShortcut(A_BUNDLED, shortcutK);
     KeymapImpl bundled = parent.deriveKeymap("Bundled");
@@ -967,6 +994,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(bundled.getActionIdList(shortcutK)).containsExactly(A_BUNDLED, Z_USER);
   }
 
+  @Test
   public void testUserAddedMouseShortcutGoesBeforeBundled() {
     MouseShortcut mouseShortcut = new MouseShortcut(MouseEvent.BUTTON1, InputEvent.ALT_DOWN_MASK, 2);
     parent.addShortcut(A_BUNDLED, mouseShortcut);
@@ -976,6 +1004,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(user.getActionIdList(mouseShortcut)).containsExactly(Z_USER, A_BUNDLED);
   }
 
+  @Test
   public void testUserAddedGestureShortcutGoesBeforeBundled() {
     Shortcut gesture = KeyboardModifierGestureShortcut.newInstance(KeyboardGestureAction.ModifierType.dblClick,
                                                                    KeyStroke.getKeyStroke("control CONTROL"));
@@ -986,6 +1015,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(user.getActionIdList(gesture)).containsExactly(Z_USER, A_BUNDLED);
   }
 
+  @Test
   public void testUserAddedTwoStrokeShortcutWithSharedFirstStrokeGoesBeforeBundled() {
     KeyboardShortcut kc = new KeyboardShortcut(KeyStroke.getKeyStroke('k'), KeyStroke.getKeyStroke('c'));
     KeyboardShortcut kd = new KeyboardShortcut(KeyStroke.getKeyStroke('k'), KeyStroke.getKeyStroke('d'));
@@ -999,6 +1029,7 @@ public class KeymapTest extends LightPlatformTestCase {
     assertThat(user.getActionIdList(kd)).containsExactly(Z_USER);
   }
 
+  @Test
   public void testParallelGetShortcuts() {
     Keymap grandChild = child.deriveKeymap("GrandChild");
     Runnable task = () -> {
@@ -1008,10 +1039,10 @@ public class KeymapTest extends LightPlatformTestCase {
         List<Shortcut> shortcuts = Arrays.asList(grandChild.getShortcuts(ACTION_1));
         assertTrue(shortcuts.size() >= 2 && shortcuts.size() <= 3);
         String message = shortcuts.toString();
-        assertTrue(message, shortcuts.contains(shortcut1));
-        assertTrue(message, shortcuts.contains(shortcutA));
+        assertTrue(shortcuts.contains(shortcut1), message);
+        assertTrue(shortcuts.contains(shortcutA), message);
         if (shortcuts.size() == 3) {
-          assertTrue(message, shortcuts.contains(shortcut2));
+          assertTrue(shortcuts.contains(shortcut2), message);
         }
       }
     };

@@ -1,8 +1,8 @@
 package com.intellij.ui.charts
 
 import com.intellij.util.ui.ImageUtil
-import org.junit.Assert
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.awt.Dimension
 import java.awt.image.BufferedImage
 import kotlin.math.roundToInt
@@ -23,10 +23,10 @@ class LineChartKotlinTest {
 
     val xy = chart.findMinMax()
 
-    Assert.assertEquals(2, xy.xMin)
-    Assert.assertEquals(4, xy.xMax)
-    Assert.assertEquals(1, xy.yMin)
-    Assert.assertEquals(3, xy.yMax)
+    assertEquals(2, xy.xMin)
+    assertEquals(4, xy.xMax)
+    assertEquals(1, xy.yMin)
+    assertEquals(3, xy.yMax)
   }
 
   @Test
@@ -44,10 +44,10 @@ class LineChartKotlinTest {
 
     val xy = chart.findMinMax()
 
-    Assert.assertEquals(0.0, xy.xMin, 1e-6)
-    Assert.assertEquals(100.0, xy.xMax, 1e-6)
-    Assert.assertEquals(0.0, xy.yMin, 1e-6)
-    Assert.assertEquals(100.0, xy.yMax, 1e-6)
+    assertEquals(0.0, xy.xMin, 1e-6)
+    assertEquals(100.0, xy.xMax, 1e-6)
+    assertEquals(0.0, xy.yMin, 1e-6)
+    assertEquals(100.0, xy.yMax, 1e-6)
   }
 
   @Test
@@ -70,8 +70,8 @@ class LineChartKotlinTest {
     val xy = chart.findMinMax()
     for (i in 0..size) {
       val loc = chart.findLocation(xy, i / 10.0 to i / 10.0)
-      Assert.assertEquals("x fails, i = $i", i.toDouble(), loc.x, 1e-6)
-      Assert.assertEquals("y fails, i = $i", (size - i).toDouble(), loc.y, 1e-6)
+      assertEquals(i.toDouble(), loc.x, 1e-6, "x fails, i = $i")
+      assertEquals((size - i).toDouble(), loc.y, 1e-6, "y fails, i = $i")
     }
   }
 
@@ -95,8 +95,8 @@ class LineChartKotlinTest {
     val xy = chart.findMinMax()
     for (i in 0..size) {
       val loc = chart.findLocation(xy, i / 10.0 to i / 10.0)
-      Assert.assertEquals("x fails, i = $i", i.toDouble(), loc.x, 1e-6)
-      Assert.assertEquals("y fails, i = $i", (size - i) * 1.5, loc.y, 1e-6)
+      assertEquals(i.toDouble(), loc.x, 1e-6, "x fails, i = $i")
+      assertEquals((size - i) * 1.5, loc.y, 1e-6, "y fails, i = $i")
     }
   }
 }

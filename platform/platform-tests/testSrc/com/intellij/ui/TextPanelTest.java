@@ -1,10 +1,11 @@
 package com.intellij.ui;
 
 import com.intellij.openapi.wm.impl.status.TextPanel;
-import org.junit.Assert;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.awt.Dimension;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class TextPanelTest {
 
@@ -17,7 +18,7 @@ public class TextPanelTest {
     tp.setPreferredSize(preferredDimension);
     tp.setExplicitSize(explicitDimension);
 
-    Assert.assertEquals("Explicit dimension is more preferable",
-                        explicitDimension, tp.getPreferredSize());
+    assertEquals(explicitDimension,
+                        tp.getPreferredSize(), "Explicit dimension is more preferable");
   }
 }

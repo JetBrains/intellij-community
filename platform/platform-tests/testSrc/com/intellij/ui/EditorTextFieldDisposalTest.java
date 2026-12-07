@@ -7,13 +7,25 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.event.DocumentEvent;
 import com.intellij.openapi.editor.event.DocumentListener;
 import com.intellij.openapi.editor.ex.EditorEx;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.testFramework.LightPlatform4TestCase;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
+
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndGet;
+import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Verifies that disposing the disposable passed to {@link EditorTextField#setDisposedWith(Disposable)} releases the
@@ -23,23 +35,22 @@ import java.util.concurrent.atomic.AtomicInteger;
  * The editor is only released because the internal {@code myDisposable} is registered as a child of the manual
  * disposable, so these tests also guard that registration.
  */
-public class EditorTextFieldDisposalTest extends LightPlatform4TestCase {
-  @Override
-  protected boolean runInDispatchThread() {
-    return true;
-  }
+@TestApplication
+public class EditorTextFieldDisposalTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
 
   /** The editor does not exist yet when {@code setDisposedWith} is called; it is initialized afterwards. */
   @Test
   public void testDisposalWhenEditorInitializedAfterSetDisposedWith() {
-    EditorTextField field = new EditorTextField("initial text");
+    EditorTextField field = runInEdtAndGet(() -> new EditorTextField("initial text"));
     Disposable manualDisposable = Disposer.newDisposable("test manual disposable");
+    CountingDocumentListener listener = runInEdtAndGet(() -> {
+      field.setDisposedWith(manualDisposable);
+      return addCountingListener(field);
+    });
 
-    field.setDisposedWith(manualDisposable);
-    CountingDocumentListener listener = addCountingListener(field);
-
-    EditorEx editor = field.getEditor(true); // initializes lazily because the manual disposable is set
-    assertNotNull("the editor must be initialized via getEditor(true) in manual mode", editor);
+    EditorEx editor = runInEdtAndGet(() -> field.getEditor(true)); // initializes lazily because the manual disposable is set
+    assertNotNull(editor, "the editor must be initialized via getEditor(true) in manual mode");
 
     assertDisposedProperly(field, manualDisposable, listener, editor);
   }
@@ -47,67 +58,70 @@ public class EditorTextFieldDisposalTest extends LightPlatform4TestCase {
   /** The editor already exists (it was initialized via the Swing hierarchy) when {@code setDisposedWith} is called. */
   @Test
   public void testDisposalWhenEditorInitializedBeforeSetDisposedWith() {
-    EditorTextField field = new EditorTextField("initial text");
+    EditorTextField field = runInEdtAndGet(() -> new EditorTextField("initial text"));
     Disposable manualDisposable = Disposer.newDisposable("test manual disposable");
-
-    field.addNotify(); // marks the field as "in hierarchy" so the editor can be initialized below
+    runInEdtAndWait(() -> field.addNotify()); // marks the field as "in hierarchy" so the editor can be initialized below
     try {
-      CountingDocumentListener listener = addCountingListener(field);
-      EditorEx editor = field.getEditor(true); // initializes while still in automatic mode
-      assertNotNull("the editor must be initialized once the field is in the hierarchy", editor);
+      CountingDocumentListener listener = runInEdtAndGet(() -> addCountingListener(field));
 
-      field.setDisposedWith(manualDisposable); // the editor (and myDisposable) already exists at this point
+      EditorEx editor = runInEdtAndGet(() -> field.getEditor(true)); // initializes while still in automatic mode
+      assertNotNull(editor, "the editor must be initialized once the field is in the hierarchy");
+
+      runInEdtAndWait(() -> field.setDisposedWith(manualDisposable)); // the editor (and myDisposable) already exists at this point
 
       assertDisposedProperly(field, manualDisposable, listener, editor);
     }
     finally {
-      field.removeNotify();
+      runInEdtAndWait(() -> field.removeNotify());
     }
   }
 
   /** In manual mode the editor lifecycle is bound to the manual disposable, not to add/remove from the hierarchy. */
   @Test
   public void testManualModeKeepsEditorAcrossRemoveAndAddNotify() {
-    EditorTextField field = new EditorTextField("initial text");
+    EditorTextField field = runInEdtAndGet(() -> new EditorTextField("initial text"));
     Disposable manualDisposable = Disposer.newDisposable("test manual disposable");
+    runInEdtAndWait(() -> field.setDisposedWith(manualDisposable));
 
-    field.setDisposedWith(manualDisposable);
-    EditorEx editor = field.getEditor(true);
+    EditorEx editor = runInEdtAndGet(() -> field.getEditor(true));
     assertNotNull(editor);
 
-    field.addNotify();
-    field.removeNotify();
+    runInEdtAndWait(() -> {
+      field.addNotify();
+      field.removeNotify();
+    });
 
-    assertSame("removeNotify must not release the editor in manual mode", editor, field.getEditor(false));
-    assertFalse("the editor must not be disposed by removeNotify in manual mode", editor.isDisposed());
+    assertSame(editor, runInEdtAndGet(() -> field.getEditor(false)), "removeNotify must not release the editor in manual mode");
+    assertFalse(editor.isDisposed(), "the editor must not be disposed by removeNotify in manual mode");
 
-    Disposer.dispose(manualDisposable);
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    runInEdtAndWait(() -> {
+      Disposer.dispose(manualDisposable);
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    });
 
-    assertNull("disposing the manual disposable must release the editor", field.getEditor(false));
-    assertTrue("disposing the manual disposable must dispose the editor", editor.isDisposed());
+    assertNull(runInEdtAndGet(() -> field.getEditor(false)), "disposing the manual disposable must release the editor");
+    assertTrue(editor.isDisposed(), "disposing the manual disposable must dispose the editor");
   }
 
-  private void assertDisposedProperly(@NotNull EditorTextField field,
-                                      @NotNull Disposable manualDisposable,
-                                      @NotNull CountingDocumentListener listener,
-                                      @NotNull EditorEx editor) {
-    Document document = field.getDocument();
+  private static void assertDisposedProperly(@NotNull EditorTextField field,
+                                             @NotNull Disposable manualDisposable,
+                                             @NotNull CountingDocumentListener listener,
+                                             @NotNull EditorEx editor) {
+    Document document = runInEdtAndGet(() -> field.getDocument());
 
     // The document listener must be installed and notified while the field is alive.
     editDocument(document, "while alive");
-    assertEquals("the document listener must be notified before disposal", 1, listener.count.get());
+    assertEquals(1, listener.count.get(), "the document listener must be notified before disposal");
 
-    Disposer.dispose(manualDisposable);
-
+    runInEdtAndWait(() -> Disposer.dispose(manualDisposable));
     // releaseEditorLater() nulls the editor synchronously, but the actual release happens via invokeLater().
-    assertNull("disposing the manual disposable must release the editor", field.getEditor(false));
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
-    assertTrue("disposing the manual disposable must dispose the editor", editor.isDisposed());
+    assertNull(runInEdtAndGet(() -> field.getEditor(false)), "disposing the manual disposable must release the editor");
+    runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
+    assertTrue(editor.isDisposed(), "disposing the manual disposable must dispose the editor");
 
     // The document listener must have been uninstalled, so further edits are not delivered.
     editDocument(document, "after disposal");
-    assertEquals("the document listener must be uninstalled after disposal", 1, listener.count.get());
+    assertEquals(1, listener.count.get(), "the document listener must be uninstalled after disposal");
   }
 
   private static @NotNull CountingDocumentListener addCountingListener(@NotNull EditorTextField field) {
@@ -116,8 +130,8 @@ public class EditorTextFieldDisposalTest extends LightPlatform4TestCase {
     return listener;
   }
 
-  private void editDocument(@NotNull Document document, @NotNull String text) {
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> document.setText(text));
+  private static void editDocument(@NotNull Document document, @NotNull String text) {
+    WriteCommandAction.runWriteCommandAction(projectFixture.get(), () -> document.setText(text));
   }
 
   private static final class CountingDocumentListener implements DocumentListener {
