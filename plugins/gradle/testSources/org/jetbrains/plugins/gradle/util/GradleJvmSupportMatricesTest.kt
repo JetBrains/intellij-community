@@ -89,13 +89,13 @@ class GradleJvmSupportMatricesTest : GradleJvmSupportMatricesTestCase() {
     assertEquals("8.14", suggestGradleVersion(8))
     assertEquals("8.14", suggestGradleVersion(11))
 
-    assertEquals(BUNDLED_GRADLE_VERSION, suggestGradleVersion(17))
-    assertEquals(BUNDLED_GRADLE_VERSION, suggestGradleVersion(19))
-    assertEquals(BUNDLED_GRADLE_VERSION, suggestGradleVersion(20))
-    assertEquals(BUNDLED_GRADLE_VERSION, suggestGradleVersion(21))
-    assertEquals(BUNDLED_GRADLE_VERSION, suggestGradleVersion(22))
-    assertEquals(BUNDLED_GRADLE_VERSION, suggestGradleVersion(23))
-    assertEquals(BUNDLED_GRADLE_VERSION, suggestGradleVersion(24))
+    assertEquals(LATEST_GRADLE_VERSION, suggestGradleVersion(17))
+    assertEquals(LATEST_GRADLE_VERSION, suggestGradleVersion(19))
+    assertEquals(LATEST_GRADLE_VERSION, suggestGradleVersion(20))
+    assertEquals(LATEST_GRADLE_VERSION, suggestGradleVersion(21))
+    assertEquals(LATEST_GRADLE_VERSION, suggestGradleVersion(22))
+    assertEquals(LATEST_GRADLE_VERSION, suggestGradleVersion(23))
+    assertEquals(LATEST_GRADLE_VERSION, suggestGradleVersion(24))
 
     assertEquals(null, suggestGradleVersion(FUTURE_JAVA_VERSION))
   }
