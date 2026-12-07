@@ -681,17 +681,18 @@ internal class MultipleFileMergeModel(
   }
 
   /**
-   * Saves the [resolvedFiles], and returns the saved ones. Each file is a step of the progress.
+   * Saves the [resolvedFiles] a few at a time, and returns the saved ones. Each file is a step of the progress.
    */
   private suspend fun saveResolvedFiles(
     resolvedFiles: Map<VirtualFile, MergeConflictModel>,
   ): List<Map.Entry<VirtualFile, MergeConflictModel>> = reportSequentialProgress(resolvedFiles.size) { reporter ->
-    resolvedFiles.entries.filterIndexed { index, entry ->
-      reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, resolvedFiles.size)) {
-        val isSaved = edtWriteAction { saveDocument(entry.key) }
-        if (isSaved) checkMarkModifiedProject(project, entry.key)
-        isSaved
-      }
+    var visitedFiles = 0
+    resolvedFiles.entries.chunked(FILES_SAVED_AT_ONCE).flatMap { chunk ->
+      visitedFiles += chunk.size
+      val text = VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", visitedFiles, resolvedFiles.size)
+      reporter.sizedStep(chunk.size, text) {
+        edtWriteAction { chunk.filter { saveDocument(it.key) } }
+      }.onEach { checkMarkModifiedProject(project, it.key) }
     }
   }
 
@@ -912,6 +913,12 @@ private fun <T> tryCompute(task: () -> T): T? {
 }
 
 private val LOG = logger<MultipleFileMergeModel>()
+
+/**
+ * The close of the dialog saves this number of files in one write action. A switch to the EDT costs more than the save of a file, and a
+ * short write action lets the progress move.
+ */
+private const val FILES_SAVED_AT_ONCE = 10
 
 /** The selection must stay the same for this time before the model preloads the revisions of a file. */
 private val PRELOAD_DELAY = 100.milliseconds
