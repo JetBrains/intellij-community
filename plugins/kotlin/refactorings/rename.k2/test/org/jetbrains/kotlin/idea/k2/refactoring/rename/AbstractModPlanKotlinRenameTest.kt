@@ -19,38 +19,40 @@ import com.intellij.refactoring.modplan.rename.ModPlanRenameRefactoring
 import com.intellij.refactoring.rename.naming.AutomaticRenamerFactory
 import com.intellij.testFramework.ModPlanRenameTestSupport
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.runInEdtAndGet
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.util.concurrent.Callable
 
 /**
  * The base of the tests of the rename on the ModPlan engine in a Kotlin project. The plan is made on a background thread, as the MCP tool
- * makes it, and the write runs on the EDT.
+ * makes it, and the write runs on the EDT. The test runs off the EDT, and the PSI reads run in a read action.
  */
-abstract class AbstractModPlanKotlinRenameTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): KotlinLightProjectDescriptor = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+abstract class AbstractModPlanKotlinRenameTest {
+    protected val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
+    protected val project get() = myFixture.project
+    protected val testRootDisposable get() = myFixture.testRootDisposable
 
+    @AfterEach
+    fun invalidateProjectCaches() {
+        project.invalidateCaches()
+    }
+
+    /** Runs [action] on the EDT with the analysis allowed there, as the JUnit 3 test ran each test. */
     @OptIn(KaAllowAnalysisOnEdt::class)
-    override fun runTestRunnable(testRunnable: ThrowableRunnable<Throwable>) {
-        allowAnalysisOnEdt { super.runTestRunnable(testRunnable) }
-    }
-
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
-    }
+    protected fun <T> runInEdtWithAnalysis(action: () -> T): T = runInEdtAndGet { allowAnalysisOnEdt(action) }
 
     protected fun plan(element: PsiElement, newName: String, options: ModPlanOptionValues = ModPlanOptionValues.EMPTY): ModPlan.AcceptedPlan {
         lastRequest = runReadActionBlocking { ModPlanRenameRefactoring.request(project, element, newName, substitute = true, options) }
-        return assertInstanceOf(ModPlanRenameTestSupport.planOnModPlan(project, element, newName, options), ModPlan.AcceptedPlan::class.java)
+        return assertInstanceOf(ModPlan.AcceptedPlan::class.java, ModPlanRenameTestSupport.planOnModPlan(project, element, newName, options))
     }
 
     /** The request of the last [plan]. */
@@ -69,18 +71,23 @@ abstract class AbstractModPlanKotlinRenameTest : KotlinLightCodeInsightFixtureTe
 
     /** Writes the plan that [plan] makes on a background thread. */
     protected fun execute(plan: () -> ModPlan) {
-        val accepted = assertInstanceOf(runInBackground(plan), ModPlan.AcceptedPlan::class.java)
-        assertFalse("unexpected conflicts: ${accepted.conflicts.conflicts.map { it.messages }}", accepted.conflicts.needsConfirmation())
-        assertInstanceOf(ModPlanExecutor.execute(accepted.execution, true), ModPlanExecutionResult.Applied::class.java)
+        val accepted = assertInstanceOf(ModPlan.AcceptedPlan::class.java, runInBackground(plan))
+        assertFalse(accepted.conflicts.needsConfirmation(), "unexpected conflicts: ${accepted.conflicts.conflicts.map { it.messages }}")
+        assertInstanceOf(
+            ModPlanExecutionResult.Applied::class.java,
+            runInEdtWithAnalysis { ModPlanExecutor.execute(accepted.execution, true) },
+        )
     }
 
     /** @return the places of [plan] in [file] that hold [offset] */
     protected fun findPlacesAt(plan: ModPlan.AcceptedPlan, file: PsiFile, offset: Int): List<SmartPsiFileRange> {
-        val places = plan.usages.filter { place ->
-            val range = place.range
-            place.virtualFile == file.virtualFile && range != null && range.startOffset <= offset && offset < range.endOffset
+        val places = runReadActionBlocking {
+            plan.usages.filter { place ->
+                val range = place.range
+                place.virtualFile == file.virtualFile && range != null && range.startOffset <= offset && offset < range.endOffset
+            }
         }
-        assertNotEmpty(places)
+        assertTrue(places.isNotEmpty())
         return places
     }
 
@@ -91,5 +98,10 @@ abstract class AbstractModPlanKotlinRenameTest : KotlinLightCodeInsightFixtureTe
         ModPlanRenameTestSupport.withRenamersOf(factoryClass)
 
     protected inline fun <reified T : PsiNamedElement> findDeclaration(file: PsiFile, name: String): T =
-        PsiTreeUtil.findChildrenOfType(file, T::class.java).single { it.name == name }
+        runReadActionBlocking { PsiTreeUtil.findChildrenOfType(file, T::class.java).single { it.name == name } }
+
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+    }
 }

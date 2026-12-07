@@ -634,22 +634,25 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("refactorings/rename.k2", category = RENAME_REFACTORING) {
-        testClass<AbstractFirRenameTest> {
+        testClass<AbstractFirRenameTest>(junit5 = Junit5Suite()) {
             model("rename", pattern = TEST, flatten = true)
         }
-        testClass<AbstractFirRenameOnModPlanTest> {
+        testClass<AbstractFirRenameOnModPlanTest>(junit5 = Junit5Suite()) {
             model("rename", pattern = TEST, flatten = true)
         }
-        testClass<AbstractInplaceRenameTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.refactoring.rename.K2InplaceRenameTestGenerated") {
+        testClass<AbstractInplaceRenameTest>(
+            generatedClassName = "org.jetbrains.kotlin.idea.k2.refactoring.rename.K2InplaceRenameTestGenerated",
+            junit5 = Junit5Suite(),
+        ) {
             model("rename/inplace", pattern = Patterns.KT_OR_JAVA, flatten = true)
         }
-        testClass<AbstractK2InplaceRenameOnModPlanTest> {
+        testClass<AbstractK2InplaceRenameOnModPlanTest>(junit5 = Junit5Suite()) {
             model("rename/inplace", pattern = Patterns.KT_OR_JAVA, flatten = true)
         }
-        testClass<AbstractK2InplaceRenameConflictTest> {
+        testClass<AbstractK2InplaceRenameConflictTest>(junit5 = Junit5Suite()) {
             model("rename/companionConflicts", pattern = Patterns.KT_OR_JAVA, flatten = true)
         }
-        testClass<AbstractK2InplaceRenameConflictOnModPlanTest> {
+        testClass<AbstractK2InplaceRenameConflictOnModPlanTest>(junit5 = Junit5Suite()) {
             model("rename/companionConflicts", pattern = Patterns.KT_OR_JAVA, flatten = true)
         }
         testClass<AbstractFirMultiModuleRenameTest> {
@@ -658,7 +661,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
         testClass<AbstractFirMultiModuleRenameOnModPlanTest> {
             model("renameMultiModule", pattern = TEST, flatten = true)
         }
-        testClass<AbstractK2ModPlanRenameTest> {
+        testClass<AbstractK2ModPlanRenameTest>(junit5 = Junit5Suite()) {
             model("headlessRename")
         }
     }

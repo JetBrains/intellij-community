@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.rename
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
@@ -10,6 +11,8 @@ import com.intellij.psi.util.PsiUtilCore
 import com.intellij.psi.util.parentOfTypes
 import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.testFramework.ModPlanRenameTestSupport
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
@@ -17,54 +20,88 @@ import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.core.util.toPsiFile
 import org.jetbrains.kotlin.idea.test.Directives
 import org.jetbrains.kotlin.idea.test.KotlinBaseTest.TestFile
-import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
-import org.jetbrains.kotlin.idea.test.KotlinMultiFileLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.TestFiles
 import org.jetbrains.kotlin.idea.test.extractMarkerOffset
-import org.jetbrains.kotlin.idea.test.runAll
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import java.io.File
+import kotlin.io.path.Path
 
 /**
  * The tests of the rename of Kotlin with no user, run on the ModPlan engine: the analysis on a background thread, as the MCP tool runs it,
  * and the write of one command on copies of the files.
  */
-abstract class AbstractK2ModPlanRenameTest : KotlinMultiFileLightCodeInsightFixtureTestCase() {
+abstract class AbstractK2ModPlanRenameTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, defaultDescriptor = DESCRIPTOR)
+    private val project get() = myFixture.project
 
-    override fun getDefaultProjectDescriptor(): KotlinLightProjectDescriptor =
-        KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
-
-    override fun tearDown() {
-        runAll(
-            { project.invalidateCaches() },
-            { super.tearDown() },
-        )
+    @AfterEach
+    fun invalidateProjectCaches() {
+        project.invalidateCaches()
     }
 
-    override fun doTest(testDataPath: String) {
+    /**
+     * Runs the test for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
+
+    private fun doTest(testDataPath: String) {
         IgnoreTests.runTestIfNotDisabledByFileDirective(
-            dataFilePath(),
+            Path(testDataPath),
             IgnoreTests.DIRECTIVES.IGNORE_K2,
-            test = { super.doTest(testDataPath) }
+            test = { doMultiFileTest(configureMultiFileTest(testDataPath), File(testDataPath)) }
         )
     }
 
+    /**
+     * Splits the main file [testDataPath] at the `// FILE:` directives, and adds each file to the project.
+     * A `<main file>.lib` library file is not supported, and it fails the test.
+     */
+    private fun configureMultiFileTest(testDataPath: String): List<PsiFile> {
+        val mainFile = File(testDataPath)
+        check(!File("$testDataPath.lib").exists()) { "The library file of $testDataPath is not supported" }
+        val testFiles = TestFiles.createTestFiles(
+            /* testFileName = */ mainFile.name.takeIf { it.endsWith("kt") || it.endsWith("kts") } ?: "single.kt",
+            /* expectedText = */ mainFile.readText(),
+            object : TestFiles.TestFileFactoryNoModules<TestFile>() {
+                override fun create(fileName: String, text: String, directives: Directives): TestFile {
+                    return TestFile(fileName, text, directives)
+                }
+            },
+        )
+        val virtualFiles = testFiles.map { myFixture.tempDirFixture.createFile(it.name, it.content) }
+        return runReadAction { virtualFiles.mapNotNull { it.toPsiFile(project) } }
+    }
+
+    /** The marker and the rename run on the EDT, with the analysis allowed there, as in the JUnit 3 test. The plan is made off the EDT. */
     @OptIn(KaAllowAnalysisOnEdt::class)
-    override fun doMultiFileTest(files: List<PsiFile>, globalDirectives: Directives) = allowAnalysisOnEdt {
+    private fun doMultiFileTest(files: List<PsiFile>, testDataFile: File) {
         val mainFile = files.first()
         myFixture.configureFromExistingVirtualFile(mainFile.virtualFile)
 
-        val doc = PsiDocumentManager.getInstance(project).getDocument(mainFile)
-        val marker = doc?.extractMarkerOffset(project, "<caret>") ?: -1
+        val doc = runReadAction { PsiDocumentManager.getInstance(project).getDocument(mainFile) }
+        val marker = runInEdtAndGet { doc?.extractMarkerOffset(project, "<caret>") } ?: -1
 
-        val newName = InTextDirectivesUtils.findStringWithPrefixes(mainFile.text, "// NEW_NAME: ")
-            ?: InTextDirectivesUtils.findStringWithPrefixes(mainFile.text, "// RENAME: ")
+        val mainFileText = runReadAction { mainFile.text }
+        val newName = InTextDirectivesUtils.findStringWithPrefixes(mainFileText, "// NEW_NAME: ")
+            ?: InTextDirectivesUtils.findStringWithPrefixes(mainFileText, "// RENAME: ")
             ?: error("Directive // NEW_NAME: <name> is missing in ${mainFile.name}")
 
-        ModPlanRenameTestSupport.renameOnModPlan(project, findTargetElement(mainFile, marker), newName, ModPlanOptionValues.EMPTY)
+        val target = runReadAction { findTargetElement(mainFile, marker) }
+        runInEdtAndWait {
+            allowAnalysisOnEdt { ModPlanRenameTestSupport.renameOnModPlan(project, target, newName, ModPlanOptionValues.EMPTY) }
+        }
 
-        checkResults(files)
+        checkResults(files, testDataFile)
     }
 
     private fun findTargetElement(file: PsiFile, markerOffset: Int): PsiElement {
@@ -76,8 +113,8 @@ abstract class AbstractK2ModPlanRenameTest : KotlinMultiFileLightCodeInsightFixt
             ?: error("Target element to rename not found at caret in ${file.name}")
     }
 
-    private fun checkResults(initialFiles: List<PsiFile>) {
-        val afterFile = dataFile("${dataFile().name}.after")
+    private fun checkResults(initialFiles: List<PsiFile>, testDataFile: File) {
+        val afterFile = File("${testDataFile.path}.after")
         if (!afterFile.exists()) {
             return
         }
@@ -103,19 +140,24 @@ abstract class AbstractK2ModPlanRenameTest : KotlinMultiFileLightCodeInsightFixt
                     ?: myFixture.findFileInTempDir(expectedFile.name)
                     ?: myFixture.tempDirFixture.getFile(expectedFile.name)
                     ?: error("Expected file ${expectedFile.name} was not found after rename. Available files: ${candidateDirs.flatMap { it.children.toList() }.map { it.name }}")
-                val actualPsiFile = actualVFile.toPsiFile(project)
+                val actualText = runReadAction { actualVFile.toPsiFile(project)?.text }
                     ?: error("PsiFile for ${expectedFile.name} not found")
                 assertEquals(
-                    "Content mismatch for file ${expectedFile.name}",
                     expectedFile.content.withoutFileDirectives(),
-                    actualPsiFile.text.withoutFileDirectives(),
+                    actualText.withoutFileDirectives(),
+                    "Content mismatch for file ${expectedFile.name}",
                 )
             }
         } else {
-            myFixture.checkResultByFile("${dataFile().name}.after")
+            myFixture.checkResultByFile("${testDataFile.name}.after")
         }
     }
 
     private fun String.withoutFileDirectives(): String =
         lines().filterNot { it.startsWith("// FILE:") }.joinToString("\n").trim()
+
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+    }
 }

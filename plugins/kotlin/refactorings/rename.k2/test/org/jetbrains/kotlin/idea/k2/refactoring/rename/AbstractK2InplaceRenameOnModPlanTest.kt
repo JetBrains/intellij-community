@@ -2,25 +2,50 @@
 package org.jetbrains.kotlin.idea.k2.refactoring.rename
 
 import com.intellij.openapi.util.registry.Registry
-import org.jetbrains.kotlin.idea.refactoring.rename.AbstractInplaceRenameTest
+import com.intellij.testFramework.PlatformTestUtil
+import org.jetbrains.kotlin.idea.refactoring.rename.doInplaceRenameTest
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.TestInfo
 
 /**
  * The tests of the inline rename of Kotlin, with the rename of members on the ModPlan engine. The known differences from the legacy rename
  * are in [KNOWN_GAPS], by their reason, and such a test fails once the gap is gone.
  */
-abstract class AbstractK2InplaceRenameOnModPlanTest : AbstractInplaceRenameTest() {
-    override fun setUp() {
-        super.setUp()
-        Registry.get("refactoring.rename.modPlan").setValue(true, testRootDisposable)
+abstract class AbstractK2InplaceRenameOnModPlanTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
+    private lateinit var testName: String
+
+    @BeforeEach
+    fun enableModPlanRename(testInfo: TestInfo) {
+        testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, false)
+        Registry.get("refactoring.rename.modPlan").setValue(true, fixture.testRootDisposable)
     }
 
-    override fun doTest(unused: String) {
-        if (getTestName(false).removePrefix("test") !in KNOWN_GAPS.values.flatten()) {
-            super.doTest(unused)
+    /**
+     * Runs the test for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
+
+    private fun doTest(path: String) {
+        if (testName.removePrefix("test") !in KNOWN_GAPS.values.flatten()) {
+            doInplaceRenameTest(fixture, path)
             return
         }
-        val failure = runCatching { super.doTest(unused) }.exceptionOrNull()
-        assertNotNull("The known gap is gone: remove ${getTestName(false)} from KNOWN_GAPS", failure)
+        val failure = runCatching { doInplaceRenameTest(fixture, path) }.exceptionOrNull()
+        assertNotNull(failure, "The known gap is gone: remove $testName from KNOWN_GAPS")
+    }
+
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
     }
 }
 

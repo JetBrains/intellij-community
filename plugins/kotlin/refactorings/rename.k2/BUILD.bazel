@@ -168,6 +168,8 @@ jvm_library(
         "//platform/scratch/plugin",
         "//java/java-impl-refactorings:impl-refactorings",
         "//plugins/kotlin/refactorings/kotlin.refactorings.common:kotlin-refactorings-base",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.kotlin.refactorings.rename.tests` end

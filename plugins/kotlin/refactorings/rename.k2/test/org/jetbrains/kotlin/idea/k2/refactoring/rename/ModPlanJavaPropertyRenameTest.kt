@@ -9,9 +9,15 @@ import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
 import com.intellij.testFramework.ModPlanRenameTestSupport
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.refactoring.rename.ModPlanKotlinRenameOptions
 import org.jetbrains.kotlin.idea.refactoring.rename.RenameJavaSyntheticPropertyHandler
 import org.jetbrains.kotlin.idea.refactoring.rename.findSyntheticProperty
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
  * The rename on the ModPlan engine of a Java property that Kotlin reads as a property, in the cases that a legacy test cannot show: from a
@@ -20,26 +26,29 @@ import org.jetbrains.kotlin.idea.refactoring.rename.findSyntheticProperty
  * Kotlin code stays valid with both answers. The renames of the Java getter or setter are legacy tests, such as
  * `testData/rename/javaPropertyGetterKeepsTheSetter`, which also run on the ModPlan engine.
  */
+@TestApplication
 class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
     private lateinit var hasCount: PsiFile
     private lateinit var bean: PsiFile
     private lateinit var javaUser: PsiFile
     private lateinit var usage: PsiFile
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun addFiles() {
         hasCount = myFixture.addFileToProject("HasCount.java", hasCountText("getCount"))
         bean = myFixture.addFileToProject("Bean.java", beanText("getCount", "setCount"))
         javaUser = myFixture.addFileToProject("JavaUser.java", javaUserText("getCount", "setCount"))
         usage = myFixture.addFileToProject("usage.kt", USAGE_BEFORE)
     }
 
+    @Test
     fun testRenameAtAKotlinAccessRenamesTheGetterAndTheSetter() {
         execute { planAtKotlinAccess("val a = bean.count", "hit", renamesSetter = true) }
 
         assertRenamedWithBoth("getHit", "setHit")
     }
 
+    @Test
     fun testRenameAtAKotlinAccessWithoutTheSetterWritesSetterCalls() {
         execute { planAtKotlinAccess("val a = bean.count", "hit", renamesSetter = false) }
 
@@ -50,6 +59,7 @@ class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
      * The answer no to the base method question renames the accessors of `Bean` only, as the legacy rename does. The getter of `Bean` loses
      * `@Override`.
      */
+    @Test
     fun testRenameAtAKotlinAccessWithoutTheBaseMethodKeepsTheBaseGetter() {
         val options = ModPlanOptionValues.EMPTY.with(ModPlanJavaRenameOptions.RENAME_BASE_METHOD, false)
             .with(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR, true)
@@ -58,6 +68,7 @@ class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
         assertRenamedWithBoth("getHit", "setHit", baseGetterName = "getCount")
     }
 
+    @Test
     fun testRenameOfTheWrapperOfTheRenameDialogIsTheRenameAtTheKotlinAccess() {
         val wrapper = runReadActionBlocking {
             findSyntheticProperty(usage, usage.text.indexOf("count"))
@@ -69,36 +80,40 @@ class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
     }
 
     /** The place of a Java call of the getter names the method, not the property. */
+    @Test
     fun testStartPlaceAtAJavaCallKeepsTheMethodName() {
         execute { planAt(findDeclaration<PsiMethod>(bean, "getCount"), "bean.getCount()", "hit", answers(renamesSetter = true), javaUser) }
 
-        assertEquals(beanText("hit", "setCount"), bean.text)
+        assertEquals(beanText("hit", "setCount"), runReadActionBlocking { bean.text })
     }
 
+    @Test
     fun testRenameAtAKotlinAccessAndBackGivesTheOriginalText() {
         execute { planAtKotlinAccess("val a = bean.count", "hit", renamesSetter = true) }
         execute { planAtKotlinAccess("val a = bean.hit", "count", renamesSetter = true, getterName = "getHit") }
 
-        assertEquals(hasCountText("getCount"), hasCount.text)
-        assertEquals(beanText("getCount", "setCount"), bean.text)
-        assertEquals(javaUserText("getCount", "setCount"), javaUser.text)
-        assertEquals(USAGE_BEFORE, usage.text)
+        assertEquals(hasCountText("getCount"), runReadActionBlocking { hasCount.text })
+        assertEquals(beanText("getCount", "setCount"), runReadActionBlocking { bean.text })
+        assertEquals(javaUserText("getCount", "setCount"), runReadActionBlocking { javaUser.text })
+        assertEquals(USAGE_BEFORE, runReadActionBlocking { usage.text })
     }
 
+    @Test
     fun testRenameOfTheJavaGetterAndBackGivesTheOriginalText() {
         execute { plan(findDeclaration<PsiMethod>(bean, "getCount"), "getHit", answers(renamesSetter = true)) }
         execute { plan(findDeclaration<PsiMethod>(bean, "getHit"), "getCount", answers(renamesSetter = true)) }
 
-        assertEquals(beanText("getCount", "setCount"), bean.text)
-        assertEquals(USAGE_BEFORE, usage.text)
+        assertEquals(beanText("getCount", "setCount"), runReadActionBlocking { bean.text })
+        assertEquals(USAGE_BEFORE, runReadActionBlocking { usage.text })
     }
 
     /** The second rename asks nothing: `setCount` names the property `count` again. The setter calls of the first rename stay calls. */
+    @Test
     fun testRenameOfTheJavaGetterWithoutTheSetterAndBackKeepsTheSetterCalls() {
         execute { plan(findDeclaration<PsiMethod>(bean, "getCount"), "getHit", answers(renamesSetter = false)) }
         execute { plan(findDeclaration<PsiMethod>(bean, "getHit"), "getCount", answers(renamesSetter = false)) }
 
-        assertEquals(beanText("getCount", "setCount"), bean.text)
+        assertEquals(beanText("getCount", "setCount"), runReadActionBlocking { bean.text })
         assertEquals("""
             fun use(bean: Bean) {
                 val a = bean.count
@@ -108,35 +123,44 @@ class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
                 bean.getCount()
                 bean.setCount(5)
             }
-            """.trimIndent(), usage.text)
+            """.trimIndent(), runReadActionBlocking { usage.text })
     }
 
+    @Test
     fun testRenameOfAGetterWithoutASetterRenamesTheKotlinRead() {
         val reader = myFixture.addFileToProject("Reader.java", "public class Reader {\n  public int getSize() { return 0; }\n}")
         val read = myFixture.addFileToProject("read.kt", "fun read(reader: Reader) = reader.size")
 
         execute { planAt(findDeclaration<PsiMethod>(reader, "getSize"), "reader.size", "length", answers(renamesSetter = false), read) }
 
-        assertEquals("public class Reader {\n  public int getLength() { return 0; }\n}", reader.text)
-        assertEquals("fun read(reader: Reader) = reader.length", read.text)
+        assertEquals("public class Reader {\n  public int getLength() { return 0; }\n}", runReadActionBlocking { reader.text })
+        assertEquals("fun read(reader: Reader) = reader.length", runReadActionBlocking { read.text })
     }
 
+    @Test
     fun testRenameAtAKotlinAccessOfAnIsPropertyRenamesTheAccessors() {
         val (flag, user) = addIsProperty()
 
         execute { planAt(findDeclaration<PsiMethod>(flag, "isActive"), "flag.isActive", "isEnabled", answers(renamesSetter = true), user) }
 
-        assertEquals(isPropertyText("isEnabled", "setEnabled"), flag.text)
-        assertEquals("fun use(flag: Flag) {\n    val active = flag.isEnabled\n    flag.isEnabled = !active\n}", user.text)
+        assertEquals(isPropertyText("isEnabled", "setEnabled"), runReadActionBlocking { flag.text })
+        assertEquals(
+            "fun use(flag: Flag) {\n    val active = flag.isEnabled\n    flag.isEnabled = !active\n}",
+            runReadActionBlocking { user.text },
+        )
     }
 
+    @Test
     fun testRenameAtAKotlinAccessOfAnIsPropertyWithoutTheSetterWritesSetterCalls() {
         val (flag, user) = addIsProperty()
 
         execute { planAt(findDeclaration<PsiMethod>(flag, "isActive"), "flag.isActive", "isEnabled", answers(renamesSetter = false), user) }
 
-        assertEquals(isPropertyText("isEnabled", "setActive"), flag.text)
-        assertEquals("fun use(flag: Flag) {\n    val active = flag.isEnabled\n    flag.setActive(!active)\n}", user.text)
+        assertEquals(isPropertyText("isEnabled", "setActive"), runReadActionBlocking { flag.text })
+        assertEquals(
+            "fun use(flag: Flag) {\n    val active = flag.isEnabled\n    flag.setActive(!active)\n}",
+            runReadActionBlocking { user.text },
+        )
     }
 
     private fun addIsProperty(): Pair<PsiFile, PsiFile> =
@@ -156,8 +180,8 @@ class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
         options: ModPlanOptionValues,
         file: PsiFile = usage,
     ) = run {
-        val snippetOffset = file.text.indexOf(snippet)
-        assertTrue("no $snippet in ${file.name}", snippetOffset >= 0)
+        val snippetOffset = runReadActionBlocking { file.text.indexOf(snippet) }
+        assertTrue(snippetOffset >= 0, "no $snippet in ${file.name}")
         val name = snippet.substringAfterLast('.').substringBefore(' ').substringBefore('(')
         val offset = snippetOffset + snippet.lastIndexOf(name)
         val startPlace = runReadActionBlocking { ModPlanRenameOptions.formatStartPlace(file, offset) }
@@ -169,11 +193,14 @@ class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
             .with(ModPlanKotlinRenameOptions.RENAME_OTHER_ACCESSOR, renamesSetter)
 
     private fun assertRenamedWithBoth(getterName: String, setterName: String, baseGetterName: String = getterName) {
-        assertEquals(hasCountText(baseGetterName), hasCount.text)
+        assertEquals(hasCountText(baseGetterName), runReadActionBlocking { hasCount.text })
         // The getter that no longer overrides the base getter loses @Override.
         val expectedBean = beanText(getterName, setterName)
-        assertEquals(if (baseGetterName == getterName) expectedBean else expectedBean.replace("@Override ", ""), bean.text)
-        assertEquals(javaUserText(getterName, setterName), javaUser.text)
+        assertEquals(
+            if (baseGetterName == getterName) expectedBean else expectedBean.replace("@Override ", ""),
+            runReadActionBlocking { bean.text },
+        )
+        assertEquals(javaUserText(getterName, setterName), runReadActionBlocking { javaUser.text })
         assertEquals("""
             fun use(bean: Bean) {
                 val a = bean.hit
@@ -183,13 +210,13 @@ class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
                 bean.getHit()
                 bean.setHit(5)
             }
-            """.trimIndent(), usage.text)
+            """.trimIndent(), runReadActionBlocking { usage.text })
     }
 
     private fun assertRenamedWithoutSetter() {
-        assertEquals(hasCountText("getHit"), hasCount.text)
-        assertEquals(beanText("getHit", "setCount"), bean.text)
-        assertEquals(javaUserText("getHit", "setCount"), javaUser.text)
+        assertEquals(hasCountText("getHit"), runReadActionBlocking { hasCount.text })
+        assertEquals(beanText("getHit", "setCount"), runReadActionBlocking { bean.text })
+        assertEquals(javaUserText("getHit", "setCount"), runReadActionBlocking { javaUser.text })
         assertEquals("""
             fun use(bean: Bean) {
                 val a = bean.hit
@@ -199,7 +226,7 @@ class ModPlanJavaPropertyRenameTest : AbstractModPlanKotlinRenameTest() {
                 bean.getHit()
                 bean.setCount(5)
             }
-            """.trimIndent(), usage.text)
+            """.trimIndent(), runReadActionBlocking { usage.text })
     }
 
     private companion object {

@@ -8,32 +8,55 @@ import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
 import com.intellij.testFramework.ModPlanRenameTestSupport
+import com.intellij.testFramework.PlatformTestUtil
 import org.jetbrains.kotlin.idea.refactoring.rename.AutomaticOverloadsRenamer
 import org.jetbrains.kotlin.idea.refactoring.rename.ModPlanKotlinRenameOptions
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.jetbrains.kotlin.test.util.invalidateCaches
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.TestInfo
 
 /**
  * The tests of the legacy rename of Kotlin, run on the ModPlan engine. A test that fails here is a difference of the ModPlan rename from the
  * legacy one; the known ones are in [KNOWN_GAPS], by their reason, and such a test fails once the gap is gone.
  */
-abstract class AbstractFirRenameOnModPlanTest : AbstractFirRenameTest() {
-    override fun doTest(path: String) {
-        if (getTestName(false).removePrefix("test") !in KNOWN_GAPS.values.flatten()) {
-            super.doTest(path)
-            return
-        }
-        val failure = runCatching { super.doTest(path) }.exceptionOrNull()
-        assertNotNull("The known gap is gone: remove ${getTestName(false)} from KNOWN_GAPS", failure)
+abstract class AbstractFirRenameOnModPlanTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptorForMainFile = ::firRenameProjectDescriptor)
+    private lateinit var testName: String
+
+    @BeforeEach
+    fun rememberTestName(testInfo: TestInfo) {
+        testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, false)
     }
 
-    override fun runRename(
-        project: Project,
-        newName: String,
-        substitution: PsiElement?,
-        renameParamsObject: JsonObject,
-        isSearchInComments: Boolean,
-        isSearchTextOccurrences: Boolean
-    ) {
-        runRenameOnModPlan(project, newName, substitution, renameParamsObject, isSearchInComments, isSearchTextOccurrences)
+    /**
+     * Runs the test for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
+    }
+
+    private fun doTest(path: String) {
+        if (testName.removePrefix("test") !in KNOWN_GAPS.values.flatten()) {
+            doFirRenameTest(fixture, path, ::runRenameOnModPlan)
+            return
+        }
+        val failure = runCatching { doFirRenameTest(fixture, path, ::runRenameOnModPlan) }.exceptionOrNull()
+        assertNotNull(failure, "The known gap is gone: remove $testName from KNOWN_GAPS")
+    }
+
+    @AfterEach
+    fun invalidateProjectCaches() {
+        fixture.project.invalidateCaches()
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(FIR_RENAME_DESCRIPTOR)
     }
 }
 
