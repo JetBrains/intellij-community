@@ -13,4 +13,12 @@ class Stage {
             }
         });
     }
+
+    public void lambdas(Acceptor acceptor) {
+        acceptor.acceptFace(p -> System.out.println(p));
+        acceptor.acceptFaces(p -> System.out.println(p), p -> System.out.println(p));
+        acceptor.acceptPrefixed("prefix", p -> System.out.println(p));
+        acceptor.acceptObject((Face) p -> System.out.println(p));
+        acceptor.select((IntFace) p -> 1);
+    }
 }

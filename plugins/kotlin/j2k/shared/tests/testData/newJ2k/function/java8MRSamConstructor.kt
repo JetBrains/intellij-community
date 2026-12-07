@@ -40,13 +40,13 @@ internal class Java8Class {
     fun testStaticFunction() {
         val staticFunFromSameClass = JFunction0 { staticFun() }
         staticFunFromSameClass.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { staticFun() })
-        h.memberFun0(JFunction0 { staticFun() })
+        MethodReferenceHelperClass.staticFun0({ staticFun() })
+        h.memberFun0({ staticFun() })
 
         val staticFunFromAnotherClass = JFunction0 { Test.Companion.staticFun() }
         staticFunFromAnotherClass.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { Test.Companion.staticFun() })
-        h.memberFun0(JFunction0 { Test.Companion.staticFun() })
+        MethodReferenceHelperClass.staticFun0({ Test.Companion.staticFun() })
+        h.memberFun0({ Test.Companion.staticFun() })
     }
 
     fun testMemberFunctionThroughClass() {
@@ -60,46 +60,46 @@ internal class Java8Class {
         val obj = Java8Class()
         val memberFunFromSameClass = JFunction0 { obj.memberFun() }
         memberFunFromSameClass.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { obj.memberFun() })
-        h.memberFun0(JFunction0 { obj.memberFun() })
+        MethodReferenceHelperClass.staticFun0({ obj.memberFun() })
+        h.memberFun0({ obj.memberFun() })
 
         val anotherObj = Test()
         val memFunFromAnotherClass = JFunction0 { anotherObj.memberFun() }
         memFunFromAnotherClass.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { anotherObj.memberFun() })
-        h.memberFun0(JFunction0 { anotherObj.memberFun() })
+        MethodReferenceHelperClass.staticFun0({ anotherObj.memberFun() })
+        h.memberFun0({ anotherObj.memberFun() })
 
         val memberFunThroughObj1 = JFunction0 { field.memberFun() }
         memberFunThroughObj1.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { field.memberFun() })
-        h.memberFun0(JFunction0 { field.memberFun() })
+        MethodReferenceHelperClass.staticFun0({ field.memberFun() })
+        h.memberFun0({ field.memberFun() })
 
         val memberFunThroughObj2 = JFunction0 { Test.Companion.field.memberFun() }
         memberFunThroughObj2.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { Test.Companion.field.memberFun() })
-        h.memberFun0(JFunction0 { Test.Companion.field.memberFun() })
+        MethodReferenceHelperClass.staticFun0({ Test.Companion.field.memberFun() })
+        h.memberFun0({ Test.Companion.field.memberFun() })
 
         val memberFunThroughObj3 = JFunction0 { Test.Companion.staticFun().memberFun() }
         memberFunThroughObj3.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { Test.Companion.staticFun().memberFun() })
-        h.memberFun0(JFunction0 { Test.Companion.staticFun().memberFun() })
+        MethodReferenceHelperClass.staticFun0({ Test.Companion.staticFun().memberFun() })
+        h.memberFun0({ Test.Companion.staticFun().memberFun() })
     }
 
     fun testConstructor() {
         val constructorSameClass = JFunction0 { Java8Class() }
         constructorSameClass.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { Java8Class() })
-        h.memberFun0(JFunction0 { Java8Class() })
+        MethodReferenceHelperClass.staticFun0({ Java8Class() })
+        h.memberFun0({ Java8Class() })
 
         val qualifiedConstructorSameClass = JFunction0 { Java8Class() }
         qualifiedConstructorSameClass.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { Java8Class() })
-        h.memberFun0(JFunction0 { Java8Class() })
+        MethodReferenceHelperClass.staticFun0({ Java8Class() })
+        h.memberFun0({ Java8Class() })
 
         val constructorAnotherClass = JFunction0 { Test() }
         constructorAnotherClass.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { Test() })
-        h.memberFun0(JFunction0 { Test() })
+        MethodReferenceHelperClass.staticFun0({ Test() })
+        h.memberFun0({ Test() })
 
         val constructorAnotherClassWithParam = JFunction2 { i: Int -> Test(i) }
         constructorAnotherClassWithParam.foo(1)
@@ -108,13 +108,13 @@ internal class Java8Class {
 
         val qualifiedConstructorAnotherClass = JFunction0 { Test() }
         qualifiedConstructorAnotherClass.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { Test() })
-        h.memberFun0(JFunction0 { Test() })
+        MethodReferenceHelperClass.staticFun0({ Test() })
+        h.memberFun0({ Test() })
 
         val constructorAnotherClassWithoutConstructor = JFunction0 { Test2() }
         constructorAnotherClassWithoutConstructor.foo()
-        MethodReferenceHelperClass.staticFun0(JFunction0 { Test2() })
-        h.memberFun0(JFunction0 { Test2() })
+        MethodReferenceHelperClass.staticFun0({ Test2() })
+        h.memberFun0({ Test2() })
     }
 
     fun testLibraryFunctions() {
