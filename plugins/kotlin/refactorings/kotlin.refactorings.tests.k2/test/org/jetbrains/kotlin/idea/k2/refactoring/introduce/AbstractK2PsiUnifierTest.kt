@@ -1,28 +1,45 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.refactoring.introduce
 
 import com.intellij.openapi.util.TextRange
 import org.jetbrains.kotlin.analysis.api.session.analyze
-import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
-import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
+import org.jetbrains.kotlin.idea.test.KotlinLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtFile
-import org.jetbrains.kotlin.psi.patternMatching.AbstractKotlinPsiUnifierTest
+import org.jetbrains.kotlin.psi.patternMatching.doPsiUnifierTest
+import org.jetbrains.kotlin.psi.patternMatching.psiUnifierProjectDescriptor
+import org.junit.jupiter.api.Assertions.assertTrue
 
-abstract class AbstractK2PsiUnifierTest : AbstractKotlinPsiUnifierTest() {
+abstract class AbstractK2PsiUnifierTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture, descriptorForMainFile = ::psiUnifierProjectDescriptor)
 
-    @OptIn(KaAllowAnalysisOnEdt::class)
-    override fun KtElement.getMatches(file: KtFile): List<TextRange> = allowAnalysisOnEdt {
-        analyze(file) {
-            val matches = K2SemanticMatcher.findMatches(patternElement = this@getMatches, scopeElement = file)
-            for (match in matches) {
-                assertTrue(
-                    "Unexpected asymmetry in matching of ${match.text} and ${this@getMatches.text}",
-                    with(K2SemanticMatcher) { this@getMatches.isSemanticMatch(match) },
-                )
-            }
+    /**
+     * Runs [doPsiUnifierTest] with [K2SemanticMatcher] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doPsiUnifierTest(fixture, it) { file -> getK2Matches(file) } }, javaClass, testDataFilePath)
+    }
 
-            matches.map { it.textRange }
+    companion object {
+        private val projectFixture = kotlinProjectFixture(KotlinLightProjectDescriptor.INSTANCE)
+    }
+}
+
+/**
+ * Returns the ranges of the [K2SemanticMatcher] matches of this pattern in [file].
+ * Each match must also match the pattern in the reverse direction.
+ */
+private fun KtElement.getK2Matches(file: KtFile): List<TextRange> = analyze(file) {
+    val matches = K2SemanticMatcher.findMatches(patternElement = this@getK2Matches, scopeElement = file)
+    for (match in matches) {
+        assertTrue(with(K2SemanticMatcher) { this@getK2Matches.isSemanticMatch(match) }) {
+            "Unexpected asymmetry in matching of ${match.text} and ${this@getK2Matches.text}"
         }
     }
+
+    matches.map { it.textRange }
 }

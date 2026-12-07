@@ -273,7 +273,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
         testClass<AbstractK2IntroduceVariableTest>(junit5 = Junit5Suite()) {
             model("introduceVariable", pattern = Patterns.KT_OR_KTS_WITHOUT_DOTS)
         }
-        testClass<AbstractK2PsiUnifierTest> {
+        testClass<AbstractK2PsiUnifierTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/unifier")
         }
         testClass<AbstractK2PullUpTest>(junit5 = Junit5Suite()) {
