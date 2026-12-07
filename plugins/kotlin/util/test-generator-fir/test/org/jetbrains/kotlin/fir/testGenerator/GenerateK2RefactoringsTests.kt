@@ -59,7 +59,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("../../rename.k2/testData/rename/companionConflicts", pattern = Patterns.KT_OR_JAVA, flatten = true)
         }
 
-        testClass<AbstractK2SafeDeleteTest> {
+        testClass<AbstractK2SafeDeleteTest>(junit5 = Junit5Suite()) {
             model("safeDelete/deleteClass/kotlinClass", testMethodName = "doClassTest")
             model("safeDelete/deleteClass/kotlinClassWithJava", testMethodName = "doClassTestWithJava")
             model("safeDelete/deleteClass/javaClassWithKotlin", pattern = Patterns.JAVA, testMethodName = "doJavaClassTest")
@@ -86,7 +86,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             )
         }
 
-        testClass<AbstractK2SafeDeleteOnModPlanTest> {
+        testClass<AbstractK2SafeDeleteOnModPlanTest>(junit5 = Junit5Suite()) {
             model("safeDelete/deleteClass/kotlinClass", testMethodName = "doClassTest")
             //todo secondary constructor
             model("safeDelete/deleteClass/kotlinClassWithJava", testMethodName = "doClassTestWithJava")
@@ -118,7 +118,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             )
         }
 
-        testClass<AbstractK2HeadlessSafeDeleteTest> {
+        testClass<AbstractK2HeadlessSafeDeleteTest>(junit5 = Junit5Suite()) {
             model("safeDelete/deleteClass/kotlinClass", testMethodName = "doClassTest")
             //todo secondary constructor
             model("safeDelete/deleteClass/kotlinClassWithJava", testMethodName = "doClassTestWithJava")
