@@ -6,17 +6,20 @@ import com.intellij.codeInsight.inline.completion.impl.ExceptionInComputationInl
 import com.intellij.codeInsight.inline.completion.impl.ExceptionInlineCompletionProvider
 import com.intellij.codeInsight.inline.completion.impl.GradualMultiSuggestInlineCompletionProvider
 import com.intellij.openapi.fileTypes.PlainTextFileType
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class ExceptionInlineCompletionTest : InlineCompletionTestCase() {
+@TestApplication
+internal class ExceptionInlineCompletionTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   @Test
   fun `test exception inside provider removes session`() = myFixture.testInlineCompletion {
     init(PlainTextFileType.INSTANCE)
-    InlineCompletionHandler.registerTestHandler(ExceptionInlineCompletionProvider(), testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(ExceptionInlineCompletionProvider(), myFixture.testRootDisposable)
     callInlineCompletion()
     delay()
     assertInlineHidden()
@@ -25,7 +28,7 @@ internal class ExceptionInlineCompletionTest : InlineCompletionTestCase() {
   @Test
   fun `test exception while computing variants removes session`() = myFixture.testInlineCompletion {
     init(PlainTextFileType.INSTANCE)
-    InlineCompletionHandler.registerTestHandler(ExceptionInComputationInlineCompletionProvider(), testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(ExceptionInComputationInlineCompletionProvider(), myFixture.testRootDisposable)
     callInlineCompletion()
     delay()
     assertInlineHidden()
@@ -42,7 +45,7 @@ internal class ExceptionInlineCompletionTest : InlineCompletionTestCase() {
         throw IllegalArgumentException("not expected error")
       }
     }
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
     callInlineCompletion()
     provider.computeNextElements(2)
     insert()

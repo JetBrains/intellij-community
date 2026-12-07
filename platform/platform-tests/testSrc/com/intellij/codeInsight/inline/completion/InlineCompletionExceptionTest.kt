@@ -9,17 +9,21 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.progress.assertLogThrows
 import com.intellij.openapi.util.Disposer
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 
-@RunWith(JUnit4::class)
-internal class InlineCompletionExceptionTest : InlineCompletionTestCase() {
+@TestApplication
+internal class InlineCompletionExceptionTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   private fun registerSuggestion(vararg suggestion: InlineCompletionElement) {
-    InlineCompletionHandler.registerTestHandler(SimpleInlineCompletionProvider(suggestion.toList()), testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(SimpleInlineCompletionProvider(suggestion.toList()), myFixture.testRootDisposable)
   }
 
   @Test
@@ -29,7 +33,8 @@ internal class InlineCompletionExceptionTest : InlineCompletionTestCase() {
     typeChar('\n')
     delay()
     withContext(Dispatchers.EDT) {
-      val session = assertNotNull(InlineCompletionSession.getOrNull(myFixture.editor))
+      val session = InlineCompletionSession.getOrNull(myFixture.editor)
+      assertNotNull(session)
       Disposer.dispose(session)
     }
     withContext(Dispatchers.EDT) {

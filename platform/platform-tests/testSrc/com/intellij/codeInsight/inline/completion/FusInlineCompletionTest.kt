@@ -20,30 +20,36 @@ import com.intellij.internal.statistic.eventLog.events.EventField
 import com.intellij.internal.statistic.eventLog.events.EventFields
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
 import com.jetbrains.fus.reporting.model.lion3.LogEventGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 import kotlin.reflect.KClass
 import kotlin.test.assertNotEquals
 
 private typealias Data = Map<String, Any>
 
-@RunWith(JUnit4::class)
-internal class FusInlineCompletionTest : InlineCompletionTestCase() {
+@TestApplication
+internal class FusInlineCompletionTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   private lateinit var provider: GradualMultiSuggestInlineCompletionProvider
 
   private fun registerSuggestion(suggestionBuilder: suspend InlineCompletionSuggestionBuilder.() -> Unit) {
     provider = GradualMultiSuggestInlineCompletionProvider(suggestionBuilder)
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
   }
 
   private fun getLogsState(block: suspend InlineCompletionLifecycleTestDSL.() -> Unit): LogsState {
-    val events = FUCollectorTestCase.collectLogEvents(testRootDisposable) {
+    val events = FUCollectorTestCase.collectLogEvents(myFixture.testRootDisposable) {
       myFixture.testInlineCompletion(block = block)
     }
     return LogsState(events)
@@ -307,7 +313,7 @@ internal class FusInlineCompletionTest : InlineCompletionTestCase() {
 
   @Test
   fun `test several events`() {
-    val events = FUCollectorTestCase.collectLogEvents(testRootDisposable) {
+    val events = FUCollectorTestCase.collectLogEvents(myFixture.testRootDisposable) {
       myFixture.testInlineCompletion {
         init(PlainTextFileType.INSTANCE)
         registerSuggestion {

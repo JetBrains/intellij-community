@@ -11,27 +11,33 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolderBase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.assertThrows
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-@RunWith(JUnit4::class)
-internal class InlineCompletionSuggestionTest : InlineCompletionTestCase() {
+@TestApplication
+internal class InlineCompletionSuggestionTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   private lateinit var provider: GradualMultiSuggestInlineCompletionProvider
 
   private fun registerSuggestion(suggestionBuilder: suspend InlineCompletionSuggestionBuilder.() -> Unit) {
     provider = GradualMultiSuggestInlineCompletionProvider(suggestionBuilder)
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
   }
 
   private suspend fun InlineCompletionLifecycleTestDSL.collectVariants(size: Int): Set<String> {
@@ -132,7 +138,7 @@ internal class InlineCompletionSuggestionTest : InlineCompletionTestCase() {
         }
       }
     }
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
     callInlineCompletion()
     delay()
 
@@ -144,7 +150,9 @@ internal class InlineCompletionSuggestionTest : InlineCompletionTestCase() {
       ExpectedVariant.computed("third")
     )
     val snapshot = withContext(Dispatchers.EDT) {
-      assertNotNull(InlineCompletionSession.getOrNull(myFixture.editor)?.capture())
+      val snapshot = InlineCompletionSession.getOrNull(myFixture.editor)?.capture()
+      assertNotNull(snapshot)
+      snapshot
     }
     assertEquals(snapshot.variantsNumber, 3)
     val (variant1, variant2, variant3) = snapshot.variants

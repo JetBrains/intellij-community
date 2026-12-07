@@ -24,28 +24,37 @@ import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionVar
 import com.intellij.codeInsight.inline.completion.suggestion.invoke
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.concurrency.ThreadingAssertions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.fail
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.KClass
 
-@RunWith(JUnit4::class)
-internal class InlineCompletionEventListenerTest : InlineCompletionTestCase() {
+@TestApplication
+internal class InlineCompletionEventListenerTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   private lateinit var provider: GradualMultiSuggestInlineCompletionProvider
 
-  private fun testListener(test: suspend InlineCompletionLifecycleTestDSL.() -> Unit) {
+  private fun testListener(text: String = "", test: suspend InlineCompletionLifecycleTestDSL.() -> Unit) {
     myFixture.testInlineCompletion {
       val listener = TestEventListener()
       withContext(currentCoroutineContext() + listener) {
-        init(PlainTextFileType.INSTANCE)
+        init(PlainTextFileType.INSTANCE, text)
         InlineCompletion.getHandlerOrNull(myFixture.editor)!!.addEventListener(listener)
         test()
         listener.expect() // no events stayed unprocessed
@@ -60,7 +69,7 @@ internal class InlineCompletionEventListenerTest : InlineCompletionTestCase() {
 
   private fun registerSuggestion(suggestionBuilder: suspend InlineCompletionSuggestionBuilder.() -> Unit) {
     provider = GradualMultiSuggestInlineCompletionProvider(suggestionBuilder)
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
   }
 
   @Test
@@ -98,8 +107,7 @@ internal class InlineCompletionEventListenerTest : InlineCompletionTestCase() {
   }
 
   @Test
-  fun `test switching variants`() = testListener {
-    init(PlainTextFileType.INSTANCE, "<caret>three")
+  fun `test switching variants`() = testListener("<caret>three") {
     registerSuggestion {
       variant { }
       variant {
@@ -446,7 +454,7 @@ internal class InlineCompletionEventListenerTest : InlineCompletionTestCase() {
         }
       }
     }
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
 
     callInlineCompletion()
     delay()
@@ -537,7 +545,7 @@ internal class InlineCompletionEventListenerTest : InlineCompletionTestCase() {
 
       private inline fun <reified T : InlineCompletionEventType> assert(crossinline assertion: (event: T) -> Unit): EventAsserter {
         return eventAsserter(T::class.simpleName) { event ->
-          assertInstanceOf(event, T::class.java)
+          assertInstanceOf(T::class.java, event)
           try {
             assertion(event as T)
           } catch (e: AssertionError) {
@@ -562,7 +570,7 @@ internal class InlineCompletionEventListenerTest : InlineCompletionTestCase() {
         }
         else {
           assertNotNull(event.cause)
-          assertInstanceOf(event.cause, cause.java)
+          assertInstanceOf(cause.java, event.cause)
         }
         assertEquals(isActive, event.isActive)
       }

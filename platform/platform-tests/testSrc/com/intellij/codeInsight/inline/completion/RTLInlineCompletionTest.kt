@@ -5,15 +5,18 @@ import com.intellij.codeInsight.inline.completion.elements.InlineCompletionEleme
 import com.intellij.codeInsight.inline.completion.elements.InlineCompletionGrayTextElement
 import com.intellij.codeInsight.inline.completion.impl.SimpleInlineCompletionProvider
 import com.intellij.openapi.fileTypes.PlainTextFileType
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class RTLInlineCompletionTest : InlineCompletionTestCase() {
+@TestApplication
+internal class RTLInlineCompletionTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   private fun registerSuggestion(vararg suggestion: InlineCompletionElement) {
-    InlineCompletionHandler.registerTestHandler(Provider(suggestion.toList()), testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(Provider(suggestion.toList()), myFixture.testRootDisposable)
   }
 
   @Test

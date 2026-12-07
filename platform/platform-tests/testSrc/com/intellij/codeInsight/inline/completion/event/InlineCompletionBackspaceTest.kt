@@ -6,7 +6,6 @@ import com.intellij.codeInsight.inline.completion.InlineCompletionHandler
 import com.intellij.codeInsight.inline.completion.InlineCompletionProvider
 import com.intellij.codeInsight.inline.completion.InlineCompletionProviderID
 import com.intellij.codeInsight.inline.completion.InlineCompletionRequest
-import com.intellij.codeInsight.inline.completion.InlineCompletionTestCase
 import com.intellij.codeInsight.inline.completion.elements.InlineCompletionGrayTextElement
 import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSingleSuggestion
 import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSuggestion
@@ -15,18 +14,21 @@ import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSug
 import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionVariant
 import com.intellij.codeInsight.inline.completion.testInlineCompletion
 import com.intellij.openapi.fileTypes.PlainTextFileType
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class InlineCompletionBackspaceTest : InlineCompletionTestCase() {
+@TestApplication
+internal class InlineCompletionBackspaceTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   @Test
   fun `test backspace with inline completion`() = myFixture.testInlineCompletion {
     init(PlainTextFileType.INSTANCE, "first  <caret>")
     val provider = MyProvider("second", triggerOnBackspace = true)
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
     backSpace()
     delay()
     assertInlineRender("second")

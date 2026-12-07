@@ -1,13 +1,15 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.inline.completion.logs
 
-import com.intellij.testFramework.UsefulTestCase
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-internal class TypingSpeedTrackerTest : UsefulTestCase() {
+internal class TypingSpeedTrackerTest {
   var currentTime = System.currentTimeMillis()
+  @Test
   fun `test typing speed tracker`() {
     val typingSpeedTracker = TypingSpeedTracker()
     typingSpeedTracker.type(300, 600)

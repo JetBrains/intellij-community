@@ -6,14 +6,19 @@ import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSin
 import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSuggestionUpdateManager
 import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionVariant
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.testFramework.assertions.Assertions
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
 
-@RunWith(JUnit4::class)
-internal class InlineCompletionNestedEventInvocationTest : InlineCompletionTestCase() {
+@TestApplication
+internal class InlineCompletionNestedEventInvocationTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   @Test
   fun `test do not process event that is sent when updating`() = myFixture.testInlineCompletion {
@@ -30,7 +35,7 @@ internal class InlineCompletionNestedEventInvocationTest : InlineCompletionTestC
         event: InlineCompletionEvent,
         variant: InlineCompletionVariant.Snapshot
       ): InlineCompletionSuggestionUpdateManager.UpdateResult {
-        assertFalse("This event must not appear.", event is ForbiddenEvent)
+        assertFalse(event is ForbiddenEvent, "This event must not appear.")
         InlineCompletion.getHandlerOrNull(myFixture.editor)!!.invokeEvent(ForbiddenEvent())
         onSuccess()
         return InlineCompletionSuggestionUpdateManager.UpdateResult.Changed(variant)
@@ -53,7 +58,7 @@ internal class InlineCompletionNestedEventInvocationTest : InlineCompletionTestC
 
     val updateCounter = AtomicInteger(0)
     val onSuccessUpdate: () -> Unit = { updateCounter.incrementAndGet() }
-    InlineCompletionHandler.registerTestHandler(CustomProvider(onSuccessUpdate), testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(CustomProvider(onSuccessUpdate), myFixture.testRootDisposable)
     callInlineCompletion()
     delay()
     typeChar(':')

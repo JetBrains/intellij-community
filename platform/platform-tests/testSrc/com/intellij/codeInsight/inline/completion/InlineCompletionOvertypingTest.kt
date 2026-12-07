@@ -7,20 +7,25 @@ import com.intellij.codeInsight.inline.completion.impl.GradualMultiSuggestInline
 import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSuggestionBuilder
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.util.Key
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.yield
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 import java.util.concurrent.atomic.AtomicBoolean
 
-@RunWith(JUnit4::class)
-internal class InlineCompletionOvertypingTest : InlineCompletionTestCase() {
+@TestApplication
+internal class InlineCompletionOvertypingTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   private lateinit var provider: GradualMultiSuggestInlineCompletionProvider
 
   private fun registerSuggestion(suggestionBuilder: suspend InlineCompletionSuggestionBuilder.() -> Unit) {
     provider = GradualMultiSuggestInlineCompletionProvider(suggestionBuilder)
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
   }
 
   @Test

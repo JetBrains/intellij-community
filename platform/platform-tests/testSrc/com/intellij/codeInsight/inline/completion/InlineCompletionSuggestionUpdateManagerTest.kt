@@ -16,16 +16,23 @@ import com.intellij.openapi.application.UI
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolderBase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.application
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class InlineCompletionSuggestionUpdateManagerTest : InlineCompletionTestCase() {
+@TestApplication
+internal class InlineCompletionSuggestionUpdateManagerTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   @Test
   fun `test custom over typing`() = myFixture.testInlineCompletion {
@@ -46,7 +53,7 @@ internal class InlineCompletionSuggestionUpdateManagerTest : InlineCompletionTes
     val provider = object : InlineCompletionProviderBase("1") {
       override val suggestionUpdateManager = updateManager
     }
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
 
     init(PlainTextFileType.INSTANCE)
     callInlineCompletion()
@@ -86,7 +93,7 @@ internal class InlineCompletionSuggestionUpdateManagerTest : InlineCompletionTes
     val provider = object : InlineCompletionProviderBase("inline is ") {
       override val suggestionUpdateManager = updateManager
     }
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
 
     init(PlainTextFileType.INSTANCE)
     callInlineCompletion()
@@ -188,7 +195,7 @@ internal class InlineCompletionSuggestionUpdateManagerTest : InlineCompletionTes
         }
       }
     }
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
     init(PlainTextFileType.INSTANCE)
     callInlineCompletion()
     delay()

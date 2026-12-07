@@ -6,7 +6,6 @@ import com.intellij.codeInsight.inline.completion.InlineCompletionHandler
 import com.intellij.codeInsight.inline.completion.InlineCompletionProvider
 import com.intellij.codeInsight.inline.completion.InlineCompletionProviderID
 import com.intellij.codeInsight.inline.completion.InlineCompletionRequest
-import com.intellij.codeInsight.inline.completion.InlineCompletionTestCase
 import com.intellij.codeInsight.inline.completion.elements.InlineCompletionGrayTextElement
 import com.intellij.codeInsight.inline.completion.elements.InlineCompletionSkipTextElement
 import com.intellij.codeInsight.inline.completion.session.InlineCompletionSession
@@ -14,18 +13,25 @@ import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSin
 import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSuggestion
 import com.intellij.codeInsight.inline.completion.testInlineCompletion
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.progress.coroutineToIndicator
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.containers.addIfNotNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.api.fail
 
-@RunWith(JUnit4::class)
-internal class BreakLineInlineCompletionRenderingTest : InlineCompletionTestCase() {
+@TestApplication
+internal class BreakLineInlineCompletionRenderingTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   @Test
   fun `test simple rendering of single line completion`() = doTest(
@@ -200,7 +206,7 @@ internal class BreakLineInlineCompletionRenderingTest : InlineCompletionTestCase
         }
       }
     }
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
   }
 
   /**
@@ -217,7 +223,7 @@ internal class BreakLineInlineCompletionRenderingTest : InlineCompletionTestCase
 
         val startOffset = myFixture.editor.caretModel.offset
         val baseEndOffset = session.context.endOffset()
-        assertNotNull("End offset is expected to be non-null.", baseEndOffset)
+        assertNotNull(baseEndOffset, "End offset is expected to be non-null.")
         val endOffset = myFixture.editor.document.getLineEndOffset(myFixture.editor.document.getLineNumber(baseEndOffset!!))
 
         myFixture.editor.inlayModel.execute(true) {
@@ -271,5 +277,9 @@ internal class BreakLineInlineCompletionRenderingTest : InlineCompletionTestCase
 
   private fun Inlay<*>.getBlocksOrNull(): List<BlockDescriptor>? {
     return (renderer as? InlineCompletionLineRenderer)?.blocks?.map { it.asDescriptor() }
+  }
+
+  companion object {
+    private val LOG = logger<BreakLineInlineCompletionRenderingTest>()
   }
 }

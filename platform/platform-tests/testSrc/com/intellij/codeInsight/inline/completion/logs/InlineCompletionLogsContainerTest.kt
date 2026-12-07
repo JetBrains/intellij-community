@@ -5,31 +5,45 @@ import com.intellij.codeInsight.inline.completion.InlineCompletionEapSupport
 import com.intellij.codeInsight.inline.completion.logs.InlineCompletionLogsContainer.Phase
 import com.intellij.internal.statistic.FUCollectorTestCase
 import com.intellij.internal.statistic.eventLog.events.EventFields
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LeakHunter
-import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * Tests for [InlineCompletionLogsContainer.logCurrent] logic
  */
-@RunWith(JUnit4::class)
-class InlineCompletionLogsContainerTest : LightPlatformTestCase() {
+@TestApplication
+class InlineCompletionLogsContainerTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
 
-  public override fun setUp() {
-    super.setUp()
+  private val project get() = projectFixture.get()
 
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
     ExtensionTestUtil.addExtensions(
       InlineCompletionSessionLogsEP.EP_NAME,
       listOf(TestInlineCompletionSessionLogsEP()),
@@ -147,12 +161,12 @@ class InlineCompletionLogsContainerTest : LightPlatformTestCase() {
     val phased = logsContainer.awaitAndGetCurrentLogsPhased()
       .getValue(Phase.INLINE_API_STARTING)
       .filter { it.field.name == "basic_test_field" }
-    assertEquals("Duplicate field must not accumulate", 1, phased.size)
-    assertEquals("The latest value must be kept", 99, phased.single().data)
+    assertEquals(1, phased.size, "Duplicate field must not accumulate")
+    assertEquals(99, phased.single().data, "The latest value must be kept")
 
     val flat = logsContainer.awaitAndGetCurrentLogs().filter { it.field.name == "basic_test_field" }
-    assertEquals("Duplicate field must not accumulate", 1, flat.size)
-    assertEquals("The latest value must be kept", 99, flat.single().data)
+    assertEquals(1, flat.size, "Duplicate field must not accumulate")
+    assertEquals(99, flat.single().data, "The latest value must be kept")
   }
 
   /**
@@ -197,7 +211,7 @@ class InlineCompletionLogsContainerTest : LightPlatformTestCase() {
       logsContainer.logCurrent(project)
     }
 
-    assertNotNull("The project must still be reported in the FUS event", logs.first().event.data["project"])
+    assertNotNull(logs.first().event.data["project"], "The project must still be reported in the FUS event")
     LeakHunter.checkLeak(logsContainer, Project::class.java)
   }
 
@@ -252,7 +266,7 @@ class InlineCompletionLogsContainerTest : LightPlatformTestCase() {
     }
     logsContainer.awaitAndGetCurrentLogs()
 
-    assertFalse("An async add submitted after logCurrent must not start", started.isCompleted)
+    assertFalse(started.isCompleted, "An async add submitted after logCurrent must not start")
   }
 
   /**
@@ -266,7 +280,7 @@ class InlineCompletionLogsContainerTest : LightPlatformTestCase() {
     logsContainer.add(TestPhasedLogs.basicTestField with 42)
 
     val logs = logsContainer.awaitAndGetCurrentLogs().filter { it.field.name == "basic_test_field" }
-    assertEquals("The await must return the logs", 42, logs.single().data)
+    assertEquals(42, logs.single().data, "The await must return the logs")
   }
 
   /**
@@ -297,10 +311,10 @@ class InlineCompletionLogsContainerTest : LightPlatformTestCase() {
   }
 
   private fun assertMaps(expected: Map<String, *>, actual: Map<String, *>) {
-    assertEquals("Map sizes do not match", expected.size, actual.size)
+    assertEquals(expected.size, actual.size, "Map sizes do not match")
     // iterate over keys from both maps
     expected.keys.sorted().zip(actual.keys.sorted()).forEach {
-      assertEquals("Keys do not match $it", it.first, it.second)
+      assertEquals(it.first, it.second, "Keys do not match $it")
       // check if the values both present or missing
       val expectedValue = expected[it.first]
       val actualValue = actual[it.second]

@@ -11,22 +11,26 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.command.CommandProcessor
 import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.application
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNotNull
 
-@RunWith(JUnit4::class)
-internal class InlineCompletionCustomDocumentChangesTest : InlineCompletionTestCase() {
+@TestApplication
+internal class InlineCompletionCustomDocumentChangesTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   @Test
   fun `test partial acceptance`() = myFixture.testInlineCompletion {
     init(PlainTextFileType.INSTANCE)
     val provider = Provider("12345678")
-    InlineCompletionHandler.registerTestHandler(provider, testRootDisposable)
+    InlineCompletionHandler.registerTestHandler(provider, myFixture.testRootDisposable)
 
     callInlineCompletion()
     delay()

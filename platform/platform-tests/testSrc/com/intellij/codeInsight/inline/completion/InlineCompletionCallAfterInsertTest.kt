@@ -6,17 +6,20 @@ import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSin
 import com.intellij.codeInsight.inline.completion.suggestion.InlineCompletionSuggestion
 import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.fileTypes.PlainTextFileType
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-internal class InlineCompletionCallAfterInsertTest : InlineCompletionTestCase() {
+@TestApplication
+internal class InlineCompletionCallAfterInsertTest {
+  private val projectFixture = codeInsightProjectFixture()
+  private val myFixture by codeInsightFixture(projectFixture)
 
   @Test
   fun `test 'after insert' event chooses appropriate provider`() = myFixture.testInlineCompletion {
-    InlineCompletionProvider.EP_NAME.point.registerExtension(ExceptDirectCallProvider(), LoadingOrder.FIRST, testRootDisposable)
-    InlineCompletionProvider.EP_NAME.point.registerExtension(DirectCallProvider(), LoadingOrder.LAST, testRootDisposable)
+    InlineCompletionProvider.EP_NAME.point.registerExtension(ExceptDirectCallProvider(), LoadingOrder.FIRST, myFixture.testRootDisposable)
+    InlineCompletionProvider.EP_NAME.point.registerExtension(DirectCallProvider(), LoadingOrder.LAST, myFixture.testRootDisposable)
 
     init(PlainTextFileType.INSTANCE, "<caret>")
     callInlineCompletion()
