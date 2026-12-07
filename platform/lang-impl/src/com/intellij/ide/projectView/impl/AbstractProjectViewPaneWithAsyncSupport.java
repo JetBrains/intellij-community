@@ -97,8 +97,7 @@ public abstract class AbstractProjectViewPaneWithAsyncSupport extends AbstractPr
       });
     }
     myTreeStructure = createStructure();
-    myAsyncSupport = myProject.getService(ProjectViewPaneSupportService.class)
-      .createProjectViewPaneSupport(this, myTreeStructure, createComparator());
+    myAsyncSupport = new AsyncProjectViewSupport(this, myProject, myTreeStructure, createComparator());
     configureAsyncSupport(myAsyncSupport);
     myAsyncSupport.setModelTo(myTree);
 
