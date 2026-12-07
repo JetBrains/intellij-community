@@ -25,11 +25,14 @@ import org.jetbrains.annotations.ApiStatus
  * The run projects of a frame are the projects whose run configurations the Run widget shows: the frame owner and its frame
  * guests. A frame owner with [ProjectFrameCapability.SUPPRESS_OWN_RUN_CONFIGURATIONS] is not a run project.
  *
- * A frame has one current run configuration: the configuration that the Run widget shows, and that Run, Debug and Stop use.
+ * A frame has one current run configuration: the configuration that the Run widget shows, and that Run and Debug use.
  * It is the selected configuration of the current run project, see [currentRunProjectOf]. A current run project with no selected
  * configuration means "Current File": the frame runs the file of its selected editor, see [currentFileProjectOf].
  * The active project of the frame does not change the current run configuration.
  * A frame with one run project has the selected configuration of that project, so nothing changes for it.
+ *
+ * Stop does not use the current run configuration. In a global place, such as the Run widget, the main menu or a shortcut,
+ * it covers the processes of all run projects of the frame.
  */
 @ApiStatus.Internal
 object FrameRunConfigurations {

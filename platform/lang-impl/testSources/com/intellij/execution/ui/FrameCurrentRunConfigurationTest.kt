@@ -26,9 +26,10 @@ import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
-import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ExecutionDataKeys
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.actionSystem.Presentation
+import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.actionSystem.impl.Utils
 import com.intellij.openapi.application.EDT
@@ -39,6 +40,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.startup.StartupManager
+import com.intellij.openapi.ui.popup.JBPopup
+import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Ref
 import com.intellij.openapi.util.registry.Registry
@@ -46,9 +49,14 @@ import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.RegisterToolWindowTask
 import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesProvider
+import com.intellij.openapi.wm.ex.ProjectFrameCapabilitiesService
+import com.intellij.openapi.wm.ex.ProjectFrameCapability
+import com.intellij.openapi.wm.ex.ProjectFrameUiPolicy
 import com.intellij.openapi.wm.ex.WindowManagerEx
 import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.psi.PsiElement
+import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -56,19 +64,33 @@ import com.intellij.testFramework.createTestOpenProjectOptions
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.ui.UiInterceptors
 import com.intellij.ui.content.ContentFactory
+import com.intellij.ui.popup.PopupFactoryImpl
+import com.intellij.util.ui.UIUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import java.awt.event.InputEvent
+import java.awt.event.MouseEvent
 import java.nio.file.Path
+import javax.swing.JList
 import javax.swing.JPanel
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
 
-/** The current run configuration of a frame with guests, see [FrameRunConfigurations.currentRunProjectOf]. */
+/** The places where Stop works for the frame: the Run widget, the main menu and a shortcut. */
+private val GLOBAL_PLACES = listOf(ActionPlaces.NEW_UI_RUN_TOOLBAR, ActionPlaces.MAIN_MENU, ActionPlaces.KEYBOARD_SHORTCUT)
+
+private const val TERMINATION_TIMEOUT_MS = 5_000L
+
+/**
+ * The current run configuration of a frame with guests, see [FrameRunConfigurations.currentRunProjectOf],
+ * and the Stop action of such a frame.
+ */
 @TestApplication
 internal class FrameCurrentRunConfigurationTest {
   private val directoryFixture = tempPathFixture()
@@ -233,7 +255,6 @@ internal class FrameCurrentRunConfigurationTest {
     openInEditor(owner, "owner.txt")
     openInEditor(guest, "guest.txt")
     val run = ActionManager.getInstance().getAction(IdeActions.ACTION_DEFAULT_RUNNER)
-    val stop = ActionManager.getInstance().getAction(IdeActions.ACTION_STOP_PROGRAM)
 
     // the frame shows the editors of its active project
     for ((shown, fileName) in listOf(guest to "guest.txt", owner to "owner.txt")) {
@@ -244,7 +265,7 @@ internal class FrameCurrentRunConfigurationTest {
 
       assertThat(FrameRunConfigurations.currentConfigurationOf(owner)).isNull()
       assertThat(event.presentation.text).describedAs("the frame shows $fileName").contains(fileName)
-      assertThat(StopAction.getProjectToStopIn(eventOf(stop, owner))).describedAs("the process of $fileName").isSameAs(shown)
+      assertThat(FrameRunConfigurations.startProjectOf(owner)).describedAs("the process of $fileName").isSameAs(shown)
     }
   }
 
@@ -288,21 +309,36 @@ internal class FrameCurrentRunConfigurationTest {
   }
 
   @Test
-  fun `Stop from the menu and from a shortcut asks the current run project`(): Unit = timeoutRunBlocking {
+  fun `Stop from the toolbar, the menu and a shortcut asks all run projects of the frame`(): Unit = timeoutRunBlocking {
     val owner = openOwner("owner")
     val guest = openGuest("guest", owner)
     addConfiguration(owner, "owner-app", select = true)
     val guestApp = addConfiguration(guest, "guest-app", select = false)
     select(guestApp)
     activate(owner)
-    val stop = ActionManager.getInstance().getAction(IdeActions.ACTION_STOP_PROGRAM)
+    val stop = stopAction()
 
-    for (place in listOf(ActionPlaces.MAIN_MENU, ActionPlaces.KEYBOARD_SHORTCUT)) {
-      assertThat(StopAction.getProjectToStopIn(eventOf(stop, owner, place))).describedAs("at the place '$place'").isSameAs(guest)
+    for (place in GLOBAL_PLACES) {
+      assertThat(StopAction.getProjectsToStopIn(eventOf(stop, owner, place))).describedAs("at the place '$place'").containsExactly(owner, guest)
     }
     // a run tool window gives its descriptor, and the user stops the process of that tool window
     val inRunToolWindow = eventOf(stop, owner, descriptor = descriptorOf("owner-app"))
-    assertThat(StopAction.getProjectToStopIn(inRunToolWindow)).isSameAs(owner)
+    assertThat(StopAction.getProjectsToStopIn(inRunToolWindow)).containsExactly(owner)
+  }
+
+  @Test
+  fun `Stop of a frame without a run project asks the project of the event`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    ExtensionTestUtil.maskExtensions(ProjectFrameCapabilitiesService.EP_NAME, listOf(object : ProjectFrameCapabilitiesProvider {
+      override fun getCapabilities(project: Project): Set<ProjectFrameCapability> {
+        return if (project === owner) setOf(ProjectFrameCapability.SUPPRESS_OWN_RUN_CONFIGURATIONS) else emptySet()
+      }
+
+      override fun getUiPolicy(project: Project, capabilities: Set<ProjectFrameCapability>): ProjectFrameUiPolicy? = null
+    }), disposable)
+    assertThat(FrameRunConfigurations.runProjectsOf(owner)).isEmpty()
+
+    assertThat(StopAction.getProjectsToStopIn(eventOf(stopAction(), owner))).containsExactly(owner)
   }
 
   @Test
@@ -315,12 +351,185 @@ internal class FrameCurrentRunConfigurationTest {
     activate(owner)
     showRunningProcess(guest, "guest-app")
 
-    val stop = ActionManager.getInstance().getAction(IdeActions.ACTION_STOP_PROGRAM)
+    val stop = stopAction()
     val event = eventOf(stop, owner)
     withContext(Dispatchers.EDT) { stop.update(event) }
 
     assertThat(event.presentation.isEnabled).describedAs("the guest has a process, and the owner has none").isTrue()
     assertThat(event.presentation.text).contains("guest-app")
+  }
+
+  @Test
+  fun `Stop covers the processes of all run projects of the frame`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val first = openGuest("first", owner)
+    val second = openGuest("second", owner)
+    addConfiguration(owner, "owner-app", select = true)
+    activate(owner)
+    val firstProcess = showRunningProcess(first, "first-app")
+    val secondProcess = showRunningProcess(second, "second-app")
+    val stop = stopAction()
+
+    for (place in GLOBAL_PLACES) {
+      val presentation = update(stop, eventOf(stop, owner, place))
+      assertThat(presentation.isEnabledAndVisible).describedAs("at the place '$place'").isTrue()
+      assertThat(presentation.text).describedAs("each of two run projects has one process, at the place '$place'").endsWith("...")
+    }
+    val chooserRows = readStopPopup(stop, eventOf(stop, owner, ActionPlaces.MAIN_MENU), ::chooserRowsOf)
+    assertThat(chooserRows.dropLast(1)).describedAs("a row names its project").containsExactly("first-app (first)", "second-app (second)")
+    assertThat(chooserRows.last()).startsWith("Stop All")
+
+    val rows = readStopPopup(stop, toolbarEventOf(stop, owner), ::toolbarRowsOf)
+    assertThat(rows.map { it.projectName }).describedAs("a row shows its project").containsExactly("first", "second", null)
+    assertThat(rows[0].text).contains("first-app")
+    assertThat(rows[1].text).contains("second-app")
+    assertThat(rows[2].text).describedAs("the row Stop All has the count of the listed processes").contains("Stop All").contains(">2<")
+
+    val stopAll = rows[2].action
+    withContext(Dispatchers.EDT) { stopAll.actionPerformed(eventOf(stopAll, owner)) }
+
+    awaitTermination(firstProcess, secondProcess)
+    assertThat(update(stop, toolbarEventOf(stop, owner)).isVisible).describedAs("the frame has no process").isFalse()
+  }
+
+  @Test
+  fun `the Stop chooser names the project of a process when two run projects run the same configuration name`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val first = openGuest("first", owner)
+    val second = openGuest("second", owner)
+    activate(owner)
+    showRunningProcess(first, "build")
+    showRunningProcess(second, "build")
+    val stop = stopAction()
+
+    for (place in listOf(ActionPlaces.MAIN_MENU, ActionPlaces.KEYBOARD_SHORTCUT)) {
+      val chooserRows = readStopPopup(stop, eventOf(stop, owner, place), ::chooserRowsOf)
+      assertThat(chooserRows.dropLast(1)).describedAs("at the place '$place'").containsExactly("build (first)", "build (second)")
+    }
+  }
+
+  @Test
+  fun `Stop stops the one process of a run project that is not the current run project`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerApp = addConfiguration(owner, "owner-app", select = false)
+    addConfiguration(guest, "guest-app", select = true)
+    select(ownerApp)
+    activate(owner)
+    val guestProcess = showRunningProcess(guest, "guest-app")
+    assertThat(FrameRunConfigurations.currentRunProjectOf(guest)).isSameAs(owner)
+    val stop = stopAction()
+
+    for (place in GLOBAL_PLACES) {
+      val presentation = update(stop, eventOf(stop, owner, place))
+      assertThat(presentation.isEnabledAndVisible).describedAs("at the place '$place'").isTrue()
+      assertThat(presentation.text).describedAs("at the place '$place'").contains("guest-app")
+    }
+    withContext(Dispatchers.EDT) { stop.actionPerformed(eventOf(stop, owner, ActionPlaces.KEYBOARD_SHORTCUT)) }
+
+    awaitTermination(guestProcess)
+  }
+
+  @Test
+  fun `Stop with a run content descriptor stops only in the project of the event`(): Unit = timeoutRunBlocking {
+    val owner = openOwner("owner")
+    val guest = openGuest("guest", owner)
+    val ownerProcess = showRunningProcess(owner, "owner-app")
+    val guestProcess = showRunningProcess(guest, "guest-app")
+    val stop = stopAction()
+    // a run tool window gives its descriptor
+    val inRunToolWindow = eventOf(stop, owner, descriptor = ownerProcess)
+
+    assertThat(update(stop, inRunToolWindow).text).describedAs("the process of the guest does not count").contains("owner-app")
+    withContext(Dispatchers.EDT) { stop.actionPerformed(inRunToolWindow) }
+
+    awaitTermination(ownerProcess)
+    assertThat(isStopRequested(guestProcess)).describedAs("the process of the guest").isFalse()
+  }
+
+  @Test
+  fun `Stop of a frame with one project covers the processes of that project only`(): Unit = timeoutRunBlocking {
+    val alone = openOwner("alone")
+    val other = openOwner("other")
+    val otherProcess = showRunningProcess(other, "other-app")
+    val stop = stopAction()
+    assertThat(StopAction.getProjectsToStopIn(eventOf(stop, alone))).containsExactly(alone)
+    assertThat(update(stop, eventOf(stop, alone)).isEnabled).describedAs("the process belongs to another frame").isFalse()
+    assertThat(update(stop, toolbarEventOf(stop, alone)).isVisible).isFalse()
+
+    val app = showRunningProcess(alone, "alone-app")
+    assertThat(update(stop, eventOf(stop, alone)).text).contains("alone-app")
+
+    val test = showRunningProcess(alone, "alone-test")
+    assertThat(update(stop, eventOf(stop, alone)).text).endsWith("...")
+    val rows = readStopPopup(stop, toolbarEventOf(stop, alone), ::toolbarRowsOf)
+    assertThat(rows.map { it.projectName }).describedAs("a popup for one project shows no project").containsOnlyNulls().hasSize(3)
+    val stopAll = rows.last().action
+    withContext(Dispatchers.EDT) { stopAll.actionPerformed(eventOf(stopAll, alone)) }
+
+    awaitTermination(app, test)
+    assertThat(isStopRequested(otherProcess)).describedAs("the process of another frame").isFalse()
+  }
+
+  private fun stopAction(): AnAction = ActionManager.getInstance().getAction(IdeActions.ACTION_STOP_PROGRAM)
+
+  /** Updates [action] for [event], and gives the presentation of the event. */
+  private suspend fun update(action: AnAction, event: AnActionEvent): Presentation {
+    withContext(Dispatchers.EDT) { action.update(event) }
+    return event.presentation
+  }
+
+  /** An event of [action] at the Run widget of the frame of [project]. The event has a component, as a click on a toolbar button. */
+  private suspend fun toolbarEventOf(action: AnAction, project: Project): AnActionEvent {
+    val click = withContext(Dispatchers.UI) { MouseEvent(JPanel(), MouseEvent.MOUSE_CLICKED, 0L, 0, 0, 0, 1, false) }
+    return eventOf(action, project, ActionPlaces.NEW_UI_RUN_TOOLBAR, inputEvent = click)
+  }
+
+  /** Performs [stop] with [event], and gives what [read] takes from the popup that the action opens. The popup does not show. */
+  private suspend fun <T> readStopPopup(stop: AnAction, event: AnActionEvent, read: (JBPopup) -> T): T = withContext(Dispatchers.EDT) {
+    val popups = ArrayList<JBPopup>()
+    UiInterceptors.registerPossible(disposable, object : UiInterceptors.UiInterceptor<JBPopup>(JBPopup::class.java) {
+      override fun doIntercept(component: JBPopup) {
+        popups.add(component)
+      }
+    })
+    stop.actionPerformed(event)
+    val popup = checkNotNull(popups.singleOrNull()) { "Stop opened no popup" }
+    try {
+      read(popup)
+    }
+    finally {
+      popup.cancel()
+    }
+  }
+
+  private class StopRow(val text: String, val projectName: String?, val action: AnAction)
+
+  /** The rows of the stop popup of the Run widget. */
+  private fun toolbarRowsOf(popup: JBPopup): List<StopRow> {
+    return (popup as ListPopup).listStep.values.map { it as PopupFactoryImpl.ActionItem }
+      .map { StopRow(it.text, it.getClientProperty(ActionUtil.SECONDARY_TEXT), it.action) }
+  }
+
+  /** The texts of the rows of the classic stop chooser. */
+  private fun chooserRowsOf(popup: JBPopup): List<String> {
+    val model = checkNotNull(UIUtil.findComponentOfType(popup.content, JList::class.java)) { "The chooser has no list" }.model
+    return List(model.size) { model.getElementAt(it).toString() }
+  }
+
+  /** Waits until the process of each of [descriptors] terminates. A stop terminates a process in the background. */
+  private suspend fun awaitTermination(vararg descriptors: RunContentDescriptor) {
+    withContext(Dispatchers.IO) {
+      for (descriptor in descriptors) {
+        assertThat(checkNotNull(descriptor.processHandler).waitFor(TERMINATION_TIMEOUT_MS))
+          .describedAs("the process '${descriptor.displayName}' terminates")
+          .isTrue()
+      }
+    }
+  }
+
+  private fun isStopRequested(descriptor: RunContentDescriptor): Boolean {
+    return checkNotNull(descriptor.processHandler).getUserData(ProcessHandler.TERMINATION_REQUESTED) == true
   }
 
   private suspend fun select(configuration: RunnerAndConfigurationSettings) {
@@ -329,11 +538,12 @@ internal class FrameCurrentRunConfigurationTest {
   }
 
   /**
-   * Shows a running process with [name] in the Run tool window of [project].
+   * Shows a running process with [name] in the Run tool window of [project], and gives its descriptor.
    * The test adds the content, because the run content manager shows no content in the unit test mode.
    */
-  private suspend fun showRunningProcess(project: Project, name: String) {
-    val descriptor = descriptorOf(name, FakeProcessHandler(false))
+  private suspend fun showRunningProcess(project: Project, name: String): RunContentDescriptor {
+    // a process terminates only after its start
+    val descriptor = descriptorOf(name, FakeProcessHandler(false).also { it.startNotify() })
     withContext(Dispatchers.EDT) {
       // the Stop action reads the processes of a project from these services only when they exist
       ExecutionManager.getInstance(project)
@@ -345,6 +555,7 @@ internal class FrameCurrentRunConfigurationTest {
                           ?: toolWindowManager.registerToolWindow(RegisterToolWindowTask(id = ToolWindowId.RUN))
       runToolWindow.contentManager.addContent(content)
     }
+    return descriptor
   }
 
   /** A run content descriptor with [name]. The test disposable disposes it. */
@@ -391,15 +602,13 @@ internal class FrameCurrentRunConfigurationTest {
     project: Project,
     place: String = ActionPlaces.MAIN_MENU,
     descriptor: RunContentDescriptor? = null,
+    inputEvent: InputEvent? = null,
   ): AnActionEvent {
-    val context = DataContext { dataId ->
-      when {
-        CommonDataKeys.PROJECT.`is`(dataId) -> project
-        ExecutionDataKeys.RUN_CONTENT_DESCRIPTOR.`is`(dataId) -> descriptor
-        else -> null
-      }
-    }
-    return AnActionEvent.createEvent(action, context, null, place, ActionUiKind.NONE, null)
+    val context = SimpleDataContext.builder()
+      .add(CommonDataKeys.PROJECT, project)
+      .add(ExecutionDataKeys.RUN_CONTENT_DESCRIPTOR, descriptor)
+      .build()
+    return AnActionEvent.createEvent(action, context, null, place, ActionUiKind.NONE, inputEvent)
   }
 
   private suspend fun openOwner(name: String): Project {

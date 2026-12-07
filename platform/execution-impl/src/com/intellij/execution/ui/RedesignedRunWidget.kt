@@ -403,7 +403,7 @@ internal class InactiveStopActionPlaceholder : WindowHeaderPlaceholder() {
   override fun update(e: AnActionEvent) {
     super.update(e)
     e.presentation.icon = EmptyIcon.ICON_16
-    if (StopAction.getActiveStoppableDescriptors(StopAction.getProjectToStopIn(e)).isEmpty()) {
+    if (StopAction.getActiveStoppableDescriptors(StopAction.getProjectsToStopIn(e)).isEmpty()) {
       e.presentation.isEnabled = false
       e.presentation.isVisible = true
     }

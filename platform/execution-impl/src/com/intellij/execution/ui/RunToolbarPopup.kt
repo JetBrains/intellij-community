@@ -897,28 +897,37 @@ private fun getActiveExecutor(project: Project, conf: RunnerAndConfigurationSett
   return executionManager.getRunningDescriptors { conf === it }.flatMap { executionManager.getExecutors(it) }.firstOrNull()
 }
 
-private fun stopAll(e: AnActionEvent) {
-  val project = e.project ?: return
-  getStoppableDescriptors(project).map { it.first }
-    .forEach { descr ->
-      ExecutionManagerImpl.stopProcess(descr)
-    }
-}
+fun createStopPopup(context: DataContext, project: Project): JBPopup = createStopPopup(context, listOf(project))
 
-fun createStopPopup(context: DataContext, project: Project): JBPopup {
+/**
+ * The stop popup of the new UI run toolbar: a row for each stoppable descriptor of [projects], in the order of the projects,
+ * and the row "Stop All" that stops the stoppable descriptors that [projects] have at the click.
+ * A popup for several projects shows the name of the project on each row.
+ */
+internal fun createStopPopup(context: DataContext, projects: List<Project>): JBPopup {
   val group = DefaultActionGroup()
-  val descriptorsByEnv = getStoppableDescriptors(project)
-  descriptorsByEnv.forEach { (descr, settings) ->
-    val name = settings?.shortenName() ?: descr.displayName
-    group.add(DumbAwareAction.create(ExecutionBundle.message("stop.item.new.ui.popup", name)) {
-      ExecutionManagerImpl.stopProcess(descr)
-    })
+  var count = 0
+  for (project in projects) {
+    for ((descr, settings) in getStoppableDescriptors(project)) {
+      val name = settings?.shortenName() ?: descr.displayName
+      group.add(DumbAwareAction.create(ExecutionBundle.message("stop.item.new.ui.popup", name)) {
+        ExecutionManagerImpl.stopProcess(descr)
+      }.also {
+        if (projects.size > 1) {
+          it.templatePresentation.putClientProperty(ActionUtil.SECONDARY_TEXT, project.name)
+        }
+      })
+      count++
+    }
   }
   group.addSeparator()
   val textColor = ColorUtil.toHex(JBUI.CurrentTheme.StatusBar.Widget.FOREGROUND)
-  val message = ExecutionBundle.message("stop.all.new.ui.popup", """<a style="color:#$textColor;">${descriptorsByEnv.size}</a>""")
+  val message = ExecutionBundle.message("stop.all.new.ui.popup", """<a style="color:#$textColor;">$count</a>""")
   group.add(DumbAwareAction.create("""<html>$message</html>""") {
-    stopAll(it)
+    for (project in projects) {
+      if (project.isDisposed) continue
+      getStoppableDescriptors(project).forEach { (descr, _) -> ExecutionManagerImpl.stopProcess(descr) }
+    }
   }.also {
     it.copyShortcutFrom(ActionManager.getInstance().getAction(IdeActions.ACTION_STOP_PROGRAM))
   })
