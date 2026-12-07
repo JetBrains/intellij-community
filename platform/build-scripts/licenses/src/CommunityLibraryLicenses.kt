@@ -669,6 +669,10 @@ val COMMUNITY_LICENSES_LIST: List<LibraryLicense> = listOf(
   LibraryLicense(libraryName = "java-compatibility", url = "https://github.com/JetBrains/intellij-deps-java-compatibility")
     .gpl2ce("https://github.com/JetBrains/intellij-deps-java-compatibility/raw/master/LICENSE"),
 
+  LibraryLicense("java-diff-utils", libraryName = "java-diff-utils", url = "https://github.com/java-diff-utils/java-diff-utils")
+    .apache("https://github.com/java-diff-utils/java-diff-utils/blob/master/LICENSE")
+    .suppliedByPersons("Tobias Warneke"),
+
   LibraryLicense("Java-WebSocket", libraryName = "Java-WebSocket", url = "https://github.com/TooTallNate/Java-WebSocket")
     .mit("https://github.com/TooTallNate/Java-WebSocket/blob/master/LICENSE"),
 
