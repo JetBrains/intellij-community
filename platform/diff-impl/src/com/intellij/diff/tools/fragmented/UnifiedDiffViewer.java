@@ -233,7 +233,10 @@ public class UnifiedDiffViewer extends ListenerDiffViewerBase implements EditorD
   protected void onDispose() {
     super.onDispose();
     EditorFactory.getInstance().releaseEditor(myEditor);
-    EditorActionManager.getInstance().setReadonlyFragmentModificationHandler(myDocument, null);
+    EditorActionManager editorActionManager = ApplicationManager.getApplication().getServiceIfCreated(EditorActionManager.class);
+    if (editorActionManager != null) {
+      editorActionManager.setReadonlyFragmentModificationHandler(myDocument, null);
+    }
   }
 
   @Override
