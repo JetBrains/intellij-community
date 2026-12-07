@@ -36,6 +36,8 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @TestApplication
 internal class MultipleFileMergeModelTest {
@@ -229,6 +231,50 @@ internal class MultipleFileMergeModelTest {
 
       // The merge viewer reuses the revisions that Resolve All Simple Conflicts loaded
       assertEquals(listOf(file), provider.loadedFiles)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun resolveSimpleConflictsLoadsNoBinaryFile(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val binary = LightVirtualFile("a.png", "")
+      val text = LightVirtualFile("b.txt", "")
+      val provider = TestMergeProvider(mergeable = setOf(binary, text), binary = setOf(binary))
+      val model = createModel(listOf(binary, text), provider, disposable)
+
+      model.runOperation { resolveSimpleConflicts() }
+
+      // A binary file gets no merge model, so its revisions stay unloaded
+      assertEquals(listOf(text), provider.loadedFiles)
+    }
+    finally {
+      withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
+    }
+  }
+
+  @Test
+  fun resolveSimpleConflictsLoadsTheRevisionsOfSeveralFilesAtOnce(): Unit = timeoutRunBlocking {
+    val disposable = Disposer.newDisposable()
+    try {
+      val first = LightVirtualFile("a.txt", "")
+      val second = LightVirtualFile("b.txt", "")
+      // Each load waits until the other load starts, so the loads end only when they run at the same time
+      val loads = CountDownLatch(2)
+      val provider = TestMergeProvider(mergeable = setOf(first, second), onLoad = {
+        loads.countDown()
+        check(loads.await(5, TimeUnit.SECONDS)) { "The revisions of the files did not load at the same time" }
+      })
+      val model = createModel(listOf(first, second), provider, disposable)
+
+      model.runOperation { resolveSimpleConflicts() }
+
+      assertNotNull(model.state.value[first]!!.changes)
+      assertNotNull(model.state.value[second]!!.changes)
+      assertEquals(setOf(first, second), provider.loadedFiles.toSet())
     }
     finally {
       withContext(Dispatchers.EDT) { Disposer.dispose(disposable) }
@@ -470,12 +516,14 @@ private class TestMergeProvider(
   private val theirs: String = "theirs\n",
   private val loadErrors: Map<VirtualFile, VcsException> = emptyMap(),
   private val markErrors: Map<VirtualFile, RuntimeException> = emptyMap(),
+  private val onLoad: (VirtualFile) -> Unit = {},
 ) : MergeProvider2 {
   /** The files whose revisions loaded, once for each load. */
   val loadedFiles: MutableList<VirtualFile> = CopyOnWriteArrayList()
 
   override fun loadRevisions(file: VirtualFile): MergeData {
     check(file in mergeable) { "A file that cannot be merged must not load revisions: ${file.name}" }
+    onLoad(file)
     loadErrors[file]?.let { throw it }
     loadedFiles.add(file)
     return MergeData().apply {

@@ -32,6 +32,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.io.FileTooBigException
+import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vcs.VcsBundle
 import com.intellij.openapi.vcs.VcsConfiguration
 import com.intellij.openapi.vcs.VcsException
@@ -50,7 +51,10 @@ import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.intellij.vcs.VcsDisposable
 import com.intellij.vcsUtil.VcsUtil
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -118,9 +122,20 @@ internal class MultipleFileMergeModel(
 
   /**
    * The revisions of the files that the model loaded. The conflict of a file stays the same while the dialog is open, so the model loads
-   * the revisions of each file once, also when the user opens the file again in the merge viewer.
+   * the revisions of each file once, also when the user opens the file again in the merge viewer. The dialog never shows a processed file
+   * again, so the model drops its revisions, see [markFilesProcessed].
    */
   private val loadedMergeData = ConcurrentHashMap<VirtualFile, MergeData>()
+
+  /**
+   * The number of files whose revisions load at a time. A load waits for the processes of the VCS, and each process needs a core of the
+   * CPU. So by default it is the number of cores, but at least 8. The registry key `vcs.merge.parallel.revision.loads` can set it.
+   */
+  private val parallelRevisionLoads = Registry.intValue("vcs.merge.parallel.revision.loads", 0).takeIf { it > 0 }
+                                      ?: Runtime.getRuntime().availableProcessors().coerceAtLeast(8)
+
+  /** Runs the loads of the revisions of the dialog, at most [parallelRevisionLoads] at a time. */
+  private val revisionLoadDispatcher = Dispatchers.IO.limitedParallelism(parallelRevisionLoads)
 
   /** Returns the files that wait for a resolution and have unresolved changes or no merge model. */
   private fun getUnresolvedFiles(): List<VirtualFile> = state.value.unprocessedFiles.filterNot { it.isResolved }.map { it.file }
@@ -163,13 +178,17 @@ internal class MultipleFileMergeModel(
       val files = if (isPrepared) unresolvedFiles else emptyList()
       val errors = mutableListOf<MergeConflictsMessage>()
       withModalProgress(modalTaskOwner, "", TaskCancellation.cancellable()) {
+        val loads = startMergeDataLoads(files.filterNot(mergeProvider::isBinary))
         val before = state.updateAndGet { it.copy(autoResolve = AutoResolveState.Running) }
         try {
           withProgressText(VcsBundle.message("multiple.file.merge.modal.progress.title.resolving.conflicts")) {
             reportSequentialProgress(files.size) { reporter ->
               for ([index, file] in files.withIndex()) {
                 reporter.itemStep(VcsBundle.message("multiple.file.merge.modal.progress.resolving.file", index + 1, files.size)) {
-                  when (val modelResult = prepareMergeModel(file)) {
+                  loads[file]?.join()
+                  // A binary file gets no merge model, so its revisions do not load
+                  val modelResult = if (mergeProvider.isBinary(file)) MergeModelResult.Skipped else prepareMergeModel(file)
+                  when (modelResult) {
                     MergeModelResult.Prepared -> edtWriteAction {
                       changeModels(listOf(file)) { it.resolveAllChangesAutomatically() }
                     }
@@ -462,17 +481,38 @@ internal class MultipleFileMergeModel(
    * file get none.
    */
   @VisibleForTesting
-  suspend fun prepareSideAcceptance(files: List<VirtualFile>): SideAcceptance {
+  suspend fun prepareSideAcceptance(files: List<VirtualFile>): SideAcceptance = coroutineScope {
+    val loads = startMergeDataLoads(files.filterNot(mergeProvider::isBinary))
     val filesWithModel = mutableListOf<VirtualFile>()
     val filesWithoutModel = mutableListOf<VirtualFile>()
     for (file in files) {
+      loads[file]?.join()
       val modelResult = if (mergeProvider.isBinary(file)) MergeModelResult.Skipped else prepareMergeModel(file)
       when (modelResult) {
         MergeModelResult.Prepared -> filesWithModel.add(file)
         MergeModelResult.Skipped, is MergeModelResult.Failed -> filesWithoutModel.add(file)
       }
     }
-    return SideAcceptance(filesWithModel, filesWithoutModel)
+    SideAcceptance(filesWithModel, filesWithoutModel)
+  }
+
+  /**
+   * Starts to load the revisions of the [files] that the merge session can merge, in their order and at most
+   * [parallelRevisionLoads] at a time. Each load waits for a command of the VCS, so the loads run in parallel while the caller
+   * builds the merge models in order. The caller joins the load of a file before it builds the merge model of the file, so that no
+   * file loads twice. A failed load keeps nothing, so the step of its file loads it again and reports the error.
+   */
+  private fun CoroutineScope.startMergeDataLoads(files: List<VirtualFile>): Map<VirtualFile, Job> {
+    return files.filter(mergeSession::canMerge).associateWith { file ->
+      launch(revisionLoadDispatcher) {
+        try {
+          loadMergeData(file)
+        }
+        catch (e: VcsException) {
+          // The step of the file loads it again and reports the error
+        }
+      }
+    }
   }
 
   /**
@@ -544,6 +584,7 @@ internal class MultipleFileMergeModel(
     state.update { current ->
       current.copy(files = current.files.map { if (it.file in processedFiles) it.copy(isProcessed = true) else it })
     }
+    files.forEach(loadedMergeData::remove)
 
     VcsDirtyScopeManager.getInstance(project).filesDirty(files, emptyList())
   }

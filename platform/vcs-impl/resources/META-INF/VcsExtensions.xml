@@ -39,6 +39,8 @@
     <!-- preload only for performance reasons -->
     <projectService serviceInterface="com.intellij.openapi.vcs.ProjectLevelVcsManager"
                     serviceImplementation="com.intellij.openapi.vcs.impl.ProjectLevelVcsManagerImpl" preload="notHeadless"/>
+    <registryKey key="vcs.merge.parallel.revision.loads" defaultValue="0" restartRequired="false"
+                 description="The number of files whose revisions the Conflicts dialog loads at a time. 0 uses the number of CPU cores, but at least 8. The dialog reads it when it opens."/>
     <registryKey key="vcs.watch.roots" defaultValue="false" restartRequired="true"
                  description="Add VCS repository roots as recursive VFS watch roots"/>
     <registryKey key="vcs.changelist.move.changes.on.create" defaultValue="false" restartRequired="false"
