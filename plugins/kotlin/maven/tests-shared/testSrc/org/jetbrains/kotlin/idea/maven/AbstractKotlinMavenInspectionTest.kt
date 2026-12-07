@@ -21,7 +21,6 @@ import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FileTypeIndex
-import com.intellij.testFramework.common.BazelTestUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -32,7 +31,6 @@ import org.jetbrains.kotlin.idea.core.util.toPsiDirectory
 import org.jetbrains.kotlin.idea.inspections.runInspection
 import org.jetbrains.kotlin.idea.maven.inspections.KotlinMavenPluginPhaseInspection
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
-import org.jetbrains.kotlin.idea.test.TestMetadataUtil
 import org.junit.jupiter.api.Assertions
 import java.io.File
 
@@ -47,17 +45,11 @@ abstract class AbstractKotlinMavenInspectionTest(
 ) : KotlinMavenImportingTestBase(mavenVersion, modelVersion) {
 
     /**
-     * Bridge invoked by the generated `@Test` methods: resolves [testDataFilePath] against the class's `@TestRoot`
-     * (mirroring the legacy `KotlinTestUtils.runTest`, which is unusable here because it requires a `junit.framework.TestCase`).
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
      */
     protected fun runTest(testDataFilePath: String) {
-        val testDataFile = if (BazelTestUtil.isUnderBazelTest) {
-            TestMetadataUtil.resolvePathInBazelProvidedTestData(javaClass, testDataFilePath)
-        } else {
-            val testRoot = TestMetadataUtil.getTestRoot(javaClass) ?: error("@TestRoot annotation was not found on ${javaClass.name}")
-            File(testRoot, testDataFilePath)
-        }
-        runBlocking { doTest(testDataFile.path) }
+        KotlinTestUtils.runTest({ runBlocking { doTest(it) } }, javaClass, testDataFilePath)
     }
 
     suspend fun doTest(fileName: String) {

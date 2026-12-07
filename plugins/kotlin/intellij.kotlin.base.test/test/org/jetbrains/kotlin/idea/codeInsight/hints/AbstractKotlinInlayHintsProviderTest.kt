@@ -21,7 +21,7 @@ import com.intellij.testFramework.utils.inlays.declarative.DeclarativeInlayHints
 import com.intellij.util.PsiNavigateUtil
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
-import org.jetbrains.kotlin.idea.test.TestMetadataUtil
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.junit.jupiter.api.BeforeEach
 import java.io.File
@@ -59,8 +59,7 @@ abstract class AbstractKotlinInlayHintsProviderTest {
      * The generated `@Test` methods call it.
      */
     protected fun runTest(testDataFilePath: String) {
-        val testRoot = TestMetadataUtil.getTestRoot(javaClass) ?: error("@TestRoot annotation was not found on ${javaClass.name}")
-        doTest(File(testRoot, testDataFilePath).path)
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
     open fun doTest(testPath: String) {

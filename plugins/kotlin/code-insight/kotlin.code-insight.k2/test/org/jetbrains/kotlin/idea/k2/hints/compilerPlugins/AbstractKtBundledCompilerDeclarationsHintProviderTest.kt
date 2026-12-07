@@ -20,7 +20,6 @@ import org.jetbrains.kotlin.idea.k2.codeinsight.hints.compilerPlugins.declaratio
 import org.jetbrains.kotlin.idea.k2.codeinsight.hints.compilerPlugins.declaration.KtCompilerPluginGeneratedDeclarationsInlayHintsProviderSettings
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
-import org.jetbrains.kotlin.idea.test.TestMetadataUtil
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -59,8 +58,7 @@ abstract class AbstractKtCompilerDeclarationsHintProviderTestBase(val treatAsThi
      * The generated `@Test` methods call it.
      */
     protected fun runTest(testDataFilePath: String) {
-        val testRoot = TestMetadataUtil.getTestRoot(javaClass) ?: error("@TestRoot annotation was not found on ${javaClass.name}")
-        doTest(File(testRoot, testDataFilePath).path)
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
     private fun doTest(testPath: String) {

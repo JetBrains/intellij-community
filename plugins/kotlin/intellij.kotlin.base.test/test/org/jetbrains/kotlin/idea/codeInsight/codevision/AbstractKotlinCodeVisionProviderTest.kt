@@ -7,7 +7,7 @@ import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.utils.codeVision.CodeVisionTestUtil
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
-import org.jetbrains.kotlin.idea.test.TestMetadataUtil
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.junit.jupiter.api.BeforeEach
 import java.io.File
 
@@ -29,8 +29,7 @@ abstract class AbstractKotlinCodeVisionProviderTest { // Abstract- prefix is jus
      * The generated `@Test` methods call it.
      */
     protected fun runTest(testDataFilePath: String) {
-        val testRoot = TestMetadataUtil.getTestRoot(javaClass) ?: error("@TestRoot annotation was not found on ${javaClass.name}")
-        doTest(File(testRoot, testDataFilePath).path)
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
     fun doTest(testPath: String) { // named according to the convention imposed by GenerateTests
