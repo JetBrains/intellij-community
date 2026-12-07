@@ -17,7 +17,7 @@ import com.intellij.terminal.frontend.view.activeOutputModel
 import com.intellij.terminal.frontend.view.impl.TerminalInput
 import com.intellij.terminal.frontend.view.impl.TerminalViewImpl
 import com.intellij.terminal.tests.reworked.util.TerminalTestUtil.text
-import com.intellij.terminal.tests.reworked.util.TerminalViewFixture.Companion.BLOCKS_MODEL_POLL_INTERVAL
+import com.intellij.terminal.tests.reworked.util.TerminalViewFixture.Companion.POLL_INTERVAL
 import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.dispatchAllEventsInIdeEventQueue
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -237,7 +237,7 @@ internal class TerminalViewFixture(private val project: Project, emulatorType: T
 
   /**
    * Suspends until [condition] holds for [model], checking immediately and then again every
-   * [BLOCKS_MODEL_POLL_INTERVAL]. Returns `false` if [timeout] elapses first.
+   * [POLL_INTERVAL]. Returns `false` if [timeout] elapses first.
    *
    * This polls on purpose. [org.jetbrains.plugins.terminal.view.shellIntegration.TerminalBlocksModelListener]
    * reports an added, a removed and a replaced block, but never an offset update - so a listener never sees
@@ -248,9 +248,19 @@ internal class TerminalViewFixture(private val project: Project, emulatorType: T
     timeout: Duration = 10.seconds,
     condition: (TerminalBlocksModel) -> Boolean,
   ): Boolean {
+    return awaitCondition(timeout) { condition(model) }
+  }
+
+  /**
+   * Suspends until [condition] holds, checking immediately and then again every [POLL_INTERVAL].
+   * Returns `false` if [timeout] elapses first.
+   *
+   * Use it for a state that has no listener, for example the markup of the editor.
+   */
+  suspend fun awaitCondition(timeout: Duration = 10.seconds, condition: () -> Boolean): Boolean {
     val result = withTimeoutOrNull(timeout) {
-      while (!condition(model)) {
-        delay(BLOCKS_MODEL_POLL_INTERVAL)
+      while (!condition()) {
+        delay(POLL_INTERVAL)
       }
     }
     return result != null
@@ -273,8 +283,8 @@ internal class TerminalViewFixture(private val project: Project, emulatorType: T
   }
 
   companion object {
-    /** How often [awaitBlocksModelState] re-checks its condition. */
-    private val BLOCKS_MODEL_POLL_INTERVAL: Duration = 10.milliseconds
+    /** How often [awaitCondition] re-checks its condition. */
+    private val POLL_INTERVAL: Duration = 10.milliseconds
 
     /** How long [awaitReportedSize] waits on the connector queue before it checks the overall timeout. */
     private val REPORTED_SIZE_POLL_INTERVAL: Duration = 10.milliseconds

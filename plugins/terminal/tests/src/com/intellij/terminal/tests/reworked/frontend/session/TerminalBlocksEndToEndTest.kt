@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend.session
 
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.terminal.tests.reworked.frontend.session.TerminalBlocksEndToEndTest.Companion.REPRO_ITERATION_TEXT
 import com.intellij.terminal.tests.reworked.frontend.session.TerminalBlocksEndToEndTest.Companion.RESIZE_ITERATIONS
 import com.intellij.terminal.tests.reworked.frontend.session.TerminalBlocksEndToEndTest.Companion.SETTLE_DELAY
@@ -15,6 +16,7 @@ import com.intellij.terminal.tests.reworked.util.commandFinishedOsc
 import com.intellij.terminal.tests.reworked.util.commandStartedOsc
 import com.intellij.terminal.tests.reworked.util.promptFinishedOsc
 import com.intellij.terminal.tests.reworked.util.promptStartedOsc
+import com.intellij.terminal.tests.reworked.util.semanticPromptOsc
 import com.intellij.terminal.tests.reworked.util.shellIntegrationInitializedOsc
 import com.intellij.util.system.LowLevelLocalMachineAccess
 import com.intellij.util.system.OS
@@ -22,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.TerminalEmulatorType
+import org.jetbrains.plugins.terminal.block.ui.TerminalBlockLeftErrorRenderer
 import org.jetbrains.plugins.terminal.view.TerminalOffset
 import org.jetbrains.plugins.terminal.view.TerminalOutputModel
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalBlocksModel
@@ -232,6 +235,59 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
     assertThat(active.endOffset).isEqualTo(integration.model.endOffset)
     assertThat(active.executedCommand).isNull()
     assertThat(active.exitCode).isNull()
+  }
+
+  /**
+   * Tests the blocks and the error stripe when a prompt function writes a prefix before the marks of the next prompt.
+   * A Python venv that the user activates in PowerShell gives this order.
+   *
+   * Ghostty moves the cursor to a fresh line on OSC 133;A, so the prefix stays alone on the last line of the failed command block.
+   * The error stripe covers that line. This is the present behavior, and IJPL-263295 is the issue for it.
+   */
+  @Test
+  fun `a prompt prefix printed before the PowerShell prompt marks`() {
+    assumeGhostty() // JediTerm ignores OSC 133;A and Ghostty moves the cursor to a fresh line on this sequence.
+    val command = "bad-command"
+    // The junk line goes before the first prompt.
+    val junkLine = StringUtil.convertLineSeparators(JUNK_LINE)
+    val promptStart = junkLine.length.toLong()
+    // The prompt, the command and its line break go before the output.
+    val outputStart = promptStart + PROMPT.length + command.length + 1
+    val prefixLineStart = outputStart + "error\n".length
+    val prefix = "(.venv) "
+    // The line break of the fresh line follows the prefix.
+    val nextPromptStart = prefixLineStart + prefix.length + 1
+    doShellIntegrationTest(
+      // The PowerShell integration writes these marks in this order.
+      // A prompt function that wraps the prompt of the integration writes the prefix before all of them.
+      segments = listOf(
+        JUNK_LINE,
+        semanticPromptOsc("A;redraw=0"), promptStartedOsc(), PROMPT, promptFinishedOsc(), semanticPromptOsc("B"), command, "\r\n",
+        semanticPromptOsc("C"), commandStartedOsc(command), "error\r\n",
+        prefix, semanticPromptOsc("D;1"), commandFinishedOsc(1, WORKING_DIRECTORY),
+        semanticPromptOsc("A;redraw=0"), promptStartedOsc(), PROMPT, promptFinishedOsc(), semanticPromptOsc("B"),
+      ),
+      expectedText = "$junkLine$ $command\nerror\n$prefix\n$ ",
+      expectedBlockCount = 3,
+      converged = { it.blocks.size == 3 && it.commandBlock(2).commandStartOffset != null },
+      assertView = { fixture, integration ->
+        // The finished block ends at a line start, and the prefix line is its last line.
+        // The error stripe then covers the prefix line: IJPL-263295.
+        fixture.assertErrorStripeEndsOnLine(integration, lineStart = integration.offset(prefixLineStart))
+      },
+    ) { integration ->
+      // The model keeps the prefix in the finished block: it cannot tell a prompt prefix from output without a line end.
+      val executed = integration.block(1)
+      assertThat(executed.startOffset).isEqualTo(integration.offset(promptStart))
+      assertThat(executed.outputStartOffset).isEqualTo(integration.offset(outputStart))
+      assertThat(executed.endOffset).isEqualTo(integration.offset(nextPromptStart))
+      assertThat(executed.exitCode).isEqualTo(1)
+      assertThat(executed.getOutputText(integration.model)).isEqualTo("error\n${prefix.trimEnd()}")
+
+      val active = integration.block(2)
+      assertThat(active.startOffset).isEqualTo(integration.offset(nextPromptStart))
+      assertThat(integration.promptText(2)).isEqualTo(PROMPT)
+    }
   }
 
   @Test
@@ -508,6 +564,7 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
     expectedText: String,
     expectedBlockCount: Int,
     converged: (TerminalBlocksModel) -> Boolean = { it.blocks.size == expectedBlockCount },
+    assertView: suspend (TerminalViewFixture, ShellIntegration) -> Unit = { _, _ -> },
     assertintegration: (ShellIntegration) -> Unit,
   ) {
     for (feedMode in FeedMode.entries) {
@@ -520,6 +577,7 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
           fixture.assertBlocksModelState(integration.blocks, condition = converged)
           assertThat(integration.blocks.blocks).hasSize(expectedBlockCount)
           assertintegration(integration)
+          assertView(fixture, integration)
         }
       }
       catch (error: AssertionError) {
@@ -551,6 +609,24 @@ internal class TerminalBlocksEndToEndTest(emulatorType: TerminalEmulatorType) : 
 
   private suspend fun TerminalViewFixture.assertPrintedText(integration: ShellIntegration, expectedText: String) {
     assertOutputModelState(integration.model) { it.printedText(integration.origin) == expectedText.trimEnd() }
+  }
+
+  /**
+   * Asserts that the view draws exactly one error stripe, and that it ends on the line that starts at [lineStart].
+   *
+   * The blocks decorator is installed by a coroutine after the shell integration is initialized,
+   * so this waits for the stripe to appear.
+   */
+  private suspend fun TerminalViewFixture.assertErrorStripeEndsOnLine(integration: ShellIntegration, lineStart: TerminalOffset) {
+    val editor = activeEditor
+    fun findStripes() = editor.markupModel.allHighlighters.filter { it.lineMarkerRenderer is TerminalBlockLeftErrorRenderer }
+    assertThat(awaitCondition { findStripes().isNotEmpty() }).describedAs("an error stripe appeared").isTrue()
+    val stripes = findStripes()
+    assertThat(stripes).describedAs("error stripes").hasSize(1)
+
+    val document = editor.document
+    val expectedLine = document.getLineNumber((lineStart - integration.model.startOffset).toInt())
+    assertThat(document.getLineNumber(stripes.single().endOffset)).describedAs("error stripe end line").isEqualTo(expectedLine)
   }
 
   /** The order matters: [doShellIntegrationTest] runs the control before the contract under test. */
