@@ -3,7 +3,7 @@
     <plugin id="com.intellij.modules.jetbrains.unified"/>
   </dependencies>
   <resource-bundle>messages.JavaTechnologyBundle</resource-bundle>
-  <technology id="jvm" installPluginIds="com.intellij.java.lsp"/>
+  <technology id="jvm" icon="/expui/fileTypes/java.svg" installPluginIds="com.intellij.java.lsp"/>
 
   <extensions defaultExtensionNs="com.intellij">
     <technology.rootFileDetector technology="jvm" pattern="pom.xml"/>
