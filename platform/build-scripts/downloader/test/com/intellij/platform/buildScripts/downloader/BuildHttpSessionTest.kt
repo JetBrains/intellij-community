@@ -225,6 +225,21 @@ class BuildHttpSessionTest {
   }
 
   @Test
+  fun `a request timeout allows a retry`() {
+    val requests = AtomicInteger()
+    DownloadHttpServer { exchange ->
+      if (requests.incrementAndGet() == 1) CountDownLatch(1).await()
+      else exchange.respond("response")
+    }.use { server ->
+      BuildHttpSession(initialRetryDelay = Duration.ZERO).use { session ->
+        val request = HttpRequest.newBuilder(server.uri).timeout(java.time.Duration.ofMillis(500)).GET().build()
+        assertThat(session.send(request, attempts = 2).body).isEqualTo("response")
+        assertThat(requests.get()).isEqualTo(2)
+      }
+    }
+  }
+
+  @Test
   fun `a POST cannot opt into retries`() {
     BuildHttpSession().use { session ->
       val request = HttpRequest.newBuilder(URI("http://127.0.0.1:1")).POST(HttpRequest.BodyPublishers.noBody()).build()

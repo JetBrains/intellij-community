@@ -226,10 +226,13 @@ internal fun checkHttpInterrupted() {
   if (Thread.currentThread().isInterrupted) throw InterruptedException("The HTTP request was interrupted")
 }
 
+/**
+ * An [HttpTimeoutException] from the client ends one attempt and allows a retry.
+ * A [TimeoutException] from [BuildHttpSession.requestTimeout] does not allow a retry.
+ */
 internal fun isHttpRetryAllowed(failure: Exception): Boolean {
   if (generateSequence<Throwable>(failure) { it.cause }.any {
-      it is InterruptedException || it is CancellationException ||
-      it is TimeoutException || it is HttpTimeoutException
+      it is InterruptedException || it is CancellationException || it is TimeoutException
     }) return false
   return failure is IOException || failure is HttpStatusException && failure.statusCode in 500..599
 }
