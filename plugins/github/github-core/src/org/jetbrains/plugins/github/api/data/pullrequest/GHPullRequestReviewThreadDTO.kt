@@ -31,13 +31,13 @@ data class GHPullRequestReviewThreadDTO(
   val startLine: Int?,
   val originalStartLine: Int?,
   // To be precise: the elements of this list can be null, but should practically never be...
-  @JsonProperty("comments") private val commentsNodes: GraphQLNodesDTO<GHPullRequestReviewComment>,
+  @JsonProperty("comments") private val commentsNodes: GraphQLNodesDTO<GHPullRequestReviewCommentDTO>,
   val viewerCanReply: Boolean,
   val viewerCanResolve: Boolean,
   val viewerCanUnresolve: Boolean,
 ) : GHNode(id) {
   @JsonIgnore
-  val comments: List<GHPullRequestReviewComment> = commentsNodes.nodes
+  val comments: List<GHPullRequestReviewCommentDTO> = commentsNodes.nodes
 
   @JsonIgnore
   private val root = commentsNodes.nodes.first()

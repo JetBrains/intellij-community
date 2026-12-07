@@ -7,7 +7,7 @@ import org.jetbrains.plugins.github.api.data.GHPullRequestReviewEvent
 import org.jetbrains.plugins.github.api.data.GHUser
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReview
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
@@ -31,9 +31,20 @@ interface GHPRReviewService {
 
   suspend fun deleteReview(pullRequestId: GHPRIdentifier, reviewId: String)
 
-  suspend fun addComment(pullRequestId: GHPRIdentifier, reviewId: String, replyToCommentId: String, body: String): GHPullRequestReviewComment
+    suspend fun addComment(
+      pullRequestId: GHPRIdentifier,
+      reviewId: String,
+      replyToCommentId: String,
+      body: String,
+    ): GHPullRequestReviewCommentDTO
 
-  suspend fun addComment(reviewId: String, body: String, commitSha: String, fileName: String, diffLine: Int): GHPullRequestReviewComment
+    suspend fun addComment(
+      reviewId: String,
+      body: String,
+      commitSha: String,
+      fileName: String,
+      diffLine: Int,
+    ): GHPullRequestReviewCommentDTO
 
     suspend fun addThread(
       reviewId: String,
@@ -47,7 +58,7 @@ interface GHPRReviewService {
 
   suspend fun deleteComment(pullRequestId: GHPRIdentifier, commentId: String): GHPullRequestPendingReviewDTO
 
-  suspend fun updateComment(pullRequestId: GHPRIdentifier, commentId: String, newText: String): GHPullRequestReviewComment
+    suspend fun updateComment(pullRequestId: GHPRIdentifier, commentId: String, newText: String): GHPullRequestReviewCommentDTO
 
     suspend fun resolveThread(pullRequestId: GHPRIdentifier, id: String): GHPullRequestReviewThreadDTO
 

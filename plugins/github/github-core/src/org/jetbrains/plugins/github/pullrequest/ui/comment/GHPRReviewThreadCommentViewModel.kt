@@ -19,7 +19,7 @@ import org.jetbrains.plugins.github.api.data.GHActor
 import org.jetbrains.plugins.github.api.data.GHReaction
 import org.jetbrains.plugins.github.api.data.GHReactionContent
 import org.jetbrains.plugins.github.api.data.GHUser
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentState
 import org.jetbrains.plugins.github.pullrequest.comment.ui.GHPRReviewCommentBodyViewModel
 import org.jetbrains.plugins.github.pullrequest.data.GHPRDataContext
@@ -59,7 +59,7 @@ internal class UpdateableGHPRReviewThreadCommentViewModel(
   dataContext: GHPRDataContext,
   dataProvider: GHPRDataProvider,
   viewModelWithTextCompletion: GHViewModelWithTextCompletion,
-  initialDataWithIndex: IndexedValue<GHPullRequestReviewComment>,
+  initialDataWithIndex: IndexedValue<GHPullRequestReviewCommentDTO>,
   threadId: String,
   threadIsResolvedFlow: StateFlow<Boolean>,
 ) : GHPRReviewThreadCommentViewModel, GHViewModelWithTextCompletion by viewModelWithTextCompletion {
@@ -122,7 +122,7 @@ internal class UpdateableGHPRReviewThreadCommentViewModel(
     }
   }
 
-  fun update(data: IndexedValue<GHPullRequestReviewComment>) {
+  fun update(data: IndexedValue<GHPullRequestReviewCommentDTO>) {
     dataState.value = data
   }
 

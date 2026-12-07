@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.plugins.github.api.data.GHPullRequestReviewEvent
 import org.jetbrains.plugins.github.api.data.GHUser
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPullRequestPendingReview
@@ -56,13 +56,13 @@ interface GHPRReviewDataProvider {
     commitSha: String,
     fileName: String,
     location: GHPRReviewCommentLocation,
-  ): GHPullRequestReviewComment
+  ): GHPullRequestReviewCommentDTO
 
-  suspend fun addComment(replyToCommentId: String, body: String): GHPullRequestReviewComment
+  suspend fun addComment(replyToCommentId: String, body: String): GHPullRequestReviewCommentDTO
 
   suspend fun deleteComment(commentId: String)
 
-  suspend fun updateComment(commentId: String, newText: String): GHPullRequestReviewComment
+  suspend fun updateComment(commentId: String, newText: String): GHPullRequestReviewCommentDTO
 
   suspend fun createThread(
     reviewId: String,

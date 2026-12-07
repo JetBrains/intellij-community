@@ -12,7 +12,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewState
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
@@ -34,7 +34,7 @@ class GHPRReviewDataProviderImplTest {
   private fun TestScope.createProvider(): GHPRReviewDataProvider =
     GHPRReviewDataProviderImpl(backgroundScope, reviewService, mockk(), PR_ID, messageBus)
 
-  private fun createPendingReview(id: String, comments: List<GHPullRequestReviewComment>): GHPullRequestPendingReviewDTO =
+  private fun createPendingReview(id: String, comments: List<GHPullRequestReviewCommentDTO>): GHPullRequestPendingReviewDTO =
     GHPullRequestPendingReviewDTO(id, GHPullRequestReviewState.PENDING, GHPullRequestPendingReviewDTO.CommentCount(comments.size))
 
   @Test

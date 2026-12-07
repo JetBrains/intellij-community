@@ -29,7 +29,7 @@ import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestCommit
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestMergeabilityData
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReview
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestShort
 import org.jetbrains.plugins.github.api.data.pullrequest.GHTeam
@@ -620,7 +620,7 @@ object GHGQLRequests {
         server: GithubServerPath,
         reviewId: String,
         body: String, commitSha: String, fileName: String, diffLine: Int,
-      ): GQLQuery<GHPullRequestReviewComment> =
+      ): GQLQuery<GHPullRequestReviewCommentDTO> =
         GQLQuery.TraversedParsed(
           server.toGraphQLUrl(), GHGQLQueries.addReviewComment,
           mapOf("reviewId" to reviewId,
@@ -628,7 +628,7 @@ object GHGQLRequests {
                 "commit" to commitSha,
                 "file" to fileName,
                 "position" to diffLine),
-          GHPullRequestReviewComment::class.java,
+          GHPullRequestReviewCommentDTO::class.java,
           "addPullRequestReviewComment", "comment"
         ).apply {
           withOperation(GithubApiRequestOperation.GraphQLCreateReviewCommentOnLine)
@@ -640,13 +640,13 @@ object GHGQLRequests {
         reviewId: String,
         inReplyTo: String,
         body: String,
-      ): GQLQuery<GHPullRequestReviewComment> =
+      ): GQLQuery<GHPullRequestReviewCommentDTO> =
         GQLQuery.TraversedParsed(
           server.toGraphQLUrl(), GHGQLQueries.addReviewComment,
           mapOf("reviewId" to reviewId,
                 "inReplyTo" to inReplyTo,
                 "body" to body),
-          GHPullRequestReviewComment::class.java,
+          GHPullRequestReviewCommentDTO::class.java,
           "addPullRequestReviewComment", "comment"
         ).apply {
           withOperation(GithubApiRequestOperation.GraphQLCreateReviewComment)
@@ -664,12 +664,12 @@ object GHGQLRequests {
           withOperationName("delete review comment")
         }
 
-      fun updateComment(server: GithubServerPath, commentId: String, newText: String): GQLQuery<GHPullRequestReviewComment> =
+      fun updateComment(server: GithubServerPath, commentId: String, newText: String): GQLQuery<GHPullRequestReviewCommentDTO> =
         GQLQuery.TraversedParsed(
           server.toGraphQLUrl(), GHGQLQueries.updateReviewComment,
           mapOf("id" to commentId,
                 "body" to newText),
-          GHPullRequestReviewComment::class.java,
+          GHPullRequestReviewCommentDTO::class.java,
           "updatePullRequestReviewComment", "pullRequestReviewComment"
         ).apply {
           withOperation(GithubApiRequestOperation.GraphQLUpdateReviewComment)

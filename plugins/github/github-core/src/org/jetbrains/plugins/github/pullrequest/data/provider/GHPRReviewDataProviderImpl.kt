@@ -22,7 +22,7 @@ import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.plugins.github.api.data.GHPullRequestReviewEvent
 import org.jetbrains.plugins.github.api.data.GHUser
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
@@ -134,7 +134,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     commitSha: String,
     fileName: String,
     location: GHPRReviewCommentLocation,
-  ): GHPullRequestReviewComment {
+  ): GHPullRequestReviewCommentDTO {
     /*
     The GraphQL threads API doesn't allow specifying the commit
     (https://docs.github.com/en/graphql/reference/input-objects#addpullrequestreviewthreadinput)
@@ -160,7 +160,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
   }
 
   // TODO: add comment to a loaded thread
-  override suspend fun addComment(replyToCommentId: String, body: String): GHPullRequestReviewComment {
+  override suspend fun addComment(replyToCommentId: String, body: String): GHPullRequestReviewCommentDTO {
     val reviewId = loadPendingReview()?.id
     val comment = if (reviewId == null) {
       // not having a review will produce a security error
@@ -193,7 +193,7 @@ internal class GHPRReviewDataProviderImpl(parentCs: CoroutineScope,
     }
   }
 
-  override suspend fun updateComment(commentId: String, newText: String): GHPullRequestReviewComment {
+  override suspend fun updateComment(commentId: String, newText: String): GHPullRequestReviewCommentDTO {
     val comment = reviewService.updateComment(pullRequestId, commentId, newText)
     withContext(NonCancellable) {
       updateThreads { updateCommentBody(it, commentId, comment.body) }

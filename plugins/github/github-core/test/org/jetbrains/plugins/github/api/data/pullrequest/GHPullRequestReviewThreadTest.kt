@@ -382,7 +382,7 @@ class GHPullRequestReviewThreadTest {
       originalStartLine = originalStartLine?.plus(1),
       commentsNodes = GraphQLNodesDTO(
         nodes = listOf(
-          GHPullRequestReviewComment(
+          GHPullRequestReviewCommentDTO(
             id = "",
             url = "",
             author = null,

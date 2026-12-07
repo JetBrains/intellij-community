@@ -16,7 +16,7 @@ import org.jetbrains.plugins.github.api.data.GHRepositoryPermissionLevel
 import org.jetbrains.plugins.github.api.data.GHUser
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestPendingReviewDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReview
-import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewComment
+import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewCommentDTO
 import org.jetbrains.plugins.github.api.data.pullrequest.GHPullRequestReviewThreadDTO
 import org.jetbrains.plugins.github.api.data.request.GHPullRequestDraftReviewThread
 import org.jetbrains.plugins.github.pullrequest.data.GHPRIdentifier
@@ -85,7 +85,7 @@ class GHPRReviewServiceImpl(private val securityService: GHPRSecurityService,
   }
 
   override suspend fun addComment(pullRequestId: GHPRIdentifier, reviewId: String, replyToCommentId: String, body: String)
-    : GHPullRequestReviewComment = runCatching {
+          : GHPullRequestReviewCommentDTO = runCatching {
     requestExecutor.execute(GHGQLRequests.PullRequest.Review.addComment(repository.serverPath,
                                                                         reviewId,
                                                                         replyToCommentId,
@@ -95,7 +95,7 @@ class GHPRReviewServiceImpl(private val securityService: GHPRSecurityService,
   }
 
   override suspend fun addComment(reviewId: String, body: String, commitSha: String, fileName: String, diffLine: Int)
-    : GHPullRequestReviewComment = runCatching {
+          : GHPullRequestReviewCommentDTO = runCatching {
     requestExecutor.execute(GHGQLRequests.PullRequest.Review.addComment(repository.serverPath,
                                                                         reviewId,
                                                                         body, commitSha, fileName,
@@ -111,7 +111,7 @@ class GHPRReviewServiceImpl(private val securityService: GHPRSecurityService,
       LOG.info("Error occurred while deleting review comment", it)
     }
 
-  override suspend fun updateComment(pullRequestId: GHPRIdentifier, commentId: String, newText: String): GHPullRequestReviewComment =
+  override suspend fun updateComment(pullRequestId: GHPRIdentifier, commentId: String, newText: String): GHPullRequestReviewCommentDTO =
     runCatching {
       requestExecutor.execute(GHGQLRequests.PullRequest.Review.updateComment(repository.serverPath, commentId, newText))
     }.processErrorAndGet {

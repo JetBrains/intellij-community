@@ -12,7 +12,7 @@ import org.jetbrains.plugins.github.api.data.GHReactable
 import java.util.Date
 
 @GraphQLFragment("/graphql/fragment/pullRequestReviewComment.graphql")
-data class GHPullRequestReviewComment(
+data class GHPullRequestReviewCommentDTO(
   override val id: String,
   val url: String,
   override val author: GHActor?,
