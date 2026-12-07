@@ -62,9 +62,7 @@ class TerminalToolsetTest : GeneralMcpToolsetTestBase() {
 
   @Test
   @SystemProperty(TrustedProjects.TRUST_HEADLESS_DISABLED_PROPERTY, "false")
-  fun execute_terminal_command_ignores_configured_env_for_untrusted_project() = runBlocking(Dispatchers.Default) {
-    TerminalProjectOptionsProvider.getInstance(project).setEnvData(
-      EnvironmentVariablesData.create(mapOf("MCP_TEST_ENV_VAR" to "value"), true))
+  fun execute_terminal_command_is_rejected_for_untrusted_project() = runBlocking(Dispatchers.Default) {
     TrustedProjects.setProjectTrusted(project, false)
     try {
       val terminalToolset = TerminalToolset()
@@ -75,8 +73,8 @@ class TerminalToolsetTest : GeneralMcpToolsetTestBase() {
             put("command", JsonPrimitive("printenv MCP_TEST_ENV_VAR"))
           },
         ) { result ->
-          // printenv exits with code 1 when the variable is not defined
-          assertThat(result.textContent.text).contains("\"command_exit_code\":1")
+          assertThat(result.isError).isTrue()
+          assertThat(result.textContent.text).contains("safe mode")
         }
       }
     }
