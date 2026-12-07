@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.containingClass
+import org.jetbrains.kotlin.psi.psiUtil.quoteIfNeeded
 
 class AssignToPropertyFix(
     element: KtNameReferenceExpression,
@@ -26,7 +27,7 @@ class AssignToPropertyFix(
         if (hasSingleImplicitReceiver) {
             element.replace(psiFactory.createExpressionByPattern("this.$0", element))
         } else {
-            element.containingClass()?.name?.let {
+            element.containingClass()?.name?.quoteIfNeeded()?.let {
                 element.replace(psiFactory.createExpressionByPattern("this@$0.$1", it, element))
             }
         }

@@ -2591,6 +2591,11 @@ public abstract class HighLevelQuickFixTestGenerated extends AbstractHighLevelQu
             runTest("../../../idea/tests/testData/quickfix/assignToProperty/qualifiedThis.kt");
         }
 
+        @TestMetadata("qualifiedThisEscapedClassName.kt")
+        public void testQualifiedThisEscapedClassName() throws Exception {
+            runTest("../../../idea/tests/testData/quickfix/assignToProperty/qualifiedThisEscapedClassName.kt");
+        }
+
         @TestMetadata("sameProperty.kt")
         public void testSameProperty() throws Exception {
             runTest("../../../idea/tests/testData/quickfix/assignToProperty/sameProperty.kt");
