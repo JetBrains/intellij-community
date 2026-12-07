@@ -25,6 +25,7 @@ import com.intellij.ui.content.ContentManager;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.JBIterable;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,6 +36,7 @@ import java.awt.Container;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -49,7 +51,7 @@ public final class ToggleToolbarAction extends ToggleAction implements DumbAware
   public static @NotNull ToggleToolbarAction createAction(@NotNull String id,
                                                           @NotNull PropertiesComponent properties,
                                                           @NotNull Supplier<? extends Iterable<? extends JComponent>> components) {
-    return new ToggleToolbarAction(properties, getShowToolbarProperty(id), components);
+    return new ToggleToolbarAction(id, e -> properties, e -> components.get());
   }
 
   /**
@@ -102,23 +104,24 @@ public final class ToggleToolbarAction extends ToggleAction implements DumbAware
     return isSelectedImpl(properties, getShowToolbarProperty(property));
   }
 
-  private final PropertiesComponent myPropertiesComponent;
+  private final Function<? super AnActionEvent, ? extends @Nullable PropertiesComponent> myPropertiesComponent;
   private final String myProperty;
-  private final Supplier<? extends Iterable<? extends JComponent>> myProducer;
+  private final Function<? super AnActionEvent, ? extends @Unmodifiable Iterable<? extends JComponent>> myProducer;
 
-  private ToggleToolbarAction(@NotNull PropertiesComponent propertiesComponent,
-                              @NotNull String property,
-                              @NotNull Supplier<? extends @Unmodifiable Iterable<? extends JComponent>> producer) {
+  @ApiStatus.Internal
+  public ToggleToolbarAction(@NotNull String id,
+                             @NotNull Function<? super AnActionEvent, ? extends @Nullable PropertiesComponent> propertiesComponent,
+                             @NotNull Function<? super AnActionEvent, ? extends @Unmodifiable Iterable<? extends JComponent>> producer) {
     super(ActionsBundle.messagePointer("action.ShowToolbar.text"));
     myPropertiesComponent = propertiesComponent;
-    myProperty = property;
+    myProperty = getShowToolbarProperty(id);
     myProducer = producer;
   }
 
   @Override
   public void update(@NotNull AnActionEvent e) {
     super.update(e);
-    boolean hasToolbars = iterateToolbars(myProducer.get()).iterator().hasNext();
+    boolean hasToolbars = iterateToolbars(myProducer.apply(e)).iterator().hasNext();
     e.getPresentation().setVisible(hasToolbars);
   }
 
@@ -129,12 +132,15 @@ public final class ToggleToolbarAction extends ToggleAction implements DumbAware
 
   @Override
   public boolean isSelected(@NotNull AnActionEvent e) {
-    return isSelected();
+    PropertiesComponent properties = myPropertiesComponent.apply(e);
+    return properties == null || isSelectedImpl(properties, myProperty);
   }
 
   @Override
   public void setSelected(@NotNull AnActionEvent e, boolean state) {
-    setToolbarVisibleImpl(myProperty, myPropertiesComponent, myProducer.get(), state);
+    PropertiesComponent properties = myPropertiesComponent.apply(e);
+    if (properties == null) return;
+    setToolbarVisibleImpl(myProperty, properties, myProducer.apply(e), state);
   }
 
   static void setToolbarVisibleImpl(@NotNull String property,
@@ -143,10 +149,6 @@ public final class ToggleToolbarAction extends ToggleAction implements DumbAware
                                     boolean visible) {
     propertiesComponent.setValue(property, String.valueOf(visible), String.valueOf(true));
     setToolbarVisible(components, visible);
-  }
-
-  boolean isSelected() {
-    return isSelectedImpl(myPropertiesComponent, myProperty);
   }
 
   static boolean isSelectedImpl(@NotNull PropertiesComponent properties, @NotNull String property) {
