@@ -4,6 +4,7 @@ package com.intellij.platform.icons.impl.rendering.layers
 import com.intellij.platform.icons.impl.IconAnimationFrame
 import com.intellij.platform.icons.impl.layers.AnimatedIconLayer
 import com.intellij.platform.icons.impl.rendering.DefaultRenderingContext
+import com.intellij.platform.icons.impl.rendering.debug.IconRenderDebugger
 import com.intellij.platform.icons.rendering.Dimensions
 import com.intellij.platform.icons.rendering.LayerPaintingContext
 import com.intellij.platform.icons.rendering.RenderingContext
@@ -177,8 +178,14 @@ private class BaseAnimatedIconFrameRenderer(val frame: IconAnimationFrame, rende
   }
 
   override fun render(paintingContext: LayerPaintingContext, elapsedMillis: Long, pass: MeasurePass) {
-    for (layer in renderers) {
-      layer.render(paintingContext, pass)
+    for (index in renderers.indices) {
+      val layer = renderers[index]
+      if (IconRenderDebugger.isActive) {
+        IconRenderDebugger.traceLayer(layer, frame.layers.getOrNull(index), paintingContext, pass)
+      }
+      else {
+        layer.render(paintingContext, pass)
+      }
     }
   }
 }
