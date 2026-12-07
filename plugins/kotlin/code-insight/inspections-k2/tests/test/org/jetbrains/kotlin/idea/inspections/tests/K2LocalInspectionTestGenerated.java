@@ -17659,6 +17659,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
                     runTest("testData/inspectionsLocal/coroutines/ambiguousCoroutineScope/functionExtensionReceiver_suspendWrapper_coroutineContextFromSubtype_detectCoroutineScopeSubtypesEnabled.kt");
                 }
 
+                @TestMetadata("functionExtensionReceiver_suspendWrapper_escapedFunctionName.kt")
+                public void testFunctionExtensionReceiver_suspendWrapper_escapedFunctionName() throws Exception {
+                    runTest("testData/inspectionsLocal/coroutines/ambiguousCoroutineScope/functionExtensionReceiver_suspendWrapper_escapedFunctionName.kt");
+                }
+
                 @TestMetadata("functionExtensionReceiver_suspendWrapper_explicitThis.kt")
                 public void testFunctionExtensionReceiver_suspendWrapper_explicitThis() throws Exception {
                     runTest("testData/inspectionsLocal/coroutines/ambiguousCoroutineScope/functionExtensionReceiver_suspendWrapper_explicitThis.kt");

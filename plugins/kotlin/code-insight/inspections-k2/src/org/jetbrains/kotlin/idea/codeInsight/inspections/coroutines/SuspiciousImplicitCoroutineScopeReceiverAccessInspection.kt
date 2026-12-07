@@ -42,6 +42,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.getCallExpressionSymbol
 import org.jetbrains.kotlin.idea.codeinsight.utils.isInlinedArgument
 import org.jetbrains.kotlin.idea.util.resolveSuccessfulExpressionCall
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
@@ -225,7 +226,7 @@ internal class SuspiciousImplicitCoroutineScopeReceiverAccessInspection :
             updater: ModPsiUpdater
         ) {
             val expressionWithExplicitReceiver =
-                KtPsiFactory(project).createExpression("this@${context.receiverLabelName}.${element.text}")
+                KtPsiFactory(project).createExpression("this@${context.receiverLabelName.render()}.${element.text}")
             element.replace(expressionWithExplicitReceiver)
         }
     }
