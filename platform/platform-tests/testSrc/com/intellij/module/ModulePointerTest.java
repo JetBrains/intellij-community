@@ -1,7 +1,7 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.module;
 
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.module.EmptyModuleType;
 import com.intellij.openapi.module.ModifiableModuleModel;
@@ -11,13 +11,26 @@ import com.intellij.openapi.module.ModulePointer;
 import com.intellij.openapi.module.ModulePointerManager;
 import com.intellij.openapi.module.ModuleWithNameAlreadyExists;
 import com.intellij.openapi.module.impl.ModulePointerManagerImpl;
+import com.intellij.openapi.project.Project;
 import com.intellij.project.ProjectKt;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.assertj.core.util.Maps;
+import org.junit.jupiter.api.Test;
 
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
-public class ModulePointerTest extends HeavyPlatformTestCase {
+@TestApplication
+public class ModulePointerTest {
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
+  @Test
   public void testCreateByName() {
     final ModulePointer pointer = getPointerManager().create("m");
     assertSame(pointer, getPointerManager().create("m"));
@@ -30,6 +43,7 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
     assertEquals("m", pointer.getModuleName());
   }
 
+  @Test
   public void testCreateByModule() {
     final Module module = addModule("x");
     final ModulePointer pointer = getPointerManager().create(module);
@@ -53,6 +67,7 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
     commitModel(model);
   }
 
+  @Test
   public void testRenameModule() throws Exception {
     final ModulePointer pointer = getPointerManager().create("abc");
     final Module module = addModule("abc");
@@ -67,6 +82,7 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
     commitModel(model);
   }
 
+  @Test
   public void testMergePointersAfterRenamingModule() throws ModuleWithNameAlreadyExists {
     ModulePointer pointer = getPointerManager().create("oldName");
     Module module = addModule("oldName");
@@ -83,24 +99,26 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
     assertNull(newPointer.getModule());
   }
 
+  @Test
   public void testDisposePointerFromUncommittedModifiableModel() {
     ModulePointerManager pointerManager = getPointerManager();
     final ModulePointer pointer = pointerManager.create("xxx");
 
     ModifiableModuleModel modifiableModel = getModuleManager().getModifiableModel();
-    Module module = modifiableModel.newModule(ProjectKt.getStateStore(myProject).getProjectBasePath().resolve("xxx.iml"), EmptyModuleType.EMPTY_MODULE);
+    Module module = modifiableModel.newModule(ProjectKt.getStateStore(projectFixture.get()).getProjectBasePath().resolve("xxx.iml"), EmptyModuleType.EMPTY_MODULE);
     assertThat(pointerManager.create(module)).isSameAs(pointer);
     assertThat(pointerManager.create("xxx")).isSameAs(pointer);
 
     assertThat(pointer.getModule()).isSameAs(module);
     assertThat(pointer.getModuleName()).isEqualTo("xxx");
 
-    ApplicationManager.getApplication().runWriteAction(() -> modifiableModel.dispose());
+    WriteAction.runAndWait(() -> modifiableModel.dispose());
 
     assertThat(pointer.getModule()).isNull();
     assertThat(pointer.getModuleName()).isEqualTo("xxx");
   }
 
+  @Test
   public void testCreatePointerForRenamedModule() {
     ((ModulePointerManagerImpl)getPointerManager()).setRenamingScheme(Maps.newHashMap("oldName", "newName"));
     Module module = addModule("newName");
@@ -109,6 +127,7 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
     assertSame(module, pointer.getModule());
   }
 
+  @Test
   public void testUpdateRenamingSchemeOnModuleRename() throws ModuleWithNameAlreadyExists {
     ((ModulePointerManagerImpl)getPointerManager()).setRenamingScheme(Maps.newHashMap("oldName", "newName"));
     Module module = addModule("newName");
@@ -118,6 +137,7 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
     assertSame(module, pointer.getModule());
   }
 
+  @Test
   public void testUpdateUnresolvedPointerWhenRenamingSchemeIsApplied() {
     Module module = addModule("oldName");
     ModulePointer pointer = getPointerManager().create(module);
@@ -131,6 +151,7 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
     assertSame(newModule, pointer.getModule());
   }
 
+  @Test
   public void testUpdateValidPointerWhenRenamingSchemeIsApplied() {
     Module module = addModule("oldName");
     ModulePointer pointer = getPointerManager().create(module);
@@ -145,6 +166,7 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
     assertSame(newModule, pointer.getModule());
   }
 
+  @Test
   public void testUpdateValidAndUnresolvedPointerWhenRenamingSchemeIsApplied() {
     Module module = addModule("oldName");
     ModulePointer pointer = getPointerManager().create(module);
@@ -163,12 +185,12 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
   }
 
   private ModuleManager getModuleManager() {
-    return ModuleManager.getInstance(myProject);
+    return ModuleManager.getInstance(projectFixture.get());
   }
 
   private Module addModule(final String name) {
     final ModifiableModuleModel model = getModuleManager().getModifiableModel();
-    final Module module = model.newModule(ProjectKt.getStateStore(myProject).getProjectBasePath().resolve(name + ".iml"), EmptyModuleType.EMPTY_MODULE);
+    final Module module = model.newModule(ProjectKt.getStateStore(projectFixture.get()).getProjectBasePath().resolve(name + ".iml"), EmptyModuleType.EMPTY_MODULE);
     commitModel(model);
     return module;
   }
@@ -178,6 +200,6 @@ public class ModulePointerTest extends HeavyPlatformTestCase {
   }
 
   private ModulePointerManager getPointerManager() {
-    return ModulePointerManager.getInstance(myProject);
+    return ModulePointerManager.getInstance(projectFixture.get());
   }
 }

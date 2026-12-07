@@ -2,24 +2,18 @@
 package com.intellij.openapi.project
 
 import com.intellij.ide.impl.ProjectUtil
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.closeProjectAsync
 import com.intellij.testFramework.createTestOpenProjectOptions
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.io.path.createDirectories
 
+@TestApplication
 class ProjectCannotBeOpenedTwiceTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule: ApplicationRule = ApplicationRule()
-  }
-
   @Test
   fun `test the same project cannot be opened twice`() {
     runBlocking {

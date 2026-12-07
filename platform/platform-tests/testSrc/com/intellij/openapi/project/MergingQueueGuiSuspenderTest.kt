@@ -4,14 +4,17 @@ package com.intellij.openapi.project
 import com.intellij.openapi.progress.util.ProgressIndicatorBase
 import com.intellij.platform.ide.progress.suspender.TaskSuspender
 import com.intellij.platform.ide.progress.withBackgroundProgress
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import io.kotest.common.runBlocking
-import junit.framework.TestCase
-import org.junit.Ignore
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
-import org.junit.runners.Parameterized
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
+import org.junit.jupiter.params.provider.MethodSource
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.Phaser
 import java.util.concurrent.TimeUnit
@@ -23,14 +26,16 @@ private fun Phaser.arriveAndAwaitAdvanceWithTimeout() {
   awaitAdvanceInterruptibly(arrive(), 30, TimeUnit.SECONDS)
 }
 
-@RunWith(JUnit4::class)
-@Ignore("Test fails because MergingQueueGuiSuspender has race conditions")
-class MergingQueueGuiSuspenderConcurrentTest() : BasePlatformTestCase() {
-  override fun runInDispatchThread(): Boolean {
-    return false
+@TestApplication
+class MergingQueueGuiSuspenderConcurrentTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
+  private val project: Project get() = projectFixture.get()
+
   @Test
+  @Disabled("Test fails because MergingQueueGuiSuspender has race conditions")
   fun testConcurrentAccessToTheSameSuspender() {
     val guiSuspender = MergingQueueGuiSuspender()
     val maxCount = 1000
@@ -44,9 +49,9 @@ class MergingQueueGuiSuspenderConcurrentTest() : BasePlatformTestCase() {
         phaser.arriveAndAwaitAdvanceWithTimeout()
         guiSuspender.suspendAndRun("test activity $id", Runnable {
           repeat(maxCount) {
-            TestCase.assertTrue(suspender.isPaused())
+            assertTrue(suspender.isPaused())
             LockSupport.parkNanos(Random.nextLong(maxDelayNs))
-            TestCase.assertTrue(suspender.isPaused())
+            assertTrue(suspender.isPaused())
           }
         })
       }
@@ -63,7 +68,7 @@ class MergingQueueGuiSuspenderConcurrentTest() : BasePlatformTestCase() {
       val suspender = TaskSuspender.suspendable("Paused from text")
       withBackgroundProgress(project, "", suspender) {
         guiSuspender.setCurrentSuspenderAndSuspendIfRequested(suspender) {
-          TestCase.assertFalse(suspender.isPaused())
+          assertFalse(suspender.isPaused())
 
           repeat(maxThreads) {
             Thread { suspendingTask(suspender, '1') }.start()
@@ -73,15 +78,16 @@ class MergingQueueGuiSuspenderConcurrentTest() : BasePlatformTestCase() {
           phaser.arriveAndAwaitAdvanceWithTimeout() // wait for all threads to complete
           phaser.arriveAndDeregister()
 
-          TestCase.assertFalse(suspender.isPaused())
+          assertFalse(suspender.isPaused())
         }
       }
     }
     exception.get()?.printStackTrace()
-    TestCase.assertNull(exception.get())
+    assertNull(exception.get())
   }
 
   @Test
+  @Disabled("Test fails because MergingQueueGuiSuspender has race conditions")
   fun testNoDeadlockWhenResumedFromOtherThread() {
     val guiSuspender = MergingQueueGuiSuspender()
     val progress = ProgressIndicatorBase()
@@ -92,7 +98,7 @@ class MergingQueueGuiSuspenderConcurrentTest() : BasePlatformTestCase() {
       val suspender = TaskSuspender.suspendable("Paused from text")
       withBackgroundProgress(project, "", suspender) {
         guiSuspender.setCurrentSuspenderAndSuspendIfRequested(suspender) {
-          TestCase.assertFalse(suspender.isPaused())
+          assertFalse(suspender.isPaused())
           val phaser = Phaser(4)
 
           Thread {
@@ -129,26 +135,31 @@ class MergingQueueGuiSuspenderConcurrentTest() : BasePlatformTestCase() {
           repeat(4) { phaser.arriveAndAwaitAdvanceWithTimeout() }
           phaser.arriveAndDeregister()
 
-          TestCase.assertFalse(suspender.isPaused())
+          assertFalse(suspender.isPaused())
         }
       }
     }
 
     exception.get()?.printStackTrace()
-    TestCase.assertNull(exception.get())
+    assertNull(exception.get())
   }
 }
 
-@RunWith(Parameterized::class)
-@Ignore("Test is flaky because MergingQueueGuiSuspender has race conditions")
-class MergingQueueGuiSuspenderNestingTest(private val suspendPattern: String) : BasePlatformTestCase() {
+@TestApplication
+@ParameterizedClass(name = "{0}")
+@MethodSource("testPatterns")
+class MergingQueueGuiSuspenderNestingTest(private val suspendPattern: String) {
   companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+
     @JvmStatic
-    @Parameterized.Parameters(name = "{0}")
     fun testPatterns(): List<String> = listOf("1122", "1212", "1221", "2112", "2121", "2211")
   }
 
+  private val project: Project get() = projectFixture.get()
+
   @Test
+  @Disabled("Test is flaky because MergingQueueGuiSuspender has race conditions")
   fun testNestingSupported() {
     val guiSuspender = MergingQueueGuiSuspender()
     val progress = ProgressIndicatorBase()
@@ -166,14 +177,14 @@ class MergingQueueGuiSuspenderNestingTest(private val suspendPattern: String) : 
 
         guiSuspender.suspendAndRun("test activity $id", Runnable {
           do {
-            TestCase.assertTrue(suspender.isPaused())
+            assertTrue(suspender.isPaused())
             phaser.arriveAndAwaitAdvanceWithTimeout()
-            TestCase.assertTrue(suspender.isPaused())
+            assertTrue(suspender.isPaused())
           }
           while (suspendPattern[phaser.phase] != id)
           actualOrder.add(id)
 
-          TestCase.assertTrue(suspender.isPaused())
+          assertTrue(suspender.isPaused())
         })
       }
       catch (t: Throwable) {
@@ -188,7 +199,7 @@ class MergingQueueGuiSuspenderNestingTest(private val suspendPattern: String) : 
       val suspender = TaskSuspender.suspendable("Paused from text")
       withBackgroundProgress(project, "", suspender) {
         guiSuspender.setCurrentSuspenderAndSuspendIfRequested(suspender) {
-          TestCase.assertFalse(suspender.isPaused())
+          assertFalse(suspender.isPaused())
 
           Thread { suspendingTask(suspender, suspendPattern, '1') }.start()
           Thread { suspendingTask(suspender, suspendPattern, '2') }.start()
@@ -196,14 +207,13 @@ class MergingQueueGuiSuspenderNestingTest(private val suspendPattern: String) : 
           repeat(suspendPattern.length) { phaser.arriveAndAwaitAdvanceWithTimeout() }
           phaser.arriveAndDeregister()
 
-          TestCase.assertFalse(suspender.isPaused())
+          assertFalse(suspender.isPaused())
         }
       }
     }
 
     exception.get()?.printStackTrace()
-    TestCase.assertNull(exception.get())
-    TestCase.assertEquals("Self-check: actual execution order didn't match expected execution order",
-                          suspendPattern, actualOrder.joinToString(separator = ""))
+    assertNull(exception.get())
+    assertEquals(suspendPattern, actualOrder.joinToString(separator = ""), "Self-check: actual execution order didn't match expected execution order")
   }
 }

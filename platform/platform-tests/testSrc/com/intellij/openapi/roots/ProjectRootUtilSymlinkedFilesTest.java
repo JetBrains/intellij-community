@@ -1,18 +1,43 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.openapi.roots;
 
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
-import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.io.IoTestUtil;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
-public class ProjectRootUtilSymlinkedFilesTest extends HeavyPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class ProjectRootUtilSymlinkedFilesTest {
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private final TestFixture<Module> moduleFixture = moduleFixture(projectFixture);
+
+  @TempDir
+  Path tempDir;
+
   private File myNonContentDir;
   private File myNonContentFile;
   private VirtualFile myNonContentVFile;
@@ -21,51 +46,60 @@ public class ProjectRootUtilSymlinkedFilesTest extends HeavyPlatformTestCase {
   private VirtualFile myContentVDir;
   private File myLibraryDir;
 
-  @Override
-  protected boolean shouldRunTest() {
-    return super.shouldRunTest() && IoTestUtil.isSymLinkCreationSupported;
-  }
-
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
-    myNonContentDir = FileUtil.createTempDirectory("nonContent", null);
+  @BeforeEach
+  void setUp() throws IOException {
+    IoTestUtil.assumeSymLinkCreationIsSupported();
+    tempDir = tempDir.toRealPath();
+    myNonContentDir = createTempDirectory("nonContent");
     myNonContentFile = new File(myNonContentDir, "foo.txt");
     assertTrue(myNonContentFile.createNewFile());
 
     myNonContentVFile = VfsUtil.findFileByIoFile(myNonContentFile, true);
     assertNotNull(myNonContentVFile);
 
-    myContentDir = FileUtil.createTempDirectory("content", null);
+    myContentDir = createTempDirectory("content");
     myContentVDir = VfsUtil.findFileByIoFile(myContentDir, true);
     assertNotNull(myContentVDir);
-    PsiTestUtil.addContentRoot(getModule(), myContentVDir);
+    PsiTestUtil.addContentRoot(moduleFixture.get(), myContentVDir);
 
-    myLibraryDir = FileUtil.createTempDirectory("library", null);
+    myLibraryDir = createTempDirectory("library");
     VirtualFile libraryVDir = VfsUtil.findFileByIoFile(myLibraryDir, true);
     assertNotNull(libraryVDir);
-    PsiTestUtil.addLibrary(getModule(), libraryVDir.getPath());
+    PsiTestUtil.addLibrary(moduleFixture.get(), libraryVDir.getPath());
   }
 
+  private File createTempDirectory(String prefix) throws IOException {
+    return Files.createTempDirectory(tempDir, prefix).toFile();
+  }
+
+  private VirtualFile findSymlinkedFileInContent(VirtualFile forFile) {
+    Project project = projectFixture.get();
+    IndexingTestUtil.waitUntilIndexesAreReady(project);
+    return ReadAction.computeBlocking(() -> ProjectRootUtil.findSymlinkedFileInContent(project, forFile));
+  }
+
+  @Test
   public void testNoFilesInContent() {
-    assertEquals(myNonContentVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), myNonContentVFile));
+    assertEquals(myNonContentVFile, findSymlinkedFileInContent(myNonContentVFile));
   }
 
+  @Test
   public void testLinkedDirInContent() {
     doTestLinkedDirInProjectRoots(true);
   }
 
+  @Test
   public void testLinkedDirInLibrary() {
     doTestLinkedDirInProjectRoots(false);
   }
 
-  public void doTestLinkedDirInProjectRoots(boolean content) {
+  private void doTestLinkedDirInProjectRoots(boolean content) {
     String linkedPath = (content ? myContentDir : myLibraryDir).getPath() + "/linked";
     IoTestUtil.createSymLink(myNonContentDir.getPath(), linkedPath, true);
     
     VirtualFile linkedVFile = VfsUtil.findFileByIoFile(new File(linkedPath, myNonContentFile.getName()), true);
     
-    assertEquals(linkedVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), myNonContentVFile));
+    assertEquals(linkedVFile, findSymlinkedFileInContent(myNonContentVFile));
   }
 
   // not supported
@@ -74,15 +108,17 @@ public class ProjectRootUtilSymlinkedFilesTest extends HeavyPlatformTestCase {
     IoTestUtil.createSymLink(myNonContentVFile.getPath(), linkedPath, true);
     
     VirtualFile linkedVFile = VfsUtil.findFileByIoFile(new File(linkedPath), true);
-    assertEquals(linkedVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), myNonContentVFile));
+    assertEquals(linkedVFile, findSymlinkedFileInContent(myNonContentVFile));
   }
   
+  @Test
   public void testFileWithTheSameNotButNotLinked() throws IOException {
     WriteAction.computeAndWait(() -> myContentVDir.createChildData(this, myNonContentFile.getName()));
 
-    assertEquals(myNonContentVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), myNonContentVFile));
+    assertEquals(myNonContentVFile, findSymlinkedFileInContent(myNonContentVFile));
   }
 
+  @Test
   public void testWhenSeveralLinkedAlwaysReturnTheSameFile() {
     String linkedPath1 = myContentDir.getPath() + "/linked1";
     IoTestUtil.createSymLink(myNonContentDir.getPath(), linkedPath1, true);
@@ -94,17 +130,19 @@ public class ProjectRootUtilSymlinkedFilesTest extends HeavyPlatformTestCase {
     VirtualFile linkedVFile2 = VfsUtil.findFileByIoFile(new File(linkedPath2, myNonContentFile.getName()), true);
     assertNotNull(linkedVFile2);
 
-    VirtualFile found = ProjectRootUtil.findSymlinkedFileInContent(getProject(), myNonContentVFile);
+    VirtualFile found = findSymlinkedFileInContent(myNonContentVFile);
     assertTrue(found.equals(linkedVFile1) || found.equals(linkedVFile2));
     for(int i = 0; i  < 10; i++) {
-      assertEquals("try: " + i, found, ProjectRootUtil.findSymlinkedFileInContent(getProject(), myNonContentVFile));
+      assertEquals(found, findSymlinkedFileInContent(myNonContentVFile), "try: " + i);
     }
   }
 
+  @Test
   public void testLinkedAndCanonicalUnderContent() {
     doTestLinkedAndCanonicalUnderRoot(true);
   }
   
+  @Test
   public void testLinkedAndCanonicalUnderLibraryRoot() {
     doTestLinkedAndCanonicalUnderRoot(false);
   }
@@ -114,30 +152,31 @@ public class ProjectRootUtilSymlinkedFilesTest extends HeavyPlatformTestCase {
     IoTestUtil.createSymLink(myNonContentDir.getPath(), linkedPath, true);
 
     VirtualFile linkedVFile = VfsUtil.findFileByIoFile(new File(linkedPath, myNonContentFile.getName()), true);
-    assertEquals(linkedVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), myNonContentVFile));
+    assertEquals(linkedVFile, findSymlinkedFileInContent(myNonContentVFile));
     if(content) {
-      PsiTestUtil.addContentRoot(getModule(), myNonContentVFile.getParent());
+      PsiTestUtil.addContentRoot(moduleFixture.get(), myNonContentVFile.getParent());
     } else {
-      PsiTestUtil.addLibrary(getModule(), myNonContentVFile.getParent().getPath());
+      PsiTestUtil.addLibrary(moduleFixture.get(), myNonContentVFile.getParent().getPath());
     }
-    assertEquals(myNonContentVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), myNonContentVFile));
+    assertEquals(myNonContentVFile, findSymlinkedFileInContent(myNonContentVFile));
   }
 
+  @Test
   public void testLinkedFileNotUnderTheContentRoot() throws Exception {
-    File nonContentDir = FileUtil.createTempDirectory("nonContent2", null);
+    File nonContentDir = createTempDirectory("nonContent2");
     String nonContentLinkedPath = nonContentDir + "/linked";
 
     IoTestUtil.createSymLink(myNonContentDir.getPath(), nonContentLinkedPath, true);
     VirtualFile nonContentLinkedVFile = VfsUtil.findFileByIoFile(new File(nonContentLinkedPath, myNonContentFile.getName()), true);
     
-    assertEquals(nonContentLinkedVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), nonContentLinkedVFile));
+    assertEquals(nonContentLinkedVFile, findSymlinkedFileInContent(nonContentLinkedVFile));
 
     String contentLinkedPath = myContentDir + "/linked";
     IoTestUtil.createSymLink(myNonContentDir.getPath(), contentLinkedPath, true);
     VirtualFile contentLinkedVFile = VfsUtil.findFileByIoFile(new File(contentLinkedPath, myNonContentFile.getName()), true);
     
-    assertEquals(contentLinkedVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), myNonContentVFile));
-    assertEquals(contentLinkedVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), nonContentLinkedVFile));
-    assertEquals(contentLinkedVFile, ProjectRootUtil.findSymlinkedFileInContent(getProject(), contentLinkedVFile));
+    assertEquals(contentLinkedVFile, findSymlinkedFileInContent(myNonContentVFile));
+    assertEquals(contentLinkedVFile, findSymlinkedFileInContent(nonContentLinkedVFile));
+    assertEquals(contentLinkedVFile, findSymlinkedFileInContent(contentLinkedVFile));
   }
 }

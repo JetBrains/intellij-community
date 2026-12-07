@@ -3,11 +3,12 @@ package com.intellij.openapi.project.impl
 
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.testFramework.assertions.Assertions
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
-class PerProjectUtilsTest : BareTestFixtureTestCase() {
+@TestApplication
+class PerProjectUtilsTest {
   @Test
   fun isChildProcessPathTest() {
     // empty path

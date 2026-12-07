@@ -3,53 +3,44 @@ package com.intellij.openapi.project
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.Disposer
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.DumbModeTestUtils
-import com.intellij.testFramework.EdtRule
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RunsInEdt
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.util.concurrency.ThreadingAssertions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Checks that the project [SmartModeScheduler] takes its mode from the first [SmartModeProvider].
  */
-@RunWith(JUnit4::class)
-@RunsInEdt
+@TestApplication
 class SmartModeSchedulerImplTest {
   companion object {
-    @ClassRule
-    @JvmField
-    val p: ProjectRule = ProjectRule(true, false, null)
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  @Rule
-  @JvmField
-  val edt: EdtRule = EdtRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
-  @Rule
-  @JvmField
-  val disposableRule: DisposableRule = DisposableRule()
-
-  private val project: Project get() = p.project
+  private val project: Project get() = projectFixture.get()
   private val scheduler: SmartModeScheduler get() = project.service<SmartModeScheduler>()
 
   /** Reports the mode of its flow. */
@@ -74,7 +65,7 @@ class SmartModeSchedulerImplTest {
     override val startedOrStoppedEvent: Flow<*> get() = isRunning
   }
 
-  @Before
+  @BeforeEach
   fun setUp() {
     IndexingTestUtil.waitUntilIndexesAreReady(project)
     // The service is lazy. Create it before a test masks the providers.
@@ -82,7 +73,7 @@ class SmartModeSchedulerImplTest {
   }
 
   /** Masks the providers until [parentDisposable] is disposed. A mask must end before the next one starts. */
-  private fun useProviders(vararg providers: SmartModeProvider, parentDisposable: Disposable = disposableRule.disposable) {
+  private fun useProviders(vararg providers: SmartModeProvider, parentDisposable: Disposable = disposable) {
     ExtensionTestUtil.maskExtensions(SmartModeProvider.EP_NAME, providers.toList(), parentDisposable)
   }
 
@@ -97,17 +88,21 @@ class SmartModeSchedulerImplTest {
     return runs
   }
 
-  private fun assertHeld(runs: AtomicInteger) {
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+  private suspend fun assertHeld(runs: AtomicInteger) {
+    withContext(Dispatchers.EDT) {
+      PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+    }
     assertEquals(0, runs.get())
   }
 
-  private fun awaitRun(runs: AtomicInteger) {
-    PlatformTestUtil.waitWithEventsDispatching("The runnable did not run", { runs.get() == 1 }, 10)
+  private suspend fun awaitRun(runs: AtomicInteger) {
+    withContext(Dispatchers.EDT) {
+      PlatformTestUtil.waitWithEventsDispatching("The runnable did not run", { runs.get() == 1 }, 10)
+    }
   }
 
   @Test
-  fun `a dumb provider holds the runnable until it reports smart mode`() {
+  fun `a dumb provider holds the runnable until it reports smart mode`(): Unit = timeoutRunBlocking {
     val provider = FakeProvider(SmartModeScheduler.DUMB)
     useProviders(provider)
     assertEquals(SmartModeScheduler.DUMB, scheduler.getCurrentMode())
@@ -121,7 +116,7 @@ class SmartModeSchedulerImplTest {
 
   @Test
   fun `the first provider supplies the mode`() {
-    val dumbFirst = Disposer.newDisposable(disposableRule.disposable)
+    val dumbFirst = Disposer.newDisposable(disposable)
     useProviders(ConstantProvider(SmartModeScheduler.DUMB), ConstantProvider(0), parentDisposable = dumbFirst)
     assertEquals(SmartModeScheduler.DUMB, scheduler.getCurrentMode())
     Disposer.dispose(dumbFirst)
@@ -131,9 +126,9 @@ class SmartModeSchedulerImplTest {
   }
 
   @Test
-  fun `a change of the providers runs the held runnable`() {
+  fun `a change of the providers runs the held runnable`(): Unit = timeoutRunBlocking {
     // The provider never emits, so only the change of the providers can release the runnable.
-    val dumbProvider = Disposer.newDisposable(disposableRule.disposable)
+    val dumbProvider = Disposer.newDisposable(disposable)
     useProviders(ConstantProvider(SmartModeScheduler.DUMB), parentDisposable = dumbProvider)
     val runs = schedule()
     assertHeld(runs)
@@ -143,12 +138,15 @@ class SmartModeSchedulerImplTest {
   }
 
   @Test
-  fun `the mode is smart without a provider`() {
+  fun `the mode is smart without a provider`(): Unit = timeoutRunBlocking {
     useProviders()
     assertEquals(0, scheduler.getCurrentMode())
-    var runs = 0
-    scheduler.runWhenSmart { runs++ }
-    assertEquals(1, runs)
+    // On the EDT in smart mode, runWhenSmart runs the runnable at once.
+    withContext(Dispatchers.EDT) {
+      var runs = 0
+      scheduler.runWhenSmart { runs++ }
+      assertEquals(1, runs)
+    }
   }
 
   @Test
@@ -159,19 +157,23 @@ class SmartModeSchedulerImplTest {
   }
 
   @Test
-  fun `the scheduler stops the collection of a replaced provider`() {
+  fun `the scheduler stops the collection of a replaced provider`(): Unit = timeoutRunBlocking {
     val provider = FakeProvider(SmartModeScheduler.DUMB)
-    val providerDisposable = Disposer.newDisposable(disposableRule.disposable)
+    val providerDisposable = Disposer.newDisposable(disposable)
     useProviders(provider, parentDisposable = providerDisposable)
     // The scheduler of the default project can collect too.
-    PlatformTestUtil.waitWithEventsDispatching("The scheduler did not collect the provider", { provider.mode.subscriptionCount.value > 0 }, 10)
+    withContext(Dispatchers.EDT) {
+      PlatformTestUtil.waitWithEventsDispatching("The scheduler did not collect the provider", { provider.mode.subscriptionCount.value > 0 }, 10)
+    }
 
     Disposer.dispose(providerDisposable)
-    PlatformTestUtil.waitWithEventsDispatching("The scheduler did not stop the collection", { provider.mode.subscriptionCount.value == 0 }, 10)
+    withContext(Dispatchers.EDT) {
+      PlatformTestUtil.waitWithEventsDispatching("The scheduler did not stop the collection", { provider.mode.subscriptionCount.value == 0 }, 10)
+    }
   }
 
   @Test
-  fun `the registered provider holds the runnable in dumb mode`() {
+  fun `the registered provider holds the runnable in dumb mode`(): Unit = timeoutRunBlocking {
     val token = DumbModeTestUtils.startEternalDumbModeTask(project)
     val runs = try {
       assertEquals(SmartModeScheduler.DUMB, scheduler.getCurrentMode())
@@ -185,9 +187,9 @@ class SmartModeSchedulerImplTest {
   }
 
   @Test
-  fun `the registered provider holds the runnable while the scanning runs`() {
+  fun `the registered provider holds the runnable while the scanning runs`(): Unit = timeoutRunBlocking {
     val scanner = FakeScanner(UnindexedFilesScannerExecutor.getInstance(project), running = true)
-    project.replaceService(UnindexedFilesScannerExecutor::class.java, scanner, disposableRule.disposable)
+    project.replaceService(UnindexedFilesScannerExecutor::class.java, scanner, disposable)
     // The same providers again, so the scheduler collects the fake scanner.
     useProviders(*SmartModeProvider.EP_NAME.extensionList.toTypedArray())
     assertEquals(SmartModeScheduler.SCANNING, scheduler.getCurrentMode())
@@ -214,12 +216,12 @@ class SmartModeSchedulerImplTest {
 
   @Test
   fun `a change of the providers changes the endless dumb mode`() {
-    val alwaysDumb = Disposer.newDisposable(disposableRule.disposable)
+    val alwaysDumb = Disposer.newDisposable(disposable)
     useProviders(AlwaysDumbModeProvider(), parentDisposable = alwaysDumb)
     assertTrue(scheduler.isDumbModeEndless())
     Disposer.dispose(alwaysDumb)
 
-    val upgraded = Disposer.newDisposable(disposableRule.disposable)
+    val upgraded = Disposer.newDisposable(disposable)
     useProviders(AlwaysSmartModeProvider(), AlwaysDumbModeProvider(), parentDisposable = upgraded)
     assertFalse(scheduler.isDumbModeEndless())
     Disposer.dispose(upgraded)

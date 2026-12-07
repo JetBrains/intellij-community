@@ -8,64 +8,61 @@ import com.intellij.navigation.areOriginsEqual
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.JBProtocolCommand
 import com.intellij.openapi.application.readAction
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.createOrLoadProject
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.useProjectAsync
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
-class JBNavigateCommandTest : NavigationTestBase() {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
+@TestApplication
+class JBNavigateCommandTest {
+  private val navigation by navigationFixture(afterProjectSetUp = { projectName = it.name })
 
   private lateinit var projectName: String
 
   @Test
-  fun pathWithLineColumn() = runNavigationTest(
-    navigationAction = { navigate(mapOf("path" to "A.java:1:5")) }
-  ) {
-    assertThat(getCurrentElement().containingFile.name).isEqualTo("A.java")
-    val position = getCurrentLogicalPosition()
-    assertThat(position.line).isEqualTo(1)
-    assertThat(position.column).isEqualTo(5)
+  fun pathWithLineColumn(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    navigation.runNavigationTest(
+      navigationAction = { navigate(mapOf("path" to "A.java:1:5")) }
+    ) {
+      assertThat(navigation.getCurrentElement().containingFile.name).isEqualTo("A.java")
+      val position = navigation.getCurrentLogicalPosition()
+      assertThat(position.line).isEqualTo(1)
+      assertThat(position.column).isEqualTo(5)
+    }
   }
 
   @Test
-  fun pathWithLine() {
-    runNavigationTest(
+  fun pathWithLine(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    navigation.runNavigationTest(
       navigationAction = { navigate(mapOf("path" to "A.java:2")) }
     ) {
-      assertThat(getCurrentElement().containingFile.name).isEqualTo("A.java")
-      assertThat(getCurrentLogicalPosition().line).isEqualTo(2)
+      assertThat(navigation.getCurrentElement().containingFile.name).isEqualTo("A.java")
+      assertThat(navigation.getCurrentLogicalPosition().line).isEqualTo(2)
     }
   }
 
   @Test
-  fun path1() {
-    runNavigationTest(
+  fun path1(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    navigation.runNavigationTest(
       navigationAction = { navigate(mapOf("path" to "A.java")) }
     ) {
-      assertThat(getCurrentElement().name).isEqualTo("A.java")
+      assertThat(navigation.getCurrentElement().name).isEqualTo("A.java")
     }
   }
 
   @Test
-  fun pathOpenProject(): Unit = runBlocking(Dispatchers.Default) {
+  fun pathOpenProject(): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
     val projectManager = ProjectManagerEx.getInstanceEx()
     val prevProjects = projectManager.openProjects.toHashSet()
 
-    createOrLoadProject(tempDir, useDefaultProjectSettings = false) { project ->
-      setUpProject(project)
+    createOrLoadProject(navigation.tempDir, useDefaultProjectSettings = false) { project ->
+      navigation.setUpProject(project)
       RecentProjectsManagerBase.getInstanceEx().projectOpened(project)
     }
     try {
@@ -77,9 +74,9 @@ class JBNavigateCommandTest : NavigationTestBase() {
         yield()
       }
       projectManager.openProjects.find { it.name == projectName }!!.useProjectAsync { recentProject ->
-        project = recentProject
+        navigation.project = recentProject
         readAction {
-          assertThat(getCurrentElement().name).isEqualTo("A.java")
+          assertThat(navigation.getCurrentElement().name).isEqualTo("A.java")
         }
       }
     }
@@ -130,11 +127,6 @@ class JBNavigateCommandTest : NavigationTestBase() {
         assertThat(areOriginsEqual(first, second)).describedAs("Equal: '$first' and '$second'").isFalse
       }
     }
-  }
-
-  override suspend fun setUpProject(project: Project) {
-    super.setUpProject(project)
-    projectName = project.name
   }
 
   private suspend fun navigate(parameters: Map<String, String>): String? {

@@ -4,7 +4,8 @@ package com.intellij.openapi.project
 import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.platform.ide.progress.suspender.TaskSuspender
-import com.intellij.testFramework.ProjectRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.SystemProperties
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,12 +13,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
-import org.junit.After
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -27,7 +25,7 @@ import kotlin.test.assertNull
 import kotlin.test.fail
 
 
-@RunWith(JUnit4::class)
+@TestApplication
 class DumbServiceScanningListenerTest {
   private val ignoreHeadlessKey: String = "intellij.progress.task.ignoreHeadless"
   private val forceDumbQueueTaskKey: String = "idea.force.dumb.queue.tasks"
@@ -37,21 +35,18 @@ class DumbServiceScanningListenerTest {
   private val cs = CoroutineScope(Dispatchers.IO + Job())
 
   companion object {
-    @ClassRule
-    @JvmField
-    val p = ProjectRule(runPostStartUpActivities = true, // we need SmartModeSchedulerStartupActivity to end dumb mode
-                        preloadServices = false)
+    private val projectFixture = projectFixture(openAfterCreation = true) // we need SmartModeSchedulerStartupActivity to end dumb mode
   }
 
-  @Before
+  @BeforeEach
   fun setUp() {
     prevIgnoreHeadlessVal = SystemProperties.setProperty(ignoreHeadlessKey, "true")
     prevForceDumbQueueTaskVal = SystemProperties.setProperty(forceDumbQueueTaskKey, "true")
-    project = p.project
+    project = projectFixture.get()
     project.service<DumbService>().waitForSmartMode()
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     cs.cancel("End of test")
     SystemProperties.setProperty(ignoreHeadlessKey, prevIgnoreHeadlessVal)

@@ -8,14 +8,19 @@ import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.SyntheticLibrary
 import com.intellij.openapi.util.io.IoTestUtil
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.RunsInEdt
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.indexing.IndexableSetContributor
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-@RunsInEdt
-class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
-  @Before
+@TestApplication
+class IndexableFilesSymlinksTest {
+  private val indexableFiles by indexableFilesFixture()
+  private val project: Project get() = indexableFiles.project
+  @BeforeEach
   fun applicabilityCheck() {
     IoTestUtil.assumeSymLinkCreationIsSupported()
   }
@@ -29,7 +34,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
 
     lateinit var symlink: ContentSpec
     lateinit var symlinkDir: ContentSpec
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           targetFile = file("Target.java", "class Target {}")
@@ -41,7 +46,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
         symlinkDir = symlink("symlinkDir", targetDir)
       }
     }
-    assertIndexableFiles(symlink.file, symlinkDir.file, symlinkDir.file / "TargetUnderDir.java")
+    indexableFiles.assertIndexableFiles(symlink.file, symlinkDir.file, symlinkDir.file / "TargetUnderDir.java")
   }
 
   @Test
@@ -49,7 +54,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
     lateinit var classesSymlink: SymlinkSpec
     lateinit var sourcesSymlink: SymlinkSpec
 
-    buildDirectoryContent(tempDirectory.newVirtualDirectory("library")) {
+    buildDirectoryContent(indexableFiles.newVirtualDirectory("library")) {
       lateinit var classesDir: DirectorySpec
       lateinit var sourcesDir: DirectorySpec
       dir("target") {
@@ -64,12 +69,12 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
       sourcesSymlink = symlink("sources", sourcesDir)
     }
 
-    val module = projectModelRule.createModule()
-    projectModelRule.addModuleLevelLibrary(module, "libraryName") { model ->
+    val module = project.createModule()
+    module.addModuleLevelLibrary("libraryName") { model ->
       model.addRoot(classesSymlink.file, OrderRootType.CLASSES)
       model.addRoot(sourcesSymlink.file, OrderRootType.SOURCES)
     }
-    assertIndexableFiles(
+    indexableFiles.assertIndexableFiles(
       classesSymlink.file,
       classesSymlink.file / "ClassFile.java",
       sourcesSymlink.file,
@@ -85,7 +90,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
   fun `index excluded directories if they are referenced via symlink`() {
     lateinit var sourcesDir: DirectorySpec
     lateinit var workspaceSymlink: SymlinkSpec
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         val workspace = moduleDir("workspace") {
           sourcesDir = source("sources") {
@@ -98,7 +103,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
         workspaceSymlink = symlink("workspace-link", workspace)
       }
     }
-    assertIndexableFiles(
+    indexableFiles.assertIndexableFiles(
       sourcesDir.file / "SourceFile.java",
       workspaceSymlink.file,
       workspaceSymlink.file / "sources" / "SourceFile.java",
@@ -114,7 +119,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
     lateinit var classesDir: DirectorySpec
     lateinit var sourcesDir: DirectorySpec
 
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           moduleDir("target") {
@@ -129,17 +134,17 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
       }
     }
 
-    buildDirectoryContent(tempDirectory.newVirtualDirectory("library")) {
+    buildDirectoryContent(indexableFiles.newVirtualDirectory("library")) {
       classesSymlink = symlink("classes", classesDir)
       sourcesSymlink = symlink("sources", sourcesDir)
     }
 
-    val module = projectModelRule.createModule()
-    projectModelRule.addModuleLevelLibrary(module, "libraryName") { model ->
+    val module = project.createModule()
+    module.addModuleLevelLibrary("libraryName") { model ->
       model.addRoot(classesSymlink.file, OrderRootType.CLASSES)
       model.addRoot(sourcesSymlink.file, OrderRootType.SOURCES)
     }
-    assertIndexableFiles(
+    indexableFiles.assertIndexableFiles(
       classesSymlink.file,
       classesSymlink.file / "ClassFile.java",
       sourcesSymlink.file,
@@ -152,7 +157,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
     lateinit var classesSymlink: SymlinkSpec
     lateinit var sourcesSymlink: SymlinkSpec
 
-    buildDirectoryContent(tempDirectory.newVirtualDirectory("sdk")) {
+    buildDirectoryContent(indexableFiles.newVirtualDirectory("sdk")) {
       lateinit var classesDir: DirectorySpec
       lateinit var sourcesDir: DirectorySpec
       dir("target") {
@@ -167,14 +172,14 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
       sourcesSymlink = symlink("sources", sourcesDir)
     }
 
-    val sdk = projectModelRule.addSdk("sdk") { sdkModificator ->
+    val sdk = project.addSdk("sdk", indexableFiles.disposable) { sdkModificator ->
       sdkModificator.addRoot(classesSymlink.file, OrderRootType.CLASSES)
       sdkModificator.addRoot(sourcesSymlink.file, OrderRootType.SOURCES)
     }
 
-    val module = projectModelRule.createModule()
+    val module = project.createModule()
     ModuleRootModificationUtil.setModuleSdk(module, sdk)
-    assertIndexableFiles(
+    indexableFiles.assertIndexableFiles(
       classesSymlink.file,
       classesSymlink.file / "ClassFile.java",
       sourcesSymlink.file,
@@ -190,7 +195,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
     lateinit var classesDir: DirectorySpec
     lateinit var sourcesDir: DirectorySpec
 
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           moduleDir("target") {
@@ -205,19 +210,19 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
       }
     }
 
-    buildDirectoryContent(tempDirectory.newVirtualDirectory("sdk")) {
+    buildDirectoryContent(indexableFiles.newVirtualDirectory("sdk")) {
       classesSymlink = symlink("classes", classesDir)
       sourcesSymlink = symlink("sources", sourcesDir)
     }
 
-    val sdk = projectModelRule.addSdk("sdk") { sdkModificator ->
+    val sdk = project.addSdk("sdk", indexableFiles.disposable) { sdkModificator ->
       sdkModificator.addRoot(classesSymlink.file, OrderRootType.CLASSES)
       sdkModificator.addRoot(sourcesSymlink.file, OrderRootType.SOURCES)
     }
 
-    val module = projectModelRule.createModule()
+    val module = project.createModule()
     ModuleRootModificationUtil.setModuleSdk(module, sdk)
-    assertIndexableFiles(
+    indexableFiles.assertIndexableFiles(
       classesSymlink.file,
       classesSymlink.file / "ClassFile.java",
       sourcesSymlink.file,
@@ -227,7 +232,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
 
   @Test
   fun `symlink provided by IndexableSetContributor must be indexed`() {
-    val additionalRoot = tempDirectory.newVirtualDirectory("additionalRoot")
+    val additionalRoot = indexableFiles.newVirtualDirectory("additionalRoot")
 
     lateinit var symlinkToTarget: SymlinkSpec
     buildDirectoryContent(additionalRoot) {
@@ -241,17 +246,17 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
       override fun getAdditionalRootsToIndex(): Set<VirtualFile> =
         setOf(symlinkToTargetFile)
     }
-    maskIndexableSetContributors(contributor)
-    assertIndexableFiles(symlinkToTarget.file, symlinkToTarget.file / "TargetFile.java")
+    indexableFiles.maskIndexableSetContributors(contributor)
+    indexableFiles.assertIndexableFiles(symlinkToTarget.file, symlinkToTarget.file / "TargetFile.java")
   }
 
   @Test
   fun `symlink which is a root provided by IndexableSetContributor and points to excluded target must be indexed`() {
     lateinit var targetDir: DirectorySpec
 
-    val contributorRoot = tempDirectory.newVirtualDirectory("contributorRoot")
+    val contributorRoot = indexableFiles.newVirtualDirectory("contributorRoot")
 
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           targetDir = moduleDir("target") {
@@ -270,8 +275,8 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
       override fun getAdditionalRootsToIndex(): Set<VirtualFile> =
         setOf(symlinkToTargetFile)
     }
-    maskIndexableSetContributors(contributor)
-    assertIndexableFiles(symlinkToTargetFile, symlinkToTargetFile / "TargetFile.java")
+    indexableFiles.maskIndexableSetContributors(contributor)
+    indexableFiles.assertIndexableFiles(symlinkToTargetFile, symlinkToTargetFile / "TargetFile.java")
   }
 
   @Test
@@ -279,7 +284,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
     lateinit var sourcesDirSymlink: SymlinkSpec
     lateinit var binariesDirSymlink: SymlinkSpec
 
-    buildDirectoryContent(tempDirectory.newVirtualDirectory("libraryRoot")) {
+    buildDirectoryContent(indexableFiles.newVirtualDirectory("libraryRoot")) {
       lateinit var targetSources: DirectorySpec
       lateinit var targetBinaries: DirectorySpec
       dir("target") {
@@ -310,8 +315,8 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
       )
     }
 
-    maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
-    assertIndexableFiles(
+    indexableFiles.maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
+    indexableFiles.assertIndexableFiles(
       sourcesDirSymlinkFile,
       sourcesDirSymlinkFile / "SourceFile.java",
       binariesDirSymlinkFile,
@@ -324,7 +329,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
     lateinit var targetSources: DirectorySpec
     lateinit var targetBinaries: DirectorySpec
 
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           targetSources = moduleDir("sources") {
@@ -339,7 +344,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
 
     lateinit var sourcesSymlink: SymlinkSpec
     lateinit var binariesSymlink: SymlinkSpec
-    buildDirectoryContent(tempDirectory.newVirtualDirectory("library")) {
+    buildDirectoryContent(indexableFiles.newVirtualDirectory("library")) {
       sourcesSymlink = symlink("sources", targetSources)
       binariesSymlink = symlink("binaries", targetBinaries)
     }
@@ -358,8 +363,8 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
       )
     }
 
-    maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
-    assertIndexableFiles(
+    indexableFiles.maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
+    indexableFiles.assertIndexableFiles(
       sourcesSymlink.file,
       sourcesSymlink.file / "TargetSource.java",
       binariesSymlink.file,
@@ -371,7 +376,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
   fun `all of directory symlinks from AdditionalLibraryRootsProvider having the same target directory are indexed`() {
     lateinit var symlinkDirOne: ContentSpec
     lateinit var symlinkDirTwo: ContentSpec
-    buildDirectoryContent(tempDirectory.newVirtualDirectory("libraryRoot")) {
+    buildDirectoryContent(indexableFiles.newVirtualDirectory("libraryRoot")) {
       val targetDir = dir("target") {
         file("TargetFile.java", "class TargetFile {}")
       }
@@ -392,8 +397,8 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
         )
       )
     }
-    maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
-    assertIndexableFiles(
+    indexableFiles.maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
+    indexableFiles.assertIndexableFiles(
       symlinkDirOneFile,
       symlinkDirOneFile / "TargetFile.java",
       symlinkDirTwoFile,
@@ -408,7 +413,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
 
     lateinit var symlinkOne: SymlinkSpec
     lateinit var symlinkTwo: SymlinkSpec
-    buildDirectoryContent(tempDirectory.newVirtualDirectory("libraryRoot")) {
+    buildDirectoryContent(indexableFiles.newVirtualDirectory("libraryRoot")) {
       dir("target") {
         targetFile = file("TargetFile.java", "class TargetFile {}")
       }
@@ -425,7 +430,7 @@ class IndexableFilesSymlinksTest : IndexableFilesBaseTest() {
       )
     }
 
-    maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
-    assertIndexableFiles(symlinkOne.file, symlinkTwo.file)
+    indexableFiles.maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
+    indexableFiles.assertIndexableFiles(symlinkOne.file, symlinkTwo.file)
   }
 }

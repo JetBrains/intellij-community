@@ -1,18 +1,21 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.roots.impl.indexing
 
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.extensions.impl.ExtensionPointImpl
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.impl.DirectoryIndexExcludePolicy
-import com.intellij.testFramework.RunsInEdt
-import org.junit.Test
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-@RunsInEdt
-class IndexableFilesExcludedWithDirectoryIndexExcludePolicyTest : IndexableFilesBaseTest() {
+@TestApplication
+class IndexableFilesExcludedWithDirectoryIndexExcludePolicyTest {
+  private val indexableFiles by indexableFilesFixture()
+  private val project: Project get() = indexableFiles.project
   @Test
   fun `file residing under directory excluded by DirectoryIndexExcludePolicy must not be indexed`() {
     lateinit var excludedDir: DirectorySpec
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excludedDir = dir("excludedByPolicy") {
           file("ExcludedFile.java", "class ExcludedFile {}")
@@ -24,14 +27,14 @@ class IndexableFilesExcludedWithDirectoryIndexExcludePolicyTest : IndexableFiles
       override fun getExcludeUrlsForProject() = arrayOf(excludedDirFile.url)
     }
     maskDirectoryIndexExcludePolicy(directoryIndexExcludePolicy)
-    assertIndexableFiles()
+    indexableFiles.assertIndexableFiles()
   }
 
   private fun maskDirectoryIndexExcludePolicy(vararg directoryIndexExcludePolicy: DirectoryIndexExcludePolicy) {
-    runWriteAction {
+    runWriteActionAndWait {
       (DirectoryIndexExcludePolicy.EP_NAME.getPoint(project) as ExtensionPointImpl<DirectoryIndexExcludePolicy>).maskAll(
-        directoryIndexExcludePolicy.toList(), disposableRule.disposable, true)
-      fireRootsChanged()
+        directoryIndexExcludePolicy.toList(), indexableFiles.disposable, true)
+      indexableFiles.fireRootsChanged()
     }
   }
 }

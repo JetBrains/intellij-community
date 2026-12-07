@@ -1,7 +1,8 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.roots.impl.indexing
 
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runReadActionBlocking
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
@@ -15,21 +16,24 @@ import com.intellij.psi.impl.cache.CacheManager
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.search.UsageSearchContext
 import com.intellij.testFramework.IndexingTestUtil
-import com.intellij.testFramework.RunsInEdt
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.UsefulTestCase.assertSameElements
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.FileBasedIndexEx
 import com.intellij.util.indexing.FileBasedIndexImpl
 import com.intellij.util.indexing.IndexableSetContributor
 import com.intellij.util.indexing.roots.IndexableEntityProviderMethods
 import com.intellij.util.indexing.roots.kind.LibraryOrigin
-import org.junit.Test
-import kotlin.test.assertEquals
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import kotlin.test.assertNotNull
 
-@RunsInEdt
-class IndexableFilesRegularTest : IndexableFilesBaseTest() {
+@TestApplication
+class IndexableFilesRegularTest {
+  private val indexableFiles by indexableFilesFixture()
+  private val project: Project get() = indexableFiles.project
   @Test
   fun `indexing files of a module content root`() {
     lateinit var contentFile: FileSpec
@@ -37,7 +41,7 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
     lateinit var testFile: FileSpec
     lateinit var resourceFile: FileSpec
     lateinit var testResourceFile: FileSpec
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         contentFile = file("ContentFile.java", "class ContentFile {}")
         source("sources") {
@@ -54,12 +58,12 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
         }
       }
     }
-    assertIndexableFiles(contentFile.file, sourceFile.file, testFile.file, resourceFile.file, testResourceFile.file)
+    indexableFiles.assertIndexableFiles(contentFile.file, sourceFile.file, testFile.file, resourceFile.file, testResourceFile.file)
   }
 
   @Test
   fun `indexing files of a Library`() {
-    val libraryRoot = tempDirectory.newVirtualDirectory("library")
+    val libraryRoot = indexableFiles.newVirtualDirectory("library")
     lateinit var classFile: FileSpec
     lateinit var classesDir: DirectorySpec
     lateinit var excludedClassesDir: DirectorySpec
@@ -84,19 +88,19 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
         }
       }
     }
-    val module = projectModelRule.createModule()
-    projectModelRule.addModuleLevelLibrary(module, "libraryName") { model ->
+    val module = project.createModule()
+    module.addModuleLevelLibrary("libraryName") { model ->
       model.addRoot(classesDir.file, OrderRootType.CLASSES)
       model.addRoot(sourcesDir.file, OrderRootType.SOURCES)
       model.addExcludedRoot(excludedClassesDir.file.url)
       model.addExcludedRoot(excludedSourcesDir.file.url)
     }
-    assertIndexableFiles(classFile.file, sourceFile.file)
+    indexableFiles.assertIndexableFiles(classFile.file, sourceFile.file)
   }
 
   @Test
   fun `indexing files of two libraries pointing to the same files must skip the same files`() {
-    val commonRoot = tempDirectory.newVirtualDirectory("library")
+    val commonRoot = indexableFiles.newVirtualDirectory("library")
     lateinit var classFile: FileSpec
     lateinit var classesDir: DirectorySpec
     lateinit var excludedClassesDir: DirectorySpec
@@ -127,9 +131,9 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
         }
       }
     }
-    val module = projectModelRule.createModule()
+    val module = project.createModule()
     for (libraryName in listOf("libraryOne", "libraryTwo")) {
-      projectModelRule.addModuleLevelLibrary(module, libraryName) { model ->
+      module.addModuleLevelLibrary(libraryName) { model ->
         model.addRoot(classesDir.file, OrderRootType.CLASSES)
         model.addRoot(sourcesDir.file, OrderRootType.SOURCES)
         model.addExcludedRoot(excludedClassesDir.file.url)
@@ -141,13 +145,13 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
     }
     // ClassFile.java and SourceFile.java are iterated by only one of the "file iterators"
     // So they must be skipped when iterating for the second time.
-    assertIndexableFiles(expectedNumberOfSkippedFiles = 2,
+    indexableFiles.assertIndexableFiles(expectedNumberOfSkippedFiles = 2,
                          expectedFiles = arrayOf(classFile.file, sourceFile.file, firstLibraryFile.file))
   }
 
   @Test
   fun `indexing files of an SDK`() {
-    val sdkRoot = tempDirectory.newVirtualDirectory("sdkRoot")
+    val sdkRoot = indexableFiles.newVirtualDirectory("sdkRoot")
     lateinit var classFile: FileSpec
     lateinit var classesDir: DirectorySpec
 
@@ -165,23 +169,23 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
       }
     }
 
-    val sdk = projectModelRule.addSdk("sdk") { sdkModificator ->
+    val sdk = project.addSdk("sdk", indexableFiles.disposable) { sdkModificator ->
       sdkModificator.addRoot(classesDir.file, OrderRootType.CLASSES)
       sdkModificator.addRoot(sourcesDir.file, OrderRootType.SOURCES)
     }
 
-    val module = projectModelRule.createModule()
+    val module = project.createModule()
     ModuleRootModificationUtil.setModuleSdk(module, sdk)
-    assertIndexableFiles(classFile.file, sourceFile.file)
+    indexableFiles.assertIndexableFiles(classFile.file, sourceFile.file)
   }
 
   @Test
   fun `indexing files provided by IndexableSetContributor`() {
-    val moduleRoot = tempDirectory.newVirtualDirectory("moduleRoot")
+    val moduleRoot = indexableFiles.newVirtualDirectory("moduleRoot")
     lateinit var additionalProjectRoots: DirectorySpec
     lateinit var additionalProjectRootJava: FileSpec
 
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       dir("additionalProjectRoot") {
         additionalProjectRoots = dir("additionalProjectRoots") {
           additionalProjectRootJava = file("AdditionalProjectRoot.java", "class AdditionalProjectRoot {}")
@@ -205,14 +209,14 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
       override fun getAdditionalRootsToIndex(): Set<VirtualFile> =
         setOf(additionalRootsFile)
     }
-    maskIndexableSetContributors(contributor)
+    indexableFiles.maskIndexableSetContributors(contributor)
     IndexingTestUtil.waitUntilIndexesAreReady(project)
-    assertIndexableFiles(additionalProjectRootJava.file, additionalRootJava.file)
+    indexableFiles.assertIndexableFiles(additionalProjectRootJava.file, additionalRootJava.file)
     assertIdIndexContainsWord(additionalRootJava.file, "AdditionalRoot")
     assertIdIndexContainsWord(additionalProjectRootJava.file, "AdditionalProjectRoot")
 
     // make some change
-    runWriteAction {
+    runWriteActionAndWait {
       VfsUtil.saveText(additionalRootJava.file, "class Foo {}")
       VfsUtil.saveText(additionalProjectRootJava.file, "class Foo {}")
     }
@@ -223,7 +227,7 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
 
   @Test
   fun `indexing files provided by AdditionalLibraryRootsProvider`() {
-    val libraryRoot = tempDirectory.newVirtualDirectory("libraryRoot")
+    val libraryRoot = indexableFiles.newVirtualDirectory("libraryRoot")
 
     lateinit var sourceFile: FileSpec
     lateinit var sourcesDir: DirectorySpec
@@ -258,7 +262,7 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
     lateinit var moduleExcludedBinariesDir: DirectorySpec
     lateinit var reIncludedBinary: FileSpec
 
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         // Roots provided by AdditionalLibraryRootsProvider are considered source roots beneath excluded roots.
         // So these files must be indexed despite being excluded by the module's exclude root.
@@ -288,20 +292,21 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
         )
       }
     }
-    maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
-    assertIndexableFiles(sourceFile.file, binaryFile.file, reIncludedSource.file, reIncludedBinary.file)
+    indexableFiles.maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
+    indexableFiles.assertIndexableFiles(sourceFile.file, binaryFile.file, reIncludedSource.file, reIncludedBinary.file)
   }
 
   private fun assertIdIndexContainsWord(file: VirtualFile, word: String) {
     val fileScope = GlobalSearchScope.fileScope(project, file)
     val cacheManager = CacheManager.getInstance(project)
-    val filesFromIndex = cacheManager.getVirtualFilesWithWord(word,
-                                                              UsageSearchContext.ANY,
-                                                              fileScope,
-                                                              true)
+    val filesFromIndex = runReadActionBlocking {
+      cacheManager.getVirtualFilesWithWord(word,
+                                           UsageSearchContext.ANY,
+                                           fileScope,
+                                           true)
+    }
 
-    val fileFromIndex = UsefulTestCase.assertOneElement(filesFromIndex)
-    assertEquals(file, fileFromIndex)
+    assertThat(filesFromIndex).containsExactly(file)
   }
 
   @Test
@@ -313,7 +318,7 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
     val projectIndexableFiles = (FileBasedIndex.getInstance() as FileBasedIndexImpl).projectIndexableFiles(project)
     assertNotNull(projectIndexableFiles)
 
-    val module = projectModelRule.createJavaModule("moduleName") {
+    val module = indexableFiles.createJavaModule("moduleName") {
       contentRootDirSpec = dir("contentRoot") {
         //files should be created before content root addition to be indexed at that moment
         contentFile = file("ContentFile.java", "class ContentFile {}")
@@ -328,7 +333,7 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
     lateinit var contentFile2: FileSpec
     lateinit var sourceFile2: FileSpec
 
-    val secondContentRoot = tempDirectory.newVirtualDirectory("secondContentRoot")
+    val secondContentRoot = indexableFiles.newVirtualDirectory("secondContentRoot")
     buildDirectoryContent(secondContentRoot) {
       contentFile2 = file("ContentFile2.java", "class ContentFile2 {}")
       sourceFile2 = file("SourceFile2.java", "class SourceFile2 {}")
@@ -353,26 +358,26 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
   fun `indexing and unloading modules`() {
     lateinit var contentFileToUnload: FileSpec
     lateinit var contentFileToRetain: FileSpec
-    projectModelRule.createJavaModule("moduleToUnload") {
+    indexableFiles.createJavaModule("moduleToUnload") {
       content("contentRoot") {
         contentFileToUnload = file("ContentFileToUnload.java", "class ContentFileToUnload {}")
       }
     }
-    projectModelRule.createJavaModule("moduleToRetail") {
+    indexableFiles.createJavaModule("moduleToRetail") {
       content("contentRoot") {
         contentFileToRetain = file("contentFileToRetain.java", "class contentFileToRetain {}")
       }
     }
-    assertIndexableFiles(contentFileToUnload.file, contentFileToRetain.file)
+    indexableFiles.assertIndexableFiles(contentFileToUnload.file, contentFileToRetain.file)
     ModuleManager.getInstance(project).setUnloadedModulesSync(listOf("moduleToUnload"))
-    assertIndexableFiles(contentFileToRetain.file)
+    indexableFiles.assertIndexableFiles(contentFileToRetain.file)
     ModuleManager.getInstance(project).setUnloadedModulesSync(emptyList())
-    assertIndexableFiles(contentFileToUnload.file, contentFileToRetain.file)
+    indexableFiles.assertIndexableFiles(contentFileToUnload.file, contentFileToRetain.file)
   }
 
   @Test
   fun `test iterators from different modules for same libs are merged`() {
-    val libraryRoot = tempDirectory.newVirtualDirectory("library")
+    val libraryRoot = indexableFiles.newVirtualDirectory("library")
     lateinit var classesDir: DirectorySpec
 
     buildDirectoryContent(libraryRoot) {
@@ -382,18 +387,18 @@ class IndexableFilesRegularTest : IndexableFilesBaseTest() {
         }
       }
     }
-    val module = projectModelRule.createModule(name = "first")
-    projectModelRule.addModuleLevelLibrary(module, "libraryName") { model ->
+    val module = project.createModule(name = "first")
+    module.addModuleLevelLibrary("libraryName") { model ->
       model.addRoot(classesDir.file, OrderRootType.CLASSES)
     }
-    val otherModule = projectModelRule.createModule(name = "second")
-    projectModelRule.addModuleLevelLibrary(otherModule, "libraryName") { model ->
+    val otherModule = project.createModule(name = "second")
+    otherModule.addModuleLevelLibrary("libraryName") { model ->
       model.addRoot(classesDir.file, OrderRootType.CLASSES)
     }
     val fileBasedIndexEx = FileBasedIndex.getInstance() as FileBasedIndexEx
     val providers = fileBasedIndexEx.getIndexableFilesProviders(project)
 
-    assertSameElements(providers.filter { it.origin is LibraryOrigin }.map { it.origin },
-                       IndexableEntityProviderMethods.createLibraryIterators("libraryName", project).map { it.origin })
+    assertThat(providers.filter { it.origin is LibraryOrigin }.map { it.origin })
+      .containsExactlyInAnyOrderElementsOf(IndexableEntityProviderMethods.createLibraryIterators("libraryName", project).map { it.origin })
   }
 }

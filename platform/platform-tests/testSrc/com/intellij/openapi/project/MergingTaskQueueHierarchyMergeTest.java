@@ -3,17 +3,23 @@ package com.intellij.openapi.project;
 
 import com.intellij.openapi.project.MergingTaskQueueTest.LoggingTask;
 import com.intellij.platform.util.progress.RawProgressReporter;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 // parent task may know nothing about children, so the following may happen (just like in case with `equals` with inheritance):
 // parent.tryMergeWith(child) != parent.tryMergeWith(child)
 // these tests are to verify that MergingQueue does not do unexpected merges
-public class MergingTaskQueueHierarchyMergeTest extends BasePlatformTestCase {
+@TestApplication
+public class MergingTaskQueueHierarchyMergeTest {
   private static class ParentTask extends LoggingTask {
     private static final BiFunction<LoggingTask, LoggingTask, LoggingTask> DEFAULT_TRY_MERGE =
       (thiz, that) -> (that instanceof ParentTask) ? thiz : null;
@@ -48,19 +54,18 @@ public class MergingTaskQueueHierarchyMergeTest extends BasePlatformTestCase {
     }
   }
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-
+  @BeforeEach
+  void setUp() {
     ParentTask parent = new ParentTask(1, null);
     ChildTask child = new ChildTask(2, null);
 
-    assertTrue("Precondition failed", parent.tryMergeWith(child) == parent);
-    assertTrue("Precondition failed", parent.tryMergeWith(parent) == parent);
-    assertTrue("Precondition failed", child.tryMergeWith(parent) == null);
-    assertTrue("Precondition failed", child.tryMergeWith(child) == child);
+    assertTrue(parent.tryMergeWith(child) == parent, "Precondition failed");
+    assertTrue(parent.tryMergeWith(parent) == parent, "Precondition failed");
+    assertTrue(child.tryMergeWith(parent) == null, "Precondition failed");
+    assertTrue(child.tryMergeWith(child) == child, "Precondition failed");
   }
 
+  @Test
   public void testTasksFromTheSameClassHierarchyAlwaysMergedFromChildSide() {
     ///////////////////      try order: parent,child      /////////////////////////
     List<Integer> executedTasks = new ArrayList<>();
@@ -70,7 +75,7 @@ public class MergingTaskQueueHierarchyMergeTest extends BasePlatformTestCase {
     myQueue.addTask(child);
     runAllTasks();
     // Parent should not be merged with child (for safety reasons) because they have different types
-    assertSameElements(executedTasks, 1, 2);
+    assertThat(executedTasks).containsExactlyInAnyOrder(1, 2);
 
     ///////////////////  try reverse order: child,parent  /////////////////////////
     executedTasks.clear();
@@ -80,6 +85,6 @@ public class MergingTaskQueueHierarchyMergeTest extends BasePlatformTestCase {
     myQueue.addTask(parent);
     runAllTasks();
     // Parent should not be merged with child (for safety reasons) because they have different types
-    assertSameElements(executedTasks, 1, 2);
+    assertThat(executedTasks).containsExactlyInAnyOrder(1, 2);
   }
 }

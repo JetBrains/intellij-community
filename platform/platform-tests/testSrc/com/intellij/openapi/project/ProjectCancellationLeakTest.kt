@@ -6,8 +6,8 @@ import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.ex.ProjectManagerEx
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.TemporaryDirectory
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,8 +17,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.createDirectories
@@ -46,16 +45,15 @@ import kotlin.io.path.createDirectories
  * Asserting [Project.isDisposed] is sufficient: if the project is disposed, `ProjectImpl.dispose()`
  * has called `unregisterProjectId`, removing it from `ProjectIdsStorage`.
  */
+@TestApplication
 class ProjectCancellationLeakTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val appRule: ApplicationRule = ApplicationRule()
-  }
-
   @Service(Service.Level.PROJECT)
   private class HangingSaver : SettingsSavingComponent {
     override suspend fun save() {
+      // the service stays on the shared default project, so it must not hang a save of a later test
+      if (!hangOnSave) {
+        return
+      }
       saveEntered.countDown()
       awaitCancellation()
     }
@@ -72,6 +70,7 @@ class ProjectCancellationLeakTest {
     val defaultProject = ProjectManagerEx.getInstanceEx().defaultProject
     defaultProject.service<HangingSaver>()
     saveEntered = CountDownLatch(1)
+    hangOnSave = true
 
     var captured: Project? = null
     val options = OpenProjectTask {
@@ -106,6 +105,7 @@ class ProjectCancellationLeakTest {
       runBlocking { runCatching { openJob.await() } }
     }
     finally {
+      hangOnSave = false
       openScope.cancel()
     }
 
@@ -169,3 +169,6 @@ class ProjectCancellationLeakTest {
 }
 
 private lateinit var saveEntered: CountDownLatch
+
+@Volatile
+private var hangOnSave = false

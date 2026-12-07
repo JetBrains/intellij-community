@@ -6,42 +6,46 @@ import com.intellij.ide.impl.ProjectUtilCore
 import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ex.ProjectManagerEx
-import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.PROJECT_LOADED_FROM_CACHE_BUT_HAS_NO_MODULES
 import com.intellij.platform.backend.workspace.WorkspaceModel
 import com.intellij.platform.workspace.storage.impl.url.toVirtualFileUrl
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.fixtures.BareTestFixtureTestCase
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.RegistryKey
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.useProject
 import com.intellij.util.io.createDirectories
 import com.intellij.workspaceModel.ide.ProjectRootEntity
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Assert
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.io.path.writeText
 
 private const val REGISTRY_KEY = "ide.project.open.without.module"
 
-class OpenProjectWithoutModuleTest : BareTestFixtureTestCase() {
-  @Rule @JvmField val tempDir = TempDirectory()
+@TestApplication
+class OpenProjectWithoutModuleTest {
+  @TempDir lateinit var tempDir: Path
 
-  @After fun cleanup() {
+  @BeforeEach fun setUp() {
+    tempDir = tempDir.toRealPath()
+  }
+
+  @AfterEach fun cleanup() {
     val projects = ProjectUtilCore.getOpenProjects()
     if (projects.isNotEmpty()) {
       val message = "Leaked projects: ${projects.toList()}"
       projects.forEach(PlatformTestUtil::forceCloseProjectWithoutSaving)
-      Assert.fail(message)
+      fail(message)
     }
   }
 
-  @Test fun openWithoutModuleKeepsZeroModulesAndRegistersProjectRoot() {
-    Registry.get(REGISTRY_KEY).setValue(true, testRootDisposable)
-    val projectDir = tempDir.root.toPath().resolve("without-module").createDirectories()
+  @Test @RegistryKey(key = REGISTRY_KEY, value = "true") fun openWithoutModuleKeepsZeroModulesAndRegistersProjectRoot() {
+    val projectDir = tempDir.resolve("without-module").createDirectories()
     openProject(projectDir) { project ->
       assertThat(ModuleManager.getInstance(project).modules).isEmpty()
       val workspaceModel = WorkspaceModel.getInstance(project)
@@ -51,9 +55,8 @@ class OpenProjectWithoutModuleTest : BareTestFixtureTestCase() {
     }
   }
 
-  @Test fun reopenWithoutModuleKeepsZeroModules() {
-    Registry.get(REGISTRY_KEY).setValue(true, testRootDisposable)
-    val projectDir = tempDir.root.toPath().resolve("reopen-without-module").createDirectories()
+  @Test @RegistryKey(key = REGISTRY_KEY, value = "true") fun reopenWithoutModuleKeepsZeroModules() {
+    val projectDir = tempDir.resolve("reopen-without-module").createDirectories()
     openProject(projectDir) { project ->
       assertThat(ModuleManager.getInstance(project).modules).isEmpty()
     }
@@ -78,15 +81,14 @@ class OpenProjectWithoutModuleTest : BareTestFixtureTestCase() {
   }
 
   @Test fun openWithDefaultRegistryValueCreatesModule() {
-    val projectDir = tempDir.root.toPath().resolve("with-module").createDirectories()
+    val projectDir = tempDir.resolve("with-module").createDirectories()
     openProject(projectDir) { project ->
       assertThat(ModuleManager.getInstance(project).modules).hasSize(1)
     }
   }
 
-  @Test fun openWithoutModuleIgnoresModuleFilesInStore() {
-    Registry.get(REGISTRY_KEY).setValue(true, testRootDisposable)
-    val projectDir = tempDir.root.toPath().resolve("legacy-store").createDirectories()
+  @Test @RegistryKey(key = REGISTRY_KEY, value = "true") fun openWithoutModuleIgnoresModuleFilesInStore() {
+    val projectDir = tempDir.resolve("legacy-store").createDirectories()
     writeLegacyModuleFiles(projectDir)
     openProject(projectDir, isNewProject = false) { project ->
       assertThat(ModuleManager.getInstance(project).modules).isEmpty()
@@ -94,7 +96,7 @@ class OpenProjectWithoutModuleTest : BareTestFixtureTestCase() {
   }
 
   @Test fun openWithDefaultRegistryValueLoadsModuleFromStore() {
-    val projectDir = tempDir.root.toPath().resolve("legacy-store-default").createDirectories()
+    val projectDir = tempDir.resolve("legacy-store-default").createDirectories()
     writeLegacyModuleFiles(projectDir)
     openProject(projectDir, isNewProject = false) { project ->
       val modules = ModuleManager.getInstance(project).modules

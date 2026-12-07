@@ -2,48 +2,52 @@
 package com.intellij.openapi.roots.impl.indexing
 
 import com.intellij.find.ngrams.TrigramIndex
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.AdditionalLibraryRootsProvider
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.OrderRootType
 import com.intellij.openapi.roots.SyntheticLibrary
-
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.impl.cache.impl.id.IdIndex
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.RunsInEdt
-import com.intellij.testFramework.UsefulTestCase.assertContainsElements
-import com.intellij.testFramework.UsefulTestCase.assertTrue
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.addSdk
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.indexing.FileBasedIndex
 import com.intellij.util.indexing.IndexableSetContributor
-import org.junit.Test
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunsInEdt
-class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
+@TestApplication
+class IndexableFilesBeneathExcludedDirectoryTest {
+  private val indexableFiles by indexableFilesFixture()
+  private val project: Project get() = indexableFiles.project
 
   @Test
   fun `excluded files must not be indexed`() {
     lateinit var excludedJava: FileSpec
 
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           excludedJava = file("ExcludedFile.java", "class ExcludedFile {}")
         }
       }
     }
-    assertIndexableFiles()
-    assertHasNoIndexes(excludedJava.file)
+    indexableFiles.assertIndexableFiles()
+    indexableFiles.assertHasNoIndexes(excludedJava.file)
   }
 
   @Test
   fun `source root beneath excluded directory must be indexed`() {
     lateinit var aJava: FileSpec
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           source("sources") {
@@ -52,7 +56,7 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
         }
       }
     }
-    assertIndexableFiles(aJava.file)
+    indexableFiles.assertIndexableFiles(aJava.file)
   }
 
   @Test
@@ -60,7 +64,7 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
     lateinit var libraryRoot: DirectorySpec
     lateinit var libraryClass: FileSpec
 
-    val module = projectModelRule.createJavaModule("moduleName") {
+    val module = indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           // Must be indexed despite being excluded by module.
@@ -70,10 +74,10 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
         }
       }
     }
-    projectModelRule.addModuleLevelLibrary(module, "libraryName") { model ->
+    module.addModuleLevelLibrary("libraryName") { model ->
       model.addRoot(libraryRoot.file, OrderRootType.CLASSES)
     }
-    assertIndexableFiles(libraryClass.file)
+    indexableFiles.assertIndexableFiles(libraryClass.file)
   }
 
   @Test
@@ -81,7 +85,7 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
     lateinit var sdkRoot: DirectorySpec
     lateinit var sdkClass: FileSpec
 
-    val module = projectModelRule.createJavaModule("moduleName") {
+    val module = indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           // Must be indexed despite being excluded by module.
@@ -92,12 +96,12 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
       }
     }
 
-    val sdk = projectModelRule.addSdk("sdkName") { sdkModificator ->
+    val sdk = project.addSdk("sdkName", indexableFiles.disposable) { sdkModificator ->
       sdkModificator.addRoot(sdkRoot.file, OrderRootType.CLASSES)
     }
     ModuleRootModificationUtil.setModuleSdk(module, sdk)
 
-    assertIndexableFiles(sdkClass.file)
+    indexableFiles.assertIndexableFiles(sdkClass.file)
   }
 
   // Roots provided by AdditionalLibraryRootsProvider are considered library source roots,
@@ -110,7 +114,7 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
     lateinit var targetBinary: FileSpec
     lateinit var targetBinaries: DirectorySpec
 
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       content("contentRoot") {
         excluded("excluded") {
           targetSources = moduleDir("sources") {
@@ -136,8 +140,8 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
       )
     }
 
-    maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
-    assertIndexableFiles(targetSource.file, targetBinary.file)
+    indexableFiles.maskAdditionalLibraryRootsProviders(additionalLibraryRootsProvider)
+    indexableFiles.assertIndexableFiles(targetSource.file, targetBinary.file)
   }
 
   @Test
@@ -147,7 +151,7 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
 
     lateinit var projectFile: FileSpec
     lateinit var appFile: FileSpec
-    projectModelRule.createJavaModule("moduleName") {
+    indexableFiles.createJavaModule("moduleName") {
       // Must not be indexed despite being provided by IndexableSetContributor.
       content("contentRoot") {
         excluded("excluded") {
@@ -170,8 +174,8 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
       override fun getAdditionalRootsToIndex(): Set<VirtualFile> =
         setOf(additionalRootsFile)
     }
-    maskIndexableSetContributors(contributor)
-    assertIndexableFiles(projectFile.file, appFile.file)
+    indexableFiles.maskIndexableSetContributors(contributor)
+    indexableFiles.assertIndexableFiles(projectFile.file, appFile.file)
   }
 
   @Test
@@ -184,7 +188,7 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
     lateinit var nestedContentRoot: ModuleRootSpec
     lateinit var nestedContentRootFile: FileSpec
     lateinit var excludedDir: DirectorySpec
-    val module = projectModelRule.createJavaModule("moduleName") {
+    val module = indexableFiles.createJavaModule("moduleName") {
       content("parentContentRoot") {
         parentContentRootFile = file(parentContentRootFileName, "class ParentContentRootFile {}")
         nestedContentRoot = content("nestedContentRoot") {
@@ -199,41 +203,41 @@ class IndexableFilesBeneathExcludedDirectoryTest : IndexableFilesBaseTest() {
     excludedFile.generate(excludedDir.file, excludedFileName)
 
     val fileBasedIndex = FileBasedIndex.getInstance()
-    assertIndexableFiles(parentContentRootFile.file, nestedContentRootFile.file)
+    indexableFiles.assertIndexableFiles(parentContentRootFile.file, nestedContentRootFile.file)
     // Currently order of checks masks the fact
     // that called before calls to content-dependent indices on files in question,
     // content-independent indices won't return those files
     fileBasedIndex.assertHasDataInIdAndTrigramIndexes(nestedContentRootFile.file)
     fileBasedIndex.assertHasDataInIdAndTrigramIndexes(parentContentRootFile.file)
     fileBasedIndex.assertNoDataInIdAndTrigramIndexes(excludedFile.file)
-    assertContainsElements(FilenameIndex.getAllFilesByExt(project, "txt", GlobalSearchScope.projectScope(project)),
-                           parentContentRootFile.file, nestedContentRootFile.file)
-    assertContainsElements(FileTypeIndex.getFiles(PlainTextFileType.INSTANCE, GlobalSearchScope.projectScope(project)),
-                           parentContentRootFile.file, nestedContentRootFile.file)
+    assertThat(runReadActionBlocking { FilenameIndex.getAllFilesByExt(project, "txt", GlobalSearchScope.projectScope(project)) })
+      .contains(parentContentRootFile.file, nestedContentRootFile.file)
+    assertThat(runReadActionBlocking { FileTypeIndex.getFiles(PlainTextFileType.INSTANCE, GlobalSearchScope.projectScope(project)) })
+      .contains(parentContentRootFile.file, nestedContentRootFile.file)
 
     PsiTestUtil.removeContentEntry(module, nestedContentRoot.file)
-    assertIndexableFiles(parentContentRootFile.file, nestedContentRootFile.file, excludedFile.file)
+    indexableFiles.assertIndexableFiles(parentContentRootFile.file, nestedContentRootFile.file, excludedFile.file)
     fileBasedIndex.assertHasDataInIdAndTrigramIndexes(nestedContentRootFile.file)
     fileBasedIndex.assertHasDataInIdAndTrigramIndexes(parentContentRootFile.file)
     fileBasedIndex.assertHasDataInIdAndTrigramIndexes(excludedFile.file)
 
-    assertContainsElements(FilenameIndex.getAllFilesByExt(project, "txt", GlobalSearchScope.projectScope(project)),
-                           parentContentRootFile.file, nestedContentRootFile.file, excludedFile.file)
-    assertContainsElements(FileTypeIndex.getFiles(PlainTextFileType.INSTANCE, GlobalSearchScope.projectScope(project)),
-                           parentContentRootFile.file, nestedContentRootFile.file, excludedFile.file)
+    assertThat(runReadActionBlocking { FilenameIndex.getAllFilesByExt(project, "txt", GlobalSearchScope.projectScope(project)) })
+      .contains(parentContentRootFile.file, nestedContentRootFile.file, excludedFile.file)
+    assertThat(runReadActionBlocking { FileTypeIndex.getFiles(PlainTextFileType.INSTANCE, GlobalSearchScope.projectScope(project)) })
+      .contains(parentContentRootFile.file, nestedContentRootFile.file, excludedFile.file)
   }
 
   private fun FileBasedIndex.assertHasDataInIdAndTrigramIndexes(file: VirtualFile) {
     for (indexId in listOf(IdIndex.NAME, TrigramIndex.INDEX_ID)) {
-      val values = getFileData(indexId, file, project).values
-      assertTrue("No data is found in $indexId for ${file.name}", !values.isEmpty())
+      val values = runReadActionBlocking { getFileData(indexId, file, project).values }
+      assertTrue(!values.isEmpty(), "No data is found in $indexId for ${file.name}")
     }
   }
 
   private fun FileBasedIndex.assertNoDataInIdAndTrigramIndexes(file: VirtualFile) {
     for (indexId in listOf(IdIndex.NAME, TrigramIndex.INDEX_ID)) {
-      val values = getFileData(indexId, file, project).values
-      assertTrue("Some data found in " + indexId + " for " + file.name, values.isEmpty())
+      val values = runReadActionBlocking { getFileData(indexId, file, project).values }
+      assertTrue(values.isEmpty(), "Some data found in " + indexId + " for " + file.name)
     }
   }
 }

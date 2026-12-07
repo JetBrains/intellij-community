@@ -5,15 +5,18 @@ import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.project.DumbServiceMergingTaskQueue.QueuedDumbModeTask;
 import com.intellij.platform.util.progress.RawProgressReporter;
 import com.intellij.platform.util.progress.RawProgressReporterImpl;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class DumbServiceMergingTaskQueueTest extends BasePlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class DumbServiceMergingTaskQueueTest {
   private final DumbServiceMergingTaskQueue myQueue = new DumbServiceMergingTaskQueue();
 
   private void runAllTasks() {
@@ -25,6 +28,7 @@ public class DumbServiceMergingTaskQueueTest extends BasePlatformTestCase {
     }
   }
 
+  @Test
   public void testDumbModeTasksAreNotMergedByDefault() {
     List<Integer> childLog = new ArrayList<>();
     for (int i = 0; i < 100; i++) {
@@ -37,7 +41,7 @@ public class DumbServiceMergingTaskQueueTest extends BasePlatformTestCase {
       });
     }
     runAllTasks();
-    Assert.assertEquals("Every child task are not unique, all must be executed: " + childLog, 100, childLog.size());
+    assertEquals(100, childLog.size(), "Every child task are not unique, all must be executed: " + childLog);
   }
 
 }

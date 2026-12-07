@@ -1,8 +1,8 @@
 // Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.ide.impl
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 class ProjectOriginTest {
 
@@ -16,7 +16,7 @@ class ProjectOriginTest {
       "https://192.168.1.1/project.git" to "192.168.1.1"
     )
     for ((url, expected) in tests) {
-      assertEquals("Incorrectly parsed $url", expected, getOriginFromUrl(url)?.host)
+      assertEquals(expected, getOriginFromUrl(url)?.host, "Incorrectly parsed $url")
     }
   }
 }

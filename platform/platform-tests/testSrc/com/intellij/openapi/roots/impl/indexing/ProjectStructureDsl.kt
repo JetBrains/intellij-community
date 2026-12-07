@@ -1,7 +1,7 @@
 // Copyright 2000-2022 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.roots.impl.indexing
 
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.runWriteActionAndWait
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleManager
@@ -114,7 +114,7 @@ abstract class ContentWithChildrenSpec(override val specPath: ContentSpecPath) :
   }
 
   override fun generate(parentDirectory: VirtualFile, name: String): VirtualFile {
-    val thisDirectory = runWriteAction { parentDirectory.createChildDirectory(null, name) }
+    val thisDirectory = runWriteActionAndWait { parentDirectory.createChildDirectory(null, name) }
     generateTo(thisDirectory)
     return thisDirectory
   }
@@ -157,11 +157,11 @@ open class DirectorySpec(specPath: ContentSpecPath) : ContentWithChildrenSpec(sp
 
 class FileSpec(override val specPath: ContentSpecPath, private val content: ByteArray) : ContentSpec {
   override fun generateTo(target: VirtualFile) {
-    runWriteAction { target.getOutputStream(null).buffered().use { it.write(content) } }
+    runWriteActionAndWait { target.getOutputStream(null).buffered().use { it.write(content) } }
   }
 
   override fun generate(parentDirectory: VirtualFile, name: String): VirtualFile {
-    val file = runWriteAction { parentDirectory.createChildData(null, name) }
+    val file = runWriteActionAndWait { parentDirectory.createChildData(null, name) }
     generateTo(file)
     return file
   }
@@ -275,7 +275,13 @@ fun buildDirectoryContent(
 }
 
 fun ProjectModelRule.createJavaModule(moduleName: String, content: ModuleContentBuilder.() -> Unit): Module {
-  val moduleRoot = baseProjectDir.newVirtualDirectory(moduleName)
+  return createJavaModule(project, baseProjectDir.newVirtualDirectory(moduleName), moduleName, content)
+}
+
+/**
+ * Creates a Java module [moduleName] in [project] with the module directory [moduleRoot], and generates [content] in [moduleRoot].
+ */
+fun createJavaModule(project: Project, moduleRoot: VirtualFile, moduleName: String, content: ModuleContentBuilder.() -> Unit): Module {
   val module = createJavaModule(project, moduleName, moduleRoot.toNioPath())
   val rootPath = ContentSpecPathImpl(moduleRoot, "")
   val directorySpec = DirectorySpec(rootPath)

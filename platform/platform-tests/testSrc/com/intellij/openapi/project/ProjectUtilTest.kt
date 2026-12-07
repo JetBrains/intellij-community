@@ -4,26 +4,20 @@ package com.intellij.openapi.project
 import com.intellij.openapi.application.PathManager.getSystemDir
 import com.intellij.openapi.project.ex.ProjectEx
 import com.intellij.openapi.project.ex.ProjectManagerEx
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.createTestOpenProjectOptions
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.testFramework.useProject
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.File
 
+@TestApplication
 class ProjectUtilTest {
-  companion object {
-    @ClassRule
-    @JvmField
-    val app = ApplicationRule()
-  }
-
   @JvmField
-  @Rule
-  val fsRule = InMemoryFsRule()
+  @RegisterExtension
+  val fsRule = InMemoryFsExtension()
 
   @Test
   fun doNotUseNameAsHashPrefixForIpr() {

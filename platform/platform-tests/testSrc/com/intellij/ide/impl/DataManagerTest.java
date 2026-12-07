@@ -6,9 +6,15 @@ import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.actionSystem.impl.Utils;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import org.junit.jupiter.api.Test;
 
-public final class DataManagerTest extends LightPlatformCodeInsightTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public final class DataManagerTest {
+  @Test
   public void testExplicitNull() {
     DataContext context1 = SimpleDataContext.builder()
       .add(CommonDataKeys.LANGUAGE, Language.ANY).build();

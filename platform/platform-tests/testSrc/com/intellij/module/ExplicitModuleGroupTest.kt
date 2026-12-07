@@ -3,15 +3,26 @@
 package com.intellij.module
 
 import com.intellij.ide.projectView.impl.ModuleGroup
-import com.intellij.openapi.application.runWriteAction
+import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.module.EmptyModuleType
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleGrouper
 import com.intellij.openapi.module.ModuleManager
-import com.intellij.testFramework.HeavyPlatformTestCase
-import org.junit.Assert.assertArrayEquals
-import org.junit.Test
+import com.intellij.openapi.project.Project
+import com.intellij.project.stateStore
+import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Test
 
-class ExplicitModuleGroupTest : HeavyPlatformTestCase() {
+@TestApplication
+class ExplicitModuleGroupTest {
+  private val projectFixture = projectFixture(openAfterCreation = true)
+
+  private val myProject: Project get() = projectFixture.get()
+
   @Test
   fun `test single module`() {
     val module = createModuleInGroup("module", "a", "b")
@@ -19,34 +30,35 @@ class ExplicitModuleGroupTest : HeavyPlatformTestCase() {
     assertArrayEquals(path, arrayOf("a", "b"))
 
     val parentGroup = ModuleGroup(listOf("a"))
-    assertEmpty(parentGroup.modulesInGroup(myProject, false))
-    assertEmpty(parentGroup.modulesInGroup(myProject))
-    assertSameElements(parentGroup.modulesInGroup(myProject, true), module)
+    assertThat(parentGroup.modulesInGroup(myProject, false)).isEmpty()
+    assertThat(parentGroup.modulesInGroup(myProject)).isEmpty()
+    assertThat(parentGroup.modulesInGroup(myProject, true)).containsExactlyInAnyOrder(module)
 
-    val group = assertOneElement(parentGroup.childGroups(grouper))
+    val group = parentGroup.childGroups(grouper).single()
     assertArrayEquals(group.groupPath, arrayOf("a", "b"))
-    assertSameElements(group.modulesInGroup(grouper, false), module)
-    assertSameElements(group.modulesInGroup(myProject), module)
-    assertEmpty(group.childGroups(grouper))
-    assertEmpty(group.childGroups(myProject))
+    assertThat(group.modulesInGroup(grouper, false)).containsExactlyInAnyOrder(module)
+    assertThat(group.modulesInGroup(myProject)).containsExactlyInAnyOrder(module)
+    assertThat(group.childGroups(grouper)).isEmpty()
+    assertThat(group.childGroups(myProject)).isEmpty()
   }
 
+  @Test
   fun `test two modules`() {
     val module1 = createModuleInGroup("module1", "a")
     val module2 = createModuleInGroup("module2", "a", "b")
 
     val parentGroup = ModuleGroup(listOf("a"))
-    assertSameElements(parentGroup.modulesInGroup(myProject, false), module1)
-    assertSameElements(parentGroup.modulesInGroup(myProject), module1)
-    assertSameElements(parentGroup.modulesInGroup(myProject, true), module1, module2)
+    assertThat(parentGroup.modulesInGroup(myProject, false)).containsExactlyInAnyOrder(module1)
+    assertThat(parentGroup.modulesInGroup(myProject)).containsExactlyInAnyOrder(module1)
+    assertThat(parentGroup.modulesInGroup(myProject, true)).containsExactlyInAnyOrder(module1, module2)
 
-    assertArrayEquals(assertOneElement(parentGroup.childGroups(myProject)).groupPath, arrayOf("a", "b"))
-    val group = assertOneElement(parentGroup.childGroups(grouper))
+    assertArrayEquals(parentGroup.childGroups(myProject).single().groupPath, arrayOf("a", "b"))
+    val group = parentGroup.childGroups(grouper).single()
     assertArrayEquals(group.groupPath, arrayOf("a", "b"))
-    assertSameElements(group.modulesInGroup(myProject, false), module2)
-    assertSameElements(group.modulesInGroup(myProject), module2)
-    assertEmpty(group.childGroups(grouper))
-    assertEmpty(group.childGroups(myProject))
+    assertThat(group.modulesInGroup(myProject, false)).containsExactlyInAnyOrder(module2)
+    assertThat(group.modulesInGroup(myProject)).containsExactlyInAnyOrder(module2)
+    assertThat(group.childGroups(grouper)).isEmpty()
+    assertThat(group.childGroups(myProject)).isEmpty()
   }
 
   private val grouper: ModuleGrouper
@@ -56,7 +68,16 @@ class ExplicitModuleGroupTest : HeavyPlatformTestCase() {
     val module = createModule(name)
     val model = ModuleManager.getInstance(myProject).getModifiableModel()
     model.setModuleGroupPath(module, path)
-    runWriteAction { model.commit() }
+    WriteAction.runAndWait<RuntimeException> { model.commit() }
+    return module
+  }
+
+  private fun createModule(name: String): Module {
+    val project = myProject
+    val module = WriteAction.computeAndWait<Module, RuntimeException> {
+      ModuleManager.getInstance(project).newModule(project.stateStore.projectBasePath.resolve("$name.iml"), EmptyModuleType.EMPTY_MODULE)
+    }
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
     return module
   }
 }

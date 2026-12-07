@@ -1,51 +1,70 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package com.intellij.module;
 
-import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.module.EmptyModuleType;
 import com.intellij.openapi.module.ModifiableModuleModel;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.module.ModuleWithNameAlreadyExists;
-import com.intellij.testFramework.HeavyPlatformTestCase;
-import com.intellij.testFramework.UsefulTestCase;
-import junit.framework.TestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.project.ProjectKt;
+import com.intellij.testFramework.IndexingTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class CreateModuleTest extends HeavyPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class CreateModuleTest {
   private static final String RENAMED_MODULE_NAME = "renamed";
-  private ModuleManager myModuleManager;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    myModuleManager = ModuleManager.getInstance(getProject());
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
+  private Module myMainModule;
+
+  @BeforeEach
+  void setUp() {
+    myMainModule = createModule("CreateModuleTest");
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    myModuleManager = null;
-    super.tearDown();
-  }
-
+  @Test
   public void testCreateModuleWorksForPreviousNameOfRenamedModule() {
-    Module originalModule = getModule();
-    TestCase.assertEquals(originalModule, UsefulTestCase.assertOneElement(myModuleManager.getModules()));
+    ModuleManager moduleManager = ModuleManager.getInstance(projectFixture.get());
+    Module originalModule = myMainModule;
+    assertThat(moduleManager.getModules()).containsExactly(originalModule);
 
     String originalName = originalModule.getName();
-    renameModule(originalModule);
+    renameModule(moduleManager, originalModule);
 
     Module module = createModule(originalName);
-    UsefulTestCase.assertSameElements(myModuleManager.getModules(), originalModule, module);
+    assertThat(moduleManager.getModules()).containsExactlyInAnyOrder(originalModule, module);
   }
 
-  private void renameModule(Module module) {
-    ModifiableModuleModel model = myModuleManager.getModifiableModel();
+  private Module createModule(String moduleName) {
+    Project project = projectFixture.get();
+    Module module = WriteAction.computeAndWait(() -> ModuleManager.getInstance(project).newModule(
+      ProjectKt.getStateStore(project).getProjectBasePath().resolve(moduleName + ".iml"), EmptyModuleType.EMPTY_MODULE));
+    IndexingTestUtil.waitUntilIndexesAreReady(project);
+    return module;
+  }
+
+  private static void renameModule(ModuleManager moduleManager, Module module) {
+    ModifiableModuleModel model = moduleManager.getModifiableModel();
     try {
       model.renameModule(module, RENAMED_MODULE_NAME);
     } catch (ModuleWithNameAlreadyExists e) {
       throw new IllegalStateException(e);
     }
-    ApplicationManager.getApplication().runWriteAction(() -> model.commit());
+    WriteAction.runAndWait(() -> model.commit());
     module.getModuleFile();
-    TestCase.assertEquals(RENAMED_MODULE_NAME, module.getName());
+    assertEquals(RENAMED_MODULE_NAME, module.getName());
   }
 }

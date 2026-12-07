@@ -2,20 +2,33 @@
 package com.intellij.openapi.project
 
 import com.intellij.internal.statistic.FUCollectorTestCase
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.IncompleteDependenciesService.DependenciesState
-import com.intellij.testFramework.LightPlatformTestCase
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.jetbrains.fus.reporting.model.lion3.LogEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Test
 
-class IncompleteDependenciesModeStatisticsCollectorTest : LightPlatformTestCase() {
-  override fun runInDispatchThread(): Boolean = false
+@TestApplication
+class IncompleteDependenciesModeStatisticsCollectorTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
 
+  private val project: Project get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
+  @Test
   fun testConsecutiveIncompleteMode() {
     val duration1: Long = 100
     val duration2: Long = 200
@@ -66,6 +79,7 @@ class IncompleteDependenciesModeStatisticsCollectorTest : LightPlatformTestCase(
     assertModeChanged(activityEvents.last(), DependenciesState.INCOMPLETE, DependenciesState.COMPLETE)
   }
 
+  @Test
   fun testRecursiveIncompleteMode() {
     val duration: Long = 100
     val events = FUCollectorTestCase.collectLogEvents(testRootDisposable) {
@@ -86,6 +100,7 @@ class IncompleteDependenciesModeStatisticsCollectorTest : LightPlatformTestCase(
     checkIncompleteMode(events, minimumDuration = duration)
   }
 
+  @Test
   fun testIntertwinedIncompleteMode() {
     val duration: Long = 100
     val events = FUCollectorTestCase.collectLogEvents(testRootDisposable) {

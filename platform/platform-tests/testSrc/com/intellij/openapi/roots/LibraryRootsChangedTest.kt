@@ -1,49 +1,45 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.openapi.roots
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.ModuleRootEventTracker
-import com.intellij.testFramework.rules.ProjectModelRule
+import com.intellij.testFramework.addModuleLevelLibrary
+import com.intellij.testFramework.createModule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.io.createDirectories
 import com.intellij.util.io.zipFile
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import kotlin.io.path.invariantSeparatorsPathString
 
 /**
  * Checks that proper [com.intellij.openapi.roots.ModuleRootListener.rootsChanged] are sent for changes in library roots. 
  */
+@TestApplication
 class LibraryRootsChangedTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
+  private val projectPathFixture = tempPathFixture()
+  private val projectFixture = projectFixture(projectPathFixture, openAfterCreation = true)
+  private val project get() = projectFixture.get()
 
-  @Rule
-  @JvmField
-  val projectModel = ProjectModelRule()
-
-  @Rule
-  @JvmField
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  lateinit var disposable: Disposable
 
   private lateinit var moduleRootListener: ModuleRootEventTracker
   private lateinit var module: Module
 
-  @Before
+  @BeforeEach
   fun setUp() {
-    moduleRootListener = ModuleRootEventTracker(projectModel.project)
-    projectModel.project.messageBus.connect(disposableRule.disposable).subscribe(ModuleRootListener.TOPIC, moduleRootListener)
-    module = projectModel.createModule("main")
+    moduleRootListener = ModuleRootEventTracker(project)
+    project.messageBus.connect(disposable).subscribe(ModuleRootListener.TOPIC, moduleRootListener)
+    module = project.createModule("main")
   }
 
   @Test
@@ -57,10 +53,10 @@ class LibraryRootsChangedTest {
   }
 
   private fun createLibraryJar(relativePath: String) {
-    val jarPath = projectModel.baseProjectDir.rootPath.resolve(relativePath)
+    val jarPath = projectPathFixture.get().resolve(relativePath)
     val jarFile = jarPath.toFile()
     val url = VfsUtil.getUrlForLibraryRoot(jarFile)
-    projectModel.addModuleLevelLibrary(module, "lib") {
+    module.addModuleLevelLibrary("lib") {
       it.addRoot(url, OrderRootType.CLASSES)
     }
     moduleRootListener.reset()
@@ -92,9 +88,9 @@ class LibraryRootsChangedTest {
   }
 
   private fun createLibraryDirectory(relativePath: String) {
-    val path = projectModel.baseProjectDir.rootPath.resolve(relativePath)
+    val path = projectPathFixture.get().resolve(relativePath)
     val url = VfsUtil.pathToUrl(path.invariantSeparatorsPathString)
-    projectModel.addModuleLevelLibrary(module, "lib") {
+    module.addModuleLevelLibrary("lib") {
       it.addRoot(url, OrderRootType.CLASSES)
     }
     moduleRootListener.reset()

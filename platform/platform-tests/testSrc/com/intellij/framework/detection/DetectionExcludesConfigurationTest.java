@@ -19,104 +19,134 @@ import com.intellij.framework.FrameworkType;
 import com.intellij.framework.detection.impl.exclude.DetectionExcludesConfigurationImpl;
 import com.intellij.framework.detection.impl.exclude.ExcludedFileState;
 import com.intellij.framework.detection.impl.exclude.ExcludesConfigurationState;
-import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.openapi.vfs.VirtualFileManager;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 
-public class DetectionExcludesConfigurationTest extends HeavyPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+@TestApplication
+public class DetectionExcludesConfigurationTest {
+  @SuppressWarnings("deprecation")
+  private final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private final TestFixture<Path> tempDirFixture = tempPathFixture();
+
   private VirtualFile myTempDir;
   private VirtualFile myTempFile;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    final File tempDir = doCreateTempDir();
-    final File file = new File(tempDir, "file.xml");
-    FileUtil.createIfDoesntExist(file);
-    myTempDir = getVirtualFile(tempDir);
-    myTempFile = getVirtualFile(file);
+  @BeforeEach
+  void setUp() throws IOException {
+    final Path tempDir = tempDirFixture.get();
+    final Path file = Files.createFile(tempDir.resolve("file.xml"));
+    myTempDir = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(tempDir);
+    myTempFile = VirtualFileManager.getInstance().refreshAndFindFileByNioPath(file);
+    assertNotNull(myTempDir);
+    assertNotNull(myTempFile);
   }
 
+  @Test
   public void testAddExcludedFramework() {
     getConfiguration().addExcludedFramework(getType());
-    assertEquals("type", assertOneElement(getState().getFrameworkTypes()));
+    assertThat(getState().getFrameworkTypes()).containsExactly("type");
   }
 
+  @Test
   public void testAddExcludedFrameworkIfDetectionIsDisabled() {
     disableDetection();
     getConfiguration().addExcludedFramework(getType());
-    assertEmpty(getState().getFrameworkTypes());
+    assertThat(getState().getFrameworkTypes()).isEmpty();
   }
 
+  @Test
   public void testAddExcludedFile() {
     getConfiguration().addExcludedFile(myTempDir, null);
-    assertEquals(myTempDir.getUrl(), assertOneElement(getState().getFiles()).getUrl());
+    assertEquals(myTempDir.getUrl(), single(getState().getFiles()).getUrl());
   }
 
+  @Test
   public void testAddExcludedFileIfDetectionIsDisabled() {
     disableDetection();
     getConfiguration().addExcludedFile(myTempDir, null);
-    assertEmpty(getState().getFiles());
+    assertThat(getState().getFiles()).isEmpty();
   }
 
+  @Test
   public void testAddExcludedFileForExcludedFramework() {
     final FrameworkType type = getType();
     getConfiguration().addExcludedFramework(type);
     getConfiguration().addExcludedFile(myTempDir, type);
-    assertEmpty(getState().getFiles());
+    assertThat(getState().getFiles()).isEmpty();
     getConfiguration().addExcludedFile(myTempDir, null);
-    assertOneElement(getState().getFiles());
+    single(getState().getFiles());
   }
 
+  @Test
   public void testAddExcludedFrameworkForExcludedFile() {
     final FrameworkType type = getType();
     getConfiguration().addExcludedFile(myTempDir, type);
-    assertOneElement(getState().getFiles());
+    single(getState().getFiles());
     getConfiguration().addExcludedFramework(type);
-    assertEmpty(getState().getFiles());
-    assertOneElement(getState().getFrameworkTypes());
+    assertThat(getState().getFiles()).isEmpty();
+    single(getState().getFrameworkTypes());
   }
 
+  @Test
   public void testAddExcludedFileInExcludedDirectory() {
     getConfiguration().addExcludedFile(myTempDir, null);
     getConfiguration().addExcludedFile(myTempFile, null);
-    assertEquals(myTempDir.getUrl(), assertOneElement(getState().getFiles()).getUrl());
+    assertEquals(myTempDir.getUrl(), single(getState().getFiles()).getUrl());
 
     getConfiguration().addExcludedFile(myTempFile, getType());
-    assertEquals(myTempDir.getUrl(), assertOneElement(getState().getFiles()).getUrl());
+    assertEquals(myTempDir.getUrl(), single(getState().getFiles()).getUrl());
 
     getConfiguration().addExcludedFile(myTempDir, getType());
-    final ExcludedFileState state = assertOneElement(getState().getFiles());
+    final ExcludedFileState state = single(getState().getFiles());
     assertEquals(myTempDir.getUrl(), state.getUrl());
     assertNull(state.getFrameworkType());
   }
 
+  @Test
   public void testAddExcludedFileInExcludedDirectoryForDifferentFramework() {
     getConfiguration().addExcludedFile(myTempDir, getType());
     getConfiguration().addExcludedFile(myTempFile, null);
     assertEquals(2, getState().getFiles().size());
   }
 
+  @Test
   public void testAddExcludedDirectoryContainingExcludedFile() {
     getConfiguration().addExcludedFile(myTempFile, null);
-    assertEquals(myTempFile.getUrl(), assertOneElement(getState().getFiles()).getUrl());
+    assertEquals(myTempFile.getUrl(), single(getState().getFiles()).getUrl());
     getConfiguration().addExcludedFile(myTempDir, null);
-    assertEquals(myTempDir.getUrl(), assertOneElement(getState().getFiles()).getUrl());
+    assertEquals(myTempDir.getUrl(), single(getState().getFiles()).getUrl());
   }
 
+  @Test
   public void testAddExcludedDirectoryContainingExcludedFileForAllFrameworks() {
     getConfiguration().addExcludedFile(myTempFile, getType());
-    assertEquals(myTempFile.getUrl(), assertOneElement(getState().getFiles()).getUrl());
+    assertEquals(myTempFile.getUrl(), single(getState().getFiles()).getUrl());
     getConfiguration().addExcludedFile(myTempDir, null);
-    assertEquals(myTempDir.getUrl(), assertOneElement(getState().getFiles()).getUrl());
+    assertEquals(myTempDir.getUrl(), single(getState().getFiles()).getUrl());
   }
 
+  @Test
   public void testAddExcludedDirectoryContainingExcludedFileForDifferentFramework() {
     getConfiguration().addExcludedFile(myTempFile, getType());
-    assertEquals(myTempFile.getUrl(), assertOneElement(getState().getFiles()).getUrl());
+    assertEquals(myTempFile.getUrl(), single(getState().getFiles()).getUrl());
     getConfiguration().addExcludedFile(myTempDir, getType2());
     assertEquals(2, getState().getFiles().size());
   }
@@ -133,13 +163,9 @@ public class DetectionExcludesConfigurationTest extends HeavyPlatformTestCase {
     return state;
   }
 
-  private File doCreateTempDir() {
-    try {
-      return createTempDirectory();
-    }
-    catch (IOException e) {
-      throw new RuntimeException(e);
-    }
+  private static <T> T single(List<T> list) {
+    assertThat(list).hasSize(1);
+    return list.get(0);
   }
 
   private static FrameworkType getType() {
@@ -151,6 +177,6 @@ public class DetectionExcludesConfigurationTest extends HeavyPlatformTestCase {
   }
 
   private DetectionExcludesConfigurationImpl getConfiguration() {
-    return (DetectionExcludesConfigurationImpl)DetectionExcludesConfiguration.getInstance(myProject);
+    return (DetectionExcludesConfigurationImpl)DetectionExcludesConfiguration.getInstance(projectFixture.get());
   }
 }

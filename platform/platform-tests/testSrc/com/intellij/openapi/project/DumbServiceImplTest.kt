@@ -7,6 +7,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runInEdt
 import com.intellij.openapi.components.service
 import com.intellij.openapi.extensions.DefaultPluginDescriptor
@@ -27,13 +28,13 @@ import com.intellij.platform.util.coroutines.childScope
 import com.intellij.psi.impl.PsiManagerEx
 import com.intellij.serviceContainer.AlreadyDisposedException
 import com.intellij.testFramework.DumbModeTestUtils
-import com.intellij.testFramework.EdtRule
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RunsInEdt
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.fixtures.impl.TempDirTestFixtureImpl
+import com.intellij.testFramework.junit5.SystemPropertyClassLevel
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ArrayUtil
@@ -64,21 +65,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.AfterClass
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Before
-import org.junit.BeforeClass
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.fail
 import java.io.File
 import java.nio.file.Path
 import java.util.EnumSet
@@ -93,54 +88,27 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 
-@RunWith(JUnit4::class)
+@SystemPropertyClassLevel(IDEA_FORCE_DUMB_QUEUE_TASKS, "true")
+@SystemPropertyClassLevel("intellij.progress.task.ignoreHeadless", "true")
+@TestApplication
 class DumbServiceImplTest {
-
-  @Rule
-  @JvmField
-  val edt: EdtRule = EdtRule()
-
   private lateinit var project: Project
   private lateinit var testDisposable: CheckedDisposable
 
   companion object {
-    @ClassRule
-    @JvmField
-    val p: ProjectRule = ProjectRule(true, false, null)
-
-    private lateinit var testClassDisposable: Disposable
-
-
-    @BeforeClass
-    @JvmStatic
-    fun beforeAll() {
-      val prevDumbQueueTasks = System.setProperty(IDEA_FORCE_DUMB_QUEUE_TASKS, "true")
-      val prevIgnoreHeadless = System.setProperty("intellij.progress.task.ignoreHeadless", "true")
-
-      testClassDisposable = Disposer.newDisposable("DumbServiceImplTest")
-      Disposer.register(testClassDisposable) {
-        SystemProperties.setProperty(IDEA_FORCE_DUMB_QUEUE_TASKS, prevDumbQueueTasks)
-        SystemProperties.setProperty("intellij.progress.task.ignoreHeadless", prevIgnoreHeadless)
-      }
-    }
-
-    @AfterClass
-    @JvmStatic
-    fun afterAll() {
-      Disposer.dispose(testClassDisposable)
-    }
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  @Before
+  @BeforeEach
   fun setUp() {
     testDisposable = Disposer.newCheckedDisposable("DumbServiceImplTest")
-    project = p.project
+    project = projectFixture.get()
     if (!application.isReadAccessAllowed) {
       waitForSmartModeFiveSecondsOrThrow()
     }
   }
 
-  @After
+  @AfterEach
   fun tearDown() {
     Disposer.dispose(testDisposable)
   }
@@ -164,7 +132,7 @@ class DumbServiceImplTest {
     UnloadingPluginDumbTaskEvents.disposed.awaitOrThrow(10, "The tasks of the unloading class loader were not disposed")
     assertTrue(Disposer.isDisposed(runningTask))
     assertTrue(Disposer.isDisposed(queuedTask))
-    assertEquals("The queued task of the unloading class loader ran", 1, UnloadingPluginDumbTaskEvents.performed.get())
+    assertEquals(1, UnloadingPluginDumbTaskEvents.performed.get(), "The queued task of the unloading class loader ran")
     waitForSmartModeFiveSecondsOrThrow()
   }
 
@@ -192,7 +160,7 @@ class DumbServiceImplTest {
           }
         }
 
-        assertTrue("Dumb mode didn't start", dumbService.isDumb)
+        assertTrue(dumbService.isDumb, "Dumb mode didn't start")
       }
 
       // Wait until dumb mode is finished.
@@ -203,7 +171,7 @@ class DumbServiceImplTest {
         if (!dumbService.isDumb) break
         Thread.sleep(100)
       }
-      assertFalse("Dumb mode didn't finish", runInEdtAndGet { dumbService.isDumb })
+      assertFalse(runInEdtAndGet { dumbService.isDumb }, "Dumb mode didn't finish")
 
       // now release Default dispatcher and see if runnable is executed (it should)
       defaultDispatcherJob.cancel()
@@ -310,12 +278,12 @@ class DumbServiceImplTest {
   }
 
   @Test
-  @RunsInEdt
-  fun `test runWhenSmart is executed synchronously in smart mode in EDT`()
-  {
-    var invocations = 0
-    dumbService.runWhenSmart { invocations++ }
-    assertEquals(1, invocations)
+  fun `test runWhenSmart is executed synchronously in smart mode in EDT`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      var invocations = 0
+      dumbService.runWhenSmart { invocations++ }
+      assertEquals(1, invocations)
+    }
   }
 
   @Test
@@ -352,8 +320,7 @@ class DumbServiceImplTest {
   private val dumbService by lazy { DumbService.getInstance(project) }
 
   @Test
-  @RunsInEdt
-  fun `test no deadlocks when indexing JSP modally`() {
+  fun `test no deadlocks when indexing JSP modally`(): Unit = timeoutRunBlocking {
     val tempFixture = TempDirTestFixtureImpl()
     Disposer.register(testDisposable) { tempFixture.tearDown() }
 
@@ -367,33 +334,36 @@ class DumbServiceImplTest {
     val child = vDir.children[0]
     assertEquals("JSP", child.fileType.name)
     assertFalse((child as VirtualFileImpl).isCharsetSet)
-    assertNull(PsiManagerEx.getInstanceEx(project).fileManager.getCachedPsiFile(child))
+    assertNull(readAction { PsiManagerEx.getInstanceEx(project).fileManager.getCachedPsiFile(child) })
 
     val started = AtomicBoolean()
     val finished = AtomicBoolean()
 
-    dumbService.queueTask(object : DumbModeTask() {
-      override fun performInDumbMode(indicator: ProgressIndicator) {
-        started.set(true)
-        ApplicationManager.getApplication().assertIsNonDispatchThread()
-        try {
-          ProgressIndicatorUtils.withTimeout(20_000) {
-            val index = FileBasedIndex.getInstance() as FileBasedIndexImpl
-            IndexUpdateRunner(index, project.service<ProjectIndexingDependenciesService>().getLatestIndexingRequestToken())
-              .indexFiles(project, IndexUpdateRunner.FileSet(project, "child",
-                                                             PerProjectIndexingQueue.QueuedFiles.fromFilesCollection(listOf(child), emptyList())),
-                          ProjectDumbIndexingHistoryImpl(project),
-                          IndexingProgressReporter2.createEmpty())
+    // queueTask on the EDT only schedules the task, and completeJustSubmittedTasks runs it in the write action on the EDT
+    withContext(Dispatchers.EDT) {
+      dumbService.queueTask(object : DumbModeTask() {
+        override fun performInDumbMode(indicator: ProgressIndicator) {
+          started.set(true)
+          ApplicationManager.getApplication().assertIsNonDispatchThread()
+          try {
+            ProgressIndicatorUtils.withTimeout(20_000) {
+              val index = FileBasedIndex.getInstance() as FileBasedIndexImpl
+              IndexUpdateRunner(index, project.service<ProjectIndexingDependenciesService>().getLatestIndexingRequestToken())
+                .indexFiles(project, IndexUpdateRunner.FileSet(project, "child",
+                                                               PerProjectIndexingQueue.QueuedFiles.fromFilesCollection(listOf(child), emptyList())),
+                            ProjectDumbIndexingHistoryImpl(project),
+                            IndexingProgressReporter2.createEmpty())
+            }
           }
+          catch (e: ProcessCanceledException) {
+            throw RuntimeException("Successful indexing expected", e)
+          }
+          finished.set(true)
         }
-        catch (e: ProcessCanceledException) {
-          throw RuntimeException("Successful indexing expected", e)
-        }
-        finished.set(true)
-      }
-    })
-    assertFalse(started.get())
-    WriteAction.run<Throwable> { dumbService.completeJustSubmittedTasks() }
+      })
+      assertFalse(started.get())
+      WriteAction.run<Throwable> { dumbService.completeJustSubmittedTasks() }
+    }
     assertTrue(started.get())
     assertTrue(finished.get())
   }
@@ -422,9 +392,8 @@ class DumbServiceImplTest {
     }
     delays.sort()
     val avg = ArrayUtil.averageAmongMedians(delays, 3)
-    assertEquals("Seems there's is a significant delay between becoming smart and waitForSmartMode() return. Delays in ms:\n" +
-                 delays + "\n",
-                 0, avg)
+    assertEquals(0, avg, "Seems there's is a significant delay between becoming smart and waitForSmartMode() return. Delays in ms:\n" +
+                 delays + "\n")
   }
 
   @Test
@@ -450,7 +419,7 @@ class DumbServiceImplTest {
       // we are on Write thread without write action
       t1.start()
       t1.join(5_000)
-      assertFalse("Thread should have completed", t1.isAlive)
+      assertFalse(t1.isAlive, "Thread should have completed")
 
       // this should also cancel the task submitted by t1. There is no race: t1 definitely submitted this task and the thread itself finished.
       dumbService.cancelAllTasksAndWait()
@@ -490,7 +459,7 @@ class DumbServiceImplTest {
       // we are on Write thread without write action
       t1.start()
       t1.join(5_000)
-      assertFalse("Thread should have completed", t1.isAlive())
+      assertFalse(t1.isAlive(), "Thread should have completed")
 
       // this should also cancel the task submitted by t1. There is no race: t1 definitely submitted this task and the thread itself finished.
       Disposer.dispose(dumbService)
@@ -526,7 +495,7 @@ class DumbServiceImplTest {
 
       // Wait a bit for dumb task to start (it is expected that it does not start until the end of read action)
       assertFalse(taskFinished.await(200, TimeUnit.MILLISECONDS))
-      assertFalse("Read action should prevent DumbService from entering into dumb mode", dumbService.isDumb)
+      assertFalse(dumbService.isDumb, "Read action should prevent DumbService from entering into dumb mode")
     }
 
     taskFinished.awaitOrThrow(2, "DumbTask should start immediately after read action finished")
@@ -569,7 +538,7 @@ class DumbServiceImplTest {
       try {
         // occupy EDT to postpone dumb task execution
         startEdtTask.awaitOrThrow(5, "Task should have start in 5 seconds")
-        assertFalse("DumbTask should not start until EDT is freed", taskFinished.await(5, TimeUnit.MILLISECONDS))
+        assertFalse(taskFinished.await(5, TimeUnit.MILLISECONDS), "DumbTask should not start until EDT is freed")
       }
       catch (t: Throwable) {
         exception.set(t)
@@ -610,7 +579,7 @@ class DumbServiceImplTest {
 
     dumbTaskStarted1.awaitOrThrow(5, "Dumb task1 didn't start in 5 seconds")
     runInEdtAndWait {
-      assertTrue("Dumb service should be dumb because first task has not completed yet", dumbService.isDumb)
+      assertTrue(dumbService.isDumb, "Dumb service should be dumb because first task has not completed yet")
       finishDumbTask1.countDown() // finish task while EDT is busy
 
       dumbService.queueTask(object : DumbModeTask() {
@@ -627,13 +596,13 @@ class DumbServiceImplTest {
 
       repeat(5) {
         UIUtil.dispatchAllInvocationEvents() // pump events and make sure that dumb mode hasn't ended
-        assertTrue("Dumb service should be dumb because the second task is already queued and it was queued on EDT", dumbService.isDumb)
+        assertTrue(dumbService.isDumb, "Dumb service should be dumb because the second task is already queued and it was queued on EDT")
         Thread.sleep(50)
       }
     }
 
     dumbTaskStarted2.awaitOrThrow(5, "Dumb task2 didn't start in 5 seconds")
-    assertTrue("Dumb service should be dumb because second task has not completed yet", dumbService.isDumb)
+    assertTrue(dumbService.isDumb, "Dumb service should be dumb because second task has not completed yet")
     finishDumbTask2.countDown()
 
     waitForSmartModeFiveSecondsOrThrow()
@@ -681,15 +650,14 @@ class DumbServiceImplTest {
     }
 
     startFinishCombinations.forEachIndexed { i, (startSeq, finishSeq) ->
-      assertFalse("$i: Should be smart before the first submitted task. startOrder: $startSeq, finishOrder: $finishSeq",
-                  dumbService.isDumb)
+      assertFalse(dumbService.isDumb, "$i: Should be smart before the first submitted task. startOrder: $startSeq, finishOrder: $finishSeq")
 
       val triggers = Array(taskIds.size) { CompletableDeferred<Boolean>() }
       val started = Array(taskIds.size) { CompletableDeferred<Boolean>() }
       val tasks = Array(taskIds.size) { idx ->
         launch(start = CoroutineStart.LAZY) {
           dumbService.runInDumbMode {
-            assertTrue("$i,$idx: Should be dumb inside runInDumbMode. startOrder: $startSeq, finishOrder: $finishSeq", dumbService.isDumb)
+            assertTrue(dumbService.isDumb, "$i,$idx: Should be dumb inside runInDumbMode. startOrder: $startSeq, finishOrder: $finishSeq")
             started[idx].complete(true)
             triggers[idx].await()
           }
@@ -700,19 +668,17 @@ class DumbServiceImplTest {
       startSeq.forEach { idx ->
         tasks[idx].start()
         started[idx].await()
-        assertTrue("$i,$idx: Should be dumb after the first submitted task. startOrder: $startSeq, finishOrder: $finishSeq",
-                   dumbService.isDumb)
+        assertTrue(dumbService.isDumb, "$i,$idx: Should be dumb after the first submitted task. startOrder: $startSeq, finishOrder: $finishSeq")
       }
 
       // All the tasks are started. Finish them in order
       finishSeq.forEach { idx ->
-        assertTrue("$i,$idx: Should be dumb before finishing the last task. startOrder: $startSeq, finishOrder: $finishSeq",
-                   dumbService.isDumb)
+        assertTrue(dumbService.isDumb, "$i,$idx: Should be dumb before finishing the last task. startOrder: $startSeq, finishOrder: $finishSeq")
         triggers[idx].complete(true)
         tasks[idx].join()
       }
 
-      assertFalse("$i: Should be smart after finishing last task. startOrder: $startSeq, finishOrder: $finishSeq", dumbService.isDumb)
+      assertFalse(dumbService.isDumb, "$i: Should be smart after finishing last task. startOrder: $startSeq, finishOrder: $finishSeq")
     }
   }
 
@@ -741,7 +707,7 @@ class DumbServiceImplTest {
       val startDumb = CompletableDeferred<Boolean>()
       val endDumb = CompletableDeferred<Boolean>()
       try {
-        assertFalse("Mode $idx: Should not be dumb in the beginning of the test", dumbService.isDumb)
+        assertFalse(dumbService.isDumb, "Mode $idx: Should not be dumb in the beginning of the test")
         runBlocking {
           withTimeout(5_000) {
             launch(Dispatchers.EDT) {
@@ -759,7 +725,7 @@ class DumbServiceImplTest {
               }
 
               repeat(10) {
-                assertFalse("Mode $idx: Should not enter dumb mode from background thread if modal task is running", dumbService.isDumb)
+                assertFalse(dumbService.isDumb, "Mode $idx: Should not enter dumb mode from background thread if modal task is running")
                 delay(100)
               }
               endModal.complete(true)
@@ -799,7 +765,7 @@ class DumbServiceImplTest {
               }
 
               startDumb.await()
-              assertTrue("Mode $idx: Should be able to start dumb mode from modal task", dumbService.isDumb)
+              assertTrue(dumbService.isDumb, "Mode $idx: Should be able to start dumb mode from modal task")
 
               endDumb.complete(true)
 
@@ -827,12 +793,12 @@ class DumbServiceImplTest {
       withTimeout(5_000) {
         withModalProgress(project, "test") {
           val executed = dumbService.runInDumbMode {
-            assertTrue("Should be able to start dumb mode from modal task", dumbService.isDumb)
+            assertTrue(dumbService.isDumb, "Should be able to start dumb mode from modal task")
             true
           }
 
-          assertTrue("runInDumbMode should have finished", executed)
-          assertFalse("Should be able to end dumb mode from modal task", dumbService.isDumb)
+          assertTrue(executed, "runInDumbMode should have finished")
+          assertFalse(dumbService.isDumb, "Should be able to end dumb mode from modal task")
         }
       }
     }
@@ -843,7 +809,7 @@ class DumbServiceImplTest {
     val dispatchersToTry = listOf(Dispatchers.EDT, Dispatchers.Default, Dispatchers.IO)
 
     dispatchersToTry.forEach { dispatcher ->
-      assertFalse("$dispatcher: Should be in smart mode before test", DumbService.isDumb(project))
+      assertFalse(DumbService.isDumb(project), "$dispatcher: Should be in smart mode before test")
       runBlocking(dispatcher) {
         withTimeout(5_000) {
           val taskStarted = CompletableDeferred<Boolean>()
@@ -853,10 +819,10 @@ class DumbServiceImplTest {
             taskFinished.awaitOrThrow(5, "Test didn't finish dumb mode. Finish it on timeout.")
           }
           if (dispatcher == Dispatchers.EDT) {
-            assertTrue("Should become dumb immediately, when on EDT", DumbService.isDumb(project))
+            assertTrue(DumbService.isDumb(project), "Should become dumb immediately, when on EDT")
           }
           taskStarted.await()
-          assertTrue("$dispatcher: Should be dumb when running dumb task", DumbService.isDumb(project))
+          assertTrue(DumbService.isDumb(project), "$dispatcher: Should be dumb when running dumb task")
           taskFinished.countDown()
 
           DumbModeTestUtils.waitForSmartMode(project)
@@ -875,9 +841,9 @@ class DumbServiceImplTest {
           taskStarted.countDown()
           taskFinished.awaitOrThrow(5, "Test didn't finish dumb mode. Finish it on timeout.")
         }
-        assertTrue("Should become dumb immediately, when on EDT", DumbService.isDumb(project))
+        assertTrue(DumbService.isDumb(project), "Should become dumb immediately, when on EDT")
         PlatformTestUtil.waitWithEventsDispatching("Dumb task didn't start after 5 seconds.", { taskStarted.count == 0L }, 5)
-        assertTrue("Should be dumb when running dumb task", DumbService.isDumb(project))
+        assertTrue(DumbService.isDumb(project), "Should be dumb when running dumb task")
         taskFinished.countDown()
 
         DumbModeTestUtils.waitForSmartMode(project)
@@ -914,7 +880,7 @@ class DumbServiceImplTest {
         dumbService.state.first { it.isDumb }
 
         dumbTask.cancel("Cancel dumb task before block starts")
-        assertFalse("Dumb task block should not start", dumbTaskBlockStarted.isCompleted)
+        assertFalse(dumbTaskBlockStarted.isCompleted, "Dumb task block should not start")
 
         releaseBlockingTask.countDown()
         dumbTask.join()
@@ -1014,8 +980,7 @@ class DumbServiceImplTest {
       }
       listenerEnded.join()
       listenerEnded2.join()
-      assertEquals("Both listener types should observe one shared dumb-mode cycle",
-                   6, dumbModeListenerValidity.get())
+      assertEquals(6, dumbModeListenerValidity.get(), "Both listener types should observe one shared dumb-mode cycle")
     }
     finally {
       releaseDumbTask.countDown()
@@ -1038,7 +1003,7 @@ class DumbServiceImplTest {
       listenerCalled.awaitOrThrow(5, "Backgroundable enteredDumbMode listener was not called")
       waitForSmartModeFiveSecondsOrThrow()
     }
-    assertTrue("The listener failure should be logged", failures.isNotEmpty())
+    assertTrue(failures.isNotEmpty(), "The listener failure should be logged")
   }
 
   @Test
@@ -1059,7 +1024,7 @@ class DumbServiceImplTest {
       legacyExited.awaitOrThrow(5, "Legacy exitDumbMode listener was not called")
       waitForSmartModeFiveSecondsOrThrow()
     }
-    assertTrue("The listener failure should be logged", failures.isNotEmpty())
+    assertTrue(failures.isNotEmpty(), "The listener failure should be logged")
   }
 
   @Test
@@ -1087,7 +1052,7 @@ class DumbServiceImplTest {
         taskStarted.awaitOrThrow(5, "Dumb task did not start")
         legacyEntered.awaitOrThrow(5, "Legacy enteredDumbMode listener was not called")
         runInEdtAndWait {} // the EDT event that called the listener is complete
-        assertTrue("Dumb service should be dumb because the task has not completed yet", dumbService.isDumb)
+        assertTrue(dumbService.isDumb, "Dumb service should be dumb because the task has not completed yet")
       }
       finally {
         releaseTask.countDown()
@@ -1095,7 +1060,7 @@ class DumbServiceImplTest {
       legacyExited.awaitOrThrow(5, "Legacy exitDumbMode listener was not called")
       waitForSmartModeFiveSecondsOrThrow()
     }
-    assertTrue("The listener failure should be logged", failures.isNotEmpty())
+    assertTrue(failures.isNotEmpty(), "The listener failure should be logged")
   }
 
   private class ListenerFailure : RuntimeException("Dumb mode listener failure")
@@ -1132,8 +1097,7 @@ class DumbServiceImplTest {
     finally {
       Thread.setDefaultUncaughtExceptionHandler(previousHandler)
     }
-    assertTrue("The dumb service should rethrow the listener failure on the EDT",
-               uncaught.any { it.isCausedByListenerFailure() })
+    assertTrue(uncaught.any { it.isCausedByListenerFailure() }, "The dumb service should rethrow the listener failure on the EDT")
     return failures
   }
 }
