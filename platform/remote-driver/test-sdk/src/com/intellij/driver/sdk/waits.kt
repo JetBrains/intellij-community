@@ -3,13 +3,7 @@ package com.intellij.driver.sdk
 import com.intellij.driver.sdk.ui.components.UiComponent
 import com.intellij.driver.sdk.ui.printableString
 import com.intellij.openapi.diagnostic.fileLogger
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -68,24 +62,6 @@ fun <T> waitNotNull(
                  errorMessage = errorMessage ?: { _ -> failure("Await not null", message, null) },
                  getter = getter,
                  checker = { it != null }
-  )!!
-}
-
-/** See [waitNotNull] */
-suspend fun <T> waitNotNullAsync(
-  message: String? = null,
-  timeout: Duration = 5.seconds,
-  interval: Duration = 1.seconds,
-  errorMessage: ((T?) -> String)? = null,
-  getter: suspend () -> T?,
-): T {
-  return waitForAsync(
-    message = message,
-    timeout = timeout,
-    interval = interval,
-    errorMessage = errorMessage ?: { _ -> failure("Await not null", message, null) },
-    getter = getter,
-    checker = { it != null }
   )!!
 }
 
@@ -178,51 +154,6 @@ fun <T> waitFor(
         .also { LOG.warn(it) }
     }
     Thread.sleep(interval.inWholeMilliseconds)
-  }
-}
-
-/** See docs for another [waitFor] */
-suspend fun <T> waitForAsync(
-  message: String? = null,
-  timeout: Duration = 5.seconds,
-  interval: Duration = 1.seconds,
-  errorMessage: ((T) -> String)? = null,
-  getter: suspend () -> T,
-  checker: suspend (T) -> Boolean,
-): T {
-  var result: T? = null
-  var observed = false
-  return try {
-    withTimeout(timeout) {
-      val startTime = System.nanoTime()
-      while (true) {
-        result = getter()
-        observed = true
-        if (checker(result)) {
-          break
-        }
-        delay(interval)
-      }
-      val passedTime = (System.nanoTime() - startTime).nanoseconds
-      if (result !is Boolean || passedTime > 10.seconds) {
-        logAwaitFinish(message, result, passedTime)
-      }
-      result
-    }
-  }
-  catch (_: TimeoutCancellationException) {
-    currentCoroutineContext().ensureActive()
-    @Suppress("UNCHECKED_CAST")
-    val errorMessage =
-      if (errorMessage != null && observed) errorMessage.invoke(result as T)
-      else failure(null, message, when {
-        !observed -> "The getter returned no value"
-        result is Boolean -> null
-        else -> "Actual: $result"
-      })
-    val exception = WaitForException(timeout, errorMessage)
-    LOG.warn(exception)
-    throw exception
   }
 }
 

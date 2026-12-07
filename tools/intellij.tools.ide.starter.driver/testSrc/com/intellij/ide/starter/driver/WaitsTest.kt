@@ -5,8 +5,6 @@ import com.intellij.driver.sdk.waitAny
 import com.intellij.driver.sdk.waitFor
 import com.intellij.driver.sdk.waitForOne
 import com.intellij.driver.sdk.waitNotNull
-import com.intellij.driver.sdk.waitNotNullAsync
-import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
@@ -95,18 +93,6 @@ internal class WaitsTest {
   }
 
   @Test
-  fun `waitNotNullAsync fails with its errorMessage when the last observation is null`() {
-    val failure = assertThrows<WaitForException> {
-      runBlocking {
-        waitNotNullAsync<String>(timeout = 50.milliseconds, interval = 10.milliseconds,
-                                 errorMessage = { "no project, last value: $it" }, getter = { null })
-      }
-    }
-
-    assertEquals("Timeout(50ms): no project, last value: null", failure.message)
-  }
-
-  @Test
   fun `waitFor of a condition fails with the message only`() {
     val failure = assertThrows<WaitForException> {
       waitFor(message = "indexing ends", timeout = Duration.ZERO) { false }
@@ -131,17 +117,6 @@ internal class WaitsTest {
     }
 
     assertEquals("Timeout(0s): Await any\n\tnot suitable:\n\t\tnone", failure.message)
-  }
-
-  @Test
-  fun `waitNotNullAsync fails with the same text as waitNotNull`() {
-    val failure = assertThrows<WaitForException> {
-      runBlocking {
-        waitNotNullAsync<String>(message = "project opens", timeout = 50.milliseconds, interval = 10.milliseconds) { null }
-      }
-    }
-
-    assertEquals("Timeout(50ms): project opens: Await not null", failure.message)
   }
 
   @Test
