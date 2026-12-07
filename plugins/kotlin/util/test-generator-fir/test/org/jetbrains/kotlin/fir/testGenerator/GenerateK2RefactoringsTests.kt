@@ -220,7 +220,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("copy", pattern = TEST, flatten = true)
         }
 
-        testClass<AbstractK2MultiModuleCopyTest> {
+        testClass<AbstractK2MultiModuleCopyTest>(junit5 = Junit5Suite()) {
             model("copyMultiModule", pattern = TEST, flatten = true)
         }
 
@@ -235,7 +235,7 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("copyOnModPlan", pattern = TEST, flatten = true)
         }
 
-        testClass<AbstractK2MultiModuleCopyOnModPlanTest> {
+        testClass<AbstractK2MultiModuleCopyOnModPlanTest>(junit5 = Junit5Suite()) {
             model("copyMultiModule", pattern = TEST, flatten = true)
         }
     }

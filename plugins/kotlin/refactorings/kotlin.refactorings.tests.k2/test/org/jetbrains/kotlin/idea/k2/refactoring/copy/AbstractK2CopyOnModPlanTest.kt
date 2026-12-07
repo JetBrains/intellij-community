@@ -16,9 +16,12 @@ import com.intellij.refactoring.modplan.impl.ModPlanFlow
 import com.intellij.testFramework.runInEdtAndGet
 import org.jetbrains.kotlin.idea.refactoring.copy.copyNewName
 import org.jetbrains.kotlin.idea.refactoring.copy.getCopyableElement
+import org.jetbrains.kotlin.idea.refactoring.copy.doMultiModuleCopyTest
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleProjectFixture
 import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -45,9 +48,26 @@ abstract class AbstractK2CopyOnModPlanTest {
     }
 }
 
-abstract class AbstractK2MultiModuleCopyOnModPlanTest : AbstractK2MultiModuleCopyTest() {
-    override fun copyElements(elements: Array<PsiElement>, targetDirectory: PsiDirectory?) {
-        copyOnModPlan(elements, targetDirectory)
+/**
+ * Runs the copy test data in several modules with the ModPlan copy. See [doMultiModuleCopyTest].
+ * The registry key of the ModPlan copy is off, as in [AbstractK2MultiModuleCopyTest]. The request starts the ModPlan flow directly.
+ */
+abstract class AbstractK2MultiModuleCopyOnModPlanTest {
+    private val fixture by kotlinMultiModuleFixture(projectFixture)
+
+    /**
+     * Runs the test for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ path ->
+            turnOffModPlanCopy(fixture)
+            doMultiModuleCopyTest(fixture, path, ::copyOnModPlan)
+        }, javaClass, testDataFilePath)
+    }
+
+    companion object {
+        private val projectFixture = kotlinMultiModuleProjectFixture()
     }
 }
 
