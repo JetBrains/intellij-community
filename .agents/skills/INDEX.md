@@ -32,7 +32,7 @@ One row per skill in this directory. `SKILL.md` holds the full instructions.
 | [module-dependencies](module-dependencies/SKILL.md) | Add or modify IntelliJ module dependencies in `.iml` files. |
 | [module-set-pluginization](module-set-pluginization/SKILL.md) | Convert Product DSL module sets into bundled wrapper plugins. Explicit invocation only. |
 | [notebook-for-experiment](notebook-for-experiment/SKILL.md) | Create reproducible Jupyter notebooks for performance experiments. |
-| [platform-coroutines-structured-concurrency](platform-coroutines-structured-concurrency/SKILL.md) | Write or review IntelliJ coroutine scope ownership and cancellation. |
+| [platform-coroutines-structured-concurrency](platform-coroutines-structured-concurrency/SKILL.md) | Coroutine scopes, cancellation, failures, promises, EDT, modality, Disposer. |
 | [plugin-model-analyzer](plugin-model-analyzer/SKILL.md) | Query IntelliJ Product DSL modules, products, and plugin graphs. |
 | [poly-symbols](poly-symbols/SKILL.md) | Implement PolySymbols completion, references, rename, and PolyContext feature gating. |
 | [pseudo-kmp](pseudo-kmp/SKILL.md) | Create or modify IntelliJ pseudo-KMP expect/actual modules. |

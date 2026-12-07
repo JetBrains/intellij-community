@@ -11,6 +11,8 @@ To regenerate, run `./bazel.cmd run //.ai:render-guides`.
 ## Language
 
 Before you write or review code, read [Code Style](../.agents/skills/code-style/SKILL.md) for Kotlin or Java and [Rust Code Style](../.agents/skills/rust-code-style/SKILL.md) for Rust.
+Before you write or review code that uses coroutines, the EDT, or `ModalityState`, also read [Coroutines](../.agents/skills/platform-coroutines-structured-concurrency/SKILL.md).
+Read it also when a `Disposer` lifetime controls a coroutine job or job completion triggers disposal.
 
 ## Writing
 
