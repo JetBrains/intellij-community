@@ -150,15 +150,15 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             )
         }
 
-        testClass<AbstractFirMultiModuleSafeDeleteTest> {
+        testClass<AbstractFirMultiModuleSafeDeleteTest>(junit5 = Junit5Suite()) {
             model("safeDeleteMultiModule", pattern = TEST, flatten = true)
         }
 
-        testClass<AbstractK2HeadlessMultiModuleSafeDeleteTest> {
+        testClass<AbstractK2HeadlessMultiModuleSafeDeleteTest>(junit5 = Junit5Suite()) {
             model("safeDeleteMultiModule", pattern = TEST, flatten = true)
         }
 
-        testClass<AbstractFirMultiModuleSafeDeleteOnModPlanTest> {
+        testClass<AbstractFirMultiModuleSafeDeleteOnModPlanTest>(junit5 = Junit5Suite()) {
             model("safeDeleteMultiModule", pattern = TEST, flatten = true)
         }
 
