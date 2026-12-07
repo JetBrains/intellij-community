@@ -146,7 +146,6 @@ jvm_library(
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
         "//platform/vcs-impl/backend",
-        "//platform/vcs-impl/lang",
         "//platform/vcs-impl/lang/todo",
         "//platform/todo/plugin",
         "//platform/structure-view-impl/plugin",
