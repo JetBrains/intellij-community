@@ -12,8 +12,10 @@ import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.impl.FoldingKeys
 import com.intellij.openapi.editor.impl.zombie.CodeFoldingZombieUtils
+import com.intellij.openapi.editor.impl.zombie.LimbedZombie
 import com.intellij.openapi.editor.impl.zombie.Necromancer
 import com.intellij.openapi.editor.impl.zombie.Necropolis
+import com.intellij.openapi.editor.impl.zombie.TurningRecipe
 import com.intellij.openapi.editor.impl.zombie.Zombie
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.text.TextEditorProvider
@@ -71,6 +73,25 @@ class CodeFoldingNecromancerTest {
       suppressor.unsuppress()
       withContext(Dispatchers.EDT) {
         CodeFoldingManager.getInstance(project).releaseFoldings(editor)
+        EditorFactory.getInstance().releaseEditor(editor)
+      }
+    }
+  }
+
+  @Test
+  fun `the cache keeps a zombie that no producer replaced`(): Unit = timeoutRunBlocking {
+    val project = projectFixture.get()
+    val necromancer = codeFoldingNecromancer(project)
+    withContext(Dispatchers.EDT) {
+      val file = LightVirtualFile("sample.txt", "0123456789")
+      val document = requireNotNull(FileDocumentManager.getInstance().getDocument(file))
+      val editor = EditorFactory.getInstance().createEditor(document, project)
+      try {
+        addZombie(editor, 0, 3, fromFoldingPass = false)
+        val recipe = TurningRecipe(project, 0, file, document, document.modificationStamp, editor)
+        val zombie = necromancer.turnIntoZombie(recipe) as LimbedZombie<*>?
+        assertThat(zombie?.limbs()).hasSize(1)
+      } finally {
         EditorFactory.getInstance().releaseEditor(editor)
       }
     }

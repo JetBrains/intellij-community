@@ -12,6 +12,7 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.ex.EditorEx
+import com.intellij.openapi.editor.impl.FoldingKeys
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
 import com.intellij.openapi.fileEditor.impl.text.CodeFoldingState
@@ -222,6 +223,28 @@ class DocumentFoldingInfoTest {
         NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
       }
     }
+  }
+
+  @Test
+  fun `the saved state keeps a manual region and skips a zombie region`(): Unit = timeoutRunBlocking {
+    val manualStart = TEXT.indexOf("System.out.println(1)")
+    val zombieStart = TEXT.indexOf("System.out.println(2)")
+    val length = "System".length
+    val state = withEditor { editor ->
+      initializeFoldings(editor)
+      withContext(Dispatchers.EDT) {
+        editor.foldingModel.runBatchFoldingOperation {
+          requireNotNull(editor.foldingModel.addFoldRegion(manualStart, manualStart + length, "manual"))
+          val zombie = requireNotNull(editor.foldingModel.addFoldRegion(zombieStart, zombieStart + length, "zombie"))
+          zombie.putUserData(FoldingKeys.ZOMBIE_REGION_KEY, true)
+        }
+        Element("folding").also {
+          manager.writeFoldingState(manager.saveFoldingState(editor), it)
+        }
+      }
+    }
+    val savedRanges = state.getChildren("marker").map { it.getAttributeValue("signature") }
+    assertThat(savedRanges).containsExactly("$manualStart:${manualStart + length}")
   }
 
   private suspend fun collapsedState(): Element = withEditor { editor ->

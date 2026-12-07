@@ -117,7 +117,10 @@ final class DocumentFoldingInfo implements CodeFoldingState {
     FoldRegion[] foldRegions = editor.getFoldingModel().getAllFoldRegions();
     FreezableArrayList<FoldingInfo> computedInfos = new FreezableArrayList<>(foldRegions.length);
     for (FoldRegion region : foldRegions) {
-      if (!region.isValid() || region.shouldNeverExpand() || CodeFoldingManagerImpl.isTransient(region)) {
+      if (!region.isValid()
+          || region.shouldNeverExpand()
+          || CodeFoldingManagerImpl.isTransient(region)
+          || ZOMBIE_REGION_KEY.isIn(region)) {
         continue;
       }
       boolean expanded = region.isExpanded();

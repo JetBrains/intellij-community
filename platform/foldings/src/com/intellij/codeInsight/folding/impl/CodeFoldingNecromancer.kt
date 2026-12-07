@@ -14,7 +14,6 @@ import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.ex.EditorEx
-import com.intellij.openapi.editor.impl.FoldingKeys.ZOMBIE_REGION_KEY
 import com.intellij.openapi.editor.impl.zombie.CleaverNecromancer
 import com.intellij.openapi.editor.impl.zombie.CodeFoldingZombieUtils
 import com.intellij.openapi.editor.impl.zombie.Necromancer
@@ -124,7 +123,6 @@ private class CodeFoldingNecromancer(
   override fun cutIntoLimbs(recipe: TurningRecipe): List<FoldLimb> {
     return recipe.editor.foldingModel.allFoldRegions
       .filter {
-        it.getUserData(ZOMBIE_REGION_KEY) == null &&
         it.getUserData(visualFormattingElementKey) != true // `VisualFormattingNecromancer` handles vf
       }
       .map { FoldLimb(it) }
