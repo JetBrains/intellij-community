@@ -51,7 +51,7 @@ class TextDiffSettingsHolder : PersistentStateComponent<TextDiffSettingsHolder.S
     // Editor settings
     var SHOW_WHITESPACES: Boolean = false,
     var SHOW_LINE_NUMBERS: Boolean = true,
-    var SHOW_GUTTER_ICONS: Boolean = true,
+    var SHOW_GUTTER_ICONS: Boolean = false,
     var SHOW_INDENT_LINES: Boolean = false,
     var USE_SOFT_WRAPS: Boolean = false,
     var HIGHLIGHTING_LEVEL: HighlightingLevel = HighlightingLevel.INSPECTIONS,

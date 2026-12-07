@@ -133,7 +133,7 @@ internal class StructuralDiffPreviewAppearanceTest {
 
   private fun assertDefaultDiff(editor: EditorEx) {
     assertTrue(editor.settings.isLineMarkerAreaShown)
-    assertTrue(editor.settings.areGutterIconsShown())
+    assertFalse(editor.settings.areGutterIconsShown())
     assertTrue(editor.settings.isLineNumbersShown)
     assertTrue((editor.markupModel as EditorMarkupModel).isErrorStripeVisible)
     assertTrue(hasChangeMarks(editor))
