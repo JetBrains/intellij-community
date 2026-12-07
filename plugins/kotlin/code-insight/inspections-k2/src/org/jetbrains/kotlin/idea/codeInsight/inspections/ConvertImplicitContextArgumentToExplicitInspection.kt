@@ -42,6 +42,7 @@ import org.jetbrains.kotlin.idea.codeinsight.api.applicable.inspections.KotlinAp
 import org.jetbrains.kotlin.idea.codeinsight.intentions.contexts.ContextParameterUtils.isKotlinContextCall
 import org.jetbrains.kotlin.idea.util.CommentSaver
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtExperimentalApi
 import org.jetbrains.kotlin.psi.KtLambdaArgument
@@ -228,7 +229,7 @@ private fun createReplacementForContextArgument(
     val symbol = (unwrapped as? KaImplicitReceiverValue)?.symbol ?: return null
 
     return when (symbol) {
-        is KaReceiverParameterSymbol -> symbol.containingSymbol?.name?.asString()?.let { "this@$it" } ?: "this"
+        is KaReceiverParameterSymbol -> symbol.containingSymbol?.name?.render()?.let { "this@$it" } ?: "this"
 
         is KaContextParameterSymbol -> {
             val name = symbol.name

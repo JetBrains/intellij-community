@@ -29777,6 +29777,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             runTest("../../../idea/tests/testData/inspectionsLocal/convertImplicitContextArgumentToExplicit/addSingleContextArgument.kt");
         }
 
+        @TestMetadata("extensionReceiverEscapedFunctionName.kt")
+        public void testExtensionReceiverEscapedFunctionName() throws Exception {
+            runTest("../../../idea/tests/testData/inspectionsLocal/convertImplicitContextArgumentToExplicit/extensionReceiverEscapedFunctionName.kt");
+        }
+
         @TestMetadata("fromFunctionContextParameter.kt")
         public void testFromFunctionContextParameter() throws Exception {
             runTest("../../../idea/tests/testData/inspectionsLocal/convertImplicitContextArgumentToExplicit/fromFunctionContextParameter.kt");
