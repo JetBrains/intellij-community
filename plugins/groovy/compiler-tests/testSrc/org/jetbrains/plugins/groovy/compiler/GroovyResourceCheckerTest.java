@@ -9,41 +9,63 @@ import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.jps.model.java.JavaResourceRootType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.List;
 
-public class GroovyResourceCheckerTest extends GroovyCompilerTestCase {
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    PsiTestUtil.removeAllRoots(getModule(), ModuleRootManager.getInstance(getModule()).getSdk());
-    addGroovyLibrary(getModule());
-    PsiTestUtil.addSourceRoot(getModule(), myFixture.getTempDirFixture().findOrCreateDir("src"));
-    PsiTestUtil.addSourceRoot(getModule(), myFixture.getTempDirFixture().findOrCreateDir("res"), JavaResourceRootType.RESOURCE);
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.jetbrains.plugins.groovy.compiler.GroovyCompilerFixture.shouldFail;
+import static org.jetbrains.plugins.groovy.compiler.GroovyCompilerFixturesKt.groovyCompilerFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@TestApplication
+public class GroovyResourceCheckerTest {
+  private final TestFixture<GroovyCompilerFixture> compilerFixture = groovyCompilerFixture();
+
+  @BeforeEach
+  void setUp() throws IOException {
+    GroovyCompilerFixture compiler = compilerFixture.get();
+    JavaCodeInsightTestFixture myFixture = compiler.getFixture();
+    Module module = compiler.getModule();
+    PsiTestUtil.removeAllRoots(module, ModuleRootManager.getInstance(module).getSdk());
+    compiler.addGroovyLibrary(module);
+    PsiTestUtil.addSourceRoot(module, myFixture.getTempDirFixture().findOrCreateDir("src"));
+    PsiTestUtil.addSourceRoot(module, myFixture.getTempDirFixture().findOrCreateDir("res"), JavaResourceRootType.RESOURCE);
   }
 
   private List<CompilerMessage> checkResources() {
-    return myCompilerTester.runCompiler(n -> CheckResourcesAction.checkResources(getProject(), n, false));
+    GroovyCompilerFixture compiler = compilerFixture.get();
+    return compiler.getCompilerTester().runCompiler(n -> CheckResourcesAction.checkResources(compiler.getProject(), n, false));
   }
 
+  @Test
   public void test_basic_errors() throws IOException {
-    PsiFile file = myFixture.addFileToProject("res/a.groovy", "class Foo extends Bar {}");
+    GroovyCompilerFixture compiler = compilerFixture.get();
+    PsiFile file = compiler.getFixture().addFileToProject("res/a.groovy", "class Foo extends Bar {}");
     shouldFail(checkResources());
 
-    setFileText(file, "class F oo {}");
+    compiler.setFileText(file, "class F oo {}");
     shouldFail(checkResources());
 
-    setFileText(file, "class Foo {}");
-    assertEmpty(checkResources());
+    compiler.setFileText(file, "class Foo {}");
+    assertThat(checkResources()).isEmpty();
   }
 
+  @Test
   public void test_depend_on_source_and_other_resources() throws IOException {
-    Module depModule = addModule("dependent", false);
-    ModuleRootModificationUtil.addDependency(getModule(), depModule);
-    addGroovyLibrary(depModule);
+    GroovyCompilerFixture compiler = compilerFixture.get();
+    JavaCodeInsightTestFixture myFixture = compiler.getFixture();
+    Module depModule = compiler.addModule("dependent", false);
+    ModuleRootModificationUtil.addDependency(compiler.getModule(), depModule);
+    compiler.addGroovyLibrary(depModule);
     PsiTestUtil.addSourceRoot(depModule, myFixture.getTempDirFixture().findOrCreateDir("dependent/src"));
     PsiTestUtil.addSourceRoot(depModule, myFixture.getTempDirFixture().findOrCreateDir("dependent/res"), JavaResourceRootType.RESOURCE);
 
@@ -52,21 +74,26 @@ public class GroovyResourceCheckerTest extends GroovyCompilerTestCase {
     myFixture.addFileToProject("dependent/src/a.groovy", "interface DependentSrc {}");
     myFixture.addFileToProject("dependent/res/b.groovy", "interface DependentResource {}");
     myFixture.addFileToProject("res/a.groovy", "class Foo extends SrcClass implements ThisResource, DependentSrc, DependentResource {}");
-    assertEmpty(checkResources());
+    assertThat(checkResources()).isEmpty();
   }
 
+  @Test
   public void test_exclude_from_validation() {
+    GroovyCompilerFixture compiler = compilerFixture.get();
     checkResources();
-    PsiFile file = myFixture.addFileToProject("res/a.groovy", "class Foo extends Bar {}");
-    ValidationConfiguration.getExcludedEntriesConfiguration(getProject())
-      .addExcludeEntryDescription(new ExcludeEntryDescription(file.getVirtualFile(), false, true, getProject()));
-    assertEmpty(checkResources());
+    PsiFile file = compiler.getFixture().addFileToProject("res/a.groovy", "class Foo extends Bar {}");
+    ValidationConfiguration.getExcludedEntriesConfiguration(compiler.getProject())
+      .addExcludeEntryDescription(new ExcludeEntryDescription(file.getVirtualFile(), false, true, compiler.getProject()));
+    assertThat(checkResources()).isEmpty();
   }
 
+  @Test
   public void test_stop_after_errors_in_one_module() throws IOException {
-    Module depModule = addModule("dependent", false);
-    ModuleRootModificationUtil.addDependency(depModule, getModule());
-    addGroovyLibrary(depModule);
+    GroovyCompilerFixture compiler = compilerFixture.get();
+    JavaCodeInsightTestFixture myFixture = compiler.getFixture();
+    Module depModule = compiler.addModule("dependent", false);
+    ModuleRootModificationUtil.addDependency(depModule, compiler.getModule());
+    compiler.addGroovyLibrary(depModule);
     PsiTestUtil.addSourceRoot(depModule, myFixture.getTempDirFixture().findOrCreateDir("dependent/res"), JavaResourceRootType.RESOURCE);
 
     myFixture.addFileToProject("res/Util.groovy", "@groovy.transform.CompileStatic class C1 {{ println Xxx1.name }}");

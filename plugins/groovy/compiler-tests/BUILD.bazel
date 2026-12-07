@@ -75,7 +75,10 @@ jvm_library(
         "//plugins/groovy",
         "//platform/statistics",
         "//plugins/groovy/testFramework",
-        "//libraries/junit4",
+        "//platform/testFramework/junit5",
+        "//libraries/junit6",
+        "//libraries/assertj-core",
+        "@lib//:kotlin-stdlib",
     ],
 )
 ### auto-generated section `build intellij.groovy.compiler.tests` end

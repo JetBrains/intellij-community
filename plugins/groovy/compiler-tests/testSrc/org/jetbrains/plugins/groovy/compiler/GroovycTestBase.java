@@ -8,22 +8,30 @@ import com.intellij.openapi.compiler.CompilerMessage;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.groovy.compiler.rt.GroovyRtConstants;
 import org.jetbrains.jps.incremental.groovy.JpsGroovycRunner;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 public abstract class GroovycTestBase extends GroovyCompilerTest {
+  @Test
   public void testNavigateFromStubToSource() {
-    myFixture.addFileToProject("a.groovy", "class Groovy3 { InvalidType type }").getVirtualFile();
-    myFixture.addClass("class Java4 extends Groovy3 {}");
+    getFixture().addFileToProject("a.groovy", "class Groovy3 { InvalidType type }").getVirtualFile();
+    getFixture().addClass("class Java4 extends Groovy3 {}");
 
     final Optional<CompilerMessage> msg = make().stream().filter(it -> it.getMessage().contains("InvalidType")).findFirst();
     assertTrue(msg.isPresent());
@@ -43,36 +51,39 @@ public abstract class GroovycTestBase extends GroovyCompilerTest {
     assertNotNull(msg2.get().getVirtualFile());
 
     assertTrue(ReadAction.compute(() -> {
-        return myFixture
+        return getFixture()
           .findClass("Groovy3")
           .equals(GroovyStubNotificationProvider.findClassByStub(getProject(), msg2.get().getVirtualFile()));
     }));
   }
 
-  public void testConfigScript() throws IOException {
-    File script = FileUtil.createTempFile("configScriptTest", ".groovy", true);
+  @Test
+  public void testConfigScript(@TempDir Path tempDir) throws IOException {
+    File script = FileUtil.createTempFile(tempDir.toFile(), "configScriptTest", ".groovy", true);
     FileUtil.writeToFile(script, "import groovy.transform.*; withConfig(configuration) { ast(CompileStatic) }");
 
     GroovyCompilerConfiguration.getInstance(getProject()).setConfigScript(script.getPath());
 
-    myFixture.addFileToProject("a.groovy", "class A { int s = 'foo' }");
-    GroovyCompilerTestCase.shouldFail(make());
+    getFixture().addFileToProject("a.groovy", "class A { int s = 'foo' }");
+    GroovyCompilerFixture.shouldFail(make());
   }
 
+  @Test
   public void testUserLevelDiagnosticForMissingDependencyOfGroovyAll() {
-    myFixture.addFileToProject("Bar.groovy", """
+    getFixture().addFileToProject("Bar.groovy", """
       import groovy.util.logging.Commons
       @Commons
       class Bar {}
     """);
-    CompilerMessage msg = UsefulTestCase.assertOneElement(make());
+    CompilerMessage msg = assertThat(make()).singleElement().actual();
     String message = msg.getMessage();
-    assertTrue(message, message.contains("Please"));
-    assertTrue(message, message.contains("org.apache.commons.logging.Log"));
+    assertTrue(message.contains("Please"), message);
+    assertTrue(message.contains("org.apache.commons.logging.Log"), message);
   }
 
+@Test
 public void testCircularDependencyWithInProcessClassLoadingResolving() throws IOException {
-    PsiFile groovyFile = myFixture.addFileToProject("mix/GroovyClass.groovy", """
+    PsiFile groovyFile = getFixture().addFileToProject("mix/GroovyClass.groovy", """
       package mix
       @groovy.transform.CompileStatic
       class GroovyClass {
@@ -82,7 +93,7 @@ public void testCircularDependencyWithInProcessClassLoadingResolving() throws IO
           }
       }
     """);
-    myFixture.addFileToProject("mix/JavaClass.java", """
+    getFixture().addFileToProject("mix/JavaClass.java", """
         package mix;
         public class JavaClass {
             GroovyClass groovyClass;
@@ -96,7 +107,7 @@ public void testCircularDependencyWithInProcessClassLoadingResolving() throws IO
     configuration.setBuildProcessVMOptions(
       configuration.getBuildProcessVMOptions() + " -D" + JpsGroovycRunner.GROOVYC_IN_PROCESS + "=true -D" + GroovyRtConstants.GROOVYC_ASM_RESOLVING_ONLY + "=false"
     );
-  assertEmpty("Expected zero compilation errors", make());
+  assertThat(make()).as("Expected zero compilation errors").isEmpty();
 
     touch(groovyFile.getVirtualFile());
 

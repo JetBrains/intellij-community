@@ -31,38 +31,68 @@ import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.impl.DebugUtil;
 import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.TestLoggerFactory;
 import com.intellij.util.ExceptionUtil;
 import com.intellij.util.concurrency.Semaphore;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.TestOnly;
+import org.jetbrains.plugins.groovy.runner.GroovyScriptRunConfiguration;
 
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
-import static junit.framework.TestCase.assertEquals;
-import static junit.framework.TestCase.assertNotNull;
-import static junit.framework.TestCase.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public interface DebuggerMethods extends CompilerMethods {
-  Logger getLogger();
+/**
+ * Runs a Groovy script under the debugger and evaluates expressions at its breakpoints.
+ * Create it with {@link GroovyCompilerFixturesKt#groovyDebuggerFixture}.
+ */
+@TestOnly
+public final class GroovyDebugger {
+  private static final int ourTimeout = 60000;
+
+  private final GroovyCompilerFixture myCompiler;
+  private final Logger myLogger;
+  private final String myTestStartedLogMessage;
+
+  GroovyDebugger(@NotNull GroovyCompilerFixture compiler, @NotNull Logger logger, @NotNull String testStartedLogMessage) {
+    myCompiler = compiler;
+    myLogger = logger;
+    myTestStartedLogMessage = testStartedLogMessage;
+  }
+
+  public @NotNull Logger getLogger() {
+    return myLogger;
+  }
+
+  /**
+   * The log message at the start of the test. {@link TestLoggerFactory#dumpLogToStdout} dumps the log after it.
+   */
+  public @NotNull String getTestStartedLogMessage() {
+    return myTestStartedLogMessage;
+  }
 
   @Nullable
-  default DebugProcessImpl getDebugProcess() {
+  public DebugProcessImpl getDebugProcess() {
     final DebuggerSession session = getDebugSession();
     return (session == null ? null : session.getProcess());
   }
 
   @Nullable
-  default DebuggerSession getDebugSession() {
-    return DebuggerManagerEx.getInstanceEx(getProject()).getContext().getDebuggerSession();
+  public DebuggerSession getDebugSession() {
+    return DebuggerManagerEx.getInstanceEx(myCompiler.getProject()).getContext().getDebuggerSession();
   }
 
-  default void runDebugger(final RunProfile configuration, Runnable cl) throws RuntimeException {
+  public void runDebugger(final RunProfile configuration, Runnable cl) throws RuntimeException {
     try {
       EdtTestUtil.runInEdtAndWait(
-        () -> runConfiguration(DefaultDebugExecutor.class, new ProcessListener() {
+        () -> myCompiler.runConfiguration(DefaultDebugExecutor.class, new ProcessListener() {
           @Override
           public void onTextAvailable(@NotNull ProcessEvent event, @NotNull Key outputType) {
             if (ProcessOutputType.isStderr(outputType)) {
@@ -97,12 +127,29 @@ public interface DebuggerMethods extends CompilerMethods {
     }
   }
 
-  default void addBreakpoint(final VirtualFile file, final int line) {
-    EdtTestUtil.runInEdtAndWait(() -> DebuggerManagerEx.getInstanceEx(getProject()).getBreakpointManager()
+  /**
+   * Starts the script {@code script} of the main module under the debugger, and runs {@code cl}.
+   */
+  public void runDebugger(PsiFile script, Runnable cl) throws RuntimeException {
+    GroovyScriptRunConfiguration configuration = myCompiler.createScriptConfiguration(script.getVirtualFile().getPath(), myCompiler.getModule());
+    runDebugger(configuration, cl);
+  }
+
+  /**
+   * Adds a line breakpoint in the file {@code fileName} of the temp directory.
+   */
+  public void addBreakpoint(final String fileName, int line) {
+    final AtomicReference<VirtualFile> file = new AtomicReference<>();
+    EdtTestUtil.runInEdtAndWait(() -> file.set(myCompiler.getFixture().getTempDirFixture().getFile(fileName)));
+    addBreakpoint(file.get(), line);
+  }
+
+  public void addBreakpoint(final VirtualFile file, final int line) {
+    EdtTestUtil.runInEdtAndWait(() -> DebuggerManagerEx.getInstanceEx(myCompiler.getProject()).getBreakpointManager()
       .addLineBreakpoint(FileDocumentManager.getInstance().getDocument(file), line));
   }
 
-  default void waitForBreakpoint() throws RuntimeException {
+  public void waitForBreakpoint() throws RuntimeException {
     getLogger().debug("waitForBreakpoint");
     final Semaphore semaphore = new Semaphore();
     semaphore.down();
@@ -110,7 +157,7 @@ public interface DebuggerMethods extends CompilerMethods {
     // wait for all events processed
     process.getManagerThread().invoke(PrioritizedTask.Priority.NORMAL, () -> semaphore.up());
 
-    assertTrue("Too long debugger actions", semaphore.waitFor(ourTimeout));
+    assertTrue(semaphore.waitFor(ourTimeout), "Too long debugger actions");
 
     int i = 0;
     SuspendManager suspendManager = process.getSuspendManager();
@@ -125,35 +172,35 @@ public interface DebuggerMethods extends CompilerMethods {
       }
     }
     SuspendContextImpl context = suspendManager.getPausedContext();
-    assertNotNull("too long process, terminated=" + process.getProcessHandler().isProcessTerminated(), context);
+    assertNotNull(context, "too long process, terminated=" + process.getProcessHandler().isProcessTerminated());
   }
 
-  default void resume() {
+  public void resume() {
     if (getDebugSession() == null) return;
 
     getDebugProcess().getManagerThread()
       .invoke(getDebugProcess().createResumeCommand(getDebugProcess().getSuspendManager().getPausedContext()));
   }
 
-  default SourcePosition getSourcePosition() {
+  public SourcePosition getSourcePosition() {
     return managed(() -> ContextUtil.getSourcePosition(evaluationContext()));
   }
 
-  default EvaluationContextImpl evaluationContext() {
+  public EvaluationContextImpl evaluationContext() {
     final SuspendContextImpl suspendContext = getDebugProcess().getSuspendManager().getPausedContext();
     return new EvaluationContextImpl(suspendContext, suspendContext.getFrameProxy());
   }
 
-  default void eval(final String codeText, String expected) {
+  public void eval(final String codeText, String expected) {
     eval(codeText, expected, null);
   }
 
-  default void eval(final String codeText, String expected, FileType fileType) {
+  public void eval(final String codeText, String expected, FileType fileType) {
     final Semaphore semaphore = new Semaphore();
     semaphore.down();
 
     final AtomicReference<EvaluationContextImpl> ctx = new AtomicReference<>();
-    final WatchItemDescriptor item = new WatchItemDescriptor(getProject(),
+    final WatchItemDescriptor item = new WatchItemDescriptor(myCompiler.getProject(),
                                                              new TextWithImportsImpl(CodeFragmentKind.EXPRESSION, codeText, "", fileType));
     managed(() -> {
       ctx.set(evaluationContext());
@@ -178,19 +225,17 @@ public interface DebuggerMethods extends CompilerMethods {
     assertEquals(expected, result);
   }
 
-  default <T> T managed(Supplier<T> cl) {
+  public <T> T managed(Supplier<T> cl) {
     DebuggerContextImpl ctx = DebuggerContextUtil.createDebuggerContext(getDebugSession(),
                                                                         getDebugProcess().getSuspendManager().getPausedContext());
     ManagedCommand<T> command = new ManagedCommand<>(ctx, cl);
     ctx.getManagerThread().invoke(command);
     boolean finished = command.getSemaphore().waitFor(ourTimeout);
-    assertTrue("Too long debugger action", finished);
+    assertTrue(finished, "Too long debugger action");
     return command.getResult();
   }
 
-  int ourTimeout = 60000;
-
-  class ManagedCommand<T> extends DebuggerContextCommandImpl {
+  private static final class ManagedCommand<T> extends DebuggerContextCommandImpl {
     public ManagedCommand(@NotNull DebuggerContextImpl debuggerContext, Supplier<? extends T> action) {
       super(debuggerContext);
       mySemaphore = new Semaphore();
