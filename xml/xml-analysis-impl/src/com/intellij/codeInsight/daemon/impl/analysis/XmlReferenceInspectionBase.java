@@ -1,9 +1,12 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.daemon.impl.analysis;
 
+import com.intellij.codeInspection.LocalQuickFix;
+import com.intellij.codeInspection.LocalQuickFixProvider;
 import com.intellij.codeInspection.ProblemHighlightType;
 import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.codeInspection.XmlSuppressableInspectionTool;
+import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiReference;
@@ -17,12 +20,14 @@ import com.intellij.psi.xml.XmlTag;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.xml.util.HtmlUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public abstract class XmlReferenceInspectionBase extends XmlSuppressableInspectionTool {
   @Override
@@ -57,7 +62,7 @@ public abstract class XmlReferenceInspectionBase extends XmlSuppressableInspecti
   }
 
   private void checkRefs(@NotNull XmlElement element, @NotNull ProblemsHolder holder, int startIndex) {
-    PsiReference[] references = element.getReferences();
+    var references = withIndexFallback(element::getReferences, PsiReference.EMPTY_ARRAY);
     if (references.length <= startIndex) {
       return;
     }
@@ -70,11 +75,19 @@ public abstract class XmlReferenceInspectionBase extends XmlSuppressableInspecti
       return;
     }
 
+    var highlightType = isHtml ? ProblemHighlightType.GENERIC_ERROR_OR_WARNING : ProblemHighlightType.LIKE_UNKNOWN_SYMBOL;
     Collection<PsiReference> unresolved = getUnresolvedReferencesToAnnotate(Arrays.copyOfRange(references, startIndex, references.length));
     for (PsiReference reference : unresolved) {
-      holder.registerProblem(reference, ProblemsHolder.unresolvedReferenceMessage(reference),
-                             isHtml ? ProblemHighlightType.GENERIC_ERROR_OR_WARNING : ProblemHighlightType.LIKE_UNKNOWN_SYMBOL);
+      withIndexFallback(() -> {
+        holder.registerProblemForReference(reference, highlightType,
+                                           ProblemsHolder.unresolvedReferenceMessage(reference), getAvailableQuickFixes(reference));
+        return null;
+      }, null);
     }
+  }
+
+  private static @NotNull LocalQuickFix @Nullable [] getAvailableQuickFixes(@NotNull PsiReference reference) {
+    return reference instanceof LocalQuickFixProvider provider ? withIndexFallback(provider::getQuickFixes, null) : null;
   }
 
   protected boolean checkHtml(@NotNull XmlElement element, boolean isHtml) {
@@ -94,36 +107,51 @@ public abstract class XmlReferenceInspectionBase extends XmlSuppressableInspecti
         continue;
       }
 
-      if (!checkRanges()) {
-        if (XmlHighlightVisitor.hasBadResolve(reference, false)) {
-          unresolvedReferences.put(reference.getRangeInElement(), reference);
+      boolean checkRanges = checkRanges();
+      var rangeInElement = withIndexFallback(() -> {
+        if (checkRanges) {
+          var elementRange = reference.getElement().getTextRange();
+          if (elementRange == null || elementRange.isEmpty()) {
+            return null;
+          }
         }
+        else if (!XmlHighlightVisitor.hasBadResolve(reference, false)) {
+          return null;
+        }
+        return reference.getRangeInElement();
+      }, null);
+      if (rangeInElement == null) {
         continue;
       }
 
-      TextRange elementRange = reference.getElement().getTextRange();
-      if (elementRange == null || elementRange.isEmpty()) {
+      if (!checkRanges) {
+        unresolvedReferences.put(rangeInElement, reference);
         continue;
       }
 
-      TextRange rangeInElement = reference.getRangeInElement();
       if (unresolvedReferences.containsKey(rangeInElement) && unresolvedReferences.get(rangeInElement) == null) {
         continue;
       }
 
-      if (XmlHighlightVisitor.hasBadResolve(reference, true)) {
-        if (!reference.isSoft()) {
-          unresolvedReferences.putIfAbsent(rangeInElement, reference);
-        }
-      }
-      else {
-        // the specific range has at least one resolved reference
-        // no need to check any other references from that range
+      if (!withIndexFallback(() -> XmlHighlightVisitor.hasBadResolve(reference, true), false)) {
+        // Suppress the highlight if a reference resolves or the indexes are unavailable.
         unresolvedReferences.put(rangeInElement, null);
+      }
+      else if (!reference.isSoft()) {
+        unresolvedReferences.putIfAbsent(rangeInElement, reference);
       }
     }
 
     return ContainerUtil.skipNulls(unresolvedReferences.values());
+  }
+
+  private static <T> T withIndexFallback(Supplier<T> action, T fallback) {
+    try {
+      return action.get();
+    }
+    catch (IndexNotReadyException ignored) {
+      return fallback;
+    }
   }
 
   protected boolean checkRanges() {

@@ -12,6 +12,8 @@ import com.intellij.codeInsight.daemon.impl.analysis.XmlUnboundNsPrefixInspectio
 import com.intellij.codeInsight.daemon.impl.analysis.XmlUnresolvedReferenceInspection;
 import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.codeInspection.LocalInspectionTool;
+import com.intellij.codeInspection.LocalQuickFix;
+import com.intellij.codeInspection.ProblemDescriptor;
 import com.intellij.codeInspection.htmlInspections.HtmlUnknownAttributeInspection;
 import com.intellij.codeInspection.htmlInspections.HtmlUnknownBooleanAttributeInspection;
 import com.intellij.codeInspection.htmlInspections.HtmlUnknownTagInspection;
@@ -29,6 +31,8 @@ import com.intellij.javaee.ExternalResourceManagerExBase;
 import com.intellij.javaee.UriUtil;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lang.ant.dom.AntResolveInspection;
+import com.intellij.lang.properties.references.PropertyReference;
+import com.intellij.lang.xml.XMLLanguage;
 import com.intellij.model.psi.PsiSymbolReference;
 import com.intellij.model.psi.PsiSymbolService;
 import com.intellij.openapi.actionSystem.ActionManager;
@@ -44,21 +48,29 @@ import com.intellij.openapi.editor.EditorModificationUtil;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.editor.highlighter.EditorHighlighter;
 import com.intellij.openapi.editor.highlighter.HighlighterIterator;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.RecursionManager;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.patterns.XmlPatterns;
 import com.intellij.pom.Navigatable;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.PsiReference;
+import com.intellij.psi.PsiReferenceBase;
+import com.intellij.psi.PsiReferenceProvider;
+import com.intellij.psi.PsiReferenceRegistrar;
+import com.intellij.psi.ResolveResult;
 import com.intellij.psi.TokenType;
 import com.intellij.psi.XmlRecursiveElementVisitor;
 import com.intellij.psi.impl.include.FileIncludeManager;
+import com.intellij.psi.impl.source.resolve.reference.PsiReferenceRegistrarImpl;
+import com.intellij.psi.impl.source.resolve.reference.ReferenceProvidersRegistry;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.xml.XmlAttlistDecl;
 import com.intellij.psi.xml.XmlAttribute;
@@ -74,9 +86,11 @@ import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.InspectionsKt;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.impl.CodeInsightTestFixtureImpl;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
+import com.intellij.util.ProcessingContext;
 import com.intellij.util.Processor;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.xml.XmlAttributeDescriptor;
@@ -2361,6 +2375,99 @@ public class XmlHighlightingTest {
 
     PsiElement resolve = ReadAction.computeBlocking(() -> at.resolve());
     assertTrue(resolve instanceof XmlTag);
+  }
+
+  @Test
+  public void testUnresolvedAttributeReferencesInDumbMode() throws Throwable {
+    var fixture = daemonFixture.get();
+    var disposable = fixture.getTestRootDisposable();
+    var registrar = (PsiReferenceRegistrarImpl)ReferenceProvidersRegistry.getInstance().getRegistrar(XMLLanguage.INSTANCE);
+    var fixName = "Create indexed test property";
+    var fix = new LocalQuickFix() {
+      @Override
+      public @NotNull String getFamilyName() {
+        return fixName;
+      }
+
+      @Override
+      public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
+      }
+    };
+    var provider = new PsiReferenceProvider() {
+      @Override
+      public PsiReference @NotNull [] getReferencesByElement(@NotNull PsiElement element, @NotNull ProcessingContext context) {
+        var key = ((XmlAttributeValue)element).getValue();
+        var reference = new PropertyReference(key, element, null, false) {
+          @Override
+          public ResolveResult @NotNull [] multiResolve(boolean incompleteCode) {
+            return "indexed".equals(key) ? super.multiResolve(incompleteCode) : ResolveResult.EMPTY_ARRAY;
+          }
+
+          @Override
+          public @NotNull TextRange getRangeInElement() {
+            if ("indexedRange".equals(key) || "indexedRangeWithFallback".equals(key)) {
+              super.multiResolve(false);
+            }
+            return super.getRangeInElement();
+          }
+
+          @Override
+          public LocalQuickFix @NotNull [] getQuickFixes() {
+            if (!"indexedFix".equals(key)) {
+              return LocalQuickFix.EMPTY_ARRAY;
+            }
+            super.multiResolve(false);
+            return new LocalQuickFix[]{fix};
+          }
+        };
+        return new PsiReference[]{reference};
+      }
+    };
+    registrar.registerReferenceProvider(
+      XmlPatterns.xmlAttributeValue("test-indexed-range", "test-indexed-range-with-fallback", "test-indexed-ref", "test-local-ref",
+                                    "test-indexed-fix"),
+      provider, PsiReferenceRegistrar.DEFAULT_PRIORITY, disposable);
+    var fallbackProvider = new PsiReferenceProvider() {
+      @Override
+      public PsiReference @NotNull [] getReferencesByElement(@NotNull PsiElement element, @NotNull ProcessingContext context) {
+        return new PsiReference[]{new PsiReferenceBase.Immediate<>(element, element)};
+      }
+    };
+    registrar.registerReferenceProvider(XmlPatterns.xmlAttributeValue("test-indexed-range-with-fallback"),
+                                        fallbackProvider, PsiReferenceRegistrar.LOWER_PRIORITY, disposable);
+
+    var text = """
+      <root test-indexed-range-with-fallback="indexedRangeWithFallback"
+            test-indexed-range="indexedRange"
+            test-indexed-ref="indexed" test-local-ref="local" test-indexed-fix="indexedFix"/>
+      """;
+    fixture.configureByText(XmlFileType.INSTANCE, text);
+    CodeInsightTestFixtureImpl.mustWaitForSmartMode(false, disposable);
+
+    var dumbHighlights = DumbModeTestUtils.computeInDumbModeSynchronously(fixture.getProject(), fixture::doHighlighting);
+    assertEquals(List.of("indexedFix", "local"), unresolvedReferenceTexts(text, dumbHighlights));
+    var fixOffset = text.indexOf("indexedFix");
+    assertFalse(hasQuickFixAt(dumbHighlights, fixOffset, fixName));
+
+    var smartHighlights = fixture.doHighlighting();
+    assertEquals(List.of("indexed", "indexedFix", "indexedRange", "indexedRangeWithFallback", "local"),
+                 unresolvedReferenceTexts(text, smartHighlights));
+    assertTrue(hasQuickFixAt(smartHighlights, fixOffset, fixName));
+  }
+
+  private static boolean hasQuickFixAt(List<HighlightInfo> highlights, int offset, String fixName) {
+    return highlights.stream()
+      .filter(info -> info.getStartOffset() == offset)
+      .anyMatch(info -> info.findRegisteredQuickFix((descriptor, _) ->
+        fixName.equals(descriptor.getAction().getText()) ? descriptor : null) != null);
+  }
+
+  private static List<String> unresolvedReferenceTexts(String text, List<HighlightInfo> highlights) {
+    return highlights.stream()
+      .filter(info -> "XmlUnresolvedReference".equals(info.getInspectionToolId()))
+      .map(info -> text.substring(info.getStartOffset(), info.getEndOffset()))
+      .sorted()
+      .toList();
   }
 
   @Test
