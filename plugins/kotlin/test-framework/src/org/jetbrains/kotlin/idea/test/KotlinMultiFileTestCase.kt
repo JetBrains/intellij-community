@@ -25,6 +25,7 @@ import org.jetbrains.kotlin.idea.test.KotlinTestUtils.isMultiExtensionName
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils.toSlashEndingDirPath
 import java.io.File
 
+@Deprecated("Use the JUnit 6 fixtures kotlinMultiModuleProjectFixture and kotlinMultiModuleFixture")
 abstract class KotlinMultiFileTestCase : MultiFileTestCase() {
 
     protected var isMultiModule = false
