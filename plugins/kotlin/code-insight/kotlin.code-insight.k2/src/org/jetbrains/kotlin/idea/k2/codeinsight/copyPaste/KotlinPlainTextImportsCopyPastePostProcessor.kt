@@ -194,7 +194,7 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
                 }
                 trimmedLine.isEmpty() -> keptLines += line
                 trimmedLine.startsWith("import ") -> {
-                    blockCommentDepth = blockCommentDepthAfter(trimmedLine.substringBeforeLineComment(), 0)
+                    blockCommentDepth = blockCommentDepthAfter(trimmedLine.importLineComments(), 0)
                     if (blockCommentDepth < 0) break
                     isCommentAfterImport = blockCommentDepth > 0
                     importLines += trimmedLine
@@ -222,23 +222,29 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
     }
 
     /**
-     * Returns the text before a line comment, when the line comment starts before any block comment.
+     * Returns the comments of this import line, from the first line comment or block comment to the line end.
      */
-    private fun String.substringBeforeLineComment(): String {
-        val lineCommentStart = indexOf("//")
-        if (lineCommentStart < 0) return this
-        val blockCommentStart = indexOf("/*")
-        return if (blockCommentStart < 0 || lineCommentStart < blockCommentStart) substring(0, lineCommentStart) else this
+    private fun String.importLineComments(): String {
+        val commentStart = listOf(indexOf("//"), indexOf("/*")).filter { it >= 0 }.minOrNull() ?: return ""
+        return substring(commentStart)
     }
 
     /**
      * Returns the depth of nested block comments at the end of [line], which starts at [depth].
-     * Returns -1 when code other than a line comment follows the end of the outermost comment.
+     * Outside a block comment, [line] can have only blanks, block comments and a line comment at the end.
+     * Returns -1 when other code is outside the block comments.
      */
     private fun blockCommentDepthAfter(line: String, depth: Int): Int {
         var currentDepth = depth
         var index = 0
-        while (index < line.length - 1) {
+        while (true) {
+            if (currentDepth == 0) {
+                val rest = line.substring(index).trimStart()
+                if (rest.isEmpty() || rest.startsWith("//")) return 0
+                if (!rest.startsWith("/*")) return -1
+                index = line.length - rest.length
+            }
+            if (index >= line.length - 1) return currentDepth
             when {
                 line.startsWith("/*", index) -> {
                     currentDepth++
@@ -247,12 +253,10 @@ internal class KotlinPlainTextImportsCopyPastePostProcessor : CopyPastePostProce
                 line.startsWith("*/", index) -> {
                     currentDepth--
                     index += 2
-                    if (currentDepth == 0) return if (line.substring(index).trim().let { it.isEmpty() || it.startsWith("//") }) 0 else -1
                 }
                 else -> index++
             }
         }
-        return currentDepth
     }
 
     private data class ScannedImportBlock(

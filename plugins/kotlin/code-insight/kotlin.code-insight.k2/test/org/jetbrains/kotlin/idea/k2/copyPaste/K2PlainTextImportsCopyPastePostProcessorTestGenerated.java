@@ -108,6 +108,16 @@ public class K2PlainTextImportsCopyPastePostProcessorTestGenerated extends Abstr
         runTest("testData/copyPaste/plainTextImports/PasteIntoString.test");
     }
 
+    @TestMetadata("SecondBlockCommentOnCommentLine.test")
+    public void testSecondBlockCommentOnCommentLine() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/SecondBlockCommentOnCommentLine.test");
+    }
+
+    @TestMetadata("SecondBlockCommentOnImportLine.test")
+    public void testSecondBlockCommentOnImportLine() throws Exception {
+        runTest("testData/copyPaste/plainTextImports/SecondBlockCommentOnImportLine.test");
+    }
+
     @TestMetadata("TrailingCommentOnDuplicateImport.test")
     public void testTrailingCommentOnDuplicateImport() throws Exception {
         runTest("testData/copyPaste/plainTextImports/TrailingCommentOnDuplicateImport.test");

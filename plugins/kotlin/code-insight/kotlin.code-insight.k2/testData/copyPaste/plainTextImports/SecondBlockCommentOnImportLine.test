@@ -1,0 +1,23 @@
+// TARGET_FILE_NAME: Target.kt
+// COPIED_TEXT
+import java.util.Properties /* first */ /* second
+import java.util.Date
+*/
+
+val vx = Properties()
+// TARGET_TEXT
+package pack
+
+val v1 = 1
+
+<caret>
+// EXPECTED_TEXT
+package pack
+
+import java.util.Properties /* first */ /* second
+import java.util.Date
+*/
+
+val v1 = 1
+
+val vx = Properties()
