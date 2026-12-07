@@ -88,7 +88,12 @@ fun PythonExecution.buildTargetedCommandLine(
   activateEnvironment = { PythonSdkType.applyActivationEnvironment(it, context.activationEnvironmentBlocking()) },
 )
 
-private fun PythonExecution.buildTargetedCommandLine(
+/**
+ * The command line of this execution. [configurePython] sets the Python to run, and [activateEnvironment] adds the
+ * variables of the activation of the environment. The variables of [runTool] go last, so the activation does not
+ * replace them.
+ */
+internal fun PythonExecution.buildTargetedCommandLine(
   targetEnvironment: TargetEnvironment,
   interpreterParameters: List<String>,
   isUsePty: Boolean,
@@ -117,9 +122,6 @@ private fun PythonExecution.buildTargetedCommandLine(
 
   if (runTool != null) {
     applyRunToolAsync(commandLineBuilder, runTool)
-    runTool.envs.forEach { (k, v) ->
-      commandLineBuilder.addEnvironmentVariable(k, v)
-    }
   }
 
   when (this) {
@@ -147,6 +149,9 @@ private fun PythonExecution.buildTargetedCommandLine(
   activateEnvironment(environmentVariablesForVirtualenv)
   // TODO [Targets API] [major] PATH env for virtualenv should extend existing PATH env
   environmentVariablesForVirtualenv.forEach { (name, value) -> commandLineBuilder.addEnvironmentVariable(name, value) }
+  // After the activation: the activate script of an environment holds the absolute path where the environment was made,
+  // such as the path of the original project after a copy. The run tool names the environment where it is now.
+  runTool?.envs?.forEach { (name, value) -> commandLineBuilder.addEnvironmentVariable(name, value) }
   // TODO [Targets API] [major] `PythonSdkFlavor` should be taken into account to pass (at least) "IRONPYTHONPATH" or "JYTHONPATH"
   //  environment variables for corresponding interpreters
   if (isUsePty) {
