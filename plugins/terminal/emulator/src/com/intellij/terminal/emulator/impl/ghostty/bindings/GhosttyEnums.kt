@@ -191,11 +191,14 @@ internal enum class GhosttyTerminalOption(val code: Int) {
   DEFAULT_CURSOR_BLINK(24),
   /** Takes a `bool*`; false disables the Glyph protocol entirely. */
   GLYPH_PROTOCOL(25),
+  CLIPBOARD_WRITE(27),
   SCROLLBACK_MAX_BYTES(28),
   PROGRESS_REPORT(31),
   /** Takes a `size_t*`; the largest unfinished input that a snapshot carries. Zero turns the tracking off. */
   CONTINUATION_MAX_BYTES(32),
   TERMINFO_NAME(38),
+  /** Takes a `size_t*`; the largest decoded size of one Kitty clipboard write (OSC 5522). */
+  CLIPBOARD_WRITE_MAX_BYTES(40),
   RESIZE_PULL_SCROLLBACK(41),
 }
 
@@ -222,6 +225,33 @@ internal enum class GhosttyTerminalProgressState(val code: Int) {
       else -> null
     }
   }
+}
+
+/** `GhosttyClipboardLocation` (terminal.h) — the destination of a clipboard write. */
+internal enum class GhosttyClipboardLocation(val code: Int) {
+  STANDARD(0),
+  SELECTION(1),
+  PRIMARY(2);
+
+  companion object {
+    /** Maps a raw C code, or returns null for a location that a later library version adds. */
+    fun of(code: Int): GhosttyClipboardLocation? = when (code) {
+      0 -> STANDARD
+      1 -> SELECTION
+      2 -> PRIMARY
+      else -> null
+    }
+  }
+}
+
+/** `GhosttyClipboardWriteResult` (terminal.h) — the result in the reply to a clipboard write. */
+internal enum class GhosttyClipboardWriteResult(val code: Int) {
+  SUCCESS(0),
+  DENIED(1),
+  UNSUPPORTED(2),
+  BUSY(3),
+  INVALID_DATA(4),
+  IO_ERROR(5),
 }
 
 /**

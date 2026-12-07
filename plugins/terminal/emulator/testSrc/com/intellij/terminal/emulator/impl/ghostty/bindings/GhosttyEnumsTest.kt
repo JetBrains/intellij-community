@@ -132,6 +132,16 @@ internal class GhosttyEnumsTest {
   }
 
   @Test
+  fun ghosttyClipboardLocation() {
+    assertMirrors<GhosttyClipboardLocation>("GhosttyClipboardLocation", Coverage.EXHAUSTIVE) { it.code }
+  }
+
+  @Test
+  fun ghosttyClipboardWriteResult() {
+    assertMirrors<GhosttyClipboardWriteResult>("GhosttyClipboardWriteResult", Coverage.EXHAUSTIVE) { it.code }
+  }
+
+  @Test
   fun ghosttyTerminalOption() {
     assertMirrors<GhosttyTerminalOption>("GhosttyTerminalOption", Coverage.PARTIAL) { it.code }
   }
