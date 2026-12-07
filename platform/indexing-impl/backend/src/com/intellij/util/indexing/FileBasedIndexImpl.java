@@ -568,7 +568,18 @@ public final class FileBasedIndexImpl extends FileBasedIndexEx {
                                        @NotNull IndexConfiguration state,
                                        @NotNull IndexVersionRegistrationSink versionRegistrationStatusSink,
                                        @NotNull IntSet dirtyFiles) throws Exception {
-    VfsAwareIndexStorageLayout<K, V> layout = IndexStorageLayoutLocator.getLayout(extension);
+    VfsAwareIndexStorageLayout<K, V> layout;
+    try {
+      layout = IndexStorageLayoutLocator.getLayout(extension);
+    }
+    catch (Throwable e) {
+      // Storage layout failures are outside the retry loop of initIndexStorage: report them the same way,
+      // otherwise e.g. the stub index never learns that its initialization has failed
+      if (extension instanceof CustomImplementationFileBasedIndexExtension) {
+        ((CustomImplementationFileBasedIndexExtension<?, ?>)extension).handleInitializationError(e);
+      }
+      throw e;
+    }
     return registerIndexer(extension, layout, state, versionRegistrationStatusSink, dirtyFiles);
   }
 

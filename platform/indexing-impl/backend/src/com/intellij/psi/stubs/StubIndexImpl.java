@@ -89,6 +89,8 @@ public final class StubIndexImpl extends StubIndexEx {
   private volatile Future<?> myGenesisFuture;
   private volatile AsyncState myState;
   private volatile boolean myInitialized;
+  // `true` after clearState(): tells 'unloaded' apart from 'never initialized'
+  private volatile boolean myUnloaded;
 
   private final @NotNull PerFileElementTypeStubModificationTracker myPerFileElementTypeStubModificationTracker;
 
@@ -119,7 +121,11 @@ public final class StubIndexImpl extends StubIndexEx {
       else {
         CompletableFuture<AsyncState> future = myStateFuture;
         if (future == null) {
-          throw new AlreadyDisposedException("Stub Index is already disposed");
+          if (myUnloaded) {
+            throw new AlreadyDisposedException("Stub Index is already disposed");
+          }
+          // initializeStubIndexes() was never called => i.e. StubUpdatingIndex registration has failed
+          throw new IllegalStateException("Stub Index was not initialized: StubUpdatingIndex registration has failed, see earlier errors");
         }
         state = ProgressIndicatorUtils.awaitWithCheckCanceled(future);
       }
@@ -290,6 +296,7 @@ public final class StubIndexImpl extends StubIndexEx {
   public void initializeStubIndexes(boolean isStubUpdatingIndexUpToDate) {
     assert !myInitialized;
 
+    myUnloaded = false;
     myPerFileElementTypeStubModificationTracker.undispose();
 
     // might be called on the same thread twice if initialization has been failed
@@ -330,6 +337,7 @@ public final class StubIndexImpl extends StubIndexEx {
     myStateFuture = null;
     myState = null;
     myInitialized = false;
+    myUnloaded = true;
     LOG.info("StubIndexExtension-s were unloaded");
   }
 
