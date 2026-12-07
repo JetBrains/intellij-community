@@ -29,9 +29,10 @@ pub(crate) struct Fixture {
 }
 
 impl Fixture {
-    /// A target with the home prefix `prefix` and the fingerprint `v5:first`.
+    /// A target with the home prefix `prefix` and the fingerprint `v5:first`, in the checkout `checkout`.
     pub(crate) fn new(prefix: &str) -> Self {
         let directory = TempDir::new();
+        fs::create_dir_all(directory.path().join("checkout")).unwrap();
         let out = directory.path().join("bazel-out");
         for (path, content) in FILES {
             write_file(out.join(path), content);
@@ -46,6 +47,7 @@ impl Fixture {
         let spec = HomeSpec {
             version: SPEC_VERSION,
             target: "//build:idea".to_owned(),
+            workspace: directory.path().join("checkout"),
             root: directory.path().join("root"),
             fingerprint: out.join("idea.fingerprint"),
             home_prefix: prefix.to_owned(),
@@ -72,8 +74,32 @@ impl Fixture {
         Store::new(self.root()).unwrap()
     }
 
+    /// Materializes the home without the grace of a recent start, so a new fingerprint replaces index 0.
     pub(crate) fn materialize(&self) -> anyhow::Result<Materialized> {
-        generation::materialize(&self.spec, self.root(), &self.store())
+        self.materialize_with_grace(Duration::ZERO)
+    }
+
+    /// Materializes the home, and replaces no generation that a start used within `grace`.
+    pub(crate) fn materialize_with_grace(&self, grace: Duration) -> anyhow::Result<Materialized> {
+        generation::materialize_with_grace(&self.spec, self.root(), &self.store(), grace)
+    }
+
+    /// The generation directory of the root.
+    pub(crate) fn generations(&self) -> PathBuf {
+        self.root().join(generation::GENERATIONS_DIR)
+    }
+
+    /// The generation of the fixture target at `index`.
+    pub(crate) fn generation(&self, index: u32) -> PathBuf {
+        self.generations()
+            .join(format!("{}-{index}", generation::generation_key(&self.spec)))
+    }
+
+    /// Writes a new `lib/app.jar` and the fingerprint `fingerprint`, as a build with a change does.
+    pub(crate) fn change(&self, app: &str, fingerprint: &str) {
+        self.rebuild_source("lib/app.jar", app);
+        self.write_layout();
+        self.set_fingerprint(fingerprint);
     }
 
     /// The Bazel output of the home file `path`.

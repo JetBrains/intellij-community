@@ -93,7 +93,7 @@ pub(crate) fn compute_ide_fingerprint(entries: &[FingerprintEntry]) -> String {
         stream.put_long(entry.hash);
         stream.put_int(i32::from(entry.executable));
     }
-    format!("{IDE_FINGERPRINT_VERSION}:{}", base36(stream.hash()))
+    format!("{IDE_FINGERPRINT_VERSION}:{}", xxh3::base36(stream.hash()))
 }
 
 /// The hash of the values that `DevIdeConfig` gets, so that a changed launch changes the fingerprint.
@@ -198,22 +198,6 @@ pub(crate) fn compute_ide_fingerprint_from_components<S: AsRef<str>>(
         ));
     }
     Ok(compute_ide_fingerprint(&entries))
-}
-
-/// Formats `value` in base 36 with the digits `0-9a-z`. It is hand-written because std has no base 36 format, and the
-/// fingerprint text is frozen.
-fn base36(mut value: u64) -> String {
-    const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    let mut digits = Vec::new();
-    loop {
-        digits.push(DIGITS[(value % 36) as usize]);
-        value /= 36;
-        if value == 0 {
-            break;
-        }
-    }
-    digits.reverse();
-    String::from_utf8(digits).expect("ASCII digits")
 }
 
 #[cfg(test)]

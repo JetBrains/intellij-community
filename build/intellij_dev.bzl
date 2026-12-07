@@ -297,8 +297,9 @@ def _native_launch(ctx, os, dist, placement, flags, program_args):
     launch_environment = dict(environment)
     launch_environment.update({"BUILD_WORKING_DIRECTORY": WORKSPACE_ROOT, "BUILD_WORKSPACE_DIRECTORY": WORKSPACE_ROOT})
     spec = {
-        "version": 1,
+        "version": 2,
         "target": str(ctx.label),
+        "workspace": WORKSPACE_ROOT,
         "root": _dev_home_root(),
         "fingerprint": _execroot_path(ctx, dist.fingerprint.path),
         "homePrefix": dist.home_prefix or "",
@@ -391,10 +392,10 @@ intellij_dev_java_launcher = rule(
     doc = """Starts a composed distribution, `bazel run //<package>:<name>`.
 
 The executable is a stub. It runs `dev-home`, which materializes the generation of the distribution: a home of hard
-links outside the output base, keyed by the fingerprint. So no IDE runs from a file that Bazel owns, and Bazel can
-rebuild while an IDE runs. Then the stub starts the production native launcher of the generation with the program
-arguments of the row and its own arguments. `dev-home` sets one variable, `<ENV>_VM_OPTIONS`, to the vmoptions file of
-the generation.
+links outside the output base, keyed by the checkout and the target. So no IDE runs from a file that Bazel owns, Bazel
+can rebuild while an IDE runs, and the home keeps its path from build to build. Then the stub starts the production
+native launcher of the generation with the program arguments of the row and its own arguments. `dev-home` sets one
+variable, `<ENV>_VM_OPTIONS`, to the vmoptions file of the generation.
 
 `<name>.vmoptions` holds the JVM flags of the row, one per line. `dev-home` writes the vmoptions file of the generation
 from it, with the runtime module repository line of `runtime_module_repository`. The launcher reads that file after

@@ -8,11 +8,11 @@
 //! dev-home gc --root=<dir>
 //! ```
 //!
-//! `materialize` reads the home spec of the target, builds the generation of its fingerprint when it is missing, and
-//! prints the launcher and the vmoptions file of the generation in the form of `--format`. The `json` form also names
-//! the launch of the target, so an IDE run handler reads nothing else. `--output` writes the answer
-//! to a file instead, which the `cmd` form needs. `INTELLIJ_DEV_HOME_ROOT` replaces the root of the spec. After a new
-//! generation, `materialize` starts `gc` as a detached child.
+//! `materialize` reads the home spec of the target, builds the generation of its checkout and target when its content
+//! has another fingerprint, and prints the launcher and the vmoptions file of the generation in the form of `--format`.
+//! The `json` form also names the launch of the target, so an IDE run handler reads nothing else. `--output` writes the
+//! answer to a file instead, which the `cmd` form needs. `INTELLIJ_DEV_HOME_ROOT` replaces the root of the spec. After
+//! a new generation, `materialize` starts `gc` as a detached child.
 //!
 //! `gc` deletes the generations and the blobs that no start needs. A successful run prints nothing.
 

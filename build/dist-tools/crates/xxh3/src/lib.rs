@@ -126,5 +126,21 @@ pub fn hash_file(path: &Path) -> io::Result<i64> {
     }
 }
 
+/// Formats `value` in base 36 with the digits `0-9a-z`, as Go `strconv.FormatUint(value, 36)` does. The text has at
+/// most 13 characters, and a file system without case still tells two values apart.
+pub fn base36(mut value: u64) -> String {
+    const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    let mut digits = Vec::new();
+    loop {
+        digits.push(DIGITS[(value % 36) as usize]);
+        value /= 36;
+        if value == 0 {
+            break;
+        }
+    }
+    digits.reverse();
+    String::from_utf8(digits).expect("ASCII digits")
+}
+
 #[cfg(test)]
 mod tests;

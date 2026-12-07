@@ -11,18 +11,21 @@ use anyhow::{Context as _, Result, bail};
 use serde::Deserialize;
 
 /// The only spec version.
-pub(crate) const SPEC_VERSION: u32 = 1;
+pub(crate) const SPEC_VERSION: u32 = 2;
 
 /// The spec of one launch target. Every path is absolute.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct HomeSpec {
     pub(crate) version: u32,
-    /// The label of the launch target. The garbage collection keeps the newest generations of each target.
+    /// The label of the launch target. With `workspace` it keys the generation.
     pub(crate) target: String,
+    /// The root of the checkout of the target. With `target` it keys the generation, so each checkout has its own home
+    /// path. The garbage collection deletes the generations of a checkout that is gone.
+    pub(crate) workspace: PathBuf,
     /// The default root of the store and the generations, next to the output base.
     pub(crate) root: PathBuf,
-    /// The fingerprint file of the local launch. Its text names the generation.
+    /// The fingerprint file of the local launch. Its text names the content of the generation.
     pub(crate) fingerprint: PathBuf,
     /// The directory below the generation that holds the home: `Contents` for a macOS app, or empty.
     #[serde(default)]
@@ -49,8 +52,7 @@ pub(crate) struct HomeSpec {
     /// Whether the vmoptions file of the generation names `modules/module-descriptors.dat` of the home.
     #[serde(default)]
     pub(crate) runtime_module_repository: bool,
-    /// The launch of the target, for an IDE run handler. The generation stores none of it, so two checkouts with other
-    /// launches share one generation.
+    /// The launch of the target, for an IDE run handler. The generation stores none of it.
     pub(crate) launch: LaunchSpec,
 }
 
@@ -97,6 +99,7 @@ fn validate(spec: &HomeSpec) -> Result<()> {
     }
     for (name, path) in [
         ("root", &spec.root),
+        ("workspace", &spec.workspace),
         ("fingerprint", &spec.fingerprint),
         ("layout", &spec.layout),
         ("vmOptions", &spec.vm_options),

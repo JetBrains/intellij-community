@@ -8,8 +8,9 @@ use crate::test_support::Fixture;
 fn spec_json(fixture: &Fixture) -> serde_json::Value {
     let spec = &fixture.spec;
     serde_json::json!({
-        "version": 1,
+        "version": 2,
         "target": spec.target,
+        "workspace": spec.workspace,
         "root": spec.root,
         "fingerprint": spec.fingerprint,
         "homePrefix": spec.home_prefix,
@@ -47,9 +48,9 @@ fn a_spec_reads_back() {
 fn a_spec_of_another_version_fails() {
     let fixture = Fixture::new("");
     let mut value = spec_json(&fixture);
-    value["version"] = 2.into();
+    value["version"] = 1.into();
     let error = format!("{:#}", read_spec(&write_spec(&fixture, &value)).unwrap_err());
-    assert!(error.ends_with("the version is 2, not 1. Build the target again"), "{error}");
+    assert!(error.ends_with("the version is 1, not 2. Build the target again"), "{error}");
 }
 
 #[test]

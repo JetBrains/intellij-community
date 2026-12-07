@@ -306,11 +306,3 @@ fn the_decoder_reads_the_golden_bytes() {
         }
     );
 }
-
-#[test]
-fn base36_is_go_format_uint() {
-    assert_eq!(base36(0), "0");
-    assert_eq!(base36(35), "z");
-    assert_eq!(base36(36), "10");
-    assert_eq!(base36(u64::MAX), "3w5e11264sgsf");
-}

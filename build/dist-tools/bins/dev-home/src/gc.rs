@@ -3,12 +3,13 @@
 //! A materialize that built a generation, or that finds the last collection older than a day, starts `dev-home gc` as
 //! a detached child from a copy of the tool in `<root>/bin`. So a long collection never holds a Bazel output.
 //!
-//! The collection keeps each generation that a start used in the last 7 days, the 3 newest of each target, and each
-//! one that a process holds. It renames each other generation to `.trash-<n>` under the exclusive lock, and deletes it
-//! after. A collection that stops part way leaves the trash, and the next one deletes it. Last, it deletes each blob
-//! that no generation links.
+//! The collection keeps each generation that a process holds. It deletes index 0 of a checkout that no start used in 7
+//! days. It deletes a higher index, a generation of the old form `<fingerprint>-<home prefix>` and a generation of a
+//! checkout that is gone, when no start used it in a day. It renames each to `.trash-<n>` under the exclusive
+//! lock, and deletes it after. A collection that stops part way leaves the trash, and the next one deletes it. Last, it
+//! deletes each blob that no generation links, and the key lock of a key without a generation.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
@@ -16,9 +17,9 @@ use std::time::{Duration, SystemTime};
 
 use anyhow::{Context as _, Result};
 
-use crate::generation::{COMPLETE_FILE, GENERATIONS_DIR, TARGETS_DIR, TRASH_PREFIX, USED_FILE};
+use crate::generation::{COMPLETE_FILE, GENERATIONS_DIR, TRASH_PREFIX, USED_FILE, WORKSPACE_FILE, parse_name};
 use crate::holders;
-use crate::lock::StoreLock;
+use crate::lock::{KEY_LOCK_SUFFIX, StoreLock};
 use crate::store::{STORE_DIR, TEMPORARY_PREFIX, create_temporary, link_count};
 
 /// The stamp of the last collection in the root.
@@ -29,10 +30,10 @@ pub(crate) const BIN_DIR: &str = "bin";
 /// The policy of one collection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Policy {
-    /// A generation used within this age stays.
+    /// Index 0 of a checkout that exists stays for this age after its last use.
     pub(crate) keep_age: Duration,
-    /// The newest generations of each target that stay.
-    pub(crate) keep_per_target: usize,
+    /// Each other generation stays for this age after its last use.
+    pub(crate) spare_age: Duration,
     /// A temporary file or directory older than this age is garbage.
     pub(crate) temporary_age: Duration,
     /// The longest wait for the exclusive lock.
@@ -42,7 +43,7 @@ pub(crate) struct Policy {
 impl Policy {
     pub(crate) const DEFAULT: Self = Self {
         keep_age: Duration::from_hours(7 * 24),
-        keep_per_target: 3,
+        spare_age: Duration::from_hours(24),
         temporary_age: Duration::from_hours(1),
         lock_wait: Duration::from_secs(30),
     };
@@ -120,7 +121,6 @@ struct Candidate {
     path: PathBuf,
     name: String,
     used: SystemTime,
-    targets: Vec<(String, SystemTime)>,
 }
 
 /// Runs one collection of `root`.
@@ -131,6 +131,7 @@ pub(crate) fn collect(root: &Path, policy: &Policy) -> Result<Report> {
     let generations = root.join(GENERATIONS_DIR);
     let mut candidates = Vec::new();
     let mut trash = Vec::new();
+    let now = SystemTime::now();
     if let Ok(entries) = fs::read_dir(&generations) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -142,14 +143,12 @@ pub(crate) fn collect(root: &Path, policy: &Policy) -> Result<Report> {
                     trash.push(path);
                 }
             } else if path.join(COMPLETE_FILE).exists() {
-                candidates.push(Candidate {
-                    used: modified(&path.join(USED_FILE))
-                        .or_else(|| modified(&path.join(COMPLETE_FILE)))
-                        .unwrap_or(SystemTime::UNIX_EPOCH),
-                    targets: targets(&path),
-                    path,
-                    name,
-                });
+                let used = modified(&path.join(USED_FILE))
+                    .or_else(|| modified(&path.join(COMPLETE_FILE)))
+                    .unwrap_or(SystemTime::UNIX_EPOCH);
+                if is_garbage(&path, &name, used, now, policy) {
+                    candidates.push(Candidate { path, name, used });
+                }
             }
         }
     }
@@ -157,9 +156,8 @@ pub(crate) fn collect(root: &Path, policy: &Policy) -> Result<Report> {
         let _ = fs::remove_dir_all(&path);
     }
 
-    let keep = kept(&candidates, policy);
     let mut counter = 0;
-    for candidate in candidates.iter().filter(|candidate| !keep.contains(candidate.name.as_str())) {
+    for candidate in &candidates {
         if holders::is_held(&candidate.path) {
             report.held_generations.push(candidate.name.clone());
             continue;
@@ -174,7 +172,7 @@ pub(crate) fn collect(root: &Path, policy: &Policy) -> Result<Report> {
             continue;
         }
         counter += 1;
-        let target = generations.join(format!("{TRASH_PREFIX}{}-{counter}", process::id()));
+        let target = generations.join(format!("{TRASH_PREFIX}gc-{}-{counter}", process::id()));
         // On Windows the rename fails while a process holds a file of the generation.
         let renamed = fs::rename(&candidate.path, &target).is_ok();
         drop(lock);
@@ -204,40 +202,46 @@ pub(crate) fn collect(root: &Path, policy: &Policy) -> Result<Report> {
             }
         }
     }
+    delete_unused_key_locks(&generations);
     drop(lock);
     Ok(report)
 }
 
-/// The names of the generations that stay by age and by count.
-fn kept<'a>(candidates: &'a [Candidate], policy: &Policy) -> HashSet<&'a str> {
-    let now = SystemTime::now();
-    let mut keep: HashSet<&str> = candidates
-        .iter()
-        .filter(|candidate| now.duration_since(candidate.used).map_or(true, |age| age <= policy.keep_age))
-        .map(|candidate| candidate.name.as_str())
-        .collect();
-    let mut by_target: BTreeMap<&str, Vec<(SystemTime, &str)>> = BTreeMap::new();
-    for candidate in candidates {
-        for (target, used) in &candidate.targets {
-            by_target.entry(target.as_str()).or_default().push((*used, candidate.name.as_str()));
-        }
-    }
-    for uses in by_target.values_mut() {
-        uses.sort_unstable_by(|first, second| second.cmp(first));
-        keep.extend(uses.iter().take(policy.keep_per_target).map(|(_, name)| *name));
-    }
-    keep
+/// Whether the collection deletes the complete generation `name` that a start used at `used`. Index 0 of a checkout
+/// that exists stays for `keep_age`. Each other generation stays for `spare_age`: a higher index, the old form
+/// `<fingerprint>-<home prefix>` of an older writer, and a generation of a checkout that is gone or on a volume that is
+/// not mounted.
+fn is_garbage(path: &Path, name: &str, used: SystemTime, now: SystemTime, policy: &Policy) -> bool {
+    let stays_long = parse_name(name).is_some_and(|(_, index)| index == 0)
+        && fs::read(path.join(WORKSPACE_FILE))
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .is_some_and(|workspace| Path::new(&workspace).is_dir());
+    let age = if stays_long { policy.keep_age } else { policy.spare_age };
+    now.duration_since(used).is_ok_and(|elapsed| elapsed > age)
 }
 
-fn targets(generation: &Path) -> Vec<(String, SystemTime)> {
-    fs::read_dir(generation.join(TARGETS_DIR))
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter_map(|entry| Some((entry.file_name().to_string_lossy().into_owned(), modified(&entry.path())?)))
-                .collect()
-        })
-        .unwrap_or_default()
+/// Deletes each key lock `<key>.lock` without a generation of the key. The caller holds the exclusive store lock, so
+/// no start has a key lock file open.
+fn delete_unused_key_locks(generations: &Path) {
+    let Ok(entries) = fs::read_dir(generations) else {
+        return;
+    };
+    let mut keys = HashSet::new();
+    let mut locks = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if let Some(key) = name.strip_suffix(KEY_LOCK_SUFFIX) {
+            locks.push((key.to_owned(), entry.path()));
+        } else if let Some((key, _)) = parse_name(&name) {
+            keys.insert(key.to_owned());
+        }
+    }
+    for (key, path) in locks {
+        if !keys.contains(&key) {
+            let _ = fs::remove_file(&path);
+        }
+    }
 }
 
 fn modified(path: &Path) -> Option<SystemTime> {

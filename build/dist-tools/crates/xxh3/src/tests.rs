@@ -177,3 +177,11 @@ fn hash_file_keeps_the_error_kind() {
     let error = hash_file(&temporary.path().join("missing.jar")).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::NotFound);
 }
+
+#[test]
+fn base36_is_go_format_uint() {
+    assert_eq!(base36(0), "0");
+    assert_eq!(base36(35), "z");
+    assert_eq!(base36(36), "10");
+    assert_eq!(base36(u64::MAX), "3w5e11264sgsf");
+}

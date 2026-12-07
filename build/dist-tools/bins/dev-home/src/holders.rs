@@ -1,8 +1,9 @@
 //! Whether a process holds a file of a generation, so that the garbage collection keeps it.
 //!
 //! - Linux: a link of `/proc/<pid>/fd` or a line of `/proc/<pid>/maps` names a path below the generation.
-//! - macOS: `lsof` names a process that holds a jar of `lib/`. A running IDE always holds the jars of its boot class
-//!   path there.
+//! - macOS: `lsof` names a process that holds a file of `lib/`, `bin/` or `MacOS/`, or the runtime image of `jbr`. A
+//!   running IDE always holds the jars of its boot class path and its launcher. A child process of the bundled runtime
+//!   holds the runtime image.
 //! - Windows: the rename of the generation fails for a held file, so the probe answers no, and the rename decides.
 
 use std::path::Path;
@@ -42,30 +43,34 @@ pub(crate) fn is_held(generation: &Path) -> bool {
     false
 }
 
-/// Whether a process holds a jar of `lib/` below `generation`. An answer that `lsof` cannot give counts as held.
+/// Whether a process holds a file of `lib/`, `bin/` or `MacOS/` below `generation`, or its runtime image. An answer
+/// that `lsof` cannot give counts as held.
 #[cfg(target_os = "macos")]
 pub(crate) fn is_held(generation: &Path) -> bool {
     use std::fs;
     use std::process::{Command, Stdio};
 
-    let mut jars = Vec::new();
-    for lib in [generation.join("lib"), generation.join("Contents/lib")] {
-        if let Ok(entries) = fs::read_dir(&lib) {
-            jars.extend(
-                entries
-                    .flatten()
-                    .map(|entry| entry.path())
-                    .filter(|path| path.extension().is_some_and(|extension| extension == "jar")),
-            );
+    let mut files = Vec::new();
+    for home in [generation.to_path_buf(), generation.join("Contents")] {
+        for directory in ["lib", "bin", "MacOS"] {
+            if let Ok(entries) = fs::read_dir(home.join(directory)) {
+                files.extend(entries.flatten().map(|entry| entry.path()).filter(|path| path.is_file()));
+            }
+        }
+        for image in ["jbr/Contents/Home/lib/modules", "jbr/lib/modules"] {
+            let image = home.join(image);
+            if image.is_file() {
+                files.push(image);
+            }
         }
     }
-    if jars.is_empty() {
+    if files.is_empty() {
         return false;
     }
     // `lsof` exits with 1 when no process holds a file, and prints the pids of the holders with `-t`.
     match Command::new("/usr/sbin/lsof")
         .args(["-t", "-w", "--"])
-        .args(&jars)
+        .args(&files)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
