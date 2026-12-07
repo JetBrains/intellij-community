@@ -331,7 +331,8 @@ public abstract class AbstractPythonRunConfiguration<T extends AbstractPythonRun
     JDOMExternalizerUtil.writeField(element, "INTERPRETER_OPTIONS", myInterpreterOptions);
     writeEnvs(element);
     // A configuration of an older build has no text yet. It gets the text of the interpreter that its legacy fields name.
-    final PythonInterpreter interpreter = myInterpreterText == null ? getStoredInterpreter() : null;
+    // A configuration that uses the interpreter of its module names none, so its shared file does not change.
+    final PythonInterpreter interpreter = myInterpreterText == null && !myUseModuleSdk ? getStoredInterpreter() : null;
     final String interpreterText = interpreter != null ? PyRunConfigurationInterpreter.interpreterTextOf(getProject(), interpreter)
                                                        : myInterpreterText;
     if (!StringUtil.isEmpty(interpreterText)) {

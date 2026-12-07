@@ -41,8 +41,7 @@ class PySdkComboBox @ApiStatus.Internal constructor(
   }
 
   fun apply(config: AbstractPythonRunConfigurationParams) {
-    config.pythonInterpreter = getSelectedInterpreter()
-    config.isUseModuleSdk = combo.isModuleInterpreterSelected
+    config.applyInterpreterSelection(combo.isModuleInterpreterSelected, getSelectedInterpreter())
   }
 
   /** Reads the rows again after the module of the configuration changed, and keeps the selected row. */
@@ -67,4 +66,15 @@ class PySdkComboBox @ApiStatus.Internal constructor(
   override fun addInterpreterModeListener(listener: Consumer<Boolean>) {
     interpreterModeListeners.add(listener)
   }
+}
+
+/**
+ * Writes the selection of [PySdkComboBox] to this configuration. The row of the interpreter of the module names no
+ * interpreter of its own, so the configuration keeps the interpreter that it stores. A shared configuration file then
+ * does not change on OK.
+ */
+@ApiStatus.Internal
+fun AbstractPythonRunConfigurationParams.applyInterpreterSelection(useModuleInterpreter: Boolean, selected: PythonInterpreter?) {
+  if (!useModuleInterpreter) pythonInterpreter = selected
+  isUseModuleSdk = useModuleInterpreter
 }
