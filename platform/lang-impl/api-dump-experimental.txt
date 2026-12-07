@@ -741,7 +741,7 @@ com.intellij.ide.projectView.impl.ProjectViewListener
 c:com.intellij.ide.projectView.impl.nodes.PsiFileNode
 - com.intellij.ide.projectView.impl.nodes.BasePsiNode
 - com.intellij.ide.util.treeView.PathElementIdProvider
-- com.intellij.pom.Navigatable
+- com.intellij.platform.ide.navigation.AsyncNavigatable
 - com.intellij.pom.NavigatableWithText
 - *:navigateAsync(com.intellij.platform.ide.navigation.NavigationOptions,kotlin.coroutines.Continuation):java.lang.Object
 *f:com.intellij.ide.util.treeView.TreeChildrenPreloaderKt

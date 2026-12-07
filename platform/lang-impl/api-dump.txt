@@ -3255,7 +3255,7 @@ c:com.intellij.ide.projectView.impl.nodes.PsiDirectoryNode
 c:com.intellij.ide.projectView.impl.nodes.PsiFileNode
 - com.intellij.ide.projectView.impl.nodes.BasePsiNode
 - com.intellij.ide.util.treeView.PathElementIdProvider
-- com.intellij.pom.Navigatable
+- com.intellij.platform.ide.navigation.AsyncNavigatable
 - com.intellij.pom.NavigatableWithText
 - canNavigate():Z
 - canRepresent(java.lang.Object):Z

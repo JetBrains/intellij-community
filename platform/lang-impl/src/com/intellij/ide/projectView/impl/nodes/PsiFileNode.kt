@@ -29,8 +29,8 @@ import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.ide.navigation.AsyncNavigatable
 import com.intellij.platform.ide.navigation.NavigationOptions
-import com.intellij.platform.ide.navigation.impl.AsyncNavigatable
 import com.intellij.platform.ide.navigation.impl.IdeNavigationServiceExecutor
 import com.intellij.pom.NavigatableWithText
 import com.intellij.psi.PsiFile

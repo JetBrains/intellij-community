@@ -1,8 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
-package com.intellij.platform.ide.navigation.impl
+package com.intellij.platform.ide.navigation
 
-import com.intellij.platform.ide.navigation.NavigationOptions
-import com.intellij.platform.ide.navigation.NavigationService
 import com.intellij.pom.Navigatable
 import org.jetbrains.annotations.ApiStatus
 
@@ -17,7 +15,7 @@ import org.jetbrains.annotations.ApiStatus
  *
  * Java code cannot implement a suspending function, so it implements only [Navigatable].
  */
-@ApiStatus.Internal
+@ApiStatus.Experimental
 interface AsyncNavigatable : Navigatable {
   /**
    * Does the navigation of [navigate], but it suspends where [navigate] blocks the EDT.
@@ -30,5 +28,6 @@ interface AsyncNavigatable : Navigatable {
    *
    * @param options the options of the caller. [NavigationOptions.requestFocus] holds the argument of [navigate].
    */
+  @ApiStatus.OverrideOnly
   suspend fun navigateAsync(options: NavigationOptions)
 }

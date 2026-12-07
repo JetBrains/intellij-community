@@ -358,6 +358,9 @@ com.intellij.openapi.wm.ToolWindowFactory
 - createMainPanelToolbar(com.intellij.openapi.Disposable):javax.swing.JComponent
 - createQuickAccessActions(com.intellij.openapi.Disposable):java.util.List
 - createQuickAccessComponent(com.intellij.openapi.Disposable):java.awt.Component
+*:com.intellij.platform.ide.navigation.AsyncNavigatable
+- com.intellij.pom.Navigatable
+- a:navigateAsync(com.intellij.platform.ide.navigation.NavigationOptions,kotlin.coroutines.Continuation):java.lang.Object
 com.intellij.platform.ide.navigation.NavigationOptions
 - *a:getRequestFocus():Z
 com.intellij.platform.ide.productMode.IdeProductMode
