@@ -13511,9 +13511,19 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReference.kt");
             }
 
+            @TestMetadata("boundCallableReferenceEscapedClassName.kt")
+            public void testBoundCallableReferenceEscapedClassName() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceEscapedClassName.kt");
+            }
+
             @TestMetadata("callableReferenceWithoutReceiver.kt")
             public void testCallableReferenceWithoutReceiver() throws Exception {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/callableReferenceWithoutReceiver.kt");
+            }
+
+            @TestMetadata("callableReferenceWithoutReceiverEscapedClassName.kt")
+            public void testCallableReferenceWithoutReceiverEscapedClassName() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/callableReferenceWithoutReceiverEscapedClassName.kt");
             }
 
             @TestMetadata("extensionFunction.kt")
@@ -13539,6 +13549,11 @@ public abstract class K2LocalInspectionTestGenerated extends AbstractK2LocalInsp
             @TestMetadata("insideBuilderSameName.kt")
             public void testInsideBuilderSameName() throws Exception {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/insideBuilderSameName.kt");
+            }
+
+            @TestMetadata("memberFunctionsOfEscapedClassName.kt")
+            public void testMemberFunctionsOfEscapedClassName() throws Exception {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/memberFunctionsOfEscapedClassName.kt");
             }
 
             @TestMetadata("memberFunctionsOfOuterClass.kt")
