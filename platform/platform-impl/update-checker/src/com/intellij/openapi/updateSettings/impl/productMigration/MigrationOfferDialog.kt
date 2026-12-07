@@ -7,7 +7,7 @@ import com.intellij.ide.ui.laf.darcula.ui.DarculaButtonUI
 import com.intellij.openapi.application.productMigration.MigrationBackground
 import com.intellij.openapi.application.productMigration.MIGRATION_PARAGRAPH_LINE_HEIGHT
 import com.intellij.openapi.application.productMigration.MigrationImageData
-import com.intellij.openapi.application.productMigration.migrationSvgIcon
+import com.intellij.openapi.application.productMigration.migrationLogoIcon
 import com.intellij.openapi.application.productMigration.plainTextArea
 import com.intellij.openapi.application.productMigration.plainTextButton
 import com.intellij.openapi.application.productMigration.plainTextLink
@@ -239,7 +239,7 @@ internal class MigrationOfferDialog(
   }
 
   private fun svgIcon(image: MigrationImageData, maxWidth: Int, maxHeight: Int): Icon =
-    migrationSvgIcon(image, maxWidth, maxHeight, isDark = !JBColor.isBright())
+    migrationLogoIcon(image, maxWidth, maxHeight) { !JBColor.isBright() }
 }
 
 /** An icon drawn [offset] lower than its own top, so it lines up with the first line of the text next to it. */

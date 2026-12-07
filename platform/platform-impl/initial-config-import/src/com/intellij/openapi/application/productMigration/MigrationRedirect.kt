@@ -277,8 +277,8 @@ fun showMigrationRedirect(
     // the logo variant follows the real background of the look and feel
     val isDark = ColorUtil.isDark(UIUtil.getPanelBackground())
     val logoSize = JBUI.scale(MIGRATION_LOGO_SIZE)
-    val sourceLogo = migrationSvgIcon(content.sourceLogo, logoSize, logoSize, isDark)
-    val targetLogo = migrationSvgIcon(content.targetLogo, logoSize, logoSize, isDark)
+    val sourceLogo = migrationLogoIcon(content.sourceLogo, logoSize, logoSize) { isDark }
+    val targetLogo = migrationLogoIcon(content.targetLogo, logoSize, logoSize) { isDark }
     LOG.info("the migration redirect window is shown")
     showWindow(content, sourceLogo, targetLogo)
   }

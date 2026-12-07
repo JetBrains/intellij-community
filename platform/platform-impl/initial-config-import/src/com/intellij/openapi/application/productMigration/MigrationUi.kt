@@ -46,8 +46,7 @@ internal const val HTML_DISABLE_PROPERTY = "html.disable"
 class MigrationImageData(val light: ByteArray, val dark: ByteArray)
 
 /** Renders the [isDark] variant of [image] so that it fits into [maxWidth] and [maxHeight]. */
-@ApiStatus.Internal
-fun migrationSvgIcon(image: MigrationImageData, maxWidth: Int, maxHeight: Int, isDark: Boolean): Icon {
+private fun migrationSvgIcon(image: MigrationImageData, maxWidth: Int, maxHeight: Int, isDark: Boolean): Icon {
   val data = if (isDark) image.dark else image.light
   return migrationSvgIcon(data, getSvgDocumentSize(data), maxWidth, maxHeight)
 }
@@ -60,6 +59,58 @@ private fun migrationSvgIcon(data: ByteArray, size: java.awt.geom.Rectangle2D.Fl
   val context = ScaleContext.create()
   val rendered = renderSvgWithSize(ByteArrayInputStream(data), width, height, context.getScale(ScaleType.SYS_SCALE).toFloat())
   return JBImageIcon(ImageUtil.ensureHiDPI(rendered, context, width.toDouble(), height.toDouble()))
+}
+
+/**
+ * The [isDark] variant of [image], fitted into [maxWidth] and [maxHeight] and centered there. The icon always has this size.
+ * The picture renders outside the EDT, so the first paint of a theme draws nothing.
+ * A picture that cannot be drawn leaves the icon empty, and the log gets the reason.
+ */
+@ApiStatus.Internal
+fun migrationLogoIcon(image: MigrationImageData, maxWidth: Int, maxHeight: Int, isDark: () -> Boolean): Icon {
+  val pictures = ThemedRenderCache { dark -> migrationSvgIcon(image, maxWidth, maxHeight, dark) }
+  return object : Icon {
+    override fun getIconWidth(): Int = maxWidth
+    override fun getIconHeight(): Int = maxHeight
+    override fun paintIcon(c: java.awt.Component?, g: java.awt.Graphics, x: Int, y: Int) {
+      val picture = pictures.get(isDark(), c) ?: return
+      picture.paintIcon(c, g, x + (maxWidth - picture.iconWidth) / 2, y + (maxHeight - picture.iconHeight) / 2)
+    }
+  }
+}
+
+/**
+ * Renders a picture once for each theme, on a pooled thread. [render] gets `true` for the dark theme.
+ * The first [get] of a theme starts the render and returns `null`.
+ * When the picture is ready, the component of that call is painted again, and [get] returns the picture.
+ */
+private class ThemedRenderCache(private val render: (dark: Boolean) -> Icon) {
+  /** Only the EDT uses it. A theme maps to `null` while its picture is rendered, or when the picture cannot be drawn. */
+  private val pictures = HashMap<Boolean, Icon?>()
+
+  @RequiresEdt
+  fun get(dark: Boolean, component: java.awt.Component?): Icon? {
+    if (dark !in pictures) {
+      pictures[dark] = null
+      AppExecutorUtil.getAppExecutorService().execute {
+        val picture = try {
+          render(dark)
+        }
+        catch (e: Exception) {
+          rethrowControlFlowException(e)
+          logger<ThemedRenderCache>().warn("a picture of the migration window cannot be drawn", e)
+          null
+        }
+        if (picture != null) {
+          EventQueue.invokeLater {
+            pictures[dark] = picture
+            component?.repaint()
+          }
+        }
+      }
+    }
+    return pictures[dark]
+  }
 }
 
 /**
@@ -263,33 +314,11 @@ fun readMigrationPngSize(data: ByteArray): Dimension {
  */
 @ApiStatus.Internal
 class MigrationBackground(private val image: MigrationImageData, private val isDark: () -> Boolean) {
-  /** Only the EDT uses it. A theme maps to `null` while its picture is rendered, or when the picture cannot be drawn. */
-  private val icons = HashMap<Boolean, Icon?>()
+  private val pictures = ThemedRenderCache { dark -> createIcon(if (dark) image.dark else image.light) }
 
   @RequiresEdt
   fun paint(c: java.awt.Component, g: java.awt.Graphics, windowWidth: Int, @Suppress("UNUSED_PARAMETER") windowHeight: Int) {
-    val dark = isDark()
-    if (dark !in icons) {
-      icons[dark] = null
-      val data = if (dark) image.dark else image.light
-      AppExecutorUtil.getAppExecutorService().execute {
-        val icon = try {
-          createIcon(data)
-        }
-        catch (e: Exception) {
-          rethrowControlFlowException(e)
-          logger<MigrationBackground>().warn("the migration background picture cannot be drawn", e)
-          null
-        }
-        if (icon != null) {
-          EventQueue.invokeLater {
-            icons[dark] = icon
-            c.repaint()
-          }
-        }
-      }
-    }
-    icons[dark]?.let { it.paintIcon(c, g, windowWidth - it.iconWidth, 0) }
+    pictures.get(isDark(), c)?.let { it.paintIcon(c, g, windowWidth - it.iconWidth, 0) }
   }
 
   private fun createIcon(data: ByteArray): Icon {
