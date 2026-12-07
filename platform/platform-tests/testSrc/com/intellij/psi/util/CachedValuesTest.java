@@ -149,12 +149,13 @@ public class CachedValuesTest {
     assertEquals(1, recomputations.get());
   }
 
-  public void testRandomCheckStartsNoNestedRandomCheck() {
-    Registry.get("platform.random.idempotence.check.rate").setValue(1, getTestRootDisposable());
+  @Test
+  public void testRandomCheckStartsNoNestedRandomCheck(@TestDisposable Disposable testRootDisposable) {
+    Registry.get("platform.random.idempotence.check.rate").setValue(1, testRootDisposable);
     SimpleModificationTracker dependency = new SimpleModificationTracker();
     AtomicInteger innerComputations = new AtomicInteger();
     AtomicInteger outerComputations = new AtomicInteger();
-    CachedValuesManager manager = CachedValuesManager.getManager(getProject());
+    CachedValuesManager manager = CachedValuesManager.getManager(projectFixture.get());
     CachedValue<String> inner = manager.createCachedValue(() -> {
       innerComputations.incrementAndGet();
       return CachedValueProvider.Result.create("inner", dependency);
