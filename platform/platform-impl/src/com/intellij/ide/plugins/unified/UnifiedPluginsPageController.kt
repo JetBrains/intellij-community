@@ -335,10 +335,10 @@ internal class UnifiedPluginsPageController(
     val remaining = section.items.associateByTo(LinkedHashMap(), PluginItemState::pluginId)
     val leading = ArrayList<PluginItemState>()
     val dependenciesByMain = LinkedHashMap<PluginId, MutableList<PluginItemState>>()
-    for (group in section.recentInstallGroups) {
-      val rows = group.pluginIds.mapNotNull(remaining::remove)
-      if (group.mainPluginId in visibleIds && group.mainPluginId !in group.pluginIds) {
-        dependenciesByMain.getOrPut(group.mainPluginId) { ArrayList() }.addAll(rows)
+    for ((mainPluginId, pluginIds) in section.recentInstallGroups) {
+      val rows = pluginIds.mapNotNull(remaining::remove)
+      if (mainPluginId in visibleIds && mainPluginId !in pluginIds) {
+        dependenciesByMain.getOrPut(mainPluginId) { ArrayList() }.addAll(rows)
       }
       else {
         leading.addAll(rows)

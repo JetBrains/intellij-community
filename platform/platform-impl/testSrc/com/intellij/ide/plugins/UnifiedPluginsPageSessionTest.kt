@@ -46,6 +46,7 @@ import com.intellij.ide.plugins.unified.UnifiedPluginUpdateAllRequest
 import com.intellij.ide.plugins.unified.UnifiedPluginsPageActions
 import com.intellij.ide.plugins.unified.buildLocalSnapshot
 import com.intellij.ide.plugins.unified.buildMarketplaceSnapshot
+import com.intellij.ide.setToolTipText
 import com.intellij.ide.ui.LafManager
 import com.intellij.internal.statistic.FUCollectorTestCase
 import com.intellij.openapi.Disposable
@@ -198,7 +199,7 @@ internal class UnifiedPluginsPageSessionTest {
         installedPlugins = { emptyList() },
         onPluginInstalledFromDisk = { error("Unexpected disk installation") },
       )
-      val children = actions.group.getChildren(null)
+      val children = actions.group.getChildren(TestActionEvent.createTestEvent())
       val automaticUpdates = children.indexOfFirst {
         it.templatePresentation.text == IdeBundle.message("updates.plugins.autoupdate.settings.action")
       }
@@ -605,6 +606,7 @@ internal class UnifiedPluginsPageSessionTest {
       val minimumSize = header.minimumSize
 
       status.text = "Installing a plugin with a long name"
+      status.setToolTipText(HtmlChunk.html().addText(status.text))
       status.isVisible = true
       assertThat(header.preferredSize).isEqualTo(preferredSize)
       assertThat(header.minimumSize).isEqualTo(minimumSize)
@@ -614,7 +616,7 @@ internal class UnifiedPluginsPageSessionTest {
       assertThat(search.width).isEqualTo(search.preferredSize.width)
       assertThat(status.width).isPositive().isLessThan(status.preferredSize.width)
       assertThat(status.x + status.width).isLessThanOrEqualTo(header.width)
-      assertThat(status.getToolTipText(null)).isEqualTo(status.text)
+      assertThat(status.getToolTipText(null)).isEqualTo(status.toolTipText)
     }
     finally {
       Disposer.dispose(session)

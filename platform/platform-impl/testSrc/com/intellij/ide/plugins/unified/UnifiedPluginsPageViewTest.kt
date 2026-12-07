@@ -1397,7 +1397,7 @@ internal class UnifiedPluginsPageViewTest {
       fun type(component: Component, char: Char, modifiers: Int = 0): Boolean {
         source = component
         val event = KeyEvent(component, KeyEvent.KEY_TYPED, 0, modifiers, KeyEvent.VK_UNDEFINED, char)
-        return getKeyEventDispatchers().orEmpty().any { it.dispatchKeyEvent(event) }
+        return keyEventDispatchers.orEmpty().any { it.dispatchKeyEvent(event) }
       }
     }
     val host = ShowingContainer()

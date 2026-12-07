@@ -566,10 +566,11 @@ internal class UnifiedPluginsPageRealRowsTest {
         prepareForScrolling(view)
 
         val previewRows = factory.activeRows.values.toList()
+        val previewComponents = previewRows.map(RecordingRow::component).toTypedArray()
         val header = factory.keyboardOrder.first() as JToggleButton
         val footer = factory.keyboardOrder.last() as JToggleButton
         assertThat(footer.accessibleContext.accessibleName).isEqualTo(IdeBundle.message("plugins.configurable.show.hidden.row", 2))
-        assertThat(factory.keyboardOrder).containsExactlyElementsOf(listOf(header) + previewRows.map { it.component } + footer)
+        assertThat(factory.keyboardOrder).containsExactly(header, *previewComponents, footer)
 
         val originalFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
         val focusManager = object : DefaultKeyboardFocusManager() {
@@ -583,13 +584,13 @@ internal class UnifiedPluginsPageRealRowsTest {
           footer.actionMap.get(enterKey).actionPerformed(ActionEvent(footer, ActionEvent.ACTION_PERFORMED, null))
 
           assertThat(footer.accessibleContext.accessibleName).isEqualTo(IdeBundle.message("plugins.configurable.show.less"))
-          val expandedRows = items.map { factory.row(sectionId, it).component }
-          assertThat(factory.keyboardOrder).containsExactlyElementsOf(listOf(header) + expandedRows + footer)
+          val expandedRows = items.map { factory.row(sectionId, it).component }.toTypedArray()
+          assertThat(factory.keyboardOrder).containsExactly(header, *expandedRows, footer)
           assertThat(previewRows.last().lastFocusCause).isEqualTo(FocusEvent.Cause.TRAVERSAL)
           assertThat(controller.state.value.selectedOccurrences).containsExactly(selected)
 
           footer.actionMap.get(enterKey).actionPerformed(ActionEvent(footer, ActionEvent.ACTION_PERFORMED, null))
-          assertThat(factory.keyboardOrder).containsExactlyElementsOf(listOf(header) + previewRows.map { it.component } + footer)
+          assertThat(factory.keyboardOrder).containsExactly(header, *previewComponents, footer)
           assertThat(controller.state.value.selectedOccurrences).containsExactly(selected)
         }
         finally {
@@ -1153,7 +1154,7 @@ internal class UnifiedPluginsPageRealRowsTest {
 
   private fun categoryAction(header: JComponent): AnAction {
     val group = componentsOfType(header, ActionButton::class.java).single().action as ActionGroup
-    return group.getChildren(null).single()
+    return group.getChildren(TestActionEvent.createTestEvent(group)).single()
   }
 
   private fun updatedText(action: AnAction): String? {
