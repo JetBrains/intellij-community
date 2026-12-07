@@ -62,6 +62,7 @@ class MPSProperties : JetBrainsProductProperties() {
             "intellij.platform.configurationStore.impl",
             "intellij.platform.diagnostic.startUpPerformanceReporter",
             "intellij.platform.jps.build.javac.rt",
+            "intellij.java.compiler.externalJavac",
             "intellij.platform.resources",
             "intellij.platform.resources.en",
             "intellij.platform.ide.codeinsight.inline",
