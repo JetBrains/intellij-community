@@ -3,21 +3,18 @@ package com.intellij.openapi.fileEditor
 
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.UiDataProvider
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.awt.RelativePoint
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * One editor tab of one window: its project, its pin and preview flags, and the operations of a user on it.
+ * One editor tab of one window: its file, its pin and preview flags, and the operations of a user on it.
  * Two keys are equal only when they are the same object.
  */
 @ApiStatus.Experimental
 @ApiStatus.NonExtendable
 interface EditorTabKey : UiDataProvider {
-  val project: Project
-
   /** The file of the tab. */
   val file: VirtualFile
 

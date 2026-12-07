@@ -5,7 +5,6 @@ import com.intellij.ide.actions.ShowFilePathAction
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.fileEditor.EditorTabKey
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.awt.RelativePoint
 
@@ -14,9 +13,6 @@ internal class EditorTabKeyImpl(
   @JvmField internal val window: EditorWindow,
   @JvmField internal val composite: EditorComposite,
 ) : EditorTabKey {
-  override val project: Project
-    get() = composite.project
-
   override val file: VirtualFile
     get() = composite.file
 

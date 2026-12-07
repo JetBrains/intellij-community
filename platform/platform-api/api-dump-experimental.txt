@@ -215,7 +215,6 @@ f:com.intellij.openapi.fileEditor.CreatedFileEditorSinkKt
 - com.intellij.openapi.actionSystem.UiDataProvider
 - a:close():V
 - a:getFile():com.intellij.openapi.vfs.VirtualFile
-- a:getProject():com.intellij.openapi.project.Project
 - a:isPinned():Z
 - a:isPreview():Z
 - a:select(Z):V

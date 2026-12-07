@@ -45,7 +45,6 @@ internal class EditorTabKeyTest {
 
     val key = EditorTabKeyImpl(window, composite)
 
-    assertThat(key.project).isSameAs(projectFixture.get())
     assertThat(key.file).isSameAs(composite.file)
     assertThat(key.isPinned).isEqualTo(composite.isPinned).isTrue()
     assertThat(key.isPreview).isEqualTo(composite.isPreview)
