@@ -20,6 +20,7 @@ class MonolithAndSplitModeClassTemplateProvider :
 
   override fun provideClassTemplateInvocationContexts(context: ExtensionContext): Stream<out ClassTemplateInvocationContext> {
     val modesToRun = getClassTemplateModesToRun(context)
+    checkMethodModesAreClassModes(context.requiredTestClass, modesToRun)
     logOutput("Test class ${context.testClass.getOrNull()} will be run in modes: $modesToRun")
 
     return modesToRun.asSequence().map { mode -> createClassInvocationContext(mode) }.asStream()
