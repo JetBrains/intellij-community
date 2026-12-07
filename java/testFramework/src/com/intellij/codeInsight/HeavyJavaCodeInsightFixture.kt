@@ -23,6 +23,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
+import com.intellij.openapi.fileEditor.impl.EditorHistoryManager
 import com.intellij.openapi.fileEditor.impl.LoadTextUtil
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.FileTypeRegistry
@@ -106,6 +107,7 @@ import java.util.function.Supplier
  * A PSI read of the test needs a read action.
  *
  * Create it with [heavyJavaCodeInsightFixture]. A sub-fixture overrides the `protected open` hooks.
+ * The `heavyJavaCodeInsightFixture` overload with a project fixture gives a project that the tests of a class share.
  */
 @TestOnly
 open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: String) {
@@ -118,6 +120,7 @@ open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: Strin
     internal val testClass: Class<*>,
     internal val testMethod: Method,
     internal val isTestDataProject: Boolean,
+    internal val isSharedProject: Boolean = false,
   )
 
   val project: Project = context.project
@@ -125,6 +128,7 @@ open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: Strin
   private val testClass: Class<*> = context.testClass
   private val testMethod: Method = context.testMethod
   private val isTestDataProject: Boolean = context.isTestDataProject
+  private val isSharedProject: Boolean = context.isSharedProject
 
   /**
    * The disposable of the test. The fixture disposes it after the test, before the project closes.
@@ -195,10 +199,14 @@ open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: Strin
   /**
    * Creates the main module of the project. By default, it is a Java module in the project directory.
    * For a project from the test data, it is the first module of the project.
+   * For a shared project, it is a new Java module in the temporary directory of the test, and the fixture disposes it after the test.
    */
   protected open fun createMainModule(): Module {
     if (isTestDataProject) {
       return ModuleManager.getInstance(project).modules.first()
+    }
+    if (isSharedProject) {
+      return createModule(tempRoot.resolve(FileUtil.sanitizeFileName(testMethod.name, false) + ModuleFileType.DOT_DEFAULT_EXTENSION))
     }
     val moduleFile = project.stateStore.projectBasePath.resolve(project.name + ".iml")
     val module = WriteAction.computeAndWait<Module, RuntimeException> {
@@ -244,11 +252,12 @@ open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: Strin
   /**
    * Adds [jdk] to the JDK table and makes it the JDK of each module.
    * It is `setUpJdk` of [com.intellij.testFramework.JavaProjectTestCase], with the JDK as a parameter.
+   * The JDK stays in the table until the project closes. For a shared project, it stays until the end of the test.
    */
   fun setUpJdk(jdk: Sdk) {
     val jdkTable = ProjectJdkTable.getInstance()
     if (jdkTable.allJdks.none { it === jdk }) {
-      WriteAction.runAndWait<RuntimeException> { jdkTable.addJdk(jdk, project) }
+      WriteAction.runAndWait<RuntimeException> { jdkTable.addJdk(jdk, if (isSharedProject) testRootDisposable else project) }
     }
     for (module in ModuleManager.getInstance(project).modules) {
       ModuleRootModificationUtil.setModuleSdk(module, jdk)
@@ -264,6 +273,9 @@ open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: Strin
       {
         runInEdtAndWait {
           FileEditorManagerEx.getInstanceEx(project).closeAllFiles()
+          if (isSharedProject) {
+            EditorHistoryManager.getInstance(project).removeAllFiles()
+          }
           editor = null
           file = null
           CodeStyleSettingsManager.getInstance(project).dropTemporarySettings()
@@ -407,6 +419,23 @@ open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: Strin
     modulesToDispose.add(module)
     IndexingTestUtil.waitUntilIndexesAreReady(project)
     return module
+  }
+
+  /**
+   * Loads the module files [modulePaths] into the project in one change of the module model, as `prepareProject` of a
+   * [com.intellij.refactoring.MultiFileTestCase] subclass does it. A module dependency between the files is resolved at once.
+   * The fixture disposes the modules after the test.
+   */
+  fun loadModules(modulePaths: List<Path>): List<Module> {
+    val modules = WriteAction.computeAndWait<List<Module>, Exception> {
+      val model = ModuleManager.getInstance(project).getModifiableModel()
+      val result = modulePaths.map { model.loadModule(it) }
+      model.commit()
+      result
+    }
+    modulesToDispose.addAll(modules)
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
+    return modules
   }
 
   /**
@@ -993,6 +1022,57 @@ open class HeavyJavaCodeInsightFixture(context: Context, val testDataPath: Strin
     ): TestFixture<HeavyJavaCodeInsightFixture> =
       heavyJavaCodeInsightSubFixture("heavyJavaCodeInsightFixture", testDataProjectDir) { context ->
         HeavyJavaCodeInsightFixture(context, testDataPath)
+      }
+
+    /**
+     * Creates a [HeavyJavaCodeInsightFixture] on the project of [projectFixture]. Declare it as an instance field.
+     * [testDataPath] is the prefix of each test data path of the helpers.
+     * See [heavyJavaCodeInsightSubFixture] with a project fixture for the lifecycle.
+     */
+    @TestOnly
+    @JvmStatic
+    fun heavyJavaCodeInsightFixture(
+      projectFixture: TestFixture<Project>,
+      testDataPath: String,
+    ): TestFixture<HeavyJavaCodeInsightFixture> =
+      heavyJavaCodeInsightSubFixture(projectFixture, "heavyJavaCodeInsightFixture") { context ->
+        HeavyJavaCodeInsightFixture(context, testDataPath)
+      }
+
+    /**
+     * Creates a sub-fixture of [HeavyJavaCodeInsightFixture] with [create] on the project of [projectFixture].
+     * Declare [projectFixture] in a static field or in a companion object, so that the tests of a class share the project.
+     * Open the project after its creation.
+     *
+     * Each test gets a new main module in its temporary directory. The fixture disposes the main module and the loaded modules
+     * after the test, and the JDK of [setUpJdk] goes out of the JDK table.
+     * The language level and the project SDK stay set on the project. A project service keeps its state from an earlier test.
+     * The fixture calls `setUp` before the test and `tearDown` after it, as [heavyJavaCodeInsightSubFixture] does.
+     */
+    @TestOnly
+    @JvmStatic
+    fun <T : HeavyJavaCodeInsightFixture> heavyJavaCodeInsightSubFixture(
+      projectFixture: TestFixture<Project>,
+      debugName: String,
+      create: (Context) -> T,
+    ): TestFixture<T> =
+      testFixture(debugName) { testContext ->
+        val project = projectFixture.init()
+        val tempRoot = tempPathFixture().init()
+        val extensionContext = testContext.extensionContext
+        val context = Context(project, tempRoot, extensionContext.requiredTestClass, extensionContext.requiredTestMethod,
+                              isTestDataProject = false, isSharedProject = true)
+        val fixture = create(context)
+        try {
+          fixture.setUp()
+        }
+        catch (e: Throwable) {
+          runCatching { fixture.tearDown() }.exceptionOrNull()?.let { e.addSuppressed(it) }
+          throw e
+        }
+        initialized(fixture) {
+          fixture.tearDown()
+        }
       }
 
     /**
