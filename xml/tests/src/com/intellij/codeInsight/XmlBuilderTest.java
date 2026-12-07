@@ -21,11 +21,15 @@ package com.intellij.codeInsight;
 
 import com.intellij.psi.impl.source.parsing.xml.XmlBuilder;
 import com.intellij.psi.impl.source.parsing.xml.XmlBuilderDriver;
-import com.intellij.testFramework.LightJavaCodeInsightTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 
-public class XmlBuilderTest extends LightJavaCodeInsightTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class XmlBuilderTest {
   private static class TestXmlBuilder implements XmlBuilder {
     private final StringBuilder builder = new StringBuilder();
     private final StringBuilder currentPhysicalText = new StringBuilder();
@@ -92,6 +96,7 @@ public class XmlBuilderTest extends LightJavaCodeInsightTestCase {
     }
   }
   
+  @Test
   public void testEmptyXml() {
     doTest("<root/>", """
       TAG: name='root' namespace=''
@@ -99,6 +104,7 @@ public class XmlBuilderTest extends LightJavaCodeInsightTestCase {
       """, XmlBuilder.ProcessingOrder.TAGS_AND_ATTRIBUTES);
   }
 
+  @Test
   public void testRealJspx() {
     doTest(
       /* Test: */
@@ -142,6 +148,7 @@ public class XmlBuilderTest extends LightJavaCodeInsightTestCase {
       XmlBuilder.ProcessingOrder.TAGS_AND_ATTRIBUTES);
   }
 
+  @Test
   public void testRealJspxNoAttributes() {
     doTest(
       /* Test: */
@@ -176,6 +183,7 @@ public class XmlBuilderTest extends LightJavaCodeInsightTestCase {
   }
 
 
+  @Test
   public void testNamespaceOverride() {
     doTest(
       """
@@ -205,6 +213,7 @@ public class XmlBuilderTest extends LightJavaCodeInsightTestCase {
       XmlBuilder.ProcessingOrder.TAGS_AND_ATTRIBUTES);
   }
 
+  @Test
   public void testSimpleEntityResolution() {
     doTest(
       "<root>&lt;</root>",
@@ -216,6 +225,7 @@ public class XmlBuilderTest extends LightJavaCodeInsightTestCase {
       XmlBuilder.ProcessingOrder.TAGS_AND_TEXTS);
   }
 
+  @Test
   public void testCDATA() {
     doTest(
       "<root><![CDATA[<asis/>]]></root>",
@@ -228,6 +238,7 @@ public class XmlBuilderTest extends LightJavaCodeInsightTestCase {
     );
   }
 
+  @Test
   public void testErrors() {
     doTest(
       "<root>" +
@@ -252,6 +263,7 @@ public class XmlBuilderTest extends LightJavaCodeInsightTestCase {
     );
   }
 
+  @Test
   public void testComments() {
     doTest(
       """

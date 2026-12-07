@@ -23,30 +23,44 @@ import com.intellij.codeInspection.ex.InspectionProfileImpl;
 import com.intellij.ide.highlighter.HtmlFileType;
 import com.intellij.openapi.project.Project;
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * @author Bas Leijdekkers
  */
-public class HtmlMissingClosingTagInspectionTest extends BasePlatformTestCase {
+@TestApplication
+public class HtmlMissingClosingTagInspectionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
 
+  @Test
   public void testImgElement() {
     highlightTest("<html><body><img></body></html>");
   }
 
+  @Test
   public void testIncompleteElement() {
     highlightTest("<html><table><error descr=\"Element table is not closed\"><</error>/html>");
   }
 
+  @Test
   public void testPElement() {
     quickfixTest("<html><<warning descr=\"Element <p> is missing an end tag\">p</warning><caret>>Behold!</html>", "<html><p>Behold!</p></html>", "Add </p>");
   }
 
+  @Test
   public void testCollapsedEmptyTag() {
     highlightTest("<html><body><App/></body></html>");
   }
@@ -57,6 +71,7 @@ public class HtmlMissingClosingTagInspectionTest extends BasePlatformTestCase {
   }
 
   protected void highlightTest(@Language("HTML") String code) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final LocalInspectionTool inspection = getInspection();
     myFixture.enableInspections(inspection);
     final HighlightDisplayKey displayKey = HighlightDisplayKey.find(inspection.getShortName());
@@ -71,6 +86,7 @@ public class HtmlMissingClosingTagInspectionTest extends BasePlatformTestCase {
   }
 
   protected void quickfixTest(@Language("HTML") String before, @Language("HTML") String after, String hint) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     highlightTest(before);
     final IntentionAction intention = findIntention(hint);
     assertNotNull(intention);
@@ -79,11 +95,12 @@ public class HtmlMissingClosingTagInspectionTest extends BasePlatformTestCase {
   }
 
   protected IntentionAction findIntention(@NotNull final String hint) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final List<IntentionAction> allIntentions = myFixture.getAvailableIntentions();
     final List<IntentionAction> intentions =
       allIntentions.stream().filter(action -> action.getText().startsWith(hint)).limit(2).toList();
-    Assert.assertFalse("\"" + hint + "\" not in " + intentions, intentions.isEmpty());
-    Assert.assertFalse("Too many quickfixes found for \"" + hint + "\": " + intentions + "]", intentions.size() > 1);
+    assertFalse(intentions.isEmpty(), "\"" + hint + "\" not in " + intentions);
+    assertFalse(intentions.size() > 1, "Too many quickfixes found for \"" + hint + "\": " + intentions + "]");
     return intentions.get(0);
   }
 }

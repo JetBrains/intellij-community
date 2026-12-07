@@ -2,8 +2,11 @@ package com.intellij.psi.html;
 
 import com.intellij.html.embedding.HtmlEmbeddedContentSupport;
 import com.intellij.ide.highlighter.HtmlFileType;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
@@ -11,21 +14,46 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiFileFactory;
 import com.intellij.psi.impl.DebugUtil;
 import com.intellij.testFramework.ExtensionTestUtil;
-import com.intellij.testFramework.LightIdeaTestCase;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 
-public class HtmlParseTest extends LightIdeaTestCase {
-  private static final String BASE_PATH = "/xml/tests/testData/psi/old/html/";
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
+@TestApplication
+public class HtmlParseTest {
+  private static final String BASE_PATH = "/xml/tests/testData/psi/old/html/";
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  private String testMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+  }
+
+  private String getTestName(boolean lowercaseFirstLetter) {
+    String name = testMethodName.startsWith("test") ? testMethodName.substring("test".length()) : testMethodName;
+    if (name.isEmpty() || !lowercaseFirstLetter) return name;
+    return Character.toLowerCase(name.charAt(0)) + name.substring(1);
+  }
+
+  @Test
   public void testSimpleParse() throws Exception {
     String result = getTreeTextByText("<html></html>");
     assertResult("simple.txt",result);
@@ -200,6 +228,7 @@ public class HtmlParseTest extends LightIdeaTestCase {
     assertResult("ManyLis.txt",result);
   }
 
+  @Test
   public void testWellFormedBlockTags() throws Exception {
     @NonNls String s = """
       <html><h3>
@@ -213,16 +242,19 @@ public class HtmlParseTest extends LightIdeaTestCase {
     assertResult("WellFormedBlockLevelTags.txt",result);
   }
 
+  @Test
   public void testCustomFile() throws Exception {
     String s = getTreeTextByFile("contact.html");
     assertResult("CustomFile.txt",s);
   }
 
+  @Test
   public void testConditionalComments() throws Exception {
     String s = getTreeTextByFile("conditional.html");
     assertResult("conditional.txt",s);
   }
 
+  @Test
   public void testErrorParse() throws Exception {
     String result = getTreeTextByText("""
                                         <tag>
@@ -428,36 +460,43 @@ public class HtmlParseTest extends LightIdeaTestCase {
     assertResult("UnclosedTag4.txt",result);
   }
 
+  @Test
   public void testCustomFile2() throws Exception {
     String result = getTreeTextByFile("IDEADEV-6816.html");
     assertResult("IDEADEV-6816.txt",result);
   }
 
+  @Test
   public void testCustomFile3() throws Throwable {
     String result = getTreeTextByFile("IDEA-4597.html");
     assertResult("IDEA-4597.txt",result);
   }
 
+  @Test
   public void testCustomFile4() throws Exception {
     String result = getTreeTextByFile("IDEADEV-13898.html");
     assertResult("IDEADEV-13898.txt",result);
   }
 
+  @Test
   public void testCustomFile5() throws Exception {
     String result = getTreeTextByFile("WEB-8731.html");
     assertResult("WEB-8731.txt", result);
   }
 
+  @Test
   public void testCustomFile6() throws Exception {
     String result = getTreeTextByFile("WEB-11115.html");
     assertResult("WEB-11115.txt", result);
   }
 
+  @Test
   public void testForbiddenEnd() throws Exception {
     String result = getTreeTextByFile("WEB-6626.html");
     assertResult("WEB-6626.txt", result);
   }
 
+  @Test
   public void testAutoCloseBy() throws Exception {
     String result = getTreeTextByFile("WEB-2411.html");
     assertResult("WEB-2411.txt", result);
@@ -469,64 +508,75 @@ public class HtmlParseTest extends LightIdeaTestCase {
     assertResult("th.txt", result);
   }
 
+  @Test
   public void testWeb11061() throws Exception {
     String result = getTreeTextByFile("WEB-11061.html");
     assertResult("WEB-11061.txt", result);
   }
 
+  @Test
   public void testWeb11032() throws Exception {
     String result = getTreeTextByFile("WEB-11032.html");
     assertResult("WEB-11032.txt", result);
   }
 
+  @Test
   public void testWeb14928() throws Exception {
     String result = getTreeTextByFile("WEB-14928.html");
     assertResult("WEB-14928.txt", result);
   }
 
+  @Test
   public void testWeb15932() throws Exception {
     String result = getTreeTextByFile("WEB-15932.html");
     assertResult("WEB-15932.txt", result);
   }
 
+  @Test
   public void testWeb17192() throws Exception {
     String result = getTreeTextByFile("WEB-17192.html");
     assertResult("WEB-17192.txt", result);
   }
 
+  @Test
   public void testWeb17998() throws Exception {
     String result = getTreeTextByFile("WEB-17998.html");
     assertResult("WEB-17998.txt", result);
   }
 
+  @Test
   public void testWeb19451() throws Exception {
     String result = getTreeTextByFile("WEB-19451.html");
     assertResult("WEB-19451.txt", result);
   }
 
+  @Test
   public void testWeb27570() throws Exception {
     String result = getTreeTextByFile("WEB-27570.html");
     assertResult("WEB-27570.txt", result);
   }
 
+  @Test
   public void testWeb28136() throws Exception {
     String result = getTreeTextByFile("WEB-28136.html");
     assertResult("WEB-28136.txt", result);
   }
 
+  @Test
   public void testAngular2Attributes() throws Exception {
     String result = getTreeTextByFile("Angular2.html");
     assertResult("Angular2.txt", result);
   }
 
+  @Test
   @PerformanceUnitTest
-  public void testParsePerformance() throws Exception {
+  public void testParsePerformance(@TestDisposable Disposable disposable) throws Exception {
     ExtensionTestUtil.maskExtensions(HtmlEmbeddedContentSupport.EP_NAME,
-                                     ContainerUtil.emptyList(), getTestRootDisposable());
+                                     ContainerUtil.emptyList(), disposable);
     ExtensionTestUtil.maskExtensions(ExtensionPointName.create("com.intellij.html.scriptContentProvider"),
-                                     ContainerUtil.emptyList(), getTestRootDisposable());
+                                     ContainerUtil.emptyList(), disposable);
     final Ref<String> result = Ref.create();
-    Benchmark.newBenchmark("Parsing", () -> result.set(getTreeTextByFile("index-all.html"))).start();
+    Benchmark.newBenchmark("Parsing", () -> result.set(getTreeTextByFile("index-all.html"))).runAsStressTest().start();
     assertResult("Performance.txt", result.get());
   }
 
@@ -535,9 +585,11 @@ public class HtmlParseTest extends LightIdeaTestCase {
   }
 
   private String getTreeTextByText(@NonNls String text) throws IncorrectOperationException {
-    PsiFile fileFromText = PsiFileFactory.getInstance(getProject()).createFileFromText("test.html", HtmlFileType.INSTANCE, text);
-    assertEquals("trees should be equals",text,fileFromText.getText());
-    return DebugUtil.psiTreeToString(fileFromText, true).trim();
+    return ReadAction.computeBlocking(() -> {
+      PsiFile fileFromText = PsiFileFactory.getInstance(projectFixture.get()).createFileFromText("test.html", HtmlFileType.INSTANCE, text);
+      assertEquals(text, fileFromText.getText(), "trees should be equals");
+      return DebugUtil.psiTreeToString(fileFromText, true).trim();
+    });
   }
 
   private static void assertResult(@NonNls String targetDataName, final String text) throws Exception {
@@ -568,31 +620,38 @@ public class HtmlParseTest extends LightIdeaTestCase {
     assertResult(getTestName(false) + ".txt",  getTreeTextByFile(getTestName(false)+".html"));
   }
 
+  @Test
   public void testCommentText() throws Exception{
     getTreeTextAndAssertResult();
   }
 
+  @Test
   public void testEntityInComments() throws Exception{
     getTreeTextAndAssertResult();
   }
 
 
+  @Test
   public void testTagsInComment()throws Exception{
     getTreeTextAndAssertResult();
   }
 
+  @Test
   public void testSpaceAfterAttrName()throws Exception{
     getTreeTextAndAssertResult();
   }
 
+  @Test
   public void testClosedParagraphWithTagInside() throws Throwable {
     getTreeTextAndAssertResult();
   }
 
+  @Test
   public void testParserStackOverflow() throws Throwable {
     getTreeTextByFile(getTestName(false) + ".html");
   }
 
+  @Test
   public void testParserStackOverflow2() {
 
     Runnable runnable = () -> ApplicationManager.getApplication().runReadAction(() -> {
@@ -613,18 +672,22 @@ public class HtmlParseTest extends LightIdeaTestCase {
     runnable.run();
   }
 
+  @Test
   public void testParserStackOverflow3() throws Throwable {
     getTreeTextByFile(getTestName(false) + ".html");
   }
 
+  @Test
   public void testScriptTag() throws Exception {
     getTreeTextAndAssertResult();
   }
 
+  @Test
   public void testDoNotSplitTextOnEntity() throws Throwable {
     getTreeTextAndAssertResult();
   }
 
+  @Test
   public void testCaptionTag() throws Throwable {
     getTreeTextAndAssertResult();
   }

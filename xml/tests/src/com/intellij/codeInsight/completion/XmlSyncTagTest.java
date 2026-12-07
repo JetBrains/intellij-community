@@ -17,15 +17,26 @@ package com.intellij.codeInsight.completion;
 
 import com.intellij.ide.highlighter.XmlFileType;
 import com.intellij.openapi.fileTypes.FileType;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
 /**
  * @author Dennis.Ushakov
  */
-public abstract class XmlSyncTagTest extends BasePlatformTestCase {
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+public abstract class XmlSyncTagTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  protected CodeInsightTestFixture myFixture;
+
+  @BeforeEach
+  void setUpSyncTagFixture() {
+    myFixture = codeInsightFixture.get();
     myFixture.setCaresAboutInjection(false);
   }
 
@@ -34,13 +45,15 @@ public abstract class XmlSyncTagTest extends BasePlatformTestCase {
   }
 
   protected void doTest(final FileType fileType, final String text, final String toType, final String result) {
-    myFixture.configureByText(fileType, text);
-    type(toType);
-    myFixture.checkResult(result);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.configureByText(fileType, text);
+      type(toType);
+      myFixture.checkResult(result);
+    });
   }
 
   protected void type(String toType) {
-    myFixture.type(toType);
+    EdtTestUtil.runInEdtAndWait(() -> myFixture.type(toType));
   }
 
   protected void doTestCompletion(final String text, final String toType, final String result) {
@@ -51,9 +64,11 @@ public abstract class XmlSyncTagTest extends BasePlatformTestCase {
                                   final String text,
                                   final String toType,
                                   final String result) {
-    myFixture.configureByText(fileType, text);
-    myFixture.completeBasic();
-    if (toType != null) myFixture.type(toType);
-    myFixture.checkResult(result);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.configureByText(fileType, text);
+      myFixture.completeBasic();
+      if (toType != null) myFixture.type(toType);
+      myFixture.checkResult(result);
+    });
   }
 }

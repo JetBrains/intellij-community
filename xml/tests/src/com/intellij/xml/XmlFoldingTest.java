@@ -15,24 +15,50 @@
  */
 package com.intellij.xml;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 
-public class XmlFoldingTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
+@TestApplication
+public class XmlFoldingTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
+  }
+
+  @Test
   public void testTagFolding() { doTest(); }
 
+  @Test
   public void testStyleAttributeFolding() { doTest(); }
+  @Test
   public void testStyleAttributeFolding2() { doTest(".xml"); }
 
+  @Test
   public void testEntities() { doTest(); }
 
+  @Test
   public void testHtmlInHtml() { doTest(); }
 
+  @Test
   public void testDataUri() { doTest(); }
 
+  @Test
   public void testCustomRegions() { doTest(); }
 
   private void doTest() {
@@ -40,16 +66,15 @@ public class XmlFoldingTest extends BasePlatformTestCase {
   }
 
   private void doTest(String extension) {
-    myFixture.testFolding(getTestDataPath() + getTestName(true) + extension);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.testFolding(getTestDataPath() + PlatformTestUtil.getTestName(testMethodName, true) + extension);
   }
 
-  @Override
-  protected String getBasePath() {
+  private String getBasePath() {
     return "/xml/tests/testData/folding/";
   }
 
-  @Override
-  protected String getTestDataPath() {
+  private String getTestDataPath() {
     return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + getBasePath();
   }
 }

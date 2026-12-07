@@ -23,56 +23,87 @@ import com.intellij.codeInsight.lookup.LookupManager;
 import com.intellij.codeInsight.lookup.impl.LookupImpl;
 import com.intellij.codeInsight.lookup.impl.LookupManagerImpl;
 import com.intellij.openapi.command.WriteCommandAction;
-import com.intellij.testFramework.LightJavaCodeInsightTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+
 @SuppressWarnings({"ALL"})
-public class XmlSmartEnterTest extends LightJavaCodeInsightTestCase {
+@TestApplication
+public class XmlSmartEnterTest {
   private static final String BASE_PATH = "/smartEnter";
+
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testMethodName;
   private LookupElement[] myItems;
 
-  public void testSmartFinish1() throws Throwable {
-    doCompletionPopupTest(getTestName(false));
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
   }
 
+  @Test
+  public void testSmartFinish1() throws Throwable {
+    doCompletionPopupTest(PlatformTestUtil.getTestName(testMethodName, false));
+  }
+
+  @Test
   public void testSmartFinish2() throws Throwable {
     boolean old = CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_CODE_COMPLETION;
     CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_CODE_COMPLETION = false;
     try {
-      doCompletionPopupTest(getTestName(false));
+      doCompletionPopupTest(PlatformTestUtil.getTestName(testMethodName, false));
     }
     finally {
       CodeInsightSettings.getInstance().AUTOCOMPLETE_ON_CODE_COMPLETION = old;
     }
   }
 
+  @Test
   public void testSmartFinish3() throws Exception {
     doSmartEnterTest("SmartFinish1");
   }
 
+  @Test
   public void testSmartFinish4() throws Exception {
     doSmartEnterTest("SmartFinish2");
   }
 
+  @Test
   public void testSmartFinish5() throws Exception {
     doSmartEnterTest("SmartFinish3");
   }
 
+  @Test
   public void testSmartFinish_IDEADEV_29628() throws Exception {
     doSmartEnterTest("IDEADEV_29628");
   }
 
+  @Test
   public void testSmartFinishWithWrongAttribute() throws Exception {
     doSmartEnterTest("WrongAttribute");
   }
 
+  @Test
   public void testOpenAttribute() throws Exception {
     doSmartEnterTest("OpenAttribute");
   }
 
+  @Test
   public void testComplete1() throws Exception {
     _doTest("Tag.xml", "Tag_after.xml");
   }
@@ -81,35 +112,40 @@ public class XmlSmartEnterTest extends LightJavaCodeInsightTestCase {
     _doTestCompletion(baseName + ".xml", baseName + "_after.xml");
   }
 
+  @Test
   public void testSmartCloseTag() throws Exception {
-    configureByFile(BASE_PATH + "/" + "CompleteMissingTag.xml");
+    codeInsightFixture.get().configureByFile(BASE_PATH + "/" + "CompleteMissingTag.xml");
     performSmartEnterAction();
-    checkResultByFile("", BASE_PATH + "/" + "CompleteMissingTag_after_1.xml", true);
+    codeInsightFixture.get().checkResultByFile(BASE_PATH + "/" + "CompleteMissingTag_after_1.xml", true);
     performSmartEnterAction();
-    checkResultByFile("", BASE_PATH + "/" + "CompleteMissingTag_after_2.xml", true);
+    codeInsightFixture.get().checkResultByFile(BASE_PATH + "/" + "CompleteMissingTag_after_2.xml", true);
     performSmartEnterAction();
-    checkResultByFile("", BASE_PATH + "/" + "CompleteMissingTag_after_3.xml", true);
+    codeInsightFixture.get().checkResultByFile(BASE_PATH + "/" + "CompleteMissingTag_after_3.xml", true);
     performSmartEnterAction();
-    checkResultByFile("", BASE_PATH + "/" + "CompleteMissingTag_after_4.xml", true);
+    codeInsightFixture.get().checkResultByFile(BASE_PATH + "/" + "CompleteMissingTag_after_4.xml", true);
     performSmartEnterAction();
-    checkResultByFile("", BASE_PATH + "/" + "CompleteMissingTag_after_5.xml", true);
+    codeInsightFixture.get().checkResultByFile(BASE_PATH + "/" + "CompleteMissingTag_after_5.xml", true);
   }
 
+  @Test
   public void testSmartCloseTag2() throws Exception {
     _doTest("idea103417_1.xml", "idea103417_1_after.xml");
     _doTest("idea103417_2.xml", "idea103417_2_after.xml");
   }
 
+  @Test
   public void testEmptyHtml() throws Exception {
     _doTestCompletion("EmptyHtml.html", "EmptyHtml_after.html");
     _doTestCompletion("EmptyHtml2.html", "EmptyHtml2_after.html");
   }
 
   private void _doTestCompletion(final String name, final String after_name) throws Exception {
-    configureByFile(BASE_PATH + "/" + name);
-    performCompletionAction();
-    select(Lookup.COMPLETE_STATEMENT_SELECT_CHAR);
-    checkResultByFile(BASE_PATH + "/" + after_name);
+    codeInsightFixture.get().configureByFile(BASE_PATH + "/" + name);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      performCompletionAction();
+      select(Lookup.COMPLETE_STATEMENT_SELECT_CHAR);
+    });
+    codeInsightFixture.get().checkResultByFile(BASE_PATH + "/" + after_name);
   }
 
   private void doSmartEnterTest(String baseName) throws Exception {
@@ -117,43 +153,39 @@ public class XmlSmartEnterTest extends LightJavaCodeInsightTestCase {
   }
 
   private void _doTest(String filename, String filename_after) throws Exception {
-    configureByFile(BASE_PATH + "/" + filename);
+    codeInsightFixture.get().configureByFile(BASE_PATH + "/" + filename);
     performSmartEnterAction();
-    checkResultByFile("", BASE_PATH + "/" + filename_after, true);
+    codeInsightFixture.get().checkResultByFile(BASE_PATH + "/" + filename_after, true);
   }
 
   private void performSmartEnterAction() {
-    WriteCommandAction.writeCommandAction(getProject()).run(() -> {
-      new XmlSmartEnterProcessor().process(getProject(), getEditor(), getFile());
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    WriteCommandAction.writeCommandAction(myFixture.getProject()).run(() -> {
+      new XmlSmartEnterProcessor().process(myFixture.getProject(), myFixture.getEditor(), myFixture.getFile());
     });
   }
 
   private void performCompletionAction() {
-    new CodeCompletionHandlerBase(CompletionType.BASIC).invokeCompletion(getProject(), getEditor());
-    final LookupImpl lookup = (LookupImpl)LookupManager.getActiveLookup(getEditor());
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    new CodeCompletionHandlerBase(CompletionType.BASIC).invokeCompletion(myFixture.getProject(), myFixture.getEditor());
+    final LookupImpl lookup = (LookupImpl)LookupManager.getActiveLookup(myFixture.getEditor());
     myItems = lookup == null ? null : lookup.getItems().toArray(LookupElement.EMPTY_ARRAY);
   }
 
   private void select(final char c) {
     if (!LookupEvent.isSpecialCompletionChar(c)) {
-      type(c);
+      codeInsightFixture.get().type(c);
       return;
     }
 
-    final LookupManagerImpl manager = (LookupManagerImpl) LookupManager.getInstance(getProject());
+    final LookupManagerImpl manager = (LookupManagerImpl) LookupManager.getInstance(codeInsightFixture.get().getProject());
     final Lookup lookup = manager.getActiveLookup();
     if(lookup != null) {
       manager.forceSelection(c, lookup.getCurrentItem());
     }
   }
 
-  protected String getBasePath() {
-    return "";
-  }
-
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
+  private static @NotNull String getTestDataPath() {
     return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + "/xml/tests/testData/";
   }
 }

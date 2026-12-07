@@ -7,15 +7,19 @@ import com.intellij.openapi.editor.colors.ColorKey;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.options.colors.ColorSettingsPage;
 import com.intellij.openapi.options.colors.pages.XMLColorsPage;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NonNls;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class XmlHighlightsExtractorTest extends LightPlatformTestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class XmlHighlightsExtractorTest {
   private static final TextAttributesKey INLINE_KEY = TextAttributesKey.createTextAttributesKey("INLINE_KEY");
   private static final ColorKey COLOR_KEY = ColorKey.createColorKey("COLOR_KEY");
 
@@ -28,6 +32,7 @@ public class XmlHighlightsExtractorTest extends LightPlatformTestCase {
     COLOR_KEY_MAPPING.put("test_3", COLOR_KEY);
   }
 
+  @Test
   public void testXmlHighlights() {
     ColorSettingsPage page = new XMLColorsPage();
     Map<String, TextAttributesKey> map = page.getAdditionalHighlightingTagToDescriptorMap();

@@ -16,51 +16,103 @@
 package com.intellij.codeInsight.editorActions.moveUpDown;
 
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.editor.actionSystem.EditorActionHandler;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 
-@SuppressWarnings({"ALL"})
-public class XmlMoverTest extends LightPlatformCodeInsightTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
+@SuppressWarnings({"ALL"})
+@TestApplication
+public class XmlMoverTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
+  }
+
+  @Test
   public void testTag() throws Exception { doTest("xml"); }
+  @Test
   public void testTag2() throws Exception { doTest("xml"); }
+  @Test
   public void testTag3() throws Exception { doTest("xml"); }
+  @Test
   public void testTag4() throws Exception { doTest("xml"); }
+  @Test
   public void testTag5() throws Exception { doTest("xml"); }
+  @Test
   public void testTag6() throws Exception { doTest("xml"); }
+  @Test
   public void testTag7() throws Exception { doTest("xml"); }
+  @Test
   public void testTag8() throws Exception { doTest("xml"); }
+  @Test
   public void testTag9() throws Exception { doTest("xml"); }
+  @Test
   public void testTag10() throws Exception { doTest("xml"); }
+  @Test
   public void testTag11() throws Exception { doTest("xml"); }
 
+  @Test
   public void testMultiLineTag() throws Exception { doTest("xml"); }
 
+  @Test
   public void testRootTag() throws Exception { doTest("xml"); }
+  @Test
   public void testRootTag1() throws Exception { doTest("xml"); }
+  @Test
   public void testSingleTag() throws Exception { doTest("xml"); }
+  @Test
   public void testMoveTag() throws Exception { doTest("xml"); }
+  @Test
   public void testMoveTag1() throws Exception { doTest("xml"); }
+  @Test
   public void testMoveTagWithEmptyLines() throws Exception { doTest("xml"); }
 
+  @Test
   public void test1() throws Exception { doTest("html"); }
 
+  @Test
   public void testHtmlScript() throws Exception { doTest("html"); }
+  @Test
   public void testHtmlStyle() throws Exception { doTest("html"); }
+  @Test
   public void testHtmlUnclosed() throws Exception { doTest("html"); }
 
+  @Test
   public void testHtmlBlankLineAbove() throws Exception { doTest("html"); }
+  @Test
   public void testHtmlLastChild() throws Exception { doTest("html"); }
+  @Test
   public void testHtmlCaretAtStartTag() throws Exception { doTest("html"); }
+  @Test
   public void testHtmlCaretAtEndTag() throws Exception { doTest("html"); }
+  @Test
   public void testHtmlSiblingTags() throws Exception { doTest("html"); }
+  @Test
   public void testHtmlSiblingTagsWithText() throws Exception { doTest("html"); }
+  @Test
   public void testHtmlText() throws Exception { doTest("html"); }
+  @Test
   public void testHtmlListItems() throws Exception { doTest("html"); }
 
   /**
@@ -68,7 +120,7 @@ public class XmlMoverTest extends LightPlatformCodeInsightTestCase {
    * Each `_afterUp2`, `_afterUp3`, ... file checks one more action on the previous result.
    */
   private void doTest(String ext) throws Exception {
-    final String baseName = getBasePath() + '/' + getTestName(true);
+    final String baseName = getBasePath() + '/' + PlatformTestUtil.getTestName(testMethodName, true);
     final String fileName = baseName + "."+ext;
 
     doTest(fileName, baseName + "_afterUp", ext, new MoveStatementUpAction().getHandler());
@@ -76,39 +128,41 @@ public class XmlMoverTest extends LightPlatformCodeInsightTestCase {
   }
 
   private void doTest(String fileName, String afterBaseName, String ext, EditorActionHandler handler) throws Exception {
-    configureByFile(fileName);
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(fileName);
     @NonNls String afterFileName = afterBaseName + "." + ext;
     performAction(handler);
-    checkResultByFile(exists(afterFileName) ? afterFileName : fileName);
+    myFixture.checkResultByFile(exists(afterFileName) ? afterFileName : fileName);
 
     for (int step = 2; exists(afterFileName = afterBaseName + step + "." + ext); step++) {
       performAction(handler);
-      checkResultByFile(afterFileName);
+      myFixture.checkResultByFile(afterFileName);
     }
   }
 
   private void performAction(final EditorActionHandler handler) {
-    if (handler.isEnabled(getEditor(), null, null)) {
-      WriteCommandAction.runWriteCommandAction(null, new Runnable() {
-        @Override
-        public void run() {
-          handler.execute(getEditor(), null, null);
-        }
-      });
-    }
+    Editor editor = codeInsightFixture.get().getEditor();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      if (handler.isEnabled(editor, null, null)) {
+        WriteCommandAction.runWriteCommandAction(null, new Runnable() {
+          @Override
+          public void run() {
+            handler.execute(editor, null, null);
+          }
+        });
+      }
+    });
   }
 
   private boolean exists(String fileName) {
     return new File(getTestDataPath(), fileName).exists();
   }
 
-  protected String getBasePath() {
+  private static String getBasePath() {
     return "/mover";
   }
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
+  private static @NotNull String getTestDataPath() {
     return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + "/xml/tests/testData";
   }
 }

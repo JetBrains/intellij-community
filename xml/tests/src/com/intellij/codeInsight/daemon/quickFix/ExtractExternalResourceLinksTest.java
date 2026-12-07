@@ -16,23 +16,36 @@
 package com.intellij.codeInsight.daemon.quickFix;
 
 import com.intellij.codeInsight.daemon.impl.quickfix.FetchExtResourceAction;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.io.FileUtilRt;
+import com.intellij.openapi.vfs.StandardFileSystems;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.LightJavaCodeInsightTestCase;
+import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-public class ExtractExternalResourceLinksTest extends LightJavaCodeInsightTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+@TestApplication
+public class ExtractExternalResourceLinksTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
 
   protected static String getBasePath() {
     return "/quickFix/fetchExternalResources";
   }
 
+  @Test
   public void testExtractionOfEmbeddedFiles() {
     doExtractionOfEmbeddedFiles(
       "1.dtd",
@@ -69,6 +82,7 @@ public class ExtractExternalResourceLinksTest extends LightJavaCodeInsightTestCa
 
   }
 
+  @Test
   public void testSeamImport() {
     doExtractionOfEmbeddedFiles(
       "6.xml",
@@ -76,12 +90,14 @@ public class ExtractExternalResourceLinksTest extends LightJavaCodeInsightTestCa
 
   }
 
+  @Test
   public void testBPMN() {
     doExtractionOfEmbeddedFiles("BPMN20.xsd",
                                 "BPMNDI.xsd", "Semantic.xsd");
 
   }
 
+  @Test
   public void testGeronimo() {
     doExtractionOfEmbeddedFiles("web-1.1",
                                 "http://geronimo.apache.org/xml/ns/geronimo-naming-1.1.xsd",
@@ -99,16 +115,21 @@ public class ExtractExternalResourceLinksTest extends LightJavaCodeInsightTestCa
       if (FileUtilRt.getExtension(s).length() < 3) {
         s += ".xsd";
       }
-      files.add(getVirtualFile( getBasePath() + "/"+ s ));
+      String fullPath = getTestDataPath() + getBasePath() + "/" + s;
+      VirtualFile vFile = StandardFileSystems.local().findFileByPath(fullPath.replace(File.separatorChar, '/'));
+      assertNotNull(vFile, "file " + fullPath + " not found");
+      files.add(vFile);
     }
 
     int fileIndex = 0;
 
     for (int i = 0; i < expectedFileNames.length; i++) {
       String[] expectedFileNameArray = expectedFileNames[i];
-      Set<String> strings = FetchExtResourceAction.extractEmbeddedFileReferences(
-        files.get(fileIndex), fileIndex != 0 ? files.get(0) : null, getPsiManager(),
-        shortFileName[i]);
+      int finalFileIndex = fileIndex;
+      int finalI = i;
+      Set<String> strings = ReadAction.computeBlocking(() -> FetchExtResourceAction.extractEmbeddedFileReferences(
+        files.get(finalFileIndex), finalFileIndex != 0 ? files.get(0) : null, PsiManager.getInstance(projectFixture.get()),
+        shortFileName[finalI]));
 
       assertEquals(expectedFileNameArray.length, strings.size());
       int index = 0;
@@ -122,9 +143,7 @@ public class ExtractExternalResourceLinksTest extends LightJavaCodeInsightTestCa
     }
   }
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
+  private static @NotNull String getTestDataPath() {
     return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + "/xml/tests/testData/";
   }
 }

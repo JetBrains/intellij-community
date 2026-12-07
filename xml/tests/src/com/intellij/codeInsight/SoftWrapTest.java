@@ -16,29 +16,42 @@
 package com.intellij.codeInsight;
 
 import com.intellij.injected.editor.EditorWindow;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.TestDataPath;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
 /**
  * @author Dmitry Avdeev
  */
-public class SoftWrapTest extends BasePlatformTestCase {
+@TestApplication
+@TestDataPath("$PROJECT_ROOT/community/xml/tests/testData/softWrap")
+public class SoftWrapTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
 
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(PlatformTestUtil.getCommunityPath() + "/xml/tests/testData/softWrap");
+  }
+
+  @Test
   public void testSoftWrapInInjection() {
-
-    myFixture.configureByFile("softWrap.html");
-    EditorTestUtil.configureSoftWraps(((EditorWindow)myFixture.getEditor()).getDelegate(), 83);
-    myFixture.type('j');
-    myFixture.checkResultByFile("softWrap_after.html");
-  }
-
-  @Override
-  protected String getBasePath() {
-    return "/xml/tests/testData/softWrap";
-  }
-
-  @Override
-  protected boolean isCommunity() {
-    return true;
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.configureByFile("softWrap.html");
+      EditorTestUtil.configureSoftWraps(((EditorWindow)myFixture.getEditor()).getDelegate(), 83);
+      myFixture.type('j');
+      myFixture.checkResultByFile("softWrap_after.html");
+    });
   }
 }

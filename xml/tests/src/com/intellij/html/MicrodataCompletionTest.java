@@ -4,55 +4,74 @@ package com.intellij.html;
 import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.ide.highlighter.HtmlFileType;
 import com.intellij.javaee.ExternalResourceManagerExBase;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.fixtures.CodeInsightFixtureTestCase;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-import java.util.Arrays;
+import java.io.File;
 import java.util.List;
 
-public class MicrodataCompletionTest extends CodeInsightFixtureTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-  @Override
-  protected String getBasePath() {
-    return "/xml/tests/testData/microdata/";
-  }
+@TestApplication
+public class MicrodataCompletionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
 
-  @Override
-  protected boolean isCommunity() {
-    return true;
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + "/xml/tests/testData/microdata/");
   }
 
   private void doTestInHtml(String text, String... items) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     configureAndComplete(text);
-    assertContainsElements(myFixture.getLookupElementStrings(), Arrays.asList(items));
+    assertThat(myFixture.getLookupElementStrings()).contains(items);
   }
 
   private void doFailTestInHtml(String text, String... items) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     configureAndComplete(text);
     final List<String> lookups = myFixture.getLookupElementStrings();
     assertNotNull(lookups);
     for (String item : items) {
-      assertFalse("Should not contain: " + item, lookups.contains(item));
+      assertFalse(lookups.contains(item), "Should not contain: " + item);
     }
   }
 
   private void configureAndComplete(String text) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText(HtmlFileType.INSTANCE, text);
     myFixture.complete(CompletionType.BASIC);
   }
 
+  @Test
   public void testScopeType() {
     doTestInHtml("<section <caret>></section>", "itemscope");
   }
 
+  @Test
   public void testScopeInDivTag() {
     doTestInHtml("<div <caret>></div>", "itemscope");
   }
 
+  @Test
   public void testScopeInSpanTag() {
     doTestInHtml("<span <caret>></span>", "itemscope");
   }
 
+  @Test
   public void testScopeInATag() {
     doTestInHtml("<a <caret>></a>", "itemscope");
   }
@@ -61,10 +80,12 @@ public class MicrodataCompletionTest extends CodeInsightFixtureTestCase {
     doFailTestInHtml("<a <caret>></a>", "itemtype", "itemid");
   }
 
+  @Test
   public void testTypeInScope() {
     doTestInHtml("<section itemscope <caret>><div></div></section>", "itemtype", "itemid");
   }
 
+  @Test
   public void testPropInScope() {
     doTestInHtml("<section itemscope><div <caret>></div></section>", "itemprop");
   }
@@ -77,6 +98,7 @@ public class MicrodataCompletionTest extends CodeInsightFixtureTestCase {
     doFailTestInHtml("<section><div <caret>></div></section>", "itemprop");
   }
 
+  @Test
   public void testPropWithinScopeWithRef() {
     doTestInHtml("<body>" +
                  "<section itemscope itemref=\"bar foo\"></section>" +
@@ -84,21 +106,26 @@ public class MicrodataCompletionTest extends CodeInsightFixtureTestCase {
                  "</body>", "itemprop");
   }
 
+  @Test
   public void testRefInScope() {
     doTestInHtml("<section itemscope itemref=\"b<caret>\"></section><p id=\"bar\"></p><p id=\"baz\"></p>", "bar", "baz");
   }
 
-  public void testPropValue() {
+  @Test
+  public void testPropValue(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile virtualFile = myFixture.copyFileToProject("Person.html");
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", virtualFile.getPath(), getTestRootDisposable());
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", virtualFile.getPath(), disposable);
     doTestInHtml("<section itemscope itemtype=\"http://data-vocabulary.org/Person\"><div itemprop=\"<caret>\"></div></section>",
                  "name", "nickname", "photo", "title", "role", "url", "affiliation", "friend", "acquaintance", "address"
     );
   }
 
-  public void testPropValueSchemaOrgFormat() {
+  @Test
+  public void testPropValueSchemaOrgFormat(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile virtualFile = myFixture.copyFileToProject("Product.html");
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://schema.org/Product", virtualFile.getPath(), getTestRootDisposable());
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://schema.org/Product", virtualFile.getPath(), disposable);
     doTestInHtml("<section itemscope itemtype=\"http://schema.org/Product\"><div itemprop=\"<caret>\"></div></section>",
                  "additionalType",
                  "aggregateRating",
@@ -133,9 +160,11 @@ public class MicrodataCompletionTest extends CodeInsightFixtureTestCase {
     );
   }
 
-  public void testPropValueSchemaOrgFormatWithLinks() {
+  @Test
+  public void testPropValueSchemaOrgFormatWithLinks(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile virtualFile = myFixture.copyFileToProject("Rating.html");
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://schema.org/Rating", virtualFile.getPath(), getTestRootDisposable());
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://schema.org/Rating", virtualFile.getPath(), disposable);
     doTestInHtml("<section itemscope itemtype=\"http://schema.org/Rating\"><div itemprop=\"<caret>\"></div></section>",
                  "alternateName",
                  "bestRating",
@@ -151,11 +180,13 @@ public class MicrodataCompletionTest extends CodeInsightFixtureTestCase {
     );
   }
 
-  public void testPropValueFromTwoTypes() {
+  @Test
+  public void testPropValueFromTwoTypes(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile personFile = myFixture.copyFileToProject("Person.html");
     final VirtualFile addressFile = myFixture.copyFileToProject("Address.html");
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", personFile.getPath(), getTestRootDisposable());
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Address", addressFile.getPath(), getTestRootDisposable());
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", personFile.getPath(), disposable);
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Address", addressFile.getPath(), disposable);
     doTestInHtml(
       "<section itemscope itemtype=\"http://data-vocabulary.org/Person http://data-vocabulary.org/Address\"><div itemprop=\"<caret>\"></div></section>",
       "name", "nickname", "photo", "title", "role", "url", "affiliation", "friend", "acquaintance", "address",
@@ -163,9 +194,11 @@ public class MicrodataCompletionTest extends CodeInsightFixtureTestCase {
     );
   }
 
-  public void testPropValueFromRef() {
+  @Test
+  public void testPropValueFromRef(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile virtualFile = myFixture.copyFileToProject("Person.html");
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", virtualFile.getPath(), getTestRootDisposable());
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", virtualFile.getPath(), disposable);
     doTestInHtml("<body>" +
                  "<section itemscope itemtype=\"http://data-vocabulary.org/Person\" itemref=\"foo\"></section>" +
                  "<section id=\"foo\"><div itemprop=\"<caret>\"></div></section>" +
@@ -174,11 +207,13 @@ public class MicrodataCompletionTest extends CodeInsightFixtureTestCase {
     );
   }
 
-  public void testPropValueNestedScopes() {
+  @Test
+  public void testPropValueNestedScopes(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile personFile = myFixture.copyFileToProject("Person.html");
     final VirtualFile addressFile = myFixture.copyFileToProject("Address.html");
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", personFile.getPath(), getTestRootDisposable());
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Address", addressFile.getPath(), getTestRootDisposable());
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", personFile.getPath(), disposable);
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Address", addressFile.getPath(), disposable);
     doTestInHtml("""
                    <div itemscope itemtype="http://data-vocabulary.org/Person">
                        My name is <span itemprop="name">Smith</span>
@@ -191,11 +226,13 @@ public class MicrodataCompletionTest extends CodeInsightFixtureTestCase {
     );
   }
 
-  public void testPropValueNestedScopesDifferentTrees() {
+  @Test
+  public void testPropValueNestedScopesDifferentTrees(@TestDisposable Disposable disposable) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final VirtualFile personFile = myFixture.copyFileToProject("Person.html");
     final VirtualFile addressFile = myFixture.copyFileToProject("Address.html");
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", personFile.getPath(), getTestRootDisposable());
-    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Address", addressFile.getPath(), getTestRootDisposable());
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Person", personFile.getPath(), disposable);
+    ExternalResourceManagerExBase.registerResourceTemporarily("http://data-vocabulary.org/Address", addressFile.getPath(), disposable);
     doTestInHtml("""
                    <div itemscope itemtype="http://data-vocabulary.org/Person" >
                        name is <span itemprop="name">ann</span>

@@ -15,15 +15,27 @@ import com.intellij.openapi.editor.impl.DocumentImpl;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.fileTypes.SyntaxHighlighter;
 import com.intellij.openapi.fileTypes.SyntaxHighlighterFactory;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.xml.XmlTokenType;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
-import com.intellij.testFramework.LightJavaCodeInsightTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.testFramework.propertyBased.CheckHighlighterConsistency;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class XmlHighlighterTest extends LightJavaCodeInsightTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+
+@TestApplication
+public class XmlHighlighterTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
   private Document doc;
   private EditorEx editor;
   private EditorHighlighter highlighter;
@@ -39,83 +51,92 @@ public class XmlHighlighterTest extends LightJavaCodeInsightTestCase {
     editor.setHighlighter(highlighter);
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      EditorFactory.getInstance().releaseEditor(editor);
+  @AfterEach
+  void tearDown() {
+    if (editor != null) {
+      EdtTestUtil.runInEdtAndWait(() -> EditorFactory.getInstance().releaseEditor(editor));
       editor = null;
     }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
-    }
   }
 
+  @Test
   public void testRecoveryAfterAttributeModification() {
-    configure("<root><tag attr=\"", "value\"/></root>", XmlFileType.INSTANCE);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      configure("<root><tag attr=\"", "value\"/></root>", XmlFileType.INSTANCE);
 
-    runTest(() -> {
-      doc.insertString(offset, "q");
-      doc.insertString(offset + 1, "q");
+      runTest(() -> {
+        doc.insertString(offset, "q");
+        doc.insertString(offset + 1, "q");
+      });
     });
   }
 
+  @Test
   public void testRecoveryInXHTML() {
-    configure("""
-                <html:form action="/arquivo/associar">
-                  <html:hidden property="idAcao"/>
-                  """, "<html:hidden property=\"possuiMensagem\"/>\n" +
-                       "</html:form>", XHtmlFileType.INSTANCE);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      configure("""
+                  <html:form action="/arquivo/associar">
+                    <html:hidden property="idAcao"/>
+                    """, "<html:hidden property=\"possuiMensagem\"/>\n" +
+                         "</html:form>", XHtmlFileType.INSTANCE);
 
-    runTest(() -> doc.insertString(offset, "\n"));
+      runTest(() -> doc.insertString(offset, "\n"));
+    });
   }
 
+  @Test
   public void testWrappedWithEL() {
-    // Found by XmlCodeInsightSanityTest.testIncrementalHighlighterUpdate
-    configure("<idea-plugin><name>Remote", " Interpreter</name></idea-plugin>", XmlFileType.INSTANCE);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      // Found by XmlCodeInsightSanityTest.testIncrementalHighlighterUpdate
+      configure("<idea-plugin><name>Remote", " Interpreter</name></idea-plugin>", XmlFileType.INSTANCE);
 
-    runConsistencyTest( () -> {
-      // Wrapping ' Interpreter'. Note space in front
-      doc.insertString(offset, "${");
-      doc.insertString(offset + 14, "}");
+      runConsistencyTest( () -> {
+        // Wrapping ' Interpreter'. Note space in front
+        doc.insertString(offset, "${");
+        doc.insertString(offset + 14, "}");
+      });
     });
   }
 
+  @Test
   public void testUnfinishedStringInDoctype() {
-    // Found by XmlCodeInsightSanityTest.testIncrementalHighlighterUpdate
-    //noinspection TextBlockMigration
-    configure("<!DOCTYPE faces-config PUBLIC\n" +
-              "  \"-//Sun Microsystems, Inc.//DTD JavaServer Faces Config 1.0//EN",
-              "\"\n" +
-              "  \"http://java.sun.com/dtd/web-facesconfig_1_1.dtd\">\n" +
-              "<faces-config>\n" +
-              "</faces-config>\n", XmlFileType.INSTANCE);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      // Found by XmlCodeInsightSanityTest.testIncrementalHighlighterUpdate
+      //noinspection TextBlockMigration
+      configure("<!DOCTYPE faces-config PUBLIC\n" +
+                "  \"-//Sun Microsystems, Inc.//DTD JavaServer Faces Config 1.0//EN",
+                "\"\n" +
+                "  \"http://java.sun.com/dtd/web-facesconfig_1_1.dtd\">\n" +
+                "<faces-config>\n" +
+                "</faces-config>\n", XmlFileType.INSTANCE);
 
-    runConsistencyTest( () -> {
-      doc.deleteString(offset, doc.getTextLength()); // Remove everything after 'EN', leave string unfinished
-      doc.insertString(offset - 25, "\""); // Close string in the middle
+      runConsistencyTest( () -> {
+        doc.deleteString(offset, doc.getTextLength()); // Remove everything after 'EN', leave string unfinished
+        doc.insertString(offset - 25, "\""); // Close string in the middle
+      });
     });
   }
 
+  @Test
   public void testUnclosedCommentAtEnd() {
-    configure("<a></a>\n<!--", "", XHtmlFileType.INSTANCE);
+    EdtTestUtil.runInEdtAndWait(() -> {
+      configure("<a></a>\n<!--", "", XHtmlFileType.INSTANCE);
 
-    CommandProcessor.getInstance().executeCommand(getProject(), () -> ApplicationManager.getApplication().runWriteAction(() -> doc.insertString(offset, " -")), "", null);
-    List<IElementType> newTokens = EditorTestUtil.getAllTokens(highlighter);
-    assertSame("Detecting wrong char in comment data", XmlTokenType.XML_BAD_CHARACTER, newTokens.get(newTokens.size() - 1));
+      CommandProcessor.getInstance().executeCommand(projectFixture.get(), () -> ApplicationManager.getApplication().runWriteAction(() -> doc.insertString(offset, " -")), "", null);
+      List<IElementType> newTokens = EditorTestUtil.getAllTokens(highlighter);
+      assertSame(XmlTokenType.XML_BAD_CHARACTER, newTokens.get(newTokens.size() - 1), "Detecting wrong char in comment data");
+    });
   }
 
   private void runTest(Runnable action) {
     List<IElementType> oldTokens = EditorTestUtil.getAllTokens(highlighter);
-    CommandProcessor.getInstance().executeCommand(getProject(), () -> ApplicationManager.getApplication().runWriteAction(action), "", null);
+    CommandProcessor.getInstance().executeCommand(projectFixture.get(), () -> ApplicationManager.getApplication().runWriteAction(action), "", null);
     List<IElementType> newTokens = EditorTestUtil.getAllTokens(highlighter);
     assertEquals(oldTokens, newTokens);
   }
 
   private void runConsistencyTest(Runnable action) {
-    CommandProcessor.getInstance().executeCommand(getProject(), () -> ApplicationManager.getApplication().runWriteAction(action), "", null);
+    CommandProcessor.getInstance().executeCommand(projectFixture.get(), () -> ApplicationManager.getApplication().runWriteAction(action), "", null);
     CheckHighlighterConsistency.performCheck(editor);
   }
 }

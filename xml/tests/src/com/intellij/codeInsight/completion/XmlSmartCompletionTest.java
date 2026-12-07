@@ -18,35 +18,52 @@ package com.intellij.codeInsight.completion;
 import com.intellij.codeInsight.CodeInsightSettings;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.javaee.ExternalResourceManagerExBase;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 /**
  * @author Dmitry Avdeev
  */
-public class XmlSmartCompletionTest extends BasePlatformTestCase {
+@TestApplication
+public class XmlSmartCompletionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
 
+  @Test
   public void testCompletion() {
     doTest(new String[]{"testCompletion.xml", "test.xsd"}, "b");
   }
 
+  @Test
   public void testCompletionNext() {
     doTest(new String[]{"testCompletionNext.xml", "test.xsd"}, "c");
   }
 
+  @Test
   public void testCompletion3() {
     doTest(new String[]{"testCompletion3.xml", "test.xsd"}, "c", "d");
   }
 
+  @Test
   public void testServlet() {
     doTest(new String[]{"Servlet.xml"}, "icon", "servlet-name");
   }
 
+  @Test
   public void testServletName() {
 
     doForText("""
@@ -72,6 +89,7 @@ public class XmlSmartCompletionTest extends BasePlatformTestCase {
                 </web-app>""");
   }
 
+  @Test
   public void testPrefix() {
     doForText("""
                 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
@@ -84,6 +102,7 @@ public class XmlSmartCompletionTest extends BasePlatformTestCase {
                 </xs:schema>""");
   }
 
+  @Test
   public void testInvalidXmlException() {
     doForText("""
                 <schema xmlns="http://www.w3.org/2001/XMLSchema">
@@ -99,12 +118,14 @@ public class XmlSmartCompletionTest extends BasePlatformTestCase {
   }
 
   private void doForText(String before, String after) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByText("a.xml", before);
     myFixture.complete(CompletionType.SMART);
     myFixture.checkResult(after);
   }
 
   private void doTest(String[] files, String... items) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.configureByFiles(files);
     LookupElement[] elements;
     try {
@@ -120,20 +141,19 @@ public class XmlSmartCompletionTest extends BasePlatformTestCase {
   }
 
 
-  @Override
-  public void setUp() throws Exception {
-    super.setUp();
+  @BeforeEach
+  void setUp() throws Exception {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.setTestDataPath(getTestDataPath());
     ExternalResourceManagerExBase.registerResourceTemporarily("http://java.sun.com/j2ee/dtds/web-app_2_3.dtd",
                                                               getTestDataPath() + "/web-app_2_3.dtd", myFixture.getTestRootDisposable());
   }
 
-  @Override
-  protected String getBasePath() {
+  private String getBasePath() {
     return "/xml/tests/testData/smartCompletion";
   }
 
-  @Override
-  protected String getTestDataPath() {
+  private String getTestDataPath() {
     return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + getBasePath();
   }
 

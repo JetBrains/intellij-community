@@ -19,60 +19,98 @@ import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.ide.highlighter.HtmlFileType;
 import com.intellij.ide.highlighter.XmlFileType;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiFile;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.xml.util.CheckTagEmptyBodyInspection;
 import com.intellij.xml.util.CollapseTagIntention;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Dmitry Avdeev
  */
-public class CollapseTagTest extends BasePlatformTestCase {
+@TestApplication
+public class CollapseTagTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
 
+  @Test
   public void testAvailable() {
-    PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, "<a>    <caret>   </a>");
-    assertTrue(new CollapseTagIntention().isAvailable(getProject(), myFixture.getEditor(), file));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      CodeInsightTestFixture myFixture = codeInsightFixture.get();
+      PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, "<a>    <caret>   </a>");
+      assertTrue(new CollapseTagIntention().isAvailable(myFixture.getProject(), myFixture.getEditor(), file));
+    });
   }
 
+  @Test
   public void testNotAvailable() {
-    PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, "<a>    <caret>   <b/> </a>");
-    assertFalse(new CollapseTagIntention().isAvailable(getProject(), myFixture.getEditor(), file));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      CodeInsightTestFixture myFixture = codeInsightFixture.get();
+      PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, "<a>    <caret>   <b/> </a>");
+      assertFalse(new CollapseTagIntention().isAvailable(myFixture.getProject(), myFixture.getEditor(), file));
+    });
   }
 
+  @Test
   public void testAlreadyCollapsed() {
-    PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, "<a/>");
-    assertFalse(new CollapseTagIntention().isAvailable(getProject(), myFixture.getEditor(), file));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      CodeInsightTestFixture myFixture = codeInsightFixture.get();
+      PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, "<a/>");
+      assertFalse(new CollapseTagIntention().isAvailable(myFixture.getProject(), myFixture.getEditor(), file));
+    });
   }
 
+  @Test
   public void testCollapseInnerTag() {
-    myFixture.enableInspections(new CheckTagEmptyBodyInspection());
-    PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, """
-      <a>
-          <b><caret></b>
-      </a>""");
-    assertTrue(new CollapseTagIntention().isAvailable(getProject(), myFixture.getEditor(), file));
-    IntentionAction action = myFixture.findSingleIntention("Collapse");
-    assertNotNull(action);
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> action.invoke(getProject(), myFixture.getEditor(), file));
-    myFixture.checkResult("""
-                            <a>
-                                <b/>
-                            </a>""");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      CodeInsightTestFixture myFixture = codeInsightFixture.get();
+      myFixture.enableInspections(new CheckTagEmptyBodyInspection());
+      PsiFile file = myFixture.configureByText(XmlFileType.INSTANCE, """
+        <a>
+            <b><caret></b>
+        </a>""");
+      assertTrue(new CollapseTagIntention().isAvailable(myFixture.getProject(), myFixture.getEditor(), file));
+      IntentionAction action = myFixture.findSingleIntention("Collapse");
+      assertNotNull(action);
+      WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> action.invoke(myFixture.getProject(), myFixture.getEditor(), file));
+      myFixture.checkResult("""
+                              <a>
+                                  <b/>
+                              </a>""");
+    });
   }
 
+  @Test
   public void testCollapseAfterUnquotedAttributeValue() {
     doCollapseTest("<input type=text value=1000><caret></input>", "<input type=text value=1000 />");
   }
 
+  @Test
   public void testCollapseAfterQuotedAttributeValue() {
     doCollapseTest("<input type=text value=\"1000\"><caret></input>", "<input type=text value=\"1000\"/>");
   }
 
   private void doCollapseTest(String text, String expected) {
-    PsiFile file = myFixture.configureByText(HtmlFileType.INSTANCE, text);
-    CollapseTagIntention action = new CollapseTagIntention();
-    assertTrue(action.isAvailable(getProject(), myFixture.getEditor(), file));
-    WriteCommandAction.runWriteCommandAction(getProject(), () -> action.invoke(getProject(), myFixture.getEditor(), file));
-    myFixture.checkResult(expected);
+
+    EdtTestUtil.runInEdtAndWait(() -> {
+      CodeInsightTestFixture myFixture = codeInsightFixture.get();
+      PsiFile file = myFixture.configureByText(HtmlFileType.INSTANCE, text);
+      CollapseTagIntention action = new CollapseTagIntention();
+      assertTrue(action.isAvailable(myFixture.getProject(), myFixture.getEditor(), file));
+      WriteCommandAction.runWriteCommandAction(myFixture.getProject(), () -> action.invoke(myFixture.getProject(), myFixture.getEditor(), file));
+      myFixture.checkResult(expected);
+
+    });
+
   }
 }

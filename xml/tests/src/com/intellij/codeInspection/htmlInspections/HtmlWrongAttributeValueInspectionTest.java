@@ -23,23 +23,36 @@ import com.intellij.codeInspection.ex.InspectionProfileImpl;
 import com.intellij.ide.highlighter.HtmlFileType;
 import com.intellij.openapi.project.Project;
 import com.intellij.profile.codeInspection.ProjectInspectionProfileManager;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.ContainerUtil;
 import org.intellij.lang.annotations.Language;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 
-public class HtmlWrongAttributeValueInspectionTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+@TestApplication
+public class HtmlWrongAttributeValueInspectionTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+
+  @Test
   public void testTextareaElement() {
     quickfixTest("<textarea wrap='hard'></textarea><textarea wrap='<warning descr=\"Wrong attribute value\">me<caret>dium</warning>'></textarea>",
                  "<textarea wrap='hard'></textarea><textarea wrap='hard'></textarea>");
   }
 
+  @Test
   public void testSvgGElement() {
     quickfixTest("<svg><g font-style='normal'/><g font-style='<warning descr=\"Wrong attribute value\">ob<caret>liq</warning>'></g></svg>",
                  "<svg><g font-style='normal'/><g font-style='oblique'></g></svg>");
   }
 
+  @Test
   public void testSuppression() {
     highlightTest("<textarea wrap='<warning descr=\"Wrong attribute value\">medium</warning>'></textarea>" +
                   "<div><!--suppress HtmlWrongAttributeValue--><textarea wrap='medium'></textarea></div>");
@@ -51,6 +64,7 @@ public class HtmlWrongAttributeValueInspectionTest extends BasePlatformTestCase 
   }
 
   protected void highlightTest(@Language("HTML") String code) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final LocalInspectionTool inspection = getInspection();
     myFixture.enableInspections(inspection);
     final HighlightDisplayKey displayKey = HighlightDisplayKey.find(inspection.getShortName());
@@ -65,6 +79,7 @@ public class HtmlWrongAttributeValueInspectionTest extends BasePlatformTestCase 
   }
 
   protected void quickfixTest(@Language("HTML") String before, @Language("HTML") String after) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     highlightTest(before);
     final IntentionAction intention = ContainerUtil.getFirstItem(myFixture.getAvailableIntentions());
     assertNotNull(intention);

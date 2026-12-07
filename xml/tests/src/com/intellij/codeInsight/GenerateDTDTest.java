@@ -5,31 +5,48 @@ import com.intellij.ide.DataManager;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class GenerateDTDTest extends LightPlatformCodeInsightTestCase {
-  @Override
-  protected @NotNull String getTestDataPath() {
-    return XmlTestUtil.getXmlTestDataPath();
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+
+@TestApplication
+public class GenerateDTDTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(XmlTestUtil.getXmlTestDataPath());
   }
 
+  @Test
   public void test() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     String basePath = "/codeInsight/generateDTD/";
 
-    configureByFile(basePath + "before1.xml");
+    myFixture.configureByFile(basePath + "before1.xml");
     performAction();
-    checkResultByFile(basePath + "after1.xml");
+    myFixture.checkResultByFile(basePath + "after1.xml");
 
-    configureByFile(basePath + "before2.xml");
+    myFixture.configureByFile(basePath + "before2.xml");
     performAction();
-    checkResultByFile(basePath + "after2.xml");
+    myFixture.checkResultByFile(basePath + "after2.xml");
   }
 
-  private void performAction() {
-    ActionManager actionManager = ActionManager.getInstance();
-    AnAction action = actionManager.getAction("GenerateDTD");
+  private static void performAction() {
+    EdtTestUtil.runInEdtAndWait(() -> {
+      ActionManager actionManager = ActionManager.getInstance();
+      AnAction action = actionManager.getAction("GenerateDTD");
 
-    action.actionPerformed(AnActionEvent.createFromAnAction(action, null, "", DataManager.getInstance().getDataContext()));
+      action.actionPerformed(AnActionEvent.createFromAnAction(action, null, "", DataManager.getInstance().getDataContext()));
+    });
   }
 }

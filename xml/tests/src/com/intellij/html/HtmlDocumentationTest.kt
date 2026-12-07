@@ -16,14 +16,41 @@
 package com.intellij.html
 
 import com.intellij.codeInsight.documentation.DocumentationManager
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.text.StringUtil
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.polySymbols.testFramework.checkDocumentationAtCaret
 import com.intellij.polySymbols.testFramework.checkLookupItems
 import com.intellij.polySymbols.testFramework.checkTextByFile
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
+import kotlin.time.Duration.Companion.minutes
 
-class HtmlDocumentationTest : BasePlatformTestCase() {
+@TestApplication
+class HtmlDocumentationTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
+
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testMethodName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testMethodName = testInfo.testMethod.get().name
+    myFixture.testDataPath = getTestDataPath()
+  }
+
+  @Test
   fun testQuickDocumentationHtml5Tag() {
     doTest(
       // language=html
@@ -37,6 +64,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testQuickDocumentationHtml5TagDialog() {
     doTest(
       // language=html
@@ -51,6 +79,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testQuickDocumentationHtml5Attr() {
     doTest(
       // language=html
@@ -64,6 +93,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testQuickDocumentationHtml5Svg() {
     doTest(
       // language=html
@@ -79,6 +109,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testQuickDocumentationHtml5SvgImage() {
     doTest(
       // language=html
@@ -96,6 +127,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testQuickDocumentationHtml5Math() {
     doTest(
       // language=html
@@ -111,6 +143,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testQuickDocumentationHtml5MathMrow() {
     doTest(
       // language=html
@@ -128,6 +161,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testQuickDocumentationHtml4Tag() {
     doTest(
       // language=html
@@ -142,6 +176,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testQuickDocumentationHtml4Attr() {
     doTest(
       // language=html
@@ -156,6 +191,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
+  @Test
   fun testQuickDocumentationHtml5Script() {
     doTest(
       // language=html
@@ -164,6 +200,7 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
   }
 
 
+  @Test
   fun testQuickDocumentationHtml5MediaEvents() {
     doTest(
       // language=html
@@ -171,43 +208,54 @@ class HtmlDocumentationTest : BasePlatformTestCase() {
     )
   }
 
-  fun testAttributeQuickDocAtTheEndOfFile() {
+  @Test
+  fun testAttributeQuickDocAtTheEndOfFile(): Unit = timeoutRunBlocking(1.minutes) {
     myFixture.configureByText("attributeQuickDocAtTheEndOfFile.html", "<button popovert<caret>")
-    myFixture.checkLookupItems(
-      checkDocumentation = true,
-      fileName = "attributeQuickDocAtTheEndOfFile",
-    ) { true }
+    withContext(Dispatchers.EDT) {
+      myFixture.checkLookupItems(
+        checkDocumentation = true,
+        fileName = "attributeQuickDocAtTheEndOfFile",
+      ) { true }
+    }
   }
 
-  fun testInputAttributeQuickDoc() {
+  @Test
+  fun testInputAttributeQuickDoc(): Unit = timeoutRunBlocking(1.minutes) {
     myFixture.configureByText("attributeQuickDocAtTheEndOfFile.html", "<input type='button' popover<caret>targetaction>")
-    myFixture.checkDocumentationAtCaret()
+    withContext(Dispatchers.EDT) {
+      myFixture.checkDocumentationAtCaret()
+    }
   }
 
+  @Test
   fun testLookupDocWordCompletions() {
     myFixture.configureByText("test.html", "<html lang='en'>la<caret>n")
-    val originalElement = myFixture.getFile().findElementAt(myFixture.getEditor().getCaretModel().getOffset())
-    val documentationProvider = DocumentationManager.getProviderFromElement(originalElement)
-    val element = documentationProvider.getDocumentationElementForLookupItem(originalElement!!.getManager(), "lang", originalElement)
-    assertNull(element)
+    runReadActionBlocking {
+      val originalElement = myFixture.getFile().findElementAt(myFixture.getEditor().getCaretModel().getOffset())
+      val documentationProvider = DocumentationManager.getProviderFromElement(originalElement)
+      val element = documentationProvider.getDocumentationElementForLookupItem(originalElement!!.getManager(), "lang", originalElement)
+      assertNull(element)
+    }
   }
 
   private fun doTest(text: String) {
     myFixture.configureByText("test.html", text)
-    val originalElement = myFixture.getFile().findElementAt(myFixture.getEditor().getCaretModel().getOffset())
-    val element = DocumentationManager.getInstance(getProject()).findTargetElement(myFixture.getEditor(), myFixture.getFile())
-    val documentationProvider = DocumentationManager.getProviderFromElement(originalElement)
+    var generatedDoc = runReadActionBlocking {
+      val originalElement = myFixture.getFile().findElementAt(myFixture.getEditor().getCaretModel().getOffset())
+      val element = DocumentationManager.getInstance(myFixture.project).findTargetElement(myFixture.getEditor(), myFixture.getFile())
+      val documentationProvider = DocumentationManager.getProviderFromElement(originalElement)
 
-    var generatedDoc = documentationProvider.generateDoc(element, originalElement)
-    if (generatedDoc == null) {
-      generatedDoc = "<no documentation>"
+      var generatedDoc = documentationProvider.generateDoc(element, originalElement)
+      if (generatedDoc == null) {
+        generatedDoc = "<no documentation>"
+      }
+      generatedDoc = StringUtil.convertLineSeparators(generatedDoc.trim())
+      generatedDoc + "\n---\n" + documentationProvider.getUrlFor(element, originalElement)
     }
-    generatedDoc = StringUtil.convertLineSeparators(generatedDoc.trim())
-    generatedDoc += "\n---\n" + documentationProvider.getUrlFor(element, originalElement)
-    myFixture.checkTextByFile(generatedDoc, getTestName(false) + ".expected.html")
+    myFixture.checkTextByFile(generatedDoc, PlatformTestUtil.getTestName(testMethodName, false) + ".expected.html")
   }
 
-  protected override fun getTestDataPath(): String {
+  private fun getTestDataPath(): String {
     return PlatformTestUtil.getCommunityPath() + "/xml/tests/testData/documentation/"
   }
 }

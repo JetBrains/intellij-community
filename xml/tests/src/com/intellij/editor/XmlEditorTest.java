@@ -16,37 +16,66 @@
 package com.intellij.editor;
 
 import com.intellij.application.options.CodeStyle;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.codeStyle.CodeStyleSettingsManager;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
-import com.intellij.testFramework.LightJavaCodeInsightTestCase;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 
-public class XmlEditorTest extends LightJavaCodeInsightTestCase {
-  private String getTestFilePath(boolean isOriginal) {
-    return "/xml/tests/testData/editor/" + getTestName(true) + (isOriginal ? ".xml" : "_after.xml") ;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+
+@TestApplication
+public class XmlEditorTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
   }
 
+  private String getTestFilePath(boolean isOriginal) {
+    return "/xml/tests/testData/editor/" + PlatformTestUtil.getTestName(testMethodName, true) + (isOriginal ? ".xml" : "_after.xml") ;
+  }
+
+  @Test
   @PerformanceUnitTest
   public void testEnterPerformance() {
-    configureByFile(getTestFilePath(true));
-    for (int i = 0; i < 3; i++) {
-      EditorTestUtil.performTypingAction(getEditor(), '\n');
-    }
-    Benchmark.newBenchmark("Xml editor enter", () -> {
-      for (int i = 0; i < 3; i ++) {
-        EditorTestUtil.performTypingAction(getEditor(), '\n');
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByFile(getTestFilePath(true));
+    Editor editor = myFixture.getEditor();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      for (int i = 0; i < 3; i++) {
+        EditorTestUtil.performTypingAction(editor, '\n');
       }
-    }).warmupIterations(0).attempts(1).start();
-    checkResultByFile(getTestFilePath(false));
+    });
+    Benchmark.newBenchmark("Xml editor enter", () -> EdtTestUtil.runInEdtAndWait(() -> {
+      for (int i = 0; i < 3; i ++) {
+        EditorTestUtil.performTypingAction(editor, '\n');
+      }
+    })).warmupIterations(0).attempts(1).runAsStressTest().start();
+    myFixture.checkResultByFile(getTestFilePath(false));
   }
 
+  @Test
   public void testHardWrap() {
-    configureFromFileText("a.xml",
+    codeInsightFixture.get().configureByText("a.xml",
                           """
                             <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
                             <svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg">
@@ -55,16 +84,19 @@ public class XmlEditorTest extends LightJavaCodeInsightTestCase {
                             </g>
                             </svg>""");
 
-    CodeStyle.doWithTemporarySettings(
-      getProject(),
-      CodeStyle.getSettings(getProject()),
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    Project project = myFixture.getProject();
+    Editor editor = myFixture.getEditor();
+    EdtTestUtil.runInEdtAndWait(() -> CodeStyle.doWithTemporarySettings(
+      project,
+      CodeStyle.getSettings(project),
       clone -> {
         clone.WRAP_WHEN_TYPING_REACHES_RIGHT_MARGIN = true;
-        CodeStyleSettingsManager.getInstance(getProject()).notifyCodeStyleSettingsChanged();
-        EditorTestUtil.performTypingAction(getEditor(), 'x');
+        CodeStyleSettingsManager.getInstance(project).notifyCodeStyleSettingsChanged();
+        EditorTestUtil.performTypingAction(editor, 'x');
       }
-    );
-    checkResultByText("""
+    ));
+    myFixture.checkResult("""
                         <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
                         <svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg">
                         <g>
@@ -74,27 +106,29 @@ public class XmlEditorTest extends LightJavaCodeInsightTestCase {
                         </svg>""");
   }
 
+  @Test
   public void testHardWrapInComment() {
-    configureFromFileText("a.xml",
+    codeInsightFixture.get().configureByText("a.xml",
                           "<!-- Some very long and informative xml comment to trigger hard wrapping indeed. Too short? Dave, let me ask you something. Are hard wraps working? What do we live for? What ice-cream do you like? Who am I?????????????????????????????????????????????????????????????????????????????????????????????????<caret>-->");
 
-    CodeStyle.doWithTemporarySettings(
-      getProject(),
-      CodeStyle.getSettings(getProject()),
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    Project project = myFixture.getProject();
+    Editor editor = myFixture.getEditor();
+    EdtTestUtil.runInEdtAndWait(() -> CodeStyle.doWithTemporarySettings(
+      project,
+      CodeStyle.getSettings(project),
       clone -> {
         clone.WRAP_WHEN_TYPING_REACHES_RIGHT_MARGIN = true;
-        CodeStyleSettingsManager.getInstance(getProject()).notifyCodeStyleSettingsChanged();
+        CodeStyleSettingsManager.getInstance(project).notifyCodeStyleSettingsChanged();
 
-        EditorTestUtil.performTypingAction(getEditor(), '?');
+        EditorTestUtil.performTypingAction(editor, '?');
       }
-    );
-    checkResultByText("<!-- Some very long and informative xml comment to trigger hard wrapping indeed. Too short? Dave, let me ask you \n" +
+    ));
+    myFixture.checkResult("<!-- Some very long and informative xml comment to trigger hard wrapping indeed. Too short? Dave, let me ask you \n" +
                       "something. Are hard wraps working? What do we live for? What ice-cream do you like? Who am I??????????????????????????????????????????????????????????????????????????????????????????????????-->");
   }
 
-  @NotNull
-  @Override
-  protected String getTestDataPath() {
+  private static @NotNull String getTestDataPath() {
     return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/');
   }
 

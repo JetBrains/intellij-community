@@ -4,8 +4,8 @@ package com.intellij.xml;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.platform.syntax.lexer.Lexer;
 import com.intellij.platform.syntax.util.lexer.FilterLexer;
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.ParsingTestFixture;
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.SyntaxLexerTestFixture;
-import com.intellij.testFramework.ParsingTestCase;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -67,7 +67,7 @@ public class XmlLexerTest {
   }
 
   private static void doTestPerformance(String fileName) throws IOException {
-    final String text = ParsingTestCase.loadFileDefault(
+    final String text = ParsingTestFixture.loadFileDefault(
       PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + "/xml/tests/testData/psi/xml",
       fileName);
     final XmlLexer lexer = new XmlLexer();

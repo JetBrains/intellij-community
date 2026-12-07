@@ -2,6 +2,7 @@
 package com.intellij.html
 
 import com.intellij.lang.html.HTMLLanguage
+import com.intellij.openapi.application.runReadActionBlocking
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
@@ -13,17 +14,21 @@ import com.intellij.psi.util.siblings
 import com.intellij.psi.xml.XmlFile
 import com.intellij.psi.xml.XmlTag
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.asSafely
 import com.intellij.xml.Html5SchemaProvider
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.io.FileNotFoundException
 
-@RunWith(JUnit4::class)
-class Html5TagAndAttributeNamesProviderTest : BasePlatformTestCase() {
+@TestApplication
+class Html5TagAndAttributeNamesProviderTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project get() = projectFixture.get()
 
   @Test
   fun testHtml5TagAndAttributeNamesProvider() {
@@ -43,28 +48,30 @@ class Html5TagAndAttributeNamesProviderTest : BasePlatformTestCase() {
     val virtualFile: VirtualFile?
     val location = Html5SchemaProvider.getHtml5SchemaLocation()
     virtualFile = VfsUtil.findFileByIoFile(File(location), true)
-    val descriptor = (PsiManager.getInstance(project).findFile(
-      virtualFile
-      ?: throw FileNotFoundException(location)
-    ) as XmlFile).document!!.metaData as RelaxedHtmlNSDescriptor
+    val map = runReadActionBlocking {
+      val descriptor = (PsiManager.getInstance(project).findFile(
+        virtualFile
+        ?: throw FileNotFoundException(location)
+      ) as XmlFile).document!!.metaData as RelaxedHtmlNSDescriptor
 
-    val htmlTags = descriptor.getRootElementsDescriptors(null)
+      val htmlTags = descriptor.getRootElementsDescriptors(null)
 
-    val htmlFile = PsiFileFactory.getInstance(project).createFileFromText(
-      "test.html", HTMLLanguage.INSTANCE, "<svg></svg><math></math>") as HtmlFileImpl
+      val htmlFile = PsiFileFactory.getInstance(project).createFileFromText(
+        "test.html", HTMLLanguage.INSTANCE, "<svg></svg><math></math>") as HtmlFileImpl
 
-    val svg = htmlFile.document?.rootTag?.asSafely<XmlTag>()!!
-    val math = svg.siblings(withSelf = false).firstNotNullOf { it as? XmlTag }
-    val map = sequenceOf("HTML" to htmlTags,
-                         "SVG" to svg.descriptor!!.getElementsDescriptors(svg),
-                         "MathML" to math.descriptor!!.getElementsDescriptors(math)
-    ).associate { (namespace, tags) ->
-      Pair(namespace,
-           tags.sortedBy { it.name }.associate { tag ->
-             Pair(tag.name, tag.getAttributesDescriptors(null).map { it.name }.filter { !it.startsWith("aria-") }
-               .distinct()
-               .sorted())
-           })
+      val svg = htmlFile.document?.rootTag?.asSafely<XmlTag>()!!
+      val math = svg.siblings(withSelf = false).firstNotNullOf { it as? XmlTag }
+      sequenceOf("HTML" to htmlTags,
+                 "SVG" to svg.descriptor!!.getElementsDescriptors(svg),
+                 "MathML" to math.descriptor!!.getElementsDescriptors(math)
+      ).associate { (namespace, tags) ->
+        Pair(namespace,
+             tags.sortedBy { it.name }.associate { tag ->
+               Pair(tag.name, tag.getAttributesDescriptors(null).map { it.name }.filter { !it.startsWith("aria-") }
+                 .distinct()
+                 .sorted())
+             })
+      }
     }
     val htmlMap = map["HTML"]!!
     val dlAttrs = htmlMap["dl"]!!.toSet()

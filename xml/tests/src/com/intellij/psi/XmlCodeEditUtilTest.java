@@ -5,6 +5,7 @@ import com.intellij.application.options.CodeStyle;
 import com.intellij.ide.highlighter.HtmlFileType;
 import com.intellij.ide.highlighter.XHtmlFileType;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.command.UndoConfirmationPolicy;
 import com.intellij.openapi.command.WriteCommandAction;
@@ -16,13 +17,35 @@ import com.intellij.psi.xml.XmlFile;
 import com.intellij.psi.xml.XmlTag;
 import com.intellij.psi.xml.XmlTagChild;
 import com.intellij.psi.xml.XmlText;
-import com.intellij.testFramework.LightJavaCodeInsightTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.LocalTimeCounter;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
-public class XmlCodeEditUtilTest extends LightJavaCodeInsightTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@TestApplication
+public class XmlCodeEditUtilTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  @BeforeEach
+  void setUp() {
+    CodeStyle.setTemporarySettings(projectFixture.get(), CodeStyle.createTestSettings());
+  }
+
+  @AfterEach
+  void tearDown() {
+    CodeStyle.dropTemporarySettings(projectFixture.get());
+  }
+
+  @Test
   public void testXHTML() {
-    XmlFile file = (XmlFile)PsiFileFactory.getInstance(getProject())
+    XmlFile file1 = ReadAction.computeBlocking(() -> (XmlFile)PsiFileFactory.getInstance(projectFixture.get())
       .createFileFromText("a.xhtml", XHtmlFileType.INSTANCE,
                           """
                             <a>
@@ -37,13 +60,13 @@ public class XmlCodeEditUtilTest extends LightJavaCodeInsightTestCase {
 
 
 
-                            </a>""");
+                            </a>"""));
 
-    XmlTag rootTag = file.getDocument().getRootTag();
+    XmlTag rootTag = ReadAction.computeBlocking(() -> file1.getDocument().getRootTag());
     XmlTag finalRootTag = rootTag;
     WriteCommandAction.runWriteCommandAction(null, () -> finalRootTag.getSubTags()[0].delete());
 
-    assertEquals("""
+    ReadAction.runBlocking(() -> assertEquals("""
                    <a>
 
 
@@ -56,88 +79,99 @@ public class XmlCodeEditUtilTest extends LightJavaCodeInsightTestCase {
 
 
                    </a>""",
-                 file.getText());
+                 file1.getText()));
 
-    file = (XmlFile)PsiFileFactory.getInstance(getProject())
-      .createFileFromText("a.xhtml", XHtmlFileType.INSTANCE, "<html><body><div>text</div></body></html>");
-    rootTag = file.getDocument().getRootTag();
+    XmlFile file = ReadAction.computeBlocking(() -> (XmlFile)PsiFileFactory.getInstance(projectFixture.get())
+      .createFileFromText("a.xhtml", XHtmlFileType.INSTANCE, "<html><body><div>text</div></body></html>"));
+    rootTag = ReadAction.computeBlocking(() -> file.getDocument().getRootTag());
     XmlTag finalRootTag1 = rootTag;
     WriteCommandAction.runWriteCommandAction(null, () -> {
       finalRootTag1.getSubTags()[0].getSubTags()[0].setAttribute("a", "");
     });
 
-    assertEquals("<html><body><div a=\"\">text</div></body></html>", file.getText());
+    ReadAction.runBlocking(() -> assertEquals("<html><body><div a=\"\">text</div></body></html>", file.getText()));
   }
 
+  @Test
   public void testAddLayoutSubTag() {
-    XmlTag tag = XmlElementFactory.getInstance(getProject())
-      .createTagFromText("""
-                           <fabrique-element element="wpd" name="Index">
-                               <wpd/>
-                           </fabrique-element>""");
+    ReadAction.runBlocking(() -> {
+      XmlTag tag = XmlElementFactory.getInstance(projectFixture.get())
+        .createTagFromText("""
+                             <fabrique-element element="wpd" name="Index">
+                                 <wpd/>
+                             </fabrique-element>""");
 
-    tag.add(tag.createChildTag("layout", "",
-                               """
-                                 <?xml version="1.0" encoding="UTF-8"?>
-                                 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0  Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-                                 <fabrique:inheritorLayout/>""", false));
+      tag.add(tag.createChildTag("layout", "",
+                                 """
+                                   <?xml version="1.0" encoding="UTF-8"?>
+                                   <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0  Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+                                   <fabrique:inheritorLayout/>""", false));
+    });
   }
 
+  @Test
   public void testAddTag() {
-    Project ideaProject = getProject();
+    Project ideaProject = projectFixture.get();
     PsiManager psiManager = PsiManager.getInstance(ideaProject);
-    XmlFile fileFromText = (XmlFile)PsiFileFactory.getInstance(psiManager.getProject())
-      .createFileFromText("sample.xhtml", XHtmlFileType.INSTANCE, "<html><body><p/></body></html>", LocalTimeCounter.currentTime(), true);
-    XmlTag htmlTag = fileFromText.getDocument().getRootTag();
-    XmlTag bodyTag = htmlTag.getSubTags()[0];
-    XmlTag tagP = bodyTag.getSubTags()[0];
+    XmlFile fileFromText = ReadAction.computeBlocking(() -> (XmlFile)PsiFileFactory.getInstance(psiManager.getProject())
+      .createFileFromText("sample.xhtml", XHtmlFileType.INSTANCE, "<html><body><p/></body></html>", LocalTimeCounter.currentTime(), true));
+    XmlTag htmlTag = ReadAction.computeBlocking(() -> fileFromText.getDocument().getRootTag());
+    XmlTag bodyTag = ReadAction.computeBlocking(() -> htmlTag.getSubTags()[0]);
+    XmlTag tagP = ReadAction.computeBlocking(() -> bodyTag.getSubTags()[0]);
     //do not remove: to hold the reference
     //noinspection unused
-    Document document = PsiDocumentManager.getInstance(ideaProject).getDocument(htmlTag.getContainingFile());
+    Document document = ReadAction.computeBlocking(() -> PsiDocumentManager.getInstance(ideaProject).getDocument(htmlTag.getContainingFile()));
 
     execute(() -> CodeStyleManager.getInstance(ideaProject).performActionWithFormatterDisabled((Runnable)() -> {
       try {
-        XmlTag childTag = XmlElementFactory.getInstance(getProject()).createXHTMLTagFromText("<p/>");
+        XmlTag childTag = XmlElementFactory.getInstance(projectFixture.get()).createXHTMLTagFromText("<p/>");
         bodyTag.addAfter(childTag, tagP);
       }
       catch (IncorrectOperationException ignored) {
       }
     }));
-    assertEquals("<html><body><p/><p/></body></html>", htmlTag.getText());
+    ReadAction.runBlocking(() -> assertEquals("<html><body><p/><p/></body></html>", htmlTag.getText()));
   }
 
-  private void execute(Runnable runnable) {
-    ApplicationManager.getApplication().runWriteAction(() -> CommandProcessor.getInstance()
-      .executeCommand(getProject(), runnable, "", null, UndoConfirmationPolicy.DO_NOT_REQUEST_CONFIRMATION));
+  private static void execute(Runnable runnable) {
+    EdtTestUtil.runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(() -> CommandProcessor.getInstance()
+      .executeCommand(projectFixture.get(), runnable, "", null, UndoConfirmationPolicy.DO_NOT_REQUEST_CONFIRMATION)));
   }
 
+  @Test
   public void testKuralenok_DeleteTagKeepingContent() {
-    XmlTag aTag = XmlElementFactory.getInstance(getProject()).createTagFromText("<a>a <b>123 <z/> ff</b> c</a>");
-    XmlTag bTag = aTag.findFirstSubTag("b");
+    XmlTag aTag = ReadAction.computeBlocking(() -> XmlElementFactory.getInstance(projectFixture.get()).createTagFromText("<a>a <b>123 <z/> ff</b> c</a>"));
+    XmlTag bTag = ReadAction.computeBlocking(() -> aTag.findFirstSubTag("b"));
 
-    CodeStyle.getSettings(getProject()).getCustomSettings(XmlCodeStyleSettings.class).XML_KEEP_WHITESPACES = true;
+    CodeStyle.getSettings(projectFixture.get()).getCustomSettings(XmlCodeStyleSettings.class).XML_KEEP_WHITESPACES = true;
 
-    XmlTagChild[] valueChildren = bTag.getValue().getChildren();
-    aTag.addRangeBefore(valueChildren[0], valueChildren[valueChildren.length - 1], bTag);
+    ReadAction.runBlocking(() -> {
+      XmlTagChild[] valueChildren = bTag.getValue().getChildren();
+      aTag.addRangeBefore(valueChildren[0], valueChildren[valueChildren.length - 1], bTag);
+    });
 
     WriteCommandAction.runWriteCommandAction(null, () -> bTag.delete());
 
-    assertEquals("<a>a 123 <z/> ff c</a>", aTag.getText());
+    ReadAction.runBlocking(() -> assertEquals("<a>a 123 <z/> ff c</a>", aTag.getText()));
   }
 
+  @Test
   public void testSCR1542() {
-    String html = "<html><head /><body><hr /></body>\n</html>";
-    XmlFile file = (XmlFile)PsiFileFactory.getInstance(getProject()).createFileFromText("a.html", HtmlFileType.INSTANCE, html);
-    XmlTag body = file.getDocument().getRootTag().findFirstSubTag("body");
-    XmlTag hr = body.getSubTags()[0];
+    ReadAction.runBlocking(() -> {
+      String html = "<html><head /><body><hr /></body>\n</html>";
+      XmlFile file = (XmlFile)PsiFileFactory.getInstance(projectFixture.get()).createFileFromText("a.html", HtmlFileType.INSTANCE, html);
+      XmlTag body = file.getDocument().getRootTag().findFirstSubTag("body");
+      XmlTag hr = body.getSubTags()[0];
 
-    XmlText text = XmlElementFactory.getInstance(getProject()).createDisplayText("p");
-    PsiElement element = body.addAfter(text, hr);
-    assertEquals(body, element.getParent());
+      XmlText text = XmlElementFactory.getInstance(projectFixture.get()).createDisplayText("p");
+      PsiElement element = body.addAfter(text, hr);
+      assertEquals(body, element.getParent());
+    });
   }
 
+  @Test
   public void testDeleteTable() {
-    XmlFile file = (XmlFile)PsiFileFactory.getInstance(getProject()).createFileFromText("a.xhtml",
+    XmlFile file = ReadAction.computeBlocking(() -> (XmlFile)PsiFileFactory.getInstance(projectFixture.get()).createFileFromText("a.xhtml",
                                                                                         XHtmlFileType.INSTANCE,
                                                                                         """
                                                                                           <html>
@@ -145,22 +179,23 @@ public class XmlCodeEditUtilTest extends LightJavaCodeInsightTestCase {
                                                                                            ujhgjhgjhg<table style="width: 82px; height: 84px"><tr><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td></tr></table>
                                                                                            jhgjhgjhgjhgjhg</p>
                                                                                           </body>
-                                                                                          </html>""");
-    XmlTag html = file.getDocument().getRootTag();
-    XmlTag table = html.findFirstSubTag("body").findFirstSubTag("p").findFirstSubTag("table");
-    assertEquals("table", table.getName());
+                                                                                          </html>"""));
+    XmlTag html = ReadAction.computeBlocking(() -> file.getDocument().getRootTag());
+    XmlTag table = ReadAction.computeBlocking(() -> html.findFirstSubTag("body").findFirstSubTag("p").findFirstSubTag("table"));
+    ReadAction.runBlocking(() -> assertEquals("table", table.getName()));
 
     WriteCommandAction.runWriteCommandAction(null, () -> table.delete());
 
-    assertEquals("""
+    ReadAction.runBlocking(() -> assertEquals("""
                    <html>
                    <body xmlns:fabrique="https://www.jetbrains.com/schemas/fabrique/page-template"><p>
                     ujhgjhgjhg
                     jhgjhgjhgjhgjhg</p>
                    </body>
-                   </html>""", file.getText());
+                   </html>""", file.getText()));
   }
 
+  @Test
   public void testReplaceTag() {
     String html = """
       <html>
@@ -172,16 +207,16 @@ public class XmlCodeEditUtilTest extends LightJavaCodeInsightTestCase {
       </body>
       </html>""";
 
-    XmlFile file = (XmlFile)PsiFileFactory.getInstance(getProject()).createFileFromText("a.xhtml", XHtmlFileType.INSTANCE, html);
-    XmlTag body = file.getDocument().getRootTag().findFirstSubTag("body");
-    XmlTag span = body.findFirstSubTag("div").findFirstSubTag("p").findFirstSubTag("span").findFirstSubTag("span");
+    XmlFile file = ReadAction.computeBlocking(() -> (XmlFile)PsiFileFactory.getInstance(projectFixture.get()).createFileFromText("a.xhtml", XHtmlFileType.INSTANCE, html));
+    XmlTag body = ReadAction.computeBlocking(() -> file.getDocument().getRootTag().findFirstSubTag("body"));
+    XmlTag span = ReadAction.computeBlocking(() -> body.findFirstSubTag("div").findFirstSubTag("p").findFirstSubTag("span").findFirstSubTag("span"));
 
     String text = "<span\n        style=\"font-size:15pt\">1234</span>";
-    XmlTag[] tag = {XmlElementFactory.getInstance(getProject()).createXHTMLTagFromText(text)};
+    XmlTag[] tag = {ReadAction.computeBlocking(() -> XmlElementFactory.getInstance(projectFixture.get()).createXHTMLTagFromText(text))};
 
     WriteCommandAction.runWriteCommandAction(null, () -> {
       tag[0] = (XmlTag)span.replace(tag[0]);
     });
-    assertEquals(text, tag[0].getText());
+    ReadAction.runBlocking(() -> assertEquals(text, tag[0].getText()));
   }
 }

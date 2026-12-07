@@ -16,54 +16,74 @@
 package com.intellij.codeInsight;
 
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.project.Project;
 import com.intellij.psi.XmlElementFactory;
 import com.intellij.psi.xml.XmlTag;
 import com.intellij.psi.xml.XmlText;
-import com.intellij.testFramework.LightJavaCodeInsightTestCase;
+import com.intellij.testFramework.EdtTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.xml.util.XmlUtil;
+import org.junit.jupiter.api.Test;
+
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author lesya, dsl
  */
-public class XmlTagWriteTest extends LightJavaCodeInsightTestCase {
+@TestApplication
+public class XmlTagWriteTest {
+  private static final TestFixture<Project> projectFixture = projectFixture();
+
+  @Test
   public void test1() throws IncorrectOperationException {
-    XmlElementFactory elementFactory = XmlElementFactory.getInstance(getProject());
-    final XmlTag xmlTag = XmlElementFactory.getInstance(getProject()).createTagFromText("<tag1/>");
+    XmlElementFactory elementFactory = XmlElementFactory.getInstance(projectFixture.get());
+    final XmlTag xmlTag = ReadAction.computeBlocking(() -> XmlElementFactory.getInstance(projectFixture.get()).createTagFromText("<tag1/>"));
     WriteCommandAction.runWriteCommandAction(null, () -> {
       xmlTag.add(xmlTag.createChildTag("tag2", XmlUtil.EMPTY_URI, null, false));
     });
 
 
-    assertEquals("<tag1><tag2/></tag1>", xmlTag.getText());
-    XmlTag createdFromText = elementFactory.createTagFromText(xmlTag.getText());
-    assertEquals("tag1", createdFromText.getName());
-    assertEquals(1, createdFromText.getSubTags().length);
-    assertEquals("tag2", createdFromText.getSubTags()[0].getName());
+    ReadAction.runBlocking(() -> {
+      assertEquals("<tag1><tag2/></tag1>", xmlTag.getText());
+      XmlTag createdFromText = elementFactory.createTagFromText(xmlTag.getText());
+      assertEquals("tag1", createdFromText.getName());
+      assertEquals(1, createdFromText.getSubTags().length);
+      assertEquals("tag2", createdFromText.getSubTags()[0].getName());
+    });
   }
 
+  @Test
   public void test2() throws IncorrectOperationException {
-    final XmlTag xmlTag = XmlElementFactory.getInstance(getProject()).createTagFromText("<tag1></tag1>");
+    final XmlTag xmlTag = ReadAction.computeBlocking(() -> XmlElementFactory.getInstance(projectFixture.get()).createTagFromText("<tag1></tag1>"));
     WriteCommandAction.runWriteCommandAction(null, () -> {
       xmlTag.add(xmlTag.createChildTag("tag2", XmlUtil.EMPTY_URI, null, false));
     });
 
 
-    assertEquals("<tag1><tag2/></tag1>", xmlTag.getText());
-    XmlTag createdFromText = XmlElementFactory.getInstance(getProject()).createTagFromText(xmlTag.getText());
-    assertEquals("tag1", createdFromText.getName());
-    assertEquals(1, createdFromText.getSubTags().length);
-    assertEquals("tag2", createdFromText.getSubTags()[0].getName());
+    ReadAction.runBlocking(() -> {
+      assertEquals("<tag1><tag2/></tag1>", xmlTag.getText());
+      XmlTag createdFromText = XmlElementFactory.getInstance(projectFixture.get()).createTagFromText(xmlTag.getText());
+      assertEquals("tag1", createdFromText.getName());
+      assertEquals(1, createdFromText.getSubTags().length);
+      assertEquals("tag2", createdFromText.getSubTags()[0].getName());
+    });
   }
 
+  @Test
   public void test3() {
-    final XmlTag tag = XmlElementFactory.getInstance(getProject()).createTagFromText("<b>\n0123456</b>");
-    final XmlText text = (XmlText) tag.getValue().getChildren()[0];
-    String textS = text.getText();
-    ApplicationManager.getApplication().runWriteAction(() -> text.insertText("lala", 2));
+    final XmlTag tag = ReadAction.computeBlocking(() -> XmlElementFactory.getInstance(projectFixture.get()).createTagFromText("<b>\n0123456</b>"));
+    final XmlText text = ReadAction.computeBlocking(() -> (XmlText) tag.getValue().getChildren()[0]);
+    String textS = ReadAction.computeBlocking(() -> text.getText());
+    EdtTestUtil.runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(() -> text.insertText("lala", 2)));
 
-    XmlText text2 = (XmlText)tag.getValue().getChildren()[0];
-    assertEquals(textS.substring(0, 2) + "lala" + textS.substring(2), text2.getText());
+    ReadAction.runBlocking(() -> {
+      XmlText text2 = (XmlText)tag.getValue().getChildren()[0];
+      assertEquals(textS.substring(0, 2) + "lala" + textS.substring(2), text2.getText());
+    });
   }
 }

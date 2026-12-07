@@ -2,40 +2,66 @@
 package com.intellij.codeInsight;
 
 import com.intellij.openapi.actionSystem.IdeActions;
+import com.intellij.openapi.command.CommandProcessor;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.project.Project;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.EditorTestUtil;
-import com.intellij.testFramework.LightPlatformCodeInsightTestCase;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
-public class XmlCommentByBlockTest extends LightPlatformCodeInsightTestCase {
-  @Override
-  protected @NotNull String getTestDataPath() {
-    return XmlTestUtil.getXmlTestDataPath();
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
+
+@TestApplication
+public class XmlCommentByBlockTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(XmlTestUtil.getXmlTestDataPath());
   }
 
+
+  @Test
   public void testXml1() {
-    configureByFile("/codeInsight/commentByBlock/xml/before1.xml");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/xml/before1.xml");
     performAction();
-    checkResultByFile("/codeInsight/commentByBlock/xml/after1.xml");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/xml/after1.xml");
   }
 
+  @Test
   public void testXml2() {
-    configureByFile("/codeInsight/commentByBlock/xml/before2.xml");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/xml/before2.xml");
     performAction();
-    checkResultByFile("/codeInsight/commentByBlock/xml/after2.xml");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/xml/after2.xml");
   }
 
+  @Test
   public void test3() {
     doTest();
   }
 
+  @Test
   public void testDoubleDash() {
     doTest();
   }
 
+  @Test
   public void testSingleDash() {
     doTest(false);
   }
 
+  @Test
   public void testSelfClosing() {
     doTest();
   }
@@ -46,58 +72,68 @@ public class XmlCommentByBlockTest extends LightPlatformCodeInsightTestCase {
   }
 
   private void doTest(boolean invert) {
-    String test = getTestName(false);
+    String test = PlatformTestUtil.getTestName(testMethodName, false);
     String before = invert ? "after" : "before";
-    configureByFile("/codeInsight/commentByBlock/xml/" + before + test + ".xml");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/xml/" + before + test + ".xml");
     performAction();
     String after = invert ? "before" : "after";
-    checkResultByFile("/codeInsight/commentByBlock/xml/" + after + test + ".xml");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/xml/" + after + test + ".xml");
   }
 
+  @Test
   public void testHtml1() {
-    configureByFile("/codeInsight/commentByBlock/html/before1.html");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/html/before1.html");
     performAction();
-    checkResultByFile("/codeInsight/commentByBlock/html/after1.html");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/html/after1.html");
   }
 
+  @Test
   public void testHtml2() {
-    configureByFile("/codeInsight/commentByBlock/html/before2.html");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/html/before2.html");
     performAction();
-    checkResultByFile("/codeInsight/commentByBlock/html/after2.html");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/html/after2.html");
   }
 
+  @Test
   public void testNestedXml() {
-    configureByFile("/codeInsight/commentByBlock/xml/before4.xml");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/xml/before4.xml");
     performAction();
-    checkResultByFile("/codeInsight/commentByBlock/xml/after4.xml");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/xml/after4.xml");
   }
 
+  @Test
   public void testNestedHtml() {
-    configureByFile("/codeInsight/commentByBlock/html/before3.html");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/html/before3.html");
     performAction();
-    checkResultByFile("/codeInsight/commentByBlock/html/after3.html");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/html/after3.html");
   }
 
+  @Test
   public void testRightUncommentBoundsXml() {
-    configureByFile("/codeInsight/commentByBlock/xml/before5.xml");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/xml/before5.xml");
     performAction();
-    checkResultByFile("/codeInsight/commentByBlock/xml/after5.xml");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/xml/after5.xml");
   }
 
 
+  @Test
   public void testIdeaDev25498_1() {
-    configureByFile("/codeInsight/commentByBlock/xml/beforeIdeaDev25498_1.xml");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/xml/beforeIdeaDev25498_1.xml");
     performAction();
-    checkResultByFile("/codeInsight/commentByBlock/xml/afterIdeaDev25498_1.xml");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/xml/afterIdeaDev25498_1.xml");
   }
 
+  @Test
   public void testIdeaDev25498_2() {
-    configureByFile("/codeInsight/commentByBlock/xml/beforeIdeaDev25498_2.xml");
+    codeInsightFixture.get().configureByFile("/codeInsight/commentByBlock/xml/beforeIdeaDev25498_2.xml");
     performAction();
-    checkResultByFile("/codeInsight/commentByBlock/xml/afterIdeaDev25498_2.xml");
+    codeInsightFixture.get().checkResultByFile("/codeInsight/commentByBlock/xml/afterIdeaDev25498_2.xml");
   }
 
   private void performAction() {
-    EditorTestUtil.executeAction(getEditor(), IdeActions.ACTION_COMMENT_BLOCK);
+    Project project = projectFixture.get();
+    Editor editor = codeInsightFixture.get().getEditor();
+    EdtTestUtil.runInEdtAndWait(() -> CommandProcessor.getInstance().executeCommand(
+      project, () -> EditorTestUtil.executeAction(editor, IdeActions.ACTION_COMMENT_BLOCK), "", null));
   }
 }

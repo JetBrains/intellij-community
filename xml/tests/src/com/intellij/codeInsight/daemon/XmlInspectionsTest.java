@@ -20,18 +20,36 @@ import com.intellij.codeInsight.daemon.impl.analysis.XmlDeprecatedElementInspect
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.ide.highlighter.HtmlFileType;
 import com.intellij.ide.highlighter.XmlFileType;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.xml.analysis.XmlAnalysisBundle;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
+
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
 /**
  * @author Dmitry Avdeev
  */
-public class XmlInspectionsTest extends BasePlatformTestCase {
+@TestApplication
+public class XmlInspectionsTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
 
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
+  }
+
+  @Test
   public void testDefaultAttributeValue() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new XmlDefaultAttributeValueInspection());
     myFixture.configureByText(XmlFileType.INSTANCE, "<schema xmlns=\"http://www.w3.org/2001/XMLSchema\" elementFormDefault=<warning descr=\"Redundant default attribute value assignment\">\"unqua<caret>lified\"</warning>>\n" +
                                                     "</schema>");
@@ -42,7 +60,9 @@ public class XmlInspectionsTest extends BasePlatformTestCase {
                           "</schema>");
   }
 
+  @Test
   public void testHtmlFromRncSchema() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new XmlDefaultAttributeValueInspection());
     myFixture.configureByText(HtmlFileType.INSTANCE, """
       <!DOCTYPE html>
@@ -65,18 +85,24 @@ public class XmlInspectionsTest extends BasePlatformTestCase {
     myFixture.checkHighlighting();
   }
 
+  @Test
   public void testDefaultAttributeInHtml() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new XmlDefaultAttributeValueInspection());
     myFixture.configureByText(HtmlFileType.INSTANCE, "<input type=\"text\"/>");
     myFixture.checkHighlighting();
   }
 
+  @Test
   public void testRequiredFixedAttribute() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new XmlDefaultAttributeValueInspection());
     myFixture.testHighlighting("def.xml", "def.xsd");
   }
 
+  @Test
   public void testEmptyDefaultAttributeValue() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new XmlDefaultAttributeValueInspection());
     myFixture.addFileToProject("foo.xsd", """
       <schema xmlns="http://www.w3.org/2001/XMLSchema" targetNamespace="def/attr">
@@ -90,21 +116,26 @@ public class XmlInspectionsTest extends BasePlatformTestCase {
     myFixture.doHighlighting();
   }
 
+  @Test
   public void testDeprecations() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.enableInspections(new XmlDeprecatedElementInspection());
     myFixture.testHighlighting("deprecated.xml", "deprecated.xsd");
   }
 
+  @Test
   public void testCDataEndHighlightingXml() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.testHighlighting("cdataEndHighlighting.xml");
   }
 
+  @Test
   public void testCDataEndHighlightingHtml() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.testHighlighting("cdataEndHighlighting.html");
   }
 
-  @Override
-  protected String getTestDataPath() {
+  private String getTestDataPath() {
     return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + "/xml/tests/testData/xml";
   }
 }

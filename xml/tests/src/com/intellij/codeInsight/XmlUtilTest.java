@@ -6,10 +6,14 @@ import com.intellij.openapi.diagnostic.DefaultLogger;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.TestLoggerKt;
 import com.intellij.xml.util.XmlUtil;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
-public class XmlUtilTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
+public class XmlUtilTest {
+
+  @Test
   public void testDecodeEntityRef() throws Exception {
     assertEquals('&', XmlUtil.getCharFromEntityRef("&amp;"));
     Disposable myRoot = Disposer.newDisposable();

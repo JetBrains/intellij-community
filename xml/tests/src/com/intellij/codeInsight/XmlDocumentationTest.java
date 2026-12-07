@@ -3,110 +3,185 @@ package com.intellij.codeInsight;
 
 import com.intellij.codeInsight.documentation.DocumentationManager;
 import com.intellij.lang.documentation.DocumentationProvider;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.polySymbols.testFramework.PolySymbolsTestUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.psi.xml.XmlFile;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
-import org.jetbrains.annotations.NotNull;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.util.Arrays;
 
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class XmlDocumentationTest extends BasePlatformTestCase {
+@TestApplication
+public class XmlDocumentationTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
+  }
+
+  @Test
   public void testXmlDoc() {
-    doOneTest("1.xml", "display-name", "web-app_2_3.dtd");
-    doOneTest("2.xml", null, "web-app_2_4.xsd");
-    doOneTest("3.xml", null, "web-app_2_4.xsd", "j2ee_1_4.xsd");
-    doOneTest("3_2.xml", null, "web-app_2_4.xsd", "j2ee_1_4.xsd");
-    doOneTest("3_3.xml", null, "web-app_2_4.xsd", "j2ee_1_4.xsd");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doOneTest("1.xml", "display-name", "web-app_2_3.dtd");
+      doOneTest("2.xml", null, "web-app_2_4.xsd");
+      doOneTest("3.xml", null, "web-app_2_4.xsd", "j2ee_1_4.xsd");
+      doOneTest("3_2.xml", null, "web-app_2_4.xsd", "j2ee_1_4.xsd");
+      doOneTest("3_3.xml", null, "web-app_2_4.xsd", "j2ee_1_4.xsd");
 
-    doOneTest("4.xml", "context-param", false, false, "web-app_2_4.xsd");
-    doOneTest("5.xml", "aaa:context-param", false, false, "web-app_2_4.xsd");
-    doOneTest("6.xsd", "xs:complexType", true, true);
-    doOneTest("7.xml", "bbb");
-    doOneTest("8.xml", "bbb");
-    doOneTest("9.xml", "laquo");
+      doOneTest("4.xml", "context-param", false, false, "web-app_2_4.xsd");
+      doOneTest("5.xml", "aaa:context-param", false, false, "web-app_2_4.xsd");
+      doOneTest("6.xsd", "xs:complexType", true, true);
+      doOneTest("7.xml", "bbb");
+      doOneTest("8.xml", "bbb");
+      doOneTest("9.xml", "laquo");
+    });
   }
 
+  @Test
   public void testSchemaDependenciesAfterIncludedSchemaIsAdded() {
-    XmlFile webApp = (XmlFile)getPsiManager().findFile(myFixture.copyFileToProject("web-app_2_4.xsd"));
-    assertNotNull(webApp);
-    webApp.getDocument().getMetaData();
-    PsiFile j2ee = getPsiManager().findFile(myFixture.copyFileToProject("j2ee_1_4.xsd"));
-    assertTrue(Arrays.asList(webApp.getDocument().getMetaData().getDependencies()).contains(j2ee));
+    EdtTestUtil.runInEdtAndWait(() -> {
+      CodeInsightTestFixture myFixture = codeInsightFixture.get();
+      XmlFile webApp = (XmlFile)PsiManager.getInstance(myFixture.getProject()).findFile(myFixture.copyFileToProject("web-app_2_4.xsd"));
+      assertNotNull(webApp);
+      webApp.getDocument().getMetaData();
+      PsiFile j2ee = PsiManager.getInstance(myFixture.getProject()).findFile(myFixture.copyFileToProject("j2ee_1_4.xsd"));
+      assertTrue(Arrays.asList(webApp.getDocument().getMetaData().getDependencies()).contains(j2ee));
+    });
   }
 
+  @Test
   public void testXmlDocWithCData() {
-    doQuickDocGenerationTestWithCheckExpectedResult(getTestName(false) + ".xml", "spring-beans.xsd");
-    doQuickDocGenerationTestWithCheckExpectedResult(getTestName(false) + "2.xml", "spring-beans.xsd");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doQuickDocGenerationTestWithCheckExpectedResult(PlatformTestUtil.getTestName(testMethodName, false) + ".xml", "spring-beans.xsd");
+      doQuickDocGenerationTestWithCheckExpectedResult(PlatformTestUtil.getTestName(testMethodName, false) + "2.xml", "spring-beans.xsd");
+    });
   }
 
+  @Test
   public void testXmlDoc2() {
-    doQuickDocGenerationTestWithCheckExpectedResult(getTestName(false) + ".xml", "web-app_2_4.xsd");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doQuickDocGenerationTestWithCheckExpectedResult(PlatformTestUtil.getTestName(testMethodName, false) + ".xml", "web-app_2_4.xsd");
+    });
   }
 
+  @Test
   public void testXmlDoc3() {
-    doQuickDocGenerationTestWithCheckExpectedResult(getTestName(false) + ".xml", "hibernate-mapping-3.0.dtd");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doQuickDocGenerationTestWithCheckExpectedResult(PlatformTestUtil.getTestName(testMethodName, false) + ".xml", "hibernate-mapping-3.0.dtd");
+    });
   }
 
+  @Test
   public void testXmlDoc4() {
-    final String testName = getTestName(false);
-    doQuickDocGenerationTestWithCheckExpectedResult(testName + ".xml", testName + ".xsd");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      final String testName = PlatformTestUtil.getTestName(testMethodName, false);
+      doQuickDocGenerationTestWithCheckExpectedResult(testName + ".xml", testName + ".xsd");
+    });
   }
 
+  @Test
   public void testSchemaPrefix() {
-    DocumentationTestContext context = new DocumentationTestContext("SchemaPrefix.xml");
-    assertEquals("XML Namespace Prefix \"xs\" (http://www.w3.org/2001/XMLSchema)", context.getQuickNavigateInfo());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      DocumentationTestContext context = new DocumentationTestContext("SchemaPrefix.xml");
+      assertEquals("XML Namespace Prefix \"xs\" (http://www.w3.org/2001/XMLSchema)", context.getQuickNavigateInfo());
+    });
   }
 
+  @Test
   public void testEntityValue() {
-    DocumentationTestContext context = new DocumentationTestContext("9.xml");
-    assertEquals("\"&#171;\"", context.getQuickNavigateInfo());
+    EdtTestUtil.runInEdtAndWait(() -> {
+      DocumentationTestContext context = new DocumentationTestContext("9.xml");
+      assertEquals("\"&#171;\"", context.getQuickNavigateInfo());
+    });
   }
 
+  @Test
   public void testXmlDoc6() {
-    final String testName = getTestName(false);
-    doQuickDocGenerationTestWithCheckExpectedResult((Object)"car", testName + ".xml", testName + ".xsd");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      final String testName = PlatformTestUtil.getTestName(testMethodName, false);
+      doQuickDocGenerationTestWithCheckExpectedResult((Object)"car", testName + ".xml", testName + ".xsd");
+    });
   }
 
+  @Test
   public void testXmlDoc7() {
-    final String testName = getTestName(false);
-    doQuickDocGenerationTestWithCheckExpectedResult((Object)"$Paste", testName + ".xml", testName + ".xsd");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      final String testName = PlatformTestUtil.getTestName(testMethodName, false);
+      doQuickDocGenerationTestWithCheckExpectedResult((Object)"$Paste", testName + ".xml", testName + ".xsd");
+    });
   }
 
+  @Test
   public void testSvgDoc() {
-    final String testName = getTestName(false);
-    doQuickDocGenerationTestWithCheckExpectedResult((Object)"rect", testName + ".svg");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      final String testName = PlatformTestUtil.getTestName(testMethodName, false);
+      doQuickDocGenerationTestWithCheckExpectedResult((Object)"rect", testName + ".svg");
+    });
   }
 
+  @Test
   public void testSvgDoc2() {
-    final String testName = getTestName(false);
-    doQuickDocGenerationTestWithCheckExpectedResult((Object)"stroke-width", testName + ".svg");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      final String testName = PlatformTestUtil.getTestName(testMethodName, false);
+      doQuickDocGenerationTestWithCheckExpectedResult((Object)"stroke-width", testName + ".svg");
+    });
   }
 
+  @Test
   public void testSvgDoc3() {
-    doQuickDocGenerationTestWithCheckExpectedResult(getTestName(false) + ".svg");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doQuickDocGenerationTestWithCheckExpectedResult(PlatformTestUtil.getTestName(testMethodName, false) + ".svg");
+    });
   }
 
+  @Test
   public void testScopeAttribute() {
-    doQuickDocGenerationTestWithCheckExpectedResult(getTestName(false) + ".xml", "spring-beans.xsd");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doQuickDocGenerationTestWithCheckExpectedResult(PlatformTestUtil.getTestName(testMethodName, false) + ".xml", "spring-beans.xsd");
+    });
   }
 
+  @Test
   public void testClassAttribute() {
-    doQuickDocGenerationTestWithNullExpectedResult("class.xml");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doQuickDocGenerationTestWithNullExpectedResult("class.xml");
+    });
   }
 
+  @Test
   public void testXslCompletion() {
-    doQuickDocGenerationTestWithCheckExpectedResult((Object)"apply-imports", "xslCompletion.xsl");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doQuickDocGenerationTestWithCheckExpectedResult((Object)"apply-imports", "xslCompletion.xsl");
+    });
   }
 
+  @Test
   public void testNoHtmlDocInXml() {
-    doQuickDocGenerationTestWithNullExpectedResult("component.xml");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doQuickDocGenerationTestWithNullExpectedResult("component.xml");
+    });
   }
 
   private void doQuickDocGenerationTestWithCheckExpectedResult(final String... baseFileNames) {
@@ -120,6 +195,7 @@ public class XmlDocumentationTest extends BasePlatformTestCase {
   }
 
   private void doQuickDocGenerationTestWithCheckExpectedResult(Object completionVariant, final String... baseFileNames) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     final DocumentationTestContext context = new DocumentationTestContext(baseFileNames);
 
     String text = context.generateDoc();
@@ -138,9 +214,12 @@ public class XmlDocumentationTest extends BasePlatformTestCase {
     return StringUtil.convertLineSeparators(doc.replaceAll(" +\n", "\n"));
   }
 
+  @Test
   public void testDtdDoc() {
-    doOneTest("dtd.dtd", "foo", false, true, "web-app_2_4.xsd");
-    doOneTest("dtd.xml", "foo", false, true, "web-app_2_4.xsd");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      doOneTest("dtd.dtd", "foo", false, true, "web-app_2_4.xsd");
+      doOneTest("dtd.xml", "foo", false, true, "web-app_2_4.xsd");
+    });
   }
 
   private void doOneTest(String fileName, String lookupObject, String... additional) {
@@ -149,6 +228,7 @@ public class XmlDocumentationTest extends BasePlatformTestCase {
   }
 
   private void copyAdditionalFiles(String[] additional) {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     for (String file : additional) {
       myFixture.copyFileToProject(file);
     }
@@ -161,10 +241,11 @@ public class XmlDocumentationTest extends BasePlatformTestCase {
     private final PsiFile psiFile;
 
     private DocumentationTestContext(String... fileNames) {
+      CodeInsightTestFixture myFixture = codeInsightFixture.get();
       copyAdditionalFiles(fileNames);
       psiFile = myFixture.configureByFile(fileNames[0]);
       originalElement = psiFile.findElementAt(myFixture.getEditor().getCaretModel().getOffset());
-      element = DocumentationManager.getInstance(getProject()).findTargetElement(myFixture.getEditor(), psiFile, originalElement);
+      element = DocumentationManager.getInstance(myFixture.getProject()).findTargetElement(myFixture.getEditor(), psiFile, originalElement);
 
       if (element == null) {
         element = originalElement;
@@ -182,7 +263,8 @@ public class XmlDocumentationTest extends BasePlatformTestCase {
     }
 
     private @Nullable String generateDocForCompletion(Object completionVariant) {
-      PsiElement lookupItem = documentationProvider.getDocumentationElementForLookupItem(getPsiManager(), completionVariant,
+      CodeInsightTestFixture myFixture = codeInsightFixture.get();
+      PsiElement lookupItem = documentationProvider.getDocumentationElementForLookupItem(PsiManager.getInstance(myFixture.getProject()), completionVariant,
                                                                                          originalElement);
       if (lookupItem == null && completionVariant instanceof String) {
         myFixture.completeBasic();
@@ -207,25 +289,24 @@ public class XmlDocumentationTest extends BasePlatformTestCase {
     final DocumentationTestContext context = new DocumentationTestContext(fileName);
 
     if (testForElementUnderCaret) {
-      assertNotNull("inline help for " + fileName, context.generateDoc());
+      assertNotNull(context.generateDoc(), "inline help for " + fileName);
       if (testExternal) {
-        assertNotNull("external help", context.documentationProvider.getUrlFor(context.element, context.originalElement));
+        assertNotNull(context.documentationProvider.getUrlFor(context.element, context.originalElement), "external help");
       }
     }
 
     if (lookupObject != null) {
       PsiElement docElement = context.documentationProvider.getDocumentationElementForLookupItem(
         context.psiFile.getManager(), lookupObject, context.originalElement);
-      assertNotNull("no element for " + fileName, docElement);
-      assertNotNull("inline help for lookup", context.documentationProvider.generateDoc(docElement, context.originalElement));
+      assertNotNull(docElement, "no element for " + fileName);
+      assertNotNull(context.documentationProvider.generateDoc(docElement, context.originalElement), "inline help for lookup");
       if (testExternal) {
-        assertNotNull("external help for lookup", context.documentationProvider.getUrlFor(docElement, context.originalElement));
+        assertNotNull(context.documentationProvider.getUrlFor(docElement, context.originalElement), "external help for lookup");
       }
     }
   }
 
-  @Override
-  protected @NotNull String getTestDataPath() {
+  private static String getTestDataPath() {
     return PlatformTestUtil.getCommunityPath() + "/xml/tests/testData/documentation/";
   }
 }

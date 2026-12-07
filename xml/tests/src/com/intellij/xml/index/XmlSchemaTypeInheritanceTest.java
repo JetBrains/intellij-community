@@ -15,30 +15,50 @@
  */
 package com.intellij.xml.index;
 
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.testFramework.fixtures.CodeInsightFixtureTestCase;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.containers.MultiMap;
-import org.junit.Assert;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class XmlSchemaTypeInheritanceTest extends CodeInsightFixtureTestCase {
-  private final static String ourNs = "http://www.omg.org/spec/BPMN/20100524/MODEL";
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
+@TestApplication
+public class XmlSchemaTypeInheritanceTest {
+  private final static String ourNs = "http://www.omg.org/spec/BPMN/20100524/MODEL";
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+
+  @BeforeEach
+  void setUp() {
+    codeInsightFixture.get().setTestDataPath(PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + "/xml/tests/testData/index");
+  }
+
+  @Test
   public void testBuilder() throws Exception {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     VirtualFile file = myFixture.copyFileToProject("Semantic.xsd");
     assert file != null;
     final FileInputStream is = new FileInputStream(file.getPath());
     final MultiMap<SchemaTypeInfo, SchemaTypeInfo> map = XsdComplexTypeInfoBuilder.parse(is);
 
     final Collection<SchemaTypeInfo> node = map.get(new SchemaTypeInfo("tConversationNode", true, ourNs));
-    Assert.assertNotNull(node);
-    Assert.assertEquals(3, node.size());
+    Assertions.assertNotNull(node);
+    Assertions.assertEquals(3, node.size());
 
     final Set<SchemaTypeInfo> expected = new HashSet<>();
     expected.add(new SchemaTypeInfo("tConversation", true, ourNs));
@@ -47,29 +67,32 @@ public class XmlSchemaTypeInheritanceTest extends CodeInsightFixtureTestCase {
     for (SchemaTypeInfo info : node) {
       expected.remove(info);
     }
-    Assert.assertTrue(expected.isEmpty());
+    Assertions.assertTrue(expected.isEmpty());
     //
     final Collection<SchemaTypeInfo> stringNode = map.get(new SchemaTypeInfo("string", true, "http://www.w3.org/2001/XMLSchema"));
-    Assert.assertNotNull(stringNode);
-    Assert.assertEquals(9, stringNode.size());
-    Assert.assertTrue(stringNode.contains(new SchemaTypeInfo("tAdHocOrdering", true, ourNs)));
-    Assert.assertTrue(stringNode.contains(new SchemaTypeInfo("tEventBasedGatewayType", true, ourNs)));
+    Assertions.assertNotNull(stringNode);
+    Assertions.assertEquals(9, stringNode.size());
+    Assertions.assertTrue(stringNode.contains(new SchemaTypeInfo("tAdHocOrdering", true, ourNs)));
+    Assertions.assertTrue(stringNode.contains(new SchemaTypeInfo("tEventBasedGatewayType", true, ourNs)));
     //
     final Collection<SchemaTypeInfo> baseNode = map.get(new SchemaTypeInfo("tBaseElement", true, ourNs));
-    Assert.assertNotNull(baseNode);
-    Assert.assertEquals(39, baseNode.size());
-    Assert.assertTrue(baseNode.contains(new SchemaTypeInfo("tAuditing", true, ourNs)));
-    Assert.assertTrue(baseNode.contains(new SchemaTypeInfo("tDataInput", true, ourNs)));
-    Assert.assertTrue(baseNode.contains(new SchemaTypeInfo("tDataOutput", true, ourNs)));
-    Assert.assertTrue(baseNode.contains(new SchemaTypeInfo("tFlowElement", true, ourNs)));
+    Assertions.assertNotNull(baseNode);
+    Assertions.assertEquals(39, baseNode.size());
+    Assertions.assertTrue(baseNode.contains(new SchemaTypeInfo("tAuditing", true, ourNs)));
+    Assertions.assertTrue(baseNode.contains(new SchemaTypeInfo("tDataInput", true, ourNs)));
+    Assertions.assertTrue(baseNode.contains(new SchemaTypeInfo("tDataOutput", true, ourNs)));
+    Assertions.assertTrue(baseNode.contains(new SchemaTypeInfo("tFlowElement", true, ourNs)));
   }
 
+  @Test
   public void testIndex() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     myFixture.copyDirectoryToProject("", "");
 
-    final Project project = getProject();
-    final List<Set<SchemaTypeInfo>> childrenOfType = SchemaTypeInheritanceIndex.getWorker(project, null).apply("http://a.b.c", "baseSimpleType");
-    Assert.assertNotNull(childrenOfType);
+    final Project project = myFixture.getProject();
+    final List<Set<SchemaTypeInfo>> childrenOfType =
+      ReadAction.computeBlocking(() -> SchemaTypeInheritanceIndex.getWorker(project, null).apply("http://a.b.c", "baseSimpleType"));
+    Assertions.assertNotNull(childrenOfType);
 
     final Set<SchemaTypeInfo> expected = new HashSet<>();
     expected.add(new SchemaTypeInfo("extSimple4", true, "http://a.b.c"));
@@ -83,10 +106,11 @@ public class XmlSchemaTypeInheritanceTest extends CodeInsightFixtureTestCase {
       }
     }
 
-    Assert.assertTrue(expected.isEmpty());
+    Assertions.assertTrue(expected.isEmpty());
     //
-    final List<Set<SchemaTypeInfo>> childrenOfSimple4Type = SchemaTypeInheritanceIndex.getWorker(project, null).apply("http://a.b.c", "extSimple4");
-    Assert.assertNotNull(childrenOfSimple4Type);
+    final List<Set<SchemaTypeInfo>> childrenOfSimple4Type =
+      ReadAction.computeBlocking(() -> SchemaTypeInheritanceIndex.getWorker(project, null).apply("http://a.b.c", "extSimple4"));
+    Assertions.assertNotNull(childrenOfSimple4Type);
     final Set<SchemaTypeInfo> expectedSimple4 = new HashSet<>();
     expectedSimple4.add(new SchemaTypeInfo("extSimple5", true, "http://a.b.c"));
     expectedSimple4.add(new SchemaTypeInfo("wiseElement", false, "http://a.b.c"));
@@ -97,16 +121,6 @@ public class XmlSchemaTypeInheritanceTest extends CodeInsightFixtureTestCase {
       }
     }
 
-    Assert.assertTrue(expectedSimple4.isEmpty());
-  }
-
-  @Override
-  protected String getBasePath() {
-    return "/xml/tests/testData/index";
-  }
-
-  @Override
-  protected boolean isCommunity() {
-    return true;
+    Assertions.assertTrue(expectedSimple4.isEmpty());
   }
 }

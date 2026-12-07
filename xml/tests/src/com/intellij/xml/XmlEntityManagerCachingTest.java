@@ -16,15 +16,36 @@
 package com.intellij.xml;
 
 import com.intellij.javaee.ExternalResourceManagerExBase;
+import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.xml.util.CheckXmlFileWithXercesValidatorInspection;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import java.io.File;
 
-public class XmlEntityManagerCachingTest extends BasePlatformTestCase {
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightFixture;
+import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.sharedCodeInsightProjectFixture;
 
+@TestApplication
+public class XmlEntityManagerCachingTest {
+  private static final TestFixture<Project> projectFixture = sharedCodeInsightProjectFixture();
+  private final TestFixture<CodeInsightTestFixture> codeInsightFixture = sharedCodeInsightFixture(projectFixture);
+  private String testMethodName;
+
+  @BeforeEach
+  void setUp(TestInfo testInfo) {
+    testMethodName = testInfo.getTestMethod().orElseThrow().getName();
+    codeInsightFixture.get().setTestDataPath(getTestDataPath());
+  }
+
+  @Test
   public void testXmlEntityManagerCaching() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
     ExternalResourceManagerExBase.registerResourceTemporarily("http://dl.google.com/gwt/DTD/xhtml.ent",
                                                               getTestDataPath() + "xhtml.ent", myFixture.getTestRootDisposable());
     ExternalResourceManagerExBase.registerResourceTemporarily("urn:ui:com.google.gwt.uibinder",
@@ -32,19 +53,17 @@ public class XmlEntityManagerCachingTest extends BasePlatformTestCase {
 
     myFixture.enableInspections(CheckXmlFileWithXercesValidatorInspection.class);
 
-    myFixture.configureByFile(getTestName(false) + ".ui.xml");
+    myFixture.configureByFile(PlatformTestUtil.getTestName(testMethodName, false) + ".ui.xml");
     myFixture.checkHighlighting();
     myFixture.type('\b'); // edit content, document has to be valid after that
     myFixture.checkHighlighting();
   }
 
-  @Override
-  protected String getBasePath() {
+  private String getBasePath() {
     return "/xml/tests/testData/xml/";
   }
 
-  @Override
-  protected String getTestDataPath() {
+  private String getTestDataPath() {
     return PlatformTestUtil.getCommunityPath().replace(File.separatorChar, '/') + getBasePath();
   }
 }
