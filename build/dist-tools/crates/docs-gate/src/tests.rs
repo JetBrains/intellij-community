@@ -1,4 +1,4 @@
-use super::{Outcome, Runtime, interpret};
+use super::{Outcome, Runtime, deadline_of, interpret};
 use std::fs;
 use std::path::PathBuf;
 
@@ -132,4 +132,16 @@ fn a_run_of_the_gate_reads_the_output_of_the_script() {
             format!("spec\t{}", checkout_files.display()),
         ])
     );
+}
+
+#[test]
+fn the_deadline_of_a_gate_follows_the_test_timeout() {
+    use std::time::Duration;
+
+    let fallback = Duration::from_secs(90);
+    assert_eq!(deadline_of(Some("300"), fallback), Duration::from_secs(270));
+    assert_eq!(deadline_of(Some("40"), fallback), Duration::from_secs(20));
+    assert_eq!(deadline_of(None, fallback), fallback);
+    assert_eq!(deadline_of(Some("0"), fallback), fallback);
+    assert_eq!(deadline_of(Some("soon"), fallback), fallback);
 }
