@@ -15,7 +15,7 @@ import org.jetbrains.annotations.ApiStatus
 object RunConfigurationOptionUsagesCollector : CounterUsagesCollector() {
   override fun getGroup() = GROUP
 
-  val GROUP = EventLogGroup("run.configuration.ui.interactions", 24)
+  val GROUP = EventLogGroup("run.configuration.ui.interactions", 25)
 
   val optionId = EventFields.String("option_id", listOf("before.launch.editSettings", "before.launch.openToolWindow", "beforeRunTasks",
                                                         "commandLineParameters", "coverage", "doNotBuildBeforeRun", "environmentVariables",
@@ -53,7 +53,7 @@ object RunConfigurationOptionUsagesCollector : CounterUsagesCollector() {
                                                         "external.system.vm.parameters.fragment", "Runtime", "AutoAttachChildren",
                                                         "DotnetWatch_AutoAttachChildren", "Redirect_Input", "MixedModeDebug", "Terminal_Mode",
                                                         "Environment_variables_envs", "Environment_variables_isPassParentEnvs",
-                                                        "Environment_variables_envFiles" // Rider
+                                                        "Environment_variables_envFiles", "NuGet_probing_paths" // Rider
   ))  // maven
   private val projectSettingsAvailableField = EventFields.Boolean("projectSettingsAvailable")
   private val useProjectSettingsField = EventFields.Boolean("useProjectSettings")
