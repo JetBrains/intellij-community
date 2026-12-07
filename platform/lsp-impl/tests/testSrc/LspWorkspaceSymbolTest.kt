@@ -4,6 +4,7 @@ package com.intellij.platform.lsp
 import com.intellij.ide.util.gotoByName.ChooseByNamePopup
 import com.intellij.ide.util.gotoByName.GotoClassModel2
 import com.intellij.ide.util.gotoByName.GotoSymbolModel2
+import com.intellij.navigation.ChooseByNameContributor
 import com.intellij.navigation.NavigationItem
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -11,6 +12,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.common.FakeLspServerSession
 import com.intellij.platform.lsp.common.UnansweredRequest
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
+import com.intellij.platform.lsp.impl.features.workspaceSymbol.LspWorkspaceSymbolContributor
 import com.intellij.platform.lsp.testFramework.awaitFileOpenedByLspServer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.psi.PsiElement
@@ -20,10 +22,14 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.util.indexing.FindSymbolParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.eclipse.lsp4j.ConfigurationItem
+import org.eclipse.lsp4j.ConfigurationParams
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.Position
+import org.eclipse.lsp4j.ProgressParams
 import org.eclipse.lsp4j.Range
 import org.eclipse.lsp4j.Registration
 import org.eclipse.lsp4j.RegistrationParams
@@ -33,7 +39,10 @@ import org.eclipse.lsp4j.WorkspaceSymbol
 import org.eclipse.lsp4j.WorkspaceSymbolLocation
 import org.eclipse.lsp4j.WorkspaceSymbolOptions
 import org.eclipse.lsp4j.WorkspaceSymbolRegistrationOptions
+import org.eclipse.lsp4j.jsonrpc.ResponseErrorException
 import org.eclipse.lsp4j.jsonrpc.messages.Either
+import org.eclipse.lsp4j.jsonrpc.messages.ResponseError
+import org.eclipse.lsp4j.jsonrpc.messages.ResponseErrorCode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Nested
@@ -328,6 +337,170 @@ internal class LspWorkspaceSymbolTest {
         withContext(Dispatchers.EDT) {
           popup.close(false)
         }
+      }
+    }
+  }
+
+  @Nested
+  inner class PartialResults {
+    private val fakeLspIntegration by workspaceSymbolIntegrationFixture()
+
+    @Test
+    fun `partial result chunks become the symbols when the final response is empty`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("stream_trigger.txt", "").virtualFile
+      val fileA = codeInsightFixture.addFileToProject("stream_a.txt", "").virtualFile
+      val fileB = codeInsightFixture.addFileToProject("stream_b.txt", "").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      serverSession.expectRequest(serverSession.WORKSPACE_SYMBOL, { it.query == "Stream" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        // One chunk with the SymbolInformation[] payload and one with the WorkspaceSymbol[] payload: the spec allows both
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(symbolInformation("StreamA", serverSession.fileUri(fileA)))))
+        }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(uriOnlyWorkspaceSymbol("StreamB", serverSession.fileUri(fileB)))))
+        }
+        // A server that streams the results returns an empty final response
+        Either.forLeft(emptyList())
+      }
+
+      val results = calcGotoSymbolElements("Stream")
+
+      assertEquals(listOf("StreamA", "StreamB"), results.mapNotNull { (it as NavigationItem).name }.sorted())
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `a symbol in a chunk and in the final response becomes one item`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("dedup_trigger.txt", "").virtualFile
+      val fileA = codeInsightFixture.addFileToProject("dedup_a.txt", "").virtualFile
+      val fileB = codeInsightFixture.addFileToProject("dedup_b.txt", "").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      serverSession.expectRequest(serverSession.WORKSPACE_SYMBOL, { it.query == "Dedup" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(symbolInformation("DedupA", serverSession.fileUri(fileA)))))
+        }
+        // A misbehaving server repeats the streamed symbol in the final response
+        Either.forLeft(listOf(symbolInformation("DedupA", serverSession.fileUri(fileA)),
+                              symbolInformation("DedupB", serverSession.fileUri(fileB))))
+      }
+
+      val results = calcGotoSymbolElements("Dedup")
+
+      assertEquals(listOf("DedupA", "DedupB"), results.mapNotNull { (it as NavigationItem).name }.sorted())
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `the symbols reach the processor in the chunk order before the final response`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("order_trigger.txt", "").virtualFile
+      val fileA = codeInsightFixture.addFileToProject("order_a.txt", "").virtualFile
+      val fileB = codeInsightFixture.addFileToProject("order_b.txt", "").virtualFile
+      val fileC = codeInsightFixture.addFileToProject("order_c.txt", "").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      serverSession.expectRequest(serverSession.WORKSPACE_SYMBOL, { it.query == "Order" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(symbolInformation("Order1", serverSession.fileUri(fileA)))))
+        }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(symbolInformation("Order2", serverSession.fileUri(fileB)))))
+        }
+        Either.forLeft(listOf(symbolInformation("Order1", serverSession.fileUri(fileA)),
+                              symbolInformation("Order3", serverSession.fileUri(fileC))))
+      }
+
+      // The popup sorts its elements, so the feed order needs the contributor itself.
+      // This calls the instance that the platform registered, the way the popup's model calls it.
+      val contributor = ChooseByNameContributor.SYMBOL_EP_NAME.extensionList
+        .filterIsInstance<LspWorkspaceSymbolContributor>().single()
+      val feedOrder = mutableListOf<String?>()
+      withContext(Dispatchers.Default) {
+        contributor.processElementsWithName("Order", { item -> feedOrder.add(item.name); true },
+                                            FindSymbolParameters.simple(project, false))
+      }
+
+      assertEquals(listOf("Order1", "Order2", "Order3"), feedOrder,
+                   "The chunks feed in wire order, and the final response adds only the new symbol")
+      serverSession.awaitExpected()
+    }
+
+    @Test
+    fun `a server error keeps the symbols from the chunks that arrived`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("err_trigger.txt", "").virtualFile
+      val fileA = codeInsightFixture.addFileToProject("err_a.txt", "").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      serverSession.expectRequest(serverSession.WORKSPACE_SYMBOL, { it.query == "Err" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(symbolInformation("ErrA", serverSession.fileUri(fileA)))))
+        }
+        throw ResponseErrorException(ResponseError(ResponseErrorCode.RequestFailed, "the test error", null))
+      }
+
+      val results = calcGotoSymbolElements("Err")
+
+      assertEquals(listOf("ErrA"), results.map { (it as NavigationItem).name })
+    }
+
+    @Test
+    fun `a second lookup with the same query replays the cache`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("cache_trigger.txt", "").virtualFile
+      val fileA = codeInsightFixture.addFileToProject("cache_a.txt", "").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      serverSession.expectRequest(serverSession.WORKSPACE_SYMBOL, { it.query == "Cache" }) { params ->
+        val token = checkNotNull(params.partialResultToken) { "the client sent no partialResultToken" }
+        serverSession.sendNotification(serverSession.PROGRESS) {
+          ProgressParams(token, Either.forRight(listOf(symbolInformation("CacheA", serverSession.fileUri(fileA)))))
+        }
+        Either.forLeft(emptyList())
+      }
+
+      val first = calcGotoSymbolElements("Cache")
+      assertEquals(listOf("CacheA"), first.map { (it as NavigationItem).name })
+
+      val second = calcGotoSymbolElements("Cache")
+      assertEquals(listOf("CacheA"), second.map { (it as NavigationItem).name })
+
+      // The fake server fails the test on a message that no expectation matches, so a second workspace/symbol
+      // request would fail here. The answered marker proves the server handled everything sent before it.
+      serverSession.sendRequest(serverSession.CONFIGURATION) { ConfigurationParams(listOf(ConfigurationItem())) }
+      Unit
+    }
+  }
+
+  private fun symbolInformation(name: String, fileUri: String): SymbolInformation = SymbolInformation().apply {
+    this.name = name
+    kind = SymbolKind.Class
+    location = Location(fileUri, Range(Position(0, 0), Position(0, 1)))
+  }
+
+  /** The `WorkspaceSymbol` shape that only a `WorkspaceSymbol[]` chunk can carry: a location without a range. */
+  private fun uriOnlyWorkspaceSymbol(name: String, fileUri: String): WorkspaceSymbol = WorkspaceSymbol().apply {
+    this.name = name
+    kind = SymbolKind.Class
+    location = Either.forRight(WorkspaceSymbolLocation(fileUri))
+  }
+
+  private suspend fun calcGotoSymbolElements(pattern: String): List<Any> {
+    val model = GotoSymbolModel2(project, codeInsightFixture.testRootDisposable)
+    val popup = withContext(Dispatchers.EDT) {
+      ChooseByNamePopup.createPopup(project, model, null as PsiElement?, "")
+    }
+    try {
+      return withContext(Dispatchers.EDT) {
+        popup.calcPopupElements(pattern, false)
+      }
+    }
+    finally {
+      withContext(Dispatchers.EDT) {
+        popup.close(false)
       }
     }
   }

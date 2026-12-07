@@ -4,23 +4,18 @@ package com.intellij.platform.lsp.impl.features.workspaceSymbol
 import com.intellij.navigation.ChooseByNameContributorEx2
 import com.intellij.navigation.GotoClassContributor
 import com.intellij.navigation.NavigationItem
-import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspIntegrationProvider
 import com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolNavigationItem
 import com.intellij.platform.lsp.api.customization.LspWorkspaceSymbolSupport
-import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
 import com.intellij.platform.lsp.impl.supportsGoToSymbol
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.util.Processor
-import com.intellij.util.concurrency.annotations.RequiresBackgroundThread
 import com.intellij.util.indexing.FindSymbolParameters
 import com.intellij.util.indexing.IdFilter
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import org.eclipse.lsp4j.SymbolKind
 import org.eclipse.lsp4j.WorkspaceSymbol
 
@@ -72,27 +67,17 @@ internal abstract class LspWorkspaceSymbolContributor : ChooseByNameContributorE
       it.descriptor.lspCustomization.workspaceSymbolCustomizer is LspWorkspaceSymbolSupport && it.supportsGoToSymbol()
     }
 
-    if (clients.isEmpty()) return
-
-    runBlockingCancellable {
-      clients.map { client ->
-        async {
-          getWorkspaceSymbols(client, scope, name)
-            .forEach { processor.process(it) }
-        }
-      }.awaitAll()
+    for (client in clients) {
+      val keepGoing = client.requestExecutor.processWorkspaceSymbols(name) { symbol ->
+        val item = createNavigationItemFromWorkspaceSymbol(client, scope, symbol)
+        // A symbol outside the scope or of a foreign kind does not stop the stream
+        item == null || processor.process(item)
+      }
+      if (!keepGoing) return
     }
   }
 
   protected abstract fun shouldAcceptSymbolKind(symbolKind: SymbolKind): Boolean
-
-  @RequiresBackgroundThread(generateAssertion = false /* IJPL-115548 */)
-  private fun getWorkspaceSymbols(client: LspClientImpl, scope: GlobalSearchScope, query: String = ""): List<NavigationItem> {
-    val result = client.requestExecutor.getWorkspaceSymbolsCaching(query)
-                 ?: return emptyList()
-
-    return result.mapNotNull { createNavigationItemFromWorkspaceSymbol(client, scope, it) }
-  }
 
   private fun createNavigationItemFromWorkspaceSymbol(
     client: LspClient,
