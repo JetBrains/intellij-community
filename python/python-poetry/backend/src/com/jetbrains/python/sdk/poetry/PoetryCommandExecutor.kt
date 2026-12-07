@@ -48,6 +48,10 @@ private val VERSION_2 = "2.0.0".toVersion()
 
 private val POETRY_EXCLUDE_NON_DIGITS_REGEX = Regex("""\D+$""")
 private val POETRY_PROJECT_MUTATING_COMMANDS = setOf("add", "config", "init", "install", "lock", "new", "remove", "update")
+private val POETRY_INSTALL_OPERATION = Regex(
+  """\s*-\s+(Installing|Updating|Downgrading|Skipping)\s+([A-Za-z0-9][A-Za-z0-9._-]*)\s+\((.+?)\)(?::\s*(.*))?\s*"""
+)
+private val POETRY_UPDATE_ARROW = Regex("""\s+->(?:\s+|$)""")
 
 @Internal
 suspend fun runPoetry(
@@ -346,41 +350,32 @@ internal suspend fun fixLock(interpreter: PythonInterpreter, version: Version?):
 }
 
 internal fun parsePoetryInstallDryRun(input: String): Pair<List<PyPackage>, List<PyRequirement>> {
-  val installedLines = listOf("Already installed", "Skipping", "Updating", "Downgrading")
-
-  fun getNameAndVersion(line: String): Triple<String, String, String> {
-    return line.split(" ").let {
-      val installedVersion = it[5].replace(Regex("[():]"), "")
-      val requiredVersion = when {
-        it.size > 7 && it[6] == "->" -> it[7].replace(Regex("[():]"), "")
-        else -> installedVersion
-      }
-      Triple(it[4], installedVersion, requiredVersion)
-    }
-  }
-
-  fun getVersion(version: String): String {
-    return if (Regex("^[0-9]").containsMatchIn(version)) "==$version" else version
-  }
-
   val pyPackages = mutableListOf<PyPackage>()
   val pyRequirements = mutableListOf<PyRequirement>()
   input
     .lineSequence()
-    .filter { listOf(")", "Already installed").any { lastWords -> it.endsWith(lastWords) } }
-    .forEach { line ->
-      getNameAndVersion(line).also {
-        if (installedLines.any { installedLine -> line.contains(installedLine) }) {
-          pyPackages.add(PyPackage(it.first, it.second, null, emptyList()))
-          PyRequirementParser.fromLine(it.first + getVersion(it.third))?.let { pyRequirement -> pyRequirements.add(pyRequirement) }
-        }
-        else if (line.contains("Installing")) {
-          PyRequirementParser.fromLine(it.first + getVersion(it.third))?.let { pyRequirement -> pyRequirements.add(pyRequirement) }
-        }
+    .mapNotNull { POETRY_INSTALL_OPERATION.matchEntire(it) }
+    .forEach { match ->
+      val (operation, name, versionDetails, status) = match.destructured
+      val alreadyInstalled = status.trimEnd().endsWith("Already installed")
+      if (status.isNotBlank() && !alreadyInstalled) return@forEach
+
+      val versions = versionDetails.split(POETRY_UPDATE_ARROW, limit = 2)
+      val installedVersion = versions.first().takeWhile { !it.isWhitespace() }
+      val requiredVersion = when (operation) {
+        "Updating", "Downgrading" -> versions.getOrNull(1)?.takeWhile { !it.isWhitespace() } ?: return@forEach
+        else -> installedVersion
       }
+      if (installedVersion.isEmpty() || requiredVersion.isEmpty()) return@forEach
+
+      if (operation != "Installing" || alreadyInstalled) {
+        pyPackages.add(PyPackage(name, installedVersion, null, emptyList()))
+      }
+      val versionSpec = if (requiredVersion.first() in '0'..'9') "==$requiredVersion" else requiredVersion
+      PyRequirementParser.fromLine(name + versionSpec)?.let { pyRequirements.add(it) }
     }
 
-  return Pair(pyPackages.distinct().toList(), pyRequirements.distinct().toList())
+  return Pair(pyPackages.distinct(), pyRequirements.distinct())
 }
 
 /**
