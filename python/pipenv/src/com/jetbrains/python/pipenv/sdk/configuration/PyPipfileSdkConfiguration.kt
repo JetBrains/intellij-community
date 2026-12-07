@@ -42,6 +42,8 @@ import com.intellij.python.sdk.backend.PythonInterpreter
 import com.jetbrains.python.sdk.add.v2.toFileSystem
 import com.jetbrains.python.sdk.add.v2.EelOrJustPath.Companion.asEelOrJustPath
 import com.jetbrains.python.sdk.pipenv.runPipEnv
+import com.jetbrains.python.sdk.pipenv.PIPENV_DEFAULT_ENV_REF
+import com.jetbrains.python.sdk.pipenv.pipenvEnvRootOf
 import com.jetbrains.python.sdk.pipenv.setupPipEnv
 import com.jetbrains.python.sdk.pipenv.suggestedSdkName
 import com.jetbrains.python.venvReader.VirtualEnvReader
@@ -67,15 +69,22 @@ internal class PyPipfileSdkConfiguration : PyProjectSdkConfigurationExtension {
   override fun asPyProjectTomlSdkConfigurationExtension(): PyProjectTomlConfigurationExtension? = null
 
   /**
-   * The pipenv environment that the entry names by its path: the `.venv` of the project, made with
-   * `PIPENV_VENV_IN_PROJECT`, or an absolute home, made with `WORKON_HOME` and `PIPENV_CUSTOM_VENV_NAME`. So it stands
-   * where the entry says, also after the project moved. Another path, and an environment that is there, give nothing.
+   * The pipenv environment that the entry names. For [PIPENV_DEFAULT_ENV_REF], pipenv chooses the place, as for a new
+   * project. A path names the `.venv` of the project, made with `PIPENV_VENV_IN_PROJECT`, or an absolute home, made
+   * with `WORKON_HOME` and `PIPENV_CUSTOM_VENV_NAME`. So it stands where the entry says, also after the project moved.
+   * Another path, and an environment that is there, give nothing.
    */
   override suspend fun prepareSdkCreatorFor(pyProject: PyProject, key: PythonInterpreterKey): CreateInterpreterInfo? {
     if (key.ref.manager != PipEnvPyTool.getInstance().fusId) return null
     when (key.ref.mode) {
       PyInterpreterRef.Mode.Native -> Unit
       is PyInterpreterRef.Mode.Target -> return null
+    }
+    if (key.ref.env.envRef.value == PIPENV_DEFAULT_ENV_REF) {
+      if (pipenvEnvRootOf(pyProject.getEel().toFileSystem(), pyProject.baseDir) != null) return null
+      return prepareSdkCreator(
+        { EnvCheckerResult.EnvNotFound(PipEnvBundle.message("sdk.recreate.pipenv.environment")) }
+      ) { { createAndAddSdk(pyProject) } }
     }
     val home = resolveHomeEnvRef(key.ownerDir, key.ref.env.envRef)
                ?: key.ref.env.envRef.value.toNioPathOrNull()?.resolvePythonHome()

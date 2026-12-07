@@ -17,6 +17,7 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.sdk.configuration.PIPENV_TOOL_ID
+import com.jetbrains.python.sdk.pipenv.PIPENV_DEFAULT_ENV_REF
 import kotlin.io.path.pathString
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -44,7 +45,14 @@ internal class PipenvEnvCreatorForEntryTest {
   }
 
   @Test
-  fun `pipenv makes an absolute environment where the entry names it`(): Unit = timeoutRunBlocking {
+  fun `pipenv makes the environment of the default env ref where pipenv chooses`(): Unit = timeoutRunBlocking {
+    assertThat(intentionOf(pipenv, PIPENV_DEFAULT_ENV_REF))
+      .describedAs("the project has no Pipfile, so pipenv has no environment for it")
+      .isEqualTo(PipEnvBundle.message("sdk.recreate.pipenv.environment"))
+  }
+
+  @Test
+  fun `pipenv makes an absolute environment where an older entry names it`(): Unit = timeoutRunBlocking {
     val elsewhere = projectPath.get().resolveSibling("virtualenvs").resolve("app-Xa2b3c4d").resolve("bin").resolve("python")
     assertThat(intentionOf(pipenv, elsewhere.pathString))
       .describedAs("pipenv is told the exact directory, so an absolute home is made where the entry names it")

@@ -22,17 +22,22 @@ import com.intellij.python.sdk.common.evolution.EvoLoadResultDto
 import com.intellij.python.sdk.common.evolution.EvoSectionDto
 import com.intellij.python.sdk.common.EvoRowAction
 import com.jetbrains.python.errorProcessing.PyResult
-import com.jetbrains.python.getOrNull
 import com.jetbrains.python.sdk.add.v2.PathHolder
 import com.jetbrains.python.sdk.configuration.PIPENV_TOOL_ID
 import com.intellij.python.sdk.backend.resolvePythonBinary
 import com.jetbrains.python.sdk.add.v2.FileSystemWithEel
-import com.jetbrains.python.sdk.pipenv.PIP_FILE
 import com.jetbrains.python.sdk.pipenv.pipfileRequiresPython
-import com.jetbrains.python.sdk.pipenv.runPipEnv
 import com.jetbrains.python.sdk.pipenv.setupPipEnvSdkWithProgressReport
+import com.intellij.python.sdk.backend.evolution.envNotFound
+import com.intellij.python.sdk.common.PyEnvRef
+import com.jetbrains.python.project.PyProject
+import com.jetbrains.python.sdk.add.v2.FileSystem
+import com.jetbrains.python.sdk.pipenv.PIPENV_DEFAULT_ENV_REF
+import com.jetbrains.python.sdk.pipenv.pipenvEnvRefOf
+import com.jetbrains.python.sdk.pipenv.pipenvEnvRootOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.nio.file.Path
-import kotlin.io.path.exists
 import kotlin.io.path.name
 
 /**
@@ -58,7 +63,7 @@ internal class PipenvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
 
   override suspend fun loadSections(context: EvoToolContext, discovered: List<DiscoveredVenv>): EvoLoadResultDto {
     val projectDir = context.workspace.baseDir
-    val envRoot = existingEnvRoot(projectDir, context.fileSystem)
+    val envRoot = pipenvEnvRootOf(context.fileSystem, projectDir)?.path
                   // Nothing to adopt: offer to create the one environment pipenv allows. The section carries no label
                   // because only pipenv knows where the environment will go, and a guessed heading would be wrong as
                   // often as it is right. `addNewEnvSpec` supplies the base-Python choice.
@@ -85,21 +90,23 @@ internal class PipenvEvoEnvironmentProvider : PyEvoEnvironmentProvider {
     )))
   }
 
+  /** An environment outside the project gets [PIPENV_DEFAULT_ENV_REF], see [pipenvEnvRefOf]. */
+  override fun envRefOf(pyProject: PyProject, pythonBinary: Path): PyEnvRef =
+    pipenvEnvRefOf(PathHolder.Eel(pythonBinary))?.let(::PyEnvRef) ?: super.envRefOf(pyProject, pythonBinary)
+
   /**
-   * The environment pipenv manages for [projectDir], or `null` when it has none yet.
-   *
-   * The `Pipfile` check comes first and is not an optimization. Pipenv searches the parent directories for a `Pipfile`,
-   * so in a project without one it can answer with an unrelated environment belonging to a directory above — the user's
-   * home included. That is the same trap `setupPipEnv` avoids by writing an empty `Pipfile` before it runs pipenv.
+   * The interpreter of the environment that `pipenv --venv` names for [PIPENV_DEFAULT_ENV_REF]. Any other env ref is a
+   * path: the `.venv` of the project, or the absolute path that an older entry has.
    */
-  private suspend fun existingEnvRoot(projectDir: Path, fileSystem: FileSystemWithEel): Path? {
-    if (!projectDir.resolve(PIP_FILE).exists()) return null
-    // `pipenv --venv` exits non-zero when the project has no environment, which arrives here as a null.
-    val stdout = runPipEnv(fileSystem = fileSystem, dirPath = projectDir, "--venv").getOrNull() ?: return null
-    val path = stdout.trim().takeIf { it.isNotBlank() } ?: return null
-    // Parsed by the target machine's filesystem rather than the host's, so a remote path keeps its own syntax.
-    return fileSystem.parsePath(path).getOrNull()?.path
+  override suspend fun <P : PathHolder> pythonBinaryOf(pyProject: PyProject, envRef: PyEnvRef, fileSystem: FileSystem<P>): PyResult<P> {
+    if (envRef.value != PIPENV_DEFAULT_ENV_REF) return super.pythonBinaryOf(pyProject, envRef, fileSystem)
+    val envRoot = pipenvEnvRootOf(fileSystem, pyProject.baseDir) ?: return envNotFound(envRef)
+    return withContext(Dispatchers.IO) { fileSystem.resolvePythonBinary(envRoot) }?.let { PyResult.success(it) } ?: envNotFound(envRef)
   }
+
+  override suspend fun envDirectory(pyProject: PyProject, envRef: PyEnvRef, fileSystem: FileSystemWithEel): Path? =
+    if (envRef.value == PIPENV_DEFAULT_ENV_REF) pipenvEnvRootOf(fileSystem, pyProject.baseDir)?.path
+    else super.envDirectory(pyProject, envRef, fileSystem)
 
   /**
    * Creates the project's pipenv environment from the base Python in `token`, then assigns its SDK.
