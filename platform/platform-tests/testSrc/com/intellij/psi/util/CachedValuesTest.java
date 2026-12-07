@@ -8,6 +8,7 @@ import com.intellij.openapi.diagnostic.DefaultLogger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.SimpleModificationTracker;
 import com.intellij.openapi.util.UserDataHolderBase;
+import com.intellij.openapi.util.registry.Registry;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.TestLoggerKt;
@@ -146,5 +147,31 @@ public class CachedValuesTest {
 
     assertEquals("x", ReadAction.computeBlocking(cv::getValue));
     assertEquals(1, recomputations.get());
+  }
+
+  public void testRandomCheckStartsNoNestedRandomCheck() {
+    Registry.get("platform.random.idempotence.check.rate").setValue(1, getTestRootDisposable());
+    SimpleModificationTracker dependency = new SimpleModificationTracker();
+    AtomicInteger innerComputations = new AtomicInteger();
+    AtomicInteger outerComputations = new AtomicInteger();
+    CachedValuesManager manager = CachedValuesManager.getManager(getProject());
+    CachedValue<String> inner = manager.createCachedValue(() -> {
+      innerComputations.incrementAndGet();
+      return CachedValueProvider.Result.create("inner", dependency);
+    });
+    CachedValue<String> outer = manager.createCachedValue(() -> {
+      outerComputations.incrementAndGet();
+      return CachedValueProvider.Result.create("outer " + inner.getValue(), dependency);
+    });
+    assertEquals("outer inner", outer.getValue());
+    assertEquals(1, outerComputations.get());
+    assertEquals(1, innerComputations.get());
+
+    assertEquals("outer inner", outer.getValue());
+    assertEquals(2, outerComputations.get());
+    assertEquals(1, innerComputations.get());
+
+    assertEquals("inner", inner.getValue());
+    assertEquals(2, innerComputations.get());
   }
 }

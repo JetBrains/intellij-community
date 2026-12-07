@@ -438,11 +438,13 @@ public final class IdempotenceChecker {
    * Call this when accessing an already cached value, so that once in a while
    * (depending on "platform.random.idempotence.check.rate" registry value)
    * the computation is re-run and checked for consistency with that cached value.
+   * A recomputation inside a random check starts no nested random check.
    */
   public static <T> void applyForRandomCheck(@NotNull T data, @NotNull Object provider, @NotNull Computable<? extends T> recomputeValue) {
-    if (areRandomChecksEnabled() && shouldPerformRandomCheck()) {
+    if (!areRandomChecksEnabled()) return;
+    AtomicInteger prevNesting = ourRandomCheckNesting.get();
+    if (prevNesting.get() == 0 && shouldPerformRandomCheck()) {
       RecursionGuard.StackStamp stamp = RecursionManager.markStack();
-      AtomicInteger prevNesting = ourRandomCheckNesting.get();
       prevNesting.incrementAndGet();
       try {
         T fresh = recomputeValue.compute();
