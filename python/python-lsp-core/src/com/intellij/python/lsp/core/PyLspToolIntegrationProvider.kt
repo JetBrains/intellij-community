@@ -739,7 +739,11 @@ abstract class PyLspToolDescriptor(
     if (!usesSourceRoots && !usesExcludedRoots) return false
     val served = liveServedProjects
     val fresh = ModuleRoots(
-      sourceRoots = if (usesSourceRoots) served.flatMap { it.sourceRoots().mapNotNull(::absolutePathOf) }.distinct() else emptyList(),
+      sourceRoots = if (usesSourceRoots) {
+        // The longer path comes first, so a server takes the module name from the deepest source root, as classic mode does.
+        served.flatMap { it.sourceRoots().mapNotNull(::absolutePathOf) }.distinct().sortedByDescending { it.length }
+      }
+      else emptyList(),
       excludedRoots = if (usesExcludedRoots) served.flatMap { it.excludeRoots.mapNotNull(::absolutePathOf) }.distinct() else emptyList(),
     )
     if (fresh == cachedModuleRoots) return false
