@@ -2,6 +2,20 @@ load("@community//build:jps_module.bzl", "jps_module")
 load("@community//build:tests-options.bzl", "jps_test")
 load("@rules_jvm//:jvm.bzl", "jvm_library")
 
+jps_test(
+    name = "lowLevelPerformance_test",
+    jvm_flags = [
+        "-Didea.performance.tests=true",
+        "-Dkotlinx.coroutines.debug=off",
+    ],
+    sandbox = True,
+    tags = [
+        "platform-low-level-performance-tests",
+    ],
+    runtime_deps = [":lowLevelPerformance_test_lib"],
+)
+### skip generation section `test intellij.platform.tests.lowLevelPerformance`
+
 ### auto-generated section `build intellij.platform.tests.lowLevelPerformance` start
 jvm_library(
     name = "lowLevelPerformance_test_lib",
@@ -230,10 +244,3 @@ jps_module(
     target = "lowLevelPerformance_test_lib",
 )
 ### auto-generated section `iml intellij.platform.tests.lowLevelPerformance` end
-
-### auto-generated section `test intellij.platform.tests.lowLevelPerformance` start
-jps_test(
-    name = "lowLevelPerformance_test",
-    runtime_deps = [":lowLevelPerformance_test_lib"],
-)
-### auto-generated section `test intellij.platform.tests.lowLevelPerformance` end

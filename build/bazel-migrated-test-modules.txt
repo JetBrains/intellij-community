@@ -24,6 +24,7 @@ intellij.javaee.web.gradle.tests
 intellij.json.tests.js
 intellij.platform.images.build.tests.smoke
 intellij.platform.testFramework.tests.smoke
+intellij.platform.tests.lowLevelPerformance
 intellij.platform.tests.wslPyEnv
 intellij.platform.tests.editorStress
 intellij.platform.tests.wsl
