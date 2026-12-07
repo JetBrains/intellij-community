@@ -162,11 +162,11 @@ internal fun MutableTWorkspace.generateK2RefactoringsTests() {
             model("safeDeleteMultiModule", pattern = TEST, flatten = true)
         }
 
-        testClass<AbstractK2BindToElementTest> {
+        testClass<AbstractK2BindToElementTest>(junit5 = Junit5Suite()) {
             model("bindToFqn")
             model("bindToElement")
         }
-        testClass<AbstractK2BindToFqnTest> {
+        testClass<AbstractK2BindToFqnTest>(junit5 = Junit5Suite()) {
             model("bindToFqn")
         }
     }
