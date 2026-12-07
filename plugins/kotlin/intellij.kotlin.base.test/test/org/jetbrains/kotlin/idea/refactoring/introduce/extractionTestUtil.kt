@@ -384,7 +384,7 @@ fun doExtractionTest(
  * When [checkAdditionalAfterdata] is `true`, it also compares each extra file with its `.after` file.
  * A conflict or a refactoring error must agree with the `.conflicts` file. When [generateMissingFiles] is `false`,
  * a missing `.conflicts` file fails the test. A caret in the `.after` file must agree with the caret of [editor].
- * The refactoring of [action] and the checks of its result run in one EDT block.
+ * Only the refactoring of [action] runs on the EDT. The checks of its result run in a read action.
  */
 fun checkExtract(
     editor: Editor,
@@ -419,32 +419,31 @@ fun checkExtract(
         null
     }
 
-    runInEdtAndWait {
-        if (refactoring != null) {
-            try {
+    if (refactoring != null) {
+        try {
+            runInEdtAndWait {
                 refactoring.run()
-
                 NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
+            }
 
-                assert(!conflictFile.exists()) { "Conflict file $conflictFile should not exist" }
-                KotlinTestUtils.assertEqualsToFile(afterFile, files.mainFile.text!!) { it.removeCaret() }
+            assert(!conflictFile.exists()) { "Conflict file $conflictFile should not exist" }
+            KotlinTestUtils.assertEqualsToFile(afterFile, runReadAction { files.mainFile.text!! }) { it.removeCaret() }
 
-                if (checkAdditionalAfterdata) {
-                    for ((extraPsiFile, extraFile) in files.extraFilesToPsi) {
-                        val expectedFile = getAfterFile(extraFile.path, files.isFirPlugin)
-                        KotlinTestUtils.assertEqualsToFile(expectedFile, extraPsiFile.text)
-                    }
+            if (checkAdditionalAfterdata) {
+                for ((extraPsiFile, extraFile) in files.extraFilesToPsi) {
+                    val expectedFile = getAfterFile(extraFile.path, files.isFirPlugin)
+                    KotlinTestUtils.assertEqualsToFile(expectedFile, runReadAction { extraPsiFile.text })
                 }
-            } catch (e: Throwable) {
-                checkConflict(e)
             }
+        } catch (e: Throwable) {
+            checkConflict(e)
         }
+    }
 
-        afterFile.takeIf { it.exists() }?.let {
-            val caretAndSelectionState = EditorTestUtil.extractCaretAndSelectionMarkers(DocumentImpl(it.readText()))
-            if (caretAndSelectionState.hasExplicitCaret()) {
-                EditorTestUtil.verifyCaretAndSelectionState(editor, caretAndSelectionState)
-            }
+    afterFile.takeIf { it.exists() }?.let {
+        val caretAndSelectionState = EditorTestUtil.extractCaretAndSelectionMarkers(DocumentImpl(it.readText()))
+        if (caretAndSelectionState.hasExplicitCaret()) {
+            runReadAction { EditorTestUtil.verifyCaretAndSelectionState(editor, caretAndSelectionState) }
         }
     }
 }
