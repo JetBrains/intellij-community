@@ -2,9 +2,9 @@
 package org.jetbrains.jewel.foundation.theme
 
 import androidx.compose.ui.graphics.Color
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
 public class ThemeColorPaletteTest {
     @Test

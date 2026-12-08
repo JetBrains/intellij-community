@@ -110,6 +110,7 @@ jvm_library(
         "//libraries/kotlinx/coroutines/core",
         "//libraries/compose-foundation-desktop-junit:compose-foundation-desktop-junit_test_lib",
         "//platform/bazel-runfiles",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.platform.jewel.foundation.tests` end

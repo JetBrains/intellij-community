@@ -1,9 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.jewel.foundation.search
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 public class CachedSpeedSearchMatcherTest {
     private fun countingMatcher(invocations: IntArray): SpeedSearchMatcher = SpeedSearchMatcher { text ->
@@ -21,13 +21,13 @@ public class CachedSpeedSearchMatcherTest {
         val text = StringBuilder("foobar")
 
         val before = matcher.matches(text)
-        assertTrue("expected a match for 'foobar', got $before", before is SpeedSearchMatcher.MatchResult.Match)
+        assertTrue(before is SpeedSearchMatcher.MatchResult.Match, "expected a match for 'foobar', got $before")
 
         text.setLength(0)
         text.append("zzz")
 
         val after = matcher.matches(text)
-        assertTrue("expected no match for 'zzz', got $after", after is SpeedSearchMatcher.MatchResult.NoMatch)
+        assertTrue(after is SpeedSearchMatcher.MatchResult.NoMatch, "expected no match for 'zzz', got $after")
     }
 
     @Test
@@ -38,7 +38,7 @@ public class CachedSpeedSearchMatcherTest {
         matcher.matches(StringBuilder("foobar"))
         matcher.matches(StringBuilder("foobar"))
 
-        assertEquals("the delegate should only be consulted once for equal text", 1, invocations[0])
+        assertEquals(1, invocations[0], "the delegate should only be consulted once for equal text")
     }
 
     @Test
@@ -62,6 +62,6 @@ public class CachedSpeedSearchMatcherTest {
         matcher.matches("  ")
         matcher.matches("  ")
 
-        assertEquals("blank and null text should always be delegated", 4, invocations[0])
+        assertEquals(4, invocations[0], "blank and null text should always be delegated")
     }
 }

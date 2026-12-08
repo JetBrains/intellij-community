@@ -9,56 +9,52 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 @Suppress("ImplicitUnitReturnType")
+@OptIn(ExperimentalTestApi::class)
 internal class SelectableLazyColumnTest {
-    @get:Rule val composeRule = createComposeRule()
-
     @Test
-    fun `column with multiple items`() =
-        runBlocking<Unit> {
-            val items1 = (0..10).toList()
-            val items2 = (11..50).toList()
-            val scrollState = SelectableLazyListState(LazyListState())
-            composeRule.setContent {
-                Box(modifier = Modifier.requiredHeight(100.dp)) {
-                    SelectableLazyColumn(state = scrollState) {
-                        items(items1.size, key = { items1[it] }) {
-                            val itemText = "Item ${items1[it]}"
-                            BasicText(itemText, modifier = Modifier.testTag(itemText))
-                        }
+    fun `column with multiple items`(): Unit = runComposeUiTest {
+        val items1 = (0..10).toList()
+        val items2 = (11..50).toList()
+        val scrollState = SelectableLazyListState(LazyListState())
+        setContent {
+            Box(modifier = Modifier.requiredHeight(100.dp)) {
+                SelectableLazyColumn(state = scrollState) {
+                    items(items1.size, key = { items1[it] }) {
+                        val itemText = "Item ${items1[it]}"
+                        BasicText(itemText, modifier = Modifier.testTag(itemText))
+                    }
 
-                        items(items2.size, key = { items2[it] }) {
-                            val itemText = "Item ${items2[it]}"
-                            BasicText(itemText, modifier = Modifier.testTag(itemText))
-                        }
+                    items(items2.size, key = { items2[it] }) {
+                        val itemText = "Item ${items2[it]}"
+                        BasicText(itemText, modifier = Modifier.testTag(itemText))
                     }
                 }
             }
-            composeRule.awaitIdle()
-            composeRule.onNodeWithTag("Item 20", useUnmergedTree = true).assertDoesNotExist()
-            scrollState.scrollToItem(20)
-            composeRule.onNodeWithTag("Item 20", useUnmergedTree = true).assertExists()
         }
+        awaitIdle()
+        onNodeWithTag("Item 20", useUnmergedTree = true).assertDoesNotExist()
+        scrollState.scrollToItem(20)
+        onNodeWithTag("Item 20", useUnmergedTree = true).assertExists()
+    }
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun `selection with arrow keys`() = runBlocking {
+    fun `selection with arrow keys`(): Unit = runComposeUiTest {
         val items = (0..10).toList()
         val state = SelectableLazyListState(LazyListState())
-        composeRule.setContent {
+        setContent {
             Box(modifier = Modifier.requiredHeight(300.dp)) {
                 SelectableLazyColumn(modifier = Modifier.testTag("list"), state = state) {
                     items(items.size, key = { items[it] }) {
@@ -68,10 +64,10 @@ internal class SelectableLazyColumnTest {
                 }
             }
         }
-        composeRule.awaitIdle()
+        awaitIdle()
         // select item 5 by click
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
+        onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
+        onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
 
         // check that 5th element is selected
         assertEquals(1, state.selectedKeys.size)
@@ -79,7 +75,7 @@ internal class SelectableLazyColumnTest {
 
         // press arrow up and check that selected key is changed
         repeat(20) { step ->
-            composeRule.onNodeWithTag("list").performKeyInput { pressKey(Key.DirectionUp) }
+            onNodeWithTag("list").performKeyInput { pressKey(Key.DirectionUp) }
 
             // check that previous element is selected
             // when started from 5th element
@@ -95,7 +91,7 @@ internal class SelectableLazyColumnTest {
 
         // press arrow down and check that selected key is changed
         repeat(40) { step ->
-            composeRule.onNodeWithTag("list").performKeyInput { pressKey(Key.DirectionDown) }
+            onNodeWithTag("list").performKeyInput { pressKey(Key.DirectionDown) }
 
             // check that next element is selected
             assertTrue(state.selectedKeys.size == 1)
@@ -111,10 +107,10 @@ internal class SelectableLazyColumnTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun `multiple items selection`() = runBlocking {
+    fun `multiple items selection`(): Unit = runComposeUiTest {
         val items = (0..10).toList()
         val state = SelectableLazyListState(LazyListState())
-        composeRule.setContent {
+        setContent {
             Box(modifier = Modifier.requiredHeight(300.dp)) {
                 SelectableLazyColumn(modifier = Modifier.testTag("list"), state = state) {
                     items(items.size, key = { items[it] }) {
@@ -124,10 +120,10 @@ internal class SelectableLazyColumnTest {
                 }
             }
         }
-        composeRule.awaitIdle()
+        awaitIdle()
         // select item 5 by click
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
+        onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
+        onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
 
         // check that 5th element is selected
         assertEquals(1, state.selectedKeys.size)
@@ -135,9 +131,7 @@ internal class SelectableLazyColumnTest {
 
         // press arrow up with pressed Shift and check that selected keys are changed
         repeat(20) { step ->
-            composeRule.onNodeWithTag("list").performKeyInput {
-                withKeyDown(Key.ShiftLeft) { pressKey(Key.DirectionUp) }
-            }
+            onNodeWithTag("list").performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.DirectionUp) } }
 
             // check that previous element is added to selection
             // when started from 5th element
@@ -148,8 +142,8 @@ internal class SelectableLazyColumnTest {
         }
 
         // select first item by click
-        composeRule.onNodeWithTag("Item 0", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("Item 0", useUnmergedTree = true).performClick()
+        onNodeWithTag("Item 0", useUnmergedTree = true).assertExists()
+        onNodeWithTag("Item 0", useUnmergedTree = true).performClick()
 
         // check that first element is selected
         assertEquals(1, state.selectedKeys.size)
@@ -157,9 +151,7 @@ internal class SelectableLazyColumnTest {
 
         // press arrow down with pressed Shift and check that selected keys are changed
         repeat(20) { step ->
-            composeRule.onNodeWithTag("list").performKeyInput {
-                withKeyDown(Key.ShiftLeft) { pressKey(Key.DirectionDown) }
-            }
+            onNodeWithTag("list").performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.DirectionDown) } }
 
             // check that next element is added to selection
             val expectedFirstSelectedIndex = (step + 1).takeIf { it in items.indices } ?: items.lastIndex
@@ -175,10 +167,10 @@ internal class SelectableLazyColumnTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun `select to first and last`() = runBlocking {
+    fun `select to first and last`(): Unit = runComposeUiTest {
         val items = (0..50).toList()
         val state = SelectableLazyListState(LazyListState())
-        composeRule.setContent {
+        setContent {
             Box(modifier = Modifier.requiredHeight(300.dp)) {
                 SelectableLazyColumn(modifier = Modifier.testTag("list"), state = state) {
                     items(items.size, key = { items[it] }) {
@@ -188,43 +180,43 @@ internal class SelectableLazyColumnTest {
                 }
             }
         }
-        composeRule.awaitIdle()
+        awaitIdle()
         // select item 5 by click
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
+        onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
+        onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
 
         // check that 5th element is selected
         assertEquals(1, state.selectedKeys.size)
         assertEquals(items[5], state.selectedKeys.single())
 
         // perform home with shift, so all items until 5th should be selected
-        composeRule.onNodeWithTag("list").performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.MoveHome) } }
+        onNodeWithTag("list").performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.MoveHome) } }
         val expectedElementsAfterPageUp = items.subList(0, 6)
         assertEquals(expectedElementsAfterPageUp.size, state.selectedKeys.size)
         assertEquals(expectedElementsAfterPageUp.toSet(), state.selectedKeys.toSet())
 
         // select item 5 by click
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
+        onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
+        onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
 
         // check that 5th element is selected
         assertEquals(1, state.selectedKeys.size)
         assertEquals(items[5], state.selectedKeys.single())
 
         // perform end with shift, so all items after 5th should be selected
-        composeRule.onNodeWithTag("list").performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.MoveEnd) } }
+        onNodeWithTag("list").performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.MoveEnd) } }
         val expectedElementsAfterPageDown = items.subList(5, items.lastIndex + 1)
         assertEquals(expectedElementsAfterPageDown.size, state.selectedKeys.size)
         assertEquals(expectedElementsAfterPageDown.toSet(), state.selectedKeys.toSet())
     }
 
     @Test
-    fun `changing items model with selection shouldn't fail`() = runBlocking {
+    fun `changing items model with selection shouldn't fail`(): Unit = runComposeUiTest {
         val items1 = (0..50).toList()
         val items2 = (70..80).toList()
         val currentItems = mutableStateOf(items1)
         val state = SelectableLazyListState(LazyListState())
-        composeRule.setContent {
+        setContent {
             Box(modifier = Modifier.requiredHeight(300.dp)) {
                 val items = currentItems.value
                 SelectableLazyColumn(modifier = Modifier.testTag("list"), state = state) {
@@ -235,10 +227,10 @@ internal class SelectableLazyColumnTest {
                 }
             }
         }
-        composeRule.awaitIdle()
+        awaitIdle()
         // select item 5 by click
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
+        onNodeWithTag("Item 5", useUnmergedTree = true).assertExists()
+        onNodeWithTag("Item 5", useUnmergedTree = true).performClick()
 
         // check that 5th element is selected
         assertEquals(1, state.selectedKeys.size)
@@ -246,13 +238,13 @@ internal class SelectableLazyColumnTest {
 
         // change items from 0..50 to 70..80, so "Item 5" doesn't exist
         currentItems.value = items2
-        composeRule.awaitIdle()
+        awaitIdle()
         // TODO: should the selectedKeys be cleared when items are changed
         //  https://github.com/JetBrains/jewel/issues/242
         // assertEquals(0, state.selectedKeys.size)
 
-        composeRule.onNodeWithTag("Item 75", useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag("Item 75", useUnmergedTree = true).performClick()
+        onNodeWithTag("Item 75", useUnmergedTree = true).assertExists()
+        onNodeWithTag("Item 75", useUnmergedTree = true).performClick()
 
         assertEquals(1, state.selectedKeys.size)
         assertEquals(currentItems.value[5], state.selectedKeys.single())

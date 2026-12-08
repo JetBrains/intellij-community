@@ -4,9 +4,9 @@ package org.jetbrains.jewel.foundation
 import com.intellij.platform.bazel.runfiles.BazelRunfiles
 import java.io.File
 import java.util.Properties
-import org.junit.Assert.assertEquals
-import org.junit.Assume.assumeTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
 
 private const val JEWEL_MARKER_FILE_NAME = "JEWEL_MARKER"
 
@@ -45,9 +45,9 @@ internal class JewelBuildTest {
         // every environment that runs these tests (e.g. the Bazel sandbox). Skip when it is missing.
         val workflowFile = jewelHome.parentFile?.parentFile?.resolve(".github/workflows/jewel-checks.yml")
         assumeTrue(
+            workflowFile?.isFile == true,
             "Skipping: the jewel-checks workflow is not available in this environment " +
                 "(${workflowFile?.absolutePath}).",
-            workflowFile?.isFile == true,
         )
 
         // libs.versions.toml is the source of truth; the workflow must follow it.
@@ -68,7 +68,7 @@ internal class JewelBuildTest {
             appendLine("so it matches the 'kotlin' version in 'platform/jewel/gradle/libs.versions.toml'.")
         }
 
-        assertEquals(errorMessage, buildKotlin, ciKotlin)
+        assertEquals(buildKotlin, ciKotlin, errorMessage)
     }
 
     private fun findJewelHomeDir(): File {

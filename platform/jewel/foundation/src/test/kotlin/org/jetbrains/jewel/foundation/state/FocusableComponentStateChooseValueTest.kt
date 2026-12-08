@@ -3,17 +3,15 @@ package org.jetbrains.jewel.foundation.state
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.v2.runComposeUiTest
 import org.jetbrains.jewel.foundation.theme.LocalSwingCompatMode
-import org.junit.Assert.assertEquals
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalTestApi::class)
 internal class FocusableComponentStateChooseValueTest {
-    @get:Rule val composeRule = createComposeRule()
-
     private data class ProbeState(
         override val isEnabled: Boolean = true,
         override val isPressed: Boolean = false,
@@ -33,21 +31,21 @@ internal class FocusableComponentStateChooseValueTest {
             active = "active",
         )
 
-    private fun resolve(swingCompat: Boolean, states: Map<String, ProbeState>): Map<String, String> {
+    private fun ComposeUiTest.resolve(swingCompat: Boolean, states: Map<String, ProbeState>): Map<String, String> {
         val results = mutableMapOf<String, String>()
-        composeRule.setContent {
+        setContent {
             CompositionLocalProvider(LocalSwingCompatMode provides swingCompat) {
                 for ((label, state) in states) {
                     results[label] = state.pick()
                 }
             }
         }
-        composeRule.waitForIdle()
+        waitForIdle()
         return results
     }
 
     @Test
-    fun `hover wins without focus when swing compat is off`() {
+    fun `hover wins without focus when swing compat is off`(): Unit = runComposeUiTest {
         val results =
             resolve(
                 swingCompat = false,
@@ -80,7 +78,7 @@ internal class FocusableComponentStateChooseValueTest {
     }
 
     @Test
-    fun `swing compat mode disables the hover and pressed branches`() {
+    fun `swing compat mode disables the hover and pressed branches`(): Unit = runComposeUiTest {
         val results =
             resolve(
                 swingCompat = true,

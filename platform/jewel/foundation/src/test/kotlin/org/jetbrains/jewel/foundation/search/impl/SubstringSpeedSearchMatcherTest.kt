@@ -3,8 +3,8 @@ package org.jetbrains.jewel.foundation.search.impl
 
 import org.jetbrains.jewel.foundation.matcher.assertIs
 import org.jetbrains.jewel.foundation.search.SpeedSearchMatcher
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 public class SubstringSpeedSearchMatcherTest {
     @Test
