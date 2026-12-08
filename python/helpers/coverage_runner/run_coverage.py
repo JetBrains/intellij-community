@@ -46,6 +46,15 @@ sys.argv = argv
 cwd = os.getcwd()
 
 run_xml = os.getenv('PYCHARM_RUN_COVERAGE_XML')
+if run_xml and os.getenv('PYCHARM_COVERAGE_NO_CONFIG'):
+    # The API reads no configuration file, so it loads no plugin. The command line would also put the working
+    # directory on sys.path.
+    from coverage import Coverage
+    report = Coverage(data_file=coverage_file + ".coverage", config_file=False)
+    report.load()
+    report.xml_report(outfile=coverage_file + ".xml", ignore_errors=True)
+    sys.exit(0)
+
 argv = ["xml", "-o", coverage_file + ".xml", "--ignore-errors"]
 rcfile = cwd + "/.coveragerc"
 if os.path.exists(rcfile):
