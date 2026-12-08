@@ -119,8 +119,8 @@ public class PythonColorsPage implements RainbowColorSettingsPage, InspectionCol
   @Override
   public @NotNull SyntaxHighlighter getHighlighter() {
     final SyntaxHighlighterFactory factory = SyntaxHighlighterFactory.getLanguageFactory().forLanguage(PythonLanguage.getInstance());
-    if (factory instanceof PySyntaxHighlighterFactoryBase) {
-      return ((PySyntaxHighlighterFactoryBase)factory).getSyntaxHighlighterForLanguageLevel(LanguageLevel.getLatest());
+    if (factory instanceof PySyntaxHighlighterFactory) {
+      return ((PySyntaxHighlighterFactory)factory).getSyntaxHighlighterForLanguageLevel(LanguageLevel.getLatest());
     }
     return factory.getSyntaxHighlighter(null, null);
   }

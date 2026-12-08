@@ -7,7 +7,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import org.jetbrains.annotations.ApiStatus
 
 /**
- * Tells [PySyntaxHighlighterFactoryBase] when a file needs the console lexer instead of the file lexer.
+ * Tells [PySyntaxHighlighterFactory] when a file needs the console lexer instead of the file lexer.
  * The Python console registers a detector. A process without the console has no detector and always uses the file lexer.
  */
 @ApiStatus.Internal

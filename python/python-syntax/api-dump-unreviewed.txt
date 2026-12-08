@@ -49,7 +49,7 @@ c:com.jetbrains.python.editor.PythonQuoteHandler
 - p:getClosingQuotesTokens():com.intellij.psi.tree.TokenSet
 - p:getLiteralContentTokens():com.intellij.psi.tree.TokenSet
 - p:getOpeningQuotesTokens():com.intellij.psi.tree.TokenSet
-c:com.jetbrains.python.highlighting.PySyntaxHighlighterFactoryBase
+c:com.jetbrains.python.highlighting.PySyntaxHighlighterFactory
 - com.intellij.openapi.fileTypes.SyntaxHighlighterFactory
 - <init>():V
 - getConsoleSyntaxHighlighter(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.fileTypes.SyntaxHighlighter
