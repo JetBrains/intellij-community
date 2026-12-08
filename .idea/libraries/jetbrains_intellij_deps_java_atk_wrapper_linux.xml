@@ -1,18 +1,18 @@
 <component name="libraryTable">
   <library name="jetbrains.intellij.deps.java.atk.wrapper.linux" type="repository">
-    <properties include-transitive-deps="false" maven-id="org.jetbrains.intellij.deps:intellij-deps-java-atk-wrapper:271.43">
+    <properties include-transitive-deps="false" maven-id="org.jetbrains.intellij.deps:intellij-deps-java-atk-wrapper:271.44">
       <verification>
-        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.43/intellij-deps-java-atk-wrapper-271.43.jar">
-          <sha256sum>01ee0061c41bb22da1e41b58bef2553ccb291e7a7b9e79236ac1364f5b241c71</sha256sum>
+        <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.44/intellij-deps-java-atk-wrapper-271.44.jar">
+          <sha256sum>58774c965276d1d8b8c75a97f7f4dda9589568f08fc8349e1a940e224960b32f</sha256sum>
         </artifact>
       </verification>
     </properties>
     <CLASSES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.43/intellij-deps-java-atk-wrapper-271.43.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.44/intellij-deps-java-atk-wrapper-271.44.jar!/" />
     </CLASSES>
     <JAVADOC />
     <SOURCES>
-      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.43/intellij-deps-java-atk-wrapper-271.43-sources.jar!/" />
+      <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/intellij/deps/intellij-deps-java-atk-wrapper/271.44/intellij-deps-java-atk-wrapper-271.44-sources.jar!/" />
     </SOURCES>
   </library>
 </component>

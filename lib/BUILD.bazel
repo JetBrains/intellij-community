@@ -4536,17 +4536,17 @@ jvm_import(
 )
 
 copy_file(
-    name = "org.jetbrains.intellij.deps/intellij-deps-java-atk-wrapper-271.43.jar_copy",
-    src = "@org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_43_http//file",
-    out = "org.jetbrains.intellij.deps/intellij-deps-java-atk-wrapper-271.43.jar",
+    name = "org.jetbrains.intellij.deps/intellij-deps-java-atk-wrapper-271.44.jar_copy",
+    src = "@org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_44_http//file",
+    out = "org.jetbrains.intellij.deps/intellij-deps-java-atk-wrapper-271.44.jar",
     allow_symlink = True,
     visibility = ["//visibility:public"],
 )
 
 jvm_import(
     name = "jetbrains-intellij-deps-java-atk-wrapper-linux",
-    jar = "@org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_43_http//file",
-    source_jar = "@org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_43-sources_http//file",
+    jar = "@org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_44_http//file",
+    source_jar = "@org_jetbrains_intellij_deps-intellij-deps-java-atk-wrapper-271_44-sources_http//file",
     visibility = ["//visibility:public"],
 )
 
