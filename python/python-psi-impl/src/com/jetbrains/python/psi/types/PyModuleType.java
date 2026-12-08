@@ -138,7 +138,7 @@ public class PyModuleType implements PyType { // Modules don't descend from obje
 
     if (PyUtil.isPackage(anchor, location)) {
       final ResolveResultList implicitMembers = new ResolveResultList();
-      processImplicitPackageMembers(anchor, location, importedModule, n -> name.endsWith(n), results -> {
+      processImplicitPackageMembers(anchor, location, importedModule, name::equals, results -> {
         implicitMembers.addAll(convertDirsToInit(results));
         return implicitMembers.isEmpty();
       }, resolveContext);
