@@ -5,7 +5,10 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 jps_test(
     name = "editorStress_test",
     sandbox = True,
-    tags = ["editor-stress-tests"],
+    tags = [
+        "community-aggregator",
+        "editor-stress-tests",
+    ],
     runtime_deps = [":editorStress_test_lib"],
 )
 ### skip generation section `test intellij.platform.tests.editorStress`
