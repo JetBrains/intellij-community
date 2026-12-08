@@ -435,7 +435,8 @@ public final class HtmlUtil {
 
   public static boolean isHtml5Schema(@Nullable XmlNSDescriptor nsDescriptor) {
     XmlFile descriptorFile = nsDescriptor != null ? nsDescriptor.getDescriptorFile() : null;
-    String descriptorPath = descriptorFile != null ? descriptorFile.getVirtualFile().getPath() : null;
+    VirtualFile descriptorVirtualFile = descriptorFile != null ? descriptorFile.getVirtualFile() : null;
+    String descriptorPath = descriptorVirtualFile != null ? descriptorVirtualFile.getPath() : null;
     return Objects.equals(Html5SchemaProvider.getHtml5SchemaLocation(), descriptorPath) ||
            Objects.equals(Html5SchemaProvider.getXhtml5SchemaLocation(), descriptorPath);
   }
