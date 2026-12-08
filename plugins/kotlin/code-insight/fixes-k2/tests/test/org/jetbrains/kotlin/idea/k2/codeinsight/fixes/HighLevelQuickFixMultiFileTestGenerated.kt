@@ -1865,6 +1865,17 @@ abstract class HighLevelQuickFixMultiFileTestGenerated {
 
         @TestApplication
         @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+        @TestMetadata("../../../idea/tests/testData/quickfix/modifiers/makeNotValue")
+        class MakeNotValue : AbstractHighLevelQuickFixMultiFileTest() {
+            @Test
+            @TestMetadata("otherFile.before.Main.kt")
+            fun testOtherFile() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/otherFile.before.Main.kt")
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
         @TestMetadata("../../../idea/tests/testData/quickfix/modifiers")
         class Uncategorized : AbstractHighLevelQuickFixMultiFileTest() {
             @Test

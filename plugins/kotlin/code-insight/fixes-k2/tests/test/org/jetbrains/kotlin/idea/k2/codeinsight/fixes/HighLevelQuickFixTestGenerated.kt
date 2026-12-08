@@ -11927,176 +11927,269 @@ abstract class HighLevelQuickFixTestGenerated {
         }
     }
 
-    @TestApplication
     @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
     @TestMetadata("../../../idea/tests/testData/quickfix/inlineClass")
-    class InlineClass : AbstractHighLevelQuickFixTest() {
-        @Test
-        @TestMetadata("inlineClassDeprecated.kt")
-        fun testInlineClassDeprecated() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineClassDeprecated.kt")
+    abstract class InlineClass {
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+        @TestMetadata("../../../idea/tests/testData/quickfix/inlineClass/identityEquals")
+        class IdentityEquals : AbstractHighLevelQuickFixTest() {
+            @Test
+            @TestMetadata("identityEquals.kt")
+            fun testIdentityEquals() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEquals.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsAny.kt")
+            fun testIdentityEqualsAny() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsAny.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsComments.kt")
+            fun testIdentityEqualsComments() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsComments.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsDifferentPrimitives.kt")
+            fun testIdentityEqualsDifferentPrimitives() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsDifferentPrimitives.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsFixAll.kt")
+            fun testIdentityEqualsFixAll() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsFixAll.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsFullValueClass.kt")
+            fun testIdentityEqualsFullValueClass() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsFullValueClass.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsImplicitBoxing.kt")
+            fun testIdentityEqualsImplicitBoxing() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsImplicitBoxing.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsInLambda.kt")
+            fun testIdentityEqualsInLambda() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsInLambda.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsNullable.kt")
+            fun testIdentityEqualsNullable() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsNullable.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsPrimitives.kt")
+            fun testIdentityEqualsPrimitives() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsPrimitives.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsTypeParameter.kt")
+            fun testIdentityEqualsTypeParameter() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsTypeParameter.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsUnrelatedValueClasses.kt")
+            fun testIdentityEqualsUnrelatedValueClasses() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsUnrelatedValueClasses.kt")
+            }
+
+            @Test
+            @TestMetadata("identityEqualsUnsigned.kt")
+            fun testIdentityEqualsUnsigned() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityEqualsUnsigned.kt")
+            }
+
+            @Test
+            @TestMetadata("identityNotEquals.kt")
+            fun testIdentityNotEquals() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/identityEquals/identityNotEquals.kt")
+            }
         }
 
-        @Test
-        @TestMetadata("inlineClassDeprecated_js.kt")
-        fun testInlineClassDeprecated_js() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineClassDeprecated_js.kt")
-        }
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+        @TestMetadata("../../../idea/tests/testData/quickfix/inlineClass")
+        class Uncategorized : AbstractHighLevelQuickFixTest() {
+            @Test
+            @TestMetadata("inlineClassDeprecated.kt")
+            fun testInlineClassDeprecated() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineClassDeprecated.kt")
+            }
 
-        @Test
-        @TestMetadata("inlineClassWithGeneric.kt")
-        fun testInlineClassWithGeneric() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineClassWithGeneric.kt")
-        }
+            @Test
+            @TestMetadata("inlineClassDeprecated_js.kt")
+            fun testInlineClassDeprecated_js() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineClassDeprecated_js.kt")
+            }
 
-        @Test
-        @TestMetadata("publicInlineClass.kt")
-        fun testPublicInlineClass() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/publicInlineClass.kt")
-        }
+            @Test
+            @TestMetadata("inlineClassWithGeneric.kt")
+            fun testInlineClassWithGeneric() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/inlineClassWithGeneric.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsBlockBody.kt")
-        fun testTypedEqualsBlockBody() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsBlockBody.kt")
-        }
+            @Test
+            @TestMetadata("publicInlineClass.kt")
+            fun testPublicInlineClass() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/publicInlineClass.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsCallsEqualsOnThis.kt")
-        fun testTypedEqualsCallsEqualsOnThis() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsCallsEqualsOnThis.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsBlockBody.kt")
+            fun testTypedEqualsBlockBody() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsBlockBody.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsCast.kt")
-        fun testTypedEqualsCast() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsCast.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsCallsEqualsOnThis.kt")
+            fun testTypedEqualsCallsEqualsOnThis() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsCallsEqualsOnThis.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsExpressionBody.kt")
-        fun testTypedEqualsExpressionBody() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsExpressionBody.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsCast.kt")
+            fun testTypedEqualsCast() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsCast.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsGeneric.kt")
-        fun testTypedEqualsGeneric() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsGeneric.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsExpressionBody.kt")
+            fun testTypedEqualsExpressionBody() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsExpressionBody.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsIfElse.kt")
-        fun testTypedEqualsIfElse() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsIfElse.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsGeneric.kt")
+            fun testTypedEqualsGeneric() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsGeneric.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsNoReturnType.kt")
-        fun testTypedEqualsNoReturnType() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsNoReturnType.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsIfElse.kt")
+            fun testTypedEqualsIfElse() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsIfElse.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsNullCheck.kt")
-        fun testTypedEqualsNullCheck() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsNullCheck.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsNoReturnType.kt")
+            fun testTypedEqualsNoReturnType() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsNoReturnType.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsOtherTypeCheck.kt")
-        fun testTypedEqualsOtherTypeCheck() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsOtherTypeCheck.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsNullCheck.kt")
+            fun testTypedEqualsNullCheck() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsNullCheck.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsParameterName.kt")
-        fun testTypedEqualsParameterName() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsParameterName.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsOtherTypeCheck.kt")
+            fun testTypedEqualsOtherTypeCheck() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsOtherTypeCheck.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCall.kt")
-        fun testTypedEqualsSafeCall() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCall.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsParameterName.kt")
+            fun testTypedEqualsParameterName() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsParameterName.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCallChain.kt")
-        fun testTypedEqualsSafeCallChain() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChain.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCall.kt")
+            fun testTypedEqualsSafeCall() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCall.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCallChainBacktickParameter.kt")
-        fun testTypedEqualsSafeCallChainBacktickParameter() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainBacktickParameter.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCallChain.kt")
+            fun testTypedEqualsSafeCallChain() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChain.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCallChainComment.kt")
-        fun testTypedEqualsSafeCallChainComment() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainComment.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCallChainBacktickParameter.kt")
+            fun testTypedEqualsSafeCallChainBacktickParameter() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainBacktickParameter.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCallChainIndexAccess.kt")
-        fun testTypedEqualsSafeCallChainIndexAccess() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainIndexAccess.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCallChainComment.kt")
+            fun testTypedEqualsSafeCallChainComment() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainComment.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCallChainLet.kt")
-        fun testTypedEqualsSafeCallChainLet() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainLet.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCallChainIndexAccess.kt")
+            fun testTypedEqualsSafeCallChainIndexAccess() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainIndexAccess.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCallChainNullCheck.kt")
-        fun testTypedEqualsSafeCallChainNullCheck() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainNullCheck.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCallChainLet.kt")
+            fun testTypedEqualsSafeCallChainLet() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainLet.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCallChainNullableProperty.kt")
-        fun testTypedEqualsSafeCallChainNullableProperty() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainNullableProperty.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCallChainNullCheck.kt")
+            fun testTypedEqualsSafeCallChainNullCheck() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainNullCheck.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCallChainParenthesized.kt")
-        fun testTypedEqualsSafeCallChainParenthesized() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainParenthesized.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCallChainNullableProperty.kt")
+            fun testTypedEqualsSafeCallChainNullableProperty() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainNullableProperty.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCallElvis.kt")
-        fun testTypedEqualsSafeCallElvis() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallElvis.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCallChainParenthesized.kt")
+            fun testTypedEqualsSafeCallChainParenthesized() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainParenthesized.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCast.kt")
-        fun testTypedEqualsSafeCast() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCast.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCallElvis.kt")
+            fun testTypedEqualsSafeCallElvis() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallElvis.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsSafeCastChain.kt")
-        fun testTypedEqualsSafeCastChain() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCastChain.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCast.kt")
+            fun testTypedEqualsSafeCast() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCast.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsWhen.kt")
-        fun testTypedEqualsWhen() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsWhen.kt")
-        }
+            @Test
+            @TestMetadata("typedEqualsSafeCastChain.kt")
+            fun testTypedEqualsSafeCastChain() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCastChain.kt")
+            }
 
-        @Test
-        @TestMetadata("typedEqualsWithoutCustomEquals.kt")
-        fun testTypedEqualsWithoutCustomEquals() {
-            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsWithoutCustomEquals.kt")
+            @Test
+            @TestMetadata("typedEqualsWhen.kt")
+            fun testTypedEqualsWhen() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsWhen.kt")
+            }
+
+            @Test
+            @TestMetadata("typedEqualsWithoutCustomEquals.kt")
+            fun testTypedEqualsWithoutCustomEquals() {
+                runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsWithoutCustomEquals.kt")
+            }
         }
     }
 
@@ -13011,6 +13104,77 @@ abstract class HighLevelQuickFixTestGenerated {
             @TestMetadata("withConstructor.kt")
             fun testWithConstructor() {
                 runTest("../../../idea/tests/testData/quickfix/modifiers/addOpenToClassDeclaration/withConstructor.kt")
+            }
+        }
+
+        @TestApplication
+        @TestDataPath("\$PROJECT_ROOT/community/plugins/kotlin/code-insight/fixes-k2/tests")
+        @TestMetadata("../../../idea/tests/testData/quickfix/modifiers/makeNotValue")
+        class MakeNotValue : AbstractHighLevelQuickFixTest() {
+            @Test
+            @TestMetadata("backticks.kt")
+            fun testBackticks() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/backticks.kt")
+            }
+
+            @Test
+            @TestMetadata("fixAll.kt")
+            fun testFixAll() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/fixAll.kt")
+            }
+
+            @Test
+            @TestMetadata("fullValueClass.kt")
+            fun testFullValueClass() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/fullValueClass.kt")
+            }
+
+            @Test
+            @TestMetadata("inlineClassDeprecated.kt")
+            fun testInlineClassDeprecated() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/inlineClassDeprecated.kt")
+            }
+
+            @Test
+            @TestMetadata("jvmInline.kt")
+            fun testJvmInline() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/jvmInline.kt")
+            }
+
+            @Test
+            @TestMetadata("keptParts.kt")
+            fun testKeptParts() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/keptParts.kt")
+            }
+
+            @Test
+            @TestMetadata("qualifiedJvmInline.kt")
+            fun testQualifiedJvmInline() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/qualifiedJvmInline.kt")
+            }
+
+            @Test
+            @TestMetadata("twoValueClasses.kt")
+            fun testTwoValueClasses() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/twoValueClasses.kt")
+            }
+
+            @Test
+            @TestMetadata("unsigned.kt")
+            fun testUnsigned() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/unsigned.kt")
+            }
+
+            @Test
+            @TestMetadata("valueObject.kt")
+            fun testValueObject() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/valueObject.kt")
+            }
+
+            @Test
+            @TestMetadata("valueSupertype.kt")
+            fun testValueSupertype() {
+                runTest("../../../idea/tests/testData/quickfix/modifiers/makeNotValue/valueSupertype.kt")
             }
         }
 
