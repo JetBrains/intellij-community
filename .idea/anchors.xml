@@ -6,6 +6,7 @@
         <entry key="kotlinc.allopen-compiler-plugin" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.assignment-compiler-plugin" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.compose-compiler-plugin" value="kotlin.util.compiler-classpath" />
+        <entry key="kotlinc.incremental-compilation-impl-tests" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.js-plain-objects-compiler-plugin" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.kotlin-analysis-api-fir-diagnostics" value="kotlin.util.compiler-classpath" />
         <entry key="kotlinc.kotlin-analysis-api-implementation" value="kotlin.util.compiler-classpath" />

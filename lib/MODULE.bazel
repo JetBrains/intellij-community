@@ -4075,6 +4075,20 @@ http_file(
 )
 
 http_file(
+    name = "org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-7429_http",
+    downloaded_file_path = "incremental-compilation-impl-tests-for-ide-2.5.20-dev-7429.jar",
+    sha256 = "1b1d856432ebc54e25398cbe3e98838c1372e0a5570855f2d365eb20fb7a4b2a",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/incremental-compilation-impl-tests-for-ide/2.5.20-dev-7429/incremental-compilation-impl-tests-for-ide-2.5.20-dev-7429.jar",
+)
+
+http_file(
+    name = "org_jetbrains_kotlin-incremental-compilation-impl-tests-for-ide-2_5_20-dev-7429-sources_http",
+    downloaded_file_path = "incremental-compilation-impl-tests-for-ide-2.5.20-dev-7429-sources.jar",
+    sha256 = "355b1b552a5370920f12be6cc6c007358cb7e4cf7b91a728dccd9740d1c049a2",
+    url = "https://cache-redirector.jetbrains.com/maven/ultimate-public/org/jetbrains/kotlin/incremental-compilation-impl-tests-for-ide/2.5.20-dev-7429/incremental-compilation-impl-tests-for-ide-2.5.20-dev-7429-sources.jar",
+)
+
+http_file(
     name = "org_jetbrains_kotlin-kotlin-build-common-tests-for-ide-2_5_20-dev-7429_http",
     downloaded_file_path = "kotlin-build-common-tests-for-ide-2.5.20-dev-7429.jar",
     sha256 = "a78062d23fbc520f0aa63fe36822c956a117a0a85beb170a09d4834758085747",
