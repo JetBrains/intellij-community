@@ -106,7 +106,7 @@
             class="com.intellij.markdown.frontend.actions.MarkdownEditorOnlyLayoutAction"/>
     <action id="Markdown.Diff.LivePreview"
             class="com.intellij.markdown.frontend.actions.MarkdownDiffLivePreviewAction"
-            icon="AllIcons.General.LayoutPreviewOnly">
+            icon="AllIcons.Actions.RealIntentionBulb">
       <add-to-group group-id="Diff.ViewerToolbarRight"/>
     </action>
   </actions>
