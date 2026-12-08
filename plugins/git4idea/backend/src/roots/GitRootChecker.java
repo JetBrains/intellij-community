@@ -6,6 +6,9 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.VcsKey;
 import com.intellij.openapi.vcs.VcsRootChecker;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.platform.eel.EelDescriptor;
+import com.intellij.platform.eel.provider.EelMachineProviderUtil;
+import com.intellij.platform.eel.provider.EelProviderUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.vcsUtil.VcsUtil;
 import git4idea.GitUtil;
@@ -33,6 +36,12 @@ final class GitRootChecker extends VcsRootChecker {
   }
 
   @Override
+  public boolean validateRoot(@NotNull Project project, @NotNull VirtualFile file) {
+    // A registered mapping outside the project's own Eel target can never start a Git process there (IJPL-263161).
+    return belongsToProjectTarget(project, file) && validateRoot(file);
+  }
+
+  @Override
   public boolean validateRoot(@NotNull VirtualFile file) {
     return GitUtil.isGitRoot(file.toNioPath());
   }
@@ -49,12 +58,28 @@ final class GitRootChecker extends VcsRootChecker {
 
   @Override
   public boolean isIgnored(@NotNull Project project, VirtualFile root, @NotNull VirtualFile checkForIgnore) {
+    if (!belongsToProjectTarget(project, root)) {
+      // Git cannot start with a working directory from another Eel target (IJPL-263161).
+      // Treat the candidate as ignored so the caller does not register it as a VCS root.
+      return true;
+    }
+
     // check-ignore was introduced in 1.8.2,
     // executing the command for older Gits will fail with exit code 1, which we'll treat as "not ignored" for simplicity
     GitLineHandler handler = new GitLineHandler(project, root, GitCommand.CHECK_IGNORE);
     handler.addParameters("--quiet"); // Don't output anything, just set exit status: 0 if ignored
     handler.addRelativeFiles(Collections.singletonList(checkForIgnore));
     return Git.getInstance().runCommand(handler).success();
+  }
+
+  private static boolean belongsToProjectTarget(@NotNull Project project, @NotNull VirtualFile root) {
+    EelDescriptor projectDescriptor = EelProviderUtil.getEelDescriptor(project);
+    EelDescriptor rootDescriptor = EelProviderUtil.getEelDescriptor(root.toNioPath());
+    return belongsToSameTarget(projectDescriptor, rootDescriptor);
+  }
+
+  private static boolean belongsToSameTarget(@NotNull EelDescriptor projectDescriptor, @NotNull EelDescriptor rootDescriptor) {
+    return EelMachineProviderUtil.equalsMayBeUsingMachine(rootDescriptor, projectDescriptor);
   }
 
   @Override

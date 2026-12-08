@@ -46,6 +46,14 @@ public abstract class VcsRootChecker {
    * Checks if registered mapping can be used to perform VCS operations.
    * The difference with {@link #isRoot} is that this method should return {@code true} if unsure.
    */
+  public boolean validateRoot(@NotNull Project project, @NotNull VirtualFile file) {
+    return validateRoot(file);
+  }
+
+  /**
+   * @deprecated Override {@link #validateRoot(Project, VirtualFile)}
+   */
+  @Deprecated
   public boolean validateRoot(@NotNull VirtualFile file) {
     return isRoot(file);
   }

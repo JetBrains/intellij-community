@@ -560,7 +560,7 @@ public final class NewMappings implements Disposable {
     try {
       if (vcs == null) return false;
       VcsRootChecker rootChecker = myVcsManager.getRootChecker(vcs);
-      return rootChecker.validateRoot(vcsRoot);
+      return rootChecker.validateRoot(myProject, vcsRoot);
     }
     catch (ProcessCanceledException e) {
       throw e;

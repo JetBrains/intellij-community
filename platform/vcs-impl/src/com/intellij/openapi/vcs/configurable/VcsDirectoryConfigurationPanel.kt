@@ -229,7 +229,7 @@ internal class VcsDirectoryConfigurationPanel(private val project: Project) : Di
     if (mapping.isDefaultMapping) return true
     val checker = vcsRootCheckers[mapping.vcs] ?: return true
     val directory = StandardFileSystems.local().findFileByPath(mapping.directory)
-    return directory != null && checker.validateRoot(directory)
+    return directory != null && checker.validateRoot(project, directory)
   }
 
   private fun addMapping() {
