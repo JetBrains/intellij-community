@@ -99,7 +99,7 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
       if (Boolean.FALSE.equals(script.getExists())) {
         throw new RuntimeConfigurationError(message("sh.run.script.not.found"));
       }
-      if (StringUtil.isNotEmpty(myInterpreterPath) || Boolean.FALSE.equals(script.getExecutable())) {
+      if (StringUtil.isNotEmpty(myInterpreterPath) || isInterpreterRequired()) {
         Path interpreterPath = toPathOrNull(myInterpreterPath);
         if (interpreterPath == null) {
           throw new RuntimeConfigurationError(message("sh.run.interpreter.not.found"));
@@ -117,6 +117,17 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
     if (workingDirectory == null || Boolean.FALSE.equals(cache.getVerdict(workingDirectory).getExists())) {
       throw new RuntimeConfigurationError(message("sh.run.working.dir.not.found"));
     }
+  }
+
+  /**
+   * Returns {@code true} when the script file is not executable, so the configuration needs an interpreter path.
+   * It returns {@code false} for a script file that does not exist.
+   */
+  boolean isInterpreterRequired() {
+    Path scriptPath = myExecuteScriptFile ? toPathOrNull(myScriptPath) : null;
+    if (scriptPath == null) return false;
+    PathVerdict script = AsyncPathVerdictCache.getInstance().getVerdict(scriptPath);
+    return !Boolean.FALSE.equals(script.getExists()) && Boolean.FALSE.equals(script.getExecutable());
   }
 
   private static @Nullable Path toPathOrNull(@NotNull String path) {

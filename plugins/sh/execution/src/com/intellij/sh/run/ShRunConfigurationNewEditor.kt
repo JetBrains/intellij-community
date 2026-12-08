@@ -83,6 +83,7 @@ private val LIGHT_BEFORE_RUN_PROVIDER_IDS = setOf("RunConfigurationTask", "Launc
  * A shown tag sets its [ShRunToggleOption] to `true` in the configuration or in its run settings.
  * A row that the popup does not select gives the default value to the configuration.
  * A selected row that the run kind hides keeps its value.
+ * The editor selects the "Interpreter path" row for a script file that is not executable.
  * The "Before launch" row edits the before launch tasks of the configuration with a [BeforeRunComponent].
  * In a light product mode, the "Add task" popup offers only the providers that [isBeforeRunTaskProviderOffered] accepts.
  */
@@ -156,6 +157,12 @@ class ShRunConfigurationNewEditor(private val project: Project) :
       if (isOptionSelected(ShRunOption.ENVIRONMENT_VARIABLES)) environmentVariablesField.data else EnvironmentVariablesData.DEFAULT
     configuration.isAllowRunningInParallel = isToggleOptionSelected(ShRunToggleOption.MULTIPLE_INSTANCES)
     configuration.isExecuteInTerminal = !isToggleOptionSelected(ShRunToggleOption.RUN_TOOL_WINDOW)
+    if (configuration.isInterpreterRequired && !isOptionSelected(ShRunOption.INTERPRETER_PATH)) {
+      // The row shows the empty path that the configuration has.
+      interpreterPathField.text = ""
+      storeOption(ShRunOption.INTERPRETER_PATH, true)
+      updateOptionVisibility()
+    }
   }
 
   /**

@@ -5,12 +5,15 @@ import com.intellij.execution.BeforeRunTask
 import com.intellij.execution.BeforeRunTaskProvider
 import com.intellij.execution.RunManager
 import com.intellij.execution.configuration.EnvironmentVariablesData
+import com.intellij.execution.configurations.AsyncPathVerdictCache
+import com.intellij.execution.configurations.PathVerdictListener
 import com.intellij.execution.configurations.RunConfiguration
 import com.intellij.execution.impl.RunnerAndConfigurationSettingsImpl
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.actionSystem.ToggleAction
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
@@ -22,10 +25,16 @@ import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 
 private const val NEW_EDITOR_REGISTRY_KEY = "sh.run.configuration.new.editor"
 private const val LAUNCH_BROWSER_PROVIDER_ID = "LaunchBrowser.Before.Run"
@@ -39,6 +48,9 @@ internal class ShRunConfigurationNewEditorTest {
 
   @TestDisposable
   lateinit var disposable: Disposable
+
+  @TempDir
+  lateinit var tempDir: Path
 
   private val project get() = projectFixture.get()
 
@@ -173,6 +185,30 @@ internal class ShRunConfigurationNewEditorTest {
   }
 
   @Test
+  @DisabledOnOs(OS.WINDOWS, disabledReason = "Each file is executable on Windows")
+  fun `a script file that is not executable shows the interpreter path row`(): Unit = timeoutRunBlocking {
+    val source = createSettings()
+    source.shConfiguration.apply {
+      isExecuteScriptFile = true
+      scriptPath = createNotExecutableScript().toString()
+      interpreterPath = "/usr/local/bin/zsh"
+    }
+    val target = createSettings()
+    val option = ShBundle.message("sh.run.light.option.interpreter.path")
+
+    withEditor { editor ->
+      reset(editor, source)
+      removeOption(editor, option)
+      apply(editor, target)
+
+      assertThat(isOptionSelected(editor, option)).isTrue()
+      apply(editor, target)
+    }
+
+    assertThat(target.shConfiguration.interpreterPath).isEmpty()
+  }
+
+  @Test
   fun `the editor gives the configuration its before launch tasks`(): Unit = timeoutRunBlocking {
     val source = createSettings()
     val task = createLaunchBrowserTask(source)
@@ -256,12 +292,38 @@ internal class ShRunConfigurationNewEditorTest {
 
   /** Clears the item with [text] in the "Modify options" popup of [editor]. */
   private fun removeOption(editor: ShRunConfigurationNewEditor, text: String) {
-    val action = editor.createModifyOptionsGroup().childActionsOrStubs
-      .filterIsInstance<ToggleAction>()
-      .single { it.templateText == text }
+    val action = findOption(editor, text)
     val event = TestActionEvent.createTestEvent(action)
     assertThat(action.isSelected(event)).describedAs(text).isTrue()
     action.setSelected(event, false)
+  }
+
+  private fun isOptionSelected(editor: ShRunConfigurationNewEditor, text: String): Boolean {
+    val action = findOption(editor, text)
+    return action.isSelected(TestActionEvent.createTestEvent(action))
+  }
+
+  private fun findOption(editor: ShRunConfigurationNewEditor, text: String): ToggleAction {
+    return editor.createModifyOptionsGroup().childActionsOrStubs
+      .filterIsInstance<ToggleAction>()
+      .single { it.templateText == text }
+  }
+
+  /**
+   * Creates a script file that is not executable, and waits until [AsyncPathVerdictCache] knows it.
+   * The cache probes a path in the background.
+   */
+  private suspend fun createNotExecutableScript(): Path {
+    val script = Files.createFile(tempDir.resolve("run.sh"))
+    val probed = CompletableDeferred<Unit>()
+    ApplicationManager.getApplication().messageBus.connect(disposable)
+      .subscribe(AsyncPathVerdictCache.VERDICT_TOPIC, PathVerdictListener { if (it == script) probed.complete(Unit) })
+    val cache = AsyncPathVerdictCache.getInstance()
+    if (cache.getVerdict(script).executable == null) {
+      probed.await()
+    }
+    assertThat(cache.getVerdict(script).executable).isFalse()
+    return script
   }
 
   private val RunnerAndConfigurationSettingsImpl.shConfiguration: ShRunConfiguration
