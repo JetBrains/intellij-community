@@ -8,6 +8,9 @@ import com.intellij.platform.runtime.product.serialization.ResourceFileResolver
 import com.intellij.platform.runtime.repository.RuntimeModuleId
 import com.intellij.platform.runtime.repository.RuntimeModuleLoadingRule
 import com.intellij.platform.runtime.repository.RuntimeModuleRepository
+import org.jetbrains.intellij.build.ModuleOutputProvider
+import org.jetbrains.intellij.build.getLibraryReferenceRoots
+import org.jetbrains.intellij.build.getProductionLibraryDependencies
 import org.jetbrains.jps.model.JpsProject
 import org.jetbrains.jps.model.java.JpsJavaExtensionService
 import org.jetbrains.jps.model.module.JpsModule
@@ -18,6 +21,7 @@ import kotlin.io.path.pathString
 
 class ModuleBasedPluginLayoutProvider(
   private val project: JpsProject,
+  private val outputProvider: ModuleOutputProvider,
   private val runtimeModuleRepository: RuntimeModuleRepository,
   private val corePluginConfigurationModuleName: String,
   private val productRootModuleName: String,
@@ -57,6 +61,11 @@ class ModuleBasedPluginLayoutProvider(
   }
 
   private fun JpsModule.findProductionFile(relativePath: String): Path? = JpsJavaExtensionService.getInstance().findSourceFileInProductionRoots(this, relativePath)
+
+  override fun findModuleLibraryRoots(moduleName: String): List<Path> {
+    val module = project.findModuleByName(moduleName) ?: return emptyList()
+    return getProductionLibraryDependencies(module).flatMap { getLibraryReferenceRoots(it.libraryReference, outputProvider) }
+  }
 
   override fun loadCorePluginLayout(): PluginLayoutDescription {
     val corePluginHeader = runtimeModuleRepository.findBundledPluginHeader(RuntimeModuleId.legacyJpsModule(corePluginConfigurationModuleName))

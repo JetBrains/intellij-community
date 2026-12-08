@@ -27,9 +27,9 @@ dist_plugin(
     descriptor = "resources/META-INF/plugin.xml",
     directory_name = "KotlinScripting",
     library_descriptors = {
-        "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-kotlinc-kotlin-analysis-api-implementation": "META-INF/analysis-api/analysis-api-fir.xml META-INF/analysis-api/low-level-api-fir.xml META-INF/analysis-api/symbol-light-classes.xml",
         "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation": "META-INF/analysis-api/analysis-api-syntax-implementation.xml",
         "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface": "META-INF/analysis-api/analysis-api-syntax-surface.xml",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-kotlinc-kotlin-analysis-api-implementation": "META-INF/analysis-api/analysis-api-fir.xml META-INF/analysis-api/low-level-api-fir.xml META-INF/analysis-api/symbol-light-classes.xml",
         "@lib//:libraries-kotlinc-kotlin-analysis-api-platform-interface-kotlinc-kotlin-analysis-api-platform-interface": "META-INF/analysis-api/analysis-api-platform-interface.xml",
         "@lib//:libraries-kotlinc-kotlin-analysis-api-scripting-support-kotlinc-kotlin-analysis-api-scripting-support": "META-INF/analysis-api/low-level-api-fir-scripting.xml",
     },

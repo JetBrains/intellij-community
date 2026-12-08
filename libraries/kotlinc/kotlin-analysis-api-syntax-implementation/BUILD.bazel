@@ -28,6 +28,8 @@ ij_plugin_module(
         # do not sort,
         "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation",
         "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
+        "//platform/core-api:core",
+        "//platform/platform-impl:ide-impl",
     ],
 )
 ### auto-generated section `build intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation` end

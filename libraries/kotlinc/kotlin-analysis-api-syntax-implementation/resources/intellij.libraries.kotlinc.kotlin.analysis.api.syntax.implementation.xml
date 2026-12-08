@@ -1,7 +1,10 @@
-<idea-plugin visibility="public">
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude" visibility="public">
+  <xi:include href="/META-INF/analysis-api/analysis-api-syntax-implementation.xml"/>
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
+    <module name="intellij.platform.core"/>
+    <module name="intellij.platform.ide.impl"/>
   </dependencies>
   <!-- endregion -->
 </idea-plugin>
