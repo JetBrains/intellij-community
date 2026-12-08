@@ -71,9 +71,12 @@ internal class LspInheritanceMarkersCache(
     lspClient.supportsGotoImplementation(file) &&
     lspClient.descriptor.lspCustomization.goToImplementationCustomizer is LspGoToImplementationSupport
 
-  private fun typeHierarchyRequestsAllowed(file: VirtualFile): Boolean =
-    lspClient.supportsTypeHierarchy(file) &&
-    lspClient.descriptor.lspCustomization.typeHierarchyCustomizer is LspTypeHierarchySupport
+  private fun typeHierarchyRequestsAllowed(file: VirtualFile): Boolean {
+    val customizer = lspClient.descriptor.lspCustomization.typeHierarchyCustomizer
+    return customizer is LspTypeHierarchySupport &&
+           lspClient.supportsTypeHierarchy(file) &&
+           customizer.shouldAskServerForTypeHierarchy(file)
+  }
 
   override suspend fun sendRequest(file: VirtualFile): LspPullResult<LspInheritanceMarker> {
     val customizer = lspClient.descriptor.lspCustomization.inheritanceMarkersCustomizer as? LspInheritanceMarkersSupport
