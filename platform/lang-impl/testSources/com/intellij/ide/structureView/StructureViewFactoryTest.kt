@@ -9,6 +9,9 @@ import com.intellij.ide.util.treeView.smartTree.Sorter
 import com.intellij.mock.Mock
 import com.intellij.navigation.ItemPresentation
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionGroup
+import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -20,12 +23,18 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowId
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.openapi.wm.ex.ToolWindowManagerListener
 import com.intellij.testFramework.LightVirtualFile
+import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.replaceService
 import com.intellij.toolWindow.ToolWindowHeadlessManagerImpl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -35,6 +44,7 @@ import java.util.concurrent.TimeUnit
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
+import kotlin.time.Duration.Companion.seconds
 
 @TestApplication
 class StructureViewFactoryTest {
@@ -66,13 +76,52 @@ class StructureViewFactoryTest {
     assertTrue(editor.structureView.installed.await(10, TimeUnit.SECONDS), "The dynamically available structure view was not installed")
     assertSame(editor.structureView, wrapper.getStructureView())
   }
+
+  @Test
+  fun testHideReleasesGearActionsOfView(): Unit = timeoutRunBlocking {
+    val toolWindowManager = TestToolWindowManager(project)
+    project.replaceService(ToolWindowManager::class.java, toolWindowManager, testRootDisposable)
+    val file = LightVirtualFile("dynamic.structure")
+    val editor = DynamicStructureFileEditor(file).also { it.isStructureAvailable = true }
+    project.replaceService(FileEditorManager::class.java, TestFileEditorManager(file, editor), testRootDisposable)
+    val factory = StructureViewFactoryImpl(project, (project as ComponentManagerEx).getCoroutineScope())
+    val toolWindow = toolWindowManager.structureToolWindow
+    withContext(Dispatchers.EDT) { factory.initToolWindow(toolWindow) }
+    factory.refreshStructureView()
+    assertTrue(editor.structureView.installed.await(10, TimeUnit.SECONDS), "The structure view was not installed")
+    // in the new UI, the selection of the content of a view gives the tool window the gear actions of the view
+    toolWindow.setAdditionalGearActions(DefaultActionGroup())
+
+    toolWindowManager.isStructureVisible = false
+    withContext(Dispatchers.EDT) {
+      project.messageBus.syncPublisher(ToolWindowManagerListener.TOPIC)
+        .stateChanged(toolWindowManager, toolWindow, ToolWindowManagerListener.ToolWindowManagerEventType.HideToolWindow)
+    }
+    withTimeout(10.seconds) {
+      while (!Disposer.isDisposed(editor.structureView)) delay(10)
+    }
+
+    assertNull(toolWindowManager.structureGearActions, "The gear actions of the disposed view stay in the tool window")
+  }
 }
 
 internal class TestToolWindowManager(project: Project) : ToolWindowHeadlessManagerImpl(project) {
+  /** The visible state of [structureToolWindow]. */
+  @Volatile
+  var isStructureVisible: Boolean = true
+
+  /** The last gear actions that [structureToolWindow] got. */
+  @Volatile
+  var structureGearActions: ActionGroup? = null
+
   val structureToolWindow: ToolWindow = object : MockToolWindow(project) {
     override fun getId(): String = ToolWindowId.STRUCTURE_VIEW
 
-    override fun isVisible(): Boolean = true
+    override fun isVisible(): Boolean = isStructureVisible
+
+    override fun setAdditionalGearActions(additionalGearActions: ActionGroup?) {
+      structureGearActions = additionalGearActions
+    }
   }
 
   override fun getToolWindow(id: String?): ToolWindow? {

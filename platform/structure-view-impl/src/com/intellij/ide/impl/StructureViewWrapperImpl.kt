@@ -503,6 +503,8 @@ class StructureViewWrapperImpl(
       if (myStructureView != null) {
         LOG.debug("Removing all view options on structure view deletion")
         myActionGroup.removeAll()
+        // the gear actions of the view keep the view, and the selection of the content of the next view sets its own actions
+        myToolWindow.setAdditionalGearActions(null)
         myStructureView!!.storeState()
         contentManager.selectedContent?.tabName
           ?.takeIf { it.isNotEmpty() }
