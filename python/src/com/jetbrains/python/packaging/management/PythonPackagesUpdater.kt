@@ -29,7 +29,7 @@ import kotlin.time.Duration.Companion.hours
 
 internal class PythonPackagesUpdater : ProjectActivity {
   init {
-    if (ApplicationManager.getApplication().isUnitTestMode || Registry.`is`("disable.python.cache.update")) {
+    if (ApplicationManager.getApplication().isUnitTestMode || Registry.`is`("disable.python.cache.update", false)) {
       throw ExtensionNotApplicableException.create()
     }
   }
