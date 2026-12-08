@@ -357,6 +357,7 @@ open class WorkspaceModelImpl : WorkspaceModelInternal {
                 url.virtualFile
               }
               catch (e: AssertionError) {
+                if (!ApplicationManager.getApplication().isUnitTestMode) throw e
                 // In a test, VFS rejects a file outside the roots of the project. A new root enters the project only with this update.
                 log.debug("VFS rejects the file of $url before the update", e)
               }
