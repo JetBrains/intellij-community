@@ -6,7 +6,6 @@ import com.intellij.collaboration.messages.CollaborationToolsBundle
 import com.intellij.collaboration.ui.CollaborationToolsUIUtil
 import com.intellij.collaboration.ui.TransparentScrollPane
 import com.intellij.collaboration.ui.VerticalListPanel
-import com.intellij.collaboration.ui.layout.SizeRestrictedSingleComponentLayout
 import com.intellij.collaboration.ui.setHtmlBody
 import com.intellij.collaboration.ui.util.DimensionRestrictions
 import com.intellij.collaboration.ui.util.bindVisibilityIn
@@ -18,6 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.awt.BorderLayout
+import java.awt.BorderLayout.CENTER
+import java.awt.BorderLayout.EAST
 import javax.swing.JComponent
 import javax.swing.JEditorPane
 import javax.swing.JPanel
@@ -57,11 +58,11 @@ object CodeReviewDetailsCommitInfoComponentFactory {
     }
     val detailsAction = createShowHideActionLink(::showHideDetailsAction)
 
-    val singleTitleRestriction = DimensionRestrictions.LinesHeight(title, 1)
-    val titleLayout = SizeRestrictedSingleComponentLayout().apply {
-      this.maxSize = singleTitleRestriction
+    val topPanel = JPanel(BorderLayout()).apply {
+      isOpaque = false
+      add(title, CENTER)
+      add(detailsAction, EAST)
     }
-    val topPanel = createTopPanel(title, detailsAction, titleLayout)
 
     return VerticalListPanel(GAP).apply {
       bindVisibilityIn(scope, commit.mapState { it != null })
@@ -73,7 +74,6 @@ object CodeReviewDetailsCommitInfoComponentFactory {
         withDetailedInfo.collect { isDetailed ->
           descriptionPanel.isVisible = isDetailed
           info.isVisible = isDetailed
-          titleLayout.maxSize = if (isDetailed) DimensionRestrictions.None else singleTitleRestriction
           detailsAction.text = if (isDetailed)
             CollaborationToolsBundle.message("review.details.commits.details.hide")
           else
@@ -98,19 +98,6 @@ object CodeReviewDetailsCommitInfoComponentFactory {
       action()
     }.apply {
       verticalAlignment = SwingConstants.TOP
-    }
-  }
-
-  private fun createTopPanel(titlePanel: JComponent, detailsAction: ActionLink, layout: SizeRestrictedSingleComponentLayout): JComponent {
-    return JPanel(BorderLayout()).apply {
-      val wrappedTitle = JPanel(layout).apply {
-        isOpaque = false
-        add(titlePanel)
-      }
-
-      isOpaque = false
-      add(wrappedTitle, BorderLayout.CENTER)
-      add(detailsAction, BorderLayout.EAST)
     }
   }
 }
