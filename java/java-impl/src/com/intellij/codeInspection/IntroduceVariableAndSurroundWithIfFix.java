@@ -1,17 +1,14 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInspection;
 
-import com.intellij.codeInsight.generation.surroundWith.JavaWithIfSurrounder;
 import com.intellij.java.JavaBundle;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcommand.PsiUpdateModCommandQuickFix;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpression;
-import com.intellij.psi.PsiIfStatement;
 import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
-import com.siyeh.ipp.trivialif.MergeIfAndIntention;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,11 +66,12 @@ public final class IntroduceVariableAndSurroundWithIfFix extends PsiUpdateModCom
     if (extracted == null) return;
 
     String condition = extracted.variable().getName() + mySuffix;
-    PsiIfStatement ifStatement = new JavaWithIfSurrounder()
-      .surroundStatements(project, extracted.statement().getParent(), extracted.statementWithSuppression(), condition);
-    if (ifStatement == null) return;
-    MergeIfAndIntention.mergeWithNestedIf(ifStatement);
+    PsiExpression defaultResult =
+      SurroundWithIfUtil.surroundWithIf(project, extracted.statement(), extracted.statementWithSuppression(), condition);
 
     extracted.templateRename(updater);
+    if (defaultResult != null) {
+      updater.templateBuilder().field(defaultResult, defaultResult.getText());
+    }
   }
 }
