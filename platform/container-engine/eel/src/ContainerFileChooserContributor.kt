@@ -203,13 +203,13 @@ internal object PlatformContainerChooserSessions : ContainerChooserSessions {
  * A running container whose machine has a running session is a real root with its root path.
  * Each other container is a virtual root, so the tab opens without a deployment of IJent.
  * A stopped container is a virtual root with the comment "Stopped". So the chooser keeps a container that stops.
- * When the user starts the container again, a mount of the root deploys IJent.
- * [mountVirtualRoot] and [mount] deploy IJent in the container. A deployment that lasts long shows a cancellable progress
- * with the name of the container, see [progress]. The universal file chooser shows only a wait cursor during a mount.
- * When the user cancels the progress, the deployment stops, no failure message stays, and the root stays a virtual root.
- * The next mount deploys again.
+ * [mountVirtualRoot] and [mount] deploy IJent in the container. A stopped container of the last [getRoots] starts first.
+ * The start and the deployment run in one cancellable progress with the name of the container, see [progress].
+ * The universal file chooser shows only a wait cursor during a mount.
+ * When the user cancels the progress, the start or the deployment stops, no failure message stays, and the root stays a virtual root.
+ * The next mount starts and deploys again.
  *
- * The chooser shows no error of [mountVirtualRoot] to the user. So when the deployment fails, [mountVirtualRoot] keeps the
+ * The chooser shows no error of [mountVirtualRoot] to the user. So when the start or the deployment fails, [mountVirtualRoot] keeps the
  * [ContainerFailure]. Each next [getRoots] shows the root with an error icon and [ContainerFailure.summary] as the comment.
  * [rootInfoOf] gives the full failure of a running root. A healthy running root has the connection name as the comment.
  * The failure stays until the next mount attempt of the root, or until [getRoots] no longer lists the container.
@@ -225,7 +225,7 @@ internal class ContainerFileChooserTab(
   private val listTimeout: Duration,
   private val progress: ContainerProgress,
 ) : ContainerRootsContributor {
-  /** The key is the root ID. The value is the last failed deployment of [mountVirtualRoot]. */
+  /** The key is the root ID. The value is the last failed start or deployment of [mountVirtualRoot]. */
   private val mountFailures = ConcurrentHashMap<String, ContainerFailure>()
 
   /** The key is the root ID. The value is the running container of the last [getRoots]. [rootInfoOf] reads it. */
@@ -361,26 +361,30 @@ internal class ContainerFileChooserTab(
   }
 
   /**
-   * Deploys IJent in the container of [path]. When the user cancels the progress, the function returns, and the next
+   * Deploys IJent in the container of [path]. A stopped container of the last [getRoots] starts first.
+   * When the user cancels the progress, the function returns, and the next
    * [getRoots] shows the container as a virtual root. The function removes the mount failure of the root at its start.
    *
-   * @throws EelUnavailableException when the deployment fails. The chooser shows the message on the root.
+   * @throws EelUnavailableException when the start or the deployment fails. The chooser shows the message on the root.
    */
   override suspend fun mount(path: Path) {
     val descriptor = descriptorOrNull(path) ?: return
     mountFailures.remove(descriptor.rootPathString)
     val name = knownName(descriptor.rootPathString) ?: descriptor.containerId
-    if (!progress.run(name) { sessions.connect(descriptor) }) {
+    if (!progress.run(name) { startAndConnect(descriptor) }) {
       LOG.info("The user cancelled the deployment in the container root ${descriptor.rootPathString}")
     }
   }
 
-  /** Returns null when the deployment fails or the user cancels the progress. Only a failure leaves a message, see [getRoots]. */
+  /**
+   * Starts a stopped container of the last [getRoots] and deploys IJent in it.
+   * Returns null when the start or the deployment fails or the user cancels the progress. Only a failure leaves a message, see [getRoots].
+   */
   override suspend fun mountVirtualRoot(virtualRoot: Root): Path? {
     val descriptor = ContainerEelRoots.descriptorOfPath(virtualRoot.id) ?: return null
     mountFailures.remove(virtualRoot.id)
     try {
-      if (!progress.run(virtualRoot.presentation.presentableName) { sessions.connect(descriptor) }) {
+      if (!progress.run(virtualRoot.presentation.presentableName) { startAndConnect(descriptor) }) {
         LOG.info("The user cancelled the deployment in the container root ${virtualRoot.id}")
         return null
       }
@@ -396,6 +400,23 @@ internal class ContainerFileChooserTab(
       return null
     }
     return Path.of(descriptor.rootPathString)
+  }
+
+  /**
+   * Starts the container of [descriptor] when the last [getRoots] listed it as stopped, and then deploys IJent in it.
+   * A running container gets no engine call before the deployment.
+   *
+   * @throws ContainerEelUnavailableException when the start fails.
+   * @throws EelUnavailableException when the deployment fails.
+   */
+  private suspend fun startAndConnect(descriptor: ContainerEelDescriptor) {
+    if (stopped.any { it.rootId == descriptor.rootPathString }) {
+      val failure = changeState(descriptor.rootPathString, StateChange.START)
+      if (failure != null) {
+        throw ContainerEelUnavailableException(ContainerEelUnavailableException.Reason.FAILURE, failure, null)
+      }
+    }
+    sessions.connect(descriptor)
   }
 
   override fun getFileWatcherAdapter(): FileWatcherAdapter = EelFileWatcherAdapter()

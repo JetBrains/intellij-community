@@ -29,6 +29,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -778,17 +781,16 @@ class ContainerFileChooserTabTest {
   }
 
   @Test
-  fun `a mount of a stopped root gives the failure Container not running, and a mount after a start works`(): Unit = timeoutRunBlocking {
+  fun `a successful start of a container that still does not run gives the failure Container not running`(): Unit = timeoutRunBlocking {
+    // The engine reports a success of the start, but the inspect operation of the deployment still shows a stopped container.
     val operations = StateOperations(listOf(dockerStopped))
-    val session = FakeSession()
-    val starts = AtomicInteger()
-    val tab = tab(stateEnvironment(operations), shellOpeningStarter { starts.incrementAndGet(); session.session })
+    val tab = tab(stateEnvironment(operations), shellOpeningStarter { throw AssertionError("Unexpected deployment") })
     val stopped = tab.getRoots().single()
     assertEquals("Stopped", stopped.presentation.comment)
 
     assertNull(tab.mountVirtualRoot(stopped))
 
-    assertEquals(0, starts.get())
+    assertEquals(listOf("start ${dockerStopped.ref.nativeKey}"), operations.calls)
     // The failure stays on each next listing of the stopped root and wins over the comment Stopped.
     repeat(2) {
       val failed = tab.getRoots().single()
@@ -796,15 +798,116 @@ class ContainerFileChooserTabTest {
       assertEquals("Container not running", failed.presentation.comment)
       assertSame(AllIcons.General.Error, failed.presentation.icon)
     }
+  }
 
-    // The user starts the container outside of the chooser. The root of the chooser still has the comment of the stop.
-    operations.listed = listOf(dockerStopped.copy(state = ContainerState.RUNNING))
+  @Test
+  fun `a mount of a stopped root starts the container, and a mount of a running root starts nothing`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerStopped, dockerWeb))
+    val events = mutableListOf<String>()
+    operations.startResult = {
+      events += "start"
+      operations.listed = listOf(dockerStopped.copy(state = ContainerState.RUNNING), dockerWeb)
+      EngineResult.Success(Unit)
+    }
+    val session = FakeSession()
+    val tab = tab(stateEnvironment(operations), shellOpeningStarter { events += "deploy"; session.session })
+    val roots = tab.getRoots()
+    val stopped = roots.single { it.presentation.presentableName == "stopped-db" }
+    val running = roots.single { it.presentation.presentableName == "web" }
+
     assertEquals(Path.of(stopped.id), tab.mountVirtualRoot(stopped))
-    assertEquals(1, starts.get())
-    val real = tab.getRoots().single()
-    assertEquals(Path.of(stopped.id), real.path)
-    assertEquals("Local Docker", real.presentation.comment)
-    assertSame(AllIcons.FileTypes.Docker, real.presentation.icon)
+
+    assertEquals(listOf("start", "deploy"), events)
+    assertEquals(listOf("start ${dockerStopped.ref.nativeKey}"), operations.calls)
+
+    assertEquals(Path.of(running.id), tab.mountVirtualRoot(running))
+    assertEquals(listOf("start ${dockerStopped.ref.nativeKey}"), operations.calls)
+  }
+
+  @Test
+  fun `a failed start gives no deployment and the failure shows on the root`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerStopped))
+    operations.startResult = { EngineResult.Failure(1, "Error response from daemon: cannot start\n") }
+    val tab = tab(stateEnvironment(operations), shellOpeningStarter { throw AssertionError("Unexpected deployment") })
+    val stopped = tab.getRoots().single()
+
+    assertNull(tab.mountVirtualRoot(stopped))
+
+    val failed = tab.getRoots().single()
+    assertEquals("Cannot start", failed.presentation.comment)
+    assertSame(AllIcons.General.Error, failed.presentation.icon)
+    assertNull(failed.path)
+    assertEquals(listOf("start ${dockerStopped.ref.nativeKey}"), operations.calls)
+
+    val error = assertThrows<ContainerEelUnavailableException> { tab.mount(Path.of(stopped.id)) }
+    assertEquals("Cannot start", error.failure.summary)
+    assertEquals(listOf("Error response from daemon: cannot start"), error.failure.details)
+  }
+
+  @Test
+  fun `a mount of the path of a stopped container starts the container first`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerStopped))
+    val events = mutableListOf<String>()
+    operations.startResult = {
+      events += "start"
+      operations.listed = listOf(dockerStopped.copy(state = ContainerState.RUNNING))
+      EngineResult.Success(Unit)
+    }
+    val session = FakeSession()
+    val tab = tab(stateEnvironment(operations), shellOpeningStarter { events += "deploy"; session.session })
+    val stopped = tab.getRoots().single()
+
+    tab.mount(Path.of(stopped.id))
+
+    assertEquals(listOf("start", "deploy"), events)
+    assertEquals(MountStatus.Mounted, tab.getMountStatus(Path.of(stopped.id)))
+  }
+
+  @Test
+  fun `a cancelled start leaves no failure and the next mount starts again`(): Unit = timeoutRunBlocking {
+    val operations = StateOperations(listOf(dockerStopped))
+    val starting = Channel<Unit>(Channel.UNLIMITED)
+    // The first start waits until the cancel of the user. The second start ends.
+    operations.startResult = {
+      if (operations.calls.size == 1) {
+        starting.send(Unit)
+        awaitCancellation()
+      }
+      operations.listed = listOf(dockerStopped.copy(state = ContainerState.RUNNING))
+      EngineResult.Success(Unit)
+    }
+    val attempts = AtomicInteger()
+    val progress = ContainerProgress { _, task ->
+      if (attempts.incrementAndGet() > 1) {
+        task()
+        true
+      }
+      else {
+        coroutineScope {
+          val running = launch { task() }
+          starting.receive()
+          running.cancelAndJoin()
+          false
+        }
+      }
+    }
+    val deployments = AtomicInteger()
+    val session = FakeSession()
+    val tab = tab(stateEnvironment(operations), shellOpeningStarter { deployments.incrementAndGet(); session.session }, progress = progress)
+    val stopped = tab.getRoots().single()
+
+    assertNull(tab.mountVirtualRoot(stopped))
+
+    assertEquals(0, deployments.get())
+    val afterCancel = tab.getRoots().single()
+    assertEquals("Stopped", afterCancel.presentation.comment)
+    assertSame(AllIcons.FileTypes.Docker, afterCancel.presentation.icon)
+    assertNull(afterCancel.path)
+
+    assertEquals(Path.of(stopped.id), tab.mountVirtualRoot(afterCancel))
+
+    assertEquals(1, deployments.get())
+    assertEquals(List(2) { "start ${dockerStopped.ref.nativeKey}" }, operations.calls)
   }
 
   // endregion
