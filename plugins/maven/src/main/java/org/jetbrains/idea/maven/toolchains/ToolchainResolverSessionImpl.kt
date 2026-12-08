@@ -1,6 +1,7 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.maven.toolchains
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.asContextElement
@@ -111,6 +112,8 @@ class ToolchainResolverSession private constructor(
   }
 
   suspend fun installSdkFromDescriptor(descriptor: ToolchainModel): Sdk? {
+    // Registering a JDK runs `bin/java` of the path. The toolchains file of an untrusted project can point to any program.
+    if (!TrustedProjects.isProjectTrusted(myProject)) return null
     if (descriptor.type != "jdk") return null
     val jdkHome = descriptor.jdkHome ?: return null
     val eelDescriptor = myProject.getEelDescriptor()
