@@ -487,6 +487,11 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
             runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterNoOptLeftInMapping.kt");
         }
 
+        @TestMetadata("contextParameterNotEnabledLanguageFeature.kt")
+        public void testContextParameterNotEnabledLanguageFeature() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterNotEnabledLanguageFeature.kt");
+        }
+
         @TestMetadata("contextParameterNullableArgInvalid.kt")
         public void testContextParameterNullableArgInvalid() throws Exception {
             runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterNullableArgInvalid.kt");

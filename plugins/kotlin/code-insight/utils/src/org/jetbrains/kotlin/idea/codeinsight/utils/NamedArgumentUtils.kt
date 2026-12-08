@@ -102,6 +102,7 @@ object NamedArgumentUtils {
         val nameForValueParameter = getNameForValueParameter(argument, allArguments, resolvedCall, reservedNames)
         if (nameForValueParameter != null) return nameForValueParameter
 
+        if (!argument.languageVersionSettings.supportsFeature(LanguageFeature.ExplicitContextArguments)) return null
         val contextParameters = resolvedCall.symbol.contextParameters
         if (contextParameters.isNotEmpty()) {
             return getNameForContextParameter(argument, allArguments, resolvedCall, contextParameters, reservedNames)
