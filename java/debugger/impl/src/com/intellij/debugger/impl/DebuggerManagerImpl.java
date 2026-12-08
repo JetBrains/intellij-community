@@ -42,6 +42,7 @@ import com.intellij.util.messages.MessageBusConnection;
 import com.intellij.xdebugger.XDebugSession;
 import com.intellij.xdebugger.XDebuggerManagerListener;
 import com.intellij.xdebugger.impl.ui.DebuggerUIUtil;
+import kotlinx.coroutines.CoroutineScope;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -136,9 +137,9 @@ public final class DebuggerManagerImpl extends DebuggerManagerEx implements Pers
     myDispatcher.removeListener(listener);
   }
 
-  public DebuggerManagerImpl(@NotNull Project project) {
+  public DebuggerManagerImpl(@NotNull Project project, @NotNull CoroutineScope coroutineScope) {
     myProject = project;
-    myBreakpointManager = new BreakpointManager(myProject, this);
+    myBreakpointManager = new BreakpointManager(myProject, this, coroutineScope);
     MessageBusConnection busConnection = project.getMessageBus().connect();
     if (!project.isDefault()) {
       busConnection.subscribe(EditorColorsManager.TOPIC, new EditorColorsListener() {

@@ -6,7 +6,6 @@
  */
 package com.intellij.debugger.ui.breakpoints;
 
-import com.intellij.concurrency.ThreadContext;
 import com.intellij.debugger.JavaDebuggerBundle;
 import com.intellij.debugger.engine.BreakpointStepMethodFilter;
 import com.intellij.debugger.engine.DebugProcessImpl;
@@ -39,7 +38,6 @@ import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiField;
 import com.intellij.util.CoroutineScopeKt;
 import com.intellij.util.EventDispatcher;
-import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.messages.MessageBusConnection;
@@ -66,7 +64,6 @@ import com.sun.jdi.request.EventRequest;
 import com.sun.jdi.request.EventRequestManager;
 import com.sun.jdi.request.InvalidRequestStateException;
 import kotlinx.coroutines.CoroutineScope;
-import kotlinx.coroutines.Job;
 import one.util.streamex.StreamEx;
 import org.jdom.Element;
 import org.jetbrains.annotations.NonNls;
@@ -99,9 +96,13 @@ public class BreakpointManager {
   private final Map<String, String> myUIProperties = new LinkedHashMap<>();
 
   private final EventDispatcher<BreakpointLogMessageListener> myLogMessageDispatcher = EventDispatcher.create(BreakpointLogMessageListener.class);
+  private final BreakpointsUiUpdater myUiUpdater;
 
-  public BreakpointManager(@NotNull Project project, @NotNull DebuggerManagerImpl debuggerManager) {
+  public BreakpointManager(@NotNull Project project,
+                           @NotNull DebuggerManagerImpl debuggerManager,
+                           @NotNull CoroutineScope coroutineScope) {
     myProject = project;
+    myUiUpdater = new BreakpointsUiUpdater(project, this, coroutineScope);
     debuggerManager.getContextManager().addListener(new DebuggerContextListener() {
       private DebuggerSession myPreviousSession;
 
@@ -646,18 +647,7 @@ public class BreakpointManager {
   }
 
   public void updateBreakpointsUI() {
-    // the caller can run on a context-free alarm thread, so bind the read action to the project scope;
-    // drop the scope job: with it installed, project close cancels the queued pool task and the cancellation
-    // escapes as an uncaught CeProcessCanceledException on the pool thread
-    CoroutineScope projectScope = ((XDebuggerManagerImpl)XDebuggerManager.getInstance(myProject)).getCoroutineScope();
-    ThreadContext.installThreadContext(projectScope.getCoroutineContext().minusKey(Job.Key), true, () -> {
-      ReadAction.nonBlocking(this::getBreakpoints)
-        .coalesceBy(this)
-        .expireWhen(myProject::isDisposed)
-        .submit(AppExecutorUtil.getAppExecutorService())
-        .onSuccess(b -> b.forEach(Breakpoint::updateUI));
-      return null;
-    });
+    myUiUpdater.request();
   }
 
   public @Nullable Breakpoint findMasterBreakpoint(@NotNull Breakpoint dependentBreakpoint) {
