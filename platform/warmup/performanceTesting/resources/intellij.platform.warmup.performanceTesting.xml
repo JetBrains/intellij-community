@@ -1,4 +1,4 @@
-<idea-plugin package="com.intellij.warmup">
+<idea-plugin>
   <dependencies>
     <plugin id="com.jetbrains.performancePlugin"/>
     <module name="intellij.platform.warmup"/>
