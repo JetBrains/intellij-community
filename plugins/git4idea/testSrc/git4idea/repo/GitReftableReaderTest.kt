@@ -104,7 +104,7 @@ class GitReftableReaderTest {
       addDirectRef("AUTO_MERGE", ByteArray(20) { 1 })
       addDirectRef("CHERRY_PICK_HEAD", ByteArray(20) { 2 })
     }.build()
-    assertNull(GitReftableReader.findHeadInTable(writeTable("0001.ref", newest)))
+    assertEquals(GitReftableReader.HeadRecord.Absent, GitReftableReader.findHeadInTable(writeTable("0001.ref", newest)))
   }
 
   @Test
@@ -180,6 +180,51 @@ class GitReftableReaderTest {
     writeTable("0002.ref", newer)
 
     assertEquals("refs/heads/feature", GitReftableReader.readHeadTarget(gitDir))
+  }
+
+  @Test
+  fun `test detached HEAD in newer table hides symbolic HEAD in older table`() {
+    // `git checkout --detach` writes a new table, and auto-compaction keeps it apart from a large older table
+    val older = ReftableBuilder(version = 1).apply {
+      addSymRef("HEAD", "refs/heads/master")
+      addDirectRef("refs/heads/master", ByteArray(20))
+    }.build()
+    val newer = ReftableBuilder(version = 1).apply {
+      addDirectRef("HEAD", ByteArray(20) { 1 })
+    }.build()
+    writeTable("0001.ref", older)
+    writeTable("0002.ref", newer)
+
+    assertNull(GitReftableReader.readHeadTarget(gitDir))
+  }
+
+  @Test
+  fun `test detached HEAD in newer table hides symbolic HEAD in older table v2 sha256`() {
+    val older = ReftableBuilder(version = 2, hashId = "s256").apply {
+      addSymRef("HEAD", "refs/heads/master")
+    }.build()
+    val newer = ReftableBuilder(version = 2, hashId = "s256").apply {
+      addDirectRef("AUTO_MERGE", ByteArray(32) { 1 })
+      addDirectRef("HEAD", ByteArray(32) { 2 })
+    }.build()
+    writeTable("0001.ref", older)
+    writeTable("0002.ref", newer)
+
+    assertNull(GitReftableReader.readHeadTarget(gitDir))
+  }
+
+  @Test
+  fun `test HEAD deletion in newer table hides symbolic HEAD in older table`() {
+    val older = ReftableBuilder(version = 1).apply {
+      addSymRef("HEAD", "refs/heads/master")
+    }.build()
+    val newer = ReftableBuilder(version = 1).apply {
+      addDeletion("HEAD")
+    }.build()
+    writeTable("0001.ref", older)
+    writeTable("0002.ref", newer)
+
+    assertNull(GitReftableReader.readHeadTarget(gitDir))
   }
 
   @Test

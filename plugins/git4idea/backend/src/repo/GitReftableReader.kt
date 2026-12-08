@@ -79,8 +79,8 @@ internal object GitReftableReader {
    *
    * Searches tables in reverse order (newest first) per the spec:
    * "Readers must search through the stack in reverse order."
-   * Returns as soon as HEAD is found in any table, or returns `null` if
-   * HEAD is not present, is a direct ref (detached HEAD), or on any error.
+   * The first table with a HEAD record gives the result, and the older tables are not read.
+   * A direct HEAD (detached HEAD) or a deletion of HEAD in a newer table hides a symbolic HEAD in an older table.
    *
    * @param gitDir the `.git/` directory (or worktree git dir) containing `reftable/`
    * @return the symbolic ref target (e.g., `"refs/heads/master"`), or `null` if
@@ -91,10 +91,31 @@ internal object GitReftableReader {
   fun readHeadTarget(gitDir: Path): String? {
     val tables = readTablesList(gitDir)
     for (tableFile in tables) {
-      val result = findHeadInTable(tableFile)
-      if (result != null) return result
+      when (val head = findHeadInTable(tableFile)) {
+        HeadRecord.Absent -> continue
+        HeadRecord.NotSymbolic -> return null
+        is HeadRecord.Symbolic -> return head.target
+      }
     }
     return null
+  }
+
+  /**
+   * The HEAD record of one reftable file.
+   */
+  @VisibleForTesting
+  internal sealed interface HeadRecord {
+    /**
+     * The table has no HEAD record. An older table can have it.
+     */
+    data object Absent : HeadRecord
+
+    /**
+     * HEAD is a direct ref, a direct ref with a peeled value, or a deletion.
+     */
+    data object NotSymbolic : HeadRecord
+
+    data class Symbolic(val target: String) : HeadRecord
   }
 
   /**
@@ -139,12 +160,12 @@ internal object GitReftableReader {
    *   `"sha1"` → 20-byte hashes, `"s256"` → 32-byte hashes
    * - Version 3+: unsupported, throws `IOException`
    *
-   * @return the symbolic ref target string, or `null` if HEAD not found / not symbolic
+   * @return the HEAD record of the table
    * @throws IOException on parse errors, I/O failures, or unsupported format
    */
   @VisibleForTesting
   @Throws(IOException::class)
-  internal fun findHeadInTable(tableFile: Path): String? {
+  internal fun findHeadInTable(tableFile: Path): HeadRecord {
     val buf = readFileStart(tableFile)
 
     // Validate magic
@@ -257,17 +278,17 @@ internal object GitReftableReader {
    * @param buf       bytes read from the start of the reftable file
    * @param headerSize 24 for v1, 28 for v2 — offset where the first ref block starts
    * @param hashSize  20 for SHA-1, 32 for SHA-256 — needed to skip non-HEAD records
-   * @return the symbolic ref target, or `null` if HEAD not found or not a symref
+   * @return the HEAD record of the block
    */
   @Throws(IOException::class)
-  private fun findHeadInBlock(buf: ByteArray, headerSize: Int, hashSize: Int): String? {
+  private fun findHeadInBlock(buf: ByteArray, headerSize: Int, hashSize: Int): HeadRecord {
     // First ref block starts at headerSize
     // Block header: 1 byte block_type + 3 bytes block_len (uint24)
     val blockHeaderOffset = headerSize
     if (blockHeaderOffset + 4 > buf.size) throw IOException("Truncated block header")
 
     val blockType = buf[blockHeaderOffset].toInt().toChar()
-    if (blockType != 'r') return null // no ref block
+    if (blockType != 'r') return HeadRecord.Absent // no ref block
 
     // Ref records start after the block header (4 bytes)
     val recordsStart = blockHeaderOffset + 4
@@ -308,7 +329,7 @@ internal object GitReftableReader {
       pos = updateIdxResult.second
 
       // If we've passed HEAD alphabetically, it's not in this block
-      if (fullName > HEAD_NAME) return null
+      if (fullName > HEAD_NAME) return HeadRecord.Absent
 
       if (fullName == HEAD_NAME) {
         return when (valueType) {
@@ -318,9 +339,9 @@ internal object GitReftableReader {
             val targetLen = targetLenResult.first.toInt()
             pos = targetLenResult.second
             if (pos + targetLen > recordsEnd) throw IOException("Truncated symbolic ref target")
-            String(buf, pos, targetLen, Charsets.UTF_8)
+            HeadRecord.Symbolic(String(buf, pos, targetLen, Charsets.UTF_8))
           }
-          else -> null // 0x0 (deletion), 0x1 (direct), 0x2 (direct+peeled) — not a symbolic ref
+          else -> HeadRecord.NotSymbolic // 0x0 (deletion), 0x1 (direct), 0x2 (direct+peeled) — not a symbolic ref
         }
       }
 
@@ -340,7 +361,7 @@ internal object GitReftableReader {
       if (pos > recordsEnd) throw IOException("Buffer overrun while parsing ref records")
     }
 
-    return null // HEAD not found in block
+    return HeadRecord.Absent // HEAD not found in block
   }
 
   /**

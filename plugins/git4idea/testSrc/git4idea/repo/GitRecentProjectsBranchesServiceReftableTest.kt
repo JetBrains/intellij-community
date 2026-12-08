@@ -39,6 +39,22 @@ internal class GitRecentProjectsBranchesServiceReftableTest {
   }
 
   @Test
+  fun `test detached HEAD in a new table next to a large table`(): Unit = with(context) {
+    makeCommit("1")
+    repeat(20) { git("tag t$it") }
+    git("pack-refs --all")
+    // Auto-compaction keeps the small table of the checkout apart from the large table of the tags.
+    git("checkout HEAD^")
+    val tablesList = repo.repositoryFiles.reftableFile.toPath().resolve("tables.list")
+    assertThat(Files.readAllLines(tablesList).filter { it.isNotBlank() }).hasSizeGreaterThan(1)
+
+    val actual = runBlocking {
+      GitRecentProjectsBranchesService.loadBranch(previousValue = null, projectPath)
+    }
+    assertThat(actual).isEqualTo(notOnBranch())
+  }
+
+  @Test
   fun `test branch is resolved with reftable sha256`(): Unit = with(context) {
     val sha256Repo = initSha256ReftableRepo()
     val actual = runBlocking {
