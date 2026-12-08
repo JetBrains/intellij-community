@@ -41,6 +41,7 @@
     <module name="intellij.libraries.ai.grazie.rule.engine" loading="embedded"/>
     <module name="intellij.libraries.ai.grazie.spell.gec.engine.local" loading="embedded"/>
     <module name="intellij.grazie.backend.baseline"/>
+    <module name="intellij.grazie.air"/>
   </content>
   <content>
     <module name="intellij.libraries.ai.grazie.semantic.engine"/>

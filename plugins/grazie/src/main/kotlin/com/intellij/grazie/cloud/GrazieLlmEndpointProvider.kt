@@ -12,14 +12,6 @@ import org.jetbrains.annotations.VisibleForTesting
  * The proxy owns the credential and the gateway route. Grazie holds no token for it, and it sends each
  * request to the endpoint with the headers of the endpoint. [GrazieLlmEndpointCloudConnector] turns the
  * endpoint into a [GrazieCloudConnector].
- *
- * **This is a contract between plugins with different release cycles.** The Air plugin implements it, and
- * one Air build runs against the Grazie plugin of a wide range of IDE versions. Keep this point and
- * [GrazieLlmEndpoint] binary compatible:
- *
- * - Never remove, rename, or change a member, a parameter, or a return type.
- * - Add a member only with a default implementation.
- * - Keep the extension point name.
  */
 @ApiStatus.Internal
 interface GrazieLlmEndpointProvider {
@@ -41,7 +33,7 @@ interface GrazieLlmEndpointProvider {
 }
 
 /**
- * One Grazie endpoint of a proxy. See [GrazieLlmEndpointProvider] for the compatibility rules.
+ * One Grazie endpoint of a proxy.
  *
  * [toString] prints no header value, because a header can carry a secret.
  */

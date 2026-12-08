@@ -27,7 +27,7 @@ _LABELS = {
     "intellij.gradle.java.plugin": "//build/dist-descriptors/intellij.gradle.java.plugin:intellij.gradle.java.plugin_dev_plugin",
     "intellij.gradle.plugin": "//build/dist-descriptors/intellij.gradle.plugin:intellij.gradle.plugin_dev_plugin",
     "intellij.gradle.xdl": "//plugins/gradle-xdl:intellij.gradle.xdl_dev_plugin",
-    "intellij.grazie": "//plugins/grazie:intellij.grazie_dev_plugin",
+    "intellij.grazie": "//build/dist-descriptors/intellij.grazie:intellij.grazie_dev_plugin",
     "intellij.grid.plugin": "//build/dist-descriptors/intellij.grid.plugin:intellij.grid.plugin_dev_plugin",
     "intellij.groovy": "//build/dist-descriptors/intellij.groovy:intellij.groovy_dev_plugin",
     "intellij.idea.customization.plugin": "//build/dist-descriptors/intellij.idea.customization.plugin:intellij.idea.customization.plugin_dev_plugin",

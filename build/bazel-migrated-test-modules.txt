@@ -124,6 +124,7 @@ intellij.gradle.tests.unit
 intellij.gradle.toolingExtension.tests.compatibility
 intellij.gradle.toolingExtension.tests.util
 intellij.gradle.xdl.tests
+intellij.grazie.air.tests
 intellij.grazie.markdown.specification.tests
 intellij.grazie.tests
 intellij.groovy.jps.tests
