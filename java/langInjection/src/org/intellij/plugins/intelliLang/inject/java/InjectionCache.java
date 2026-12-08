@@ -70,7 +70,9 @@ public final class InjectionCache {
           }
         }
         else if (element instanceof PsiClass psiClass && psiClass.isAnnotationType() && !annoClasses.contains(psiClass)) {
-          annoClasses.add(psiClass);
+          if (psiClass.getQualifiedName() != null) {
+            annoClasses.add(psiClass);
+          }
         }
         else if (element instanceof PsiMethod psiMethod) {
           ContainerUtil.addIfNotNull(result, psiMethod.getName());
