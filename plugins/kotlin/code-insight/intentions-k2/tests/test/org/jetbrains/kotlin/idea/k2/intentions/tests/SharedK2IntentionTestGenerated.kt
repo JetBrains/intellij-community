@@ -1607,6 +1607,18 @@ abstract class SharedK2IntentionTestGenerated {
         }
 
         @Test
+        @TestMetadata("notApplicable_inlineValue.kt")
+        fun testNotApplicable_inlineValue() {
+            runTest("testData/intentions/generateCopyFunction/notApplicable_inlineValue.kt")
+        }
+
+        @Test
+        @TestMetadata("notApplicable_inlineValueOnName.kt")
+        fun testNotApplicable_inlineValueOnName() {
+            runTest("testData/intentions/generateCopyFunction/notApplicable_inlineValueOnName.kt")
+        }
+
+        @Test
         @TestMetadata("notApplicable_jvmInline.kt")
         fun testNotApplicable_jvmInline() {
             runTest("testData/intentions/generateCopyFunction/notApplicable_jvmInline.kt")
