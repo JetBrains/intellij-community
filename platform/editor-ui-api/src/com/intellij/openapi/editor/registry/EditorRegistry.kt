@@ -182,7 +182,7 @@ class EditorRegistry private constructor(
       xcodeVerticalSpacing = false,
       verticalSpacingCorrectRounding = false,
 
-      animationCache = true,
+      animationCache = false,
       animationCacheDebug = false,
       virtualLines = 5,
       rtlDisabled = false,
