@@ -7,6 +7,8 @@ import com.intellij.refactoring.modplan.ModPlanOptionValues
 import com.intellij.refactoring.modplan.rename.ModPlanRenameOptions
 import com.intellij.refactoring.rename.ModPlanJavaRenameOptions
 import com.intellij.testFramework.ModPlanRenameTestSupport
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.extension.ExtensionContext
 import org.junit.jupiter.api.extension.InvocationInterceptor
 import org.junit.jupiter.api.extension.ReflectiveInvocationContext
@@ -45,9 +47,8 @@ internal class KnownGapsExtension : InvocationInterceptor {
       return
     }
     val failure = runCatching { invocation.proceed() }.exceptionOrNull()
-    //todo TEMPORARY DISABLED
-    //assertNotNull(failure, "The known gap is gone: remove $testName from KNOWN_GAPS")
-    //assertTrue(failure!!.message.orEmpty().startsWith(gap.failure), failure.message)
+    assertNotNull(failure, "The known gap is gone: remove $testName from KNOWN_GAPS")
+    assertTrue(failure!!.message.orEmpty().startsWith(gap.failure), failure.message)
   }
 }
 

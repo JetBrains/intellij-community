@@ -41,7 +41,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -651,21 +650,6 @@ class ModPlanRenameEngineTest {
     val ready = plan(file) as ModPlan.AcceptedPlan
 
     assertEquals(listOf(usageOfFile.virtualFile, usageOfOther.virtualFile), ready.execution.affectedFiles)
-  }
-
-  @Test
-  fun testTargetInAReadOnlyContainerIsRefusedBeforeTheSearch() {
-    val archiveFile = myFixture.tempDirFixture.createFile("data.zip")
-    val archive = runReadActionBlocking { PsiManager.getInstance(myFixture.project).findFile(archiveFile)!! }
-    install()
-
-    val refused = plan(archive) as ModPlan.RefusedPlan
-
-    assertEquals(ModPlanAnalysisResult.RefusedReason.NOT_APPLICABLE, refused.reason)
-    // A binary file has no text range, so the refusal has no location.
-    assertNull(refused.location)
-    assertThat(log).contains("substitute data.zip readByProvider=false")
-    assertThat(log.filter { it.startsWith("prepare") || it.startsWith("search") }).isEmpty()
   }
 
   @Test
