@@ -25,19 +25,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-analysis-api-fir-diagnostics" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-fir-diagnostics:2.5.20-dev-6958">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-fir-diagnostics:2.5.20-dev-7429">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-fir-diagnostics/2.5.20-dev-6958/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-6958.jar">
-              <sha256sum>c543ccd8f5ab80945ce42c2e0f5d7d9a4ca519a947b1371de0a396bf9d5e57b5</sha256sum>
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-fir-diagnostics/2.5.20-dev-7429/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-7429.jar">
+              <sha256sum>4b2eaf0697607aa872280db5228b96577f2d5705f47332eb175cdcb944b2b538</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-fir-diagnostics/2.5.20-dev-6958/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-6958.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-fir-diagnostics/2.5.20-dev-7429/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-7429.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-fir-diagnostics/2.5.20-dev-6958/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-6958-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-analysis-api-fir-diagnostics/2.5.20-dev-7429/kotlin-analysis-api-fir-diagnostics-2.5.20-dev-7429-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>

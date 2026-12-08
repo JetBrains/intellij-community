@@ -25,19 +25,19 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-daemon-client" type="repository">
-        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-daemon-client-for-ide:2.5.20-dev-6958">
+        <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-daemon-client-for-ide:2.5.20-dev-7429">
           <verification>
-            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-daemon-client-for-ide/2.5.20-dev-6958/kotlin-daemon-client-for-ide-2.5.20-dev-6958.jar">
+            <artifact url="file://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-daemon-client-for-ide/2.5.20-dev-7429/kotlin-daemon-client-for-ide-2.5.20-dev-7429.jar">
               <sha256sum>17d123aa88443e5981b585e648f721a8b6c6be6340865c5f353cdec78692f3af</sha256sum>
             </artifact>
           </verification>
         </properties>
         <CLASSES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-daemon-client-for-ide/2.5.20-dev-6958/kotlin-daemon-client-for-ide-2.5.20-dev-6958.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-daemon-client-for-ide/2.5.20-dev-7429/kotlin-daemon-client-for-ide-2.5.20-dev-7429.jar!/" />
         </CLASSES>
         <JAVADOC />
         <SOURCES>
-          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-daemon-client-for-ide/2.5.20-dev-6958/kotlin-daemon-client-for-ide-2.5.20-dev-6958-sources.jar!/" />
+          <root url="jar://$MAVEN_REPOSITORY$/org/jetbrains/kotlin/kotlin-daemon-client-for-ide/2.5.20-dev-7429/kotlin-daemon-client-for-ide-2.5.20-dev-7429-sources.jar!/" />
         </SOURCES>
       </library>
     </orderEntry>
