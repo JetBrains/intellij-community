@@ -59,6 +59,7 @@ private class MavenSettingsXmlRepositoryAuthenticationDataService(private val co
     val absolutePaths = buildList {
       add(userMavenSettingsXml.invariantSeparatorsPathString)
       globalMavenSettingsXml?.let { add(it.invariantSeparatorsPathString) }
+      add(JpsMavenSettings.getUserMavenSettingsSecurityXml().invariantSeparatorsPathString)
     }
     watchedRoots = absolutePaths.map {
       StandardFileSystems.local().refreshAndFindFileByPath(it)
