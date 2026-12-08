@@ -17,6 +17,7 @@ import com.intellij.openapi.util.Key;
 import com.intellij.openapi.util.NlsActions;
 import com.intellij.util.Function;
 import com.intellij.util.containers.ContainerUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -140,4 +141,14 @@ public interface DiffUserDataKeysEx extends DiffUserDataKeys {
   Key<@NlsActions.ActionText String> VCS_DIFF_ACCEPT_BASE_TO_RIGHT_ACTION_TEXT = Key.create("Diff.Accept.Base.Right.Action.Text");
 
   Key<CombinedDiffToggle> COMBINED_DIFF_TOGGLE = Key.create("Diff.CombinedDiffToggle");
+
+  //
+  // Editor
+  //
+
+  /**
+   * Marks an editor whose gutter icons visibility is defined by another component. The diff settings then hide the gutter icons toggle.
+   */
+  @ApiStatus.Internal
+  Key<Boolean> GUTTER_ICONS_VISIBILITY_IS_FIXED = Key.create("Diff.GutterIconsVisibilityIsFixed");
 }

@@ -14,6 +14,7 @@ import com.intellij.diff.util.DiffDividerDrawUtil
 import com.intellij.diff.util.DiffDrawUtil
 import com.intellij.diff.util.DiffGutterRenderer
 import com.intellij.diff.util.DiffLineMarkerRenderer
+import com.intellij.diff.util.DiffUserDataKeysEx
 import com.intellij.diff.util.Side
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diff.DiffColors
@@ -65,6 +66,7 @@ internal class StructuralDiffPreviewAppearance : DiffExtension() {
    */
   private fun quiet(editor: EditorEx, viewer: Disposable) {
     editor.settings.setGutterIconsShown(false)
+    editor.putUserData(DiffUserDataKeysEx.GUTTER_ICONS_VISIBILITY_IS_FIXED, true)
     editor.settings.isFoldingOutlineShown = false
     (editor.markupModel as? EditorMarkupModel)?.setTrafficLightIconVisible(false)
     editor.colorsScheme = StructuralDiffColors(editor.colorsScheme)

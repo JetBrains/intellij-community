@@ -5,6 +5,7 @@ import com.intellij.diff.tools.util.SyncScrollSupport
 import com.intellij.diff.tools.util.base.HighlightingLevel
 import com.intellij.diff.tools.util.base.TextDiffSettingsHolder
 import com.intellij.diff.tools.util.breadcrumbs.BreadcrumbsPlacement
+import com.intellij.diff.util.DiffUserDataKeysEx
 import com.intellij.icons.AllIcons
 import com.intellij.idea.ActionsBundle
 import com.intellij.openapi.actionSystem.ActionGroup
@@ -126,6 +127,11 @@ open class SetEditorSettingsActionGroup @ApiStatus.Internal constructor(
             editor.getSettings().setGutterIconsShown(value)
             editor.getComponent().repaint()
           }
+        }
+
+        override fun update(e: AnActionEvent) {
+          super.update(e)
+          e.presentation.isVisible = editors.none { it.getUserData(DiffUserDataKeysEx.GUTTER_ICONS_VISIBILITY_IS_FIXED) == true }
         }
       },
       object : EditorSettingToggleAction("EditorToggleShowIndentLines") {

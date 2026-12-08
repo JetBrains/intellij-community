@@ -13,6 +13,7 @@ import com.intellij.diff.tools.util.base.DiffViewerBase
 import com.intellij.diff.util.DiffDrawUtil
 import com.intellij.diff.util.DiffGutterRenderer
 import com.intellij.diff.util.DiffLineMarkerRenderer
+import com.intellij.diff.util.DiffUserDataKeysEx
 import com.intellij.diff.util.Side
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.application.EDT
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -134,6 +136,7 @@ internal class StructuralDiffPreviewAppearanceTest {
   private fun assertDefaultDiff(editor: EditorEx) {
     assertTrue(editor.settings.isLineMarkerAreaShown)
     assertFalse(editor.settings.areGutterIconsShown())
+    assertNull(editor.getUserData(DiffUserDataKeysEx.GUTTER_ICONS_VISIBILITY_IS_FIXED), "The diff settings show the gutter icons toggle")
     assertTrue(editor.settings.isLineNumbersShown)
     assertTrue((editor.markupModel as EditorMarkupModel).isErrorStripeVisible)
     assertTrue(hasChangeMarks(editor))
@@ -152,6 +155,7 @@ internal class StructuralDiffPreviewAppearanceTest {
   private fun assertIconFreeGutter(editor: EditorEx) {
     assertTrue(editor.settings.isLineMarkerAreaShown)
     assertFalse(editor.settings.areGutterIconsShown())
+    assertEquals(true, editor.getUserData(DiffUserDataKeysEx.GUTTER_ICONS_VISIBILITY_IS_FIXED), "The diff settings hide the gutter icons toggle")
     assertFalse(editor.settings.isFoldingOutlineShown)
     assertTrue(editor.settings.isLineNumbersShown)
     assertFalse(hasArrows(editor))
