@@ -55,13 +55,5 @@ interface IProjectStore : IComponentStore {
     @TestOnly
     @JvmField
     val COMPONENT_STORE_LOADING_ENABLED: Key<Boolean> = Key.create<Boolean>("COMPONENT_STORE_LOADING_ENABLED")
-
-    /**
-     * Set this key in a `beforeInit` task of the open to keep the workspace file out of the project directory.
-     * The store then writes the `$WORKSPACE_FILE$` data to the `workspace` directory of the configuration directory.
-     * The file is keyed by the project path, like for a project in an isolated Eel workspace.
-     */
-    @JvmField
-    val PER_MACHINE_WORKSPACE_FILE: Key<Boolean> = Key.create<Boolean>("PER_MACHINE_WORKSPACE_FILE")
   }
 }

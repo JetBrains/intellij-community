@@ -326,13 +326,9 @@ open class ProjectStoreImpl(final override val project: Project) : ComponentStor
     val projectPath = storeDescriptor.historicalProjectBasePath
     if (projectPath.fileSystem != FileSystems.getDefault() || !projectPath.isAbsolute) return null
     val descriptor = projectPath.asEelPath().descriptor
-    val name = when {
-      descriptor is EelDescriptorWithIsolatedWorkspace -> descriptor.name
-      project.getUserData(IProjectStore.PER_MACHINE_WORKSPACE_FILE) == true -> projectPath.fileName?.toString() ?: "project"
-      else -> return null
-    }
+    if (descriptor !is EelDescriptorWithIsolatedWorkspace) return null
     val pathHash = FileUtilRt.pathHashCode(projectBasePath.invariantSeparatorsPathString)
-    return PathManager.getOriginalConfigDir().resolve("$CONFIG_WORKSPACE_DIR/${sanitizeFileName(name)}.${pathHash.toHexString()}.xml")
+    return PathManager.getOriginalConfigDir().resolve("$CONFIG_WORKSPACE_DIR/${sanitizeFileName(descriptor.name)}.${pathHash.toHexString()}.xml")
   }
 }
 

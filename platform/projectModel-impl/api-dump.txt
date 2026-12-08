@@ -151,7 +151,6 @@ f:com.intellij.openapi.components.impl.ProjectPathMacroManager
 - getExpandMacroMap():com.intellij.openapi.components.ExpandMacroToPathMap
 com.intellij.openapi.components.impl.stores.IProjectStore
 - sf:COMPONENT_STORE_LOADING_ENABLED:com.intellij.openapi.util.Key
-- sf:PER_MACHINE_WORKSPACE_FILE:com.intellij.openapi.util.Key
 - a:getDirectoryStorePath():java.nio.file.Path
 - a:getProjectBasePath():java.nio.file.Path
 - a:getProjectFilePath():java.nio.file.Path
