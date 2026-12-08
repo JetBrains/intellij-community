@@ -58,14 +58,21 @@ abstract class XmlProjectFileManager<T : Any>(
     }
   }
 
+  /** Reads the change and records its digest before the caller applies the model update. */
+  protected fun loadChangedFile(filePath: String): FileChange<T>? {
+    val change = readFileChange(filePath) ?: return null
+    change.updated?.let { filePathToDigest.put(filePath, it.digest) }
+    return change
+  }
+
   /**
-   * This function does not change the model. The caller must apply the returned [FileChange].
+   * Reads the change without updating the model or the digest. The caller must apply both.
    * [lock] is taken only to snapshot the model.
    * [ProjectFileIndex.isInContent] may rebuild the workspace file index, whose contributors query the model under the same lock.
    * For run configurations, these contributors query RunManager.
    * Therefore, do not call this function while holding [lock].
    */
-  protected fun loadChangedFile(filePath: String): FileChange<T>? {
+  protected fun readFileChange(filePath: String): FileChange<T>? {
     if (saveInProgress) {
       return null
     }
@@ -108,10 +115,7 @@ abstract class XmlProjectFileManager<T : Any>(
     if (previouslyLoadedDigests != null && previouslyLoadedDigests.contentEquals(loadedDigest)) {
       return null
     }
-    else {
-      filePathToDigest.put(filePath, loadedDigest)
-      return FileChange(previouslyLoadedData, loadedData.data)
-    }
+    return FileChange(previouslyLoadedData, LoadedFile(loadedData.data, loadedDigest))
   }
 
   /**
@@ -235,7 +239,11 @@ abstract class XmlProjectFileManager<T : Any>(
     return filePaths
   }
 
-  protected data class FileChange<T>(val previous: T?, val current: T?)
+  protected data class FileChange<T>(val previous: T?, val updated: LoadedFile<T>?) {
+    val current: T? get() = updated?.data
+  }
+
+  protected class LoadedFile<T>(val data: T, val digest: LongArray)
   protected data class LoadedData<T>(val data: T, val element: Element)
 }
 
