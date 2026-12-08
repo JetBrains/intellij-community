@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.idea.maven.toolchains
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.projectRoots.JavaSdk
 import com.intellij.openapi.projectRoots.ProjectJdkTable
@@ -10,6 +11,7 @@ import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.util.lang.JavaVersion
 import com.intellij.util.system.CpuArch
 import com.intellij.maven.testFramework.fixtures.mavenFixture
+import com.intellij.testFramework.TrustedProjectsTestUtil
 import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.idea.maven.buildtool.MavenSyncSession
@@ -75,6 +77,46 @@ internal class ToolchainsResolverTest {
         edtWriteAction {
           SdkConfigurationUtil.removeSdk(jdk)
         }
+      }
+    }
+  }
+
+  @Test
+  fun testShouldNotInstallSdkForUntrustedProject() {
+    val project = maven.project
+    val mavenSession = MavenSyncSession(project, MavenSyncSpec.incremental("test"), MavenProjectsTree(project))
+    val toolchainsFile = createTempFile("test", "toolchains.xml")
+    val sdkFile = createFakeJdkHome()
+    mavenSession.syncContext.putUserData(MavenSyncSession.TOOLCHAINS_FILE, toolchainsFile)
+    write(toolchainsFile, """<?xml version="1.0" encoding="UTF-8"?>
+      <toolchains>
+        <toolchain>
+          <type>jdk</type>
+          <provides>
+              <version>17</version>
+          </provides>
+          <configuration>
+              <jdkHome>$sdkFile</jdkHome>
+          </configuration>
+        </toolchain>
+      </toolchains>""")
+
+    val requirement = ToolchainRequirement.Builder(ToolchainRequirement.JDK_TYPE)
+      .set("version", "17")
+      .build()
+
+    val registeredBefore = ProjectJdkTable.getInstance(project).allJdks.toSet()
+    TrustedProjectsTestUtil.withTrustedProjectsCheckEnabled {
+      TrustedProjects.setProjectTrusted(project, false)
+      var jdk: Sdk? = null
+      try {
+        jdk = runBlocking { ToolchainResolverSession.forSession(mavenSession).findOrInstallJdk(requirement) }
+        assertNull(jdk, "The toolchains file of an untrusted project must not register a JDK")
+        assertEquals(registeredBefore, ProjectJdkTable.getInstance(project).allJdks.toSet())
+      }
+      finally {
+        TrustedProjects.setProjectTrusted(project, true)
+        jdk?.let { sdk -> runBlocking { edtWriteAction { SdkConfigurationUtil.removeSdk(sdk) } } }
       }
     }
   }
