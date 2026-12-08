@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.generation.ui;
 
 import com.intellij.codeInsight.CodeInsightSettings;
@@ -26,6 +26,7 @@ import com.intellij.ui.SimpleListCellRenderer;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.java.generate.template.TemplateResource;
@@ -39,6 +40,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.Collection;
@@ -76,8 +78,7 @@ public abstract class TemplateChooserStep extends StepAdapter {
     Project project = contextElement.getProject();
     final ComponentWithBrowseButton<ComboBox<?>> comboBoxWithBrowseButton =
       new ComponentWithBrowseButton<>(myComboBox, e -> {
-        EqualsHashCodeTemplatesPanel ui = createTemplatesPanel(project);
-        ShowSettingsUtil.getInstance().editConfigurable(myPanel, ui);
+        editTemplates(myPanel, project, myTemplatesManager);
         String[] names = myTemplatesManager.getAllTemplates().stream()
           .map(EqualsHashCodeTemplatesManagerBase::getTemplateBaseName)
           .distinct()
@@ -126,20 +127,31 @@ public abstract class TemplateChooserStep extends StepAdapter {
     appendAdditionalOptions(myPanel);
   }
 
-  private @NotNull EqualsHashCodeTemplatesPanel createTemplatesPanel(Project project) {
-    EqualsHashCodeTemplatesPanel ui = new EqualsHashCodeTemplatesPanel(project, myTemplatesManager) {
+  /**
+   * Shows the settings of the templates, with the default template selected.
+   * The settings make the selected template the default one.
+   *
+   * @param parent the parent of the dialog, or null to center it in the project frame
+   * @return true when the user applies the settings
+   */
+  @ApiStatus.Internal
+  public static boolean editTemplates(@Nullable Component parent,
+                                      @NotNull Project project,
+                                      @NotNull EqualsHashCodeTemplatesManagerBase templatesManager) {
+    EqualsHashCodeTemplatesPanel ui = new EqualsHashCodeTemplatesPanel(project, templatesManager) {
       @Override
       protected @NotNull Map<String, PsiType> getEqualsImplicitVars() {
-        return myTemplatesManager.getEqualsImplicitVars(project);
+        return templatesManager.getEqualsImplicitVars(project);
       }
 
       @Override
       protected @NotNull Map<String, PsiType> getHashCodeImplicitVars() {
-        return myTemplatesManager.getHashCodeImplicitVars(project);
+        return templatesManager.getHashCodeImplicitVars(project);
       }
     };
-    ui.selectNodeInTree(myTemplatesManager.getDefaultTemplateBaseName());
-    return ui;
+    ui.selectNodeInTree(templatesManager.getDefaultTemplateBaseName());
+    return parent == null ? ShowSettingsUtil.getInstance().editConfigurable(project, ui)
+                          : ShowSettingsUtil.getInstance().editConfigurable(parent, ui);
   }
 
   protected void appendAdditionalOptions(JComponent stepPanel) {

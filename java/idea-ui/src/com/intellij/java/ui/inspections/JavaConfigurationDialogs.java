@@ -2,9 +2,11 @@
 package com.intellij.java.ui.inspections;
 
 import com.intellij.codeInsight.CodeInsightBundle;
+import com.intellij.codeInsight.generation.EqualsHashCodeTemplatesManager;
 import com.intellij.codeInsight.generation.GenerateGetterSetterHandlerBase;
 import com.intellij.codeInsight.generation.GetterTemplatesManager;
 import com.intellij.codeInsight.generation.SetterTemplatesManager;
+import com.intellij.codeInsight.generation.ui.TemplateChooserStep;
 import com.intellij.codeInsight.options.JavaConfigurationDialogInfo;
 import com.intellij.codeInsight.options.JavaConfigurationDialogKind;
 import com.intellij.codeInspection.ex.EntryPointsManagerBase;
@@ -45,7 +47,8 @@ public final class JavaConfigurationDialogs extends CustomComponentExtensionWith
       showDialog(button, info, project);
       if (info.kind() == JavaConfigurationDialogKind.TO_STRING_TEMPLATE_SETTINGS ||
           info.kind() == JavaConfigurationDialogKind.GETTER_TEMPLATES ||
-          info.kind() == JavaConfigurationDialogKind.SETTER_TEMPLATES) {
+          info.kind() == JavaConfigurationDialogKind.SETTER_TEMPLATES ||
+          info.kind() == JavaConfigurationDialogKind.EQUALS_HASH_CODE_TEMPLATES) {
         // The dialog can add, remove or rename the templates that the pane shows.
         refreshPane.run();
       }
@@ -59,7 +62,8 @@ public final class JavaConfigurationDialogs extends CustomComponentExtensionWith
       case IMPLICIT_WRITE_ANNOTATIONS, ENTRY_POINT_ANNOTATIONS -> JavaBundle.message("button.annotations");
       case ENTRY_POINT_CODE_PATTERNS -> JavaBundle.message("button.code.patterns");
       case DEPENDENCY_CONFIGURATION -> CodeInsightBundle.message("jvm.inspections.dependency.configure.button.text");
-      case TO_STRING_TEMPLATE_SETTINGS, GETTER_TEMPLATES, SETTER_TEMPLATES -> JavaBundle.message("button.text.settings");
+      case TO_STRING_TEMPLATE_SETTINGS, GETTER_TEMPLATES, SETTER_TEMPLATES,
+           EQUALS_HASH_CODE_TEMPLATES -> JavaBundle.message("button.text.settings");
     };
   } 
   
@@ -76,6 +80,7 @@ public final class JavaConfigurationDialogs extends CustomComponentExtensionWith
                                                                              JavaBundle.message("generate.getter.template"));
       case SETTER_TEMPLATES -> GenerateGetterSetterHandlerBase.editTemplates(parent, project, SetterTemplatesManager.getInstance(),
                                                                              JavaBundle.message("generate.setter.template"));
+      case EQUALS_HASH_CODE_TEMPLATES -> TemplateChooserStep.editTemplates(parent, project, EqualsHashCodeTemplatesManager.getInstance());
     }
   }
 

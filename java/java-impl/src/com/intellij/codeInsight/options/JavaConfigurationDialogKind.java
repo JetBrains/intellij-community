@@ -33,7 +33,11 @@ public enum JavaConfigurationDialogKind {
   /**
    * The setter templates
    */
-  SETTER_TEMPLATES;
+  SETTER_TEMPLATES,
+  /**
+   * The equals() and hashCode() templates
+   */
+  EQUALS_HASH_CODE_TEMPLATES;
 
   /**
    * @return an {@link OptRegularComponent} component that represents the button to show a configuration dialog.

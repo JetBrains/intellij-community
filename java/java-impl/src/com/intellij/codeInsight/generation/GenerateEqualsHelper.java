@@ -1,4 +1,4 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.generation;
 
 import com.intellij.openapi.application.ApplicationManager;
@@ -35,6 +35,8 @@ import com.intellij.psi.util.PsiUtilCore;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.java.generate.GenerationUtil;
 import org.jetbrains.java.generate.template.TemplateResource;
 
@@ -46,6 +48,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class GenerateEqualsHelper implements Runnable {
@@ -58,9 +61,9 @@ public class GenerateEqualsHelper implements Runnable {
   private static final @NonNls String CHECK_PARAMETER_WITH_INSTANCEOF = "checkParameterWithInstanceof";
   private static final @NonNls String SUPER_HAS_HASH_CODE = "superHasHashCode";
 
-  private final PsiClass myClass;
-  private final PsiField[] myEqualsFields;
-  private final PsiField[] myHashCodeFields;
+  private final @NotNull PsiClass myClass;
+  private final PsiField @Nullable [] myEqualsFields;
+  private final PsiField @Nullable [] myHashCodeFields;
   private final HashSet<PsiField> myNonNullSet;
   private final PsiElementFactory myFactory;
   private final boolean mySuperHasHashCode;
@@ -69,6 +72,7 @@ public class GenerateEqualsHelper implements Runnable {
   private final Project myProject;
   private final boolean myCheckParameterWithInstanceof;
   private final boolean myUseAccessors;
+  private final @Nullable String myTemplateBaseName;
 
   public GenerateEqualsHelper(Project project,
                             PsiClass aClass,
@@ -86,12 +90,28 @@ public class GenerateEqualsHelper implements Runnable {
                               PsiField[] nonNullFields,
                               boolean useInstanceofToCheckParameterType,
                               boolean useAccessors) {
+    this(project, aClass, equalsFields, hashCodeFields, nonNullFields, useInstanceofToCheckParameterType, useAccessors, null);
+  }
+
+  /**
+   * @param templateBaseName the base name of the equals() and hashCode() templates,
+   *                         or null for the default templates of {@link EqualsHashCodeTemplatesManager}
+   */
+  public GenerateEqualsHelper(@NotNull Project project,
+                              @NotNull PsiClass aClass,
+                              PsiField @Nullable [] equalsFields,
+                              PsiField @Nullable [] hashCodeFields,
+                              PsiField @NotNull [] nonNullFields,
+                              boolean useInstanceofToCheckParameterType,
+                              boolean useAccessors,
+                              @Nullable String templateBaseName) {
     myClass = aClass;
     myEqualsFields = equalsFields;
     myHashCodeFields = hashCodeFields;
     myProject = project;
     myCheckParameterWithInstanceof = useInstanceofToCheckParameterType;
     myUseAccessors = useAccessors;
+    myTemplateBaseName = templateBaseName;
 
     myNonNullSet = new HashSet<>();
     ContainerUtil.addAll(myNonNullSet, nonNullFields);
@@ -181,7 +201,9 @@ public class GenerateEqualsHelper implements Runnable {
   private PsiMethod createEquals() throws IncorrectOperationException {
     JavaCodeStyleSettings styleSettings = JavaCodeStyleSettings.getInstance(myClass.getContainingFile());
     ArrayList<PsiField> equalsFields = new ArrayList<>();
-    ContainerUtil.addAll(equalsFields, myEqualsFields);
+    if (myEqualsFields != null) {
+      ContainerUtil.addAll(equalsFields, myEqualsFields);
+    }
     equalsFields.sort(EqualsFieldsComparator.INSTANCE);
 
     final HashMap<String, Object> contextMap = new HashMap<>();
@@ -210,7 +232,7 @@ public class GenerateEqualsHelper implements Runnable {
 
     final String methodText = GenerationUtil
       .velocityGenerateCode(myClass, equalsFields, myNonNullSet, new HashMap<>(), contextMap,
-                            EqualsHashCodeTemplatesManager.getInstance().getDefaultEqualsTemplate().getTemplate(), 0, false, myUseAccessors);
+                            findTemplate(true).getTemplate(), 0, false, myUseAccessors);
     PsiMethod result;
     try {
       result = myFactory.createMethodFromText(methodText, myClass);
@@ -229,6 +251,19 @@ public class GenerateEqualsHelper implements Runnable {
     }
     method = (PsiMethod)myJavaCodeStyleManager.shortenClassReferences(method);
     return method;
+  }
+
+  /**
+   * @return the template of {@link #myTemplateBaseName}, or the default template when the name is null or has no template
+   */
+  private @NotNull TemplateResource findTemplate(boolean equals) {
+    EqualsHashCodeTemplatesManager manager = EqualsHashCodeTemplatesManager.getInstance();
+    if (myTemplateBaseName != null) {
+      TemplateResource template = manager.findTemplateByName(equals ? EqualsHashCodeTemplatesManagerBase.toEqualsName(myTemplateBaseName)
+                                                                    : EqualsHashCodeTemplatesManagerBase.toHashCodeName(myTemplateBaseName));
+      if (template != null) return template;
+    }
+    return equals ? manager.getDefaultEqualsTemplate() : manager.getDefaultHashcodeTemplate();
   }
 
   private boolean superMethodExists(MethodSignature methodSignature) {
@@ -254,9 +289,10 @@ public class GenerateEqualsHelper implements Runnable {
     final HashMap<String, Object> contextMap = new HashMap<>();
     contextMap.put(SUPER_HAS_HASH_CODE, mySuperHasHashCode);
 
+    List<PsiField> hashCodeFields = myHashCodeFields != null ? Arrays.asList(myHashCodeFields) : Collections.emptyList();
     final String methodText = GenerationUtil
-      .velocityGenerateCode(myClass, Arrays.asList(myHashCodeFields), myNonNullSet, new HashMap<>(), contextMap,
-                            EqualsHashCodeTemplatesManager.getInstance().getDefaultHashcodeTemplate().getTemplate(), 0, false, myUseAccessors);
+      .velocityGenerateCode(myClass, hashCodeFields, myNonNullSet, new HashMap<>(), contextMap,
+                            findTemplate(false).getTemplate(), 0, false, myUseAccessors);
     PsiMethod hashCode;
     try {
       hashCode = myFactory.createMethodFromText(methodText, null);

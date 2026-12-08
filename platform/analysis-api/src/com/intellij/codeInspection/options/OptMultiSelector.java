@@ -18,16 +18,43 @@ import java.util.List;
  *               It's expected that it contains only the elements from the {@code elements} list
  * @param elements a complete list of elements that could be selected in the control.
  * @param mode selection mode
+ * @param validator checks the selection when the user confirms the form; null when any selection that the mode allows is valid
  */
 @ApiStatus.Experimental
 public record OptMultiSelector(@Language("jvm-field-name") @NotNull String bindId,
                         @NotNull List<? extends @NotNull OptElement> elements,
-                        @NotNull SelectionMode mode) implements OptControl, OptRegularComponent {
+                        @NotNull SelectionMode mode,
+                        @Nullable SelectionValidator validator) implements OptControl, OptRegularComponent {
+
+  public OptMultiSelector(@Language("jvm-field-name") @NotNull String bindId,
+                          @NotNull List<? extends @NotNull OptElement> elements,
+                          @NotNull SelectionMode mode) {
+    this(bindId, elements, mode, null);
+  }
+
+  /**
+   * @return a copy of this selector that checks the selection with {@code validator}
+   */
+  public @NotNull OptMultiSelector validator(@NotNull SelectionValidator validator) {
+    return new OptMultiSelector(bindId, elements, mode, validator);
+  }
 
   @SuppressWarnings("InjectedReferences")
   @Override
   public @NotNull OptMultiSelector prefix(@NotNull String bindPrefix) {
-    return new OptMultiSelector(bindPrefix + "." + bindId, elements, mode);
+    return new OptMultiSelector(bindPrefix + "." + bindId, elements, mode, validator);
+  }
+
+  /**
+   * Checks the selection of a selector. It can read the other options of the container of the form,
+   * because a form renderer writes all the options before it runs the validators.
+   */
+  @FunctionalInterface
+  public interface SelectionValidator {
+    /**
+     * @return the message to show under the selector, or null when the selection is valid
+     */
+    @NlsContexts.DialogMessage @Nullable String getErrorMessage(@NotNull List<? extends @NotNull OptElement> selection);
   }
 
   /**
