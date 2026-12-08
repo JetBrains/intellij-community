@@ -1075,6 +1075,7 @@ jvm_library(
         "//platform/lang-api:lang",
         "//python/basic-plugin",
         "//python/basic-plugin/technology",
+        "//platform/kernel/rpc",
     ],
 )
 ### auto-generated section `build intellij.python.community.plugin` end

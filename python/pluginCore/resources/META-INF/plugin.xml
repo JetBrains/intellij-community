@@ -20,10 +20,13 @@ The Python plug-in provides smart editing for Python scripts. The feature set of
   <dependencies>
     <plugin id="com.intellij.modules.lang"/>
     <plugin id="com.intellij.modules.python-core-capable"/>
+    <!-- The RUNTIME dependency on intellij.platform.rpc excludes the plugin and its dependents (Pythonid) in every light
+         product mode, which blocks the full RPC module. The Plugins page then says that the plugin does not support Light mode. -->
     <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
     <plugin id="com.intellij.python.basic"/>
     <plugin id="org.toml.lang.basic"/>
     <module name="intellij.platform.lang"/>
+    <module name="intellij.platform.rpc"/>
     <module name="intellij.python.technology"/>
     <!-- endregion -->
   </dependencies>
