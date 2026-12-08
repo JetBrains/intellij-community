@@ -326,6 +326,15 @@ class RefactoringToolset : McpToolset {
     if (reloadChangedFiles((affectedFiles + virtualFile).distinct())) return ModPlanRenameOutcome.Stale
     val affects = RenameAffects(files = affectedFiles.size, usages = plan.usages.size)
     if (preview) {
+      // The execution refuses read-only files, so the preview has to say it too.
+      val documents = FileDocumentManager.getInstance()
+      val readOnlyFiles = plan.execution.writtenFilesAndDirectories
+        .filter { !it.isWritable || documents.getCachedDocument(it)?.isWritable == false }
+      if (readOnlyFiles.isNotEmpty()) {
+        val failure = HeadlessRenameResult.Failed(
+          HeadlessRenameFailure.READ_ONLY_USAGES, readOnlyFiles.joinToString { relativePath(project, it.path) ?: it.path })
+        return ModPlanRenameOutcome.Done(outcomeResult(project, failure, resolvedSymbol))
+      }
       return ModPlanRenameOutcome.Done(RenameResult(ok = true, applied = false, resolvedSymbol = resolvedSymbol, affects = affects))
     }
 
@@ -338,7 +347,8 @@ class RefactoringToolset : McpToolset {
         renamedFile = renamedFile(project, virtualFile, pathBefore, relativePathBefore),
       ))
       is ModPlanExecutionResult.Stale -> return ModPlanRenameOutcome.Stale
-      is ModPlanExecutionResult.ReadOnly -> HeadlessRenameResult.Failed(HeadlessRenameFailure.READ_ONLY_USAGES, null)
+      is ModPlanExecutionResult.ReadOnly -> HeadlessRenameResult.Failed(
+        HeadlessRenameFailure.READ_ONLY_USAGES, outcome.files.joinToString { relativePath(project, it.path) ?: it.path })
       is ModPlanExecutionResult.Failed -> HeadlessRenameResult.Failed(HeadlessRenameFailure.WRITE_FAILED, outcome.message)
     }
     return ModPlanRenameOutcome.Done(outcomeResult(project, failure, resolvedSymbol))
