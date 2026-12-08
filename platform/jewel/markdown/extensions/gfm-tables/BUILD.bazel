@@ -115,7 +115,7 @@ jvm_library(
         "//platform/jewel/foundation",
         "//libraries/compose-foundation-desktop",
         "//libraries/compose-runtime-desktop",
-        "//libraries/junit4",
+        "//libraries/junit6",
         "//libraries/compose-foundation-desktop-junit:compose-foundation-desktop-junit_test_lib",
         "//platform/jewel/markdown/testing:testing_test_lib",
     ],

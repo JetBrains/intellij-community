@@ -24,9 +24,9 @@ import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
 import org.jetbrains.jewel.markdown.rendering.DefaultMarkdownBlockRenderer
 import org.jetbrains.jewel.markdown.testing.MarkdownTestTheme
 import org.jetbrains.jewel.markdown.testing.createMarkdownTestStyling
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalTestApi::class)
 public class GitHubTableBlockRendererRememberKeysTest {
@@ -116,7 +116,7 @@ public class GitHubTableBlockRendererRememberKeysTest {
 
             onNodeWithText("Click me").performClick()
             waitForIdle()
-            assertTrue("Link should not be clickable when disabled", clickedUrl == null)
+            assertTrue(clickedUrl == null, "Link should not be clickable when disabled")
         }
     }
 

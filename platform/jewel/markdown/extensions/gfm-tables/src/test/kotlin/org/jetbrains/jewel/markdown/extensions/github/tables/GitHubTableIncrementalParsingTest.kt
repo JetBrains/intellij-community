@@ -4,9 +4,9 @@ package org.jetbrains.jewel.markdown.extensions.github.tables
 import org.jetbrains.jewel.markdown.MarkdownBlock
 import org.jetbrains.jewel.markdown.MarkdownMode
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 public class GitHubTableIncrementalParsingTest {
     @Test
@@ -23,12 +23,12 @@ public class GitHubTableIncrementalParsingTest {
 
         val initialBlocks = processor.processMarkdownDocument(initialMarkdown)
 
-        assertEquals("Initial state should have 2 blocks", 2, initialBlocks.size)
-        assertTrue("First block should be a table", initialBlocks[0] is TableBlock)
-        assertTrue("Second block should be a paragraph", initialBlocks[1] is MarkdownBlock.Paragraph)
+        assertEquals(2, initialBlocks.size, "Initial state should have 2 blocks")
+        assertTrue(initialBlocks[0] is TableBlock, "First block should be a table")
+        assertTrue(initialBlocks[1] is MarkdownBlock.Paragraph, "Second block should be a paragraph")
 
         val initialTable = initialBlocks[0] as TableBlock
-        assertEquals("Initial table should have no body rows", 0, initialTable.rows.size)
+        assertEquals(0, initialTable.rows.size, "Initial table should have no body rows")
 
         val updatedMarkdown =
             """
@@ -40,11 +40,11 @@ public class GitHubTableIncrementalParsingTest {
 
         val updatedBlocks = processor.processMarkdownDocument(updatedMarkdown)
 
-        assertEquals("Updated state should have 1 block", 1, updatedBlocks.size)
-        assertTrue("Block should be a table", updatedBlocks[0] is TableBlock)
+        assertEquals(1, updatedBlocks.size, "Updated state should have 1 block")
+        assertTrue(updatedBlocks[0] is TableBlock, "Block should be a table")
 
         val updatedTable = updatedBlocks[0] as TableBlock
-        assertEquals("Updated table should have 1 body row", 1, updatedTable.rows.size)
+        assertEquals(1, updatedTable.rows.size, "Updated table should have 1 body row")
     }
 
     @Test
@@ -70,8 +70,8 @@ public class GitHubTableIncrementalParsingTest {
                 .trimIndent()
 
         val step2Blocks = processor.processMarkdownDocument(step2)
-        assertEquals("After typing 'A', should have 1 block (table)", 1, step2Blocks.size)
-        assertTrue("Block should be a table", step2Blocks[0] is TableBlock)
+        assertEquals(1, step2Blocks.size, "After typing 'A', should have 1 block (table)")
+        assertTrue(step2Blocks[0] is TableBlock, "Block should be a table")
 
         val step3 =
             """
@@ -82,10 +82,10 @@ public class GitHubTableIncrementalParsingTest {
                 .trimIndent()
 
         val step3Blocks = processor.processMarkdownDocument(step3)
-        assertEquals("After completing row, should have 1 block (table)", 1, step3Blocks.size)
+        assertEquals(1, step3Blocks.size, "After completing row, should have 1 block (table)")
 
         val table = step3Blocks[0] as TableBlock
-        assertEquals("Table should have 1 body row", 1, table.rows.size)
+        assertEquals(1, table.rows.size, "Table should have 1 body row")
     }
 
     @Test
@@ -103,9 +103,9 @@ public class GitHubTableIncrementalParsingTest {
                 .trimIndent()
 
         val initialBlocks = processor.processMarkdownDocument(initialMarkdown)
-        assertEquals("Should have 2 blocks", 2, initialBlocks.size)
-        assertTrue("First block should be a table", initialBlocks[0] is TableBlock)
-        assertTrue("Second block should be a paragraph", initialBlocks[1] is MarkdownBlock.Paragraph)
+        assertEquals(2, initialBlocks.size, "Should have 2 blocks")
+        assertTrue(initialBlocks[0] is TableBlock, "First block should be a table")
+        assertTrue(initialBlocks[1] is MarkdownBlock.Paragraph, "Second block should be a paragraph")
 
         val updatedMarkdown =
             """
@@ -118,8 +118,8 @@ public class GitHubTableIncrementalParsingTest {
                 .trimIndent()
 
         val updatedBlocks = processor.processMarkdownDocument(updatedMarkdown)
-        assertEquals("Should still have 2 blocks", 2, updatedBlocks.size)
-        assertTrue("First block should still be a table", updatedBlocks[0] is TableBlock)
-        assertTrue("Second block should still be a paragraph", updatedBlocks[1] is MarkdownBlock.Paragraph)
+        assertEquals(2, updatedBlocks.size, "Should still have 2 blocks")
+        assertTrue(updatedBlocks[0] is TableBlock, "First block should still be a table")
+        assertTrue(updatedBlocks[1] is MarkdownBlock.Paragraph, "Second block should still be a paragraph")
     }
 }
