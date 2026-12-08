@@ -15,42 +15,40 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import org.jetbrains.jewel.window.utils.clientRegion
-import org.junit.Rule
+import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalTestApi::class)
 public class TitleBarInfoTest {
-    @get:Rule public val composeRule: ComposeContentTestRule = createComposeRule()
-
     @Test
-    public fun `client regions survive recomposition triggered by title change`() {
+    public fun `client regions survive recomposition triggered by title change`(): Unit = runComposeUiTest {
         val titleBarInfo = TitleBarInfo("Window Title", null)
 
-        composeRule.setContent {
+        setContent {
             CompositionLocalProvider(LocalTitleBarInfo provides titleBarInfo) {
                 Box(Modifier.size(200.dp).clientRegion("switch_theme")) { BasicText(titleBarInfo.title) }
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
         assertEquals(1, titleBarInfo.clientRegions.size)
 
         titleBarInfo.title = "Window Title Changed"
 
-        composeRule.waitForIdle()
+        waitForIdle()
         assertEquals(1, titleBarInfo.clientRegions.size)
     }
 
     @Test
-    public fun `client regions survive recomposition triggered by icon change`() {
+    public fun `client regions survive recomposition triggered by icon change`(): Unit = runComposeUiTest {
         val titleBarInfo = TitleBarInfo("", null)
 
-        composeRule.setContent {
+        setContent {
             CompositionLocalProvider(LocalTitleBarInfo provides titleBarInfo) {
                 Box(Modifier.size(40.dp).clientRegion("switch_theme")) {
                     val painter = titleBarInfo.icon
@@ -61,22 +59,22 @@ public class TitleBarInfoTest {
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
         assertEquals(1, titleBarInfo.clientRegions.size)
 
         titleBarInfo.icon = ColorPainter(Color.Red)
 
-        composeRule.waitForIdle()
+        waitForIdle()
         assertEquals(1, titleBarInfo.clientRegions.size)
     }
 
     @Test
-    public fun `client region rect updates after layout change`() {
+    public fun `client region rect updates after layout change`(): Unit = runComposeUiTest {
         val titleBarInfo = TitleBarInfo("", null)
         val buttonSize = mutableStateOf(40.dp)
         val xOffset = mutableStateOf(0.dp)
 
-        composeRule.setContent {
+        setContent {
             CompositionLocalProvider(LocalTitleBarInfo provides titleBarInfo) {
                 Box(
                     Modifier.size(buttonSize.value).padding(5.dp).offset(x = xOffset.value).clientRegion("switch_theme")
@@ -84,14 +82,14 @@ public class TitleBarInfoTest {
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
         assertEquals(1, titleBarInfo.clientRegions.size)
         val oldRect = titleBarInfo.clientRegions["switch_theme"]
 
         buttonSize.value = 60.dp
         xOffset.value = 30.dp
 
-        composeRule.waitUntil(timeoutMillis = 1000, conditionDescription = "Waiting for client region rect change") {
+        waitUntil(timeoutMillis = 1000, conditionDescription = "Waiting for client region rect change") {
             titleBarInfo.clientRegions["switch_theme"] != oldRect
         }
 
@@ -100,11 +98,11 @@ public class TitleBarInfoTest {
     }
 
     @Test
-    public fun `client region is removed on detach`() {
+    public fun `client region is removed on detach`(): Unit = runComposeUiTest {
         val titleBarInfo = TitleBarInfo("", null)
         val showBox = mutableStateOf(true)
 
-        composeRule.setContent {
+        setContent {
             CompositionLocalProvider(LocalTitleBarInfo provides titleBarInfo) {
                 if (showBox.value) {
                     Box(Modifier.size(40.dp).clientRegion("switch_theme"))
@@ -112,12 +110,12 @@ public class TitleBarInfoTest {
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
         assertEquals(1, titleBarInfo.clientRegions.size)
 
         showBox.value = false
 
-        composeRule.waitForIdle()
+        waitForIdle()
         assertEquals(0, titleBarInfo.clientRegions.size)
     }
 
