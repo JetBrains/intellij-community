@@ -61,6 +61,12 @@ class ToolWindowEntry(stripeButton: StripeButtonManager?,
   @JvmField
   var balloon: Balloon? = null
 
+  /**
+   * The visible state of [toolWindow] that the last event of the manager reported to its listeners.
+   * A registration reports the state that the tool window has when the manager creates this entry.
+   */
+  internal var reportedVisible: Boolean = toolWindow.isVisible
+
   val id: String
     get() = toolWindow.id
 

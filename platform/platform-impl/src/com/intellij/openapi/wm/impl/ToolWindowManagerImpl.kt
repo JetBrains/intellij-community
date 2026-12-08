@@ -158,6 +158,9 @@ private fun getLayoutAnchorRank(anchor: ToolWindowAnchor): Int {
 
 private typealias Mutation = ((WindowInfoImpl) -> Unit)
 
+/** A tool window of [ToolWindowManagerImpl.setLayout]: its state [old] differs from its state [new] in the new layout. */
+private data class LayoutChange(val old: WindowInfoImpl, val new: WindowInfoImpl, val entry: ToolWindowEntry)
+
 @ApiStatus.Internal
 open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
   val project: Project,
@@ -181,6 +184,15 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
   internal var projectFrameTypeId: String? = null
   private val notifications = ToolWindowManagerNotifications(this)
   private val decorators = ToolWindowManagerDecorators(this)
+
+  /**
+   * `true` while [setLayout] applies a layout.
+   * The final [ToolWindowManagerEventType.SetLayout] event reports the visibility changes of the layout.
+   */
+  private var isSettingLayout = false
+
+  /** `true` while [fireVisibilityChanges] fires its events. The events that it fires report no other changes. */
+  private var isFiringVisibilityChanges = false
 
   /** The default pane of a project without a frame of its own, see [initDetachedDefaultPane]. No frame removes it, so [dispose] releases it. */
   @Volatile
@@ -1007,7 +1019,16 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
     return info
   }
 
-  internal fun deactivateToolWindow(
+  /**
+   * Hides the auto-hide or sliding tool window [entry] after it lost the focus.
+   * This hide has no event of its own, so the call reports the visibility changes.
+   */
+  internal fun hideOnFocusLoss(entry: ToolWindowEntry) {
+    deactivateToolWindow(getRegisteredMutableInfoOrLogError(entry.id), entry)
+    fireVisibilityChanges()
+  }
+
+  private fun deactivateToolWindow(
     info: WindowInfoImpl,
     entry: ToolWindowEntry,
     dirtyMode: Boolean = false,
@@ -1816,9 +1837,7 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
 
     val factoryDefault = ToolWindowDefaultLayoutManager.getInstance().getFactoryDefaultLayoutCopy()
 
-    data class LayoutData(val old: WindowInfoImpl, val new: WindowInfoImpl, val entry: ToolWindowEntry)
-
-    val list = mutableListOf<LayoutData>()
+    val list = mutableListOf<LayoutChange>()
 
     for (entry in idToEntry.values) {
       if (entry.toolWindow.isPresented) {
@@ -1854,7 +1873,7 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
           new.isVisible = false // Preserve invariants: if it can't be shown, don't consider it visible.
           LOG.debug { "The window ${old.id} isn't currently available, making it invisible, its new state will be $new" }
         }
-        list.add(LayoutData(old = old, new = new, entry = entry))
+        list.add(LayoutChange(old = old, new = new, entry = entry))
       }
     }
 
@@ -1865,6 +1884,21 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
       return
     }
 
+    isSettingLayout = true
+    try {
+      applyLayoutChanges(list)
+    }
+    finally {
+      isSettingLayout = false
+    }
+
+    fireStateChanged(ToolWindowManagerEventType.SetLayout)
+
+    checkInvariants(null)
+  }
+
+  /** Applies the changes of [setLayout]: [list] has the tool windows whose state differs in the new layout. */
+  private fun applyLayoutChanges(list: MutableList<LayoutChange>) {
     LOG.debug("PASS 1: show/hide/dock/undock/rearrange")
     // Now, show/hide/dock/undock/rearrange tool windows and their stripe buttons.
     val iterator = list.iterator()
@@ -1993,10 +2027,6 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
       rootPane.revalidate()
       rootPane.repaint()
     }
-
-    fireStateChanged(ToolWindowManagerEventType.SetLayout)
-
-    checkInvariants(null)
   }
 
   override fun getMoreButtonSide(): ToolWindowAnchor = state.moreButton
@@ -2333,13 +2363,82 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
     getToolWindowPane(info.safeToolWindowPaneId).validateAndRepaint()
   }
 
+  /**
+   * Fires [changeType] for [toolWindow], or for the whole manager without [toolWindow].
+   * Before it, the call fires the visibility changes that no event reported yet, see [fireVisibilityChanges].
+   */
   protected open fun fireStateChanged(changeType: ToolWindowManagerEventType, toolWindow: ToolWindow? = null) {
+    if (toolWindow != null) {
+      when (changeType) {
+        ToolWindowManagerEventType.HideToolWindow -> {
+          if (isSettingLayout) {
+            // the layout can hide a tool window and show it again, and the final event of the layout reports the net change
+            return
+          }
+          setReportedVisible(toolWindow)
+        }
+        ToolWindowManagerEventType.ActivateToolWindow,
+        ToolWindowManagerEventType.ShowToolWindow,
+        ToolWindowManagerEventType.RegisterToolWindow,
+        ToolWindowManagerEventType.ToolWindowAvailable,
+        ToolWindowManagerEventType.ToolWindowUnavailable -> setReportedVisible(toolWindow)
+        ToolWindowManagerEventType.SetContentUiType,
+        ToolWindowManagerEventType.SetLayout,
+        ToolWindowManagerEventType.SetShowStripeButton,
+        ToolWindowManagerEventType.SetSideTool,
+        ToolWindowManagerEventType.SetSideToolAndAnchor,
+        ToolWindowManagerEventType.SetToolWindowAnchor,
+        ToolWindowManagerEventType.SetToolWindowAutoHide,
+        ToolWindowManagerEventType.SetToolWindowType,
+        ToolWindowManagerEventType.SetVisibleOnLargeStripe,
+        ToolWindowManagerEventType.UnregisterToolWindow,
+        ToolWindowManagerEventType.MovedOrResized,
+        ToolWindowManagerEventType.MoreButtonUpdated,
+        ToolWindowManagerEventType.ShowNames,
+        ToolWindowManagerEventType.SideCustomWidth -> {}
+      }
+    }
+    fireVisibilityChanges()
     val topic = project.messageBus.syncPublisher(ToolWindowManagerListener.TOPIC)
     if (toolWindow != null) {
       topic.stateChanged(this, toolWindow, changeType)
     }
     else {
       topic.stateChanged(this, changeType)
+    }
+  }
+
+  /** Records that the event about [toolWindow] reports its current visible state. */
+  private fun setReportedVisible(toolWindow: ToolWindow) {
+    idToEntry.get(toolWindow.id)?.takeIf { it.toolWindow === toolWindow }?.reportedVisible = toolWindow.isVisible
+  }
+
+  /**
+   * Fires [ToolWindowManagerEventType.HideToolWindow] for each tool window that became hidden, and then
+   * [ToolWindowManagerEventType.ShowToolWindow] for each tool window that became visible, since the last event about it.
+   * During [setLayout], the call does nothing: the final event of the layout reports its net changes.
+   */
+  private fun fireVisibilityChanges() {
+    if (isSettingLayout || isFiringVisibilityChanges) {
+      return
+    }
+    isFiringVisibilityChanges = true
+    try {
+      // the hidden tool windows go first: a tool window that shows in a place hides the tool window that was there
+      fireVisibilityChanges(visible = false, changeType = ToolWindowManagerEventType.HideToolWindow)
+      fireVisibilityChanges(visible = true, changeType = ToolWindowManagerEventType.ShowToolWindow)
+    }
+    finally {
+      isFiringVisibilityChanges = false
+    }
+  }
+
+  private fun fireVisibilityChanges(visible: Boolean, changeType: ToolWindowManagerEventType) {
+    // a listener can show or hide a tool window, so each turn looks for the next change again
+    while (true) {
+      val entry = idToEntry.values.firstOrNull { it.reportedVisible != visible && it.toolWindow.isVisible == visible } ?: return
+      entry.reportedVisible = visible
+      fireStateChanged(changeType, entry.toolWindow)
     }
   }
 

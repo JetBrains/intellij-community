@@ -83,9 +83,40 @@ public interface ToolWindowManagerListener extends EventListener {
   }
 
   enum ToolWindowManagerEventType {
-    ActivateToolWindow, HideToolWindow, RegisterToolWindow, SetContentUiType, SetLayout, SetShowStripeButton,
-    SetSideTool, SetSideToolAndAnchor, SetToolWindowAnchor, SetToolWindowAutoHide, SetToolWindowType, SetVisibleOnLargeStripe,
-    ShowToolWindow, UnregisterToolWindow, ToolWindowAvailable, ToolWindowUnavailable, MovedOrResized,
-    MoreButtonUpdated, ShowNames, SideCustomWidth
+    ActivateToolWindow,
+    /**
+     * The tool window became hidden. The manager fires this event after the operation that hid the tool window.
+     * This includes a hide by another tool window in the same place, by a new layout, and by a focus loss.
+     * A tool window that hides and shows again in one operation gets no event.
+     * A tool window that becomes unavailable gets {@link #ToolWindowUnavailable} instead.
+     */
+    HideToolWindow,
+    RegisterToolWindow,
+    SetContentUiType,
+    /**
+     * The manager applied a new layout.
+     * The {@link #HideToolWindow} and {@link #ShowToolWindow} events of the layout come before this event.
+     */
+    SetLayout,
+    SetShowStripeButton,
+    SetSideTool,
+    SetSideToolAndAnchor,
+    SetToolWindowAnchor,
+    SetToolWindowAutoHide,
+    SetToolWindowType,
+    SetVisibleOnLargeStripe,
+    /**
+     * The tool window became visible. The manager fires this event after the operation that showed the tool window.
+     * This includes a show by a new layout. For an activation, the manager fires {@link #ActivateToolWindow} instead.
+     * For a registration, it fires {@link #RegisterToolWindow}, and for a tool window that becomes available, {@link #ToolWindowAvailable}.
+     */
+    ShowToolWindow,
+    UnregisterToolWindow,
+    ToolWindowAvailable,
+    ToolWindowUnavailable,
+    MovedOrResized,
+    MoreButtonUpdated,
+    ShowNames,
+    SideCustomWidth
   }
 }

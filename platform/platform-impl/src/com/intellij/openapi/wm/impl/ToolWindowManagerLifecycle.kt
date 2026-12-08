@@ -136,8 +136,7 @@ internal fun hideIfAutoHideToolWindowLostFocus(toolWindowManager: ToolWindowMana
                            PopupUtil.getPopupContainerFor(focusedComponent) != null
     val focusGoesToDialog = focusedToolWindowId == null && ComponentUtil.getWindow(focusedComponent) is Dialog
     if (!focusGoesToPopup && !focusGoesToDialog) {
-      val info = toolWindowManager.getRegisteredMutableInfoOrLogError(toolWindowId)
-      toolWindowManager.deactivateToolWindow(info, activeEntry)
+      toolWindowManager.hideOnFocusLoss(activeEntry)
     }
   }
 }
