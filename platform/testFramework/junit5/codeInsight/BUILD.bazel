@@ -25,6 +25,11 @@ jvm_provided_library(
     lib = "//libraries/junit4",
 )
 
+jvm_provided_library(
+    name = "libraries_junit6-params_provided",
+    lib = "//libraries/junit6-params",
+)
+
 jvm_library(
     name = "codeInsight",
     srcs = glob(
@@ -58,6 +63,7 @@ jvm_library(
         ":libraries_junit6_provided",
         ":libraries_junit6-jupiter_provided",
         ":libraries_junit4_provided",
+        ":libraries_junit6-params_provided",
     ],
 )
 
@@ -90,6 +96,8 @@ jvm_library(
         "//platform/ide-core:ide-core_test_lib",
         "//libraries/junit4",
         "//libraries/junit4:junit4_test_lib",
+        "//libraries/junit6-params",
+        "//libraries/junit6-params:junit6-params_test_lib",
     ],
 )
 ### auto-generated section `build intellij.platform.testFramework.junit5.codeInsight` end
