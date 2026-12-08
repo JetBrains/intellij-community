@@ -735,6 +735,11 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
             runTest("../../../idea/tests/testData/intentions/addNamesToCallArguments/annotationCall.kt");
         }
 
+        @TestMetadata("contextParameterNotEnabledLanguageFeature.kt")
+        public void testContextParameterNotEnabledLanguageFeature() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/addNamesToCallArguments/contextParameterNotEnabledLanguageFeature.kt");
+        }
+
         @TestMetadata("delegatedConstructor.kt")
         public void testDelegatedConstructor() throws Exception {
             runTest("../../../idea/tests/testData/intentions/addNamesToCallArguments/delegatedConstructor.kt");
@@ -821,6 +826,11 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
         @TestMetadata("beforeOtherNamed.kt")
         public void testBeforeOtherNamed() throws Exception {
             runTest("../../../idea/tests/testData/intentions/addNamesToFollowingArguments/beforeOtherNamed.kt");
+        }
+
+        @TestMetadata("contextParameterNotEnabledLanguageFeature.kt")
+        public void testContextParameterNotEnabledLanguageFeature() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/addNamesToFollowingArguments/contextParameterNotEnabledLanguageFeature.kt");
         }
 
         @TestMetadata("delegatedConstructor.kt")
