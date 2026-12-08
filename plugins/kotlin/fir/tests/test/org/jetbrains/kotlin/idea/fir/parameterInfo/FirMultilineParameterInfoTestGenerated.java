@@ -283,6 +283,16 @@ public abstract class FirMultilineParameterInfoTestGenerated extends AbstractFir
             runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueGeneric2.kt");
         }
 
+        @TestMetadata("FunctionalValueWithContext.kt")
+        public void testFunctionalValueWithContext() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithContext.kt");
+        }
+
+        @TestMetadata("FunctionalValueWithContextAndReceiver.kt")
+        public void testFunctionalValueWithContextAndReceiver() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithContextAndReceiver.kt");
+        }
+
         @TestMetadata("FunctionalValueWithImplicitReceiver.kt")
         public void testFunctionalValueWithImplicitReceiver() throws Exception {
             runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithImplicitReceiver.kt");
