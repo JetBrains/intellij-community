@@ -4,7 +4,7 @@ import com.intellij.database.DataGridBundle;
 import com.intellij.database.datagrid.DataGridNotifications;
 import com.intellij.database.datagrid.GridUtil;
 import com.intellij.database.extractors.DataExtractor;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.ide.CopyPasteManager;

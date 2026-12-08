@@ -1,4 +1,4 @@
-package com.intellij.database.util;
+package com.intellij.util.io;
 
 import org.jetbrains.annotations.NotNull;
 

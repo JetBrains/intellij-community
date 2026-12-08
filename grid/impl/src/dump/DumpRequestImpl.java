@@ -8,7 +8,7 @@ import com.intellij.database.datagrid.GridRow;
 import com.intellij.database.datagrid.ModelIndexSet;
 import com.intellij.database.extractors.DataExtractor;
 import com.intellij.database.extractors.ExtractionConfig;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.openapi.util.UserDataHolderBase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

@@ -21,7 +21,7 @@ import com.intellij.database.extractors.ExtractorConfig;
 import com.intellij.database.extractors.ExtractorsHelper;
 import com.intellij.database.extractors.TranspositionAwareExtractor;
 import com.intellij.database.run.ui.DataAccessType;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.find.FindModel;
 import com.intellij.find.SearchSession;
 import com.intellij.ide.highlighter.HighlighterFactory;

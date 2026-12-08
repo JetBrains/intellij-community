@@ -13,7 +13,7 @@ import com.intellij.database.extractors.DataExtractor;
 import com.intellij.database.extractors.DataExtractorFactory;
 import com.intellij.database.extractors.ExtractionConfig;
 import com.intellij.database.run.actions.DumpSourceNameProvider;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsSafe;
 import org.jetbrains.annotations.Nls;

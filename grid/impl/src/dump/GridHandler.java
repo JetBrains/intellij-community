@@ -15,7 +15,7 @@ import com.intellij.database.extractors.ExtractorsHelper;
 import com.intellij.database.extractors.ObjectFormatter;
 import com.intellij.database.remote.jdbc.LobInfo;
 import com.intellij.database.run.actions.DumpSourceNameProvider;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.NlsSafe;
 import com.intellij.util.containers.JBIterable;

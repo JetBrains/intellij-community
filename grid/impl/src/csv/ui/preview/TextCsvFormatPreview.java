@@ -5,7 +5,7 @@ import com.intellij.database.datagrid.DataGrid;
 import com.intellij.database.datagrid.GridRequestSource;
 import com.intellij.database.datagrid.GridUtil;
 import com.intellij.database.extractors.FormatBasedExtractor;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.openapi.Disposable;
 import org.jetbrains.annotations.NotNull;
 

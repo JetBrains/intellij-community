@@ -1929,6 +1929,9 @@ com.intellij.util.indexing.impl.IndexStorage
 - a:updateValue(java.lang.Object,I,java.lang.Object):V
 com.intellij.util.io.AppendablePersistentMap$ValueDataAppender
 - a:append(java.io.DataOutput):V
+com.intellij.util.io.AppendableWithRead
+- java.lang.Appendable
+- a:getString():java.lang.String
 a:com.intellij.util.io.BaseDataReader
 - <init>(com.intellij.util.io.BaseDataReader$SleepingPolicy):V
 - p:start(java.lang.String):V
@@ -2049,6 +2052,46 @@ com.intellij.util.io.KeyDescriptor
 - com.intellij.util.io.DataExternalizer
 - a:getHashCode(java.lang.Object):I
 - a:save(java.io.DataOutput,java.lang.Object):V
+com.intellij.util.io.Out
+- a:append(B[]):com.intellij.util.io.Out
+- a:appendText(java.lang.CharSequence):com.intellij.util.io.Out
+- close():V
+- a:length():J
+- a:sizeInBytes():J
+- a:toAppendable():java.lang.Appendable
+- a:toOutputStream():java.io.OutputStream
+a:com.intellij.util.io.Out$BaseOut
+- com.intellij.util.io.Out
+- <init>():V
+- append(B[]):com.intellij.util.io.Out
+- p:append(B[],Z):com.intellij.util.io.Out
+- p:appendImpl(B[]):com.intellij.util.io.Out
+- appendText(java.lang.CharSequence):com.intellij.util.io.Out
+- getString():java.lang.String
+- length():J
+- toAppendable():java.lang.Appendable
+- toOutputStream():java.io.OutputStream
+f:com.intellij.util.io.Out$FromStream
+- com.intellij.util.io.Out$BaseOut
+- <init>(java.io.OutputStream):V
+- close():V
+- sizeInBytes():J
+f:com.intellij.util.io.Out$Readable
+- com.intellij.util.io.Out$BaseOut
+- <init>():V
+- <init>(I):V
+- getString():java.lang.String
+- sizeInBytes():J
+- toBytes():B[]
+a:com.intellij.util.io.Out$Wrapper
+- com.intellij.util.io.Out$BaseOut
+- <init>(com.intellij.util.io.Out):V
+- append(B[]):com.intellij.util.io.Out
+- appendText(java.lang.CharSequence):com.intellij.util.io.Out
+- close():V
+- getDelegate():com.intellij.util.io.Out
+- length():J
+- sizeInBytes():J
 f:com.intellij.util.io.PersistentHashMap
 - com.intellij.util.io.AppendablePersistentMap
 - close():V

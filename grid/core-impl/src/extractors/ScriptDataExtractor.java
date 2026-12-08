@@ -9,7 +9,7 @@ import com.intellij.database.extensions.DataStream;
 import com.intellij.database.extensions.ExtensionScriptsUtil;
 import com.intellij.database.extensions.ExtractorScripts;
 import com.intellij.database.extensions.ValueFormatter;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.ide.script.IdeScriptEngine;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.progress.ProcessCanceledException;

@@ -17,7 +17,7 @@ import com.intellij.database.run.ui.grid.ColumnLayoutContext
 import com.intellij.database.run.ui.grid.DefaultGridColumnLayout
 import com.intellij.database.run.ui.grid.GridRowComparator
 import com.intellij.database.run.ui.table.TableResultView
-import com.intellij.database.util.Out
+import com.intellij.util.io.Out
 import com.intellij.ide.util.treeView.smartTree.TreeElement
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.editor.Editor

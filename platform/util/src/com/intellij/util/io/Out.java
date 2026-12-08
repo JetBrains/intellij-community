@@ -1,4 +1,4 @@
-package com.intellij.database.util;
+package com.intellij.util.io;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -137,7 +137,7 @@ public interface Out {
 
     @Override
     public @NotNull String getString() {
-      return stream.toString(StandardCharsets.UTF_8);
+      return new String(stream.toByteArray(), StandardCharsets.UTF_8);
     }
 
     public byte[] toBytes() {

@@ -3,7 +3,7 @@ package com.intellij.database.extractors;
 import com.intellij.database.datagrid.DataConsumer;
 import com.intellij.database.datagrid.GridColumn;
 import com.intellij.database.datagrid.GridRow;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 

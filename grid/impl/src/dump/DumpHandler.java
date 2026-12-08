@@ -15,7 +15,7 @@ import com.intellij.database.extractors.ExtractorConfig;
 import com.intellij.database.extractors.ObjectFormatter;
 import com.intellij.database.run.actions.DumpSourceNameProvider;
 import com.intellij.database.util.ErrorHandler;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.diagnostic.Logger;

@@ -28,7 +28,7 @@ import com.intellij.database.run.actions.DumpSource;
 import com.intellij.database.run.actions.DumpSource.DataGridSource;
 import com.intellij.database.run.ui.DataAccessType;
 import com.intellij.database.run.ui.text.TextResultView;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.lang.Language;
 import com.intellij.lang.LanguageUtil;
 import com.intellij.openapi.Disposable;

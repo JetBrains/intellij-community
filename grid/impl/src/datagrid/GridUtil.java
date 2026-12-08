@@ -44,7 +44,7 @@ import com.intellij.database.run.ui.grid.renderers.GridCellRendererFactories;
 import com.intellij.database.run.ui.grid.renderers.GridCellRendererFactory;
 import com.intellij.database.settings.DataGridAppearanceSettings;
 import com.intellij.database.settings.DataGridSettings;
-import com.intellij.database.util.Out;
+import com.intellij.util.io.Out;
 import com.intellij.database.vfs.fragment.TableDataFragmentFile;
 import com.intellij.icons.AllIcons;
 import com.intellij.ide.IdeBundle;
