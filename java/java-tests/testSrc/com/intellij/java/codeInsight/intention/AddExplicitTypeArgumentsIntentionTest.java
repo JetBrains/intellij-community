@@ -18,7 +18,9 @@ package com.intellij.java.codeInsight.intention;
 import com.intellij.codeInsight.intention.IntentionAction;
 import com.intellij.java.JavaBundle;
 import com.intellij.openapi.application.PathManager;
+import com.intellij.pom.java.JavaFeature;
 import com.intellij.pom.java.LanguageLevel;
+import com.intellij.testFramework.IdeaTestUtil;
 import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
@@ -121,6 +123,23 @@ public class AddExplicitTypeArgumentsIntentionTest {
                  static <T> void foo(T t) {
                  }
              }""");
+  }
+
+  @Test
+  public void testNotAvailableForStaticMethodOfImplicitClass() {
+    JavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    IdeaTestUtil.withLevel(myFixture.getModule(), JavaFeature.IMPLICIT_CLASSES.getStandardLevel(), () -> {
+      myFixture.configureByText("a.java", """
+        static <T> T foo(T t) {
+            return t;
+        }
+        
+        void main() {
+            String s = fo<caret>o("");
+        }""");
+      final IntentionAction intentionAction = myFixture.getAvailableIntention(JavaBundle.message("intention.add.explicit.type.arguments.family"));
+      assertNull(intentionAction);
+    });
   }
 
   @Test

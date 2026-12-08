@@ -14,6 +14,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementFactory;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiExpressionList;
+import com.intellij.psi.PsiImplicitClass;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiMethodCallExpression;
 import com.intellij.psi.PsiModifier;
@@ -118,6 +119,7 @@ public final class AddTypeArgumentsFix extends MethodArgumentFix {
             final PsiClass containingClass = method.getContainingClass();
             if (containingClass == null) return null; // not actual method but some copy in DummyHolder, ignore
             if (method.hasModifierProperty(PsiModifier.STATIC)) {
+              if (containingClass instanceof PsiImplicitClass) return null;
               qualifierExpression = factory.createReferenceExpression(containingClass);
             }
             else {
