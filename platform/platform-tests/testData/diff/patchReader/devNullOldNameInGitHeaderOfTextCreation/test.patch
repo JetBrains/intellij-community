@@ -1,0 +1,6 @@
+diff --git /dev/null b/B.txt
+new file mode 100644
+--- /dev/null
++++ b/B.txt
+@@ -0,0 +1 @@
++new

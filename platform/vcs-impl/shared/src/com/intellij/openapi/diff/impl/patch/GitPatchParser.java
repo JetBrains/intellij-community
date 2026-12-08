@@ -40,6 +40,7 @@ public final class GitPatchParser {
 
   public static FilePatch parse(@NotNull String start, @NotNull ListIterator<String> iterator, boolean saveHunks)
     throws PatchSyntaxException {
+    int headerLineIndex = iterator.previousIndex();
     FilePatch patch = null;
     PatchReader.PatchContentParser contentParser = new PatchReader.PatchContentParser(saveHunks);
     PatchInfo patchInfo = parseGitHeader(start, iterator, contentParser);
@@ -62,6 +63,9 @@ public final class GitPatchParser {
       //maybe an exception should be thrown!
     }
     applyPatchInfo(patch, patchInfo);
+    if (patch.getBeforeName() == null || patch.getAfterName() == null) {
+      throw new PatchSyntaxException(headerLineIndex, VcsBundle.message("patch.can.t.detect.file.names.from.git.format.header.line"));
+    }
     return patch;
   }
 

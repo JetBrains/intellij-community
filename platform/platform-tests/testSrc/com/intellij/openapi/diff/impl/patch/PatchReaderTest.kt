@@ -131,6 +131,58 @@ class PatchReaderTest {
 
   @Test
   @Throws(Exception::class)
+  fun testDevNullNewNameInGitHeaderOfBinaryPatch() {
+    assertThrows(PatchSyntaxException::class.java) {
+      read()
+    }
+  }
+
+  @Test
+  @Throws(Exception::class)
+  fun testDevNullOldNameInGitHeaderOfBinaryPatch() {
+    assertThrows(PatchSyntaxException::class.java) {
+      read()
+    }
+  }
+
+  @Test
+  @Throws(Exception::class)
+  fun testDevNullNewNameInGitHeaderWithoutContent() {
+    assertThrows(PatchSyntaxException::class.java) {
+      read()
+    }
+  }
+
+  @Test
+  @Throws(Exception::class)
+  fun testDevNullOldNameInGitHeaderWithoutContent() {
+    assertThrows(PatchSyntaxException::class.java) {
+      read()
+    }
+  }
+
+  @Test
+  @Throws(Exception::class)
+  fun testDevNullNewNameInGitHeaderOfTextDeletion() {
+    val patch = read().allPatches.single()
+
+    assertTrue(patch.isDeletedFile)
+    assertEquals("A.txt", patch.beforeName)
+    assertEquals("A.txt", patch.afterName)
+  }
+
+  @Test
+  @Throws(Exception::class)
+  fun testDevNullOldNameInGitHeaderOfTextCreation() {
+    val patch = read().allPatches.single()
+
+    assertTrue(patch.isNewFile)
+    assertEquals("B.txt", patch.beforeName)
+    assertEquals("B.txt", patch.afterName)
+  }
+
+  @Test
+  @Throws(Exception::class)
   fun testIdeaPatchWithRevision() {
     val actual = read()
     val patch = actual.allPatches.single()
