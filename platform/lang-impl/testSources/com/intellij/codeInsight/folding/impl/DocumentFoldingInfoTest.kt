@@ -2,7 +2,9 @@
 package com.intellij.codeInsight.folding.impl
 
 import com.intellij.codeInsight.folding.CodeFoldingManager
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.application.readAction
@@ -12,6 +14,7 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.ex.EditorEx
+import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.impl.FoldingKeys
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.impl.text.AsyncEditorLoader
@@ -20,6 +23,7 @@ import com.intellij.openapi.fileEditor.impl.text.PsiAwareTextEditorProvider
 import com.intellij.openapi.fileEditor.impl.text.TextEditorState
 import com.intellij.openapi.fileEditor.impl.text.createAsyncEditorLoader
 import com.intellij.openapi.fileTypes.FileTypeManager
+import com.intellij.openapi.util.Disposer
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFileFactory
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -308,6 +312,30 @@ class DocumentFoldingInfoTest {
     }
   }
 
+  @Test
+  fun `initializing an editor skips another editor during its release`(): Unit = timeoutRunBlocking {
+    val state = collapsedState()
+    withEditor { releasedEditor ->
+      initializeFoldings(releasedEditor)
+      readAction { manager.readFoldingState(state, releasedEditor.document) }
+      withEditor(releasedEditor.document) { editor ->
+        withContext(Dispatchers.EDT) {
+          var listedWhileDisposed = false
+          var update: Runnable? = null
+          Disposer.register((releasedEditor as EditorImpl).disposable) {
+            listedWhileDisposed = releasedEditor.isDisposed && isListed(releasedEditor)
+            update = updateInBackground(editor)
+          }
+          manager.releaseFoldings(releasedEditor)
+          EditorFactory.getInstance().releaseEditor(releasedEditor)
+          assertThat(listedWhileDisposed).isTrue()
+          requireNotNull(update).run()
+          assertThat(methodRegion(editor).isExpanded).isFalse()
+        }
+      }
+    }
+  }
+
   private suspend fun collapsedState(): Element = withEditor { editor ->
     initializeFoldings(editor)
     withContext(Dispatchers.EDT) {
@@ -330,6 +358,19 @@ class DocumentFoldingInfoTest {
 
   private fun methodRegion(editor: Editor): FoldRegion =
     editor.foldingModel.allFoldRegions.first { it.startOffset == methodStart }
+
+  private fun isListed(editor: Editor): Boolean {
+    return EditorFactory.getInstance().editors(editor.document).anyMatch { it === editor }
+  }
+
+  private fun updateInBackground(editor: Editor): Runnable? {
+    val update = ApplicationManager.getApplication().executeOnPooledThread<Runnable?> {
+      ReadAction.computeBlocking<Runnable?, Throwable> {
+        manager.updateFoldRegionsAsync(editor, true)
+      }
+    }
+    return update.get()
+  }
 
   private suspend fun initializeFoldings(editor: Editor) {
     val update = readAction { manager.updateFoldRegionsAsync(editor, true) }

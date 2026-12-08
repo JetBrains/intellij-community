@@ -270,6 +270,7 @@ public final class CodeFoldingManagerImpl extends CodeFoldingManager implements 
     DocumentFoldingInfo documentFoldingInfo = getOrCreateDocumentFoldingInfo(document);
     EditorFactory.getInstance().editors(document, myProject)
       .filter(otherEditor -> otherEditor != editor && isFoldingsInitializedInEditor(otherEditor))
+      .filter(otherEditor -> !otherEditor.isDisposed())
       .findFirst()
       .ifPresent(otherEditor -> documentFoldingInfo.loadFromEditor(otherEditor));
     List<DocumentFoldingInfo.FoldingInfo>

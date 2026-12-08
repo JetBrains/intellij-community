@@ -37,6 +37,7 @@ import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.containers.FreezableArrayList;
 import com.intellij.util.text.StringTokenizer;
+import com.intellij.util.ui.EDT;
 import com.intellij.xml.util.XmlStringUtil;
 import org.jdom.Element;
 import org.jetbrains.annotations.NonNls;
@@ -108,9 +109,15 @@ final class DocumentFoldingInfo implements CodeFoldingState {
            myComputedModificationStamp == document.getModificationStamp();
   }
 
+  /**
+   * Loads the folding state of the editor.
+   * On the EDT, the editor must not be disposed.
+   * In a background read action, the EDT can release the editor during the call.
+   * Then the folding state can miss fold regions.
+   */
   void loadFromEditor(@NotNull Editor editor) {
     EditorThreading.Companion.assertInteractionAllowed();
-    LOG.assertTrue(!editor.isDisposed());
+    LOG.assertTrue(!EDT.isCurrentThreadEdt() || !editor.isDisposed());
     clear();
 
     int caretOffset = editor.getCaretModel().getOffset();
