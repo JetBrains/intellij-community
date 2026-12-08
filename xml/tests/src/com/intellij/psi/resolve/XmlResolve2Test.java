@@ -18,7 +18,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.FileWriter;
 
 import static com.intellij.codeInsight.HeavyJavaCodeInsightFixture.heavyJavaCodeInsightFixture;
@@ -76,18 +75,14 @@ public class XmlResolve2Test {
   }
 
   protected void checkResult(String name, final String text) throws Exception {
-    try {
-      String expectedText = heavyFixture.get().loadFile(name);
-      assertEquals(expectedText, text);
-    }
-    catch (Exception e) {
-      if (!(e instanceof FileNotFoundException)) throw e;
-      String fullName = BASE_PATH + name;
+    String fullName = BASE_PATH + name;
+    if (!new File(fullName).exists()) {
       try (FileWriter writer = new FileWriter(fullName)) {
         writer.write(text);
       }
       fail("No output text found. Created.");
     }
+    assertEquals(heavyFixture.get().loadFile(name), text);
   }
 
   @Test
