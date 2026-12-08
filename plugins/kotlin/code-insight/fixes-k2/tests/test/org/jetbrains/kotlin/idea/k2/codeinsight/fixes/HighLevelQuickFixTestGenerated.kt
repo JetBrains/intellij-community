@@ -20572,6 +20572,24 @@ abstract class HighLevelQuickFixTestGenerated {
                 }
 
                 @Test
+                @TestMetadata("boundCallableReferenceInOneOfReturns.kt")
+                fun testBoundCallableReferenceInOneOfReturns() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/boundCallableReferenceInOneOfReturns.kt")
+                }
+
+                @Test
+                @TestMetadata("callableReferenceCaretOnReference.kt")
+                fun testCallableReferenceCaretOnReference() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/callableReferenceCaretOnReference.kt")
+                }
+
+                @Test
+                @TestMetadata("callableReferenceInOneOfReturns.kt")
+                fun testCallableReferenceInOneOfReturns() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/callableReferenceInOneOfReturns.kt")
+                }
+
+                @Test
                 @TestMetadata("changeFunctionReturnTypeToFunctionType.kt")
                 fun testChangeFunctionReturnTypeToFunctionType() {
                     runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/changeFunctionReturnTypeToFunctionType.kt")
@@ -20719,6 +20737,12 @@ abstract class HighLevelQuickFixTestGenerated {
                 @TestMetadata("notApplicableToConstructor.kt")
                 fun testNotApplicableToConstructor() {
                     runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/notApplicableToConstructor.kt")
+                }
+
+                @Test
+                @TestMetadata("overloadedCallableReferenceInOneOfReturns.kt")
+                fun testOverloadedCallableReferenceInOneOfReturns() {
+                    runTest("../../../idea/tests/testData/quickfix/typeMismatch/typeMismatchOnReturnedExpression/overloadedCallableReferenceInOneOfReturns.kt")
                 }
 
                 @Test
