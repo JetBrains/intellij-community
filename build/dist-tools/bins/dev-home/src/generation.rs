@@ -12,7 +12,6 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::thread;
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context as _, Result, bail};
@@ -45,6 +44,11 @@ const RUNTIME_MODULE_REPOSITORY_PROPERTY: &str = "-Dintellij.platform.runtime.re
 
 /// The longest path that the native launcher and the IDE can open on Windows without the long-path prefix.
 const WINDOWS_PATH_LIMIT: usize = 259;
+/// The rename deadline of a new generation. On Windows a virus scanner can hold a new file for a moment.
+const RENAME_DEADLINE: Duration = Duration::from_secs(1);
+/// The rename deadline of an old generation. On Windows a held generation fails the rename, and the caller then takes
+/// the next place, so a long wait gives nothing.
+const TRASH_RENAME_DEADLINE: Duration = Duration::from_millis(200);
 
 static TRASH_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -195,21 +199,7 @@ fn move_to_trash(generation: &Path, generations: &Path) -> bool {
             break trash;
         }
     };
-    rename_with_retry(generation, &trash).is_ok()
-}
-
-/// Renames `from` to `to`. A virus scanner on Windows can hold a new file for a moment, so a failed rename tries twice
-/// more.
-fn rename_with_retry(from: &Path, to: &Path) -> io::Result<()> {
-    let mut result = fs::rename(from, to);
-    for _ in 0..2 {
-        if result.is_ok() {
-            break;
-        }
-        thread::sleep(Duration::from_millis(100));
-        result = fs::rename(from, to);
-    }
-    result
+    fscopy::rename_with_retry(generation, &trash, TRASH_RENAME_DEADLINE).is_ok()
 }
 
 /// One file of the new generation.
@@ -234,8 +224,7 @@ fn build(spec: &HomeSpec, store: &Store, generations: &Path, key: &str, fingerpr
         if generation != expected {
             check_paths(spec, &layout, &home_of(&generation, &spec.home_prefix))?;
         }
-        rename_with_retry(&staging, &generation)
-            .with_context(|| format!("cannot rename {} to {}", staging.display(), generation.display()))?;
+        fscopy::rename_with_retry(&staging, &generation, RENAME_DEADLINE)?;
         Ok(generation)
     });
     if result.is_err() {

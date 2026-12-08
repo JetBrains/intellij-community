@@ -5,7 +5,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 #[cfg(test)]
 mod tests;
@@ -235,6 +235,65 @@ pub fn resolve_links(path: &Path) -> io::Result<PathBuf> {
         Ok(strip_extended_path_prefix(resolved))
     } else {
         Ok(resolved)
+    }
+}
+
+/// The Windows error `ERROR_ACCESS_DENIED`.
+const ERROR_ACCESS_DENIED: i32 = 5;
+/// The Windows error `ERROR_SHARING_VIOLATION`.
+const ERROR_SHARING_VIOLATION: i32 = 32;
+/// The Windows error `ERROR_LOCK_VIOLATION`.
+const ERROR_LOCK_VIOLATION: i32 = 33;
+/// The first wait of [`rename_with_retry`]. Each next wait is two times longer, up to [`RETRY_MAX_DELAY`].
+const RETRY_FIRST_DELAY: Duration = Duration::from_millis(50);
+const RETRY_MAX_DELAY: Duration = Duration::from_secs(1);
+
+/// Renames `from` to `to` with [`fs::rename`].
+///
+/// On Windows, a process can hold a file of `from` or `to` open for a short time: an IDE that exits, or a virus
+/// scanner. So there the function retries a transient error until `deadline` is over. A transient error is
+/// `ERROR_ACCESS_DENIED`, `ERROR_SHARING_VIOLATION` or `ERROR_LOCK_VIOLATION`. The wait starts at 50 ms and doubles up to
+/// 1 s. After the deadline the function returns the last error. On other systems the function renames once.
+///
+/// The error names both paths and keeps the [`io::ErrorKind`] of the cause.
+pub fn rename_with_retry(from: &Path, to: &Path, deadline: Duration) -> io::Result<()> {
+    let is_transient: fn(&io::Error) -> bool = if cfg!(windows) {
+        is_transient_windows_error
+    } else {
+        |_: &io::Error| false
+    };
+    retry_transient(|| fs::rename(from, to), is_transient, deadline, &mut std::thread::sleep)
+        .map_err(|error| with_paths(&error, "rename", from, to))
+}
+
+fn is_transient_windows_error(error: &io::Error) -> bool {
+    matches!(
+        error.raw_os_error(),
+        Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)
+    )
+}
+
+/// Calls `operation` until it succeeds, until it fails with an error that is not transient, or until `deadline` is
+/// over. Then it returns the last result. The waits go through `sleep`, so a test can record them.
+fn retry_transient(
+    mut operation: impl FnMut() -> io::Result<()>,
+    is_transient: impl Fn(&io::Error) -> bool,
+    deadline: Duration,
+    sleep: &mut dyn FnMut(Duration),
+) -> io::Result<()> {
+    let start = Instant::now();
+    let mut delay = RETRY_FIRST_DELAY;
+    loop {
+        let error = match operation() {
+            Ok(()) => return Ok(()),
+            Err(error) => error,
+        };
+        let elapsed = start.elapsed();
+        if !is_transient(&error) || elapsed >= deadline {
+            return Err(error);
+        }
+        sleep(delay.min(deadline.saturating_sub(elapsed)));
+        delay = (delay * 2).min(RETRY_MAX_DELAY);
     }
 }
 

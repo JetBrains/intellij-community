@@ -1,8 +1,9 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 #[cfg(unix)]
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use super::*;
 
@@ -402,4 +403,82 @@ fn strip_extended_path_prefix_keeps_a_plain_path() {
     ] {
         assert_eq!(strip_extended_path_prefix(PathBuf::from(path)), PathBuf::from(expected), "{path}");
     }
+}
+
+fn sharing_violation() -> io::Error {
+    io::Error::from_raw_os_error(32)
+}
+
+fn is_sharing_violation(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(32)
+}
+
+#[test]
+fn retry_transient_retries_a_transient_error_with_a_doubled_wait() {
+    let mut calls = 0;
+    let mut waits = Vec::new();
+    let result = retry_transient(
+        || {
+            calls += 1;
+            if calls <= 2 { Err(sharing_violation()) } else { Ok(()) }
+        },
+        is_sharing_violation,
+        Duration::from_secs(60),
+        &mut |wait| waits.push(wait),
+    );
+    result.unwrap();
+    assert_eq!(calls, 3);
+    assert_eq!(waits, [Duration::from_millis(50), Duration::from_millis(100)]);
+}
+
+#[test]
+fn retry_transient_returns_an_error_that_is_not_transient_at_once() {
+    let mut calls = 0;
+    let mut waits = Vec::new();
+    let result = retry_transient(
+        || {
+            calls += 1;
+            Err(io::Error::new(io::ErrorKind::NotFound, "missing"))
+        },
+        is_sharing_violation,
+        Duration::from_secs(60),
+        &mut |wait| waits.push(wait),
+    );
+    assert_eq!(result.unwrap_err().kind(), io::ErrorKind::NotFound);
+    assert_eq!(calls, 1);
+    assert_eq!(waits, Vec::<Duration>::new());
+}
+
+#[test]
+fn retry_transient_returns_the_last_error_after_the_deadline() {
+    let mut calls = 0;
+    let result = retry_transient(
+        || {
+            calls += 1;
+            Err(io::Error::from_raw_os_error(32 + calls))
+        },
+        |error| error.raw_os_error().is_some_and(|code| code > 32),
+        Duration::from_millis(30),
+        &mut std::thread::sleep,
+    );
+    assert!(calls >= 2, "{calls} calls");
+    assert_eq!(result.unwrap_err().raw_os_error(), Some(32 + calls));
+}
+
+#[test]
+fn rename_with_retry_renames_and_names_both_paths_in_an_error() {
+    let temporary = tempfile::tempdir().unwrap();
+    let from = temporary.path().join("from");
+    let to = temporary.path().join("to");
+    write_file(&from, "content");
+    rename_with_retry(&from, &to, Duration::from_secs(1)).unwrap();
+    assert_eq!(fs::read_to_string(&to).unwrap(), "content");
+
+    let error = rename_with_retry(&from, &to, Duration::from_secs(1)).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    let message = error.to_string();
+    assert!(
+        message.starts_with(&format!("rename {} to {}: ", from.display(), to.display())),
+        "{message}"
+    );
 }
