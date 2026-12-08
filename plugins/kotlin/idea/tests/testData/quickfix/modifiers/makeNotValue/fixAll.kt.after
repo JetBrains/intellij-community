@@ -1,4 +1,4 @@
-// "Apply all 'Make class not value' fixes in file" "true"
+// "Apply all 'Remove modifier' fixes in file" "true"
 // K2_ERROR: FORBIDDEN_IDENTITY_EQUALS
 // K2_ERROR: FORBIDDEN_IDENTITY_EQUALS
 

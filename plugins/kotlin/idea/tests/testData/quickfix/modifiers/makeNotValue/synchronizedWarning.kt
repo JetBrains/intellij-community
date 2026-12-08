@@ -1,4 +1,4 @@
-// "Make 'Holder' not value" "true"
+// "Remove 'value' modifier" "true"
 // WITH_STDLIB
 // COMPILER_ARGUMENTS: -XXLanguage:-ProhibitSynchronizationByValueClassesAndPrimitives
 
@@ -8,4 +8,4 @@ value class Holder(val value: String)
 fun f(h: Holder) {
     synchronized(<caret>h) {}
 }
-// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.IdentityOperationOnValueClassFixFactories$MakeNotValueFix
+// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.IdentityOperationOnValueClassFixFactories$RemoveValueModifierFix

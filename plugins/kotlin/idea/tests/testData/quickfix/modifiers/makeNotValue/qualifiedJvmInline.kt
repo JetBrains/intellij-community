@@ -1,8 +1,8 @@
-// "Make 'Holder' not value" "true"
+// "Remove 'value' modifier" "true"
 // K2_ERROR: FORBIDDEN_IDENTITY_EQUALS
 
 @kotlin.jvm.JvmInline
 value class Holder(val value: String)
 
 fun f(any: Any, h: Holder) = any <caret>=== h
-// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.IdentityOperationOnValueClassFixFactories$MakeNotValueFix
+// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.IdentityOperationOnValueClassFixFactories$RemoveValueModifierFix

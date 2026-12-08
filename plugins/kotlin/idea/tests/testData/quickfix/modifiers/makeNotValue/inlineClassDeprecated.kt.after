@@ -1,7 +1,7 @@
-// "Make 'Holder' not inline" "true"
+// "Remove 'inline' modifier" "true"
 // K2_ERROR: FORBIDDEN_IDENTITY_EQUALS
 
 class Holder(val value: String)
 
 fun f(h1: Holder, h2: Holder) = h1 === h2
-// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.IdentityOperationOnValueClassFixFactories$MakeNotValueFix
+// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.IdentityOperationOnValueClassFixFactories$RemoveValueModifierFix

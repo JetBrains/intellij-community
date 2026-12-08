@@ -1,4 +1,4 @@
-// "Make 'Holder' not value" "true"
+// "Remove 'value' modifier" "true"
 // WITH_STDLIB
 // K2_ERROR: SYNCHRONIZED_BLOCK_ON_VALUE_CLASS_OR_PRIMITIVE_ERROR
 
@@ -10,4 +10,4 @@ fun f() {
     synchronized(<caret>h1) {
     }
 }
-// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.IdentityOperationOnValueClassFixFactories$MakeNotValueFix
+// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.IdentityOperationOnValueClassFixFactories$RemoveValueModifierFix

@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.analysis.api.types.classId
 import org.jetbrains.kotlin.analysis.api.types.isSubtypeOf
 import org.jetbrains.kotlin.analysis.api.types.withNullability
 import org.jetbrains.kotlin.idea.base.psi.KotlinPsiHeuristics
-import org.jetbrains.kotlin.idea.base.psi.removeModifierKeyword
 import org.jetbrains.kotlin.idea.base.resources.KotlinBundle
 import org.jetbrains.kotlin.idea.codeinsight.api.applicable.intentions.KotlinPsiUpdateModCommandAction
 import org.jetbrains.kotlin.idea.codeinsight.api.applicators.fixes.KotlinQuickFixFactory
@@ -29,6 +28,7 @@ import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtElement
+import org.jetbrains.kotlin.psi.KtModifierListOwner
 import org.jetbrains.kotlin.psi.KtPsiFactory
 
 /**
@@ -57,17 +57,17 @@ internal object IdentityOperationOnValueClassFixFactories {
 
     val synchronizedBlockOnValueClassOrPrimitiveErrorFactory =
         KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.SynchronizedBlockOnValueClassOrPrimitiveError ->
-            listOfNotNull(createMakeNotValueFix(diagnostic.valueClassOrPrimitive))
+            listOfNotNull(createRemoveValueModifierFix(diagnostic.valueClassOrPrimitive))
         }
 
     val synchronizedBlockOnValueClassOrPrimitiveWarningFactory =
         KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.SynchronizedBlockOnValueClassOrPrimitiveWarning ->
-            listOfNotNull(createMakeNotValueFix(diagnostic.valueClassOrPrimitive))
+            listOfNotNull(createRemoveValueModifierFix(diagnostic.valueClassOrPrimitive))
         }
 
     val identitySensitiveOperationsWithValueTypeFactory =
         KotlinQuickFixFactory.ModCommandBased { diagnostic: KaFirDiagnostic.IdentitySensitiveOperationsWithValueType ->
-            listOfNotNull(createMakeNotValueFix(diagnostic.type))
+            listOfNotNull(createRemoveValueModifierFix(diagnostic.type))
         }
 
     context(_: KaSession)
@@ -86,7 +86,7 @@ internal object IdentityOperationOnValueClassFixFactories {
             if (areComparableByEquality(leftType, rightType)) {
                 add(ReplaceIdentityEqualityWithEqualityFix(binaryExpression, equalityOperator))
             }
-            createMakeNotValueFix(leftType, rightType)?.let(::add)
+            createRemoveValueModifierFix(leftType, rightType)?.let(::add)
         }
     }
 
@@ -106,14 +106,13 @@ internal object IdentityOperationOnValueClassFixFactories {
      * With two different value classes, or with a primitive operand, the operation stays forbidden after the fix.
      */
     context(_: KaSession)
-    private fun createMakeNotValueFix(vararg types: KaType): MakeNotValueFix? {
+    private fun createRemoveValueModifierFix(vararg types: KaType): RemoveValueModifierFix? {
         if (types.any { it.classId in KaStandardTypeClassIds.PRIMITIVES }) return null
         val valueClasses = types.mapNotNullTo(LinkedHashSet()) { it.valueClassSymbol() }
         val valueClass = valueClasses.singleOrNull() ?: return null
-        return createMakeNotValueFix(valueClass)
+        return createRemoveValueModifierFix(valueClass)
     }
 
-    context(_: KaSession)
     private fun KaType.valueClassSymbol(): KaNamedClassSymbol? =
         ((this as? KaClassType)?.symbol as? KaNamedClassSymbol)?.takeIf { it.isInline || it.isValue }
 
@@ -121,8 +120,7 @@ internal object IdentityOperationOnValueClassFixFactories {
      * Removing the modifier keeps the code green only for a final value class in the project sources with no value supertype:
      * a value subclass cannot extend an identity class, and an identity class cannot extend a value class.
      */
-    context(_: KaSession)
-    private fun createMakeNotValueFix(valueClass: KaNamedClassSymbol): MakeNotValueFix? {
+    private fun createRemoveValueModifierFix(valueClass: KaNamedClassSymbol): RemoveValueModifierFix? {
         if (valueClass.modality != KaSymbolModality.FINAL) return null
         if (valueClass.isExpect || valueClass.isActual) return null
         if (valueClass.classKind != KaClassKind.CLASS && valueClass.classKind != KaClassKind.OBJECT) return null
@@ -134,7 +132,7 @@ internal object IdentityOperationOnValueClassFixFactories {
             declaration.hasModifier(KtTokens.INLINE_KEYWORD) -> KtTokens.INLINE_KEYWORD
             else -> return null
         }
-        return MakeNotValueFix(declaration, modifier)
+        return RemoveValueModifierFix(declaration, modifier)
     }
 
     private class ReplaceIdentityEqualityWithEqualityFix(
@@ -156,23 +154,14 @@ internal object IdentityOperationOnValueClassFixFactories {
     /**
      * Removes the `value` modifier, or the deprecated `inline` modifier, and the `@JvmInline` annotation from a class.
      */
-    private class MakeNotValueFix(
+    private class RemoveValueModifierFix(
         element: KtClassOrObject,
-        private val modifier: KtModifierKeywordToken,
-    ) : KotlinPsiUpdateModCommandAction.ElementContextless<KtClassOrObject>(element) {
+        modifier: KtModifierKeywordToken,
+    ) : RemoveModifierFixBase(element, modifier, isRedundant = false) {
 
-        override fun getFamilyName(): @IntentionFamilyName String = KotlinBundle.message("make.class.not.value")
-
-        override fun getActionPresentation(context: ActionContext, element: KtClassOrObject): Presentation? {
-            if (!element.hasModifier(modifier)) return null
-            return Presentation.of(
-                KotlinBundle.message("make.0.not.1", RemoveModifierFixBase.getElementName(element), modifier.value)
-            )
-        }
-
-        override fun invoke(context: ActionContext, element: KtClassOrObject, updater: ModPsiUpdater) {
+        override fun invoke(context: ActionContext, element: KtModifierListOwner, updater: ModPsiUpdater) {
             KotlinPsiHeuristics.findAnnotation(element, StandardKotlinNames.Jvm.JvmInline)?.delete()
-            element.removeModifierKeyword(modifier)
+            super.invoke(context, element, updater)
         }
     }
 }
