@@ -7,6 +7,8 @@ import org.jetbrains.annotations.Nullable;
 
 class ExtensionApplicationPluginAccessor implements ApplicationPluginAccessor {
 
+  private static final boolean is64OrBetter = GradleVersionUtil.isCurrentGradleAtLeast("6.4");
+
   private final Project myGradleProject;
 
   ExtensionApplicationPluginAccessor(Project gradleProject) {
@@ -17,6 +19,11 @@ class ExtensionApplicationPluginAccessor implements ApplicationPluginAccessor {
   public @Nullable String getMainClass() {
     JavaApplication javaApplicationExtension = myGradleProject.getExtensions().findByType(JavaApplication.class);
     if (javaApplicationExtension == null) return null;
-    return javaApplicationExtension.getMainClass().get();
+    // JavaApplication#getMainClass was added in Gradle 6.4
+    if (is64OrBetter) {
+      return javaApplicationExtension.getMainClass().get();
+    }
+    // JavaApplication#getMainClassName was removed in Gradle 8.0
+    return GradleReflectionUtil.getValue(javaApplicationExtension, "getMainClassName", String.class);
   }
 }
