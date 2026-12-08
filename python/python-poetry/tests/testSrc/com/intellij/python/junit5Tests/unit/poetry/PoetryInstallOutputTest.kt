@@ -32,6 +32,21 @@ class PoetryInstallOutputTest {
   }
 
   @Test // junit5-skill
+  fun `package operations accept the bullet of Poetry before 1_8`() {
+    val output = """
+        • Installing fresh (3.0)
+        • Updating updated (1.0 -> 2.0)
+        • Skipping skipped (5.0): Already installed
+    """.trimIndent()
+
+    val (packages, requirements) = parsePoetryInstallDryRun(output)
+
+    assertThat(packages).extracting({ it.name }, { it.version })
+      .containsExactly(tuple("updated", "1.0"), tuple("skipped", "5.0"))
+    assertThat(requirements.map { it.presentableText }).containsExactly("fresh==3.0", "updated==2.0", "skipped==5.0")
+  }
+
+  @Test // junit5-skill
   fun `non-operation lines do not become packages`() {
     val output = """
       Resolving dependencies... (0.2s)

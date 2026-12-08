@@ -49,7 +49,7 @@ private val VERSION_2 = "2.0.0".toVersion()
 private val POETRY_EXCLUDE_NON_DIGITS_REGEX = Regex("""\D+$""")
 private val POETRY_PROJECT_MUTATING_COMMANDS = setOf("add", "config", "init", "install", "lock", "new", "remove", "update")
 private val POETRY_INSTALL_OPERATION = Regex(
-  """\s*-\s+(Installing|Updating|Downgrading|Skipping)\s+([A-Za-z0-9][A-Za-z0-9._-]*)\s+\((.+?)\)(?::\s*(.*))?\s*"""
+  """\s*[-\u2022]\s+(Installing|Updating|Downgrading|Skipping)\s+([A-Za-z0-9][A-Za-z0-9._-]*)\s+\((.+?)\)(?::\s*(.*))?\s*"""
 )
 private val POETRY_UPDATE_ARROW = Regex("""\s+->(?:\s+|$)""")
 
