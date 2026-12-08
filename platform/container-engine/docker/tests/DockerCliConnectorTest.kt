@@ -5,6 +5,7 @@ import com.intellij.platform.containerEngine.ContainerExecRequest
 import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineCliOutput
+import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.EngineConnector
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
@@ -13,6 +14,8 @@ import com.intellij.platform.containerEngine.testFramework.FixtureCliLauncher
 import com.intellij.platform.containerEngine.testFramework.TestAccessEnvironment
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -77,6 +80,43 @@ class DockerCliConnectorTest : EngineCliContractTest() {
   fun `discovery marks the current context as the default of the tool`() {
     val candidates = success(runBlocking { DockerEngineProvider(FixtureCliLauncher("context-ls")).discover(TestAccessEnvironment) }).value
     assertEquals(listOf("desktop-linux"), candidates.filter { it.isToolDefault }.map { DockerConnectionParameters.of(it.parameters).context })
+  }
+
+  @Test
+  fun `the tool default is the current context and runs the executable of the parameters`() {
+    val launcher = FixtureCliLauncher("context-ls", "context-ls")
+    val provider = DockerEngineProvider(launcher)
+
+    val parameters = DockerConnectionParameters(executable = "/opt/docker").toMap()
+    val custom = runBlocking { provider.toolDefaultContext(TestAccessEnvironment, parameters) }
+    val default = runBlocking { provider.toolDefaultContext(TestAccessEnvironment, emptyMap()) }
+
+    assertEquals("desktop-linux", success(custom).value)
+    assertEquals("desktop-linux", success(default).value)
+    assertEquals(
+      listOf(listOf("/opt/docker", "context", "ls", "--format", "json"), listOf("docker", "context", "ls", "--format", "json")),
+      launcher.calls,
+    )
+  }
+
+  @Test
+  fun `the tool default without a current context is a missing prerequisite`() {
+    val output = EngineCliOutput(0, """{"Name":"colima"}""".encodeToByteArray(), "")
+    val launcher = FixtureCliLauncher().apply { runResult = EngineResult.Success(output) }
+
+    val result = runBlocking { DockerEngineProvider(launcher).toolDefaultContext(TestAccessEnvironment, emptyMap()) }
+
+    val missing = assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result)
+    assertEquals("The tool docker did not report its default context.", missing.reason)
+    assertFalse(missing.isExecutableAbsent)
+  }
+
+  @Test
+  fun `the display name of a context is the name of its candidate`() {
+    val provider = DockerEngineProvider(FixtureCliLauncher("context-ls"))
+    val candidate = success(runBlocking { provider.discover(TestAccessEnvironment) }).value.first { it.isToolDefault }
+    assertEquals(candidate.name, provider.displayNameOfContext("desktop-linux"))
+    assertEquals(provider.displayName, provider.displayNameOfContext(null))
   }
 
   @Test

@@ -45,7 +45,7 @@ class ContainerCliCommandLineTest {
       EngineResult.Success(checkNotNull(connector(launcher).operations(connection)))
     }
     val environment = FakeEnvironment(listOf(connection(providerId, parameters)), provider)
-    val descriptor = ContainerEelRoots.descriptorOf(providerId, FULL_ID, CONNECTION_ID)!!
+    val descriptor = ContainerEelRoots.descriptorOf(providerId, FULL_ID, CONNECTION_KEY)!!
     val machine = ContainerEelMachines(scope, environment, shellOpeningStarter { FakeSession().session }).machine(descriptor)!!
     machine.toEelApi(descriptor)
     launcher.commandLines
@@ -109,7 +109,7 @@ class ContainerCliCommandLineTest {
         val operations = checkNotNull(DockerCliConnector(launcher).operations(connection(DOCKER_PROVIDER_ID)))
         val environment = FakeEnvironment(listOf(connection(DOCKER_PROVIDER_ID)),
                                           FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(operations) })
-        resolveDeployTarget(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!, environment)
+        resolveDeployTarget(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!, environment)
       }
     }
     assertEquals(ContainerEelUnavailableException.Reason.NOT_RUNNING, error.reason)
@@ -126,7 +126,7 @@ class ContainerCliCommandLineTest {
         val operations = checkNotNull(DockerCliConnector(launcher).operations(connection(DOCKER_PROVIDER_ID)))
         val environment = FakeEnvironment(listOf(connection(DOCKER_PROVIDER_ID)),
                                           FakeProvider(DOCKER_PROVIDER_ID) { EngineResult.Success(operations) })
-        resolveDeployTarget(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!, environment)
+        resolveDeployTarget(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!, environment)
       }
     }
     assertEquals(ContainerEelUnavailableException.Reason.MISSING_CONTAINER, error.reason)

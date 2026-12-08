@@ -110,7 +110,10 @@ private suspend fun spawn(api: EelApi, executable: String, arguments: List<Strin
 }
 
 private fun missingExecutable(api: EelApi, executable: String): EngineResult.MissingPrerequisite =
-  EngineResult.MissingPrerequisite(ContainerEngineBundle.message("engine.cli.executable.not.found", executable, api.descriptor.name))
+  EngineResult.MissingPrerequisite(
+    ContainerEngineBundle.message("engine.cli.executable.not.found", executable, api.descriptor.name),
+    isExecutableAbsent = true,
+  )
 
 private suspend fun collect(process: EelProcess): EngineResult<EngineCliOutput> = coroutineScope {
   var ended = false

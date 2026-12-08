@@ -40,7 +40,7 @@ internal fun interface ContainerSessionStarter {
 }
 
 /**
- * The IJent machine of one container of a saved engine connection. [descriptor] is its only descriptor.
+ * The IJent machine of one container of an engine connection. [descriptor] is its only descriptor.
  *
  * The construction and [ijentSessionState] do no I/O. Only [toEelApi] and [getIjentSession] deploy IJent.
  *
@@ -51,7 +51,7 @@ internal fun interface ContainerSessionStarter {
  *   the next call deploys a new session.
  * - [IjentSessionState.Failed]: the last deployment failed. The next call deploys again. The machine never retries by itself.
  *
- * Each deployment reads the saved connection again and inspects the container again.
+ * Each deployment resolves the connection again and inspects the container again.
  * When the deployment shell or the remote agent exits, the deployment throws a [ContainerEelUnavailableException]
  * with the cause and the stderr, see [agentExitFailureOrNull].
  * The scope of the sessions is [scope], a child scope of the resolver. Its cancellation ends the sessions.

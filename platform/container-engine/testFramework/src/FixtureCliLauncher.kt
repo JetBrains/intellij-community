@@ -36,7 +36,7 @@ class FixtureCliLauncher(vararg stems: String) : EngineCliLauncher {
   override suspend fun run(accessEnvironment: EelDescriptor, executable: String, arguments: List<String>): EngineResult<EngineCliOutput> {
     calls += listOf(executable) + arguments
     if (absentExecutable) {
-      return EngineResult.MissingPrerequisite("no $executable")
+      return EngineResult.MissingPrerequisite("no $executable", isExecutableAbsent = true)
     }
     runResult?.let { return it }
     return EngineResult.Success(fixture(stems.removeFirst()))

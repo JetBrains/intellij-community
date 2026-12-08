@@ -16,6 +16,7 @@ import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.firstConnectorOperations
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -298,6 +299,39 @@ abstract class EngineCliContractTest {
   fun `connection parameters survive the map form`() {
     assertEquals(fullParameters, parametersRoundTrip(fullParameters))
     assertEquals(emptyMap<String, String>(), parametersRoundTrip(mapOf(selectorKey to " ")))
+  }
+
+  @Test
+  fun `the context of the parameters and the parameters of a context are inverse`() {
+    val provider = provider(FixtureCliLauncher())
+    val context = checkNotNull(provider.contextOf(fullParameters))
+    assertEquals(mapOf(selectorKey to context), provider.parametersOfContext(context))
+    assertEquals(context, provider.contextOf(provider.parametersOfContext(context)))
+    assertEquals(context, provider.contextOf(fullParameters + (selectorKey to context)))
+  }
+
+  @Test
+  fun `a blank context is the same as no context`() {
+    val provider = provider(FixtureCliLauncher())
+    assertNull(provider.contextOf(emptyMap()))
+    assertNull(provider.contextOf(mapOf(selectorKey to " ")))
+    assertEquals(emptyMap<String, String>(), provider.parametersOfContext(null))
+    assertEquals(emptyMap<String, String>(), provider.parametersOfContext(" "))
+  }
+
+  @Test
+  fun `the tool default of an absent tool is the missing prerequisite with the absent executable`() {
+    val launcher = FixtureCliLauncher().apply { absentExecutable = true }
+    val result = runBlocking { provider(launcher).toolDefaultContext(TestAccessEnvironment, emptyMap()) }
+    assertTrue(assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result).isExecutableAbsent)
+  }
+
+  @Test
+  fun `the tool default of a tool that did not answer is the result of the launcher`() {
+    val timeout = EngineResult.MissingPrerequisite("$defaultExecutable did not answer")
+    val launcher = FixtureCliLauncher().apply { runResult = timeout }
+    assertSame(timeout, runBlocking { provider(launcher).toolDefaultContext(TestAccessEnvironment, emptyMap()) })
+    assertFalse(timeout.isExecutableAbsent)
   }
 
   // endregion

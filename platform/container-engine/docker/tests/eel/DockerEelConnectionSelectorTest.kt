@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.docker.eel
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
 import com.intellij.platform.containerEngine.docker.DockerDefaultEndpoint
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource
 class DockerEelConnectionSelectorTest {
   private val containerId = DockerEelPathFormat.ContainerIdentifier.Id("abc123def456")
   private val devcontainerId = DockerEelPathFormat.ContainerIdentifier.DevcontainerId("abc123def456")
-  private val connectionId = EngineConnectionId("3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c")
+  private val connectionKey = EngineConnectionKey("3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c")
 
   private fun formats(isWindows: Boolean): List<Pair<DockerEelPathFormat, DockerEelPathFormat.ContainerIdentifier>> =
     listOf(DockerEelPathFormat.Standard(isWindows) to containerId, DockerEelPathFormat.Devcontainer(isWindows) to devcontainerId)
@@ -31,8 +31,8 @@ class DockerEelConnectionSelectorTest {
       DockerEndpointSelector.Endpoint("ssh://user@host:22/var/run/docker.sock"),
       DockerEndpointSelector.Endpoint("wsl://Ubuntu-22.04"),
       DockerEndpointSelector.Endpoint("sshcfg://my-docker-host"),
-      DockerEndpointSelector.Connection(connectionId),
-      DockerEndpointSelector.Connection(EngineConnectionId("My Engine/~:@")),
+      DockerEndpointSelector.Connection(connectionKey),
+      DockerEndpointSelector.Connection(EngineConnectionKey("My Engine/~:@")),
     )
     for ((format, identifier) in formats(isWindows)) {
       for (selector in selectors) {
@@ -51,14 +51,14 @@ class DockerEelConnectionSelectorTest {
   @ValueSource(booleans = [false, true])
   fun `a connection path has the connection selector and no endpoint`(isWindows: Boolean) {
     val format = DockerEelPathFormat.Standard(isWindows)
-    val path = format.buildRootPath(containerId, DockerEndpointSelector.Connection(connectionId))
+    val path = format.buildRootPath(containerId, DockerEndpointSelector.Connection(connectionKey))
 
     assertEquals("${format.pathPrefix}abc123def456@c~3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c", path.stringRoot)
     assertNull(path.endpoint)
 
     val descriptor = path.toEelDescriptor()
     assertInstanceOf(DockerContainerEelDescriptor::class.java, descriptor)
-    assertEquals(connectionId, descriptor.connectionId)
+    assertEquals(connectionKey, descriptor.connectionKey)
     assertEquals(DOCKER_PROVIDER_ID, descriptor.providerId)
     assertEquals("abc123def456", descriptor.containerId)
     assertNull(descriptor.endpoint)
@@ -68,10 +68,10 @@ class DockerEelConnectionSelectorTest {
   @Test
   fun `an escaped connection id stays in one segment`() {
     val format = DockerEelPathFormat.Standard(false)
-    val path = format.buildRootPath(containerId, DockerEndpointSelector.Connection(EngineConnectionId("My Engine/~:@"))) + "/x"
+    val path = format.buildRootPath(containerId, DockerEndpointSelector.Connection(EngineConnectionKey("My Engine/~:@"))) + "/x"
 
     assertEquals($$"/$docker.ij/abc123def456@c~~4dy~20~45ngine~2f~~~3a~40/x", path.toString())
-    assertEquals(DockerEndpointSelector.Connection(EngineConnectionId("My Engine/~:@")), format.parse(path.toString())?.selector)
+    assertEquals(DockerEndpointSelector.Connection(EngineConnectionKey("My Engine/~:@")), format.parse(path.toString())?.selector)
   }
 
   @ParameterizedTest
@@ -81,12 +81,12 @@ class DockerEelConnectionSelectorTest {
 
     val endpoint = format.parse("${format.pathPrefix}abc123def456@u~var~run~docker.sock/home")
     assertEquals(DockerEndpointSelector.Endpoint("unix:///var/run/docker.sock"), endpoint?.selector)
-    assertNull(endpoint!!.toEelDescriptor().connectionId)
+    assertNull(endpoint!!.toEelDescriptor().connectionKey)
 
     val default = format.parse("${format.pathPrefix}abc123def456@/home")
     assertEquals(DockerEndpointSelector.Default, default?.selector)
     assertEquals(DockerDefaultEndpoint.current, default!!.endpoint)
-    assertNull(default.toEelDescriptor().connectionId)
+    assertNull(default.toEelDescriptor().connectionKey)
   }
 
   @Test

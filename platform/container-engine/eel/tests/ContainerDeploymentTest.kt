@@ -57,7 +57,7 @@ class ContainerDeploymentTest {
     val operations = RecordingOperations(EngineResult.Success(snapshot(providerId, ContainerState.RUNNING)))
     val provider = FakeProvider(providerId) { EngineResult.Success(operations) }
     val environment = FakeEnvironment(listOf(connection(providerId)), provider)
-    return Setup(ContainerEelRoots.descriptorOf(providerId, FULL_ID, CONNECTION_ID)!!, operations, provider, environment)
+    return Setup(ContainerEelRoots.descriptorOf(providerId, FULL_ID, CONNECTION_KEY)!!, operations, provider, environment)
   }
 
   private fun Setup.machine(starter: ContainerSessionStarter): ContainerEelMachine =
@@ -231,11 +231,11 @@ class ContainerDeploymentTest {
   }
 
   @Test
-  fun `an unknown connection, an absent store, an absent provider and a provider mismatch give their failures`(): Unit = timeoutRunBlocking {
+  fun `a missing connection and a missing provider give their failures`(): Unit = timeoutRunBlocking {
     val cases = listOf<Pair<(Setup) -> Unit, Reason>>(
       { s: Setup -> s.environment.connections = listOf(connection(DOCKER_PROVIDER_ID).copy(id = EngineConnectionId("other"))) } to Reason.CONNECTION_NOT_FOUND,
       { s: Setup -> s.environment.connections = null } to Reason.CONNECTION_NOT_FOUND,
-      { s: Setup -> s.environment.connections = listOf(connection(PODMAN_PROVIDER_ID)) } to Reason.PROVIDER_MISMATCH,
+      { s: Setup -> s.environment.connections = listOf(connection(PODMAN_PROVIDER_ID)) } to Reason.CONNECTION_NOT_FOUND,
     )
     for ((change, reason) in cases) {
       val setup = setup()
@@ -275,7 +275,7 @@ class ContainerDeploymentTest {
   fun `the machine checks the descriptor`(): Unit = timeoutRunBlocking {
     val setup = setup()
     val machine = setup.machine(failingStarter)
-    val other = ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!
+    val other = ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!
     assertThrows<IllegalStateException> { machine.toEelApi(other) }
   }
 }

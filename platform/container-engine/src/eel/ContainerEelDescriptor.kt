@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.eel
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.eel.EelPathBoundDescriptor
 import org.jetbrains.annotations.ApiStatus
@@ -21,11 +21,11 @@ interface ContainerEelDescriptor : EelPathBoundDescriptor {
   val containerId: String
 
   /**
-   * The saved engine connection that the root path names, see [EngineConnectionSelector].
+   * The key of the engine connection that the root path names, see [EngineConnectionSelector].
    *
    * The value is null when the root path uses another selector kind, for example a Docker endpoint of the Docker plugin.
    */
-  val connectionId: EngineConnectionId?
+  val connectionKey: EngineConnectionKey?
 
   /** The root path without the inner path. It uses forward slashes. */
   val rootPathString: String

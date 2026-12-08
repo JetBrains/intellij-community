@@ -11,6 +11,7 @@ import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineCliOutput
 import com.intellij.platform.containerEngine.EngineConnection
 import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
@@ -19,11 +20,23 @@ import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.EelProcess
 import com.intellij.platform.ijent.IjentPosixApi
 import com.intellij.platform.ijent.IjentSession
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.lang.reflect.Proxy
+import kotlin.time.Duration
 
 internal const val FULL_ID: String = "d0396f2b21d49647b0db5d413b5ea0ce3f871c580ba44feaa5ec1cb43b117795"
 internal const val SHORT_ID: String = "d0396f2b21d4"
-internal val CONNECTION_ID: EngineConnectionId = EngineConnectionId("3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c")
+
+/** The ID of the saved record of [connection]. It differs from its key. */
+internal val CONNECTION_ID: EngineConnectionId = EngineConnectionId("record-1")
+
+/** The key of [CONNECTION_ID]. A path of a test holds it. */
+internal val CONNECTION_KEY: EngineConnectionKey = EngineConnectionKey("key-record-1")
+
+/** The key of an engine connection of a test. It differs from the ID of the connection. */
+internal val EngineConnection.key: EngineConnectionKey get() = EngineConnectionKey("key-${id.value}")
 
 /** An access environment that the tests never reach. */
 internal object FakeAccessEnvironment : EelDescriptor {
@@ -111,25 +124,41 @@ internal class FakeProvider(
 ) : EngineProvider {
   override val displayName: String get() = "Fake ${id.value}"
 
-  override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> = throw AssertionError("Unexpected discovery")
+  override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> =
+    throw AssertionError("Unexpected discovery")
 
   override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> = operationsResult(connection)
 }
 
+/**
+ * An environment whose effective connections are [connections]. It runs no discovery.
+ * [resolveConnection] finds a connection by its provider and its key.
+ */
 internal class FakeEnvironment(
   @Volatile var connections: List<EngineConnection>?,
   vararg providers: EngineProvider,
 ) : ContainerDeployEnvironment {
   private val providers = providers.toList()
 
-  override fun connections(): List<EngineConnection>? = connections
+  override suspend fun <R> listEffective(discoveryTimeout: Duration, listing: suspend (EffectiveConnection) -> R): EffectiveListing<R> =
+    coroutineScope {
+      val entries = connections.orEmpty().map { EffectiveConnection(it, it.key) }
+      EffectiveListing(entries.map { entry -> async { entry to listing(entry) } }.awaitAll(), isDetectionFailed = false)
+    }
+
+  override suspend fun resolveConnection(providerId: EngineProviderId, key: EngineConnectionKey): EngineConnection? =
+    connections?.firstOrNull { it.providerId == providerId && it.key == key }
 
   override fun findProvider(id: EngineProviderId): EngineProvider? = providers.firstOrNull { it.id == id }
 }
 
 /** An environment that fails on each call. A machine that uses it proves that its resolution does no I/O. */
 internal object FailingEnvironment : ContainerDeployEnvironment {
-  override fun connections(): List<EngineConnection>? = throw AssertionError("Unexpected read of the connections")
+  override suspend fun <R> listEffective(discoveryTimeout: Duration, listing: suspend (EffectiveConnection) -> R): EffectiveListing<R> =
+    throw AssertionError("Unexpected read of the connections")
+
+  override suspend fun resolveConnection(providerId: EngineProviderId, key: EngineConnectionKey): EngineConnection? =
+    throw AssertionError("Unexpected resolution of the key $key")
 
   override fun findProvider(id: EngineProviderId): EngineProvider? = throw AssertionError("Unexpected lookup of the provider $id")
 }

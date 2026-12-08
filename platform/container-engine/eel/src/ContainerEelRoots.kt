@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.eel.impl
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
 import com.intellij.platform.containerEngine.docker.eel.DockerContainerEelDescriptor
@@ -20,10 +20,10 @@ import org.jetbrains.annotations.ApiStatus
 import java.net.URI
 
 /**
- * The container roots that this module serves: a root path that names a saved engine connection.
+ * The container roots that this module serves: a root path that holds the key of an engine connection.
  *
- * - Docker: `/$docker.ij/<short ID>@c~<connection ID>`, see [DockerEndpointSelector.Connection].
- * - Podman: `/$podman.ij/<short ID>@c~<connection ID>`.
+ * - Docker: `/$docker.ij/<short ID>@c~<connection key>`, see [DockerEndpointSelector.Connection].
+ * - Podman: `/$podman.ij/<short ID>@c~<connection key>`.
  *
  * On Windows, the roots have the UNC form `//docker.ij/` and `//podman.ij/`.
  * The Docker plugin serves the other Docker roots: the empty selector, an endpoint selector, and each Dev Container root.
@@ -32,19 +32,19 @@ import java.net.URI
 @ApiStatus.Internal
 object ContainerEelRoots {
   /**
-   * Returns the descriptor of the container [containerId] of the saved connection [connectionId] of [providerId].
+   * Returns the descriptor of the container [containerId] of the engine with the key [connectionKey] of [providerId].
    *
    * @param containerId the full or the short container ID. The root path holds its first [ContainerEelPathSyntax.CONTAINER_ID_LENGTH] characters.
    * @return null when this module does not know [providerId] or [containerId] is not a valid container ID.
    */
-  fun descriptorOf(providerId: EngineProviderId, containerId: String, connectionId: EngineConnectionId): ContainerEelDescriptor? {
+  fun descriptorOf(providerId: EngineProviderId, containerId: String, connectionKey: EngineConnectionKey): ContainerEelDescriptor? {
     val shortId = containerId.take(ContainerEelPathSyntax.CONTAINER_ID_LENGTH)
     return try {
       when (providerId) {
         DOCKER_PROVIDER_ID -> DockerEelPathFormat.Standard()
-          .buildRootPath(DockerEelPathFormat.ContainerIdentifier.Id(shortId), DockerEndpointSelector.Connection(connectionId))
+          .buildRootPath(DockerEelPathFormat.ContainerIdentifier.Id(shortId), DockerEndpointSelector.Connection(connectionKey))
           .toEelDescriptor()
-        PODMAN_PROVIDER_ID -> PodmanEelDescriptor(PodmanEelPathFormat().buildRootPath(shortId, connectionId))
+        PODMAN_PROVIDER_ID -> PodmanEelDescriptor(PodmanEelPathFormat().buildRootPath(shortId, connectionKey))
         else -> null
       }
     }

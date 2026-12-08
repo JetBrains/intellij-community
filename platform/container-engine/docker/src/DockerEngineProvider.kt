@@ -26,25 +26,48 @@ internal class DockerEngineProvider(private val launcher: EngineCliLauncher = Ee
   override val toolName: String
     get() = DockerCli.DEFAULT_EXECUTABLE
 
+  override fun contextOf(parameters: Map<String, String>): String? = DockerConnectionParameters.of(parameters).context
+
+  override fun parametersOfContext(context: String?): Map<String, String> =
+    DockerConnectionParameters(context = context?.takeIf { it.isNotBlank() }).toMap()
+
+  override fun displayNameOfContext(context: String?): String =
+    if (context == null) displayName else ContainerEngineDockerBundle.message("docker.candidate.name", context)
+
   /**
    * Returns one candidate for each context of `docker context ls`. The current context is the default of the tool.
    * A CLI that is absent, fails or does not answer gives the result of the launcher or of the parser.
    */
-  override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> {
-    val arguments = DockerCli.contextListArguments()
-    val listed = launcher.runAndParse(accessEnvironment, DockerCli.DEFAULT_EXECUTABLE, arguments, DockerCli::parseContexts)
-    return listed.mapSuccess { contexts ->
+  override suspend fun discover(accessEnvironment: EelDescriptor): EngineResult<List<EngineCandidate>> =
+    listContexts(accessEnvironment, DockerCli.DEFAULT_EXECUTABLE).mapSuccess { contexts ->
       contexts.map { context ->
         EngineCandidate(
-          name = ContainerEngineDockerBundle.message("docker.candidate.name", context.name),
+          name = displayNameOfContext(context.name),
           providerId = DOCKER_PROVIDER_ID,
           accessEnvironment = accessEnvironment,
-          parameters = DockerConnectionParameters(context = context.name).toMap(),
+          parameters = parametersOfContext(context.name),
           isToolDefault = context.current,
         )
       }
     }
+
+  /**
+   * Runs the same `docker context ls` as [discover], with the executable of [parameters]. The current context is the default.
+   * A list without a current context is a [EngineResult.MissingPrerequisite].
+   */
+  override suspend fun toolDefaultContext(accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineResult<String?> {
+    val executable = DockerConnectionParameters.of(parameters).executable ?: DockerCli.DEFAULT_EXECUTABLE
+    return when (val listed = listContexts(accessEnvironment, executable)) {
+      is EngineResult.Success -> listed.value.firstOrNull { it.current }?.let { EngineResult.Success(it.name) }
+                                 ?: EngineResult.MissingPrerequisite(
+                                   ContainerEngineDockerBundle.message("docker.tool.default.unknown", executable)
+                                 )
+      else -> listed.mapSuccess { null }
+    }
   }
+
+  private suspend fun listContexts(accessEnvironment: EelDescriptor, executable: String): EngineResult<List<DockerContext>> =
+    launcher.runAndParse(accessEnvironment, executable, DockerCli.contextListArguments(), DockerCli::parseContexts)
 
   override suspend fun operations(connection: EngineConnection): EngineResult<ContainerOperations> =
     firstConnectorOperations(connection, { ContainerEngineDockerBundle.message("docker.no.connector") })

@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.eel.impl
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
 import com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat
 import com.intellij.platform.containerEngine.docker.eel.DockerEndpointSelector
@@ -41,7 +41,7 @@ class ContainerEelMachineResolverTest {
       DockerEelPathFormat.Standard().buildRootPath(id, DockerEndpointSelector.Default).toEelDescriptor(),
       DockerEelPathFormat.Standard().buildRootPath(id, DockerEndpointSelector.Endpoint("tcp://192.168.1.10:2375")).toEelDescriptor(),
       DockerEelPathFormat.Devcontainer().buildRootPath(DockerEelPathFormat.ContainerIdentifier.DevcontainerId(SHORT_ID),
-                                                       DockerEndpointSelector.Connection(CONNECTION_ID)).toEelDescriptor(),
+                                                       DockerEndpointSelector.Connection(CONNECTION_KEY)).toEelDescriptor(),
     )
     for (descriptor in notServed) {
       assertNull(machines.machine(descriptor), "$descriptor")
@@ -52,7 +52,7 @@ class ContainerEelMachineResolverTest {
   @Test
   fun `equal descriptors give the same machine without I-O`() {
     for (providerId in listOf(DOCKER_PROVIDER_ID, PODMAN_PROVIDER_ID)) {
-      val first = ContainerEelRoots.descriptorOf(providerId, FULL_ID, CONNECTION_ID)!!
+      val first = ContainerEelRoots.descriptorOf(providerId, FULL_ID, CONNECTION_KEY)!!
       val second = ContainerEelRoots.descriptorOfPath(first.rootPathString + "/etc/os-release")!!
       assertNotSame(first, second)
       assertEquals(first, second)
@@ -68,10 +68,10 @@ class ContainerEelMachineResolverTest {
 
   @Test
   fun `another connection or another container gives another machine`() {
-    val machine = machines.machine(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!)!!
-    val otherConnection = machines.machine(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, EngineConnectionId("other"))!!)!!
-    val otherContainer = machines.machine(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, "0123456789ab", CONNECTION_ID)!!)!!
-    val podman = machines.machine(ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!)!!
+    val machine = machines.machine(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!)!!
+    val otherConnection = machines.machine(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, EngineConnectionKey("other"))!!)!!
+    val otherContainer = machines.machine(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, "0123456789ab", CONNECTION_KEY)!!)!!
+    val podman = machines.machine(ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!)!!
     assertEquals(4, setOf(machine, otherConnection, otherContainer, podman).size)
     assertFalse(machine.ownsDescriptor(podman.descriptor))
   }
@@ -79,7 +79,7 @@ class ContainerEelMachineResolverTest {
   @Test
   fun `the platform resolver gives the same answers`(): Unit = timeoutRunBlocking {
     val resolver = ContainerEelMachineResolver(scope)
-    val descriptor = ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!
+    val descriptor = ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!
     val machine = resolver.getResolvedEelMachine(descriptor)!!
     assertSame(machine, resolver.resolveEelMachine(descriptor))
     assertSame(machine, resolver.resolveEelMachineByInternalName(machine.internalName))

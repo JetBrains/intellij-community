@@ -5,6 +5,7 @@ import com.intellij.platform.containerEngine.ContainerExecRequest
 import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.EngineCliLauncher
 import com.intellij.platform.containerEngine.EngineCliOutput
+import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.EngineConnector
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
@@ -13,6 +14,7 @@ import com.intellij.platform.containerEngine.testFramework.FixtureCliLauncher
 import com.intellij.platform.containerEngine.testFramework.TestAccessEnvironment
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -85,6 +87,53 @@ class PodmanCliConnectorTest : EngineCliContractTest() {
       listOf("podman-machine-default-root"),
       candidates.filter { it.isToolDefault }.map { PodmanConnectionParameters.of(it.parameters).connection },
     )
+  }
+
+  @Test
+  fun `the tool default is the default system connection and runs the executable of the parameters`() {
+    val launcher = FixtureCliLauncher("connection-list", "connection-list")
+    val provider = PodmanEngineProvider(launcher)
+
+    val parameters = PodmanConnectionParameters(executable = "/opt/podman").toMap()
+    val custom = runBlocking { provider.toolDefaultContext(TestAccessEnvironment, parameters) }
+    val default = runBlocking { provider.toolDefaultContext(TestAccessEnvironment, emptyMap()) }
+
+    assertEquals("podman-machine-default-root", success(custom).value)
+    assertEquals("podman-machine-default-root", success(default).value)
+    assertEquals(
+      listOf(
+        listOf("/opt/podman", "system", "connection", "list", "--format", "json"),
+        listOf("podman", "system", "connection", "list", "--format", "json"),
+      ),
+      launcher.calls,
+    )
+  }
+
+  @Test
+  fun `the tool default of the native engine is a success without a context`() {
+    val provider = PodmanEngineProvider(FixtureCliLauncher("ps-all-connection-user"))
+    val result = runBlocking { provider.toolDefaultContext(TestAccessEnvironment, emptyMap()) }
+    assertEquals(null, success(result).value)
+  }
+
+  @Test
+  fun `the tool default of a list without a default system connection is a missing prerequisite`() {
+    val output = EngineCliOutput(0, """[{"Name":"podman-machine-default"}]""".encodeToByteArray(), "")
+    val launcher = FixtureCliLauncher().apply { runResult = EngineResult.Success(output) }
+
+    val result = runBlocking { PodmanEngineProvider(launcher).toolDefaultContext(TestAccessEnvironment, emptyMap()) }
+
+    val missing = assertInstanceOf(EngineResult.MissingPrerequisite::class.java, result)
+    assertEquals("The tool podman did not report its default system connection.", missing.reason)
+  }
+
+  @Test
+  fun `the display name of a context is the name of its candidate`() {
+    val provider = PodmanEngineProvider(FixtureCliLauncher("connection-list", "ps-all-connection-user"))
+    val named = success(runBlocking { provider.discover(TestAccessEnvironment) }).value.first { it.isToolDefault }
+    val native = success(runBlocking { provider.discover(TestAccessEnvironment) }).value.single()
+    assertEquals(named.name, provider.displayNameOfContext("podman-machine-default-root"))
+    assertEquals(native.name, provider.displayNameOfContext(null))
   }
 
   @Test

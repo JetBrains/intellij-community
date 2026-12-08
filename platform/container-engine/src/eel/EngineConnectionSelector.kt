@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.eel
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.eel.ContainerEelPathSyntax.ESCAPED_ESCAPE_CHAR
 import com.intellij.platform.containerEngine.eel.ContainerEelPathSyntax.ESCAPE_CHAR
 import org.jetbrains.annotations.ApiStatus
@@ -10,7 +10,7 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 
 /**
- * Encodes and decodes the selector that names a saved engine connection: `c~<escaped connection ID>`.
+ * Encodes and decodes the selector that holds the key of an engine connection: `c~<escaped connection key>`.
  *
  * The encoded form is one path segment on Unix and on Windows:
  * - A lowercase ASCII letter, a digit, `-` and `_` stay as they are.
@@ -18,11 +18,11 @@ import java.nio.charset.CodingErrorAction
  * - Each other UTF-8 byte becomes `~` and two lowercase hex digits. This includes an uppercase letter,
  *   because Windows compares paths without case.
  *
- * Each connection ID has exactly one encoded form. The decoder rejects each other form.
+ * Each connection key has exactly one encoded form. The decoder rejects each other form.
  *
  * **Examples:**
- * - `3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c` → `c~3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c`
- * - `My Engine` → `c~~4dy~20~45ngine`
+ * - `local-desktop-linux` → `c~local-desktop-linux`
+ * - `local-My Engine` → `c~local-~4dy~20~45ngine`
  * - `a~b/c` → `c~a~~b~2fc`
  */
 @ApiStatus.Internal
@@ -34,24 +34,24 @@ object EngineConnectionSelector {
   fun hasPrefix(selector: String): Boolean = selector.startsWith(PREFIX)
 
   /**
-   * Returns the selector for [id].
+   * Returns the selector for [key].
    *
-   * @throws IllegalArgumentException when the ID is empty.
+   * @throws IllegalArgumentException when the key is empty.
    */
-  fun encode(id: EngineConnectionId): String {
-    require(id.value.isNotEmpty()) { "Engine connection ID cannot be empty" }
-    return PREFIX + escape(id.value)
+  fun encode(key: EngineConnectionKey): String {
+    require(key.value.isNotEmpty()) { "Engine connection key cannot be empty" }
+    return PREFIX + escape(key.value)
   }
 
   /**
-   * Returns the connection ID of [selector], or null when [selector] is not the canonical form of this selector kind.
+   * Returns the connection key of [selector], or null when [selector] is not the canonical form of this selector kind.
    */
-  fun decode(selector: String): EngineConnectionId? {
+  fun decode(selector: String): EngineConnectionKey? {
     if (!hasPrefix(selector)) return null
     val escaped = selector.substring(PREFIX.length)
     val value = unescape(escaped) ?: return null
     if (value.isEmpty() || escape(value) != escaped) return null
-    return EngineConnectionId(value)
+    return EngineConnectionKey(value)
   }
 
   private fun isUnescaped(char: Char): Boolean = char in 'a'..'z' || char in '0'..'9' || char == '-' || char == '_'

@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.docker.eel
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
 import com.intellij.platform.containerEngine.eel.ContainerEelDescriptor
@@ -38,7 +38,7 @@ sealed interface DockerEelDescriptor : EelDescriptorWithoutNativeFileChooserSupp
   /**
    * Docker daemon endpoint URL (e.g., "unix:///var/run/docker.sock" or "tcp://host:2376").
    *
-   * The value is null when [selector] names a saved engine connection.
+   * The value is null when [selector] holds the key of an engine connection.
    */
   val endpoint: String?
 
@@ -61,10 +61,10 @@ sealed interface DockerEelDescriptor : EelDescriptorWithoutNativeFileChooserSupp
   override val containerId: String get() = containerIdentifier.value
 
   @get:Internal
-  override val connectionId: EngineConnectionId?
+  override val connectionKey: EngineConnectionKey?
     get() = when (val current = selector) {
       DockerEndpointSelector.Default, is DockerEndpointSelector.Endpoint -> null
-      is DockerEndpointSelector.Connection -> current.id
+      is DockerEndpointSelector.Connection -> current.key
     }
 
   override val rootPath: Path get() = Path.of(rootPathString)

@@ -27,7 +27,39 @@ interface EngineProvider {
     get() = null
 
   /**
-   * Finds the engines that [accessEnvironment] can reach. Only the settings page and a chooser call it.
+   * Returns the context in [parameters], or null when they have none. A blank context is the same as no context.
+   * The context is the Docker context or the Podman system connection.
+   * The default returns null, for an engine without contexts.
+   */
+  fun contextOf(parameters: Map<String, String>): String? = null
+
+  /** Returns the connection parameters that hold [context]. A null or blank [context] gives an empty map. */
+  fun parametersOfContext(context: String?): Map<String, String> = emptyMap()
+
+  /** Returns the name that the IDE shows for the engine with [context]. A null [context] means no context. The function does no I/O. */
+  fun displayNameOfContext(context: String?): @Nls String = context ?: displayName
+
+  /**
+   * Returns the context that the tool uses for a command without a context, or null when the engine has no named context.
+   *
+   * The tool runs in [accessEnvironment]. The function runs the executable of [parameters], or the default executable.
+   * A [EngineResult.Success] with null means that the tool answered and the engine has no named context, like the native Podman engine.
+   * Each other result tells why the tool gave no answer. [EngineResult.MissingPrerequisite.isExecutableAbsent] tells an absent tool.
+   * The default reads the candidate with [EngineCandidate.isToolDefault] of [discover].
+   * Without such a candidate, the default gives a [EngineResult.MissingPrerequisite].
+   */
+  suspend fun toolDefaultContext(accessEnvironment: EelDescriptor, parameters: Map<String, String>): EngineResult<String?> =
+    when (val discovered = discover(accessEnvironment)) {
+      is EngineResult.Success -> discovered.value.firstOrNull { it.isToolDefault }?.let { EngineResult.Success(contextOf(it.parameters)) }
+                                 ?: EngineResult.MissingPrerequisite(
+                                   ContainerEngineBundle.message("engine.tool.default.unknown", displayName)
+                                 )
+      else -> discovered.mapSuccess { null }
+    }
+
+  /**
+   * Finds the engines that [accessEnvironment] can reach.
+   * The settings page, the "Containers" tab of the file chooser and the resolution of a container root path call it.
    *
    * A [EngineResult.Success] with an empty list means that the tool of the engine answered and knows no engine.
    * Each other result tells why the discovery found nothing. For example, [EngineResult.MissingPrerequisite] has a localized reason

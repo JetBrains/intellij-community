@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.podman.eel
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.eel.ContainerEelDescriptor
 import com.intellij.platform.containerEngine.podman.PODMAN_PROVIDER_ID
@@ -14,7 +14,7 @@ import org.jetbrains.annotations.NonNls
 import java.nio.file.Path
 
 /**
- * The Eel descriptor of a Podman container of a saved engine connection.
+ * The Eel descriptor of a Podman container of an engine connection.
  *
  * The descriptor has the same markers as the Docker descriptor:
  * - The project gets an isolated workspace.
@@ -30,7 +30,7 @@ class PodmanEelDescriptor(path: PodmanEelPath) : ContainerEelDescriptor, EelDesc
 
   override val containerId: String = path.containerId
 
-  override val connectionId: EngineConnectionId = path.connectionId
+  override val connectionKey: EngineConnectionKey = path.connectionKey
 
   override val rootPathString: String = path.rootPathString
 

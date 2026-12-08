@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.docker.eel
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.docker.DockerDefaultEndpoint
 import com.intellij.platform.containerEngine.docker.eel.DockerEelPathFormat.PathRepresentation
 import com.intellij.platform.containerEngine.docker.eel.DockerEndpointEncoder.decodeSelector
@@ -56,7 +56,7 @@ sealed interface DockerEelPathFormat {
    * - `/$docker.ij/abc123def456@/home/user` (Unix, empty = default endpoint)
    * - `/$docker.ij/abc123def456@u~var~run~docker.sock/home/user` (Unix, custom endpoint)
    * - `//docker.ij/abc123def456@np~.~pipe~docker_engine/home/user` (Windows, custom endpoint)
-   * - `/$docker.ij/abc123def456@c~<connection id>/home/user` (Unix, saved engine connection)
+   * - `/$docker.ij/abc123def456@c~<connection key>/home/user` (Unix, engine connection)
    */
   class Standard @ApiStatus.Internal @VisibleForTesting constructor(private val isWindows: Boolean) : DockerEelPathFormat {
     constructor() : this(IS_WINDOWS)
@@ -213,7 +213,7 @@ sealed interface DockerEelPathFormat {
     /**
      * The decoded Docker endpoint URL (e.g., "unix:///var/run/docker.sock").
      *
-     * The value is null when [selector] names a saved engine connection.
+     * The value is null when [selector] holds the key of an engine connection.
      */
     val endpoint: String? = selector.endpoint
 
@@ -339,8 +339,8 @@ sealed interface DockerEndpointSelector {
    */
   data class Endpoint(val url: String) : DockerEndpointSelector
 
-  /** A saved engine connection in the form of [EngineConnectionSelector]. The selector names no Docker endpoint. */
-  data class Connection(val id: EngineConnectionId) : DockerEndpointSelector
+  /** The key of an engine connection in the form of [EngineConnectionSelector]. The selector names no Docker endpoint. */
+  data class Connection(val key: EngineConnectionKey) : DockerEndpointSelector
 }
 
 /**
@@ -370,7 +370,7 @@ sealed interface DockerEndpointSelector {
  * - ssh://user:pass@host:22/path → ssh~user~pass@host~22~path
  * - Default endpoint → "" (empty string)
  *
- * The selector `c~<connection id>` of [EngineConnectionSelector] names no endpoint. [decode] rejects it.
+ * The selector `c~<connection key>` of [EngineConnectionSelector] names no endpoint. [decode] rejects it.
  * Use [decodeSelector] to read each selector kind.
  */
 @ApiStatus.Internal
@@ -437,7 +437,7 @@ object DockerEndpointEncoder {
   fun encodeSelector(selector: DockerEndpointSelector): String = when (selector) {
     DockerEndpointSelector.Default -> getDefaultEndpointAlias()
     is DockerEndpointSelector.Endpoint -> encodeOrAlias(selector.url)
-    is DockerEndpointSelector.Connection -> EngineConnectionSelector.encode(selector.id)
+    is DockerEndpointSelector.Connection -> EngineConnectionSelector.encode(selector.key)
   }
 
   /**

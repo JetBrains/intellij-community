@@ -3,6 +3,7 @@ package com.intellij.platform.containerEngine.settings
 
 import com.intellij.platform.containerEngine.EngineConnection
 import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKeys
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelPathBoundDescriptor
@@ -70,7 +71,7 @@ internal fun canSave(accessEnvironment: EelDescriptor): Boolean =
  */
 internal fun savedRootPath(accessEnvironment: EelDescriptor): String? = when {
   accessEnvironment == LocalEelDescriptor -> null
-  accessEnvironment is EelPathBoundDescriptor -> accessEnvironment.rootPath.toString()
+  accessEnvironment is EelPathBoundDescriptor -> EngineConnectionKeys.rootPathOf(accessEnvironment)
   else -> throw IllegalArgumentException("The access environment $accessEnvironment has no root path, so the store cannot save it")
 }
 

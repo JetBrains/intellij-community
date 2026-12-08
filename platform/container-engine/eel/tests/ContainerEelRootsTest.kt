@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.eel.impl
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
 import com.intellij.platform.containerEngine.docker.eel.DockerContainerEelDescriptor
@@ -22,7 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
 class ContainerEelRootsTest {
-  private val selector = EngineConnectionSelector.encode(CONNECTION_ID)
+  private val selector = EngineConnectionSelector.encode(CONNECTION_KEY)
 
   /**
    * The Docker plugin claims a Docker path when its selector is not [DockerEndpointSelector.Connection], and each Dev Container path.
@@ -80,16 +80,16 @@ class ContainerEelRootsTest {
   fun `a served root gives the descriptor of the path format`() {
     val docker = ContainerEelRoots.descriptorOfPath("/\$docker.ij/$SHORT_ID@$selector/etc/os-release", isWindows = false)
     assertEquals(DockerEelPathFormat.Standard(false).buildRootPath(DockerEelPathFormat.ContainerIdentifier.Id(SHORT_ID),
-                                                                   DockerEndpointSelector.Connection(CONNECTION_ID)).toEelDescriptor(),
+                                                                   DockerEndpointSelector.Connection(CONNECTION_KEY)).toEelDescriptor(),
                  docker)
     assertInstanceOf(DockerContainerEelDescriptor::class.java, docker)
-    assertEquals(CONNECTION_ID, docker!!.connectionId)
+    assertEquals(CONNECTION_KEY, docker!!.connectionKey)
     assertEquals(SHORT_ID, docker.containerId)
 
     val podman = ContainerEelRoots.descriptorOfPath("/\$podman.ij/$SHORT_ID@$selector/tmp", isWindows = false)
     assertInstanceOf(PodmanEelDescriptor::class.java, podman)
     assertEquals("/\$podman.ij/$SHORT_ID@$selector", podman!!.rootPathString)
-    assertEquals(CONNECTION_ID, podman.connectionId)
+    assertEquals(CONNECTION_KEY, podman.connectionKey)
   }
 
   @ParameterizedTest
@@ -101,19 +101,19 @@ class ContainerEelRootsTest {
 
   @Test
   fun `the descriptor builder takes the short ID and rejects an unknown provider`() {
-    val docker = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!
+    val docker = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!
     assertEquals(SHORT_ID, docker.containerId)
     assertEquals(ContainerEelRoots.descriptorOfPath(docker.rootPathString), docker)
-    val podman = ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!
+    val podman = ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!
     assertEquals(ContainerEelRoots.descriptorOfPath(podman.rootPathString), podman)
-    assertNull(ContainerEelRoots.descriptorOf(EngineProviderId("other"), FULL_ID, CONNECTION_ID))
-    assertNull(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, "short", CONNECTION_ID))
+    assertNull(ContainerEelRoots.descriptorOf(EngineProviderId("other"), FULL_ID, CONNECTION_KEY))
+    assertNull(ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, "short", CONNECTION_KEY))
   }
 
   @Test
   fun `the internal name is reversible and independent of the OS`() {
     for (providerId in listOf(DOCKER_PROVIDER_ID, PODMAN_PROVIDER_ID)) {
-      val descriptor = ContainerEelRoots.descriptorOf(providerId, FULL_ID, CONNECTION_ID)!!
+      val descriptor = ContainerEelRoots.descriptorOf(providerId, FULL_ID, CONNECTION_KEY)!!
       val name = ContainerEelRoots.internalName(descriptor)
       assertEquals("ContainerEngine-${providerId.value}-$SHORT_ID@$selector", name)
       assertEquals(descriptor, ContainerEelRoots.descriptorOfInternalName(name))
@@ -126,9 +126,9 @@ class ContainerEelRootsTest {
 
   @Test
   fun `the file system URI differs from the URI of the Docker plugin and between descriptors`() {
-    val docker = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!
-    val otherConnection = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, EngineConnectionId("other"))!!
-    val podman = ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!
+    val docker = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!
+    val otherConnection = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, EngineConnectionKey("other"))!!
+    val podman = ContainerEelRoots.descriptorOf(PODMAN_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!
     val uri = ContainerEelRoots.nioFsUri(docker)
     assertEquals("ijent://container-engine/docker-$SHORT_ID@$selector", uri.toString())
     assertNotEquals("docker", uri.authority)

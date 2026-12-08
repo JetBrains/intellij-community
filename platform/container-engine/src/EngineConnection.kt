@@ -16,7 +16,12 @@ value class EngineProviderId(val value: String) {
   override fun toString(): String = value
 }
 
-/** The ID of an [EngineConnection]. It does not change when the user renames or edits the connection. */
+/**
+ * The ID of an [EngineConnection].
+ *
+ * In a saved connection, it is the ID of the saved record. It does not change when the user renames or edits the connection.
+ * A connection that no saved record backs has the value of its [EngineConnectionKey] as the ID. Nothing stores this ID.
+ */
 @ApiStatus.Internal
 @JvmInline
 value class EngineConnectionId(val value: String) {
@@ -24,7 +29,18 @@ value class EngineConnectionId(val value: String) {
 }
 
 /**
- * The saved IDE configuration that addresses one engine instance.
+ * The key of an engine: its access environment and its context, see [EngineConnectionKeys].
+ *
+ * The root path of a container holds the key. It does not depend on a saved connection.
+ */
+@ApiStatus.Internal
+@JvmInline
+value class EngineConnectionKey(val value: String) {
+  override fun toString(): String = value
+}
+
+/**
+ * The configuration that addresses one engine instance. The settings store saves it, or the IDE detects it.
  *
  * The value is immutable and holds configuration only. It holds no runtime state.
  *
@@ -43,9 +59,9 @@ data class EngineConnection(
 )
 
 /**
- * An engine that discovery found. It becomes an [EngineConnection] only when the user selects or saves it.
+ * An engine that discovery found. The settings page turns it into an [EngineConnection] when the user saves it.
  *
- * @property isToolDefault true when the tool of the engine uses this engine for a command without a selector.
+ * @property isToolDefault true when the tool of the engine uses this engine for a command without a context.
  * For Docker, it is the current context. For Podman, it is the default system connection.
  * A provider that cannot know it gives false.
  */

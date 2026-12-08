@@ -8,7 +8,8 @@ import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.ContainerSnapshot
 import com.intellij.platform.containerEngine.ContainerState
 import com.intellij.platform.containerEngine.EngineConnection
-import com.intellij.platform.containerEngine.EngineConnectionList
+import com.intellij.platform.containerEngine.EngineConnectionKey
+import com.intellij.platform.containerEngine.EngineConnectionKeys
 import com.intellij.platform.containerEngine.EngineProvider
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
@@ -16,20 +17,31 @@ import com.intellij.platform.containerEngine.eel.ContainerEelDescriptor
 import com.intellij.platform.containerEngine.eel.impl.ContainerEelUnavailableException.Reason
 import com.intellij.platform.eel.EelProcess
 import org.jetbrains.annotations.Nls
+import kotlin.time.Duration
 
-/** The sources of a deployment. Production code uses [PlatformContainerDeployEnvironment]. A test gives fakes. */
+/**
+ * The sources of a deployment. Production code uses [PlatformContainerDeployEnvironment]. A test gives fakes.
+ *
+ * The key of an effective connection names its engine, see [EngineConnectionKeys].
+ */
 internal interface ContainerDeployEnvironment {
-  /** Returns the saved connections at the moment of the call, or null when the IDE has no [EngineConnectionList]. */
-  fun connections(): List<EngineConnection>?
+  /**
+   * Lists the effective connections without duplicates by the provider and the key, and runs [listing] for each one.
+   * They are the connections that the providers detect in the local environment, and the saved connections.
+   * See [mergeEffectiveConnections].
+   * [listing] starts for a connection when the tool default of its own engine is known.
+   *
+   * @param discoveryTimeout the limit of each call of a tool default.
+   */
+  suspend fun <R> listEffective(discoveryTimeout: Duration, listing: suspend (EffectiveConnection) -> R): EffectiveListing<R>
+
+  /**
+   * Returns the connection for [key] of a container root path of the provider [providerId], or null when it has none.
+   * The function does no I/O. See [resolveConnectionByKey].
+   */
+  suspend fun resolveConnection(providerId: EngineProviderId, key: EngineConnectionKey): EngineConnection?
 
   fun findProvider(id: EngineProviderId): EngineProvider?
-}
-
-/** Reads the application service [EngineConnectionList] and the extension point of [EngineProvider]. */
-internal object PlatformContainerDeployEnvironment : ContainerDeployEnvironment {
-  override fun connections(): List<EngineConnection>? = EngineConnectionList.getInstanceOrNull()?.connections?.value
-
-  override fun findProvider(id: EngineProviderId): EngineProvider? = EngineProvider.find(id)
 }
 
 /**
@@ -70,10 +82,10 @@ internal class ResolvedContainer(
 }
 
 /**
- * Finds the connection of [descriptor] in the saved connections, gets its operations and inspects the container by the short ID.
- * The container can be in any state.
+ * Resolves the connection of [descriptor] with [ContainerDeployEnvironment.resolveConnection], gets its operations,
+ * and inspects the container by the short ID. The container can be in any state.
  *
- * The function reads the connections on each call, so a caller uses the last edit of the connection.
+ * The function resolves the connection on each call.
  * It does not retry an operation. The only engine operation is one inspect operation.
  *
  * The engine resolves the short ID as a container name first, and then as the start of a container ID.
@@ -83,22 +95,17 @@ internal class ResolvedContainer(
  * @throws ContainerEelUnavailableException when the connection, the provider or the container is absent.
  */
 internal suspend fun resolveContainer(descriptor: ContainerEelDescriptor, environment: ContainerDeployEnvironment): ResolvedContainer {
-  val connectionId = checkNotNull(descriptor.connectionId) { "The descriptor $descriptor names no engine connection" }
-  val connections = environment.connections()
-                    ?: throw unavailable(Reason.CONNECTION_NOT_FOUND, ContainerEngineEelBundle.message("container.connections.unavailable"))
-  val connection = connections.firstOrNull { it.id == connectionId }
-                   ?: throw unavailable(Reason.CONNECTION_NOT_FOUND, ContainerEngineEelBundle.message("container.connection.not.found", connectionId.value))
-  if (connection.providerId != descriptor.providerId) {
-    throw unavailable(
-      Reason.PROVIDER_MISMATCH,
-      ContainerEngineEelBundle.message("container.provider.mismatch", connection.name, connection.providerId.value, descriptor.providerId.value),
-    )
-  }
-  val provider = environment.findProvider(connection.providerId)
+  val connectionKey = checkNotNull(descriptor.connectionKey) { "The descriptor $descriptor names no engine connection" }
+  val provider = environment.findProvider(descriptor.providerId)
                  ?: throw unavailable(
                    Reason.PROVIDER_NOT_FOUND,
-                   ContainerEngineEelBundle.message("container.provider.not.found", connection.name, connection.providerId.value),
+                   ContainerEngineEelBundle.message("container.provider.not.found", descriptor.providerId.value),
                  )
+  val connection = environment.resolveConnection(descriptor.providerId, connectionKey)
+                   ?: throw unavailable(
+                     Reason.CONNECTION_NOT_FOUND,
+                     ContainerEngineEelBundle.message("container.connection.not.found", provider.displayName),
+                   )
   val operations = provider.operations(connection).valueOrThrow(connection, descriptor)
   val snapshot = operations.inspect(ContainerRef(connection.providerId, descriptor.containerId)).valueOrThrow(connection, descriptor)
   if (snapshot.ref.providerId != connection.providerId || !snapshot.ref.nativeKey.startsWith(descriptor.containerId)) {
@@ -150,12 +157,15 @@ internal fun <T> EngineResult<T>.valueOrThrow(connection: EngineConnection, desc
   }
 
 /** Returns the failure of an engine operation of [connection], with the exit code in the headline and the end of the stderr in the details. */
-internal fun EngineResult.Failure.toContainerFailure(connection: EngineConnection): ContainerFailure =
+internal fun EngineResult.Failure.toContainerFailure(connection: EngineConnection): ContainerFailure = toContainerFailure(connection.name)
+
+/** Returns the failure of an engine operation of the connection with [connectionName]. See the other overload. */
+internal fun EngineResult.Failure.toContainerFailure(connectionName: String): ContainerFailure =
   ContainerFailure(
     summaryOf(Reason.FAILURE),
     when (val code = exitCode) {
-      null -> ContainerEngineEelBundle.message("container.engine.failed.no.exit.code", connection.name)
-      else -> ContainerEngineEelBundle.message("container.engine.failed", connection.name, code.toString())
+      null -> ContainerEngineEelBundle.message("container.engine.failed.no.exit.code", connectionName)
+      else -> ContainerEngineEelBundle.message("container.engine.failed", connectionName, code.toString())
     },
     outputTail(stderr),
   )

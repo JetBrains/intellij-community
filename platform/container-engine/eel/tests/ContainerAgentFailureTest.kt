@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test
  * The coreutils read-only text comes from the IDE log of a compose project. The Podman text follows the format of `crun`.
  */
 class ContainerAgentFailureTest {
-  private val label = "Container docker:$SHORT_ID@${CONNECTION_ID.value}"
+  private val label = "Container docker:$SHORT_ID@${CONNECTION_KEY.value}"
 
   private val readOnlyBusybox = "mktemp: : Read-only file system"
   private val readOnlyCoreutils = "mktemp: failed to create directory via template '/tmp/tmp.XXXXXXXXXX': Read-only file system"
@@ -121,7 +121,7 @@ class ContainerAgentFailureTest {
     for (failure in failures) {
       assertTrue(failure.summary.length <= 30, failure.summary)
       assertFalse(failure.summary.endsWith("."), failure.summary)
-      assertFalse(failure.text.contains(CONNECTION_ID.value), failure.text)
+      assertFalse(failure.text.contains(CONNECTION_KEY.value), failure.text)
     }
   }
 
@@ -158,7 +158,7 @@ class ContainerAgentFailureTest {
     assertEquals("Read-only file system", failure.failure.summary)
     assertEquals("$readOnlyHeadline\n$readOnlyCoreutils", failure.message)
     assertSame(copy, failure.cause)
-    assertFalse(failure.message.contains(CONNECTION_ID.value), failure.message)
+    assertFalse(failure.message.contains(CONNECTION_KEY.value), failure.message)
   }
 
   @Test
@@ -180,7 +180,7 @@ class ContainerAgentFailureTest {
 
   private fun target(): ContainerDeployTarget =
     ContainerDeployTarget(
-      ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_ID)!!,
+      ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, CONNECTION_KEY)!!,
       connection(DOCKER_PROVIDER_ID),
       RecordingOperations(EngineResult.MissingContainer),
       ContainerRef(DOCKER_PROVIDER_ID, FULL_ID),

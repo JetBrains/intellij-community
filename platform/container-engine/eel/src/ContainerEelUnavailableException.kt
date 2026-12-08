@@ -7,7 +7,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.Nls
 
 /**
- * The IDE cannot reach a container of a saved engine connection. [failure] tells the user the reason.
+ * The IDE cannot reach a container of an engine connection. [failure] tells the user the reason.
  * The message of the exception is the [ContainerFailure.text] of [failure].
  *
  * It is a [EelUnavailableException.Conclusive] error: the reason is known, and a new attempt after a fix can succeed.
@@ -22,14 +22,11 @@ class ContainerEelUnavailableException(
   constructor(reason: Reason, message: @Nls String, cause: Throwable?) : this(reason, ContainerFailure(summaryOf(reason), message), cause)
 
   enum class Reason {
-    /** The saved connections have no connection with the ID of the root path, or the IDE has no saved connections. */
+    /** The IDE has no connection for the key of the root path. */
     CONNECTION_NOT_FOUND,
 
     /** The IDE has no provider for the engine of the connection. */
     PROVIDER_NOT_FOUND,
-
-    /** The connection uses another engine than the root path. */
-    PROVIDER_MISMATCH,
 
     /** [com.intellij.platform.containerEngine.EngineResult.Unsupported]. */
     UNSUPPORTED,
@@ -81,7 +78,6 @@ internal fun summaryOf(reason: ContainerEelUnavailableException.Reason): @Nls St
   when (reason) {
     ContainerEelUnavailableException.Reason.CONNECTION_NOT_FOUND -> ContainerEngineEelBundle.message("container.summary.connection.not.found")
     ContainerEelUnavailableException.Reason.PROVIDER_NOT_FOUND -> ContainerEngineEelBundle.message("container.summary.provider.not.found")
-    ContainerEelUnavailableException.Reason.PROVIDER_MISMATCH -> ContainerEngineEelBundle.message("container.summary.provider.mismatch")
     ContainerEelUnavailableException.Reason.UNSUPPORTED -> ContainerEngineEelBundle.message("container.summary.unsupported")
     ContainerEelUnavailableException.Reason.MISSING_PREREQUISITE -> ContainerEngineEelBundle.message("container.summary.missing.prerequisite")
     ContainerEelUnavailableException.Reason.MISSING_CONTAINER -> ContainerEngineEelBundle.message("container.summary.not.found")

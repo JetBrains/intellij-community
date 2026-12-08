@@ -1,7 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.containerEngine.eel
 
-import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -15,7 +15,7 @@ class EngineConnectionSelectorTest {
   @ParameterizedTest
   @ValueSource(strings = ["3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c", "test", "My Engine", "a~b/c", "a:b\\c", "x@y", "C:", "~", "~~", "ä€😀", ".", "a.b"])
   fun `an id survives the round trip`(value: String) {
-    val id = EngineConnectionId(value)
+    val id = EngineConnectionKey(value)
     val selector = EngineConnectionSelector.encode(id)
 
     assertTrue(selector.startsWith("c~"), selector)
@@ -24,29 +24,29 @@ class EngineConnectionSelectorTest {
 
   @Test
   fun `a UUID needs no escape`() {
-    assertEquals("c~3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c", EngineConnectionSelector.encode(EngineConnectionId("3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c")))
+    assertEquals("c~3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c", EngineConnectionSelector.encode(EngineConnectionKey("3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c")))
   }
 
   @Test
   fun `characters that need an escape get the escape character and hex digits`() {
-    assertEquals("c~~4dy~20~45ngine", EngineConnectionSelector.encode(EngineConnectionId("My Engine")))
-    assertEquals("c~a~~b~2fc", EngineConnectionSelector.encode(EngineConnectionId("a~b/c")))
-    assertEquals("c~a~3ab~5cc", EngineConnectionSelector.encode(EngineConnectionId("a:b\\c")))
-    assertEquals("c~x~40y", EngineConnectionSelector.encode(EngineConnectionId("x@y")))
-    assertEquals("c~~c3~a4", EngineConnectionSelector.encode(EngineConnectionId("ä")))
+    assertEquals("c~~4dy~20~45ngine", EngineConnectionSelector.encode(EngineConnectionKey("My Engine")))
+    assertEquals("c~a~~b~2fc", EngineConnectionSelector.encode(EngineConnectionKey("a~b/c")))
+    assertEquals("c~a~3ab~5cc", EngineConnectionSelector.encode(EngineConnectionKey("a:b\\c")))
+    assertEquals("c~x~40y", EngineConnectionSelector.encode(EngineConnectionKey("x@y")))
+    assertEquals("c~~c3~a4", EngineConnectionSelector.encode(EngineConnectionKey("ä")))
   }
 
   @ParameterizedTest
   @ValueSource(strings = ["3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c", "My Engine", "a~b/c", "a:b\\c*?\"<>|", "x@y", "ä€😀", ". "])
   fun `the selector is one safe path segment on Unix and Windows`(value: String) {
-    val selector = EngineConnectionSelector.encode(EngineConnectionId(value))
+    val selector = EngineConnectionSelector.encode(EngineConnectionKey(value))
 
     assertTrue(selector.all { it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_' || it == '~' }, selector)
   }
 
   @Test
   fun `an empty id has no selector`() {
-    assertThrows<IllegalArgumentException> { EngineConnectionSelector.encode(EngineConnectionId("")) }
+    assertThrows<IllegalArgumentException> { EngineConnectionSelector.encode(EngineConnectionKey("")) }
   }
 
   @ParameterizedTest

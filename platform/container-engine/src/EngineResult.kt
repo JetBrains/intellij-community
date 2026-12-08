@@ -17,8 +17,12 @@ sealed interface EngineResult<out T> {
   /** The provider or the chosen connector has no such operation. */
   data object Unsupported : EngineResult<Nothing>
 
-  /** Something that the connection needs is absent: an executable, a connector, or a running engine. */
-  class MissingPrerequisite(val reason: @Nls String) : EngineResult<Nothing>
+  /**
+   * Something that the connection needs is absent: an executable, a connector, a running engine, or an answer of the tool in time.
+   *
+   * @property isExecutableAbsent true when the access environment has no such executable. It is false for each other reason.
+   */
+  class MissingPrerequisite(val reason: @Nls String, val isExecutableAbsent: Boolean = false) : EngineResult<Nothing>
 
   /** The engine answered, and it has no container for the given reference. */
   data object MissingContainer : EngineResult<Nothing>
