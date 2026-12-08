@@ -28,6 +28,7 @@ internal fun deleteLocalFiles(
     var aborted: VirtualFile? = null
     var error: Throwable? = null
     val toBin = TrashBin.isSupported() && GeneralSettings.getInstance().isDeletingToBin
+    val canMoveToTrash = TrashBin.createCanMoveToTrashCheck()
 
     try {
       for (element in fileElements) {
@@ -36,7 +37,7 @@ internal fun deleteLocalFiles(
         val file = (element as PsiFileSystemItem).getVirtualFile()
         aborted = file
 
-        if (toBin && TrashBin.canMoveToTrash(file)) {
+        if (toBin && canMoveToTrash.test(file)) {
           LocalFileSystem.MOVE_TO_TRASH.set(file, true)
           counter++
         }

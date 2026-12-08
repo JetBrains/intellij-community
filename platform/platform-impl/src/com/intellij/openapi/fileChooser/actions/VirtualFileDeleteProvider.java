@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.ApplicationBundle;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.CommandProcessor;
 import com.intellij.openapi.diagnostic.Logger;
@@ -24,12 +25,14 @@ import com.intellij.ui.UIBundle;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.io.TrashBin;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.Predicate;
 
 public final class VirtualFileDeleteProvider implements DeleteProvider {
   private static final Logger LOG = Logger.getInstance(VirtualFileDeleteProvider.class);
@@ -47,21 +50,21 @@ public final class VirtualFileDeleteProvider implements DeleteProvider {
 
   @Override
   public void deleteElement(@NotNull DataContext dataContext) {
-    var files = CommonDataKeys.VIRTUAL_FILE_ARRAY.getData(dataContext);
-    if (files == null || files.length == 0) return;
-
     var project = CommonDataKeys.PROJECT.getData(dataContext);
     var toBin = TrashBin.isSupported() && GeneralSettings.getInstance().isDeletingToBin();
+    var canMoveToTrash = TrashBin.createCanMoveToTrashCheck();
 
-    if (!(toBin && canTrashAll(files, project))) {
+    var prepared = prepareDeletion(dataContext, project, toBin, canMoveToTrash);
+    var files = prepared.files();
+    if (files.length == 0) return;
+
+    if (!(toBin && prepared.canTrashAll())) {
       var message = createConfirmationMessage(files);
       var returnValue = Messages.showOkCancelDialog(
         message, UIBundle.message("delete.dialog.title"), ApplicationBundle.message("button.delete"), CommonBundle.getCancelButtonText(), Messages.getQuestionIcon()
       );
       if (returnValue != Messages.OK) return;
     }
-
-    Arrays.sort(files, Comparator.comparing(VirtualFile::getPath));
 
     var problems = new LinkedList<String>();
     CommandProcessor.getInstance().executeCommand(project, () -> new Task.Modal(project, IdeBundle.message("progress.deleting"), true) {
@@ -76,7 +79,7 @@ public final class VirtualFileDeleteProvider implements DeleteProvider {
           indicator.checkCanceled();
           indicator.setText(IdeBundle.message("progress.already.deleted", counter));
 
-          if (toBin && TrashBin.canMoveToTrash(file)) {
+          if (toBin && (prepared.canTrashAll() || canMoveToTrash.test(file))) {
             LocalFileSystem.MOVE_TO_TRASH.set(file, Boolean.TRUE);
             counter++;
           }
@@ -120,16 +123,35 @@ public final class VirtualFileDeleteProvider implements DeleteProvider {
     }.queue(), IdeBundle.message("command.deleting.files"), null);
   }
 
+  private record PreparedDeletion(@NotNull VirtualFile @NotNull [] files, boolean canTrashAll) { }
+
+  /**
+   * Reads the selected files and checks them for the trash in a background thread.
+   * A data provider can resolve each selected path in the file system, which is slow for thousands of paths.
+   * The files come sorted by path.
+   */
   @SuppressWarnings({"UsagesOfObsoleteApi", "DuplicatedCode"})
-  private static boolean canTrashAll(VirtualFile[] files, Project project) {
+  private static @NotNull PreparedDeletion prepareDeletion(
+    @NotNull DataContext dataContext,
+    @Nullable Project project,
+    boolean toBin,
+    @NotNull Predicate<@NotNull VirtualFile> canMoveToTrash
+  ) {
     return ProgressManager.getInstance().run(new Task.WithResult<>(project, IdeBundle.message("progress.preparing.delete"), true) {
       @Override
-      protected Boolean compute(@NotNull ProgressIndicator indicator) {
+      protected PreparedDeletion compute(@NotNull ProgressIndicator indicator) {
         indicator.setIndeterminate(true);
-        return ContainerUtil.all(files, file -> {
+        var selected = ReadAction.nonBlocking(() -> CommonDataKeys.VIRTUAL_FILE_ARRAY.getData(dataContext)).executeSynchronously();
+        if (selected == null || selected.length == 0) {
+          return new PreparedDeletion(VirtualFile.EMPTY_ARRAY, false);
+        }
+        var files = selected.clone();
+        Arrays.sort(files, Comparator.comparing(VirtualFile::getPath));
+        var canTrashAll = toBin && ContainerUtil.all(files, file -> {
           indicator.checkCanceled();
-          return TrashBin.canMoveToTrash(file);
+          return canMoveToTrash.test(file);
         });
+        return new PreparedDeletion(files, canTrashAll);
       }
     });
   }
