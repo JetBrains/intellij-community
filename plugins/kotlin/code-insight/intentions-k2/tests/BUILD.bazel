@@ -67,8 +67,8 @@ jvm_library(
         "//platform/core-ui",
         "//plugins/kotlin/intellij.kotlin.base.test:base-test_test_lib",
         "//plugins/kotlin/fir/testFramework",
-        "//libraries/junit4",
         "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/scratch/plugin",
     ],
 )

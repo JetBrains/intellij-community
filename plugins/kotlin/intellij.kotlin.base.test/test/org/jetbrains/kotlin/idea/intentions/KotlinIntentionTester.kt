@@ -18,16 +18,16 @@ import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.psi.PsiFile
 import com.intellij.refactoring.BaseRefactoringProcessor
 import com.intellij.refactoring.util.CommonRefactoringUtil
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.util.ThrowableRunnable
+import com.intellij.testFramework.fixtures.JavaCodeInsightTestFixture
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ui.UIUtil
-import junit.framework.TestCase
+import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.idea.KotlinLanguage
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
@@ -39,89 +39,48 @@ import org.jetbrains.kotlin.idea.base.test.registerDirectiveBasedChooserOptionIn
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
 import org.jetbrains.kotlin.idea.test.DirectiveBasedActionUtils
 import org.jetbrains.kotlin.idea.test.DirectiveBasedActionUtils.KEEP_ACTIONS_LIST_ORDER_DIRECTIVE
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.configureRegistryAndRun
-import org.jetbrains.kotlin.idea.test.runAll
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
 import org.jetbrains.kotlin.idea.util.application.executeCommand
 import org.jetbrains.kotlin.idea.util.application.executeWriteCommand
 import org.jetbrains.kotlin.psi.KtFile
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.io.File
 
-abstract class AbstractIntentionTestBase : KotlinLightCodeInsightFixtureTestCase() {
-    protected open fun intentionFileName(): String = ".intention"
+/**
+ * Runs an intention test on [fixture].
+ *
+ * The main file of a test holds `<caret>`. The nearest `.intention` file above the main file holds the class name of the intention.
+ * The extra files of the test are `<name>.1.kt`, `<name>.2.java` and so on.
+ * The tester applies the intention and compares each file with its `.after` file.
+ * The `// IS_APPLICABLE: false` directive expects an intention that is not available.
+ * The `// SHOULD_FAIL_WITH:` directive expects the conflict or error message of the intention.
+ * The `// NEW_NAME:` directive renames the element of the template that the intention starts.
+ *
+ * The parameters configure the checks:
+ * - [checkForErrorsBefore] and [checkForErrorsAfter] check the main file. They run on the EDT.
+ * - A directive of [skipErrorsBeforeCheckDirectives] or [skipErrorsAfterCheckDirectives] in the main file skips the check.
+ *
+ * The tester runs on a background thread. It moves to the EDT itself where it must.
+ * Call [resetInlayHints] after each test.
+ */
+@TestOnly
+class KotlinIntentionTester(
+    private val fixture: JavaCodeInsightTestFixture,
+    private val checkForErrorsBefore: (mainFile: File, ktFile: KtFile, fileText: String) -> Unit,
+    private val checkForErrorsAfter: (mainFile: File, ktFile: KtFile, fileText: String) -> Unit,
+    private val skipErrorsBeforeCheckDirectives: List<String> = DEFAULT_SKIP_ERRORS_BEFORE_CHECK_DIRECTIVES,
+    private val skipErrorsAfterCheckDirectives: List<String> = DEFAULT_SKIP_ERRORS_AFTER_CHECK_DIRECTIVES,
+) {
+    private val project get() = fixture.project
 
-    protected open fun afterFileNameSuffix(ktFilePath: File): String = ".after"
-
-    protected open fun isApplicableDirectiveName(): String = "IS_APPLICABLE"
-
-    private val templateRenameDirectiveName: String = "NEW_NAME"
-    private val noTemplateTestingDirectiveName: String = "NO_TEMPLATE_TESTING"
-
-    protected open fun isApplicableDirective(fileText: String): Boolean {
-        val isApplicableString = InTextDirectivesUtils.findStringWithPrefixes(fileText, "// ${isApplicableDirectiveName()}: ")
-        return isApplicableString == null || isApplicableString == "true"
-    }
-
-    override fun tearDown() {
-        runAll(
-            ThrowableRunnable { resetInlayHints(project) },
-            ThrowableRunnable { super.tearDown() },
-        )
-    }
-
-    private fun resetInlayHints(project: Project) {
-        val hintsSettings = InlayHintsSettings.instance()
-        val language = KotlinLanguage.INSTANCE
-        InlayHintsProviderFactory.EP.extensionList
-            .flatMap { it.getProvidersInfo() }
-            .filter { it.language == language }
-            .forEach {
-                val provider = it.provider as? InlayHintsProvider<InlayHintsSettings>
-                if (provider != null) {
-                    hintsSettings.storeSettings(provider.key, language, provider.createSettings())
-                }
-            }
-    }
-
-    protected open fun intentionTextDirectiveName(): String = "INTENTION_TEXT"
-
-    private fun createIntention(testDataFile: File): IntentionAction {
-        val candidateFiles = mutableListOf<File>()
-
-        var current: File? = testDataFile.parentFile
-        while (current != null) {
-            val candidate = File(current, intentionFileName())
-            if (candidate.exists()) {
-                candidateFiles.add(candidate)
-            }
-            current = current.parentFile
-        }
-
-        when (candidateFiles.size) {
-            0 -> throw AssertionError(
-                "${intentionFileName()} file is not found for " + testDataFile +
-                        "\nAdd it to base directory of test data. It should contain fully-qualified name of intention class."
-            )
-
-            1 -> {
-                val className = FileUtil.loadFile(candidateFiles[0]).trim { it <= ' ' }
-                val newInstance = Class.forName(className).getDeclaredConstructor().newInstance()
-                return (newInstance as? ModCommandAction)?.asIntention() ?: newInstance as? IntentionAction
-                ?: error("Class `$className` has to be IntentionAction or ModCommandAction")
-            }
-
-            else -> throw AssertionError(
-                "Several ${intentionFileName()} files are available for $testDataFile\nPlease remove some of them\n$candidateFiles"
-            )
-        }
-    }
-
-    @Throws(Exception::class)
-    protected open fun doTest(unused: String) {
-        val mainFile = dataFile()
+    /**
+     * Runs the test of the main file [mainFilePath].
+     */
+    fun doTest(mainFilePath: String) {
+        val mainFile = File(mainFilePath)
         val mainFileName = FileUtil.getNameWithoutExtension(mainFile)
         val intentionAction = createIntention(mainFile)
         val sourceFilePaths = ArrayList<String>()
@@ -141,48 +100,75 @@ abstract class AbstractIntentionTestBase : KotlinLightCodeInsightFixtureTestCase
         }
 
         val fileText = FileUtil.loadFile(mainFile, true)
-        withCustomCompilerOptions(fileText, project, module) {
-            val psiFiles = myFixture.configureByFiles(*sourceFilePaths.toTypedArray())
+        fixture.testDataPath = parentDir.path
+        withCustomCompilerOptions(fileText, project, fixture.module) {
+            val psiFiles = fixture.configureByFiles(*sourceFilePaths.toTypedArray())
             val pathToFiles = mapOf(*(sourceFilePaths zip psiFiles).toTypedArray())
 
-            ConfigLibraryUtil.configureLibrariesByDirective(module, fileText)
-            val ktFile = myFixture.file as KtFile
-            if (ktFile.isScript()) {
-                updateScriptDependenciesSynchronously()
-            }
+            runInEdtAndWait { ConfigLibraryUtil.configureLibrariesByDirective(fixture.module, fileText) }
+            val ktFile = fixture.file as KtFile
 
             configureCodeStyleAndRun(project, { FormatSettingsUtil.createConfigurator(fileText, it).configureSettings() }) {
                 configureRegistryAndRun(project, fileText) {
                     try {
-                        assertTrue("\"<caret>\" is missing in file \"$mainFile\"", fileText.contains("<caret>"))
+                        assertTrue(fileText.contains("<caret>"), "\"<caret>\" is missing in file \"$mainFile\"")
 
                         InTextDirectivesUtils.findStringWithPrefixes(fileText, "// MIN_JAVA_VERSION: ")?.let { minJavaVersion ->
                             if (Runtime.version().feature() < minJavaVersion.toInt()) return@configureRegistryAndRun
                         }
 
-                        checkForUnexpectedErrors(mainFile, ktFile, fileText, beforeCheck = true)
+                        runInEdtAndWait {
+                            checkForUnexpectedErrors(mainFile, ktFile, fileText, beforeCheck = true)
 
-                        doTestFor(mainFile, pathToFiles, intentionAction, fileText)
+                            doTestFor(mainFile, pathToFiles, intentionAction, fileText)
 
-                        checkForUnexpectedErrors(mainFile, ktFile, fileText, beforeCheck = false)
+                            checkForUnexpectedErrors(mainFile, ktFile, fileText, beforeCheck = false)
 
-                        PsiTestUtil.checkPsiStructureWithCommit(file, PsiTestUtil::checkPsiMatchesTextIgnoringNonCode)
+                            PsiTestUtil.checkPsiStructureWithCommit(fixture.file, PsiTestUtil::checkPsiMatchesTextIgnoringNonCode)
+                        }
                     } finally {
-                        ConfigLibraryUtil.unconfigureLibrariesByDirective(module, fileText)
+                        runInEdtAndWait { ConfigLibraryUtil.unconfigureLibrariesByDirective(fixture.module, fileText) }
                     }
                 }
             }
         }
     }
 
-    protected open fun updateScriptDependenciesSynchronously() {
+    private fun createIntention(testDataFile: File): IntentionAction {
+        val candidateFiles = mutableListOf<File>()
+
+        var current: File? = testDataFile.parentFile
+        while (current != null) {
+            val candidate = File(current, INTENTION_FILE_NAME)
+            if (candidate.exists()) {
+                candidateFiles.add(candidate)
+            }
+            current = current.parentFile
+        }
+
+        when (candidateFiles.size) {
+            0 -> throw AssertionError(
+                "$INTENTION_FILE_NAME file is not found for " + testDataFile +
+                        "\nAdd it to base directory of test data. It should contain fully-qualified name of intention class."
+            )
+
+            1 -> {
+                val className = FileUtil.loadFile(candidateFiles[0]).trim { it <= ' ' }
+                val newInstance = Class.forName(className).getDeclaredConstructor().newInstance()
+                return (newInstance as? ModCommandAction)?.asIntention() ?: newInstance as? IntentionAction
+                ?: error("Class `$className` has to be IntentionAction or ModCommandAction")
+            }
+
+            else -> throw AssertionError(
+                "Several $INTENTION_FILE_NAME files are available for $testDataFile\nPlease remove some of them\n$candidateFiles"
+            )
+        }
     }
 
-    protected open val skipErrorsBeforeCheckDirectives: List<String> =
-        listOf(IgnoreTests.DIRECTIVES.IGNORE_K2, DirectiveBasedActionUtils.DISABLE_ERRORS_DIRECTIVE, "// SKIP_ERRORS_BEFORE")
-
-    protected open val skipErrorsAfterCheckDirectives: List<String> =
-        listOf(IgnoreTests.DIRECTIVES.IGNORE_K2, DirectiveBasedActionUtils.DISABLE_ERRORS_DIRECTIVE, "// SKIP_ERRORS_AFTER")
+    private fun isApplicableDirective(fileText: String): Boolean {
+        val isApplicableString = InTextDirectivesUtils.findStringWithPrefixes(fileText, "// $IS_APPLICABLE_DIRECTIVE: ")
+        return isApplicableString == null || isApplicableString == "true"
+    }
 
     private fun checkForUnexpectedErrors(mainFile: File, ktFile: KtFile, fileText: String, beforeCheck: Boolean) {
         if (beforeCheck) {
@@ -204,11 +190,9 @@ abstract class AbstractIntentionTestBase : KotlinLightCodeInsightFixtureTestCase
         }
     }
 
-    protected abstract fun checkForErrorsBefore(mainFile: File, ktFile: KtFile, fileText: String)
-
-    protected abstract fun checkForErrorsAfter(mainFile: File, ktFile: KtFile, fileText: String)
-
-    protected open fun doTestFor(mainFile: File, pathToFiles: Map<String, PsiFile>, intentionAction: IntentionAction, fileText: String) {
+    private fun doTestFor(mainFile: File, pathToFiles: Map<String, PsiFile>, intentionAction: IntentionAction, fileText: String) {
+        val editor = fixture.editor
+        val file = fixture.file
         val mainFilePath = mainFile.name
         val isApplicableExpected: Boolean = isApplicableDirective(fileText)
 
@@ -217,40 +201,40 @@ abstract class AbstractIntentionTestBase : KotlinLightCodeInsightFixtureTestCase
         }
 
         val modCommandAction: ModCommandAction? = intentionAction.asModCommandAction()
-        Assert.assertTrue(
-            "isAvailable() for " + (modCommandAction ?: intentionAction).javaClass + " should return " + isApplicableExpected,
-            isApplicableExpected == isApplicableOnPooled
+        assertTrue(
+            isApplicableExpected == isApplicableOnPooled,
+            "isAvailable() for " + (modCommandAction ?: intentionAction).javaClass + " should return " + isApplicableExpected
         )
 
         if (modCommandAction == null) {
             val isApplicableOnEdt = intentionAction.isAvailable(project, editor, file)
 
-            Assert.assertTrue(
-                "isAvailable() for " + intentionAction.javaClass + " should return " + isApplicableExpected,
-                isApplicableExpected == isApplicableOnEdt
+            assertTrue(
+                isApplicableExpected == isApplicableOnEdt,
+                "isAvailable() for " + intentionAction.javaClass + " should return " + isApplicableExpected
             )
         }
 
         DirectiveBasedActionUtils.checkPriority(fileText, intentionAction)
         // Action shouldn't be found. Check that other actions are expected and thus tested action isn't there under another name.
-        checkAvailableActionsAreExpected()
+        checkAvailableActionsAreExpected(mainFile)
 
-        val intentionTextString = InTextDirectivesUtils.findStringWithPrefixes(fileText, "// " + intentionTextDirectiveName() + ": ")
+        val intentionTextString = InTextDirectivesUtils.findStringWithPrefixes(fileText, "// $INTENTION_TEXT_DIRECTIVE: ")
 
         if (intentionTextString != null) {
-            TestCase.assertEquals("Intention text mismatch.", intentionTextString, intentionAction.text)
+            assertEquals(intentionTextString, intentionAction.text, "Intention text mismatch.")
         }
 
         val shouldFailString = StringUtil.join(InTextDirectivesUtils.findListWithPrefixes(fileText, "// SHOULD_FAIL_WITH: "), ", ")
 
         try {
             if (isApplicableExpected) {
-                if (!registerDirectiveBasedChooserOptionInterceptor(fileText, myFixture.testRootDisposable)) {
-                    KotlinTestHelpers.registerChooserInterceptor(myFixture.testRootDisposable) { options -> options.last() }
+                if (!registerDirectiveBasedChooserOptionInterceptor(fileText, fixture.testRootDisposable)) {
+                    KotlinTestHelpers.registerChooserInterceptor(fixture.testRootDisposable) { options -> options.last() }
                 }
 
-                val newName = InTextDirectivesUtils.findStringWithPrefixes(fileText, "// $templateRenameDirectiveName: ")
-                val isTemplateTestingEnabled = !InTextDirectivesUtils.isDirectiveDefined(fileText, "// $noTemplateTestingDirectiveName")
+                val newName = InTextDirectivesUtils.findStringWithPrefixes(fileText, "// $TEMPLATE_RENAME_DIRECTIVE: ")
+                val isTemplateTestingEnabled = !InTextDirectivesUtils.isDirectiveDefined(fileText, "// $NO_TEMPLATE_TESTING_DIRECTIVE")
                 withTemplateRenameAfter(newName, isTemplateTestingEnabled) {
                     runIntentionCommand(intentionAction, modCommandAction, file, editor) {
                         intentionAction.invoke(project, editor, file)
@@ -263,21 +247,21 @@ abstract class AbstractIntentionTestBase : KotlinLightCodeInsightFixtureTestCase
                 // Don't bother checking if it should have failed.
                 if (shouldFailString.isEmpty()) {
                     for ((filePath, value) in pathToFiles) {
-                        val canonicalPathToExpectedFile = filePath + afterFileNameSuffix(mainFile)
-                        val afterFile = dataFile(canonicalPathToExpectedFile)
+                        val canonicalPathToExpectedFile = filePath + AFTER_FILE_NAME_SUFFIX
+                        val afterFile = File(mainFile.parentFile, canonicalPathToExpectedFile)
                         if (filePath == mainFilePath) {
-                            myFixture.checkResultByFile(canonicalPathToExpectedFile)
+                            fixture.checkResultByFile(canonicalPathToExpectedFile)
                         } else {
                             KotlinTestUtils.assertEqualsToFile(afterFile, value.text)
                         }
                     }
                 }
             }
-            TestCase.assertEquals("Expected test to fail.", shouldFailString, "")
+            assertEquals(shouldFailString, "", "Expected test to fail.")
         } catch (e: BaseRefactoringProcessor.ConflictsInTestsException) {
-            TestCase.assertEquals("Failure message mismatch.", shouldFailString, StringUtil.join(e.messages.sorted(), ", "))
+            assertEquals(shouldFailString, StringUtil.join(e.messages.sorted(), ", "), "Failure message mismatch.")
         } catch (e: CommonRefactoringUtil.RefactoringErrorHintException) {
-            TestCase.assertEquals("Failure message mismatch.", shouldFailString, e.message?.replace('\n', ' '))
+            assertEquals(shouldFailString, e.message?.replace('\n', ' '), "Failure message mismatch.")
         }
     }
 
@@ -322,20 +306,20 @@ abstract class AbstractIntentionTestBase : KotlinLightCodeInsightFixtureTestCase
         }
     }
 
-    fun checkAvailableActionsAreExpected() {
-        val fileText = dataFile().readText()
+    private fun checkAvailableActionsAreExpected(mainFile: File) {
+        val fileText = mainFile.readText()
         // We only explicitly enable checking that all actions are listed in the directives if the
         // KEEP_ACTIONS_LIST_ORDER_DIRECTIVE is present.
         // Most other tests do not list all possible actions and also not their order.
         if (!InTextDirectivesUtils.isDirectiveDefined(fileText, KEEP_ACTIONS_LIST_ORDER_DIRECTIVE)) {
             return
         }
-        val cachedIntentions = ShowIntentionActionsHandler.calcCachedIntentions(project, editor, file)
+        val cachedIntentions = ShowIntentionActionsHandler.calcCachedIntentions(project, fixture.editor, fixture.file)
         cachedIntentions.wrapAndUpdateGutters()
         val actions = cachedIntentions.allActions.map { it.action }.toMutableList()
         DirectiveBasedActionUtils.checkAvailableActionsAreExpected(
-            file,
-            dataFile(), actions,
+            fixture.file,
+            mainFile, actions,
             actionsToExclude = emptyList(),
             actionsListDirectives = arrayOf(
                 DirectiveBasedActionUtils.K2_ACTIONS_LIST_DIRECTIVE,
@@ -347,8 +331,8 @@ abstract class AbstractIntentionTestBase : KotlinLightCodeInsightFixtureTestCase
     /**
      * Runs the intention action and possibly renames the active template after.
      *
-     * Enables template testing if not disabled by the directive ([noTemplateTestingDirectiveName]).
-     * Renames the element under the template after the intention if the name is provided ([templateRenameDirectiveName]).
+     * Enables template testing if not disabled by the directive ([NO_TEMPLATE_TESTING_DIRECTIVE]).
+     * Renames the element under the template after the intention if the name is provided ([TEMPLATE_RENAME_DIRECTIVE]).
      * The function dispatches UI events and waits for completion of async tasks to make sure the template is activated.
      * The presence of a template after the intention is mandatory if [newName] is not `null`.
      */
@@ -358,13 +342,14 @@ abstract class AbstractIntentionTestBase : KotlinLightCodeInsightFixtureTestCase
             return
         }
 
-        TemplateManagerImpl.setTemplateTesting(testRootDisposable)
+        TemplateManagerImpl.setTemplateTesting(fixture.testRootDisposable)
 
         mainIntentionAction()
 
         UIUtil.dispatchAllInvocationEvents()
         NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
 
+        val editor = fixture.editor
         val templateStateAfterIntentionBeforeRename = TemplateManagerImpl.getTemplateState(editor)
 
         if (newName != null) {
@@ -392,5 +377,35 @@ abstract class AbstractIntentionTestBase : KotlinLightCodeInsightFixtureTestCase
 
     companion object {
         private val EXTENSIONS = arrayOf(".kt", ".kts", ".java", ".groovy")
+        private const val INTENTION_FILE_NAME = ".intention"
+        private const val AFTER_FILE_NAME_SUFFIX = ".after"
+        private const val IS_APPLICABLE_DIRECTIVE = "IS_APPLICABLE"
+        private const val INTENTION_TEXT_DIRECTIVE = "INTENTION_TEXT"
+        private const val TEMPLATE_RENAME_DIRECTIVE = "NEW_NAME"
+        private const val NO_TEMPLATE_TESTING_DIRECTIVE = "NO_TEMPLATE_TESTING"
+
+        val DEFAULT_SKIP_ERRORS_BEFORE_CHECK_DIRECTIVES: List<String> =
+            listOf(IgnoreTests.DIRECTIVES.IGNORE_K2, DirectiveBasedActionUtils.DISABLE_ERRORS_DIRECTIVE, "// SKIP_ERRORS_BEFORE")
+
+        val DEFAULT_SKIP_ERRORS_AFTER_CHECK_DIRECTIVES: List<String> =
+            listOf(IgnoreTests.DIRECTIVES.IGNORE_K2, DirectiveBasedActionUtils.DISABLE_ERRORS_DIRECTIVE, "// SKIP_ERRORS_AFTER")
+
+        /**
+         * Restores the default settings of the Kotlin inlay hints providers. An intention test can change them.
+         */
+        fun resetInlayHints() {
+            val hintsSettings = InlayHintsSettings.instance()
+            val language = KotlinLanguage.INSTANCE
+            InlayHintsProviderFactory.EP.extensionList
+                .flatMap { it.getProvidersInfo() }
+                .filter { it.language == language }
+                .forEach {
+                    @Suppress("UNCHECKED_CAST")
+                    val provider = it.provider as? InlayHintsProvider<InlayHintsSettings>
+                    if (provider != null) {
+                        hintsSettings.storeSettings(provider.key, language, provider.createSettings())
+                    }
+                }
+        }
     }
 }
