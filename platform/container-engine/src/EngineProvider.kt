@@ -59,7 +59,7 @@ interface EngineProvider {
 
   /**
    * Finds the engines that [accessEnvironment] can reach.
-   * The settings page, the "Containers" tab of the file chooser and the resolution of a container root path call it.
+   * The settings page and the "Containers" tab of the file chooser call it. The resolution of a container root path does not.
    *
    * A [EngineResult.Success] with an empty list means that the tool of the engine answered and knows no engine.
    * Each other result tells why the discovery found nothing. For example, [EngineResult.MissingPrerequisite] has a localized reason

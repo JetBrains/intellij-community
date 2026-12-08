@@ -712,12 +712,15 @@ class ContainerEngineConnectionsTest {
 
     val descriptor = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, key(uuid))!!
     val error = assertThrows<ContainerEelUnavailableException> { resolveContainer(descriptor, environment) }
-    assertEquals(Reason.CONNECTION_NOT_FOUND, error.reason)
+    assertEquals(Reason.OUTDATED_PATH, error.reason)
     assertEquals(
-      "The IDE cannot find the engine connection of Docker. Add the connection in the Container Engines settings.",
+      "This path is from an earlier version of the IDE. It is not valid now. " +
+      "Open the folder again from the Containers tab of Connect to Remote.",
       error.localizedMessage,
     )
+    assertEquals("Path from an earlier version", error.failure.summary)
     assertFalse(error.localizedMessage.contains(uuid))
+    assertEquals(0, docker.calls.size)
   }
 
   @Test

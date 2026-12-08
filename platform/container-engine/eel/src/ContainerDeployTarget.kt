@@ -92,10 +92,16 @@ internal class ResolvedContainer(
  * So the function requires that the full ID of the inspected container starts with the short ID.
  * An engine gives [EngineResult.MissingContainer] for a short ID that more than one container has. The function never picks one.
  *
- * @throws ContainerEelUnavailableException when the connection, the provider or the container is absent.
+ * The function first checks that the key of the descriptor has the form of this version of the IDE.
+ * A key of an earlier version gives [Reason.OUTDATED_PATH], and the function calls neither the provider nor the engine.
+ *
+ * @throws ContainerEelUnavailableException when the key is outdated, or the connection, the provider or the container is absent.
  */
 internal suspend fun resolveContainer(descriptor: ContainerEelDescriptor, environment: ContainerDeployEnvironment): ResolvedContainer {
   val connectionKey = checkNotNull(descriptor.connectionKey) { "The descriptor $descriptor names no engine connection" }
+  if (!EngineConnectionKeys.hasCurrentFormat(connectionKey)) {
+    throw unavailable(Reason.OUTDATED_PATH, ContainerEngineEelBundle.message("container.outdated.path"))
+  }
   val provider = environment.findProvider(descriptor.providerId)
                  ?: throw unavailable(
                    Reason.PROVIDER_NOT_FOUND,

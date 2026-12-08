@@ -9,8 +9,10 @@ import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.EelPathBoundDescriptor
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
@@ -97,5 +99,34 @@ class EngineConnectionKeysTest {
     assertNull(EngineConnectionKeys.of(Unsupported, "x"))
     assertNull(EngineConnectionKeys.of(Unsupported, null))
     assertNull(EngineConnectionKeys.environmentKey(Unsupported))
+  }
+
+  @Test
+  fun `a key of the current form is recognized`() {
+    val values = listOf(
+      "local", "local-desktop-linux", "local-a-b-c", "local-local",
+      "env-ba7816bf8f01", "env-ba7816bf8f01-x", "env-0123456789ab-x-y",
+    )
+    for (value in values) {
+      assertTrue(EngineConnectionKeys.hasCurrentFormat(EngineConnectionKey(value)), value)
+    }
+    for (environment in listOf(LocalEelDescriptor, PathBound(Path.of("abc")))) {
+      for (context in listOf(null, "desktop-linux")) {
+        assertTrue(EngineConnectionKeys.hasCurrentFormat(EngineConnectionKeys.of(environment, context)!!), "$environment $context")
+      }
+    }
+  }
+
+  @Test
+  fun `a key of another form is not recognized`() {
+    val values = listOf(
+      "", "-", "locale", "local-", "localx", "Local", "LOCAL-x",
+      "env", "env-", "env-ba7816bf8f0", "env-ba7816bf8f01-", "env-ba7816bf8f012",
+      "env-BA7816BF8F01", "env-ba7816bf8f0g", "env-ba7816bf8f01x",
+      "3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c", "other",
+    )
+    for (value in values) {
+      assertFalse(EngineConnectionKeys.hasCurrentFormat(EngineConnectionKey(value)), value)
+    }
   }
 }

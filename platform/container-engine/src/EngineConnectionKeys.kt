@@ -59,6 +59,28 @@ object EngineConnectionKeys {
     }
   }
 
+  /**
+   * Returns true when [key] has a form that this version of the IDE writes:
+   * `local`, `local-<context>`, `env-<hash>` or `env-<hash>-<context>`.
+   * The hash has [HASH_LENGTH] lowercase hex characters. The context is not empty.
+   *
+   * An earlier version of the IDE wrote the ID of a saved connection as the key. That form gives false.
+   * The function does not check that an environment or an engine exists for [key].
+   */
+  fun hasCurrentFormat(key: EngineConnectionKey): Boolean {
+    val value = key.value
+    val rest = when {
+      value.startsWith(LOCAL) -> value.substring(LOCAL.length)
+      value.startsWith(ENV_PREFIX) -> {
+        val afterPrefix = value.substring(ENV_PREFIX.length)
+        if (afterPrefix.length < HASH_LENGTH || !afterPrefix.take(HASH_LENGTH).all { it in '0'..'9' || it in 'a'..'f' }) return false
+        afterPrefix.substring(HASH_LENGTH)
+      }
+      else -> return false
+    }
+    return rest.isEmpty() || (rest.startsWith("-") && rest.length > 1)
+  }
+
   /** Returns the root path string of [environment]. A saved connection and the hash of a key use this string. */
   fun rootPathOf(environment: EelPathBoundDescriptor): String = environment.rootPath.toString()
 

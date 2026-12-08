@@ -32,11 +32,11 @@ internal const val SHORT_ID: String = "d0396f2b21d4"
 /** The ID of the saved record of [connection]. It differs from its key. */
 internal val CONNECTION_ID: EngineConnectionId = EngineConnectionId("record-1")
 
-/** The key of [CONNECTION_ID]. A path of a test holds it. */
-internal val CONNECTION_KEY: EngineConnectionKey = EngineConnectionKey("key-record-1")
+/** The key of [CONNECTION_ID]. A path of a test holds it. The key has the current form. See `EngineConnectionKeys.hasCurrentFormat`. */
+internal val CONNECTION_KEY: EngineConnectionKey = EngineConnectionKey("local-record-1")
 
 /** The key of an engine connection of a test. It differs from the ID of the connection. */
-internal val EngineConnection.key: EngineConnectionKey get() = EngineConnectionKey("key-${id.value}")
+internal val EngineConnection.key: EngineConnectionKey get() = EngineConnectionKey("local-${id.value}")
 
 /** An access environment that the tests never reach. */
 internal object FakeAccessEnvironment : EelDescriptor {

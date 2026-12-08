@@ -145,7 +145,7 @@ class ContainerFileChooserTabTest {
       ),
       roots.map { it.id },
     )
-    assertEquals("/\$podman.ij/fedcba987654@c~key-podman-1", roots[0].id.replace("//podman.ij/", "/\$podman.ij/"))
+    assertEquals("/\$podman.ij/fedcba987654@c~local-podman-1", roots[0].id.replace("//podman.ij/", "/\$podman.ij/"))
     assertTrue(roots.all { it.presentation.icon === AllIcons.FileTypes.Docker })
     // No session exists, so each root is virtual. The fakes prove that no inspect and no exec ran, and the starter that no deployment ran.
     assertTrue(roots.all { it.path == null }, "$roots")
@@ -697,7 +697,7 @@ class ContainerFileChooserTabTest {
     assertTrue(stoppedRoots.all { it.presentation.icon === AllIcons.FileTypes.Docker }, "$stoppedRoots")
     assertEquals(ContainerEngineEelBundle.message("file.chooser.root.stopped"), stoppedRoots[0].presentation.comment)
     assertTrue(stoppedIds.all { tab.rootInfoOf(it) == null })
-    assertEquals("/\$podman.ij/111111111111@c~key-podman-1", stoppedIds[0].replace("//podman.ij/", "/\$podman.ij/"))
+    assertEquals("/\$podman.ij/111111111111@c~local-podman-1", stoppedIds[0].replace("//podman.ij/", "/\$podman.ij/"))
   }
 
   @Test

@@ -6,6 +6,7 @@ import com.intellij.platform.containerEngine.ContainerOperations
 import com.intellij.platform.containerEngine.ContainerRef
 import com.intellij.platform.containerEngine.ContainerState
 import com.intellij.platform.containerEngine.EngineConnectionId
+import com.intellij.platform.containerEngine.EngineConnectionKey
 import com.intellij.platform.containerEngine.EngineProviderId
 import com.intellij.platform.containerEngine.EngineResult
 import com.intellij.platform.containerEngine.docker.DOCKER_PROVIDER_ID
@@ -249,6 +250,19 @@ class ContainerDeploymentTest {
     val withoutProvider = FakeEnvironment(setup.environment.connections)
     val machine = ContainerEelMachines(scope, withoutProvider, failingStarter).machine(setup.descriptor)!!
     assertEquals(Reason.PROVIDER_NOT_FOUND, assertThrows<ContainerEelUnavailableException> { machine.toEelApi(setup.descriptor) }.reason)
+  }
+
+  @Test
+  fun `a key of an earlier version gives the outdated path failure without a call to the engine`(): Unit = timeoutRunBlocking {
+    val setup = setup()
+    val oldKey = EngineConnectionKey("3f2a9c1e-0b7d-4e8a-9c6f-1d2e3f4a5b6c")
+    val descriptor = ContainerEelRoots.descriptorOf(DOCKER_PROVIDER_ID, FULL_ID, oldKey)!!
+
+    val machines = ContainerEelMachines(scope, setup.environment, failingStarter)
+    val error = assertThrows<ContainerEelUnavailableException> { machines.machine(descriptor)!!.toEelApi(descriptor) }
+
+    assertEquals(Reason.OUTDATED_PATH, error.reason)
+    assertEquals(emptyList<Call>(), setup.operations.calls)
   }
 
   @Test

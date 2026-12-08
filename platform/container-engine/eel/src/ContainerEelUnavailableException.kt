@@ -22,6 +22,9 @@ class ContainerEelUnavailableException(
   constructor(reason: Reason, message: @Nls String, cause: Throwable?) : this(reason, ContainerFailure(summaryOf(reason), message), cause)
 
   enum class Reason {
+    /** The key of the root path has the form of an earlier version of the IDE. No connection can match it. */
+    OUTDATED_PATH,
+
     /** The IDE has no connection for the key of the root path. */
     CONNECTION_NOT_FOUND,
 
@@ -76,6 +79,7 @@ data class ContainerFailure(
 /** Returns the [ContainerFailure.summary] of a failure with [reason]. A failed start of the remote agent has a more exact summary. */
 internal fun summaryOf(reason: ContainerEelUnavailableException.Reason): @Nls String =
   when (reason) {
+    ContainerEelUnavailableException.Reason.OUTDATED_PATH -> ContainerEngineEelBundle.message("container.summary.outdated.path")
     ContainerEelUnavailableException.Reason.CONNECTION_NOT_FOUND -> ContainerEngineEelBundle.message("container.summary.connection.not.found")
     ContainerEelUnavailableException.Reason.PROVIDER_NOT_FOUND -> ContainerEngineEelBundle.message("container.summary.provider.not.found")
     ContainerEelUnavailableException.Reason.UNSUPPORTED -> ContainerEngineEelBundle.message("container.summary.unsupported")
