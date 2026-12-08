@@ -15,7 +15,6 @@ import com.jetbrains.python.psi.PyCallExpression;
 import com.jetbrains.python.psi.PyDecorator;
 import com.jetbrains.python.psi.PyElementVisitor;
 import com.jetbrains.python.psi.PyExpression;
-import com.jetbrains.python.psi.PyKeywordArgument;
 import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.impl.PyBuiltinCache;
 import org.jetbrains.annotations.ApiStatus;
@@ -24,8 +23,8 @@ import org.jetbrains.annotations.NotNull;
 import static com.jetbrains.python.psi.PyUtil.as;
 
 /**
- * Highlights keyword arguments, calls and annotations. {@link PyParameterHighlightingAnnotator} colors the parameters and
- * the references to them from the AST.
+ * Highlights calls and annotations. {@link PyParameterHighlightingAnnotator} colors the parameters, the references to
+ * them, and the keyword arguments from the AST.
  */
 @ApiStatus.Internal
 public class PyFunctionHighlightingAnnotator extends PyAnnotatorBase {
@@ -48,14 +47,6 @@ public class PyFunctionHighlightingAnnotator extends PyAnnotatorBase {
     private final @NotNull PyAnnotationHolder myHolder;
 
     private MyVisitor(@NotNull PyAnnotationHolder holder) { myHolder = holder; }
-
-    @Override
-    public void visitPyKeywordArgument(@NotNull PyKeywordArgument node) {
-      final ASTNode keywordNode = node.getKeywordNode();
-      if (keywordNode != null) {
-        myHolder.addHighlightingAnnotation(keywordNode, PyHighlighter.PY_KEYWORD_ARGUMENT);
-      }
-    }
 
     @Override
     public void visitPyCallExpression(@NotNull PyCallExpression node) {

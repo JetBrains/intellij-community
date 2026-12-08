@@ -91,4 +91,41 @@ class PyParameterHighlightingTest : PyCodeInsightTestCase() {
     // The smart mode asks, so the counter can see the request.
     assertThat((afterSmartMode - afterDumbMode)[Counter.FUNCTION_MODIFIER_SIBLING_VISITS]).isPositive()
   }
+
+  @Test // junit5-skill
+  @TestFor(issues = ["PY-94505"])
+  @TestCaseOptions(enableInfos = true, inDumbMode = true)
+  fun `keyword arguments are highlighted in dumb mode`() = test("""
+    def function(first, second=None): ...
+    #   │        │      ^^^^^^ INFORMATION PY.PARAMETER
+    #   │        ^^^^^ INFORMATION PY.PARAMETER
+    #   ^^^^^^^^ INFORMATION PY.FUNC_DEFINITION
+
+
+    class Base:
+    #     ^^^^ INFORMATION PY.CLASS_DEFINITION
+        def method(self, flag):
+    #       │      │     ^^^^ INFORMATION PY.PARAMETER
+    #       │      ^^^^ INFORMATION PY.SELF_PARAMETER
+    #       ^^^^^^ INFORMATION PY.FUNC_DEFINITION
+            function(first=flag, second=self)
+    #                │     │     │      ^^^^ INFORMATION PY.SELF_PARAMETER
+    #                │     │     ^^^^^^ INFORMATION PY.KEYWORD_ARGUMENT
+    #                │     ^^^^ INFORMATION PY.PARAMETER
+    #                ^^^^^ INFORMATION PY.KEYWORD_ARGUMENT
+            self.method(flag=flag)
+    #       │           │    ^^^^ INFORMATION PY.PARAMETER
+    #       │           ^^^^ INFORMATION PY.KEYWORD_ARGUMENT
+    #       ^^^^ INFORMATION PY.SELF_PARAMETER
+
+
+    class Derived(Base, metaclass=type): ...
+    #     │             ^^^^^^^^^ INFORMATION PY.KEYWORD_ARGUMENT
+    #     ^^^^^^^ INFORMATION PY.CLASS_DEFINITION
+
+
+    function(1, second=2)
+    #           ^^^^^^ INFORMATION PY.KEYWORD_ARGUMENT
+    function(*[1], **{"second": 2})
+    """)
 }
