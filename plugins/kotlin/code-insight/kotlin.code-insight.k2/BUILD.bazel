@@ -248,7 +248,6 @@ jvm_library(
         "//plugins/kotlin/base/code-insight:kotlin-base-codeInsight-tests_test_lib",
         "//plugins/kotlin/base/pluginTestFramework:kotlin-base-plugin-testFramework",
         "//plugins/kotlin/scripting",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/asm",
         "//platform/scratch/plugin",

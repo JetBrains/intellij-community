@@ -106,7 +106,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
         testClass<AbstractKotlinNavBarTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigationToolbar.KotlinNavBarTestGenerated", junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/navigationToolbar", isRecursive = false, pattern = KT_OR_KTS)
         }
-        testClass<AbstractNameSuggestionProviderTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.KotlinNameSuggestionProviderTestGenerated") {
+        testClass<AbstractNameSuggestionProviderTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.KotlinNameSuggestionProviderTestGenerated", junit5 = Junit5Suite()) {
             model("refactoring/nameSuggestionProvider")
         }
         testClass<AbstractKotlinFirSurroundWithTest>(junit5 = Junit5Suite()) {
@@ -221,7 +221,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("hints/compilerPlugins/declarations/serialization", pattern = inlayHintsFileRegexp)
         }
 
-        testClass<AbstractCompilerPluginDeclarationHighlighterTest> {
+        testClass<AbstractCompilerPluginDeclarationHighlighterTest>(junit5 = Junit5Suite()) {
             model("hints/compilerPlugins/highlighger", pattern = inlayHintsFileRegexp)
         }
 
@@ -237,7 +237,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/codeInsight/codeVision")
         }
 
-        testClass<AbstractFirRenderingKDocTest> {
+        testClass<AbstractFirRenderingKDocTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/renderingKDoc")
         }
 
@@ -302,7 +302,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("copyPaste/plainTextImports", pattern = TEST)
         }
 
-        testClass<AbstractJavaAgainstKotlinSourceCheckerTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.K2JavaAgainstKotlinSourceCheckerTestGenerated") {
+        testClass<AbstractJavaAgainstKotlinSourceCheckerTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.K2JavaAgainstKotlinSourceCheckerTestGenerated", junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/kotlinAndJavaChecker/javaAgainstKotlin")
             model("../../../idea/tests/testData/kotlinAndJavaChecker/javaWithKotlin")
         }

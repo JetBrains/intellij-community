@@ -22,6 +22,7 @@ import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.impl.PresentationFactory
 import com.intellij.openapi.actionSystem.impl.Utils
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.util.io.FileUtil
@@ -29,36 +30,41 @@ import com.intellij.psi.PsiClassOwner
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.TestActionEvent
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.ThreeState
 import org.jetbrains.kotlin.asJava.toLightMethods
 import org.jetbrains.kotlin.idea.junit.JunitKotlinTestFrameworkProvider
 import org.jetbrains.kotlin.idea.test.ConfigLibraryUtil
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCaseBase
 import org.jetbrains.kotlin.psi.KtFunction
-import org.junit.Assert
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-abstract class KotlinJUnitLightTest : KotlinLightCodeInsightFixtureTestCaseBase() {
+/**
+ * The tests of the JUnit run configurations and the run line markers of Kotlin tests.
+ * A subclass runs them with its version of the Kotlin plugin.
+ */
+abstract class KotlinJUnitLightTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
+    private val project get() = myFixture.project
     private val tempSettings: MutableSet<RunnerAndConfigurationSettings> = HashSet()
 
-    @Throws(Exception::class)
-    override fun tearDown() {
-        try {
-            val runManager = RunManager.getInstance(project)
-            for (setting in tempSettings) {
-                runManager.removeConfiguration(setting)
-            }
-        } catch (e: Throwable) {
-            addSuppressedException(e)
-        } finally {
-            super.tearDown()
+    @AfterEach
+    fun removeTempSettings() {
+        val runManager = RunManager.getInstance(project)
+        for (setting in tempSettings) {
+            runManager.removeConfiguration(setting)
         }
     }
 
-    override fun setUp() {
-        super.setUp()
+    @BeforeEach
+    fun setUp() {
         ConfigLibraryUtil.configureKotlinRuntime(myFixture.module)
         myFixture.addClass("package junit.framework; public class TestCase {}")
         myFixture.addClass("package org.junit; public @interface Test {}")
@@ -68,6 +74,7 @@ abstract class KotlinJUnitLightTest : KotlinLightCodeInsightFixtureTestCaseBase(
         myFixture.addClass("package org.junit.jupiter.api; public @interface BeforeEach {}")
     }
 
+    @Test
     fun testAvailableInsideAnonymous() {
         doTestMethodConfiguration(
             """
@@ -86,6 +93,7 @@ abstract class KotlinJUnitLightTest : KotlinLightCodeInsightFixtureTestCaseBase(
         )
     }
 
+    @Test
     fun testNoAvailableInsideObject() {
         myFixture.configureByText(
             "tests.kt",
@@ -106,6 +114,7 @@ abstract class KotlinJUnitLightTest : KotlinLightCodeInsightFixtureTestCaseBase(
         assertEquals(ThreeState.NO, RunLineMarkerProvider.hadAnythingRunnable(myFixture.file.virtualFile))
     }
 
+    @Test
     fun testBackticksInNames() {
         doTestMethodConfiguration(
             """
@@ -128,28 +137,31 @@ abstract class KotlinJUnitLightTest : KotlinLightCodeInsightFixtureTestCaseBase(
             "tests.kt", fileText.trimIndent()
         )!!
 
-        val element = file.findElementAt(myFixture.caretOffset)!!
+        runReadAction {
+            val element = file.findElementAt(myFixture.caretOffset)!!
 
-        val location = PsiLocation(element)
-        val context = ConfigurationContext.createEmptyContextForLocation(location)
-        val contexts = context.configurationsFromContext
-        assertEquals(1, contexts?.size ?: 0)
-        val fromContext = contexts?.get(0)
-        assert(fromContext?.configuration is JUnitConfiguration)
-        val configuration = fromContext?.configuration as JUnitConfiguration
-        val testObject = configuration.persistentData.TEST_OBJECT
-        assert(testObject == JUnitConfiguration.TEST_METHOD) {
-            "method should be suggested to run, but $testObject was used instead"
-        }
+            val location = PsiLocation(element)
+            val context = ConfigurationContext.createEmptyContextForLocation(location)
+            val contexts = context.configurationsFromContext
+            assertEquals(1, contexts?.size ?: 0)
+            val fromContext = contexts?.get(0)
+            assert(fromContext?.configuration is JUnitConfiguration)
+            val configuration = fromContext?.configuration as JUnitConfiguration
+            val testObject = configuration.persistentData.TEST_OBJECT
+            assert(testObject == JUnitConfiguration.TEST_METHOD) {
+                "method should be suggested to run, but $testObject was used instead"
+            }
 
-        Assert.assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
-        if (checkConfiguration) {
-            configuration.workingDirectory = FileUtil.getTempDirectory()
-            configuration.checkConfiguration()
+            assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
+            if (checkConfiguration) {
+                configuration.workingDirectory = FileUtil.getTempDirectory()
+                configuration.checkConfiguration()
+            }
         }
     }
 
 
+    @Test
     fun testPatternConfiguration() {
         doTestMethodConfiguration(
             """
@@ -165,6 +177,7 @@ abstract class KotlinJUnitLightTest : KotlinLightCodeInsightFixtureTestCaseBase(
         )
     }
 
+    @Test
     fun testIsConfiguredPattern() {
         val file = myFixture.configureByText(
             "tests.kt", """
@@ -181,29 +194,33 @@ abstract class KotlinJUnitLightTest : KotlinLightCodeInsightFixtureTestCaseBase(
         """)
         val manager = RunManager.getInstance(project)
         val test = JUnitConfiguration("patterns", project)
-        test.bePatternConfiguration(((file as PsiClassOwner).classes).toList(), null)
+        runReadAction { test.bePatternConfiguration(((file as PsiClassOwner).classes).toList(), null) }
         val settings = RunnerAndConfigurationSettingsImpl(manager as RunManagerImpl, test)
         manager.addConfiguration(settings)
         tempSettings.add(settings)
 
-        val element = file.findElementAt(myFixture.caretOffset)!!
+        runReadAction {
+            val element = file.findElementAt(myFixture.caretOffset)!!
 
-        val location = PsiLocation(element)
-        val context = ConfigurationContext.createEmptyContextForLocation(location)
-        val contexts = context.configurationsFromContext
-        Assert.assertEquals(1, contexts!!.size)
-        val fromContext = contexts[0]
-        assert(fromContext.configuration is JUnitConfiguration)
-        val testObject = (fromContext.configuration as JUnitConfiguration).persistentData.TEST_OBJECT
-        assert(testObject == JUnitConfiguration.TEST_CLASS) {
-            "method should be suggested to run, but $testObject was used instead"
+            val location = PsiLocation(element)
+            val context = ConfigurationContext.createEmptyContextForLocation(location)
+            val contexts = context.configurationsFromContext
+            assertEquals(1, contexts!!.size)
+            val fromContext = contexts[0]
+            assert(fromContext.configuration is JUnitConfiguration)
+            val testObject = (fromContext.configuration as JUnitConfiguration).persistentData.TEST_OBJECT
+            assert(testObject == JUnitConfiguration.TEST_CLASS) {
+                "method should be suggested to run, but $testObject was used instead"
+            }
         }
     }
 
+    @Test
     fun testTestClassWithMain() {
         doTestClassWithMain(null)
     }
 
+    @Test
     fun testTestClassWithMainTestConfigurationExists() {
         doTestClassWithMain {
             val manager = RunManager.getInstance(project)
@@ -230,25 +247,28 @@ fun main(args: Array<String>) {}
         val mark = marks[0] as GutterIconRenderer
         val group = mark.popupMenuActions as ActionGroup
         assertNotNull(group)
-        val presentations = PresentationFactory()
-        val dataContext = TestActionEvent.createTestEvent().dataContext
-        val children = Utils.expandActionGroup(
-            group, presentations, dataContext, ActionPlaces.EDITOR_GUTTER_POPUP, ActionUiKind.POPUP)
-        val list = children.filter {
-            presentations.getPresentation(it).text.run {
-                startsWith("Run '") && endsWith("'")
+        runInEdtAndWait {
+            val presentations = PresentationFactory()
+            val dataContext = TestActionEvent.createTestEvent().dataContext
+            val children = Utils.expandActionGroup(
+                group, presentations, dataContext, ActionPlaces.EDITOR_GUTTER_POPUP, ActionUiKind.POPUP)
+            val list = children.filter {
+                presentations.getPresentation(it).text.run {
+                    startsWith("Run '") && endsWith("'")
+                }
             }
+            assertEquals(1, list.size, list.toString())
+            assertEquals("Run 'ATest'", presentations.getPresentation(list[0]).text)
+            myFixture.testAction(list[0])
+            NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
         }
-        assertEquals(list.toString(), 1, list.size)
-        assertEquals("Run 'ATest'", presentations.getPresentation(list[0]).text)
-        myFixture.testAction(list[0])
-        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
         val selectedConfiguration = RunManager.getInstance(project).selectedConfiguration
         tempSettings.add(selectedConfiguration!!)
         assertEquals("ATest", selectedConfiguration.name)
     }
 
 
+    @Test
     fun testStackTraceParserAcceptsJavaStacktrace() {
         myFixture.configureByText("tests.kt",
                                   """class tests : junit.framework.TestCase() {
@@ -284,18 +304,21 @@ fun main(args: Array<String>) {}
         val project = project
         val searchScope = GlobalSearchScope.projectScope(project)
         testProxy.locator = JavaTestLocator.INSTANCE
-        val location = testProxy.getLocation(project, searchScope)
-        assertInstanceOf(location, MethodLocation::class.java)
-        val descriptor =
-            testProxy.getDescriptor(location,
-                JUnitConsoleProperties(JUnitConfiguration("p", getProject()), DefaultRunExecutor.getRunExecutorInstance())
-            )
-        assertInstanceOf(descriptor, OpenFileDescriptor::class.java)
-        val fileDescriptor = descriptor as OpenFileDescriptor
-        assertNotNull(fileDescriptor.file)
-        assertEquals(49, fileDescriptor.offset)
+        runReadAction {
+            val location = testProxy.getLocation(project, searchScope)
+            assertInstanceOf(MethodLocation::class.java, location)
+            val descriptor =
+                testProxy.getDescriptor(location,
+                    JUnitConsoleProperties(JUnitConfiguration("p", project), DefaultRunExecutor.getRunExecutorInstance())
+                )
+            assertInstanceOf(OpenFileDescriptor::class.java, descriptor)
+            val fileDescriptor = descriptor as OpenFileDescriptor
+            assertNotNull(fileDescriptor.file)
+            assertEquals(49, fileDescriptor.offset)
+        }
     }
 
+    @Test
     fun `test unused beforeAll`() {
         myFixture.addClass("package org.junit.jupiter.api; public @interface BeforeAll{}")
         myFixture.addClass("package kotlin.jvm; public @interface JvmStatic{}")
@@ -311,10 +334,13 @@ class DemoTest {
         }
     }
 }""")
-        val ktFunction = PsiTreeUtil.getParentOfType(myFixture.elementAtCaret, KtFunction::class.java, false)
-        assertTrue(UnusedDeclarationInspection().isEntryPoint(ktFunction!!.toLightMethods()[0]))
+        runReadAction {
+            val ktFunction = PsiTreeUtil.getParentOfType(myFixture.elementAtCaret, KtFunction::class.java, false)
+            assertTrue(UnusedDeclarationInspection().isEntryPoint(ktFunction!!.toLightMethods()[0]))
+        }
     }
 
+    @Test
     fun testMethodWithTestAnnotation() {
         val file = myFixture.configureByText(
             "MyTest.kt", """
@@ -330,30 +356,33 @@ class DemoTest {
         )
 
         val gutters = myFixture.findGuttersAtCaret()
-        Assert.assertTrue("Test method with meta-annotation should have a gutter icon", gutters.isNotEmpty())
+        assertTrue(gutters.isNotEmpty(), "Test method with meta-annotation should have a gutter icon")
 
-        val element = file.findElementAt(myFixture.caretOffset)!!
-        val location = PsiLocation(element)
-        val context = ConfigurationContext.createEmptyContextForLocation(location)
-        val contexts = context.configurationsFromContext
+        runReadAction {
+            val element = file.findElementAt(myFixture.caretOffset)!!
+            val location = PsiLocation(element)
+            val context = ConfigurationContext.createEmptyContextForLocation(location)
+            val contexts = context.configurationsFromContext
 
-        Assert.assertEquals(1, contexts?.size ?: 0)
-        val fromContext = contexts?.get(0)
-        Assert.assertTrue(fromContext?.configuration is JUnitConfiguration)
-        val configuration = fromContext?.configuration as JUnitConfiguration
+            assertEquals(1, contexts?.size ?: 0)
+            val fromContext = contexts?.get(0)
+            assertTrue(fromContext?.configuration is JUnitConfiguration)
+            val configuration = fromContext?.configuration as JUnitConfiguration
 
-        Assert.assertEquals("MyTest.dispatch thread", configuration.name)
+            assertEquals("MyTest.dispatch thread", configuration.name)
 
-        val testObject = configuration.persistentData.TEST_OBJECT
-        Assert.assertEquals(
-            "Method should be suggested to run, but $testObject was used instead",
-            JUnitConfiguration.TEST_METHOD,
-            testObject
-        )
+            val testObject = configuration.persistentData.TEST_OBJECT
+            assertEquals(
+                JUnitConfiguration.TEST_METHOD,
+                testObject,
+                "Method should be suggested to run, but $testObject was used instead"
+            )
 
-        Assert.assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
+            assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
+        }
     }
 
+    @Test
     fun testMethodWithTestAnnotationAndBeforeEach() {
         myFixture.addClass("""
             package c;
@@ -382,29 +411,32 @@ class DemoTest {
         )
 
         val gutters = myFixture.findGuttersAtCaret()
-        Assert.assertTrue("Test method with meta-annotation should have a gutter icon", gutters.isNotEmpty())
+        assertTrue(gutters.isNotEmpty(), "Test method with meta-annotation should have a gutter icon")
 
-        val element = file.findElementAt(myFixture.caretOffset)!!
-        val location = PsiLocation(element)
-        val context = ConfigurationContext.createEmptyContextForLocation(location)
-        val contexts = context.configurationsFromContext
+        runReadAction {
+            val element = file.findElementAt(myFixture.caretOffset)!!
+            val location = PsiLocation(element)
+            val context = ConfigurationContext.createEmptyContextForLocation(location)
+            val contexts = context.configurationsFromContext
 
-        Assert.assertEquals(1, contexts?.size ?: 0)
-        val fromContext = contexts?.get(0)
-        Assert.assertTrue(fromContext?.configuration is JUnitConfiguration)
-        val configuration = fromContext?.configuration as JUnitConfiguration
+            assertEquals(1, contexts?.size ?: 0)
+            val fromContext = contexts?.get(0)
+            assertTrue(fromContext?.configuration is JUnitConfiguration)
+            val configuration = fromContext?.configuration as JUnitConfiguration
 
-        Assert.assertEquals("MyTest.dispatch thread", configuration.name)
+            assertEquals("MyTest.dispatch thread", configuration.name)
 
-        val testObject = configuration.persistentData.TEST_OBJECT
-        Assert.assertEquals(
-            "Method should be suggested to run, but $testObject was used instead",
-            JUnitConfiguration.TEST_METHOD,
-            testObject
-        )
-        Assert.assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
+            val testObject = configuration.persistentData.TEST_OBJECT
+            assertEquals(
+                JUnitConfiguration.TEST_METHOD,
+                testObject,
+                "Method should be suggested to run, but $testObject was used instead"
+            )
+            assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
+        }
     }
 
+    @Test
     fun testExtensionMethodWithTestAnnotation() {
         val file = myFixture.configureByText(
             "MyTest.kt", """
@@ -417,23 +449,26 @@ class DemoTest {
             """.trimIndent()
         )
 
-        Assert.assertTrue("Extension test method should have a gutter icon", myFixture.findGuttersAtCaret().isNotEmpty())
+        assertTrue(myFixture.findGuttersAtCaret().isNotEmpty(), "Extension test method should have a gutter icon")
 
-        val element = file.findElementAt(myFixture.caretOffset)!!
-        val location = PsiLocation(element)
-        val context = ConfigurationContext.createEmptyContextForLocation(location)
-        val contexts = context.configurationsFromContext
+        runReadAction {
+            val element = file.findElementAt(myFixture.caretOffset)!!
+            val location = PsiLocation(element)
+            val context = ConfigurationContext.createEmptyContextForLocation(location)
+            val contexts = context.configurationsFromContext
 
-        Assert.assertEquals(1, contexts?.size ?: 0)
-        val fromContext = contexts?.get(0)
-        Assert.assertTrue(fromContext?.configuration is JUnitConfiguration)
-        val configuration = fromContext?.configuration as JUnitConfiguration
+            assertEquals(1, contexts?.size ?: 0)
+            val fromContext = contexts?.get(0)
+            assertTrue(fromContext?.configuration is JUnitConfiguration)
+            val configuration = fromContext?.configuration as JUnitConfiguration
 
-        Assert.assertEquals("MyTest.extensionTest", configuration.name)
-        Assert.assertEquals(JUnitConfiguration.TEST_METHOD, configuration.persistentData.TEST_OBJECT)
-        Assert.assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
+            assertEquals("MyTest.extensionTest", configuration.name)
+            assertEquals(JUnitConfiguration.TEST_METHOD, configuration.persistentData.TEST_OBJECT)
+            assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
+        }
     }
 
+    @Test
     fun testMethodWithInnerTestAnnotationAndBeforeEach() {
         val file = myFixture.configureByText(
             "MyTest.kt", """
@@ -459,26 +494,32 @@ class DemoTest {
         )
 
         val gutters = myFixture.findGuttersAtCaret()
-        Assert.assertTrue("Test method with meta-annotation should have a gutter icon", gutters.isNotEmpty())
+        assertTrue(gutters.isNotEmpty(), "Test method with meta-annotation should have a gutter icon")
 
-        val element = file.findElementAt(myFixture.caretOffset)!!
-        val location = PsiLocation(element)
-        val context = ConfigurationContext.createEmptyContextForLocation(location)
-        val contexts = context.configurationsFromContext
+        runReadAction {
+            val element = file.findElementAt(myFixture.caretOffset)!!
+            val location = PsiLocation(element)
+            val context = ConfigurationContext.createEmptyContextForLocation(location)
+            val contexts = context.configurationsFromContext
 
-        Assert.assertEquals(1, contexts?.size ?: 0)
-        val fromContext = contexts?.get(0)
-        Assert.assertTrue(fromContext?.configuration is JUnitConfiguration)
-        val configuration = fromContext?.configuration as JUnitConfiguration
+            assertEquals(1, contexts?.size ?: 0)
+            val fromContext = contexts?.get(0)
+            assertTrue(fromContext?.configuration is JUnitConfiguration)
+            val configuration = fromContext?.configuration as JUnitConfiguration
 
-        Assert.assertEquals("MyTest.dispatch thread", configuration.name)
+            assertEquals("MyTest.dispatch thread", configuration.name)
 
-        val testObject = configuration.persistentData.TEST_OBJECT
-        Assert.assertEquals(
-            "Method should be suggested to run, but $testObject was used instead",
-            JUnitConfiguration.TEST_METHOD,
-            testObject
-        )
-        Assert.assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
+            val testObject = configuration.persistentData.TEST_OBJECT
+            assertEquals(
+                JUnitConfiguration.TEST_METHOD,
+                testObject,
+                "Method should be suggested to run, but $testObject was used instead"
+            )
+            assertNotNull(JunitKotlinTestFrameworkProvider.getInstance().getJavaTestEntity(element, checkMethod = true))
+        }
+    }
+
+    companion object {
+        private val projectFixture = lightJavaProjectFixture()
     }
 }

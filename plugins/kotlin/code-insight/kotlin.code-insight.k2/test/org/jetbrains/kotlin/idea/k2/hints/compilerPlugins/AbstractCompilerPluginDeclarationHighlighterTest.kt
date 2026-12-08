@@ -2,9 +2,8 @@
 package org.jetbrains.kotlin.idea.k2.hints.compilerPlugins
 
 import com.intellij.openapi.application.runReadAction
-import com.intellij.testFramework.LightProjectDescriptor
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.intellij.util.application
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.utils.printer.prettyPrint
 import org.jetbrains.kotlin.idea.base.psi.kotlinFqName
@@ -14,31 +13,31 @@ import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.psi.KtFile
 import java.nio.file.Paths
-import java.util.concurrent.Callable
-import java.util.concurrent.TimeUnit
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.readText
 
-abstract class AbstractCompilerPluginDeclarationHighlighterTest : BasePlatformTestCase() {
-    override fun getProjectDescriptor(): LightProjectDescriptor? {
-        return KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+abstract class AbstractCompilerPluginDeclarationHighlighterTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
+
+    /**
+     * Runs [doTest] for [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
-    
-
-    fun doTest(testPath: String) {
+    private fun doTest(testPath: String) {
         myFixture.module.addPluginLibraryToClassPath(KotlinK2BundledCompilerPlugins.KOTLINX_SERIALIZATION_COMPILER_PLUGIN)
 
         val testFile = Paths.get(testPath)
         val testFileCode = testFile.readText()
 
         val ktFile = myFixture.configureByText("test.kt", testFileCode) as KtFile
-        val rendered = application.executeOnPooledThread(Callable {
-            runReadAction {
-                val lines = CompilerPluginDeclarationHighlighter.highlightCode(testFileCode, ktFile, myFixture.editor.colorsScheme)
-                renderLines(lines)
-            }
-        }).get(2, TimeUnit.MINUTES)
+        val rendered = runReadAction {
+            val lines = CompilerPluginDeclarationHighlighter.highlightCode(testFileCode, ktFile, myFixture.editor.colorsScheme)
+            renderLines(lines)
+        }
 
         KotlinTestUtils.assertEqualsToFile(testFile.resolveSibling(testFile.nameWithoutExtension + ".res"), rendered)
     }
@@ -62,4 +61,7 @@ abstract class AbstractCompilerPluginDeclarationHighlighterTest : BasePlatformTe
         }
     }
 
+    companion object {
+        private val projectFixture = lightJavaProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance())
+    }
 }

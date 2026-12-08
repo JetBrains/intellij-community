@@ -8,24 +8,24 @@ import com.intellij.lang.jvm.JvmMethod
 import com.intellij.lang.jvm.JvmParameter
 import com.intellij.lang.jvm.source.JvmDeclarationSearch
 import com.intellij.lang.jvm.source.JvmDeclarationSearcher
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiRecursiveElementVisitor
+import com.intellij.testFramework.junit5.TestApplication
 import org.jetbrains.kotlin.idea.KotlinLanguage
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.psi.KtFile
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Test
 import kotlin.reflect.KClass
 
-@RunWith(JUnit38ClassRunner::class)
-class KotlinJvmDeclarationSearcherTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class KotlinJvmDeclarationSearcherTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = DESCRIPTOR)
 
-    
-
-    override fun getProjectDescriptor() = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
-
-    fun testClassWithFieldsAndMethods() = assertDeclares(
+    @Test
+    fun testClassWithFieldsAndMethods(): Unit = assertDeclares(
         """
 
             class SomeClass(val field: String) {
@@ -58,7 +58,8 @@ class KotlinJvmDeclarationSearcherTest : KotlinLightCodeInsightFixtureTestCase()
     )
 
 
-    fun testLocalObject() = assertDeclares(
+    @Test
+    fun testLocalObject(): Unit = assertDeclares(
         """ /* Facade class */
             open class SomeClass(field: String)
 
@@ -82,36 +83,42 @@ class KotlinJvmDeclarationSearcherTest : KotlinLightCodeInsightFixtureTestCase()
     )
 
 
-    fun testClassDeclaration() = assertElementsByIdentifier("""
+    @Test
+    fun testClassDeclaration(): Unit = assertElementsByIdentifier("""
             class Some<caret>Class(val field: String)
         """, { it is JvmClass }, { it is JvmMethod && it.isConstructor })
 
 
-    fun testLocalObjectDeclaration() = assertElementsByIdentifier("""
+    @Test
+    fun testLocalObjectDeclaration(): Unit = assertElementsByIdentifier("""
             val e = obje<caret>ct {}
         """, { it is JvmClass })
 
 
-    fun testClassDeclarationWithConstructor() = assertElementsByIdentifier("""
+    @Test
+    fun testClassDeclarationWithConstructor(): Unit = assertElementsByIdentifier("""
             class Some<caret>Class constructor(val field: String)
         """, { it is JvmClass })
 
 
-    fun testPrimaryConstructorByConstructorKeyword() = assertElementsByIdentifier("""
+    @Test
+    fun testPrimaryConstructorByConstructorKeyword(): Unit = assertElementsByIdentifier("""
             class SomeClass constr<caret>uctor(val field: String)
         """, { it is JvmMethod && it.isConstructor })
 
 
     private fun assertElementsByIdentifier(text: String, vararg matches: (JvmElement) -> Boolean) {
         myFixture.configureByText("Declaraions.kt", text.trimIndent())
-        val elementsByIdentifier = JvmDeclarationSearch.getElementsByIdentifier(myFixture.file.findElementAt(myFixture.caretOffset)!!)
-        assertMatches(elementsByIdentifier.toList(), *matches)
+        runReadAction {
+            val elementsByIdentifier = JvmDeclarationSearch.getElementsByIdentifier(myFixture.file.findElementAt(myFixture.caretOffset)!!)
+            assertMatches(elementsByIdentifier.toList(), *matches)
+        }
     }
 
 
     private fun assertDeclares(text: String, vararg declarations: JvmDeclared) {
         val file = myFixture.addFileToProject("Declaraions.kt", text.trimIndent()) as KtFile
-        assertMatches(collectJvmDeclarations(file).entries, *declarations)
+        runReadAction { assertMatches(collectJvmDeclarations(file).entries, *declarations) }
     }
 
     private fun collectJvmDeclarations(file: KtFile): MutableMap<PsiElement, List<JvmElement>> {
@@ -132,6 +139,10 @@ class KotlinJvmDeclarationSearcherTest : KotlinLightCodeInsightFixtureTestCase()
         return map
     }
 
+    companion object {
+        private val DESCRIPTOR = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstance()
+        private val projectFixture = kotlinProjectFixture(DESCRIPTOR)
+    }
 }
 
 private class JvmDeclared(val textToContain: String, vararg jvmClasses: KClass<out JvmElement>) :

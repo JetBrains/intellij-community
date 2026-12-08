@@ -35,6 +35,7 @@ import com.intellij.lang.jvm.actions.stringAttribute
 import com.intellij.lang.jvm.actions.typeRequest
 import com.intellij.lang.jvm.types.JvmSubstitutor
 import com.intellij.openapi.actionSystem.ex.ActionUtil
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Pair.pair
@@ -48,15 +49,17 @@ import com.intellij.psi.PsiType
 import com.intellij.psi.PsiTypes
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
+import com.intellij.testFramework.fixtures.lightJavaCodeInsightFixture
+import com.intellij.testFramework.fixtures.lightJavaProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.runInEdtAndGet
 import com.intellij.testFramework.runInEdtAndWait
-import junit.framework.TestCase
 import org.intellij.lang.annotations.Language
 import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.asJava.toLightElements
 import org.jetbrains.kotlin.idea.base.util.allScope
 import org.jetbrains.kotlin.idea.k2.codeinsight.quickFixes.createFromUsage.CreateConstructorFromKotlinUsageRequest
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCaseBase
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.util.elementByOffset
 import org.jetbrains.kotlin.psi.KtCallElement
@@ -67,12 +70,16 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.uast.UClass
 import org.jetbrains.uast.toUElement
 import org.jetbrains.uast.toUElementOfType
-import org.junit.Assert
-import org.junit.internal.runners.JUnit38ClassRunner
-import org.junit.runner.RunWith
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit38ClassRunner::class)
-class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase() {
+@TestApplication
+class K2CommonIntentionActionsTest {
+    private val myFixture by lightJavaCodeInsightFixture(projectFixture)
+    private val project get() = myFixture.project
 
     private class SimpleMethodRequest(
         project: Project,
@@ -103,8 +110,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         override fun getElementToReplace(): PsiElement? = elementToReplace
     }
 
-    override fun getProjectDescriptor() = KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk()
-
+    @Test
     fun testMakeNotFinal() {
         myFixture.configureByText(
             "foo.kt", """
@@ -115,9 +121,11 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createModifierActions(
-                myFixture.atCaret(), TestModifierRequest(JvmModifier.FINAL, false)
-            ).findWithText("Make 'bar' 'open'")
+            runInEdtAndGet {
+                createModifierActions(
+                    myFixture.atCaret(), TestModifierRequest(JvmModifier.FINAL, false)
+                ).findWithText("Make 'bar' 'open'")
+            }
         )
         myFixture.checkResult(
             """
@@ -128,6 +136,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testMakePrivate() {
         myFixture.configureByText(
             "foo.kt", """
@@ -138,9 +147,11 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createModifierActions(
-                myFixture.atCaret(), TestModifierRequest(JvmModifier.PRIVATE, true)
-            ).findWithText("Make 'Foo' 'private'")
+            runInEdtAndGet {
+                createModifierActions(
+                    myFixture.atCaret(), TestModifierRequest(JvmModifier.PRIVATE, true)
+                ).findWithText("Make 'Foo' 'private'")
+            }
         )
         myFixture.checkResult(
             """
@@ -151,6 +162,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testMakeNotPrivate() {
         myFixture.configureByText(
             "foo.kt", """
@@ -161,9 +173,11 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createModifierActions(
-                myFixture.atCaret(), TestModifierRequest(JvmModifier.PRIVATE, false)
-            ).findWithText("Remove 'private' modifier")
+            runInEdtAndGet {
+                createModifierActions(
+                    myFixture.atCaret(), TestModifierRequest(JvmModifier.PRIVATE, false)
+                ).findWithText("Remove 'private' modifier")
+            }
         )
         myFixture.checkResult(
             """
@@ -174,6 +188,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testMakePrivatePublic() {
         myFixture.configureByText(
             "foo.kt", """class Foo {
@@ -182,9 +197,11 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createModifierActions(
-                myFixture.atCaret(), TestModifierRequest(JvmModifier.PUBLIC, true)
-            ).findWithText("Remove 'private' modifier")
+            runInEdtAndGet {
+                createModifierActions(
+                    myFixture.atCaret(), TestModifierRequest(JvmModifier.PUBLIC, true)
+                ).findWithText("Remove 'private' modifier")
+            }
         )
         myFixture.checkResult(
             """class Foo {
@@ -193,6 +210,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testMakeProtectedPublic() {
         myFixture.configureByText(
             "foo.kt", """open class Foo {
@@ -201,9 +219,11 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createModifierActions(
-                myFixture.atCaret(), TestModifierRequest(JvmModifier.PUBLIC, true)
-            ).findWithText("Remove 'protected' modifier")
+            runInEdtAndGet {
+                createModifierActions(
+                    myFixture.atCaret(), TestModifierRequest(JvmModifier.PUBLIC, true)
+                ).findWithText("Remove 'protected' modifier")
+            }
         )
         myFixture.checkResult(
             """open class Foo {
@@ -212,6 +232,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testMakeInternalPublic() {
         myFixture.configureByText(
             "foo.kt", """class Foo {
@@ -220,9 +241,11 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createModifierActions(
-                myFixture.atCaret(), TestModifierRequest(JvmModifier.PUBLIC, true)
-            ).findWithText("Remove 'internal' modifier")
+            runInEdtAndGet {
+                createModifierActions(
+                    myFixture.atCaret(), TestModifierRequest(JvmModifier.PUBLIC, true)
+                ).findWithText("Remove 'internal' modifier")
+            }
         )
         myFixture.checkResult(
             """class Foo {
@@ -231,6 +254,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testAddAnnotation() {
         myFixture.configureByText(
             "foo.kt", """class Foo {
@@ -239,10 +263,12 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createAddAnnotationActions(
-                myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
-                annotationRequest("kotlin.jvm.JvmName", stringAttribute("name", "foo"))
-            ).single()
+            runInEdtAndGet {
+                createAddAnnotationActions(
+                    myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
+                    annotationRequest("kotlin.jvm.JvmName", stringAttribute("name", "foo"))
+                ).single()
+            }
         )
         myFixture.checkResult(
             """class Foo {
@@ -252,6 +278,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testAddJavaAnnotationValue() {
         myFixture.addJavaFileToProject(
             "pkg/myannotation/JavaAnnotation.java", """
@@ -272,16 +299,20 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createAddAnnotationActions(
-                myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
-                annotationRequest("pkg.myannotation.JavaAnnotation", stringAttribute("value", "foo"), intAttribute("param", 2))
-            ).single()
+            runInEdtAndGet {
+                createAddAnnotationActions(
+                    myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
+                    annotationRequest("pkg.myannotation.JavaAnnotation", stringAttribute("value", "foo"), intAttribute("param", 2))
+                ).single()
+            }
         )
         myFixture.launchAction(
-            createAddAnnotationActions(
-                myFixture.findElementByText("baz", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
-                annotationRequest("pkg.myannotation.JavaAnnotation", intAttribute("param", 2), stringAttribute("value", "foo"))
-            ).single()
+            runInEdtAndGet {
+                createAddAnnotationActions(
+                    myFixture.findElementByText("baz", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
+                    annotationRequest("pkg.myannotation.JavaAnnotation", intAttribute("param", 2), stringAttribute("value", "foo"))
+                ).single()
+            }
         )
         myFixture.checkResult(
             """import pkg.myannotation.JavaAnnotation
@@ -295,6 +326,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testAddJavaAnnotationArrayValue() {
         myFixture.addJavaFileToProject(
             "pkg/myannotation/JavaAnnotation.java", """
@@ -315,24 +347,28 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createAddAnnotationActions(
-                myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
-                annotationRequest(
-                    "pkg.myannotation.JavaAnnotation",
-                    arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
-                    intAttribute("param", 2)
-                )
-            ).single()
+            runInEdtAndGet {
+                createAddAnnotationActions(
+                    myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
+                    annotationRequest(
+                        "pkg.myannotation.JavaAnnotation",
+                        arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
+                        intAttribute("param", 2)
+                    )
+                ).single()
+            }
         )
         myFixture.launchAction(
-            createAddAnnotationActions(
-                myFixture.findElementByText("baz", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
-                annotationRequest(
-                    "pkg.myannotation.JavaAnnotation",
-                    intAttribute("param", 2),
-                    arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3")))
-                )
-            ).single()
+            runInEdtAndGet {
+                createAddAnnotationActions(
+                    myFixture.findElementByText("baz", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
+                    annotationRequest(
+                        "pkg.myannotation.JavaAnnotation",
+                        intAttribute("param", 2),
+                        arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3")))
+                    )
+                ).single()
+            }
         )
         myFixture.checkResult(
             """import pkg.myannotation.JavaAnnotation
@@ -346,6 +382,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testAddJavaAnnotationArrayValueWithNestedAnnotations() {
         myFixture.addJavaFileToProject(
             "pkg/myannotation/NestedJavaAnnotation.java", """
@@ -377,50 +414,54 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createAddAnnotationActions(
-                myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
-                annotationRequest(
-                    "pkg.myannotation.JavaAnnotation",
-                    arrayAttribute(
-                        "value", listOf(
-                            NestedAnnotation(annotationRequest(
-                                "pkg.myannotation.NestedJavaAnnotation",
-                                arrayAttribute("value", listOf(StringValue("foo11"), StringValue("foo12"), StringValue("foo13"))),
-                                intAttribute("nestedParam", 1)
-                            )),
-                            NestedAnnotation(annotationRequest(
-                                "pkg.myannotation.NestedJavaAnnotation",
-                                intAttribute("nestedParam", 2),
-                                arrayAttribute("value", listOf(StringValue("foo21"), StringValue("foo22"), StringValue("foo23")))
-                            )),
-                        )
-                    ),
-                    intAttribute("param", 3)
-                )
-            ).single()
+            runInEdtAndGet {
+                createAddAnnotationActions(
+                    myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
+                    annotationRequest(
+                        "pkg.myannotation.JavaAnnotation",
+                        arrayAttribute(
+                            "value", listOf(
+                                NestedAnnotation(annotationRequest(
+                                    "pkg.myannotation.NestedJavaAnnotation",
+                                    arrayAttribute("value", listOf(StringValue("foo11"), StringValue("foo12"), StringValue("foo13"))),
+                                    intAttribute("nestedParam", 1)
+                                )),
+                                NestedAnnotation(annotationRequest(
+                                    "pkg.myannotation.NestedJavaAnnotation",
+                                    intAttribute("nestedParam", 2),
+                                    arrayAttribute("value", listOf(StringValue("foo21"), StringValue("foo22"), StringValue("foo23")))
+                                )),
+                            )
+                        ),
+                        intAttribute("param", 3)
+                    )
+                ).single()
+            }
         )
         myFixture.launchAction(
-            createAddAnnotationActions(
-                myFixture.findElementByText("baz", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
-                annotationRequest(
-                    "pkg.myannotation.JavaAnnotation",
-                    intAttribute("param", 1),
-                    arrayAttribute(
-                        "value", listOf(
-                            NestedAnnotation(annotationRequest(
-                                "pkg.myannotation.NestedJavaAnnotation",
-                                arrayAttribute("value", listOf(StringValue("foo11"), StringValue("foo12"), StringValue("foo13"))),
-                                intAttribute("nestedParam", 2)
-                            )),
-                            NestedAnnotation(annotationRequest(
-                                "pkg.myannotation.NestedJavaAnnotation",
-                                intAttribute("nestedParam", 3),
-                                arrayAttribute("value", listOf(StringValue("foo21"), StringValue("foo22"), StringValue("foo23")))
-                            )),
+            runInEdtAndGet {
+                createAddAnnotationActions(
+                    myFixture.findElementByText("baz", KtModifierListOwner::class.java).toLightElements().single() as PsiMethod,
+                    annotationRequest(
+                        "pkg.myannotation.JavaAnnotation",
+                        intAttribute("param", 1),
+                        arrayAttribute(
+                            "value", listOf(
+                                NestedAnnotation(annotationRequest(
+                                    "pkg.myannotation.NestedJavaAnnotation",
+                                    arrayAttribute("value", listOf(StringValue("foo11"), StringValue("foo12"), StringValue("foo13"))),
+                                    intAttribute("nestedParam", 2)
+                                )),
+                                NestedAnnotation(annotationRequest(
+                                    "pkg.myannotation.NestedJavaAnnotation",
+                                    intAttribute("nestedParam", 3),
+                                    arrayAttribute("value", listOf(StringValue("foo21"), StringValue("foo22"), StringValue("foo23")))
+                                )),
+                            )
                         )
                     )
-                )
-            ).single()
+                ).single()
+            }
         )
         myFixture.checkResult(
             """import pkg.myannotation.JavaAnnotation
@@ -445,6 +486,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testAddJavaAnnotationOnFieldWithoutTarget() {
         myFixture.addJavaFileToProject(
             "pkg/myannotation/JavaAnnotation.java", """
@@ -471,10 +513,12 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createAddAnnotationActions(
-                myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single { it is PsiField } as PsiField,
-                annotationRequest("pkg.myannotation.JavaAnnotation")
-            ).single()
+            runInEdtAndGet {
+                createAddAnnotationActions(
+                    myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single { it is PsiField } as PsiField,
+                    annotationRequest("pkg.myannotation.JavaAnnotation")
+                ).single()
+            }
         )
 
         myFixture.checkResult(
@@ -488,13 +532,14 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                 """.trimIndent(), true
         )
 
-        TestCase.assertEquals(
+        assertEquals(
             "SymbolLightAccessorMethod -> org.jetbrains.annotations.NotNull, SymbolLightFieldForProperty -> pkg.myannotation.JavaAnnotation, org.jetbrains.annotations.NotNull",
-            annotationsString(myFixture.findElementByText("bar", KtModifierListOwner::class.java))
+            runReadAction { annotationsString(myFixture.findElementByText("bar", KtModifierListOwner::class.java)) }
         )
     }
 
 
+    @Test
     fun testAddJavaAnnotationOnField() {
         myFixture.addJavaFileToProject(
             "pkg/myannotation/JavaAnnotation.java", """
@@ -521,10 +566,12 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createAddAnnotationActions(
-                myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single { it is PsiField } as PsiField,
-                annotationRequest("pkg.myannotation.JavaAnnotation")
-            ).single()
+            runInEdtAndGet {
+                createAddAnnotationActions(
+                    myFixture.findElementByText("bar", KtModifierListOwner::class.java).toLightElements().single { it is PsiField } as PsiField,
+                    annotationRequest("pkg.myannotation.JavaAnnotation")
+                ).single()
+            }
         )
 
         myFixture.checkResult(
@@ -538,12 +585,13 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                 """.trimIndent(), true
         )
 
-        TestCase.assertEquals(
+        assertEquals(
             "SymbolLightAccessorMethod -> org.jetbrains.annotations.NotNull, SymbolLightFieldForProperty -> pkg.myannotation.JavaAnnotation, org.jetbrains.annotations.NotNull",
-            annotationsString(myFixture.findElementByText("bar", KtModifierListOwner::class.java))
+            runReadAction { annotationsString(myFixture.findElementByText("bar", KtModifierListOwner::class.java)) }
         )
     }
 
+    @Test
     fun testChangeAnnotationAttributeActionsWithJavaAnnotation() {
         myFixture.addJavaFileToProject(
             "pkg/myannotation/JavaAnnotation.java", """
@@ -583,90 +631,110 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("empty").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("empty").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
         )
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("emptyWithDescription").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
-        )
-
-        myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("single").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
-        )
-        myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("singleExplicit").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("emptyWithDescription").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
         )
 
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("multiple").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("single").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
+        )
+        myFixture.launchAction(
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("singleExplicit").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
         )
 
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("multipleExplicit").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("during"), StringValue("during"), StringValue("during"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("multiple").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
         )
 
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("multipleExplicit").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("multipleExplicit").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("during"), StringValue("during"), StringValue("during"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
         )
 
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("multipleDescription").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("multipleExplicit").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
         )
 
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("multipleDescriptionExplicit").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("during"), StringValue("during"), StringValue("during"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("multipleDescription").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"), StringValue("after3"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
+        )
+
+        myFixture.launchAction(
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("multipleDescriptionExplicit").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("during"), StringValue("during"), StringValue("during"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
         )
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("multipleDescriptionExplicit").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"))),
-                "Change annotation attribute", "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("multipleDescriptionExplicit").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("after1"), StringValue("after2"))),
+                    "Change annotation attribute", "Change annotation attribute"
+                ).single()
+            }
         )
 
         myFixture.checkResult(
@@ -696,6 +764,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangeAnnotationAttributeActionsWithKotlinAnnotation() {
         myFixture.addKotlinFileToProject(
             "pkg/myannotation/KotlinAnnotation.kt", """
@@ -723,52 +792,62 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("single").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
-                "Change 'value' attribute of 'JavaAnnotation' annotation",
-                "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("single").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
+                    "Change 'value' attribute of 'JavaAnnotation' annotation",
+                    "Change annotation attribute"
+                ).single()
+            }
         )
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("singleExplicit").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
-                "Change 'value' attribute of 'JavaAnnotation' annotation",
-                "Change annotation attribute"
-            ).single()
-        )
-
-        myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("multiple").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
-                "Change 'value' attribute of 'JavaAnnotation' annotation",
-                "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("singleExplicit").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
+                    "Change 'value' attribute of 'JavaAnnotation' annotation",
+                    "Change annotation attribute"
+                ).single()
+            }
         )
 
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("multipleExplicit").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"))),
-                "Change 'value' attribute of 'JavaAnnotation' annotation",
-                "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("multiple").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
+                    "Change 'value' attribute of 'JavaAnnotation' annotation",
+                    "Change annotation attribute"
+                ).single()
+            }
         )
 
         myFixture.launchAction(
-            createChangeAnnotationAttributeActions(
-                myFixture.findMethod("multipleExplicit").annotations.single(),
-                0,
-                arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
-                "Change 'value' attribute of 'JavaAnnotation' annotation",
-                "Change annotation attribute"
-            ).single()
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("multipleExplicit").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"))),
+                    "Change 'value' attribute of 'JavaAnnotation' annotation",
+                    "Change annotation attribute"
+                ).single()
+            }
+        )
+
+        myFixture.launchAction(
+            runInEdtAndGet {
+                createChangeAnnotationAttributeActions(
+                    myFixture.findMethod("multipleExplicit").annotations.single(),
+                    0,
+                    arrayAttribute("value", listOf(StringValue("foo1"), StringValue("foo2"), StringValue("foo3"))),
+                    "Change 'value' attribute of 'JavaAnnotation' annotation",
+                    "Change annotation attribute"
+                ).single()
+            }
         )
 
         myFixture.checkResult(
@@ -787,6 +866,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangeMethodType() {
         myFixture.configureByText(
             "foo.kt", """class Foo {
@@ -794,9 +874,9 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                         |}""".trim().trimMargin()
         )
 
-        val method = myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod
+        val method = runReadAction { myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod }
         val typeRequest = typeRequest("String", emptyList())
-        myFixture.launchAction(createChangeTypeActions(method, typeRequest).single())
+        myFixture.launchAction(runInEdtAndGet { createChangeTypeActions(method, typeRequest).single() })
 
         myFixture.checkResult(
             """class Foo {
@@ -805,6 +885,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangeMethodTypeToTypeWithAnnotations() {
         myFixture.configureByText(
             "foo.kt", """class Foo {
@@ -821,9 +902,9 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         """.trimIndent()
         )
 
-        val method = myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod
+        val method = runReadAction { myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod }
         val typeRequest = typeRequest("String", listOf(annotationRequest("pkg.myannotation.MyAnno")))
-        myFixture.launchAction(createChangeTypeActions(method, typeRequest).single())
+        myFixture.launchAction(runInEdtAndGet { createChangeTypeActions(method, typeRequest).single() })
 
         myFixture.checkResult(
             """
@@ -835,6 +916,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangeMethodTypeRemoveAnnotations() {
         myFixture.addKotlinFileToProject(
             "pkg/myannotation/annotations.kt", """
@@ -854,9 +936,9 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                 |}""".trim().trimMargin()
         )
 
-        val method = myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod
+        val method = runReadAction { myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod }
         val typeRequest = typeRequest(null, emptyList())
-        myFixture.launchAction(createChangeTypeActions(method, typeRequest).single())
+        myFixture.launchAction(runInEdtAndGet { createChangeTypeActions(method, typeRequest).single() })
 
         myFixture.checkResult(
             """
@@ -868,6 +950,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangeMethodTypeChangeAnnotationsOnly() {
         myFixture.addKotlinFileToProject(
             "pkg/myannotation/annotations.kt", """
@@ -890,9 +973,9 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                 |}""".trim().trimMargin()
         )
 
-        val method = myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod
+        val method = runReadAction { myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod }
         val typeRequest = typeRequest(null, listOf(annotationRequest("pkg.myannotation.MyOtherAnno")))
-        myFixture.launchAction(createChangeTypeActions(method, typeRequest).single())
+        myFixture.launchAction(runInEdtAndGet { createChangeTypeActions(method, typeRequest).single() })
 
         myFixture.checkResult(
             """
@@ -905,6 +988,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangeMethodTypeAddJavaAnnotation() {
         myFixture.addJavaFileToProject(
             "pkg/myannotation/JavaAnnotation.java", """
@@ -936,12 +1020,12 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                 |}""".trim().trimMargin()
         )
 
-        val method = myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod
+        val method = runReadAction { myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod }
         val typeRequest = typeRequest(
             null,
             listOf(annotationRequest("pkg.myannotation.JavaAnnotation"), annotationRequest("pkg.myannotation.MyOtherAnno"))
         )
-        myFixture.launchAction(createChangeTypeActions(method, typeRequest).single())
+        myFixture.launchAction(runInEdtAndGet { createChangeTypeActions(method, typeRequest).single() })
 
         myFixture.checkResult(
             """
@@ -954,6 +1038,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangeMethodTypeWithComments() {
         myFixture.addKotlinFileToProject(
             "pkg/myannotation/annotations.kt", """
@@ -976,9 +1061,9 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                 |}""".trim().trimMargin()
         )
 
-        val method = myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod
+        val method = runReadAction { myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod }
         val typeRequest = typeRequest(null, listOf(annotationRequest("pkg.myannotation.MyAnno")))
-        myFixture.launchAction(createChangeTypeActions(method, typeRequest).single())
+        myFixture.launchAction(runInEdtAndGet { createChangeTypeActions(method, typeRequest).single() })
 
         myFixture.checkResult(
             """
@@ -991,6 +1076,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangeMethodTypeToJavaType() {
         myFixture.addJavaFileToProject(
             "pkg/mytype/MyType.java", """
@@ -1007,9 +1093,9 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                 |}""".trim().trimMargin()
         )
 
-        val method = myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod
+        val method = runReadAction { myFixture.findElementByText("bar", KtNamedFunction::class.java).toLightElements().single() as JvmMethod }
         val typeRequest = typeRequest("pkg.mytype.MyType", emptyList())
-        myFixture.launchAction(createChangeTypeActions(method, typeRequest).single())
+        myFixture.launchAction(runInEdtAndGet { createChangeTypeActions(method, typeRequest).single() })
 
         myFixture.checkResult(
             """
@@ -1026,6 +1112,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
             "${elem.javaClass.simpleName} -> ${(elem as PsiModifierListOwner).annotations.mapNotNull { it.qualifiedName }.joinToString()}"
         }
 
+    @Test
     fun testDontMakePublicPublic() {
         myFixture.configureByText(
             "foo.kt", """class Foo {
@@ -1033,9 +1120,10 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                         |}""".trim().trimMargin()
         )
 
-        assertEmpty(createModifierActions(myFixture.atCaret(), TestModifierRequest(JvmModifier.PUBLIC, true)))
+        assertTrue(runReadAction { createModifierActions(myFixture.atCaret(), TestModifierRequest(JvmModifier.PUBLIC, true)) }.isEmpty())
     }
 
+    @Test
     fun testDontMakeFunInObjectsOpen() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1044,7 +1132,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         }
         """.trim()
         )
-        assertEmpty(createModifierActions(myFixture.atCaret(), TestModifierRequest(JvmModifier.FINAL, false)))
+        assertTrue(runReadAction { createModifierActions(myFixture.atCaret(), TestModifierRequest(JvmModifier.FINAL, false)) }.isEmpty())
     }
 
     @OptIn(KaAllowAnalysisOnEdt::class)
@@ -1058,11 +1146,13 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createMethodActions(
-                    myFixture.atCaret(),
-                    methodRequest(project, "baz", listOf(JvmModifier.PRIVATE), PsiTypes.voidType())
-                ).findWithText("Add method 'baz' to 'Foo'")
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createMethodActions(
+                        myFixture.atCaret(),
+                        methodRequest(project, "baz", listOf(JvmModifier.PRIVATE), PsiTypes.voidType())
+                    ).findWithText("Add method 'baz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1078,6 +1168,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
     }
 
     @OptIn(KaAllowAnalysisOnEdt::class)
+    @Test
     fun testAddIntIntMethod() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1088,17 +1179,19 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createMethodActions(
-                    myFixture.atCaret(),
-                    SimpleMethodRequest(
-                        project,
-                        methodName = "baz",
-                        modifiers = listOf(JvmModifier.PUBLIC),
-                        returnType = expectedTypes(PsiTypes.intType()),
-                        parameters = expectedParams(PsiTypes.intType())
-                    )
-                ).findWithText("Add method 'baz' to 'Foo'")
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createMethodActions(
+                        myFixture.atCaret(),
+                        SimpleMethodRequest(
+                            project,
+                            methodName = "baz",
+                            modifiers = listOf(JvmModifier.PUBLIC),
+                            returnType = expectedTypes(PsiTypes.intType()),
+                            parameters = expectedParams(PsiTypes.intType())
+                        )
+                    ).findWithText("Add method 'baz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1113,6 +1206,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testAddIntPrimaryConstructor() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1122,9 +1216,11 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createConstructorActions(
-                myFixture.atCaret(), constructorRequest(project, listOf(pair("param0", PsiTypes.intType() as PsiType)))
-            ).findWithText("Add primary constructor to 'Foo'")
+            runInEdtAndGet {
+                createConstructorActions(
+                    myFixture.atCaret(), constructorRequest(project, listOf(pair("param0", PsiTypes.intType() as PsiType)))
+                ).findWithText("Add primary constructor to 'Foo'")
+            }
         )
         myFixture.checkResult(
             """
@@ -1134,6 +1230,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testAddIntSecondaryConstructor() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1143,10 +1240,12 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createConstructorActions(
-                myFixture.atCaret(),
-                constructorRequest(project, listOf(pair("param0", PsiTypes.intType() as PsiType)))
-            ).findWithText("Add secondary constructor to 'Foo'")
+            runInEdtAndGet {
+                createConstructorActions(
+                    myFixture.atCaret(),
+                    constructorRequest(project, listOf(pair("param0", PsiTypes.intType() as PsiType)))
+                ).findWithText("Add secondary constructor to 'Foo'")
+            }
         )
         myFixture.checkResult(
             """
@@ -1157,6 +1256,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangePrimaryConstructorInt() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1166,10 +1266,12 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createConstructorActions(
-                myFixture.atCaret(),
-                constructorRequest(project, listOf(pair("param0", PsiTypes.intType() as PsiType)))
-            ).findWithText("Add 'int' as 1st parameter to constructor 'Foo()'")
+            runInEdtAndGet {
+                createConstructorActions(
+                    myFixture.atCaret(),
+                    constructorRequest(project, listOf(pair("param0", PsiTypes.intType() as PsiType)))
+                ).findWithText("Add 'int' as 1st parameter to constructor 'Foo()'")
+            }
         )
         myFixture.checkResult(
             """
@@ -1179,6 +1281,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
     }
 
+    @Test
     fun testChangePrimaryConstructorNoJavaFix() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1194,9 +1297,10 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
                 CreateConstructorFromKotlinUsageRequest(call, emptyList())
             )
         }
-        assertSize(1, intentionActions)
+        assertEquals(1, intentionActions.size)
     }
 
+    @Test
     fun testRemoveConstructorParameters() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1206,10 +1310,12 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            createConstructorActions(
-                myFixture.atCaret(),
-                constructorRequest(project, emptyList())
-            ).findWithText("Remove 1st parameter from constructor 'Foo()'")
+            runInEdtAndGet {
+                createConstructorActions(
+                    myFixture.atCaret(),
+                    constructorRequest(project, emptyList())
+                ).findWithText("Remove 1st parameter from constructor 'Foo()'")
+            }
         )
         myFixture.checkResult(
             """
@@ -1220,6 +1326,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
     }
 
     @OptIn(KaAllowAnalysisOnEdt::class)
+    @Test
     fun testAddStringVarProperty() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1230,17 +1337,19 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createMethodActions(
-                    myFixture.atCaret(),
-                    SimpleMethodRequest(
-                        project,
-                        methodName = "setBaz",
-                        modifiers = listOf(JvmModifier.PUBLIC),
-                        returnType = expectedTypes(),
-                        parameters = expectedParams(PsiType.getTypeByName("java.lang.String", project, project.allScope()))
-                    )
-                ).findWithText("Add 'var' property 'baz' to 'Foo'")
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createMethodActions(
+                        myFixture.atCaret(),
+                        SimpleMethodRequest(
+                            project,
+                            methodName = "setBaz",
+                            modifiers = listOf(JvmModifier.PUBLIC),
+                            returnType = expectedTypes(),
+                            parameters = expectedParams(PsiType.getTypeByName("java.lang.String", project, project.allScope()))
+                        )
+                    ).findWithText("Add 'var' property 'baz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1255,6 +1364,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
     }
 
     @OptIn(KaAllowAnalysisOnEdt::class)
+    @Test
     fun testAddLateInitStringVarProperty() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1265,17 +1375,19 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createMethodActions(
-                    myFixture.atCaret(),
-                    SimpleMethodRequest(
-                        project,
-                        methodName = "setBaz",
-                        modifiers = listOf(JvmModifier.PUBLIC),
-                        returnType = expectedTypes(),
-                        parameters = expectedParams(PsiType.getTypeByName("java.lang.String", project, project.allScope()))
-                    )
-                ).findWithText("Add 'lateinit var' property 'baz' to 'Foo'")
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createMethodActions(
+                        myFixture.atCaret(),
+                        SimpleMethodRequest(
+                            project,
+                            methodName = "setBaz",
+                            modifiers = listOf(JvmModifier.PUBLIC),
+                            returnType = expectedTypes(),
+                            parameters = expectedParams(PsiType.getTypeByName("java.lang.String", project, project.allScope()))
+                        )
+                    ).findWithText("Add 'lateinit var' property 'baz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1299,11 +1411,13 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         """.trim().trimMargin()
         )
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createFieldActions(
-                    myFixture.atCaret(),
-                    FieldRequest(project, emptyList(), "java.util.Date", "baz")
-                ).findWithText("Add 'var' property 'baz' to 'Foo'")
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createFieldActions(
+                        myFixture.atCaret(),
+                        FieldRequest(project, emptyList(), "java.util.Date", "baz")
+                    ).findWithText("Add 'var' property 'baz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1331,11 +1445,13 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createFieldActions(
-                    myFixture.atCaret(),
-                    FieldRequest(project, listOf(JvmModifier.PRIVATE), "java.lang.String", "baz")
-                ).findWithText("Add private 'lateinit var' property 'baz' to 'Foo'")
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createFieldActions(
+                        myFixture.atCaret(),
+                        FieldRequest(project, listOf(JvmModifier.PRIVATE), "java.lang.String", "baz")
+                    ).findWithText("Add private 'lateinit var' property 'baz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1364,17 +1480,19 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createMethodActions(
-                    myFixture.atCaret(),
-                    SimpleMethodRequest(
-                        project,
-                        methodName = "getBaz",
-                        modifiers = listOf(JvmModifier.PUBLIC),
-                        returnType = expectedTypes(PsiType.getTypeByName("java.lang.String", project, project.allScope())),
-                        parameters = expectedParams()
-                    )
-                ).findWithText("Add 'val' property 'baz' to 'Foo'")
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createMethodActions(
+                        myFixture.atCaret(),
+                        SimpleMethodRequest(
+                            project,
+                            methodName = "getBaz",
+                            modifiers = listOf(JvmModifier.PUBLIC),
+                            returnType = expectedTypes(PsiType.getTypeByName("java.lang.String", project, project.allScope())),
+                            parameters = expectedParams()
+                        )
+                    ).findWithText("Add 'val' property 'baz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1389,6 +1507,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
     }
 
     @OptIn(KaAllowAnalysisOnEdt::class)
+    @Test
     fun testGetMethodHasParameters() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1399,17 +1518,19 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createMethodActions(
-                    myFixture.atCaret(),
-                    SimpleMethodRequest(
-                        project,
-                        methodName = "getBaz",
-                        modifiers = listOf(JvmModifier.PUBLIC),
-                        returnType = expectedTypes(PsiType.getTypeByName("java.lang.String", project, project.allScope())),
-                        parameters = expectedParams(PsiType.getTypeByName("java.lang.String", project, project.allScope()))
-                    )
-                ).findWithText("Add method 'getBaz' to 'Foo'")
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createMethodActions(
+                        myFixture.atCaret(),
+                        SimpleMethodRequest(
+                            project,
+                            methodName = "getBaz",
+                            modifiers = listOf(JvmModifier.PUBLIC),
+                            returnType = expectedTypes(PsiType.getTypeByName("java.lang.String", project, project.allScope())),
+                            parameters = expectedParams(PsiType.getTypeByName("java.lang.String", project, project.allScope()))
+                        )
+                    ).findWithText("Add method 'getBaz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1425,6 +1546,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
     }
 
     @OptIn(KaAllowAnalysisOnEdt::class)
+    @Test
     fun testSetMethodHasStringReturnType() {
         myFixture.configureByText(
             "foo.kt", """
@@ -1435,17 +1557,19 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createMethodActions(
-                    myFixture.atCaret(),
-                    SimpleMethodRequest(
-                        project,
-                        methodName = "setBaz",
-                        modifiers = listOf(JvmModifier.PUBLIC),
-                        returnType = expectedTypes(PsiType.getTypeByName("java.lang.String", project, project.allScope())),
-                        parameters = expectedParams(PsiType.getTypeByName("java.lang.String", project, project.allScope()))
-                    )
-                ).findWithText("Add method 'setBaz' to 'Foo'")
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createMethodActions(
+                        myFixture.atCaret(),
+                        SimpleMethodRequest(
+                            project,
+                            methodName = "setBaz",
+                            modifiers = listOf(JvmModifier.PUBLIC),
+                            returnType = expectedTypes(PsiType.getTypeByName("java.lang.String", project, project.allScope())),
+                            parameters = expectedParams(PsiType.getTypeByName("java.lang.String", project, project.allScope()))
+                        )
+                    ).findWithText("Add method 'setBaz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1472,20 +1596,22 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         )
 
         myFixture.launchAction(
-            allowAnalysisOnEdt {
-                createMethodActions(
-                    myFixture.atCaret(),
-                    SimpleMethodRequest(
-                        project,
-                        methodName = "setBaz",
-                        modifiers = listOf(JvmModifier.PUBLIC),
-                        returnType = expectedTypes(PsiTypes.voidType()),
-                        parameters = expectedParams(
-                            PsiType.getTypeByName("java.lang.String", project, project.allScope()),
-                            PsiType.getTypeByName("java.lang.String", project, project.allScope())
+            runInEdtAndGet {
+                allowAnalysisOnEdt {
+                    createMethodActions(
+                        myFixture.atCaret(),
+                        SimpleMethodRequest(
+                            project,
+                            methodName = "setBaz",
+                            modifiers = listOf(JvmModifier.PUBLIC),
+                            returnType = expectedTypes(PsiTypes.voidType()),
+                            parameters = expectedParams(
+                                PsiType.getTypeByName("java.lang.String", project, project.allScope()),
+                                PsiType.getTypeByName("java.lang.String", project, project.allScope())
+                            )
                         )
-                    )
-                ).findWithText("Add method 'setBaz' to 'Foo'")
+                    ).findWithText("Add method 'setBaz' to 'Foo'")
+                }
             }
         )
         myFixture.checkResult(
@@ -1501,6 +1627,7 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
     }
 
     @OptIn(KaAllowAnalysisOnEdt::class)
+    @Test
     fun testReplaceRefByIntMethod() {
         val file = myFixture.configureByText(
             "foo.kt", """
@@ -1510,22 +1637,24 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         """.trim().trimMargin()
         )
 
-        val psiReference = file.findElementAt(myFixture.caretOffset - 1)
-        val targetClass = PsiTreeUtil.getParentOfType(psiReference, KtClass::class.java)
+        val psiReference = runReadAction { file.findElementAt(myFixture.caretOffset - 1) }
+        val targetClass = runReadAction { PsiTreeUtil.getParentOfType(psiReference, KtClass::class.java) }
         assertNotNull(targetClass)
 
-        allowAnalysisOnEdt {
-            createMethodActions(
-                targetClass.toUElementOfType<UClass>()!!,
-                SimpleMethodRequest(
-                    project,
-                    methodName = "baz",
-                    modifiers = listOf(JvmModifier.PUBLIC),
-                    returnType = expectedTypes(PsiTypes.intType()),
-                    parameters = expectedParams(PsiTypes.intType()),
-                    elementToReplace = psiReference
-                )
-            ).first()
+        runInEdtAndGet {
+            allowAnalysisOnEdt {
+                createMethodActions(
+                    targetClass.toUElementOfType<UClass>()!!,
+                    SimpleMethodRequest(
+                        project,
+                        methodName = "baz",
+                        modifiers = listOf(JvmModifier.PUBLIC),
+                        returnType = expectedTypes(PsiTypes.intType()),
+                        parameters = expectedParams(PsiTypes.intType()),
+                        elementToReplace = psiReference
+                    )
+                ).first()
+            }
         }.apply {
             runInEdtAndWait {
                 WriteCommandAction.runWriteCommandAction(project) {
@@ -1545,10 +1674,9 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
     }
 
 
-    @Suppress("CAST_NEVER_SUCCEEDS")
     private fun List<IntentionAction>.findWithText(text: String): IntentionAction =
         this.filter { it.isAvailable(myFixture.project, myFixture.editor, myFixture.file) }.firstOrNull { it.text == text }
-            ?: Assert.fail("intention with text '$text' was not found, only ${this.joinToString { "\"${it.text}\"" }} available") as Nothing
+            ?: fail("intention with text '$text' was not found, only ${this.joinToString { "\"${it.text}\"" }} available")
 
     private fun CodeInsightTestFixture.addJavaFileToProject(relativePath: String, @Language("JAVA") fileText: String) =
         this.addFileToProject(relativePath, fileText)
@@ -1588,6 +1716,9 @@ class K2CommonIntentionActionsTest : KotlinLightCodeInsightFixtureTestCaseBase()
         override fun getInitializer(): JvmValue? = null
     }
 
+    companion object {
+        private val projectFixture = lightJavaProjectFixture(KotlinWithJdkAndRuntimeLightProjectDescriptor.getInstanceFullJdk())
+    }
 }
 
 internal inline fun <reified T : JvmElement> CodeInsightTestFixture.atCaret() = elementAtCaret.toUElement() as T
