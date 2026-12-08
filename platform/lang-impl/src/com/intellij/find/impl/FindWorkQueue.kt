@@ -144,8 +144,9 @@ internal class FindAbort(cause: Throwable) : RuntimeException(cause) {
  * - A write action: the read action restarts with the unfinished item only (it is held outside the read action), then the
  *   batch goes on; the items finished before it do not run again.
  * - Another [ProcessCanceledException] (the scanning cancellation monitor cancelled the wrapper, or a hook threw its own):
- *   retried in place with the unfinished item only while the search is live; when [searchIndicator] is cancelled, it fails
- *   the search as `FindAbort(pce)`, which [FindInProjectTask.findUsages] unwraps to a cancel.
+ *   retried in place with the unfinished item only while the search is live; when [searchIndicator] is cancelled, or when
+ *   the project of the search is disposed ([isObsolete]), it fails the search as `FindAbort(pce)`, which
+ *   [FindInProjectTask.findUsages] unwraps to a cancel.
  * - Any other throwable, a plain [CancellationException] or an [Error] included: fails the search as [FindAbort]. The scopes
  *   cancel the other workers and the producer; [FindAbort.unwrap] gives the original throwable back to the caller.
  *   A failure of the producer itself is wrapped the same way ([run], [phase]).
@@ -284,7 +285,7 @@ internal class FindWorkQueue(
         // not a write action (that one restarts inside the read action): a cancel of the indicator wrapper by the scanning
         // cancellation monitor, or a hook's own PCE
         currentCoroutineContext().ensureActive()
-        if (searchIndicator.isCanceled) throw FindAbort(e)
+        if (searchIndicator.isCanceled || isObsolete()) throw FindAbort(e)
         retries++
         LOG.debug { "Retrying a work item ($retries) after $e" }
         yield()
