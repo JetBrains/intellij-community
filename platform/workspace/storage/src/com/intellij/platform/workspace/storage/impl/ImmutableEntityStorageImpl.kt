@@ -45,6 +45,7 @@ import com.intellij.util.containers.CollectionFactory
 import com.intellij.util.containers.ConcurrentLongObjectMap
 import com.intellij.util.containers.Java11Shim
 import io.opentelemetry.api.metrics.Meter
+import it.unimi.dsi.fastutil.longs.LongArrayList
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.util.concurrent.ConcurrentHashMap
@@ -192,6 +193,36 @@ public class MutableEntityStorageImpl(
 
   @Volatile
   private var threadName: String? = null
+
+  // Tracks active modifyEntity calls (including nested and reentrant calls)
+  private var singleEntityUnderModification: EntityId = invalidEntityId
+  private var nestedEntitiesUnderModification: LongArrayList? = null
+
+  private inline fun trackModifiedEntities(entityId: EntityId, action: () -> Unit) {
+    if (singleEntityUnderModification == invalidEntityId) {
+      singleEntityUnderModification = entityId
+    }
+    else {
+      (nestedEntitiesUnderModification ?: LongArrayList(4).also { nestedEntitiesUnderModification = it }).add(entityId)
+    }
+    try {
+      action()
+    }
+    finally {
+      val nested = nestedEntitiesUnderModification
+      if (nested != null && !nested.isEmpty) {
+        nested.popLong()
+      }
+      else {
+        singleEntityUnderModification = invalidEntityId
+      }
+    }
+  }
+
+  internal fun isEntityUnderModification(entityId: EntityId): Boolean {
+    if (singleEntityUnderModification == entityId) return true
+    return nestedEntitiesUnderModification?.contains(entityId) == true
+  }
 
   // --------------- Replace By Source stuff -----------
   @TestOnly
@@ -341,40 +372,34 @@ public class MutableEntityStorageImpl(
       val modifiableEntity = (if (e is WorkspaceEntity.Builder<*>) e else copiedData.wrapAsModifiable(this)) as M
       modifiableEntity as ModifiableWorkspaceEntityBase<*, *>
 
-      val beforeSymbolicId = if (e is WorkspaceEntityWithSymbolicId) e.symbolicId else null
+      val beforeSymbolicId = if (e is WorkspaceEntityWithSymbolicId) {
+        indexes.symbolicIdIndex.getEntryById(entityId) ?: e.symbolicId
+      }
+      else {
+        null
+      }
       modifiableEntity.clearChanges()
 
       // Execute modification code
-      modifiableEntity.allowModifications {
-        modifiableEntity.change()
-        modifiableEntity.afterModification()
+      trackModifiedEntities(entityId) {
+        modifiableEntity.allowModifications {
+          modifiableEntity.change()
+          modifiableEntity.afterModification()
+        }
+      }
+
+      // Re-read the indexed symbolic ID in case a nested modifyEntity on the same entity already updated indexes.
+      val indexedBeforeSymbolicId = if (beforeSymbolicId != null) {
+        indexes.symbolicIdIndex.getEntryById(entityId) ?: beforeSymbolicId
+      }
+      else {
+        null
       }
 
       // Check for persistent id uniqueness
-      if (beforeSymbolicId != null) {
+      if (indexedBeforeSymbolicId != null) {
         val immutableEntity = modifiableEntity.getEntityData().createEntity(this)
-        val newSymbolicId = if (immutableEntity is WorkspaceEntityWithSymbolicId) immutableEntity.symbolicId else null
-        if (newSymbolicId != null) {
-          val ids = indexes.symbolicIdIndex.getIdsByEntry(newSymbolicId)
-          if (beforeSymbolicId != newSymbolicId && ids != null) {
-            // Oh, oh. This persistent id exists already.
-            // Remove an existing entity and replace it with the new one.
-
-            val existingEntityData = entityDataByIdOrDie(ids)
-            val existingEntity = existingEntityData.createEntity(this)
-            removeEntity(existingEntity)
-            LOG.error("""
-              modifyEntity: persistent id already exists. Replacing entity with the new one.
-              Old entity: $existingEntityData
-              Persistent id: $copiedData
-              
-              Broken consistency: $brokenConsistency
-            """.trimIndent(), SymbolicIdAlreadyExistsException(newSymbolicId))
-          }
-        }
-        else {
-          LOG.error("Persistent id expected for entity: $copiedData")
-        }
+        resolveDuplicateSymbolicId(entityId, indexedBeforeSymbolicId, immutableEntity, copiedData)
       }
 
       changeLog.addReplaceDataEvent(entityId, copiedData, originalEntityData, true)
@@ -384,9 +409,10 @@ public class MutableEntityStorageImpl(
       }
 
       val updatedEntity = copiedData.createEntity(this)
+      val updatedSymbolicId = (updatedEntity as? WorkspaceEntityWithSymbolicId)?.symbolicId
 
-      if (modifiableEntity.anyChanges) {
-        this.indexes.updateSymbolicIdIndexes(this, updatedEntity, beforeSymbolicId, copiedData, modifiableEntity)
+      if (modifiableEntity.anyChanges || indexedBeforeSymbolicId != updatedSymbolicId) {
+        this.indexes.updateSymbolicIdIndexes(this, updatedEntity, indexedBeforeSymbolicId, copiedData, modifiableEntity)
         trackChangedSoftLinks()
       }
       modifiableEntity.clearChanges()
@@ -948,6 +974,36 @@ public class MutableEntityStorageImpl(
         accumulateEntitiesToRemove(childId.id, accumulator, entityFilter)
         accumulator.add(childId.id)
       }
+    }
+  }
+
+  internal fun resolveDuplicateSymbolicId(
+    entityId: EntityId,
+    beforeSymbolicId: SymbolicEntityId<*>?,
+    updatedEntity: WorkspaceEntity,
+    copiedData: WorkspaceEntityData<*>,
+  ) {
+    if (beforeSymbolicId == null) return
+    val newSymbolicId = (updatedEntity as? WorkspaceEntityWithSymbolicId)?.symbolicId
+    if (newSymbolicId != null) {
+      val ids = indexes.symbolicIdIndex.getIdsByEntry(newSymbolicId)
+      if (beforeSymbolicId != newSymbolicId && ids != null && ids != entityId) {
+        // Oh, oh. This persistent id exists already.
+        // Remove an existing entity and replace it with the new one.
+        val existingEntityData = entityDataByIdOrDie(ids)
+        val existingEntity = existingEntityData.createEntity(this)
+        removeEntity(existingEntity)
+        LOG.error("""
+          modifyEntity: persistent id already exists. Replacing entity with the new one.
+          Old entity: $existingEntityData
+          Persistent id: $copiedData
+          
+          Broken consistency: $brokenConsistency
+        """.trimIndent(), SymbolicIdAlreadyExistsException(newSymbolicId))
+      }
+    }
+    else {
+      LOG.error("Persistent id expected for entity: $copiedData")
     }
   }
 

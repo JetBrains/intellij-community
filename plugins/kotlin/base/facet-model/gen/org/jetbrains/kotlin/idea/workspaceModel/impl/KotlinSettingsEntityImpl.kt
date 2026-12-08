@@ -17,6 +17,7 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
+import com.intellij.platform.workspace.storage.impl.WithDependentSymbolicId
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.containers.MutableWorkspaceList
@@ -37,7 +38,7 @@ import org.jetbrains.kotlin.idea.workspaceModel.KotlinSettingsId
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEntityData) : KotlinSettingsEntity,
     WorkspaceEntityBase(dataSource) {
-    private companion object {
+    internal companion object {
         internal val MODULE_CONNECTION_ID: ConnectionId = ConnectionId.create(
             ModuleEntity::class.java,
             ModuleSettingsFacetBridgeEntity::class.java,
@@ -45,6 +46,7 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
             false
         )
         private val connections = listOf<ConnectionId>(MODULE_CONNECTION_ID)
+        internal val CONNECTIONS_IN_SYMBOLIC_ID: Set<ConnectionId> = setOf(MODULE_CONNECTION_ID)
     }
 
     override val symbolicId: KotlinSettingsId = KotlinSettingsId(dataSource.name, dataSource.moduleSymbolicId_Synthetic)
@@ -546,7 +548,7 @@ internal class KotlinSettingsEntityImpl(private val dataSource: KotlinSettingsEn
 }
 
 @OptIn(WorkspaceEntityInternalApi::class)
-internal class KotlinSettingsEntityData : WorkspaceEntityData<KotlinSettingsEntity>(), SoftLinkable {
+internal class KotlinSettingsEntityData : WorkspaceEntityData<KotlinSettingsEntity>(), SoftLinkable, WithDependentSymbolicId {
     lateinit var name: String
     lateinit var sourceRoots: MutableList<String>
     lateinit var configFileItems: MutableList<ConfigFileItem>
@@ -581,6 +583,18 @@ internal class KotlinSettingsEntityData : WorkspaceEntityData<KotlinSettingsEnti
     internal fun isKindInitialized(): Boolean = ::kind.isInitialized
     internal fun isExternalSystemRunTasksInitialized(): Boolean = ::externalSystemRunTasks.isInitialized
     internal fun isModuleSymbolicId_SyntheticInitialized(): Boolean = ::moduleSymbolicId_Synthetic.isInitialized
+    override fun updateParentSymbolicId(connectionId: ConnectionId, parentId: SymbolicEntityId<*>): Boolean {
+        if (connectionId != KotlinSettingsEntityImpl.MODULE_CONNECTION_ID || moduleSymbolicId_Synthetic == parentId) {
+            return false
+        }
+        moduleSymbolicId_Synthetic = parentId as ModuleId
+        return true
+    }
+
+    override fun connectionsInSymbolicId(): Set<ConnectionId> {
+        return KotlinSettingsEntityImpl.CONNECTIONS_IN_SYMBOLIC_ID
+    }
+
     override fun getLinks(): Set<SymbolicEntityId<*>> {
         val result = HashSet<SymbolicEntityId<*>>()
         result.add(moduleSymbolicId_Synthetic)

@@ -3,6 +3,7 @@ package com.intellij.platform.workspace.storage.tests
 
 import com.intellij.platform.workspace.storage.EntityChange
 import com.intellij.platform.workspace.storage.WorkspaceEntity
+import com.intellij.platform.workspace.storage.entities
 import com.intellij.platform.workspace.storage.impl.MutableEntityStorageImpl
 import com.intellij.platform.workspace.storage.impl.ParentsRef
 import com.intellij.platform.workspace.storage.impl.ReplaceBySourceAsTree
@@ -36,6 +37,9 @@ import com.intellij.platform.workspace.storage.testEntities.entities.OoChildForP
 import com.intellij.platform.workspace.storage.testEntities.entities.OoChildWithNullableParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.OoParentEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.OoParentWithPidEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.PCDIdExtension
+import com.intellij.platform.workspace.storage.testEntities.entities.PcdExtensionChild
+import com.intellij.platform.workspace.storage.testEntities.entities.PcdParent1Entity
 import com.intellij.platform.workspace.storage.testEntities.entities.ProjectModelTestEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.RightEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.SampleEntity
@@ -47,11 +51,15 @@ import com.intellij.platform.workspace.storage.testEntities.entities.TreeMultipa
 import com.intellij.platform.workspace.storage.testEntities.entities.WithListSoftLinksEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.WithSoftLinkEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.child
+import com.intellij.platform.workspace.storage.testEntities.entities.extensionChildren
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyNamedChildEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyNamedEntity
+import com.intellij.platform.workspace.storage.testEntities.entities.modifyPcdExtensionChild
+import com.intellij.platform.workspace.storage.testEntities.entities.modifyPcdParent1Entity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyTreeMultiparentLeafEntity
 import com.intellij.platform.workspace.storage.testEntities.entities.modifyWithListSoftLinksEntity
 import com.intellij.platform.workspace.storage.toBuilder
+import com.intellij.testFramework.assertNoErrorLogged
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.RepeatedTest
@@ -1919,6 +1927,73 @@ class ReplaceBySourceTest {
     val children = builder.entities(LeftEntity::class.java).single().children
     assertIs<MiddleEntity>(children[0])
     assertIs<RightEntity>(children[1])
+  }
+
+  @RepeatedTest(10)
+  fun `replaceBySource after reparenting entity with dependent symbolicId`() {
+    val replacement = createEmptyBuilder()
+    val parent1 = builder addEntity PcdParent1Entity("parent1", 1, MySource)
+    val parent2 = builder addEntity PcdParent1Entity("parent2", 2, MySource)
+    val oneF = 1f
+    val parent1SymbolicId = parent1.symbolicId
+    val parent2SymbolicId = parent2.symbolicId
+
+    // child of parent1
+    val child = builder addEntity PcdExtensionChild(oneF, MySource) child@{
+      builder.modifyPcdParent1Entity(parent1) par@{
+        this@child.parent = this@par
+      }
+    }
+    // move child to parent2
+    val builderChild = builder.modifyPcdExtensionChild(child) child@{
+      builder.modifyPcdParent1Entity(parent2) par@{
+        this@child.parent = this@par
+      }
+    }
+    assertEquals(parent2.symbolicId, builderChild.parent.symbolicId)
+    assertEquals(0, parent1.extensionChildren.size)
+    assertEquals(1, parent2.extensionChildren.size)
+    // remove parent1 -> child is attached to parent2, so nothing changes for it
+    builder.removeEntity(parent1)
+    assertEquals(1, builder.entities<PcdParent1Entity>().count())
+
+    val repParent1 = replacement addEntity PcdParent1Entity(parent1.name, 3, MySource)
+    val repParent2 = replacement addEntity PcdParent1Entity(parent2.name, 4, MySource)
+    // child of repParent1
+    val repChild1 = replacement addEntity PcdExtensionChild(oneF, MySource) child@{
+      replacement.modifyPcdParent1Entity(repParent1) par@{
+        this@child.parent = this@par
+      }
+    }
+    // child of repParent2
+    val repChild2 = replacement addEntity PcdExtensionChild(oneF, MySource) ext@{
+      replacement.modifyPcdParent1Entity(repParent2) par@{
+        this@ext.parent = this@par
+      }
+    }
+    assertEquals(repParent1.symbolicId, repChild1.parent.symbolicId)
+    assertEquals(repParent2.symbolicId, repChild2.parent.symbolicId)
+    assertEquals(1, repParent1.extensionChildren.size)
+    assertEquals(1, repParent2.extensionChildren.size)
+    // rbs should "add back" parent1, add its child, replace parent2, replace its child
+    assertNoErrorLogged {
+      builder.replaceBySource({ it is MySource }, replacement)
+    }
+
+    val finalParent1 = parent1SymbolicId.resolve(builder)
+    org.junit.jupiter.api.assertNotNull(finalParent1)
+    val finalChild1 = PCDIdExtension(oneF, parent1SymbolicId).resolve(builder)
+    org.junit.jupiter.api.assertNotNull(finalChild1)
+    assertEquals(finalParent1, finalChild1.parent)
+    assertEquals(1, finalParent1.extensionChildren.size)
+    val finalParent2 = parent2SymbolicId.resolve(builder)
+    org.junit.jupiter.api.assertNotNull(finalParent2)
+    val finalChild2 = PCDIdExtension(oneF, parent2SymbolicId).resolve(builder)
+    org.junit.jupiter.api.assertNotNull(finalChild2)
+    assertEquals(finalParent2, finalChild2.parent)
+    assertEquals(1, finalParent2.extensionChildren.size)
+    assertEquals(2, builder.entities(PcdExtensionChild::class.java).toList().size)
+    builder.assertConsistency()
   }
 
   private inner class ThisStateChecker {

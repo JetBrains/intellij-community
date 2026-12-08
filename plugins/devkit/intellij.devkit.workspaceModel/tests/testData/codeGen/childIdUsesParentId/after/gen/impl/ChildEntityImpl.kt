@@ -13,6 +13,7 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityWithSymbolicId
 import com.intellij.platform.workspace.storage.annotations.Parent
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
+import com.intellij.platform.workspace.storage.impl.WithDependentSymbolicId
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
@@ -29,9 +30,10 @@ import com.intellij.workspaceModel.test.api.ParentId
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class ChildEntityImpl(private val dataSource: ChildEntityData): ChildEntity, WorkspaceEntityBase(dataSource){
-private companion object{
+internal companion object{
 internal val PARENTENTITY_CONNECTION_ID: ConnectionId = ConnectionId.create(ParentEntity::class.java, ChildEntity::class.java, ConnectionId.ConnectionType.ONE_TO_ONE, false)
 private val connections = listOf<ConnectionId>(PARENTENTITY_CONNECTION_ID)
+internal val CONNECTIONS_IN_SYMBOLIC_ID: Set<ConnectionId> = setOf(PARENTENTITY_CONNECTION_ID)
 }
 override val symbolicId: ChildId = ChildId(dataSource.name, dataSource.parentEntitySymbolicId_Synthetic)
 override val name: String
@@ -96,11 +98,21 @@ getEntityData(true).parentEntitySymbolicId_Synthetic = parentEntity.symbolicId
 }
 }
 @OptIn(WorkspaceEntityInternalApi::class)
-internal class ChildEntityData : WorkspaceEntityData<ChildEntity>(), SoftLinkable{
+internal class ChildEntityData : WorkspaceEntityData<ChildEntity>(), SoftLinkable, WithDependentSymbolicId{
 lateinit var name: String
 lateinit var parentEntitySymbolicId_Synthetic: ParentId
 internal fun isNameInitialized(): Boolean = ::name.isInitialized
 internal fun isParentEntitySymbolicId_SyntheticInitialized(): Boolean = ::parentEntitySymbolicId_Synthetic.isInitialized
+override fun updateParentSymbolicId(connectionId: ConnectionId, parentId: SymbolicEntityId<*>): Boolean{
+if (connectionId != ChildEntityImpl.PARENTENTITY_CONNECTION_ID || parentEntitySymbolicId_Synthetic == parentId){
+return false
+}
+parentEntitySymbolicId_Synthetic = parentId as ParentId
+return true
+}
+override fun connectionsInSymbolicId(): Set<ConnectionId>{
+return ChildEntityImpl.CONNECTIONS_IN_SYMBOLIC_ID
+}
 override fun getLinks(): Set<SymbolicEntityId<*>>{
 val result = HashSet<SymbolicEntityId<*>>()
 result.add(parentEntitySymbolicId_Synthetic)

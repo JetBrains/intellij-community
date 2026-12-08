@@ -13,6 +13,7 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
+import com.intellij.platform.workspace.storage.impl.WithDependentSymbolicId
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
@@ -32,12 +33,13 @@ import com.intellij.platform.workspace.storage.testEntities.entities.PcdParent2E
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class PcdChildEntityImpl(private val dataSource: PcdChildEntityData) : PcdChildEntity, WorkspaceEntityBase(dataSource) {
-  private companion object {
+  internal companion object {
     internal val PARENT1_CONNECTION_ID: ConnectionId =
       ConnectionId.create(PcdParent1Entity::class.java, PcdChildEntity::class.java, ConnectionId.ConnectionType.ONE_TO_ONE, false)
     internal val PARENT2_CONNECTION_ID: ConnectionId =
       ConnectionId.create(PcdParent2Entity::class.java, PcdChildEntity::class.java, ConnectionId.ConnectionType.ONE_TO_MANY, false)
     private val connections = listOf<ConnectionId>(PARENT1_CONNECTION_ID, PARENT2_CONNECTION_ID)
+    internal val CONNECTIONS_IN_SYMBOLIC_ID: Set<ConnectionId> = setOf(PARENT1_CONNECTION_ID, PARENT2_CONNECTION_ID)
   }
 
   override val symbolicId: PCDIdChild =
@@ -127,12 +129,30 @@ internal class PcdChildEntityImpl(private val dataSource: PcdChildEntityData) : 
 }
 
 @OptIn(WorkspaceEntityInternalApi::class)
-internal class PcdChildEntityData : WorkspaceEntityData<PcdChildEntity>(), SoftLinkable {
+internal class PcdChildEntityData : WorkspaceEntityData<PcdChildEntity>(), SoftLinkable, WithDependentSymbolicId {
   var data: Boolean = false
   lateinit var parent1SymbolicId_Synthetic: PCDId1
   lateinit var parent2SymbolicId_Synthetic: PCDId2
   internal fun isParent1SymbolicId_SyntheticInitialized(): Boolean = ::parent1SymbolicId_Synthetic.isInitialized
   internal fun isParent2SymbolicId_SyntheticInitialized(): Boolean = ::parent2SymbolicId_Synthetic.isInitialized
+  override fun updateParentSymbolicId(connectionId: ConnectionId, parentId: SymbolicEntityId<*>): Boolean {
+    when {
+      connectionId == PcdChildEntityImpl.PARENT1_CONNECTION_ID && parent1SymbolicId_Synthetic != parentId -> {
+        parent1SymbolicId_Synthetic = parentId as PCDId1
+        return true
+      }
+      connectionId == PcdChildEntityImpl.PARENT2_CONNECTION_ID && parent2SymbolicId_Synthetic != parentId -> {
+        parent2SymbolicId_Synthetic = parentId as PCDId2
+        return true
+      }
+    }
+    return false
+  }
+
+  override fun connectionsInSymbolicId(): Set<ConnectionId> {
+    return PcdChildEntityImpl.CONNECTIONS_IN_SYMBOLIC_ID
+  }
+
   override fun getLinks(): Set<SymbolicEntityId<*>> {
     val result = HashSet<SymbolicEntityId<*>>()
     result.add(parent1SymbolicId_Synthetic)

@@ -158,3 +158,50 @@ interface PcdExtensionChild : WorkspaceEntityWithSymbolicId {
 
 val PcdParent1Entity.extensionChildren: List<PcdExtensionChild>
   by WorkspaceEntity.extension()
+
+// Triple chain like in intellij.gradle:  ExternalProjectEntityId <- GradleBuildEntityId <- GradleProjectEntityId
+data class TripleTopId(private val name: String) : SymbolicEntityId<TripleTopEntity> {
+  override val presentableName: String
+    get() = "Top / $name"
+}
+data class TripleMidId(private val name: String, private val topId: TripleTopId) : SymbolicEntityId<TripleMidEntity> {
+  override val presentableName: String
+    get() = "Mid / $name / $topId"
+}
+data class TripleBotManyId(private val name: String, private val midId: TripleMidId) : SymbolicEntityId<TripleBotManyEntity> {
+  override val presentableName: String
+    get() = "BotMany / $name / $midId"
+}
+data class TripleBotSingleId(private val name: String, private val midId: TripleMidId) : SymbolicEntityId<TripleBotSingleEntity> {
+  override val presentableName: String
+    get() = "BotSingle / $name / $midId"
+}
+interface TripleTopEntity : WorkspaceEntityWithSymbolicId {
+  val name: String
+  val midChildren: List<TripleMidEntity>
+  override val symbolicId: TripleTopId
+    get() = TripleTopId(name)
+}
+interface TripleMidEntity : WorkspaceEntityWithSymbolicId {
+  val name: String
+  @Parent
+  val parent: TripleTopEntity
+  val botManyChildren: List<TripleBotManyEntity>
+  val botSingleChild: TripleBotSingleEntity?
+  override val symbolicId: TripleMidId
+    get() = TripleMidId(name, parent.symbolicId)
+}
+interface TripleBotManyEntity : WorkspaceEntityWithSymbolicId {
+  val name: String
+  @Parent
+  val parent: TripleMidEntity
+  override val symbolicId: TripleBotManyId
+    get() = TripleBotManyId(name, parent.symbolicId)
+}
+interface TripleBotSingleEntity : WorkspaceEntityWithSymbolicId {
+  val name: String
+  @Parent
+  val parent: TripleMidEntity
+  override val symbolicId: TripleBotSingleId
+    get() = TripleBotSingleId(name, parent.symbolicId)
+}

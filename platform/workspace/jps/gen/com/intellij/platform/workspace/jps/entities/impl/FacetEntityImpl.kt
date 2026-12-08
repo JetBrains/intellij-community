@@ -21,6 +21,7 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
+import com.intellij.platform.workspace.storage.impl.WithDependentSymbolicId
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
@@ -31,7 +32,7 @@ import com.intellij.platform.workspace.storage.metadata.model.EntityMetadata
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class FacetEntityImpl(private val dataSource: FacetEntityData) : FacetEntity, WorkspaceEntityBase(dataSource) {
-  private companion object {
+  internal companion object {
     internal val MODULE_CONNECTION_ID: ConnectionId = ConnectionId.create(ModuleEntity::class.java,
                                                                           ModuleSettingsFacetBridgeEntity::class.java,
                                                                           ConnectionId.ConnectionType.ONE_TO_ABSTRACT_MANY,
@@ -39,6 +40,7 @@ internal class FacetEntityImpl(private val dataSource: FacetEntityData) : FacetE
     internal val UNDERLYINGFACET_CONNECTION_ID: ConnectionId =
       ConnectionId.create(FacetEntity::class.java, FacetEntity::class.java, ConnectionId.ConnectionType.ONE_TO_MANY, true)
     private val connections = listOf<ConnectionId>(MODULE_CONNECTION_ID, UNDERLYINGFACET_CONNECTION_ID)
+    internal val CONNECTIONS_IN_SYMBOLIC_ID: Set<ConnectionId> = setOf(MODULE_CONNECTION_ID)
   }
 
   override val symbolicId: FacetId = FacetId(dataSource.name, dataSource.typeId, dataSource.moduleSymbolicId_Synthetic)
@@ -150,7 +152,7 @@ internal class FacetEntityImpl(private val dataSource: FacetEntityData) : FacetE
 }
 
 @OptIn(WorkspaceEntityInternalApi::class)
-internal class FacetEntityData : WorkspaceEntityData<FacetEntity>(), SoftLinkable {
+internal class FacetEntityData : WorkspaceEntityData<FacetEntity>(), SoftLinkable, WithDependentSymbolicId {
   lateinit var name: String
   lateinit var typeId: FacetEntityTypeId
   var configurationXmlTag: String? = null
@@ -158,6 +160,18 @@ internal class FacetEntityData : WorkspaceEntityData<FacetEntity>(), SoftLinkabl
   internal fun isNameInitialized(): Boolean = ::name.isInitialized
   internal fun isTypeIdInitialized(): Boolean = ::typeId.isInitialized
   internal fun isModuleSymbolicId_SyntheticInitialized(): Boolean = ::moduleSymbolicId_Synthetic.isInitialized
+  override fun updateParentSymbolicId(connectionId: ConnectionId, parentId: SymbolicEntityId<*>): Boolean {
+    if (connectionId != FacetEntityImpl.MODULE_CONNECTION_ID || moduleSymbolicId_Synthetic == parentId) {
+      return false
+    }
+    moduleSymbolicId_Synthetic = parentId as ModuleId
+    return true
+  }
+
+  override fun connectionsInSymbolicId(): Set<ConnectionId> {
+    return FacetEntityImpl.CONNECTIONS_IN_SYMBOLIC_ID
+  }
+
   override fun getLinks(): Set<SymbolicEntityId<*>> {
     val result = HashSet<SymbolicEntityId<*>>()
     result.add(moduleSymbolicId_Synthetic)

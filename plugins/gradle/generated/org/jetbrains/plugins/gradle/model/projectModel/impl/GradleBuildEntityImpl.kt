@@ -16,6 +16,7 @@ import com.intellij.platform.workspace.storage.WorkspaceEntityBuilder
 import com.intellij.platform.workspace.storage.WorkspaceEntityInternalApi
 import com.intellij.platform.workspace.storage.impl.ModifiableWorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.SoftLinkable
+import com.intellij.platform.workspace.storage.impl.WithDependentSymbolicId
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityBase
 import com.intellij.platform.workspace.storage.impl.WorkspaceEntityData
 import com.intellij.platform.workspace.storage.impl.indices.WorkspaceMutableIndex
@@ -32,12 +33,13 @@ import org.jetbrains.plugins.gradle.model.projectModel.GradleProjectEntityBuilde
 @GeneratedCodeImplVersion(7)
 @OptIn(WorkspaceEntityInternalApi::class)
 internal class GradleBuildEntityImpl(private val dataSource: GradleBuildEntityData) : GradleBuildEntity, WorkspaceEntityBase(dataSource) {
-  private companion object {
+  internal companion object {
     internal val EXTERNALPROJECT_CONNECTION_ID: ConnectionId =
       ConnectionId.create(ExternalProjectEntity::class.java, GradleBuildEntity::class.java, ConnectionId.ConnectionType.ONE_TO_MANY, false)
     internal val PROJECTS_CONNECTION_ID: ConnectionId =
       ConnectionId.create(GradleBuildEntity::class.java, GradleProjectEntity::class.java, ConnectionId.ConnectionType.ONE_TO_MANY, false)
     private val connections = listOf<ConnectionId>(EXTERNALPROJECT_CONNECTION_ID, PROJECTS_CONNECTION_ID)
+    internal val CONNECTIONS_IN_SYMBOLIC_ID: Set<ConnectionId> = setOf(EXTERNALPROJECT_CONNECTION_ID)
   }
 
   override val symbolicId: GradleBuildEntityId = GradleBuildEntityId(dataSource.externalProjectSymbolicId_Synthetic, dataSource.url)
@@ -138,13 +140,25 @@ internal class GradleBuildEntityImpl(private val dataSource: GradleBuildEntityDa
 }
 
 @OptIn(WorkspaceEntityInternalApi::class)
-internal class GradleBuildEntityData : WorkspaceEntityData<GradleBuildEntity>(), SoftLinkable {
+internal class GradleBuildEntityData : WorkspaceEntityData<GradleBuildEntity>(), SoftLinkable, WithDependentSymbolicId {
   lateinit var name: String
   lateinit var url: VirtualFileUrl
   lateinit var externalProjectSymbolicId_Synthetic: ExternalProjectEntityId
   internal fun isNameInitialized(): Boolean = ::name.isInitialized
   internal fun isUrlInitialized(): Boolean = ::url.isInitialized
   internal fun isExternalProjectSymbolicId_SyntheticInitialized(): Boolean = ::externalProjectSymbolicId_Synthetic.isInitialized
+  override fun updateParentSymbolicId(connectionId: ConnectionId, parentId: SymbolicEntityId<*>): Boolean {
+    if (connectionId != GradleBuildEntityImpl.EXTERNALPROJECT_CONNECTION_ID || externalProjectSymbolicId_Synthetic == parentId) {
+      return false
+    }
+    externalProjectSymbolicId_Synthetic = parentId as ExternalProjectEntityId
+    return true
+  }
+
+  override fun connectionsInSymbolicId(): Set<ConnectionId> {
+    return GradleBuildEntityImpl.CONNECTIONS_IN_SYMBOLIC_ID
+  }
+
   override fun getLinks(): Set<SymbolicEntityId<*>> {
     val result = HashSet<SymbolicEntityId<*>>()
     result.add(externalProjectSymbolicId_Synthetic)

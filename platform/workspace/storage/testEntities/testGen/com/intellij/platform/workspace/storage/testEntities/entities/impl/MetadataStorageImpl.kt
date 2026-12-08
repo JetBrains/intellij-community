@@ -100,22 +100,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                withDefault = false)),
                                        supertypes = listOf("com.intellij.platform.workspace.storage.EntitySource"))
     addMetadata(typeMetadata)
-    typeMetadata =
-      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ParentSymbolicId",
-                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "name",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false),
-                                                           OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "presentableName",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false)),
-                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
-    addMetadata(typeMetadata)
     typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.SecondPId",
                                                     properties = listOf(OwnPropertyMetadata(isComputable = false,
                                                                                             isKey = false,
@@ -125,15 +109,20 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                             withDefault = false)),
                                                     supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
-    typeMetadata =
-      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.HeadAbstractionSymbolicId",
-                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "presentableName",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false)),
-                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopId",
+                                                    properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "name",
+                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                            withDefault = false),
+                                                                        OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "presentableName",
+                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                            withDefault = false)),
+                                                    supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
     typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.OneSymbolicId",
                                                     properties = listOf(OwnPropertyMetadata(isComputable = false,
@@ -151,22 +140,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                     supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
     typeMetadata =
-      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ParentWithId\$ParentId",
-                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "id",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false),
-                                                           OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "presentableName",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false)),
-                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
-    addMetadata(typeMetadata)
-    typeMetadata =
       FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ExtensionChildSymbolicId",
                                        properties = listOf(OwnPropertyMetadata(isComputable = false,
                                                                                isKey = false,
@@ -181,15 +154,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                valueType = primitiveTypeStringNotNullable,
                                                                                withDefault = false)),
                                        supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
-    addMetadata(typeMetadata)
-    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.FirstPId",
-                                                    properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                                            isKey = false,
-                                                                                            isOpen = false,
-                                                                                            name = "presentableName",
-                                                                                            valueType = primitiveTypeStringNotNullable,
-                                                                                            withDefault = false)),
-                                                    supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
     typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ComposedId",
                                                     properties = listOf(OwnPropertyMetadata(isComputable = false,
@@ -246,21 +210,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                withDefault = false)),
                                        supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
-    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.PCDId2",
-                                                    properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                                            isKey = false,
-                                                                                            isOpen = false,
-                                                                                            name = "presentableName",
-                                                                                            valueType = primitiveTypeStringNotNullable,
-                                                                                            withDefault = false),
-                                                                        OwnPropertyMetadata(isComputable = false,
-                                                                                            isKey = false,
-                                                                                            isOpen = false,
-                                                                                            name = "version",
-                                                                                            valueType = primitiveTypeIntNotNullable,
-                                                                                            withDefault = false)),
-                                                    supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
-    addMetadata(typeMetadata)
     typeMetadata =
       FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TreeMultiparentSymbolicId",
                                        properties = listOf(OwnPropertyMetadata(isComputable = false,
@@ -277,7 +226,39 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                withDefault = false)),
                                        supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
-    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.PCDId1",
+    typeMetadata =
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ChildWithId\$ChildId",
+                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "id",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false),
+                                                           OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "presentableName",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false)),
+                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata =
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.OoChildEntityId",
+                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "name",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false),
+                                                           OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "presentableName",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false)),
+                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.AnotherNameId",
                                                     properties = listOf(OwnPropertyMetadata(isComputable = false,
                                                                                             isKey = false,
                                                                                             isOpen = false,
@@ -293,7 +274,75 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                     supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
     typeMetadata =
-      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.OoParentEntityId",
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotManyId",
+                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "midId",
+                                                                               valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                 isNullable = false,
+                                                                                 typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidId",
+                                                                                                                                 properties = listOf(
+                                                                                                                                   OwnPropertyMetadata(
+                                                                                                                                     isComputable = false,
+                                                                                                                                     isKey = false,
+                                                                                                                                     isOpen = false,
+                                                                                                                                     name = "name",
+                                                                                                                                     valueType = primitiveTypeStringNotNullable,
+                                                                                                                                     withDefault = false),
+                                                                                                                                   OwnPropertyMetadata(
+                                                                                                                                     isComputable = false,
+                                                                                                                                     isKey = false,
+                                                                                                                                     isOpen = false,
+                                                                                                                                     name = "presentableName",
+                                                                                                                                     valueType = primitiveTypeStringNotNullable,
+                                                                                                                                     withDefault = false),
+                                                                                                                                   OwnPropertyMetadata(
+                                                                                                                                     isComputable = false,
+                                                                                                                                     isKey = false,
+                                                                                                                                     isOpen = false,
+                                                                                                                                     name = "topId",
+                                                                                                                                     valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                                                                       isNullable = false,
+                                                                                                                                       typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                         fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopId",
+                                                                                                                                         properties = listOf(
+                                                                                                                                           OwnPropertyMetadata(
+                                                                                                                                             isComputable = false,
+                                                                                                                                             isKey = false,
+                                                                                                                                             isOpen = false,
+                                                                                                                                             name = "name",
+                                                                                                                                             valueType = primitiveTypeStringNotNullable,
+                                                                                                                                             withDefault = false),
+                                                                                                                                           OwnPropertyMetadata(
+                                                                                                                                             isComputable = false,
+                                                                                                                                             isKey = false,
+                                                                                                                                             isOpen = false,
+                                                                                                                                             name = "presentableName",
+                                                                                                                                             valueType = primitiveTypeStringNotNullable,
+                                                                                                                                             withDefault = false)),
+                                                                                                                                         supertypes = listOf(
+                                                                                                                                           "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                                                                                     withDefault = false)),
+                                                                                                                                 supertypes = listOf(
+                                                                                                                                   "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                               withDefault = false),
+                                                           OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "name",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false),
+                                                           OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "presentableName",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false)),
+                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata =
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ModuleTestEntitySymbolicId",
                                        properties = listOf(OwnPropertyMetadata(isComputable = false,
                                                                                isKey = false,
                                                                                isOpen = false,
@@ -309,11 +358,147 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                        supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
     typeMetadata =
-      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ChildWithId\$ChildId",
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.SampleSymbolicId",
+                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "presentableName",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false),
+                                                           OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "stringProperty",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false)),
+                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata =
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ParentSymbolicId",
+                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "name",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false),
+                                                           OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "presentableName",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false)),
+                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata =
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.HeadAbstractionSymbolicId",
+                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "presentableName",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false)),
+                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata =
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ParentWithId\$ParentId",
                                        properties = listOf(OwnPropertyMetadata(isComputable = false,
                                                                                isKey = false,
                                                                                isOpen = false,
                                                                                name = "id",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false),
+                                                           OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "presentableName",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false)),
+                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.FirstPId",
+                                                    properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "presentableName",
+                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                            withDefault = false)),
+                                                    supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.PCDId2",
+                                                    properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "presentableName",
+                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                            withDefault = false),
+                                                                        OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "version",
+                                                                                            valueType = primitiveTypeIntNotNullable,
+                                                                                            withDefault = false)),
+                                                    supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.PCDId1",
+                                                    properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "name",
+                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                            withDefault = false),
+                                                                        OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "presentableName",
+                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                            withDefault = false)),
+                                                    supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidId",
+                                                    properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "name",
+                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                            withDefault = false),
+                                                                        OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "presentableName",
+                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                            withDefault = false),
+                                                                        OwnPropertyMetadata(isComputable = false,
+                                                                                            isKey = false,
+                                                                                            isOpen = false,
+                                                                                            name = "topId",
+                                                                                            valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                              isNullable = false,
+                                                                                              typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopId",
+                                                                                                properties = listOf(OwnPropertyMetadata(
+                                                                                                  isComputable = false,
+                                                                                                  isKey = false,
+                                                                                                  isOpen = false,
+                                                                                                  name = "name",
+                                                                                                  valueType = primitiveTypeStringNotNullable,
+                                                                                                  withDefault = false),
+                                                                                                                    OwnPropertyMetadata(
+                                                                                                                      isComputable = false,
+                                                                                                                      isKey = false,
+                                                                                                                      isOpen = false,
+                                                                                                                      name = "presentableName",
+                                                                                                                      valueType = primitiveTypeStringNotNullable,
+                                                                                                                      withDefault = false)),
+                                                                                                supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                                            withDefault = false)),
+                                                    supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata =
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.OoParentEntityId",
+                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "name",
                                                                                valueType = primitiveTypeStringNotNullable,
                                                                                withDefault = false),
                                                            OwnPropertyMetadata(isComputable = false,
@@ -379,37 +564,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                withDefault = false)),
                                        supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
-    typeMetadata =
-      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.OoChildEntityId",
-                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "name",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false),
-                                                           OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "presentableName",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false)),
-                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
-    addMetadata(typeMetadata)
-    typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.AnotherNameId",
-                                                    properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                                            isKey = false,
-                                                                                            isOpen = false,
-                                                                                            name = "name",
-                                                                                            valueType = primitiveTypeStringNotNullable,
-                                                                                            withDefault = false),
-                                                                        OwnPropertyMetadata(isComputable = false,
-                                                                                            isKey = false,
-                                                                                            isOpen = false,
-                                                                                            name = "presentableName",
-                                                                                            valueType = primitiveTypeStringNotNullable,
-                                                                                            withDefault = false)),
-                                                    supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
-    addMetadata(typeMetadata)
     typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.NameId",
                                                     properties = listOf(OwnPropertyMetadata(isComputable = false,
                                                                                             isKey = false,
@@ -424,38 +578,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                             valueType = primitiveTypeStringNotNullable,
                                                                                             withDefault = false)),
                                                     supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
-    addMetadata(typeMetadata)
-    typeMetadata =
-      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.ModuleTestEntitySymbolicId",
-                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "name",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false),
-                                                           OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "presentableName",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false)),
-                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
-    addMetadata(typeMetadata)
-    typeMetadata =
-      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.SampleSymbolicId",
-                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "presentableName",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false),
-                                                           OwnPropertyMetadata(isComputable = false,
-                                                                               isKey = false,
-                                                                               isOpen = false,
-                                                                               name = "stringProperty",
-                                                                               valueType = primitiveTypeStringNotNullable,
-                                                                               withDefault = false)),
-                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
     typeMetadata =
       FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.FacetTestEntitySymbolicId",
@@ -535,6 +657,74 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                                                                             valueType = primitiveTypeStringNotNullable,
                                                                                             withDefault = false)),
                                                     supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
+    addMetadata(typeMetadata)
+    typeMetadata =
+      FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotSingleId",
+                                       properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "midId",
+                                                                               valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                 isNullable = false,
+                                                                                 typeMetadata = FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidId",
+                                                                                                                                 properties = listOf(
+                                                                                                                                   OwnPropertyMetadata(
+                                                                                                                                     isComputable = false,
+                                                                                                                                     isKey = false,
+                                                                                                                                     isOpen = false,
+                                                                                                                                     name = "name",
+                                                                                                                                     valueType = primitiveTypeStringNotNullable,
+                                                                                                                                     withDefault = false),
+                                                                                                                                   OwnPropertyMetadata(
+                                                                                                                                     isComputable = false,
+                                                                                                                                     isKey = false,
+                                                                                                                                     isOpen = false,
+                                                                                                                                     name = "presentableName",
+                                                                                                                                     valueType = primitiveTypeStringNotNullable,
+                                                                                                                                     withDefault = false),
+                                                                                                                                   OwnPropertyMetadata(
+                                                                                                                                     isComputable = false,
+                                                                                                                                     isKey = false,
+                                                                                                                                     isOpen = false,
+                                                                                                                                     name = "topId",
+                                                                                                                                     valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                                                                       isNullable = false,
+                                                                                                                                       typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                         fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopId",
+                                                                                                                                         properties = listOf(
+                                                                                                                                           OwnPropertyMetadata(
+                                                                                                                                             isComputable = false,
+                                                                                                                                             isKey = false,
+                                                                                                                                             isOpen = false,
+                                                                                                                                             name = "name",
+                                                                                                                                             valueType = primitiveTypeStringNotNullable,
+                                                                                                                                             withDefault = false),
+                                                                                                                                           OwnPropertyMetadata(
+                                                                                                                                             isComputable = false,
+                                                                                                                                             isKey = false,
+                                                                                                                                             isOpen = false,
+                                                                                                                                             name = "presentableName",
+                                                                                                                                             valueType = primitiveTypeStringNotNullable,
+                                                                                                                                             withDefault = false)),
+                                                                                                                                         supertypes = listOf(
+                                                                                                                                           "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                                                                                     withDefault = false)),
+                                                                                                                                 supertypes = listOf(
+                                                                                                                                   "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                               withDefault = false),
+                                                           OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "name",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false),
+                                                           OwnPropertyMetadata(isComputable = false,
+                                                                               isKey = false,
+                                                                               isOpen = false,
+                                                                               name = "presentableName",
+                                                                               valueType = primitiveTypeStringNotNullable,
+                                                                               withDefault = false)),
+                                       supertypes = listOf("com.intellij.platform.workspace.storage.SymbolicEntityId"))
     addMetadata(typeMetadata)
     typeMetadata =
       FinalClassMetadata.ClassMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.cacheVersion.ChangedComputablePropsOrderEntityId",
@@ -5851,6 +6041,379 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                                   extProperties = listOf(),
                                   isAbstract = false)
     addMetadata(typeMetadata)
+    typeMetadata = EntityMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotManyEntity",
+                                  entityDataFqName = "com.intellij.platform.workspace.storage.testEntities.entities.impl.TripleBotManyEntityData",
+                                  supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity",
+                                                      "com.intellij.platform.workspace.storage.WorkspaceEntityWithSymbolicId"),
+                                  properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "entitySource",
+                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
+                                                                                                                              typeMetadata = FinalClassMetadata.KnownClass(
+                                                                                                                                fqName = "com.intellij.platform.workspace.storage.EntitySource")),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "name",
+                                                                          valueType = primitiveTypeStringNotNullable,
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "parent",
+                                                                          valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_MANY,
+                                                                                                                        entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidEntity",
+                                                                                                                        isChild = false,
+                                                                                                                        isNullable = false),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = true,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "symbolicId",
+                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
+                                                                                                                              typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotManyId",
+                                                                                                                                properties = listOf(
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "midId",
+                                                                                                                                    valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                                                                      isNullable = false,
+                                                                                                                                      typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                        fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidId",
+                                                                                                                                        properties = listOf(
+                                                                                                                                          OwnPropertyMetadata(
+                                                                                                                                            isComputable = false,
+                                                                                                                                            isKey = false,
+                                                                                                                                            isOpen = false,
+                                                                                                                                            name = "name",
+                                                                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                                                                            withDefault = false),
+                                                                                                                                          OwnPropertyMetadata(
+                                                                                                                                            isComputable = false,
+                                                                                                                                            isKey = false,
+                                                                                                                                            isOpen = false,
+                                                                                                                                            name = "presentableName",
+                                                                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                                                                            withDefault = false),
+                                                                                                                                          OwnPropertyMetadata(
+                                                                                                                                            isComputable = false,
+                                                                                                                                            isKey = false,
+                                                                                                                                            isOpen = false,
+                                                                                                                                            name = "topId",
+                                                                                                                                            valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                                                                              isNullable = false,
+                                                                                                                                              typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                                fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopId",
+                                                                                                                                                properties = listOf(
+                                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                                    isComputable = false,
+                                                                                                                                                    isKey = false,
+                                                                                                                                                    isOpen = false,
+                                                                                                                                                    name = "name",
+                                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                                    withDefault = false),
+                                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                                    isComputable = false,
+                                                                                                                                                    isKey = false,
+                                                                                                                                                    isOpen = false,
+                                                                                                                                                    name = "presentableName",
+                                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                                    withDefault = false)),
+                                                                                                                                                supertypes = listOf(
+                                                                                                                                                  "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                                                                                            withDefault = false)),
+                                                                                                                                        supertypes = listOf(
+                                                                                                                                          "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                                                                                    withDefault = false),
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "name",
+                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                    withDefault = false),
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "presentableName",
+                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                    withDefault = false)),
+                                                                                                                                supertypes = listOf(
+                                                                                                                                  "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                          withDefault = false)),
+                                  extProperties = listOf(),
+                                  isAbstract = false)
+    addMetadata(typeMetadata)
+    typeMetadata = EntityMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotSingleEntity",
+                                  entityDataFqName = "com.intellij.platform.workspace.storage.testEntities.entities.impl.TripleBotSingleEntityData",
+                                  supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity",
+                                                      "com.intellij.platform.workspace.storage.WorkspaceEntityWithSymbolicId"),
+                                  properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "entitySource",
+                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
+                                                                                                                              typeMetadata = FinalClassMetadata.KnownClass(
+                                                                                                                                fqName = "com.intellij.platform.workspace.storage.EntitySource")),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "name",
+                                                                          valueType = primitiveTypeStringNotNullable,
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "parent",
+                                                                          valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
+                                                                                                                        entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidEntity",
+                                                                                                                        isChild = false,
+                                                                                                                        isNullable = false),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = true,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "symbolicId",
+                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
+                                                                                                                              typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotSingleId",
+                                                                                                                                properties = listOf(
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "midId",
+                                                                                                                                    valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                                                                      isNullable = false,
+                                                                                                                                      typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                        fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidId",
+                                                                                                                                        properties = listOf(
+                                                                                                                                          OwnPropertyMetadata(
+                                                                                                                                            isComputable = false,
+                                                                                                                                            isKey = false,
+                                                                                                                                            isOpen = false,
+                                                                                                                                            name = "name",
+                                                                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                                                                            withDefault = false),
+                                                                                                                                          OwnPropertyMetadata(
+                                                                                                                                            isComputable = false,
+                                                                                                                                            isKey = false,
+                                                                                                                                            isOpen = false,
+                                                                                                                                            name = "presentableName",
+                                                                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                                                                            withDefault = false),
+                                                                                                                                          OwnPropertyMetadata(
+                                                                                                                                            isComputable = false,
+                                                                                                                                            isKey = false,
+                                                                                                                                            isOpen = false,
+                                                                                                                                            name = "topId",
+                                                                                                                                            valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                                                                              isNullable = false,
+                                                                                                                                              typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                                fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopId",
+                                                                                                                                                properties = listOf(
+                                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                                    isComputable = false,
+                                                                                                                                                    isKey = false,
+                                                                                                                                                    isOpen = false,
+                                                                                                                                                    name = "name",
+                                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                                    withDefault = false),
+                                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                                    isComputable = false,
+                                                                                                                                                    isKey = false,
+                                                                                                                                                    isOpen = false,
+                                                                                                                                                    name = "presentableName",
+                                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                                    withDefault = false)),
+                                                                                                                                                supertypes = listOf(
+                                                                                                                                                  "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                                                                                            withDefault = false)),
+                                                                                                                                        supertypes = listOf(
+                                                                                                                                          "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                                                                                    withDefault = false),
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "name",
+                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                    withDefault = false),
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "presentableName",
+                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                    withDefault = false)),
+                                                                                                                                supertypes = listOf(
+                                                                                                                                  "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                          withDefault = false)),
+                                  extProperties = listOf(),
+                                  isAbstract = false)
+    addMetadata(typeMetadata)
+    typeMetadata = EntityMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidEntity",
+                                  entityDataFqName = "com.intellij.platform.workspace.storage.testEntities.entities.impl.TripleMidEntityData",
+                                  supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity",
+                                                      "com.intellij.platform.workspace.storage.WorkspaceEntityWithSymbolicId"),
+                                  properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "entitySource",
+                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
+                                                                                                                              typeMetadata = FinalClassMetadata.KnownClass(
+                                                                                                                                fqName = "com.intellij.platform.workspace.storage.EntitySource")),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "name",
+                                                                          valueType = primitiveTypeStringNotNullable,
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "parent",
+                                                                          valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_MANY,
+                                                                                                                        entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopEntity",
+                                                                                                                        isChild = false,
+                                                                                                                        isNullable = false),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "botManyChildren",
+                                                                          valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_MANY,
+                                                                                                                        entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotManyEntity",
+                                                                                                                        isChild = true,
+                                                                                                                        isNullable = false),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "botSingleChild",
+                                                                          valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_ONE,
+                                                                                                                        entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotSingleEntity",
+                                                                                                                        isChild = true,
+                                                                                                                        isNullable = true),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = true,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "symbolicId",
+                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
+                                                                                                                              typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidId",
+                                                                                                                                properties = listOf(
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "name",
+                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                    withDefault = false),
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "presentableName",
+                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                    withDefault = false),
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "topId",
+                                                                                                                                    valueType = ValueTypeMetadata.SimpleType.CustomType(
+                                                                                                                                      isNullable = false,
+                                                                                                                                      typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                        fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopId",
+                                                                                                                                        properties = listOf(
+                                                                                                                                          OwnPropertyMetadata(
+                                                                                                                                            isComputable = false,
+                                                                                                                                            isKey = false,
+                                                                                                                                            isOpen = false,
+                                                                                                                                            name = "name",
+                                                                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                                                                            withDefault = false),
+                                                                                                                                          OwnPropertyMetadata(
+                                                                                                                                            isComputable = false,
+                                                                                                                                            isKey = false,
+                                                                                                                                            isOpen = false,
+                                                                                                                                            name = "presentableName",
+                                                                                                                                            valueType = primitiveTypeStringNotNullable,
+                                                                                                                                            withDefault = false)),
+                                                                                                                                        supertypes = listOf(
+                                                                                                                                          "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                                                                                    withDefault = false)),
+                                                                                                                                supertypes = listOf(
+                                                                                                                                  "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                          withDefault = false)),
+                                  extProperties = listOf(),
+                                  isAbstract = false)
+    addMetadata(typeMetadata)
+    typeMetadata = EntityMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopEntity",
+                                  entityDataFqName = "com.intellij.platform.workspace.storage.testEntities.entities.impl.TripleTopEntityData",
+                                  supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity",
+                                                      "com.intellij.platform.workspace.storage.WorkspaceEntityWithSymbolicId"),
+                                  properties = listOf(OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "entitySource",
+                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
+                                                                                                                              typeMetadata = FinalClassMetadata.KnownClass(
+                                                                                                                                fqName = "com.intellij.platform.workspace.storage.EntitySource")),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "name",
+                                                                          valueType = primitiveTypeStringNotNullable,
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = false,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "midChildren",
+                                                                          valueType = ValueTypeMetadata.EntityReference(connectionType = ConnectionId.ConnectionType.ONE_TO_MANY,
+                                                                                                                        entityFqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidEntity",
+                                                                                                                        isChild = true,
+                                                                                                                        isNullable = false),
+                                                                          withDefault = false),
+                                                      OwnPropertyMetadata(isComputable = true,
+                                                                          isKey = false,
+                                                                          isOpen = false,
+                                                                          name = "symbolicId",
+                                                                          valueType = ValueTypeMetadata.SimpleType.CustomType(isNullable = false,
+                                                                                                                              typeMetadata = FinalClassMetadata.ClassMetadata(
+                                                                                                                                fqName = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopId",
+                                                                                                                                properties = listOf(
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "name",
+                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                    withDefault = false),
+                                                                                                                                  OwnPropertyMetadata(
+                                                                                                                                    isComputable = false,
+                                                                                                                                    isKey = false,
+                                                                                                                                    isOpen = false,
+                                                                                                                                    name = "presentableName",
+                                                                                                                                    valueType = primitiveTypeStringNotNullable,
+                                                                                                                                    withDefault = false)),
+                                                                                                                                supertypes = listOf(
+                                                                                                                                  "com.intellij.platform.workspace.storage.SymbolicEntityId"))),
+                                                                          withDefault = false)),
+                                  extProperties = listOf(),
+                                  isAbstract = false)
+    addMetadata(typeMetadata)
     typeMetadata = EntityMetadata(fqName = "com.intellij.platform.workspace.storage.testEntities.entities.UnknownFieldEntity",
                                   entityDataFqName = "com.intellij.platform.workspace.storage.testEntities.entities.impl.UnknownFieldEntityData",
                                   supertypes = listOf("com.intellij.platform.workspace.storage.WorkspaceEntity"),
@@ -8641,6 +9204,15 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
                     metadataHash = 858112633)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.TreeMultiparentSymbolicId",
                     metadataHash = -1755156316)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotManyEntity", metadataHash = 375146411)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotManyId", metadataHash = 1167297738)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidId", metadataHash = 1531008731)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopId", metadataHash = 200218819)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotSingleEntity",
+                    metadataHash = 743940887)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.TripleBotSingleId", metadataHash = 117438707)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.TripleMidEntity", metadataHash = -353847348)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.TripleTopEntity", metadataHash = 711282276)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.UnknownFieldEntity",
                     metadataHash = -1700871488)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.VFUEntity", metadataHash = -1882565136)
@@ -8838,6 +9410,6 @@ internal object MetadataStorageImpl : MetadataStorageBase() {
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.MySource", metadataHash = -866848740)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.SampleEntitySource", metadataHash = 2075294772)
     addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.testEntities.entities.VFUEntitySource", metadataHash = 1995493998)
-    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.SymbolicEntityId", metadataHash = 801190115)
+    addMetadataHash(typeFqn = "com.intellij.platform.workspace.storage.SymbolicEntityId", metadataHash = -135647862)
   }
 }

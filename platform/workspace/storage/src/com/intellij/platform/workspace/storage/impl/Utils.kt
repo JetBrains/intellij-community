@@ -4,9 +4,11 @@ package com.intellij.platform.workspace.storage.impl
 import com.intellij.platform.workspace.storage.ConnectionId
 import com.intellij.platform.workspace.storage.EntityStorage
 import com.intellij.platform.workspace.storage.MutableEntityStorage
+import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.platform.workspace.storage.WorkspaceEntity
 import com.intellij.platform.workspace.storage.WorkspaceEntityWithSymbolicId
 import com.intellij.platform.workspace.storage.instrumentation.Modification
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap
 
 // Just a wrapper for entity id in THIS store
 @JvmInline
@@ -70,9 +72,13 @@ internal val EntityStorage.mutable: MutableEntityStorage
  * Create replace events from the list of modifications for [connectionId]
  */
 internal fun MutableEntityStorageImpl.createReplaceEventsForUpdates(updates: Collection<Modification>, connectionId: ConnectionId) {
+  var parentSymbolicIdCache: Long2ObjectOpenHashMap<SymbolicEntityId<*>>? = null
+  val useCache = updates.size > 1
   updates.forEach { update ->
     when (update) {
       is Modification.Add -> {
+        parentSymbolicIdCache = updateParentSymbolicIdForChild(update.child, update.parent, connectionId, parentSymbolicIdCache, useCache)
+
         changeLog.addReplaceEventForNewChild(update.parent, connectionId, update.child.asChild(), incModificationCounter = true)
 
         changeLog.addReplaceEventForNewParent(update.child, connectionId, update.parent.asParent(), false)
@@ -84,4 +90,48 @@ internal fun MutableEntityStorageImpl.createReplaceEventsForUpdates(updates: Col
       }
     }
   }
+}
+
+private fun MutableEntityStorageImpl.updateParentSymbolicIdForChild(
+  childId: EntityId,
+  parentId: EntityId,
+  connectionId: ConnectionId,
+  parentSymbolicIdCache: Long2ObjectOpenHashMap<SymbolicEntityId<*>>?,
+  useCache: Boolean,
+): Long2ObjectOpenHashMap<SymbolicEntityId<*>>? {
+  val childData = entityDataById(childId) ?: return parentSymbolicIdCache
+  if (childData !is WithDependentSymbolicId) return parentSymbolicIdCache
+  if (connectionId !in childData.connectionsInSymbolicId()) return parentSymbolicIdCache
+
+  var cache = parentSymbolicIdCache
+  val parentSymbolicId = cache?.get(parentId)
+                         ?: (entityDataById(parentId)?.createEntity(this) as? WorkspaceEntityWithSymbolicId)?.symbolicId?.also {
+                           if (useCache) {
+                             (cache ?: Long2ObjectOpenHashMap<SymbolicEntityId<*>>().also { cache = it }).put(parentId, it)
+                           }
+                         } ?: return cache
+
+  @Suppress("UNCHECKED_CAST")
+  val copiedData = entitiesByType.getEntityDataForModification(childId) as WorkspaceEntityData<WorkspaceEntity>
+  copiedData as WithDependentSymbolicId
+  if (!copiedData.updateParentSymbolicId(connectionId, parentSymbolicId)) {
+    return cache
+  }
+
+  val beforeSymbolicId = indexes.symbolicIdIndex.getEntryById(childId)
+    ?: (childData.createEntity(this) as? WorkspaceEntityWithSymbolicId)?.symbolicId
+  val originalEntityData = getOriginalEntityData(childId)
+  // The symbolic ID of the child changed
+  cache?.remove(childId)
+  if (!isEntityUnderModification(childId)) {
+    val updatedEntity = copiedData.createEntity(this)
+    resolveDuplicateSymbolicId(childId, beforeSymbolicId, updatedEntity, copiedData)
+    changeLog.addReplaceDataEvent(childId, copiedData, originalEntityData, false)
+    indexes.updateSymbolicIdIndexes(this, updatedEntity, beforeSymbolicId, copiedData)
+    trackChangedSoftLinks()
+  }
+  else {
+    changeLog.addReplaceDataEvent(childId, copiedData, originalEntityData, false)
+  }
+  return cache
 }

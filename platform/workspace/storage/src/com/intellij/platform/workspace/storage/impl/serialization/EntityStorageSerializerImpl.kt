@@ -60,7 +60,7 @@ public class EntityStorageSerializerImpl(
   private val ijBuildVersion: String,
 ) : EntityStorageSerializer {
   public companion object {
-    public const val STORAGE_SERIALIZATION_VERSION: String = "version16"
+    public const val STORAGE_SERIALIZATION_VERSION: String = "version17"
 
     private val loadCacheMetadataFromFileTimeMs = MillisecondsMeasurer()
 
