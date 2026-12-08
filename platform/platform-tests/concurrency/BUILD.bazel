@@ -31,7 +31,6 @@ jvm_library(
     ],
     deps = [
         # do not sort,
-        "//libraries/junit4",
         "//libraries/junit6",
         "//libraries/junit6-params",
         "//libraries/assertj-core",

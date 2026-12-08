@@ -12,6 +12,12 @@ import com.intellij.util.ConcurrencyUtil;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,28 +33,29 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase {
-  private static final Logger LOG = Logger.getInstance(BoundedTaskExecutorTest.class);
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+@ExtendWith(CatchLogErrorsInAllThreadsExtension.class)
+public class BoundedTaskExecutorTest {
+  private static final Logger LOG = Logger.getInstance(BoundedTaskExecutorTest.class);
+  private String testName;
+
+  @BeforeEach
+  void setUp(@NotNull TestInfo testInfo) {
+    testName = testInfo.getTestMethod().orElseThrow().getName();
     awaitAppPoolQuiescence("Can't start test: ");
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    //noinspection SSBasedInspection
-    try {
-      awaitAppPoolQuiescence("After tear down ");
-    }
-    finally {
-      super.tearDown();
-    }
+  @AfterEach
+  void tearDown() {
+    awaitAppPoolQuiescence("After tear down ");
   }
 
   private String getPoolName() {
-    return "A"+getName();
+    return "A"+testName;
   }
 
   private static void awaitAppPoolQuiescence(String msg) {
@@ -69,6 +76,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     }
   }
 
+  @Test
   public void testReallyBound() throws InterruptedException {
     for (int maxTasks=1; maxTasks<5;maxTasks++) {
       LOG.debug("maxTasks = " + maxTasks);
@@ -105,8 +113,9 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     }
   }
 
+  @Test
   public void testCallableReallyReturnsValue() throws Exception{
-    ExecutorService backendExecutor = Executors.newCachedThreadPool(ConcurrencyUtil.newNamedThreadFactory(getName()));
+    ExecutorService backendExecutor = Executors.newCachedThreadPool(ConcurrencyUtil.newNamedThreadFactory(testName));
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), backendExecutor, 1);
 
     Future<Integer> f1 = executor.submit(() -> 42);
@@ -118,9 +127,10 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     if (!backendExecutor.awaitTermination(100, TimeUnit.SECONDS)) fail(ThreadDumper.dumpThreadsToString());
   }
 
+  @Test
   public void testEarlyCancelPreventsRunning() throws ExecutionException, InterruptedException {
     AtomicBoolean run = new AtomicBoolean();
-    ExecutorService backendExecutor = Executors.newCachedThreadPool(ConcurrencyUtil.newNamedThreadFactory(getName()));
+    ExecutorService backendExecutor = Executors.newCachedThreadPool(ConcurrencyUtil.newNamedThreadFactory(testName));
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), backendExecutor, 1);
 
     int delay = 1000;
@@ -141,17 +151,19 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     if (!backendExecutor.awaitTermination(100, TimeUnit.SECONDS)) fail(ThreadDumper.dumpThreadsToString());
   }
 
+  @Test
   public void testStressWhenSomeTasksCallOtherTasksGet() throws Exception {
     BoundedScheduledExecutorTest.doTestBoundedExecutor(
-      getName(),
+      testName,
       (backendExecutor, maxSimultaneousTasks) -> AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), backendExecutor, maxSimultaneousTasks),
       maxSimultaneousTasks -> 3000,
       (executor, runnable, i)-> executor.submit(runnable));
 
   }
 
+  @Test
   public void testSequentialSubmitsMustExecuteSequentially() throws ExecutionException, InterruptedException {
-    ExecutorService backendExecutor = Executors.newCachedThreadPool(ConcurrencyUtil.newNamedThreadFactory(getName()));
+    ExecutorService backendExecutor = Executors.newCachedThreadPool(ConcurrencyUtil.newNamedThreadFactory(testName));
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), backendExecutor, 1);
     int N = 100000;
     StringBuffer log = new StringBuffer(N*4);
@@ -175,8 +187,9 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     if (!backendExecutor.awaitTermination(100, TimeUnit.SECONDS)) fail(ThreadDumper.dumpThreadsToString());
   }
 
+  @Test
   public void testStressForHorribleABAProblemWhenFirstThreadFinishesTaskAndIsAboutToDecrementCountAndSecondThreadIncrementsCounterToTwoThenSkipsExecutionThenDecrementsItBackAndTheFirstThreadFinishedDecrementingSuccessfully() throws Exception {
-    ExecutorService backendExecutor = Executors.newCachedThreadPool(ConcurrencyUtil.newNamedThreadFactory(getName()));
+    ExecutorService backendExecutor = Executors.newCachedThreadPool(ConcurrencyUtil.newNamedThreadFactory(testName));
     int maxSimultaneousTasks = 1;
     final Disposable myDisposable = Disposer.newDisposable();
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), backendExecutor, maxSimultaneousTasks, myDisposable);
@@ -274,11 +287,12 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
       assertTrue(executor.isShutdown());
     }
 
-    assertEquals("Max threads was: " + maxThreads + " but bound was 1", 1, maxThreads.get());
+    assertEquals(1, maxThreads.get(), "Max threads was: " + maxThreads + " but bound was 1");
     backendExecutor.shutdownNow();
     if (!backendExecutor.awaitTermination(1, TimeUnit.MINUTES)) fail(ThreadDumper.dumpThreadsToString());
   }
 
+  @Test
   public void testShutdownNowMustCancel() throws InterruptedException {
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(),AppExecutorUtil.getAppExecutorService(), 1);
     int N = 100000;
@@ -308,6 +322,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     if (!executor.awaitTermination(100, TimeUnit.SECONDS)) fail(ThreadDumper.dumpThreadsToString());
   }
 
+  @Test
   public void testShutdownMustDisableSubmit() throws ExecutionException, InterruptedException {
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(),AppExecutorUtil.getAppExecutorService(), 1);
     int N = 100000;
@@ -332,6 +347,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     if (!executor.awaitTermination(100, TimeUnit.SECONDS)) fail(ThreadDumper.dumpThreadsToString());
   }
 
+  @Test
   public void testNoExtraThreadsAreEverCreated() throws InterruptedException, ExecutionException {
     for (int nMaxThreads=1; nMaxThreads<10; nMaxThreads++) {
       LOG.debug("nMaxThreads = " + nMaxThreads);
@@ -380,13 +396,14 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
       ConcurrencyUtil.getAll(futures);
 
       //System.out.println("workers.size() = " + workers.size());
-      assertTrue("Must create no more than "+nMaxThreads+" workers but got: "+workers,
-                 workers.size() <= nMaxThreads);
+      assertTrue(workers.size() <= nMaxThreads,
+                 "Must create no more than "+nMaxThreads+" workers but got: "+workers);
       executor.shutdownNow();
       if (!executor.awaitTermination(100, TimeUnit.SECONDS)) fail(ThreadDumper.dumpThreadsToString());
     }
   }
 
+  @Test
   public void testAwaitTerminationDoesWait() throws InterruptedException {
     for (int maxTasks=1; maxTasks<10; maxTasks++) {
       LOG.debug("maxTasks = " + maxTasks);
@@ -415,6 +432,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     }
   }
 
+  @Test
   public void testAwaitTerminationDoesNotCompletePrematurely() throws InterruptedException {
     ExecutorService executor2 = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(),AppExecutorUtil.getAppExecutorService(), 1);
     Future<?> future = executor2.submit(() -> TimeoutUtil.sleep(10000));
@@ -427,6 +445,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     assertFalse(future.isCancelled());
   }
 
+  @Test
   public void testErrorsThrownInFiredAndForgottenTaskMustBeLogged() {
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(),AppExecutorUtil.getAppExecutorService(), 1);
     Throwable error = LoggedErrorProcessor.executeAndReturnLoggedError(() -> {
@@ -434,7 +453,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
         AtomicBoolean executed = new AtomicBoolean();
         executor.execute(() -> {
           try {
-            throw new Error("error "+getName());
+            throw new Error("error "+testName);
           }
           finally {
             executed.set(true);
@@ -447,9 +466,10 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
         executor.shutdownNow();
       }
     });
-    assertEquals("error " + getName(), error.getMessage());
+    assertEquals("error " + testName, error.getMessage());
   }
 
+  @Test
   public void testSeveralWaitAllTasksExecutedDontCauseDeadlock() throws Throwable {
     BoundedTaskExecutor executor = (BoundedTaskExecutor)AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), AppExecutorUtil.getAppExecutorService(), 2);
     for (int i=0; i<1000 ;i++) {
@@ -478,6 +498,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     }
   }
 
+  @Test
   public void testIsTerminatedMustQueryIfAllTasksAreExecuted() throws InterruptedException, ExecutionException {
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(),AppExecutorUtil.getAppExecutorService(), 1);
     Future<?> future = executor.submit(() -> TimeoutUtil.sleep(2_000));
@@ -486,9 +507,10 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     assertFalse(executor.isTerminated());
     future.get();
     TimeoutUtil.sleep(20); // to let BoundedExecutor catchup the task termination
-    assertTrue(executor.toString(), executor.isTerminated());
+    assertTrue(executor.isTerminated(), executor.toString());
   }
 
+  @Test
   public void testShutdownMustBeIdempotentByExecutorServiceContract() {
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(),AppExecutorUtil.getAppExecutorService(), 1);
     executor.shutdown();
@@ -497,6 +519,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     assertTrue(executor.isShutdown());
   }
 
+  @Test
   public void testConcurrentThreadsHaveDistinctIndicesInTheirNames() throws Exception {
     int maxThreads = 3;
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), AppExecutorUtil.getAppExecutorService(), maxThreads);
@@ -530,6 +553,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     assertEquals(expected, new HashSet<>(names));
   }
 
+  @Test
   public void testThreadNameIndicesAreReused() throws Exception {
     int maxThreads = 3;
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), AppExecutorUtil.getAppExecutorService(), maxThreads);
@@ -539,12 +563,13 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     }
     executor.shutdownNow();
 
-    assertTrue(names.toString(), names.size() <= maxThreads);
+    assertTrue(names.size() <= maxThreads, names.toString());
     for (String name : names) {
-      assertTrue(name, name.startsWith(getPoolName() + "-"));
+      assertTrue(name.startsWith(getPoolName() + "-"), name);
     }
   }
 
+  @Test
   public void testSingleThreadedExecutorUsesPoolNameAsIs() throws Exception {
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), AppExecutorUtil.getAppExecutorService(), 1);
     Future<String> name = executor.submit(() -> Thread.currentThread().getName());
@@ -552,6 +577,7 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     executor.shutdownNow();
   }
 
+  @Test
   public void testThreadNameIsRestoredAfterTheThreadStopsServingThePool() throws Exception {
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), AppExecutorUtil.getAppExecutorService(), 2);
     Future<Thread> future = executor.submit(() -> Thread.currentThread());
@@ -566,10 +592,11 @@ public class BoundedTaskExecutorTest extends CatchLogErrorsInAllThreadsTestCase 
     }
   }
 
+  @Test
   public void testThreadNameIsIntactWhenChangeThreadNameIsFalse() throws Exception {
     ExecutorService executor = AppExecutorUtil.createBoundedApplicationPoolExecutor(getPoolName(), 3, false);
     Future<String> name = executor.submit(() -> Thread.currentThread().getName());
-    assertTrue(name.get(), name.get().startsWith(AppScheduledExecutorService.POOLED_THREAD_PREFIX));
+    assertTrue(name.get().startsWith(AppScheduledExecutorService.POOLED_THREAD_PREFIX), name.get());
     executor.shutdownNow();
   }
 }

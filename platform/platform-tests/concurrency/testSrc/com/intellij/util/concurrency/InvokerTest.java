@@ -6,16 +6,15 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.TestApplicationManager;
+import com.intellij.testFramework.junit5.TestApplication;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.concurrency.AsyncPromise;
 import org.jetbrains.concurrency.CancellablePromise;
 import org.jetbrains.concurrency.Obsolescent;
 import org.jetbrains.concurrency.Promise;
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,20 +30,21 @@ import java.util.function.Supplier;
 
 import static com.intellij.openapi.application.ApplicationManager.getApplication;
 import static javax.swing.SwingUtilities.isEventDispatchThread;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.fail;
 
+@TestApplication
 public class InvokerTest {
-  @SuppressWarnings("unused")
-  private static final TestApplicationManager application = TestApplicationManager.getInstance();
   private final List<Promise<?>> futures = Collections.synchronizedList(new ArrayList<>());
   private final Disposable parent = Disposer.newDisposable();
   private AtomicReference<Thread> edt;
 
-  @Before
+  @BeforeEach
   public void setUp() throws Exception {
     edt = new AtomicReference<>();
   }
 
-  @After
+  @AfterEach
   public void tearDown() throws Exception {
     while (!futures.isEmpty()) {
       List<Promise<?>> a = new ArrayList<>(futures);
@@ -437,7 +437,7 @@ public class InvokerTest {
 
 
   private void test(Invoker invoker, CountDownLatch latch, Consumer<? super AtomicReference<String>> consumer) {
-    Assert.assertFalse("EDT should not be used to start this test", invoker instanceof Invoker.EDT && isEventDispatchThread());
+    assertFalse(invoker instanceof Invoker.EDT && isEventDispatchThread(), "EDT should not be used to start this test");
     if (isEventDispatchThread()) {
       edt.set(Thread.currentThread());
     }
@@ -456,7 +456,7 @@ public class InvokerTest {
     catch (InterruptedException ignore) {
       message = "interrupted exception";
     }
-    if (message != null) Assert.fail(message + " @ " + invoker);
+    if (message != null) fail(message + " @ " + invoker);
   }
 
   private static void countDown(CountDownLatch latch, long ms, AtomicReference<? super String> error, Supplier<String> errorSupplier) {
@@ -518,7 +518,7 @@ public class InvokerTest {
       wait(task.started, "cannot start infinite task");
       if (interrupt != null) interrupt.accept(promise);
       wait(task.finished, "cannot interrupt " + parent + " infinite task");
-      Assert.assertFalse("too long", task.infinite);
+      assertFalse(task.infinite, "too long");
     }
     finally {
       promise.cancel();

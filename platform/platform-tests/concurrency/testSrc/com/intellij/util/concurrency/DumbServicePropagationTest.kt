@@ -15,37 +15,57 @@ import com.intellij.openapi.progress.timeoutWaitUp
 import com.intellij.openapi.progress.withRootJob
 import com.intellij.openapi.project.DumbModeTask
 import com.intellij.openapi.project.DumbService
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.IndexingTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.SystemProperties
 import com.intellij.util.getValue
 import com.intellij.util.setValue
-import junit.framework.TestCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-class DumbServicePropagationTest : BasePlatformTestCase() {
+@TestApplication
+class DumbServicePropagationTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
+
+  private val project: Project get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
+
   private lateinit var dumbService: DumbService
 
 
-  override fun setUp() {
-    super.setUp()
+  @BeforeEach
+  fun setUp() {
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
     val key = "idea.force.dumb.queue.tasks"
     val prev = System.setProperty(key, "true")
     dumbService = DumbService.getInstance(project)
-    disposeOnTearDown(Disposable {
+    Disposer.register(testRootDisposable, Disposable {
       SystemProperties.setProperty(key, prev)
     })
   }
 
-  override fun runInDispatchThread(): Boolean = false
-
-  fun testRunWhenSmart() = doPropagationApplicationTest {
+  @Test
+  fun testRunWhenSmart(): Unit = doPropagationApplicationTest {
     val element = TestElement("element")
     val callTracker = CompletableDeferred<Boolean>()
     // spawn dumb mode
@@ -66,16 +86,16 @@ class DumbServicePropagationTest : BasePlatformTestCase() {
     }
 
     // discharge dumb mode
-    assertFalse("runWhenSmart should not be completed", callTracker.isCompleted)
+    assertFalse(callTracker.isCompleted, "runWhenSmart should not be completed")
     withTimeout(1_000) { callTracker.await() }
-    assertTrue("runWhenSmart should be completed", callTracker.isCompleted)
+    assertTrue(callTracker.isCompleted, "runWhenSmart should be completed")
   }
 
   @IgnoreJUnit3(reason = "Dumb service currently does not propagate cancellation.")
   fun ignoreDumbTaskIsAwaited() = doPropagationApplicationTest {
     val dumbSemaphore = Semaphore(1)
     val queueingComplete = Semaphore(1)
-    disposeOnTearDown(Disposable { // do not give up semaphore in case of test failure
+    Disposer.register(testRootDisposable, Disposable { // do not give up semaphore in case of test failure
       dumbSemaphore.up()
       queueingComplete.up()
     })
@@ -93,9 +113,10 @@ class DumbServicePropagationTest : BasePlatformTestCase() {
     job.join()
   }
 
-  fun testRunWhenSmartIsAwaited() = doPropagationApplicationTest {
+  @Test
+  fun testRunWhenSmartIsAwaited(): Unit = doPropagationApplicationTest {
     val semaphore = Semaphore(1)
-    disposeOnTearDown(Disposable { // do not give up semaphore in case of test failure
+    Disposer.register(testRootDisposable, Disposable { // do not give up semaphore in case of test failure
       semaphore.up()
     })
     var job by AtomicReference<Job>(null)
@@ -138,10 +159,11 @@ class DumbServicePropagationTest : BasePlatformTestCase() {
     // we need to block EDT thread to make sure that tasks are not started. Only tasks that are not started can merge.
     tasksAreScheduled.await(1, TimeUnit.SECONDS)
     job.join()
-    TestCase.assertEquals(1, invocationCounter)
+    assertEquals(1, invocationCounter)
   }
 
-  fun testCancellationPropagationOfSmartNBRA() = doPropagationApplicationTest {
+  @Test
+  fun testCancellationPropagationOfSmartNBRA(): Unit = doPropagationApplicationTest {
     // spawn dumb mode
     dumbService.queueTask(object : DumbModeTask() {
       override fun performInDumbMode(indicator: ProgressIndicator) {

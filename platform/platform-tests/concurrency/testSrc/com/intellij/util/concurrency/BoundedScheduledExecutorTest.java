@@ -4,13 +4,16 @@ package com.intellij.util.concurrency;
 import com.intellij.diagnostic.ThreadDumper;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.EmptyRunnable;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.util.ConcurrencyUtil;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.TestTimeOut;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.TripleFunction;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -31,9 +34,24 @@ import java.util.function.BiFunction;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.IntStream;
 
-public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTestCase {
-  private static final Logger LOG = Logger.getInstance(BoundedScheduledExecutorTest.class);
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
+@ExtendWith(CatchLogErrorsInAllThreadsExtension.class)
+public class BoundedScheduledExecutorTest {
+  private static final Logger LOG = Logger.getInstance(BoundedScheduledExecutorTest.class);
+  private String testName;
+
+  @BeforeEach
+  void setUp(@NotNull TestInfo testInfo) {
+    testName = testInfo.getTestMethod().orElseThrow().getName();
+  }
+
+  @Test
   public void testSchedulesAreReallyBound() throws InterruptedException, ExecutionException {
     ExecutorService backendExecutor = AppExecutorUtil.getAppExecutorService();
     for (int maxTasks = 1; maxTasks < 5; maxTasks++) {
@@ -67,9 +85,10 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
 
   @NotNull
   private BoundedScheduledExecutorService createBoundedScheduledExecutor(@NotNull ExecutorService backendExecutor, int maxTasks) {
-    return new BoundedScheduledExecutorService("Running "+getName(), backendExecutor, maxTasks);
+    return new BoundedScheduledExecutorService("Running "+testName, backendExecutor, maxTasks);
   }
 
+  @Test
   public void testSubmitsAreReallyBound() throws InterruptedException, ExecutionException {
     ExecutorService backendExecutor = AppExecutorUtil.getAppExecutorService();
     for (int maxTasks=1; maxTasks<5;maxTasks++) {
@@ -101,6 +120,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     }
   }
 
+  @Test
   public void testCallableReallyReturnsValue() throws Exception{
     BoundedScheduledExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
 
@@ -111,6 +131,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     assertTrue(executor.awaitTermination(100, TimeUnit.SECONDS));
   }
 
+  @Test
   public void testEarlyCancelPreventsRunning() throws InterruptedException {
     AtomicBoolean run = new AtomicBoolean();
     BoundedScheduledExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
@@ -131,9 +152,10 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     assertTrue(executor.awaitTermination(100, TimeUnit.SECONDS));
   }
 
+  @Test
   public void testStressWhenSomeTasksCallOtherTasksGet() throws Exception {
     doTestBoundedExecutor(
-      getName(),
+      testName,
       (backendExecutor, maxSimultaneousTasks) -> createBoundedScheduledExecutor(backendExecutor, maxSimultaneousTasks),
       maxSimultaneousTasks -> 1000,
       (executor, runnable, i)-> ((BoundedScheduledExecutorService)executor).schedule(runnable, i % 10, TimeUnit.MILLISECONDS));
@@ -191,10 +213,11 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
         if (!executor.awaitTermination(100, TimeUnit.SECONDS)) fail(ThreadDumper.dumpThreadsToString());
       }
 
-      assertTrue("Max threads was: " + maxThreads + " but bound was: " + maxSimultaneousTasks, maxThreads.get() <= maxSimultaneousTasks);
+      assertTrue(maxThreads.get() <= maxSimultaneousTasks, "Max threads was: " + maxThreads + " but bound was: " + maxSimultaneousTasks);
     }
   }
 
+  @Test
   public void testSequentialSchedulesMustExecuteSequentially() throws ExecutionException, InterruptedException {
     BoundedScheduledExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
     int N = 100_000;
@@ -221,6 +244,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
   }
 
 
+  @Test
   public void testShutdownNowMustCancel() throws InterruptedException {
     BoundedScheduledExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
     int N = 100_000;
@@ -245,6 +269,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     assertTrue(executor.awaitTermination(100, TimeUnit.SECONDS));
   }
 
+  @Test
   public void testShutdownNowMustCancelEvenWhenWeSubmitViaConventionalExecutorServiceAPI() throws InterruptedException, ExecutionException {
     BoundedScheduledExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
     int N = 100_000;
@@ -282,19 +307,20 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
 
   static void checkEveryPossibleSubmitThrows(ExecutorService executor) {
     if (executor instanceof ScheduledExecutorService s) {
-      UsefulTestCase.assertThrows(RejectedExecutionException.class, () -> s.schedule(EmptyRunnable.getInstance(), 10, TimeUnit.SECONDS));
-      UsefulTestCase.assertThrows(RejectedExecutionException.class, () -> s.schedule(()->null, 10, TimeUnit.SECONDS));
-      UsefulTestCase.assertThrows(IncorrectOperationException.class, "bad for hibernation", () -> s.scheduleAtFixedRate(()->{}, 10, 1, TimeUnit.SECONDS));
-      UsefulTestCase.assertThrows(RejectedExecutionException.class, () -> s.scheduleWithFixedDelay(()->{}, 10, 1, TimeUnit.SECONDS));
+      assertThrows(RejectedExecutionException.class, () -> s.schedule(EmptyRunnable.getInstance(), 10, TimeUnit.SECONDS));
+      assertThrows(RejectedExecutionException.class, () -> s.schedule(()->null, 10, TimeUnit.SECONDS));
+      assertThatThrownBy(() -> s.scheduleAtFixedRate(()->{}, 10, 1, TimeUnit.SECONDS)).isInstanceOf(IncorrectOperationException.class).hasMessageContaining("bad for hibernation");
+      assertThrows(RejectedExecutionException.class, () -> s.scheduleWithFixedDelay(()->{}, 10, 1, TimeUnit.SECONDS));
     }
-    UsefulTestCase.assertThrows(RejectedExecutionException.class, () -> executor.execute(EmptyRunnable.getInstance()));
-    UsefulTestCase.assertThrows(RejectedExecutionException.class, () -> executor.submit(EmptyRunnable.getInstance()));
-    UsefulTestCase.assertThrows(RejectedExecutionException.class, () -> executor.invokeAny(Collections.singletonList(()->null)));
-    UsefulTestCase.assertThrows(RejectedExecutionException.class, () -> executor.invokeAny(Collections.singletonList(()->null), 1, TimeUnit.NANOSECONDS));
-    UsefulTestCase.assertThrows(RejectedExecutionException.class, () -> executor.invokeAll(Collections.singletonList(()->null)));
-    UsefulTestCase.assertThrows(RejectedExecutionException.class, () -> executor.invokeAll(Collections.singletonList(()->null), 1, TimeUnit.NANOSECONDS));
+    assertThrows(RejectedExecutionException.class, () -> executor.execute(EmptyRunnable.getInstance()));
+    assertThrows(RejectedExecutionException.class, () -> executor.submit(EmptyRunnable.getInstance()));
+    assertThrows(RejectedExecutionException.class, () -> executor.invokeAny(Collections.singletonList(()->null)));
+    assertThrows(RejectedExecutionException.class, () -> executor.invokeAny(Collections.singletonList(()->null), 1, TimeUnit.NANOSECONDS));
+    assertThrows(RejectedExecutionException.class, () -> executor.invokeAll(Collections.singletonList(()->null)));
+    assertThrows(RejectedExecutionException.class, () -> executor.invokeAll(Collections.singletonList(()->null), 1, TimeUnit.NANOSECONDS));
   }
 
+  @Test
   public void testShutdownMustDisableSubmit() throws InterruptedException {
     BoundedScheduledExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
     int N = 100_000;
@@ -318,6 +344,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     assertTrue(executor.awaitTermination(100, TimeUnit.SECONDS));
   }
 
+  @Test
   public void testAwaitTerminationDoesWait() throws InterruptedException {
     for (int maxTasks=1; maxTasks<10;maxTasks++) {
       ExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), maxTasks);
@@ -332,7 +359,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
       assertTrue(executor.awaitTermination(100, TimeUnit.SECONDS));
 
       String logs = log.toString();
-      assertEquals("maxTasks="+maxTasks, N, logs.length());
+      assertEquals(N, logs.length(), "maxTasks="+maxTasks);
       for (Future<?> future : futures) {
         assertTrue(future.isDone());
         assertFalse(future.isCancelled());
@@ -340,6 +367,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     }
   }
 
+  @Test
   public void testAwaitTerminationDoesNotCompletePrematurely() throws InterruptedException {
     ExecutorService executor2 = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
     Future<?> future = executor2.submit(() -> TimeoutUtil.sleep(10_000));
@@ -352,6 +380,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     assertFalse(future.isCancelled());
   }
 
+  @Test
   public void testAwaitTerminationOfScheduledTask() throws InterruptedException {
     ScheduledExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
     Future<?> future = executor.schedule(() -> TimeoutUtil.sleep(10_000), 100, TimeUnit.MILLISECONDS);
@@ -363,6 +392,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     assertTrue(future.isCancelled());
   }
 
+  @Test
   public void testShutdownVsScheduled() throws Exception {
     TestTimeOut t = TestTimeOut.setTimeout(20, TimeUnit.SECONDS);
     AtomicInteger count = new AtomicInteger();
@@ -379,7 +409,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
 
         @Override
         public String toString() {
-          return getName()+": executor N"+count;
+          return testName+": executor N"+count;
         }
       }, 0, 1, TimeUnit.MILLISECONDS);
       if (!future.isDone()) {
@@ -397,6 +427,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     }
   }
 
+  @Test
   public void testIsTerminatedMustQueryIfAllTasksAreExecuted() throws InterruptedException, ExecutionException {
     ExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
     Future<?> future = executor.submit(() -> TimeoutUtil.sleep(2_000));
@@ -404,9 +435,10 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     assertFalse(executor.isTerminated());
     future.get();
     TimeoutUtil.sleep(20); // to let BoundedExecutor catchup the task termination
-    assertTrue(executor.toString(), executor.isTerminated());
+    assertTrue(executor.isTerminated(), executor.toString());
   }
 
+  @Test
   public void testShutdownNowMustTerminateImmediately() {
     TestTimeOut t = TestTimeOut.setTimeout(20, TimeUnit.SECONDS);
     while (!t.isTimedOut()) {
@@ -430,6 +462,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
     }
   }
 
+  @Test
   public void testShutdownMustBeIdempotentByExecutorServiceContract() {
     ExecutorService executor = createBoundedScheduledExecutor(AppExecutorUtil.getAppExecutorService(), 1);
     executor.shutdown();
@@ -439,6 +472,7 @@ public class BoundedScheduledExecutorTest extends CatchLogErrorsInAllThreadsTest
   }
 
 
+  @Test
   public void testScheduleDoesNotRaceWithShutdown_Stress() {
     IntStream.range(0, 200_000)
       .parallel()

@@ -16,7 +16,7 @@
 package com.intellij.util.concurrency;
 
 import com.intellij.util.ConcurrencyUtil;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -24,7 +24,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public class SameThreadExecutorTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+public class SameThreadExecutorTest {
+  @Test
   public void testReallySync() throws ExecutionException, InterruptedException {
     ExecutorService service = ConcurrencyUtil.newSameThreadExecutorService();
     AtomicBoolean called = new AtomicBoolean();
@@ -40,6 +46,7 @@ public class SameThreadExecutorTest extends TestCase {
     }
   }
 
+  @Test
   public void testShutdownLifecycle() throws InterruptedException, ExecutionException {
     ExecutorService service = ConcurrencyUtil.newSameThreadExecutorService();
     assertFalse(service.isShutdown());

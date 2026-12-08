@@ -3,18 +3,22 @@ package com.intellij.util.concurrency;
 
 import com.intellij.diagnostic.ThreadDumper;
 import com.intellij.openapi.util.Pair;
-import com.intellij.testFramework.JUnit38AssumeSupportRunner;
 import com.intellij.testFramework.LoggedErrorProcessor;
-import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.util.ConcurrencyUtil;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.ReflectionUtil;
 import com.intellij.util.TimeoutUtil;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assume;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.InvocationInterceptor;
+import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -35,8 +39,15 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-@RunWith(JUnit38AssumeSupportRunner.class)
-public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsTestCase {
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+@ExtendWith(CatchLogErrorsInAllThreadsExtension.class)
+public class AppScheduledExecutorServiceTest {
   private record LogInfo(int runnable, @NotNull Thread currentThread) {
     private LogInfo(int runnable) {
       this(runnable, Thread.currentThread());
@@ -44,15 +55,21 @@ public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsT
   }
 
   private AppScheduledExecutorService service;
-  @Override
-  public void runBare() throws Throwable {
-    AppScheduledExecutorService.withTemporaryAppScheduledServiceInTests(getName(), service -> {
-      this.service = service;
-      super.runBare();
-    });
-    this.service = null;
-  }
+  @RegisterExtension
+  final InvocationInterceptor temporaryServiceInterceptor = new InvocationInterceptor() {
+    @Override
+    public void interceptTestMethod(@NotNull Invocation<Void> invocation,
+                                    @NotNull ReflectiveInvocationContext<Method> invocationContext,
+                                    @NotNull ExtensionContext extensionContext) throws Throwable {
+      AppScheduledExecutorService.withTemporaryAppScheduledServiceInTests(invocationContext.getExecutable().getName(), service -> {
+        AppScheduledExecutorServiceTest.this.service = service;
+        invocation.proceed();
+      });
+      AppScheduledExecutorServiceTest.this.service = null;
+    }
+  };
 
+  @Test
   public void testDelayedWorks() throws Exception {
     assertFalse(service.isShutdown());
     assertFalse(service.isTerminated());
@@ -68,7 +85,7 @@ public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsT
     }
 
     int size = service.getBackendPoolExecutorSize();
-    Assume.assumeTrue("Too low pool parallelism: " + size + " (required at least " + N + ")", size == N);
+    assumeTrue(size == N, "Too low pool parallelism: " + size + " (required at least " + N + ")");
 
     int delay = 1000;
     long start = System.currentTimeMillis();
@@ -88,7 +105,7 @@ public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsT
     if (elapsed < delay) {
       // before delay tasks must not be completed for sure.
       // after that - who knows if the task started execution but didn't finish yet
-      done.forEach(pair -> assertFalse(pair.first+": done: "+pair.first.isDone(), pair.second));
+      done.forEach(pair -> assertFalse(pair.second, pair.first+": done: "+pair.first.isDone()));
     }
 
     assertTrue(f4.isDone());
@@ -98,27 +115,30 @@ public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsT
     assertEquals(N+1, log.size());
     assertEquals(0, log.get(0).runnable); // first executed must be not-delayed task
     Set<Thread> threads = ContainerUtil.map2Set(log, l->l.currentThread);
-    assertEquals(log.toString(), N, threads.size()); // must be executed in parallel
+    assertEquals(N, threads.size(), log.toString()); // must be executed in parallel
   }
 
+  @Test
   public void testMustNotBeAbleToShutdown() {
     checkCriticalMethodsThrow(service);
   }
 
+  @Test
   public void testMustNotBeAbleToShutdownGlobalPool() {
     ExecutorService service = AppExecutorUtil.getAppExecutorService();
     checkCriticalMethodsThrow(service);
   }
 
   private static void checkCriticalMethodsThrow(ExecutorService service) {
-    UsefulTestCase.assertThrows(IncorrectOperationException.class, "You must not call this method on the global app pool", () -> service.shutdown());
-    UsefulTestCase.assertThrows(IncorrectOperationException.class, "You must not call this method on the global app pool", () -> service.shutdownNow());
+    assertThatThrownBy(() -> service.shutdown()).isInstanceOf(IncorrectOperationException.class).hasMessageContaining("You must not call this method on the global app pool");
+    assertThatThrownBy(() -> service.shutdownNow()).isInstanceOf(IncorrectOperationException.class).hasMessageContaining("You must not call this method on the global app pool");
     if (service instanceof ThreadPoolExecutor) {
-      UsefulTestCase.assertThrows(IncorrectOperationException.class, "You must not call this method on the global app pool", () -> ((ThreadPoolExecutor)service).setThreadFactory(Thread::new));
-      UsefulTestCase.assertThrows(IncorrectOperationException.class, "You must not call this method on the global app pool", () -> ((ThreadPoolExecutor)service).setCorePoolSize(0));
+      assertThatThrownBy(() -> ((ThreadPoolExecutor)service).setThreadFactory(Thread::new)).isInstanceOf(IncorrectOperationException.class).hasMessageContaining("You must not call this method on the global app pool");
+      assertThatThrownBy(() -> ((ThreadPoolExecutor)service).setCorePoolSize(0)).isInstanceOf(IncorrectOperationException.class).hasMessageContaining("You must not call this method on the global app pool");
     }
   }
 
+  @Test
   public void testExceptionsFromScheduledTasksAreReported() {
     checkExceptionIsReported(
       action -> service.scheduleWithFixedDelay(action, 1, 1, TimeUnit.MILLISECONDS)
@@ -139,6 +159,7 @@ public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsT
     assertEquals("failed", error.getMessage());
   }
 
+  @Test
   public void testDelayedTasksReusePooledThreadIfExecuteAtDifferentTimes() {
     service.setBackendThreadPoolCorePoolSizeAndPrestartCoreThreadInTests(1);
     assertEquals(1, service.getBackendPoolExecutorSize());
@@ -222,7 +243,7 @@ public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsT
 
       assertEquals(3, log.size());
       Set<Thread> usedThreads = ContainerUtil.map2Set(log, l->l.currentThread);
-      assertEquals(usedThreads.toString(), 1, usedThreads.size()); // must be executed in same thread
+      assertEquals(1, usedThreads.size(), usedThreads.toString()); // must be executed in same thread
     }
     catch (AssertionError e) {
       System.err.println("ThreadDump:\n" + ThreadDumper.dumpThreadsToString());
@@ -231,6 +252,7 @@ public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsT
     }
   }
 
+  @Test
   public void testDelayedTasksThatFiredAtTheSameTimeAreExecutedConcurrently() throws InterruptedException, ExecutionException {
     final List<LogInfo> log = Collections.synchronizedList(new ArrayList<>());
     int delay = 500;
@@ -252,12 +274,13 @@ public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsT
     assertEquals(N, usedThreads.size());
   }
 
-  public void testAwaitTerminationMakesSureTasksTransferredToBackendExecutorAreFinished() throws Throwable {
+  @Test
+  public void testAwaitTerminationMakesSureTasksTransferredToBackendExecutorAreFinished(@NotNull TestInfo testInfo) throws Throwable {
     int N = 20;
     int delay = 500;
     List<Future<?>> futures = new ArrayList<>(N);
     List<LogInfo> log = Collections.synchronizedList(new ArrayList<>());
-    AppScheduledExecutorService.withTemporaryAppScheduledServiceInTests(getName()+"2", service -> {
+    AppScheduledExecutorService.withTemporaryAppScheduledServiceInTests(testInfo.getTestMethod().orElseThrow().getName()+"2", service -> {
       futures.addAll(ContainerUtil.map(
         Collections.nCopies(N, ""),
         s -> service.schedule(() -> {
@@ -272,7 +295,7 @@ public class AppScheduledExecutorServiceTest extends CatchLogErrorsInAllThreadsT
     for (Future<?> future : futures) {
       assertTrue(future.isDone());
     }
-    assertEquals(log.toString(), N, log.size());
+    assertEquals(N, log.size(), log.toString());
   }
 
   private static void waitFor(@NotNull BooleanSupplier runnable) throws RuntimeException {

@@ -22,6 +22,7 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.application.ex.ApplicationManagerEx;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
@@ -33,10 +34,13 @@ import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.EmptyRunnable;
 import com.intellij.openapi.util.RecursionGuard;
 import com.intellij.openapi.util.RecursionManager;
-import com.intellij.testFramework.LightPlatformTestCase;
+import com.intellij.testFramework.EdtTestUtil;
 import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.TestFrameworkUtil;
 import com.intellij.testFramework.Timings;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
 import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.Processor;
 import com.intellij.util.TestTimeOut;
@@ -45,12 +49,19 @@ import com.intellij.util.TimeoutUtil;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.concurrency.EdtScheduledExecutorService;
 import com.intellij.util.concurrency.Semaphore;
-import com.intellij.util.concurrency.ThreadingAssertions;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.InvocationInterceptor;
+import org.junit.jupiter.api.extension.ReflectiveInvocationContext;
+import org.junit.jupiter.api.extension.RegisterExtension;
 
 import javax.swing.SwingUtilities;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -75,25 +86,48 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import static org.junit.Assert.assertArrayEquals;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @SuppressWarnings("SuspiciousPackagePrivateAccess")
-public class JobLauncherImplTest extends LightPlatformTestCase {
+@TestApplication
+public class JobLauncherImplTest {
+  private static final Logger LOG = Logger.getInstance(JobLauncherImplTest.class);
   private static final AtomicInteger COUNT = new AtomicInteger();
   private ForkJoinPool myPool;
   private JobLauncherImpl myJobLauncher;
   private TestTimeOut t;
 
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
+  @RegisterExtension
+  static final InvocationInterceptor stressModeInterceptor = new InvocationInterceptor() {
+    @Override
+    public void interceptTestMethod(@NotNull Invocation<Void> invocation,
+                                    @NotNull ReflectiveInvocationContext<Method> invocationContext,
+                                    @NotNull ExtensionContext extensionContext) throws Throwable {
+      boolean isStressTest = TestFrameworkUtil.isStressTest(invocationContext.getExecutable().getName(), extensionContext.getRequiredTestClass());
+      ApplicationManagerEx.runInStressTest(isStressTest, () -> invocation.proceed());
+    }
+  };
+
+  @BeforeEach
+  void setUp(@TestDisposable @NotNull Disposable disposable) {
     COUNT.set(0);
     t = TestTimeOut.setTimeout(2, TimeUnit.MINUTES);
     myPool = new ForkJoinPool(4);
-    Disposer.register(getTestRootDisposable(), myPool::close);
+    Disposer.register(disposable, myPool::close);
     myJobLauncher = new JobLauncherImpl(myPool, myPool.getParallelism());
   }
 
+  @Test
   public void testProcessQueueWorksWithSingleThreadPool() {
     String tombStone = "tombStone";
     ArrayBlockingQueue<String> queue = new ArrayBlockingQueue<>(2);
@@ -117,6 +151,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testSingleConfiguredWorkerRunsProcessorsOnCaller() {
     JobLauncherImpl launcher = new JobLauncherImpl(myPool, 1);
     Thread caller = Thread.currentThread();
@@ -140,6 +175,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
   }
 
   @PerformanceUnitTest
+  @Test
   public void testUnbalancedCpuWorkPerformance() {
     int N = 10_000;
     List<Integer> things = new ArrayList<>(N);
@@ -172,10 +208,11 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     String message = "Elapsed: " + elapsed + "; expected: " + expected + "; parallelism=" + myPool.getParallelism() +
                      "; sequential: " + sequentialElapsed +
                      "; current cores=" + Runtime.getRuntime().availableProcessors();
-    assertTrue(message, elapsed <= 2 * expected);
+    assertTrue(elapsed <= 2 * expected, message);
   }
 
   private volatile Throwable exception;
+  @Test
   public void testSplitsHugeCpuWorkAndWaitsForCompletionStress() throws Throwable {
     int N = Timings.adjustAccordingToMySpeed(20_000, true);
     List<Integer> items = IntStream.range(0, N).boxed().toList();
@@ -208,7 +245,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     finished.set(true);
     if (exception != null) throw exception;
     assertEquals(N, COUNT.get());
-    assertArrayEquals("The processors produced incorrect results", expected, results);
+    assertArrayEquals(expected, results, "The processors produced incorrect results");
   }
 
   private static long computeWorkItem(int item) {
@@ -223,6 +260,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     return value;
   }
 
+  @Test
   public void testProcessesAllCpuWorkItemsStress() throws Throwable {
     int N = Timings.adjustAccordingToMySpeed(1000, true);
     List<Integer> list = IntStream.range(0, N).boxed().toList();
@@ -244,7 +282,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
         }, new EmptyProgressIndicator()));
       if (exception != null) throw exception;
       assertEquals(list.size(), COUNT.get());
-      assertArrayEquals("The processors produced incorrect results", expected, results);
+      assertArrayEquals(expected, results, "The processors produced incorrect results");
     }
   }
 
@@ -253,6 +291,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     LOG.debug("Elapsed: " + ms + "ms");
   }
 
+  @Test
   public void testJobUtilRecursiveStress() {
     int N = Timings.adjustAccordingToMySpeed(40, true);
     List<String> list = Collections.nCopies(N, null);
@@ -272,6 +311,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testCorrectProgressAndReadAction() throws Throwable {
     checkProgressAndReadAction(Collections.singletonList(null), new DaemonProgressIndicator(), true);
     checkProgressAndReadAction(Collections.singletonList(null), new DaemonProgressIndicator(), false);
@@ -317,6 +357,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
       super(msg);
     }
   }
+  @Test
   public void testThrowExceptionInProcessorMustBubbleUpToInvokeConcurrently() {
     checkExceptionBubblesUp(new RuntimeException("myMsg"));
     checkExceptionBubblesUp(new MyException("myMsg"));
@@ -329,7 +370,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     COUNT.set(0);
     assertTrue(ex.getMessage().contains("myMsg"));
     List<Object> objects = Collections.nCopies(100_000, null);
-    assertThrows(ex.getClass(), "myMsg", () ->
+    assertThatThrownBy(() ->
       ProgressManager.getInstance().runProcess(() -> {
         myJobLauncher.invokeConcurrentlyUnderContextProgress(objects, _ -> {
           if (COUNT.incrementAndGet() == 10_000) {
@@ -343,9 +384,10 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
           }
           return true;
         });
-      }, new EmptyProgressIndicator()));
+      }, new EmptyProgressIndicator())).isInstanceOf(ex.getClass()).hasMessageContaining("myMsg");
   }
 
+  @Test
   public void testIndicatorCancelMustEnsuePCE() {
     ProgressIndicator progress = new DaemonProgressIndicator();
     assertThrows(ProcessCanceledException.class, () ->
@@ -360,6 +402,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     assertTrue(progress.isCanceled());
   }
 
+  @Test
   public void testReturnFalseFromProcessorMustLeadToReturningFalseFromInvokeConcurrently() {
     List<Object> objects = Collections.nCopies(100_000, null);
     boolean success = ProgressManager.getInstance().runProcess(
@@ -368,9 +411,10 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     assertFalse(success);
   }
 
+  @Test
   public void testCompletesEvenIfCannotGrabReadAction() {
     List<Object> objects = Collections.nCopies(1_000_000, null);
-    ApplicationManager.getApplication().runWriteAction(() -> {
+    EdtTestUtil.runInEdtAndWait(() -> ApplicationManager.getApplication().runWriteAction(() -> {
       ProgressManager.getInstance().runProcess(() -> {
         boolean success =
           myJobLauncher.invokeConcurrentlyUnderContextProgress(objects, _ -> {
@@ -380,9 +424,10 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
         assertTrue(success);
         assertEquals(objects.size(), COUNT.get());
       }, new EmptyProgressIndicator());
-    });
+    }));
   }
 
+  @Test
   public void testRecursiveCpuWorkCancellation() {
     List<Integer> list = IntStream.range(0, 100).boxed().collect(Collectors.toList());
     long[] expected = new long[list.size()];
@@ -395,7 +440,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
       LOG.debug("--- " + i+"; fingerPrint="+fingerPrint+"; COUNT="+COUNT);
       boolean[] success = new boolean[1];
       logElapsed(() ->
-        assertThrows(MyException.class, "myMsg", () -> {
+        assertThatThrownBy(() -> {
           success[0] = ProgressManager.getInstance().runProcess(
             () -> myJobLauncher.invokeConcurrentlyUnderContextProgress(list, ind -> {
               boolean nestedSuccess = myJobLauncher.invokeConcurrentlyUnderContextProgress(list, nestedInd -> {
@@ -410,11 +455,12 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
               return true;
             }),
             new EmptyProgressIndicator());
-        }));
+        }).isInstanceOf(MyException.class).hasMessageContaining("myMsg"));
       assertFalse(success[0]);
     }
   }
 
+  @Test
   public void testSubmittedJobsCompleteAfterRelease() throws Exception {
     CountDownLatch jobsStarted = new CountDownLatch(myPool.getParallelism());
     CountDownLatch releaseJobs = new CountDownLatch(1);
@@ -427,11 +473,11 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
           awaitOrFail(releaseJobs);
         }, null));
       }
-      assertTrue("The jobs did not start", jobsStarted.await(10, TimeUnit.SECONDS));
+      assertTrue(jobsStarted.await(10, TimeUnit.SECONDS), "The jobs did not start");
       jobs.add(myJobLauncher.submitToJobThread(() -> followingJobRan.set(true), null));
       releaseJobs.countDown();
       for (Job job : jobs) {
-        assertTrue("The job did not finish: " + job, job.waitForCompletion(10_000));
+        assertTrue(job.waitForCompletion(10_000), "The job did not finish: " + job);
       }
       assertTrue(followingJobRan.get());
     }
@@ -454,6 +500,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testCpuWorkReturningFalseDoesNotCrashOtherProcessorsStress() {
     AtomicInteger processed = new AtomicInteger();
     long[] expected = new long[3];
@@ -479,6 +526,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testTasksRunEvenWhenReadActionIsHardToGetStress() throws Exception {
     Processor<String> processor = _ -> {
       ApplicationManager.getApplication().assertReadAccessAllowed();
@@ -501,11 +549,13 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
         }
       });
       startedReads.waitFor();
-      for (int k=0; k<N; k++) {
-        ApplicationManager.getApplication().runWriteAction(() -> {
-          COUNT.incrementAndGet();
-        });
-      }
+      EdtTestUtil.runInEdtAndWait(() -> {
+        for (int k=0; k<N; k++) {
+          ApplicationManager.getApplication().runWriteAction(() -> {
+            COUNT.incrementAndGet();
+          });
+        }
+      });
       runReads.set(false);
       future.get();
       assertEquals(N, COUNT.get());
@@ -516,6 +566,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
   // spawn consumer which calls JobLauncherImpl.processQueue() for that queue,
   // stress EDT with periodic write actions and check that processQueue() doesn't lose elements due to
   // constant PCEs and multiple restarts
+  @Test
   public void testProcessInOrderWorksEvenWhenReadActionIsHardToGetStress() throws Exception {
     String TOMB_STONE = "TOMB_STONE";
     // schedule huge number of write actions interrupting processQueue
@@ -529,14 +580,14 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
       Queue<String> failedQueue = new LinkedBlockingQueue<>();
       Future<?> background = AppExecutorUtil.getAppExecutorService().submit(() -> processQueueInBackground(TOMB_STONE, queue, failedQueue));
       while (!background.isDone() && checkTestTimeout(i)) {
-        UIUtil.dispatchAllInvocationEvents();
+        EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents());
       }
       supplyFuture.get();
       assertEquals(COUNT.get(), N_ELEMENTS);
     }
     interrupts.cancel(true);
     while (!interrupts.isDone() && checkTestTimeout(this)) {
-      UIUtil.dispatchAllInvocationEvents();
+      EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents());
     }
   }
 
@@ -601,6 +652,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     });
   }
 
+  @Test
   public void testAfterCancelInTheMiddleOfTheExecutionTaskIsDoneReturnsFalseUntilFinishedStress() throws Exception {
     Random random = new Random();
     for (int i = 0; i<100 && checkTestTimeout(i); i++) {
@@ -628,7 +680,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
         boolean isFinished = finished.get();
 
         // the only forbidden state is isDone == 1, isFinished == 0
-        assertFalse("isDone:"+isDone+"; isFinished:"+isFinished, isDone && !isFinished);
+        assertFalse(isDone && !isFinished, "isDone:"+isDone+"; isFinished:"+isFinished);
         if (isDone) {
           break;
         }
@@ -642,6 +694,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     return !t.timedOut(progress);
   }
 
+  @Test
   public void testJobWaitForTerminationAfterCancelInTheMiddleOfTheExecutionWaitsUntilFinished() throws Exception {
     for (int i = 0; i<100 && checkTestTimeout(i); i++) {
       AtomicBoolean finished = new AtomicBoolean();
@@ -662,10 +715,9 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testDaemonDoesNotPauseWhenEventDispatcherHasEventsInTheQueueStress() throws Throwable {
-    assertTrue(SwingUtilities.isEventDispatchThread());
-
-    PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    EdtTestUtil.runInEdtAndWait(() -> PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue());
     AtomicInteger jobsStarted = new AtomicInteger();
     final int N_EVENTS = 50;
     int N_JOBS = 10_000 * myPool.getParallelism();
@@ -694,19 +746,20 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
             }
           }
         });
-        UIUtil.dispatchAllInvocationEvents();
+        EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents());
       }
     }
     finally {
       indicator.cancel();
       job.cancel();
       while (!job.isDone()) {
-        UIUtil.dispatchAllInvocationEvents();
+        EdtTestUtil.runInEdtAndWait(() -> UIUtil.dispatchAllInvocationEvents());
         job.waitForCompletion(1000);
       }
     }
   }
 
+  @Test
   public void testInvokeConcurrentlyMustBeResponsiveToTheIndicatorCancelWhenWaitsForTheOtherTasksToComplete() throws Exception {
     ProgressIndicator indicator = new DaemonProgressIndicator();
     int N = 100_000;
@@ -722,12 +775,12 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
           return true;
         })), indicator)), null);
     try {
-      assertTrue("The processor did not start", processorStarted.await(10, TimeUnit.SECONDS));
+      assertTrue(processorStarted.await(10, TimeUnit.SECONDS), "The processor did not start");
       indicator.cancel();
       cancelCalled.countDown();
       assertThrows(ProcessCanceledException.class, () -> job.waitForCompletion(10_000));
       assertTrue(job.isDone());
-      assertTrue(counter.toString(), counter.get() < N);
+      assertTrue(counter.get() < N, counter.toString());
     }
     finally {
       indicator.cancel();
@@ -736,6 +789,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     }
   }
 
+  @Test
   public void testInvokeConcurrentlyMustBeResponsiveToTheIndicatorCancelWhenWaitsEvenForExtraCoarseGranularTasksStress() throws Exception {
     boolean testedCancellation = false;
     for (int attempt = 0; attempt < 1000 && !testedCancellation; attempt++) {
@@ -778,16 +832,16 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
       boolean childRanCoarseTask = false;
       boolean workerFinished = true;
       try {
-        assertTrue("The coarse task did not start", coarseTaskStarted.await(10, TimeUnit.SECONDS));
+        assertTrue(coarseTaskStarted.await(10, TimeUnit.SECONDS), "The coarse task did not start");
         childRanCoarseTask = !callerRanCoarseTask.get();
         if (childRanCoarseTask) {
           indicator.cancel();
-          assertTrue("The outer job did not finish", job.waitForCompletion(10_000));
-          assertTrue("The outer job did not observe cancellation", cancellationObserved.get());
+          assertTrue(job.waitForCompletion(10_000), "The outer job did not finish");
+          assertTrue(cancellationObserved.get(), "The outer job did not observe cancellation");
           testedCancellation = true;
         }
         else {
-          assertTrue("The outer job did not finish", job.waitForCompletion(10_000));
+          assertTrue(job.waitForCompletion(10_000), "The outer job did not finish");
         }
       }
       finally {
@@ -797,11 +851,12 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
         }
         cancelAndWait(List.of(job));
       }
-      assertTrue("The coarse task did not finish", workerFinished);
+      assertTrue(workerFinished, "The coarse task did not finish");
     }
-    assertTrue("No child thread executed the coarse task", testedCancellation);
+    assertTrue(testedCancellation, "No child thread executed the coarse task");
   }
 
+  @Test
   public void testInvokeConcurrentlyMustExecuteMultipleTasksConcurrentlyEvenIfOneOfThemIsWildlySlowStress() throws Exception {
     int parallelism = myPool.getParallelism();
     // values higher than this can lead to too coarse tasks in FJP queue which means some of them may contain more than one element which means long-delay task and some short-delay tasks can be scheduled to one chunk which means some of the tasks will not be stolen for a (relatively)long time.
@@ -815,7 +870,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
       AtomicBoolean slowProcessorClaimed = new AtomicBoolean();
       CountDownLatch slowProcessorStarted = new CountDownLatch(1);
       DaemonProgressIndicator progress = new DaemonProgressIndicator();
-      assertThrows(MyException.class, "myMsg", () -> {
+      assertThatThrownBy(() -> {
         TestTimeOut deadline = TestTimeOut.setTimeout(2, TimeUnit.SECONDS);
         ProgressManager.getInstance().runProcess(() -> {
           myJobLauncher.invokeConcurrentlyUnderContextProgress(Collections.nCopies(N, null), _ -> {
@@ -825,7 +880,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
             boolean slow = slowProcessorClaimed.compareAndSet(false, true);
             try {
               if (slow) {
-                assertNotSame("The caller must not run the slow processor", caller, Thread.currentThread());
+                assertNotSame(caller, Thread.currentThread(), "The caller must not run the slow processor");
                 slowProcessorStarted.countDown();
               }
               int time = slow ? longDelay : 0;
@@ -851,19 +906,22 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
             }
           });
         }, progress);
-      });
+      }).isInstanceOf(MyException.class).hasMessageContaining("myMsg");
     }
-    assertTrue("The slow processors did not finish", slowProcessorsFinished.await(10, TimeUnit.SECONDS));
+    assertTrue(slowProcessorsFinished.await(10, TimeUnit.SECONDS), "The slow processors did not finish");
   }
 
+  @Test
   public void testReturningFalseWaitsForOtherProcessors() throws Exception {
     assertReturningFalseWaitsForOtherProcessors(false);
   }
 
+  @Test
   public void testNestedReturningFalseWaitsForOtherProcessors() throws Exception {
     assertReturningFalseWaitsForOtherProcessors(true);
   }
 
+  @Test
   public void testInterruptingLauncherCancelsRunningProcessors() throws Exception {
     int parallelism = myPool.getParallelism();
     CountDownLatch processorsStarted = new CountDownLatch(parallelism);
@@ -873,7 +931,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     ProgressIndicator indicator = new EmptyProgressIndicator();
     Future<?> future = AppExecutorUtil.getAppExecutorService().submit(() -> {
       try {
-        assertThrows(RuntimeException.class, InterruptedException.class.getName(), () -> ProgressManager.getInstance().runProcess(() ->
+        assertThatThrownBy(() -> ProgressManager.getInstance().runProcess(() ->
           myJobLauncher.processConcurrentlyAsync(Collections.nCopies(parallelism, 0), _ -> {
             try {
               processorIndicator.set(ProgressManager.getInstance().getProgressIndicator());
@@ -888,20 +946,20 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
           }, () -> {
             awaitOrFail(processorsStarted);
             Thread.currentThread().interrupt();
-          }), indicator));
+          }), indicator)).isInstanceOf(RuntimeException.class).hasMessageContaining(InterruptedException.class.getName());
       }
       finally {
-        assertFalse("The wait did not clear the interrupt flag", Thread.interrupted());
+        assertFalse(Thread.interrupted(), "The wait did not clear the interrupt flag");
       }
     });
     try {
       future.get(30, TimeUnit.SECONDS);
-      assertFalse("The launcher canceled the caller's indicator", indicator.isCanceled());
-      assertTrue("The launcher did not cancel its processors", processorIndicator.get().isCanceled());
+      assertFalse(indicator.isCanceled(), "The launcher canceled the caller's indicator");
+      assertTrue(processorIndicator.get().isCanceled(), "The launcher did not cancel its processors");
     }
     finally {
       releaseProcessors.countDown();
-      assertTrue("The processors did not finish", processorsFinished.await(10, TimeUnit.SECONDS));
+      assertTrue(processorsFinished.await(10, TimeUnit.SECONDS), "The processors did not finish");
     }
   }
 
@@ -928,7 +986,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
              : process.getAsBoolean();
     }, new EmptyProgressIndicator()));
     try {
-      assertTrue("The processor did not return false", falseReturned.await(10, TimeUnit.SECONDS));
+      assertTrue(falseReturned.await(10, TimeUnit.SECONDS), "The processor did not return false");
       assertThrows(TimeoutException.class, () -> future.get(100, TimeUnit.MILLISECONDS));
     }
     finally {
@@ -937,6 +995,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     }
     assertTrue(otherFinished.get());
   }
+  @Test
   public void testPCEThrownFromProcessorMustPropagateOutwards() {
     List<Integer> ints = IntStream.range(1, 123_271).boxed().collect(Collectors.toList());
     int N = 1000;
@@ -949,21 +1008,22 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
         }, new DaemonProgressIndicator()));
     }
   }
+  @Test
   public void testExceptionThrownFromProcessorMustPropagateOutwards() {
     List<Integer> ints = IntStream.range(1, 123_271).boxed().collect(Collectors.toList());
     int N = 100;
     for (int i=0; i<N; i++) {
-      assertThrows(RuntimeException.class, "xxx", () ->
+      assertThatThrownBy(() ->
         ProgressManager.getInstance().runProcess(() -> {
           myJobLauncher.invokeConcurrentlyUnderContextProgress(ints, _ -> {
             throw new RuntimeException("xxx");
           });
-        }, new DaemonProgressIndicator()));
+        }, new DaemonProgressIndicator())).isInstanceOf(RuntimeException.class).hasMessageContaining("xxx");
     }
   }
 
+  @Test
   public void testEvenTwoJobsAreParallelized() throws Exception {
-    ThreadingAssertions.assertEventDispatchThread();
     try (ForkJoinPool pool = new ForkJoinPool(4)) {
       JobLauncherImpl launcher = new JobLauncherImpl(pool, pool.getParallelism());
       for (int i = 0; i < 1000 && checkTestTimeout(i); i++) {
@@ -981,7 +1041,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
               }
             }, null));
           }
-          assertTrue("The background jobs did not start", backgroundStarted.await(10, TimeUnit.SECONDS));
+          assertTrue(backgroundStarted.await(10, TimeUnit.SECONDS), "The background jobs did not start");
           Job processing = launcher.submitToJobThread(() ->
             result.set(ReadAction.computeBlocking(() -> ProgressManager.getInstance().runProcess(() ->
               launcher.invokeConcurrentlyUnderContextProgress(List.of(1, 2), _ -> {
@@ -991,7 +1051,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
                 return true;
               }), new DaemonProgressIndicator()))), null);
           jobs.add(processing);
-          assertTrue("The processors did not finish", processing.waitForCompletion(20_000));
+          assertTrue(processing.waitForCompletion(20_000), "The processors did not finish");
           assertTrue(result.get());
         }
         finally {
@@ -1002,8 +1062,9 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     }
   }
 
-  public void testConcurrentTasksDoNotSeeRecursionGuardsOfCaller() throws Exception {
-    RecursionGuard<String> guard = RecursionManager.createGuard(getName());
+  @Test
+  public void testConcurrentTasksDoNotSeeRecursionGuardsOfCaller(@NotNull TestInfo testInfo) throws Exception {
+    RecursionGuard<String> guard = RecursionManager.createGuard(testInfo.getTestMethod().orElseThrow().getName());
     CountDownLatch workersStarted = new CountDownLatch(2);
     CountDownLatch releaseWorkers = new CountDownLatch(1);
     JobLauncherImpl launcher = myJobLauncher;
@@ -1034,8 +1095,9 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
     assertEquals(Boolean.TRUE, future.get(30, TimeUnit.SECONDS));
   }
 
-  public void testForeignTaskDoesNotSeeRecursionGuardsOfCaller() throws Exception {
-    RecursionGuard<String> guard = RecursionManager.createGuard(getName());
+  @Test
+  public void testForeignTaskDoesNotSeeRecursionGuardsOfCaller(@NotNull TestInfo testInfo) throws Exception {
+    RecursionGuard<String> guard = RecursionManager.createGuard(testInfo.getTestMethod().orElseThrow().getName());
     AtomicReference<Thread> caller = new AtomicReference<>();
     AtomicReference<Thread> foreignTaskThread = new AtomicReference<>();
     AtomicReference<String> foreignTaskResult = new AtomicReference<>();
@@ -1060,7 +1122,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
       }, new DaemonProgressIndicator()));
       assertEquals(Boolean.TRUE, future.get(30, TimeUnit.SECONDS));
     }
-    assertNotNull("The foreign task did not run", foreignTaskThread.get());
+    assertNotNull(foreignTaskThread.get(), "The foreign task did not run");
     assertEquals("computed", foreignTaskResult.get());
   }
   private static void awaitOrFail(@NotNull CountDownLatch latch) {
@@ -1076,6 +1138,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
 
   // a restart after a write action re-enters processQueue() with `things` drained down to the tombstone
   // and the real work sitting in `failedToProcess` - it must still process that work in parallel
+  @Test
   public void testProcessQueueAccountsForFailedQueueWhenChoosingParallelism() throws Exception {
     String TOMB_STONE = "TOMB_STONE";
     BlockingQueue<String> things = new ArrayBlockingQueue<>(100);
@@ -1090,7 +1153,7 @@ public class JobLauncherImplTest extends LightPlatformTestCase {
       TimeoutUtil.sleep(20);                                 // keep several elements in flight
       return true;
     });
-    assertTrue("expected parallel processing, got threads: " + threads, threads.size() > 1);
-    assertTrue("elements left unprocessed: " + failed, failed.isEmpty());
+    assertTrue(threads.size() > 1, "expected parallel processing, got threads: " + threads);
+    assertTrue(failed.isEmpty(), "elements left unprocessed: " + failed);
   }
 }

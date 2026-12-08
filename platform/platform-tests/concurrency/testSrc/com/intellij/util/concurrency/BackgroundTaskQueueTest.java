@@ -16,6 +16,8 @@
 package com.intellij.util.concurrency;
 
 import com.intellij.diagnostic.ThreadDumper;
+import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.progress.BackgroundTaskQueue;
 import com.intellij.openapi.progress.ProcessCanceledException;
@@ -23,11 +25,14 @@ import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.progress.impl.ProgressManagerImpl;
 import com.intellij.openapi.project.Project;
-import com.intellij.testFramework.EdtTestUtil;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.TestDisposable;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.TimeoutUtil;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +43,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntConsumer;
+
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * <p>Test for {@link BackgroundTaskQueue}.</p>
@@ -50,38 +63,33 @@ import java.util.function.IntConsumer;
  * <li>The test is started not from UI thread.</li>
  * </ul></li></p>
  */
-public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
+@TestApplication
+public class BackgroundTaskQueueTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+
   private BackgroundTaskQueue myQueue;
   private ThreadRunner myThreadRunner;
   private Random myRandom;
 
-  @Override
-  protected void setUp() throws Exception {
-    EdtTestUtil.runInEdtAndWait(() -> {
-      super.setUp();
-
-      myQueue = new BackgroundTaskQueue(getProject(), "test queue");
-      myQueue.setForceAsyncInTests(true, getTestRootDisposable());
-    });
+  @BeforeEach
+  void setUp(@TestDisposable @NotNull Disposable disposable) {
+    myQueue = new BackgroundTaskQueue(projectFixture.get(), "test queue");
+    myQueue.setForceAsyncInTests(true, disposable);
     myThreadRunner = new ThreadRunner();
     myRandom = new Random();
   }
 
-  @Override
-  protected void tearDown() throws Exception {
-    myThreadRunner.finish();
+  @AfterEach
+  void tearDown() {
+    if (myThreadRunner != null) {
+      myThreadRunner.finish();
+    }
 
-    EdtTestUtil.runInEdtAndWait(() -> {
+    if (myQueue != null) {
       myQueue.clear();
       myQueue = null;
-
-      super.tearDown();
-    });
-  }
-
-  @Override
-  protected boolean runInDispatchThread() {
-    return false;
+    }
   }
 
   private static void assertSucceeded(TestTask task) {
@@ -216,15 +224,17 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
     }
   }
 
+  @Test
   public void testSingleSuccessfullTask() throws InterruptedException {
-    TestTask task = new TestTask(getProject());
+    TestTask task = new TestTask(projectFixture.get());
     myQueue.run(task);
     waitForTasks(task);
     assertSucceeded(task);
   }
 
+  @Test
   public void testSingleCancelledTask() throws InterruptedException {
-    TestTask task = new TestTask(getProject()) {
+    TestTask task = new TestTask(projectFixture.get()) {
       @Override
       protected void execute(ProgressIndicator indicator) {
         sleep50();
@@ -236,8 +246,9 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
     assertEquals(TaskState.CANCELLED, task.getState());
   }
 
+  @Test
   public void testSingleExceptionTask() throws InterruptedException {
-    TestTask task = new TestTask(getProject()) {
+    TestTask task = new TestTask(projectFixture.get()) {
       @Override
       protected void execute(ProgressIndicator indicator) {
         sleep50();
@@ -253,6 +264,7 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
    * Start one task several times from several threads.
    * Finally task should complete successfully.
    */
+  @Test
   public void testOneTaskRunSeveralTimes() throws InterruptedException {
     final int THREADS = 3;
     final int RUNS_PER_THREAD = 10;
@@ -261,7 +273,7 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
     Semaphore semaphore = new Semaphore(1 - RUNS);
 
     int[] succeeded = {0};
-    final Task.Backgroundable task = new Task.Backgroundable(getProject(), "Test Task", true) {
+    final Task.Backgroundable task = new Task.Backgroundable(projectFixture.get(), "Test Task", true) {
       @Override
       public void run(@NotNull ProgressIndicator indicator) {
         succeeded[0]++;
@@ -282,8 +294,9 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
   /**
    * Start several tasks from a single thread. Wait for all to successfully complete.
    */
+  @Test
   public void testSeveralTasksStartedFromSingleThread() throws InterruptedException {
-    TestTask[] tasks = createSeveralTasks(getProject());
+    TestTask[] tasks = createSeveralTasks(projectFixture.get());
     for (TestTask task : tasks) {
       myQueue.run(task);
     }
@@ -294,8 +307,9 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
   /**
    * Start several tasks from different threads. All should successfully complete.
    */
+  @Test
   public void testSeveralSuccessfulTasksStartedFromDifferentThreads() throws InterruptedException {
-    final TestTask[] tasks = createSeveralTasks(getProject());
+    final TestTask[] tasks = createSeveralTasks(projectFixture.get());
 
     myThreadRunner.run(tasks.length, i -> myQueue.run(tasks[i]));
 
@@ -307,14 +321,15 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
    * Create 18 tasks: 6 successful, 6 cancelled, 6 throwing exception. Start them from different threads, so that each thread run
    * tasks with different result.
    */
+  @Test
   public void testSeveralDifferentlyEndingTasksStartedFromDifferentThreads() throws InterruptedException {
     final TestTask[] successful = new TestTask[6];
     for (int i = 0; i < 6; i++) {
-      successful[i] = new TestTask(getProject());
+      successful[i] = new TestTask(projectFixture.get());
     }
     final TestTask[] cancelled = new TestTask[6];
     for (int i = 0; i < 6; i++) {
-      cancelled[i] = new TestTask(getProject()) {
+      cancelled[i] = new TestTask(projectFixture.get()) {
         @Override
         protected void execute(ProgressIndicator indicator) {
           sleep50();
@@ -324,7 +339,7 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
     }
     final TestTask[] exceptioned = new TestTask[6];
     for (int i = 0; i < 6; i++) {
-      exceptioned[i] = new TestTask(getProject()) {
+      exceptioned[i] = new TestTask(projectFixture.get()) {
         @Override
         protected void execute(ProgressIndicator indicator) {
           sleep50();
@@ -351,6 +366,7 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
     assertTaskState(exceptioned, TaskState.EXCEPTION);
   }
 
+  @Test
   public void testTasksAreNotParallel() throws Exception {
     final int THREADS = 3;
     final int RUNS_PER_THREAD = 10;
@@ -359,14 +375,14 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
     final boolean[] bool = {false};
     final Semaphore semaphore = new Semaphore(1 - RUNS);
 
-    final Task.Backgroundable task = new Task.Backgroundable(getProject(), "Test", false) {
+    final Task.Backgroundable task = new Task.Backgroundable(projectFixture.get(), "Test", false) {
       @Override
       public void run(@NotNull ProgressIndicator indicator) {
-        Assert.assertFalse(bool[0]);
+        assertFalse(bool[0]);
         bool[0] = true;
         sleepX(17);
         semaphore.release();
-        Assert.assertTrue(bool[0]);
+        assertTrue(bool[0]);
         bool[0] = false;
       }
     };
@@ -382,7 +398,7 @@ public class BackgroundTaskQueueTest extends HeavyPlatformTestCase {
 
     semaphore.tryAcquire(RUNS, 5, TimeUnit.SECONDS);
 
-    Assert.assertTrue(myQueue.isEmpty());
-    Assert.assertEquals(0, cntThreads.get());
+    assertTrue(myQueue.isEmpty());
+    assertEquals(0, cntThreads.get());
   }
 }

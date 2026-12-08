@@ -9,6 +9,7 @@ import com.intellij.codeWithMe.clientIdContextElement
 import com.intellij.codeWithMe.currentThreadClientId
 import com.intellij.concurrency.currentThreadContext
 import com.intellij.concurrency.installThreadContext
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.ApplicationImpl
 import com.intellij.openapi.client.ClientAppSession
@@ -18,7 +19,8 @@ import com.intellij.openapi.client.ClientType
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.testFramework.LightPlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.Alarm
 import com.intellij.util.application
 import io.kotest.assertions.failure
@@ -26,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
@@ -35,28 +38,36 @@ private val TEST_CLIENT_ID = ClientId("OurTestClientId")
 private val TEST_CLIENT_ID_2 = ClientId("OurTestClientId2")
 private val TEST_CLIENT_ID_3 = ClientId("OurTestClientId3")
 
-class ClientIdPropagationTest : LightPlatformTestCase() {
+@TestApplication
+class ClientIdPropagationTest {
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
 
   @Service(Service.Level.APP)
   class ScopeHolder(val cs: CoroutineScope)
   
-  fun testSwingInvokeLater() = doTest {
+  @Test
+  fun testSwingInvokeLater(): Unit = doTest {
     SwingUtilities.invokeLater(::completeWithThreadLocal)
   }
 
-  fun testApplicationInvokeLater() = doTest {
+  @Test
+  fun testApplicationInvokeLater(): Unit = doTest {
     application.invokeLater(::completeWithThreadLocal)
   }
 
-  fun testAlarm() = doTest {
+  @Test
+  fun testAlarm(): Unit = doTest {
     Alarm(testRootDisposable).addRequest(::completeWithThreadLocal, 10)
   }
 
-  fun testAppExecutorService() = doTest {
+  @Test
+  fun testAppExecutorService(): Unit = doTest {
     AppExecutorUtil.getAppExecutorService().submit(::completeWithThreadLocal)
   }
 
-  fun testChildCoroutine() = doTest {
+  @Test
+  fun testChildCoroutine(): Unit = doTest {
     runBlocking(ClientId.coroutineContext()) {
       launch(Dispatchers.EDT) {
         completeForCoroutine()
@@ -64,7 +75,8 @@ class ClientIdPropagationTest : LightPlatformTestCase() {
     }
   }
 
-  fun testChildCoroutineViaThreadContext() = doTest {
+  @Test
+  fun testChildCoroutineViaThreadContext(): Unit = doTest {
     runBlocking(currentThreadContext()) {
       launch(Dispatchers.EDT) {
         completeForCoroutine()
@@ -76,7 +88,8 @@ class ClientIdPropagationTest : LightPlatformTestCase() {
    * Check that ClientId from thread-local flows automatically into launch
    * If to disable [ClientIdContextElementPrecursor] in [ComponentManagerImpl] the test becomes broken
    */
-  fun testLaunchPropagationFromThreadLocal() = doTest {
+  @Test
+  fun testLaunchPropagationFromThreadLocal(): Unit = doTest {
     runBlocking(currentThreadContext()) {
       val serviceScope = service<ScopeHolder>().cs
       assert(serviceScope.coroutineContext.clientIdContextElement == null) { "Scope should not contain ClientId" }
@@ -89,7 +102,8 @@ class ClientIdPropagationTest : LightPlatformTestCase() {
   /**
    * Check that ClientId from thread-local doesn't overwrite manually passed into the `launch` ClientId
    */
-  fun testLaunchPropagation_argumentPreferredOverThreadLocal() = doTest(expectedClientId = TEST_CLIENT_ID_2) {
+  @Test
+  fun testLaunchPropagation_argumentPreferredOverThreadLocal(): Unit = doTest(expectedClientId = TEST_CLIENT_ID_2) {
     runBlocking(currentThreadContext()) {
       val serviceScope = service<ScopeHolder>().cs
       assert(serviceScope.coroutineContext.clientIdContextElement == null) { "Scope should not contain ClientId" }
@@ -102,7 +116,8 @@ class ClientIdPropagationTest : LightPlatformTestCase() {
   /**
    * Check that ClientId from thread-local doesn't override a ClientId provided from the coroutine scope
    */
-  fun testLaunchPropagation_scopeClientIdPreferredOverThreadLocal() = doTest(expectedClientId = TEST_CLIENT_ID_3, controllerContainerClientId = TEST_CLIENT_ID_3) {
+  @Test
+  fun testLaunchPropagation_scopeClientIdPreferredOverThreadLocal(): Unit = doTest(expectedClientId = TEST_CLIENT_ID_3, controllerContainerClientId = TEST_CLIENT_ID_3) {
     runBlocking(currentThreadContext()) {
       val session = ClientSessionsManager.getAppSession(TEST_CLIENT_ID_3) as? ComponentManagerEx ?: io.kotest.assertions.fail("No session for $TEST_CLIENT_ID_3")
       val clientScope = session.getCoroutineScope()
@@ -117,7 +132,8 @@ class ClientIdPropagationTest : LightPlatformTestCase() {
   /**
    * Check that ClientId from the launch argument is preferred over scope's one and thread-local's one
    */
-  fun testLaunchPropagation_argumentPreferredOverScopeClientId() = doTest(expectedClientId = TEST_CLIENT_ID_2, controllerContainerClientId = TEST_CLIENT_ID_3) {
+  @Test
+  fun testLaunchPropagation_argumentPreferredOverScopeClientId(): Unit = doTest(expectedClientId = TEST_CLIENT_ID_2, controllerContainerClientId = TEST_CLIENT_ID_3) {
     runBlocking(currentThreadContext()) {
       val session = ClientSessionsManager.getAppSession(TEST_CLIENT_ID_3) as? ComponentManagerEx ?: io.kotest.assertions.fail("No session for $TEST_CLIENT_ID_3")
       val clientScope = session.getCoroutineScope()
@@ -162,8 +178,6 @@ class ClientIdPropagationTest : LightPlatformTestCase() {
     val clientId = resultClientId.get(10, TimeUnit.SECONDS)
     kotlin.test.assertEquals(expectedClientId, clientId, "Unexpected clientId value: $clientId")
   }
-
-  override fun runInDispatchThread() = false
 
   class TestClientAppSession(application: ApplicationImpl, clientId: ClientId)
     : ClientAppSessionImpl(clientId, ClientType.CONTROLLER, application) {

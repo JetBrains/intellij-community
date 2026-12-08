@@ -2,24 +2,23 @@
 package com.intellij.util.concurrency;
 
 import com.intellij.util.WaitFor;
-import junit.framework.TestCase;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicLong;
 
-public class WaitForTest extends TestCase {
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+public class WaitForTest {
   private long myStarted;
 
-  @Override
-  public void setUp() throws Exception {
+  @BeforeEach
+  public void setUp() {
     myStarted = System.currentTimeMillis();
-    super.setUp();
   }
 
-  @Override
-  public void tearDown() throws Exception {
-    super.tearDown();
-  }
-
+  @Test
   public void testWaitFor() {
 
     WaitFor waitFor = new WaitFor() {
@@ -29,11 +28,12 @@ public class WaitForTest extends TestCase {
       }
     };
 
-    assertTrue("Condition isn't met", System.currentTimeMillis() > myStarted + 2000);
+    assertTrue(System.currentTimeMillis() > myStarted + 2000, "Condition isn't met");
     assertTrue(waitFor.isConditionRealized());
     assertFalse(waitFor.isInterrupted());
   }
 
+  @Test
   public void testInterrupt() throws Exception {
     final WaitFor[] waitFor = new WaitFor[1];
     Thread thread = new Thread("wat for test") {
@@ -55,6 +55,7 @@ public class WaitForTest extends TestCase {
     assertTrue(waitFor[0].isInterrupted());
   }
 
+  @Test
   public void testWaitWithTimeout() throws Exception {
     WaitFor waitFor = new WaitFor(100) {
       @Override
@@ -65,12 +66,13 @@ public class WaitForTest extends TestCase {
 
     Thread.sleep(5);
     final long end = System.currentTimeMillis();
-    assertTrue("Condition is met", end < myStarted + 2000);
+    assertTrue(end < myStarted + 2000, "Condition is met");
     assertFalse(waitFor.isConditionRealized());
     assertFalse(waitFor.isInterrupted());
-    assertTrue("Timeout should occur:" + (end - myStarted - 100), end >= myStarted + 100);
+    assertTrue(end >= myStarted + 100, "Timeout should occur:" + (end - myStarted - 100));
   }
 
+  @Test
   public void testWaitWithActionRun() throws Exception {
     final AtomicLong toStore = new AtomicLong();
     final WaitFor waitFor = new WaitFor(5 * 1000, () -> toStore.set(System.currentTimeMillis())) {
@@ -92,6 +94,6 @@ public class WaitForTest extends TestCase {
     waitFor.join();
 
     long stamp = toStore.get();
-    assertTrue("Runnable was not run when condition becomes true:" + (stamp - myStarted), stamp - myStarted > 2000);
+    assertTrue(stamp - myStarted > 2000, "Runnable was not run when condition becomes true:" + (stamp - myStarted));
   }
 }
