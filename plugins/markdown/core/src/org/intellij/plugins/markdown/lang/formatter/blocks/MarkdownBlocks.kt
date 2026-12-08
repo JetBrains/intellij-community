@@ -12,6 +12,7 @@ import com.intellij.psi.tree.TokenSet
 import org.intellij.plugins.markdown.lang.MarkdownElementTypes
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypeSets
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
+import org.intellij.plugins.markdown.lang.formatter.blocks.MarkdownTextUtil.isCjk
 import org.intellij.plugins.markdown.lang.formatter.blocks.MarkdownTextUtil.isFormatterWhitespace
 import org.intellij.plugins.markdown.lang.formatter.blocks.special.EmphasisFormattingBlock
 import org.intellij.plugins.markdown.lang.formatter.blocks.special.MarkdownRangedFormattingBlock
@@ -90,7 +91,7 @@ internal object MarkdownBlocks {
   }
 
   /**
-   * A link-like element gets a wrap only inside a paragraph, after a whitespace of the same paragraph.
+   * A link-like element gets a wrap only inside a paragraph, after a whitespace or a CJK character of the same paragraph.
    * A link-like element inside another one gets no wrap.
    * In a paragraph of a list item, it also needs at least two words before it in the same paragraph.
    */
@@ -98,7 +99,7 @@ internal object MarkdownBlocks {
     if (!shouldWrapText(node, settings)) return false
     if (node.parents(withSelf = false).any { it.elementType in linkLikeElements }) return false
     val paragraph = node.parents(withSelf = false).firstOrNull { it.elementType == MarkdownElementTypes.PARAGRAPH } ?: return false
-    if (!node.isAfterWhitespaceInside(paragraph)) return false
+    if (!node.canBreakBeforeInside(paragraph)) return false
     if (paragraph.parents(withSelf = false).none { it.elementType == MarkdownElementTypes.LIST_ITEM }) return true
 
     val textBefore = paragraph.chars.subSequence(0, node.startOffset - paragraph.startOffset).trim()
@@ -119,7 +120,7 @@ internal object MarkdownBlocks {
   )
 }
 
-private fun ASTNode.isAfterWhitespaceInside(ancestor: ASTNode): Boolean {
+private fun ASTNode.canBreakBeforeInside(ancestor: ASTNode): Boolean {
   var current = this
   while (current.treePrev == null) {
     current = current.treeParent ?: return false
@@ -129,5 +130,9 @@ private fun ASTNode.isAfterWhitespaceInside(ancestor: ASTNode): Boolean {
   while (previous.lastChildNode != null) {
     previous = previous.lastChildNode
   }
-  return previous.chars.lastOrNull()?.isFormatterWhitespace() == true
+  val text = previous.chars
+  if (text.isEmpty()) return false
+  if (text.last().isFormatterWhitespace()) return true
+  val last = Character.codePointBefore(text, text.length)
+  return last.isCjk() && Character.getType(last) != Character.START_PUNCTUATION.toInt()
 }

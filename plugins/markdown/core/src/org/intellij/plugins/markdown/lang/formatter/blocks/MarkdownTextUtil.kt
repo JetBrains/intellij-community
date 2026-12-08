@@ -3,6 +3,7 @@ package org.intellij.plugins.markdown.lang.formatter.blocks
 
 import com.intellij.openapi.util.TextRange
 import org.intellij.markdown.html.isPunctuation
+import org.intellij.plugins.markdown.editor.tables.TableCharacterWidthUtils
 
 /**
  * Text utilities used mainly by Markdown formatter
@@ -23,4 +24,9 @@ internal object MarkdownTextUtil {
 
   /** Checks for a whitespace that separates words in a reflowed paragraph. */
   fun Char.isFormatterWhitespace(): Boolean = this == ' ' || this == '\t' || this == '\n'
+
+  /** Checks for a wide code point, such as a Chinese or a Japanese one, that a line break can follow without a space. */
+  fun Int.isCjk(): Boolean {
+    return TableCharacterWidthUtils.isFullWidthCharacter(this) && Character.UnicodeScript.of(this) != Character.UnicodeScript.HANGUL
+  }
 }

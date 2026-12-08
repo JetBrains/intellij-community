@@ -28,6 +28,7 @@ import org.intellij.plugins.markdown.lang.MarkdownElementTypes
 import org.intellij.plugins.markdown.lang.MarkdownLanguage
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypeSets
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
+import org.intellij.plugins.markdown.lang.formatter.blocks.MarkdownTextUtil.isCjk
 import org.intellij.plugins.markdown.lang.formatter.blocks.special.MarkdownWrappingFormattingBlock
 import org.intellij.plugins.markdown.lang.formatter.settings.MarkdownCustomCodeStyleSettings
 import org.intellij.plugins.markdown.lang.psi.util.children
@@ -137,11 +138,25 @@ internal open class MarkdownFormattingBlock(
     if (result != null && isTextGluedToInline(child1, child2)) {
       return Spacing.createSpacing(0, 0, 0, false, 0)
     }
+    if (result != null && isBetweenCjkText(child1, child2)) {
+      val markdown = obtainCustomSettings()
+      val maxSpaces = if (markdown.FORCE_ONE_SPACE_BETWEEN_WORDS) 1 else Integer.MAX_VALUE
+      return Spacing.createSpacing(0, maxSpaces, 0, markdown.KEEP_LINE_BREAKS_INSIDE_TEXT_BLOCKS, 0)
+    }
     return result
   }
 
   private fun isInsidePreContent(gapStart: Int, gapEnd: Int): Boolean {
     return findPreContentRanges(node.psi.containingFile).any { it.startOffset <= gapStart && gapEnd <= it.endOffset }
+  }
+
+  private fun isBetweenCjkText(child1: Block?, child2: Block): Boolean {
+    val node1 = (child1 as? AbstractBlock)?.node ?: return false
+    val node2 = (child2 as? AbstractBlock)?.node ?: return false
+    if (node1.elementType != MarkdownTokenTypes.TEXT || node2.elementType != MarkdownTokenTypes.TEXT) return false
+    val end = child1.textRange.endOffset - node1.startOffset
+    val start = child2.textRange.startOffset - node2.startOffset
+    return Character.codePointBefore(node1.chars, end).isCjk() && Character.codePointAt(node2.chars, start).isCjk()
   }
 
   private fun isTextGluedToInline(child1: Block?, child2: Block): Boolean {

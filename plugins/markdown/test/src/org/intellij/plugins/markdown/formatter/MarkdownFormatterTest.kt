@@ -298,6 +298,9 @@ class MarkdownFormatterTest {
   fun `test reflow apostrophe as word boundary`(): Unit = doTest(rightMargin = 120)
 
   @Test
+  fun `test reflow CJK text`(): Unit = doTest(rightMargin = 60)
+
+  @Test
   fun `test admonitions`(): Unit = doTest()
 
   @Test

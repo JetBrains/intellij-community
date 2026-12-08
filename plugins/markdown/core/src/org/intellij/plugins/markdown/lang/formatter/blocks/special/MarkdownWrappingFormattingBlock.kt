@@ -15,9 +15,12 @@ import org.intellij.plugins.markdown.lang.MarkdownTokenTypeSets
 import org.intellij.plugins.markdown.lang.MarkdownTokenTypes
 import org.intellij.plugins.markdown.lang.formatter.blocks.MarkdownBlocks
 import org.intellij.plugins.markdown.lang.formatter.blocks.MarkdownFormattingBlock
+import org.intellij.plugins.markdown.lang.formatter.blocks.MarkdownTextUtil.isCjk
 import org.intellij.plugins.markdown.lang.formatter.blocks.MarkdownTextUtil.isFormatterWhitespace
 import org.intellij.plugins.markdown.lang.formatter.blocks.MarkdownTextUtil.isPunctuation
 import org.intellij.plugins.markdown.lang.psi.util.children
+import java.text.BreakIterator
+import java.util.Locale
 
 /**
  * Markdown special formatting block that puts all it [MarkdownTokenTypes.TEXT] children inside wrap.
@@ -168,9 +171,15 @@ private fun CharSequence.isOrderedListMarker(): Boolean {
 
 private fun splitTextForWrapping(text: String): Sequence<TextRange> {
   return sequence {
+    val cjkBreaks = cjkLineBreaks(text)
     var start = -1
     var length = -1
     for ((index, char) in text.withIndex()) {
+      if (length > 0 && index in cjkBreaks) {
+        yield(TextRange.from(start, length))
+        start = index
+        length = 0
+      }
       if (char.isFormatterWhitespace()) {
         if (length > 0) {
           yield(TextRange.from(start, length))
@@ -190,4 +199,20 @@ private fun splitTextForWrapping(text: String): Sequence<TextRange> {
       yield(TextRange.from(start, length))
     }
   }
+}
+
+/** The offsets of [text] where a line can break between two CJK code points. */
+private fun cjkLineBreaks(text: String): Set<Int> {
+  if (text.codePoints().noneMatch { it.isCjk() }) return emptySet()
+  val iterator = BreakIterator.getLineInstance(Locale.ROOT)
+  iterator.setText(text)
+  val result = HashSet<Int>()
+  var offset = iterator.next()
+  while (offset != BreakIterator.DONE && offset < text.length) {
+    if (text.codePointBefore(offset).isCjk() && text.codePointAt(offset).isCjk()) {
+      result.add(offset)
+    }
+    offset = iterator.next()
+  }
+  return result
 }
