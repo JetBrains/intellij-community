@@ -50,6 +50,9 @@ internal class PyPackageDetailsHtmlRender(val project: Project, val currentInter
   /**
    * Renders [text] with the RST helper. The helper runs on the interpreter of the tool window when that is a local
    * CPython, else on the local helper Python, see [findLocalHelperPython]. The helper dependencies are for Python 3 only.
+   *
+   * A package index gives [text], so the `raw` directive and the directives that insert a file are off, as on PyPI.
+   * Their warnings are hidden, as PyPI hides them.
    */
   private suspend fun rstToHtml(text: String, interpreter: PythonInterpreter): String {
     val python = interpreter.asLocalHelperPython() ?: findLocalHelperPython(project, null)
@@ -59,7 +62,7 @@ internal class PyPackageDetailsHtmlRender(val project: Project, val currentInter
     val result = withBackgroundProgress(project, message("python.toolwindow.packages.converting.description.progress"), cancellable = true) {
       ExecService().executeHelper(python = python.binary.asBinToExec(),
                                   helper = REST_RUNNER,
-                                  helperArgs = Args("rst2html_no_code"),
+                                  helperArgs = Args("rst2html_no_code", "--no-raw", "--no-file-insertion", "--report=error"),
                                   dataForStdIn = text.toByteArray())
     }
     return when (result) {
