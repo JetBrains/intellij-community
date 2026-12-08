@@ -26,9 +26,11 @@ import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiJavaToken;
 import com.intellij.psi.PsiLambdaExpression;
 import com.intellij.psi.PsiLiteralExpression;
+import com.intellij.psi.PsiLocalVariable;
 import com.intellij.psi.PsiLoopStatement;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiPrimitiveType;
+import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.PsiStatement;
 import com.intellij.psi.PsiSwitchBlock;
 import com.intellij.psi.PsiType;
@@ -36,6 +38,12 @@ import com.intellij.psi.PsiTypes;
 import com.intellij.psi.PsiVariable;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.codeStyle.VariableKind;
+import com.intellij.psi.controlFlow.AnalysisCanceledException;
+import com.intellij.psi.controlFlow.ControlFlow;
+import com.intellij.psi.controlFlow.ControlFlowFactory;
+import com.intellij.psi.controlFlow.ControlFlowSubRange;
+import com.intellij.psi.controlFlow.ControlFlowUtil;
+import com.intellij.psi.controlFlow.LocalsOrMyInstanceFieldsControlFlowPolicy;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.util.containers.ContainerUtil;
@@ -238,8 +246,55 @@ public final class CollapseIntoLoopAction implements ModCommandAction {
         }
       }
       statements = statements.subList(0, offset);
+      if (breaksDefiniteAssignment(statements, count)) return null;
       PsiType type = expressionsToIterate.isEmpty() ? null : expressionsToIterate.get(0).getType();
       return new LoopModel(expressionsToIterate, expressionsToReplace, statements, count, type);
+    }
+
+    /**
+     * A variable is definitely assigned at a read when every path to the read assigns it (JLS 16).
+     * A loop body can run zero times, so its assignment does not count after the loop:
+     * <pre>{@code
+     * String s;
+     * for (int i : new int[]{1, 2}) s = f(i);
+     * System.out.println(s); // error: s might not have been initialized
+     * }</pre>
+     *
+     * @return true if the loop leaves a later read of an assigned local variable not definitely assigned
+     */
+    private static boolean breaksDefiniteAssignment(@NotNull List<PsiStatement> statements, int count) {
+      PsiStatement first = statements.getFirst();
+      PsiStatement last = statements.getLast();
+      for (PsiStatement statement : statements.subList(0, count)) {
+        for (PsiReferenceExpression ref : PsiTreeUtil.findChildrenOfType(statement, PsiReferenceExpression.class)) {
+          if (PsiUtil.isAccessedForWriting(ref) &&
+              ref.resolve() instanceof PsiLocalVariable variable &&
+              !variable.hasInitializer() &&
+              !PsiTreeUtil.isAncestor(statement, variable, true) &&
+              isReadAfterWithoutDefiniteAssignment(variable, first, last)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    private static boolean isReadAfterWithoutDefiniteAssignment(@NotNull PsiLocalVariable variable,
+                                                                @NotNull PsiStatement first,
+                                                                @NotNull PsiStatement last) {
+      if (!(variable.getParent() instanceof PsiDeclarationStatement declaration) || declaration.getParent() == null) return true;
+      try {
+        ControlFlow flow = ControlFlowFactory.getInstance(variable.getProject())
+          .getControlFlow(declaration.getParent(), LocalsOrMyInstanceFieldsControlFlowPolicy.getInstance());
+        int start = flow.getStartOffset(first);
+        int end = flow.getEndOffset(last);
+        if (start < 0 || end < 0) return true;
+        if (start > 0 && ControlFlowUtil.isVariableDefinitelyAssigned(variable, new ControlFlowSubRange(flow, 0, start))) return false;
+        return ControlFlowUtil.needVariableValueAt(variable, flow, end);
+      }
+      catch (AnalysisCanceledException e) {
+        return true;
+      }
     }
 
     private static boolean tryConsumeIteration(@NotNull List<PsiStatement> statements,
