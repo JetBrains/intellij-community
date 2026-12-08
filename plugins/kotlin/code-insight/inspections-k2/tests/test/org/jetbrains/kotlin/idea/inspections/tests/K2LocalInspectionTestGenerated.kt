@@ -15623,6 +15623,12 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("lambdaParameterWithBuilderMemberName.kt")
+            fun testLambdaParameterWithBuilderMemberName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/lambdaParameterWithBuilderMemberName.kt")
+            }
+
+            @Test
             @TestMetadata("memberFunctionsOfEscapedClassName.kt")
             fun testMemberFunctionsOfEscapedClassName() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/memberFunctionsOfEscapedClassName.kt")
@@ -15688,9 +15694,45 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("parameterWithBuilderMemberName.kt")
+            fun testParameterWithBuilderMemberName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/parameterWithBuilderMemberName.kt")
+            }
+
+            @Test
             @TestMetadata("single.kt")
             fun testSingle() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/single.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelFunctionCallWithBuilderMemberName.kt")
+            fun testTopLevelFunctionCallWithBuilderMemberName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionCallWithBuilderMemberName.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelFunctionReferenceWithBuilderExtensionName.kt")
+            fun testTopLevelFunctionReferenceWithBuilderExtensionName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionReferenceWithBuilderExtensionName.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelFunctionReferenceWithBuilderMemberName.kt")
+            fun testTopLevelFunctionReferenceWithBuilderMemberName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionReferenceWithBuilderMemberName.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelFunctionReferenceWithBuilderMemberNameInSet.kt")
+            fun testTopLevelFunctionReferenceWithBuilderMemberNameInSet() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionReferenceWithBuilderMemberNameInSet.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelPropertyWithBuilderMemberName.kt")
+            fun testTopLevelPropertyWithBuilderMemberName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelPropertyWithBuilderMemberName.kt")
             }
         }
 

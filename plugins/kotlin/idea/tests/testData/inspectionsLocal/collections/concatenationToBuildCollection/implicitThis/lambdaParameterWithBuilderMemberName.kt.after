@@ -1,0 +1,6 @@
+// FIX: Convert to collection builder
+
+fun build() = buildList {
+    listOf(1, 2, 3).mapTo(this) { size -> size + 1 }
+    add(0)
+}
