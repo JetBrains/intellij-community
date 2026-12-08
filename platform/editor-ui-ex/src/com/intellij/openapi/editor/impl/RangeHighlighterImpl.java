@@ -12,6 +12,7 @@ import com.intellij.openapi.editor.ex.DocumentEx;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.ex.RangeMarkerEx;
 import com.intellij.openapi.editor.markup.CustomHighlighterRenderer;
+import com.intellij.openapi.editor.markup.ErrorStripeTooltipObject;
 import com.intellij.openapi.editor.markup.FontFamilies;
 import com.intellij.openapi.editor.markup.GutterIconRenderer;
 import com.intellij.openapi.editor.markup.HighlighterTargetArea;
@@ -293,7 +294,8 @@ sealed class RangeHighlighterImpl extends RangeMarkerImpl implements RangeHighli
   public void setErrorStripeTooltip(Object tooltipObject) {
     Object old = myErrorStripeTooltip;
     myErrorStripeTooltip = tooltipObject;
-    if (!Objects.equals(old, tooltipObject)) {
+    if (!Objects.equals(old, tooltipObject) ||
+        tooltipObject instanceof ErrorStripeTooltipObject tooltip && !tooltip.hasSameDiagnosticMetadata(old)) {
       fireChanged(false, false, false);
     }
   }

@@ -45,6 +45,7 @@ import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.editor.colors.TextAttributesScheme;
 import com.intellij.openapi.editor.ex.RangeHighlighterEx;
 import com.intellij.openapi.editor.impl.DocumentImpl;
+import com.intellij.openapi.editor.markup.ErrorStripeTooltipObject;
 import com.intellij.openapi.editor.markup.GutterIconRenderer;
 import com.intellij.openapi.editor.markup.RangeHighlighter;
 import com.intellij.openapi.editor.markup.TextAttributes;
@@ -96,6 +97,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -109,7 +111,7 @@ import static com.intellij.openapi.util.NlsContexts.DetailedDescription;
 import static com.intellij.openapi.util.NlsContexts.Tooltip;
 
 @ApiStatus.NonExtendable
-public class HighlightInfo implements Segment {
+public class HighlightInfo implements Segment, ErrorStripeTooltipObject {
   private static final Logger LOG = Logger.getInstance(HighlightInfo.class);
   public static final HighlightInfo[] EMPTY_ARRAY = new HighlightInfo[0];
   /**
@@ -600,6 +602,13 @@ public class HighlightInfo implements Segment {
            attributesEqual(info);
   }
 
+  /**
+   * Checks whether {@code info} looks the same in the editor as this info, at any offsets.
+   * Compares the severity, the type, the gutter icon renderer, the text attributes and the description.
+   * {@link #equals} uses this check together with the offsets.
+   * The gutter icon renderers can make the check expensive.
+   * {@link #hasSameDiagnosticMetadata} compares the data that this check leaves out.
+   */
   @ApiStatus.Internal
   public final boolean attributesEqual(@NotNull HighlightInfo info) {
     return info.getSeverity() == getSeverity() &&
@@ -608,6 +617,25 @@ public class HighlightInfo implements Segment {
            Comparing.equal(info.forcedTextAttributes, forcedTextAttributes) &&
            Comparing.equal(info.forcedTextAttributesKey, forcedTextAttributesKey) &&
            Comparing.strEqual(info.getDescription(), getDescription());
+  }
+
+  /**
+   * Checks whether {@code otherTooltipObject} is an info with the same diagnostic data as this info.
+   * Compares the tool ID, the injection flag, the tooltip, the navigation shift, the external source ID, and whether quick fixes exist.
+   * {@link #equals} does not compare these fields, but the features that read an info can use them.
+   * A highlighter fires a change event when an equal info with other diagnostic data replaces its info.
+   * The check does not compare the quick fixes themselves.
+   */
+  @ApiStatus.Internal
+  @Override
+  public boolean hasSameDiagnosticMetadata(@NotNull Object otherTooltipObject) {
+    return otherTooltipObject instanceof HighlightInfo info &&
+           Objects.equals(toolId, info.toolId) &&
+           isFromInjection() == info.isFromInjection() &&
+           Objects.equals(toolTip, info.toolTip) &&
+           navigationShift == info.navigationShift &&
+           Objects.equals(getExternalSourceId(), info.getExternalSourceId()) &&
+           hasQuickFixes() == info.hasQuickFixes();
   }
 
   @Override

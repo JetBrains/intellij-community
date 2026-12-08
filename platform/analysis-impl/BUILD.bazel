@@ -34,7 +34,11 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    exports = ["//platform/projectModel-impl"],
+    exports = [
+        # do not sort,
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/projectModel-impl",
+    ],
     runtime_deps = [
         # do not sort,
         "//platform/platform-util-io:ide-util-io",

@@ -13,6 +13,7 @@ import com.intellij.openapi.editor.impl.marker.MarkerSpec
 import com.intellij.openapi.editor.impl.marker.PersistentHighlighterPolicy
 import com.intellij.openapi.editor.impl.marker.SnapshotRangeMarkerImpl
 import com.intellij.openapi.editor.markup.CustomHighlighterRenderer
+import com.intellij.openapi.editor.markup.ErrorStripeTooltipObject
 import com.intellij.openapi.editor.markup.FontFamilies
 import com.intellij.openapi.editor.markup.GutterIconRenderer
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
@@ -186,7 +187,9 @@ internal class SnapshotRangeHighlighterImpl private constructor(
     storage.assertMayChange()
     val old = errorStripeTooltip
     errorStripeTooltip = tooltipObject
-    if (old != tooltipObject) fireChanged(renderersChanged = false, fontStyleChanged = false, foregroundColorChanged = false)
+    if (old != tooltipObject || old != null && tooltipObject is ErrorStripeTooltipObject && !tooltipObject.hasSameDiagnosticMetadata(old)) {
+      fireChanged(renderersChanged = false, fontStyleChanged = false, foregroundColorChanged = false)
+    }
   }
 
   override fun isThinErrorStripeMark(): Boolean = thinErrorStripeMark
