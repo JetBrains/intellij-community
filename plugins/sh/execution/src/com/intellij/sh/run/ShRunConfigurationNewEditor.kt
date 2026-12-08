@@ -36,7 +36,6 @@ import com.intellij.platform.ide.productMode.IdeProductMode
 import com.intellij.sh.ShBundle
 import com.intellij.ui.RawCommandLineEditor
 import com.intellij.ui.components.DropDownLink
-import com.intellij.ui.components.TextComponentEmptyText
 import com.intellij.ui.components.fields.ExpandableTextField
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.AlignY
@@ -104,10 +103,11 @@ class ShRunConfigurationNewEditor(private val project: Project) :
   private val scriptPathField = createScriptPathField()
   private val scriptTextField = createScriptTextField()
   private val interpreterPathField = createInterpreterPathField()
-  private val interpreterOptionsField = createCommandLineField(ShBundle.message("sh.run.light.interpreter.options.placeholder"))
-  private val argumentsField = createCommandLineField(ShBundle.message("sh.run.light.arguments.placeholder"))
+  private val interpreterOptionsField = createCommandLineField()
+  private val argumentsField = createCommandLineField()
   private val environmentVariablesField = EnvironmentVariablesTextFieldWithBrowseButton(project).apply {
     CommonParameterFragments.setMonospaced(textField)
+    textField.emptyText.clear()
   }
   private lateinit var workingDirectoryField: TextFieldWithBrowseButton
   private val beforeRunComponent = BeforeRunComponent(this).apply {
@@ -346,9 +346,7 @@ class ShRunConfigurationNewEditor(private val project: Project) :
     CommonParameterFragments.setMonospaced(this)
   }
 
-  private fun createCommandLineField(placeholder: String): RawCommandLineEditor = RawCommandLineEditor().apply {
-    editorField.emptyText.text = placeholder
-    TextComponentEmptyText.setupPlaceholderVisibility(editorField)
+  private fun createCommandLineField(): RawCommandLineEditor = RawCommandLineEditor().apply {
     CommonParameterFragments.setMonospaced(textField)
   }
 
@@ -409,17 +407,14 @@ class ShRunConfigurationNewEditor(private val project: Project) :
                  ShBundle.messagePointer("sh.run.light.option.environment.variables"),
                  ShBundle.messagePointer("sh.run.light.option.environment.variables.description")),
     OptionAction(ShRunOption.INTERPRETER_PATH,
-                 ShBundle.messagePointer("sh.run.light.option.interpreter.path"),
-                 null),
+                 ShBundle.messagePointer("sh.run.light.option.interpreter.path")),
     OptionAction(ShRunOption.INTERPRETER_OPTIONS,
-                 ShBundle.messagePointer("sh.run.light.option.interpreter.options"),
-                 ShBundle.messagePointer("sh.run.light.option.interpreter.options.description")),
+                 ShBundle.messagePointer("sh.run.light.option.interpreter.options")),
     OptionAction(ShRunOption.ARGUMENTS,
                  ShBundle.messagePointer("sh.run.light.option.arguments"),
                  ShBundle.messagePointer("sh.run.light.option.arguments.description")),
     ToggleOptionAction(ShRunToggleOption.RUN_TOOL_WINDOW,
-                       ShBundle.messagePointer("sh.run.light.option.run.tool.window"),
-                       ShBundle.messagePointer("sh.run.light.option.run.tool.window.description")),
+                       ShBundle.messagePointer("sh.run.light.option.run.tool.window")),
     Separator.create(ShBundle.message("sh.run.light.options.group.operating.system")),
     ToggleOptionAction(ShRunToggleOption.MULTIPLE_INSTANCES,
                        ShBundle.messagePointer("sh.run.light.option.multiple.instances"),
@@ -445,7 +440,7 @@ class ShRunConfigurationNewEditor(private val project: Project) :
   private inner class OptionAction(
     private val option: ShRunOption,
     text: Supplier<@Nls String>,
-    description: Supplier<@Nls String>?,
+    description: Supplier<@Nls String>? = null,
   ) : DumbAwareToggleAction(text, description ?: Supplier { null }, null) {
     override fun update(e: AnActionEvent) {
       super.update(e)
@@ -467,8 +462,8 @@ class ShRunConfigurationNewEditor(private val project: Project) :
   private inner class ToggleOptionAction(
     private val option: ShRunToggleOption,
     text: Supplier<@Nls String>,
-    description: Supplier<@Nls String>,
-  ) : DumbAwareToggleAction(text, description, null) {
+    description: Supplier<@Nls String>? = null,
+  ) : DumbAwareToggleAction(text, description ?: Supplier { null }, null) {
     override fun isSelected(e: AnActionEvent): Boolean = isToggleOptionSelected(option)
 
     override fun setSelected(e: AnActionEvent, state: Boolean) {
