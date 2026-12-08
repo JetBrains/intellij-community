@@ -3,6 +3,7 @@ package com.intellij.psi.css;
 
 import com.intellij.lang.ParserDefinition;
 import com.intellij.lexer.Lexer;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.tree.TokenSet;
@@ -20,6 +21,11 @@ public final class MinifiedFilesUtil {
   private static final double MAX_UNNEEDED_OFFSET_PERCENTAGE = 0.01;
 
   private static final int COUNT_OF_CONSIDERING_CHARACTERS_FROM_END_OF_FILE = 400;
+
+  /**
+   * The same interval as in {@link com.intellij.lang.impl.TokenSequence#performLexing}.
+   */
+  private static final int CHECK_CANCELED_ADVANCES_COUNT = 20;
 
   /**
    * Finds out whether the file minified by using common (not language-specific) heuristics.
@@ -67,7 +73,11 @@ public final class MinifiedFilesUtil {
       return true;
     }
 
-    while (lexer.getTokenType() != null && lexer.getTokenStart() < startOffset) lexer.advance();
+    int advances = 0;
+    while (lexer.getTokenType() != null && lexer.getTokenStart() < startOffset) {
+      if (advances++ % CHECK_CANCELED_ADVANCES_COUNT == 0) ProgressManager.checkCanceled();
+      lexer.advance();
+    }
     if (lexer.getTokenType() == null || (fileContent.length() - lexer.getTokenStart() < MIN_SIZE * 2)) {
       return true;
     }
@@ -88,7 +98,9 @@ public final class MinifiedFilesUtil {
     TokenSet whitespaceTokens = parserDefinition.getWhitespaceTokens();
     TokenSet commentTokens = parserDefinition.getCommentTokens();
     boolean lastWhiteSpaceWasHandled = false;
+    int advances = 0;
     for (IElementType tokenType = lexer.getTokenType(); tokenType != null; lexer.advance(), tokenType = lexer.getTokenType()) {
+      if (advances++ % CHECK_CANCELED_ADVANCES_COUNT == 0) ProgressManager.checkCanceled();
       if (commentTokens.contains(tokenType)) {
         lastTokenType = tokenType;
         lastTokenText = lexer.getTokenText();
