@@ -151,9 +151,8 @@ class UniversalToolset : McpToolset {
   }
 
   private suspend fun resolveRouterTools(): List<McpToolDef> {
-    // No session: the host runs the call outside an MCP session, for example as an LSP command.
     val routableTools = currentCoroutineContext().mcpCallInfo.routableTools
-                        ?: return McpServerServiceImpl.getInstanceAsync().getMcpToolsAsync(useFiltersFromEP = false)
+                        ?: mcpFail("Session handler not available")
     return routableTools()
   }
 
