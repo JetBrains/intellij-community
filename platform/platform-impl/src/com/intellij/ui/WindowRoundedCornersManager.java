@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.awt.Color;
 import java.awt.Window;
+import javax.swing.JRootPane;
 
 /**
  * @author Alexander Lobas
@@ -28,12 +29,25 @@ public final class WindowRoundedCornersManager {
   public static void configure(@NotNull DialogWrapper dialog) {
     Window window = dialog.getWindow();
     // A headless dialog peer has no window to round.
-    if (window == null || !isAvailable()) {
+    if (window == null) {
+      return;
+    }
+    configure(window, dialog.getRootPane());
+  }
+
+  /**
+   * The same as {@link #configure(DialogWrapper)} for a window that is not a {@link DialogWrapper},
+   * for example a window that shows before the application exists.
+   * Call it before the window is packed, because it can remove the border of {@code rootPane}.
+   */
+  @ApiStatus.Internal
+  public static void configure(@NotNull Window window, @NotNull JRootPane rootPane) {
+    if (!isAvailable()) {
       return;
     }
     if ((OS.CURRENT == OS.macOS && StartupUiUtil.INSTANCE.isDarkTheme()) || OS.CURRENT == OS.Windows || StartupUiUtil.isWaylandToolkit()) {
       setRoundedCorners(window, JBUI.CurrentTheme.Popup.borderColor(true));
-      dialog.getRootPane().setBorder(PopupBorder.Factory.createEmpty());
+      rootPane.setBorder(PopupBorder.Factory.createEmpty());
     }
     else {
       setRoundedCorners(window);

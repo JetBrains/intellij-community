@@ -399,16 +399,16 @@ private class MigrationRedirectWindow(
     rootPane.windowDecorationStyle = JRootPane.NONE
     rootPane.border = PopupBorder.Factory.create(true, true)
     WindowMoveListener(contentPane as JComponent).installTo(contentPane as JComponent)
-    pack()
-    setLocationRelativeTo(null)
-    // the rounded corners need the services of the platform, so a failure leaves square corners and does not stop the window
+    // the same border and corners as the offer window; a failure leaves the popup border and square corners, and does not stop the window
     try {
-      WindowRoundedCornersManager.setRoundedCorners(this)
+      WindowRoundedCornersManager.configure(this, rootPane)
     }
     catch (e: Throwable) {
       rethrowControlFlowException(e)
       LOG.info("the migration redirect window has square corners: ${e}")
     }
+    pack()
+    setLocationRelativeTo(null)
   }
 
   private fun close(choice: MigrationRedirectChoice) {
