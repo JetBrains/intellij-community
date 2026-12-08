@@ -35269,6 +35269,12 @@ abstract class K2LocalInspectionTestGenerated {
         }
 
         @Test
+        @TestMetadata("fullFormMixedValVar.kt")
+        fun testFullFormMixedValVar() {
+            runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormMixedValVar.kt")
+        }
+
+        @Test
         @TestMetadata("fullFormNameConflict.kt")
         fun testFullFormNameConflict() {
             runTest("../../../idea/tests/testData/inspectionsLocal/incompleteDestructuringInspection/fullFormNameConflict.kt")

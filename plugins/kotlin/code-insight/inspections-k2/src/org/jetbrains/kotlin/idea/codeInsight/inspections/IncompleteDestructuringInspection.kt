@@ -26,6 +26,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.isFullValueClassDestructuring
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.applicators.ApplicabilityRanges
 import org.jetbrains.kotlin.idea.k2.refactoring.introduce.extractionEngine.KotlinNameSuggester
 import org.jetbrains.kotlin.idea.util.withShortDenotableSubtypes
+import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
@@ -92,6 +93,7 @@ internal class IncompleteDestructuringInspection :
     /**
      * Adds a full form entry `val <property>` for each primary parameter that no entry uses.
      * An entry gets another name, as `val <name> = <property>`, when the name of the property is not available.
+     * The new entries get `var` when an entry has `var`, and `val` otherwise.
      */
     context(session: KaSession)
     private fun prepareFullFormContext(
@@ -105,7 +107,7 @@ internal class IncompleteDestructuringInspection :
         val missingParameters = primaryParameters.filter { it.name !in usedProperties }
         if (missingParameters.isEmpty()) return null
 
-        val keyword = currentEntries.firstNotNullOfOrNull { it.ownValOrVarKeyword?.text } ?: "val"
+        val keyword = if (currentEntries.any { it.ownValOrVarKeyword?.node?.elementType == KtTokens.VAR_KEYWORD }) "var" else "val"
         val nameValidator = createNameValidator(element)
         val types = generateTypesIfNeeded(element, missingParameters)
         val entryTexts = missingParameters.mapIndexed { index, parameter ->
