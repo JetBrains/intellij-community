@@ -508,7 +508,7 @@ private suspend fun openFile(
     options = FileEditorOpenOptions(
       // an open editor of the same file must not win over the split the batch opens into
       reuseOpen = targetWindow == null && !request.useCurrentWindow,
-      usePreviewTab = request.usePreviewTab,
+      usePreviewTab = request.usePreviewTab || options.usePreviewTab,
       requestFocus = options.requestFocus,
       // the manager selects a file without an available right split in its window
       openMode = if (options.openInRightSplit) FileEditorManagerImpl.OpenMode.RIGHT_SPLIT else FileEditorManagerImpl.OpenMode.DEFAULT,

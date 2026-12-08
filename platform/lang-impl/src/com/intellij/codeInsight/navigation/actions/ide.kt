@@ -13,6 +13,7 @@ import com.intellij.codeInsight.navigation.impl.NavigationRequestor
 import com.intellij.codeInsight.navigation.impl.gtdTargetNavigatable
 import com.intellij.ide.DataManager
 import com.intellij.ide.IdeEventQueue
+import com.intellij.ide.ui.UISettings
 import com.intellij.idea.ActionsBundle
 import com.intellij.lang.LanguageNamesValidation
 import com.intellij.openapi.actionSystem.DataContext
@@ -84,8 +85,16 @@ internal fun navigateRequestLazy(
   }
   if (request != null) {
     val dataContext = editor.component.let { DataManager.getInstance().getDataContext(it) }
-    navigateRequest(project, request, dataContext, options)
+    navigateRequest(project, request, dataContext, options.withNavigationPreviewTab())
   }
+}
+
+/**
+ * The registry key `editor.preview.tab.navigation` lets the Goto Declaration actions open the target in the preview tab.
+ * The check of the preview tab setting stays here: a client file editor manager gets the open options without that check.
+ */
+private fun NavigationOptions.withNavigationPreviewTab(): NavigationOptions {
+  return if (UISettings.getInstance().openInPreviewTabIfPossible && Registry.`is`("editor.preview.tab.navigation")) usePreviewTab(true) else this
 }
 
 @Internal
