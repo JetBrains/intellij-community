@@ -14,6 +14,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.extensions.ExtensionPointListener
+import com.intellij.openapi.extensions.LazyExtension
 import com.intellij.openapi.extensions.LoadingOrder
 import com.intellij.openapi.extensions.PluginDescriptor
 import com.intellij.openapi.extensions.TechnologyAwareExtensionPointName
@@ -37,6 +38,8 @@ import com.intellij.openapi.wm.impl.IdeFrameGuests
 import com.intellij.openapi.wm.impl.status.ChildStatusBarWidget
 import com.intellij.openapi.wm.impl.status.IdeStatusBarImpl
 import com.intellij.openapi.wm.impl.status.createComponentByWidgetPresentation
+import com.intellij.openapi.workspace.WorkspaceMembersListener
+import com.intellij.openapi.workspace.workspace
 import com.intellij.platform.util.coroutines.attachAsChildTo
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.util.asSafely
@@ -138,7 +141,7 @@ class StatusBarWidgetsManager(
       return
     }
 
-    if (!TechnologyFilter.getInstance().isApplicable(extension.pluginDescriptor, project) || !isEnabled(factory)) {
+    if (!isApplicable(extension.pluginDescriptor) || !isEnabled(factory)) {
       disableWidget(factory)
       return
     }
@@ -191,6 +194,19 @@ class StatusBarWidgetsManager(
     }
   }
 
+  /**
+   * Whether the extensions of [module] apply to a project that the frame of [project] shows. A frame with member projects shows the
+   * files of each member, and the host of such a frame has no technologies, see `Workspace.projects`.
+   */
+  private fun isApplicable(module: PluginDescriptor): Boolean {
+    val filter = TechnologyFilter.getInstance()
+    return filter.isApplicable(module, project) || project.workspace.projects.any { filter.isApplicable(module, it) }
+  }
+
+  private fun applicableFactories(): Sequence<LazyExtension<StatusBarWidgetFactory>> {
+    return StatusBarWidgetFactory.EP_NAME.filterableLazySequence().filter { isApplicable(it.pluginDescriptor) }
+  }
+
   /** Whether the settings, the availability in the project and the mode of the application allow the widget of the factory. */
   private fun isEnabled(factory: StatusBarWidgetFactory): Boolean {
     return (!factory.isConfigurable || StatusBarWidgetSettings.getInstance().isEnabled(factory)) &&
@@ -220,7 +236,7 @@ class StatusBarWidgetsManager(
   fun getWidgetFactories(): Set<StatusBarWidgetFactory> {
     val isLightEditProject = LightEdit.owns(project)
     val result = LinkedHashSet<StatusBarWidgetFactory>()
-    TECH_AWARE_FACTORIES.lazySequence(project).filterTo(result) {
+    applicableFactories().mapNotNull { it.instance }.filterTo(result) {
       (!isLightEditProject || it is LightEditCompatible) && it.isAllowedByInternalMode()
     }
     synchronized(widgetFactories) {
@@ -252,7 +268,7 @@ class StatusBarWidgetsManager(
   internal fun init(frame: IdeFrame): List<Pair<StatusBarWidget, LoadingOrder>> {
     val isLightEditProject = LightEdit.owns(project)
     val statusBarWidgetSettings = StatusBarWidgetSettings.getInstance()
-    val availableFactories: List<Pair<StatusBarWidgetFactory, LoadingOrder>> = TECH_AWARE_FACTORIES.filterableLazySequence(project)
+    val availableFactories: List<Pair<StatusBarWidgetFactory, LoadingOrder>> = applicableFactories()
       .filter {
         val id = it.id
         if (id == null) {
@@ -316,30 +332,38 @@ class StatusBarWidgetsManager(
     // is disabled and the one of a factory that became applicable (its tech got enabled, or its plugin got loaded) is enabled, by the
     // per-factory update that also decides on the settings and the availability. A factory of a disabled tech is not created for that:
     // only the one whose widget exists is touched
-    TECH_AWARE_FACTORIES.addChangeListener(parentScope) { _ ->
-      ApplicationManager.getApplication().invokeLater(
-        {
-          val isLightEditProject = LightEdit.owns(project)
-          for (item in StatusBarWidgetFactory.EP_NAME.filterableLazySequence()) {
-            if (TechnologyFilter.getInstance().isApplicable(item.pluginDescriptor, project)) {
-              val factory = item.instance ?: continue
-              if (!isLightEditProject || factory is LightEditCompatible) {
-                updateWidget(factory)
-              }
-            }
-            else {
-              findExtensionWidgetFactory(item.id)?.let { disableWidget(it) }
-            }
-          }
-          incModificationCount()
-        }, project.disposed)
-    }
+    TECH_AWARE_FACTORIES.addChangeListener(parentScope) { _ -> updateApplicableWidgets() }
+    // a member that joins can enable a technology that no other member has
+    project.workspace.messageBus.connect(parentScope).subscribe(WorkspaceMembersListener.TOPIC, object : WorkspaceMembersListener {
+      override fun memberAdded(project: Project) = updateApplicableWidgets()
+
+      override fun memberRemoved(project: Project) = updateApplicableWidgets()
+    })
 
     return widgets
   }
+
+  private fun updateApplicableWidgets() {
+    ApplicationManager.getApplication().invokeLater(
+      {
+        val isLightEditProject = LightEdit.owns(project)
+        for (item in StatusBarWidgetFactory.EP_NAME.filterableLazySequence()) {
+          if (isApplicable(item.pluginDescriptor)) {
+            val factory = item.instance ?: continue
+            if (!isLightEditProject || factory is LightEditCompatible) {
+              updateWidget(factory)
+            }
+          }
+          else {
+            findExtensionWidgetFactory(item.id)?.let { disableWidget(it) }
+          }
+        }
+        incModificationCount()
+      }, project.disposed)
+  }
 }
 
-/** The widget factories applicable to a project: the ones whose techs the project has enabled. */
+/** Reports each change of the applicable widget factories of a project. */
 private val TECH_AWARE_FACTORIES = TechnologyAwareExtensionPointName(StatusBarWidgetFactory.EP_NAME)
 
 /**
