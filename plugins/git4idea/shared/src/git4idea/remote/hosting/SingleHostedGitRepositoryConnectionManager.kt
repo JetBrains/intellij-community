@@ -4,10 +4,12 @@ package git4idea.remote.hosting
 import com.intellij.collaboration.auth.ServerAccount
 import com.intellij.platform.util.coroutines.childScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -54,11 +56,28 @@ class SingleHostedGitRepositoryConnectionManagerImpl<
         val current = _connectionState.value
         if (current == null || current.repo != repo || current.account != account) {
           current?.close()
-          _connectionState.value = connectionFactory.connect(cs, repo, account)
+          val connection = connectionFactory.connect(cs, repo, account)
+          _connectionState.value = connection
+          resetStateOnClose(connection)
         }
         _connectionState.value
       }
     }
+
+  /**
+   * A connection can close by itself, for example when its repository mapping goes away.
+   * Then [connectionState] must not keep it, so that a new connection can be opened.
+   */
+  private fun resetStateOnClose(connection: C) {
+    cs.launch(start = CoroutineStart.ATOMIC) {
+      connection.awaitClose()
+      connectionStateGuard.withLock {
+        if (_connectionState.value == connection) {
+          _connectionState.value = null
+        }
+      }
+    }
+  }
 
   override suspend fun closeConnection(): Unit =
     withContext(cs.coroutineContext) {
