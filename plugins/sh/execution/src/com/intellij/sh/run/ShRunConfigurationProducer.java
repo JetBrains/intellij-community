@@ -48,6 +48,7 @@ final class ShRunConfigurationProducer extends LazyRunConfigurationProducer<ShRu
     }
     configuration.setScriptWorkingDirectory(virtualFile.getParent().getPath());
     configuration.setName(virtualFile.getPresentableName());
+    configuration.setExecuteScriptFile(true);
     configuration.setScriptPath(virtualFile.getPath());
     return true;
   }

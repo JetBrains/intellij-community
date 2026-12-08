@@ -18,9 +18,16 @@ public final class ShConfigurationType extends SimpleConfigurationType {
           NotNullLazyValue.lazy(() -> AllIcons.Nodes.Console));
   }
 
+  /**
+   * Creates the template with the default values. When {@link ShRunConfigurationNewEditor#isEnabled()},
+   * the template has the Command run kind. A new configuration gets the run kind of the template.
+   */
   @Override
   public @NotNull RunConfiguration createTemplateConfiguration(@NotNull Project project) {
     ShRunConfiguration configuration = new ShRunConfiguration(project, this, ShLanguage.INSTANCE.getID());
+    if (ShRunConfigurationNewEditor.isEnabled()) {
+      configuration.setExecuteScriptFile(false);
+    }
     String defaultShell = ShShellDetection.getDefaultShell(project);
     configuration.setInterpreterPath(defaultShell);
     String projectPath = project.getBasePath();

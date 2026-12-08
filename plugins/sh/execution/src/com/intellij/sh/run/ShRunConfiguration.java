@@ -73,16 +73,6 @@ public final class ShRunConfiguration extends LocatableConfigurationBase
   }
 
   /**
-   * Sets the Command source for a configuration that the user adds in the UI and edits in {@link ShRunConfigurationNewEditor}.
-   */
-  @Override
-  public void onNewConfigurationCreated() {
-    if (ShRunConfigurationNewEditor.isEnabled()) {
-      myExecuteScriptFile = false;
-    }
-  }
-
-  /**
    * Keeps only the cheap checks on the calling thread. The method can run after each typed character, so it must not touch the
    * file system. {@link AsyncPathVerdictCache} answers the existence question and the executable question, and it reports a problem
    * only for a verdict it already knows.
