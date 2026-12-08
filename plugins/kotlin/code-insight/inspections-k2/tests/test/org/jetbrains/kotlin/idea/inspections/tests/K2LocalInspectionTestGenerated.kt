@@ -20013,6 +20013,12 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("notApplicable_delegation.kt")
+            fun testNotApplicable_delegation() {
+                runTest("testData/inspectionsLocal/convertToValueClass/notApplicable_delegation.kt")
+            }
+
+            @Test
             @TestMetadata("notApplicable_explicitBackingField.kt")
             fun testNotApplicable_explicitBackingField() {
                 runTest("testData/inspectionsLocal/convertToValueClass/notApplicable_explicitBackingField.kt")
