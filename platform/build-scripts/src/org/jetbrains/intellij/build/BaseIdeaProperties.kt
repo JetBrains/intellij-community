@@ -54,6 +54,7 @@ val IDEA_BUNDLED_PLUGINS: PersistentList<String> = DEFAULT_BUNDLED_PLUGINS + per
   TomlPluginLayout.MAIN_MODULE_NAME,
   TomlPluginLayout.BASIC_PLUGIN_MAIN_MODULE_NAME,
   KotlinPluginBuilder.MAIN_KOTLIN_PLUGIN_MODULE,
+  KotlinPluginBuilder.BASIC_KOTLIN_PLUGIN_MODULE,
   "intellij.keymap.eclipse",
   "intellij.keymap.visualStudio",
   "intellij.keymap.netbeans",

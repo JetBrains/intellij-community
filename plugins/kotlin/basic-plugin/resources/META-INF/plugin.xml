@@ -1,0 +1,24 @@
+<idea-plugin allow-bundled-update="true" implementation-detail="true">
+  <id>org.jetbrains.kotlin.basic</id>
+  <name>Kotlin Basic Syntax Highlighting</name>
+  <description><![CDATA[
+    Adds basic support for Kotlin files, including syntax highlighting, formatting, and editor actions.
+  ]]></description>
+  <vendor>JetBrains</vendor>
+  <category>Languages</category>
+
+  <dependencies>
+    <plugin id="com.intellij.modules.lang"/>
+    <plugin id="com.intellij.java.basic"/>
+  </dependencies>
+
+  <content namespace="jetbrains">
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface" loading="embedded"/>
+    <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation" loading="embedded"/>
+    <module name="intellij.kotlin.highlighting.minimal" loading="required"/>
+    <module name="intellij.kotlin.formatter.minimal" loading="required"/>
+    <module name="intellij.kotlin.base.codeInsight.minimal" loading="required"/>
+    <module name="intellij.kotlin.base.resources" loading="required"/>
+    <module name="intellij.kotlin.frontend.split" loading="required"/>
+  </content>
+</idea-plugin>

@@ -42,6 +42,7 @@
       </library>
     </orderEntry>
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.implementation" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.scripting.common" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.scripting.jvm" scope="RUNTIME" />
   </component>

@@ -23,6 +23,7 @@
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="module" module-name="intellij.java.frontback.psi" scope="RUNTIME" />
     <orderEntry type="module-library" exported="">
       <library name="kotlinc.kotlin-analysis-api-syntax-surface" type="repository">
         <properties include-transitive-deps="false" maven-id="org.jetbrains.kotlin:kotlin-analysis-api-syntax-surface:2.5.20-dev-7429">

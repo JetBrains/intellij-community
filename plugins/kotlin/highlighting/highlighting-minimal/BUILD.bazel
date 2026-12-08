@@ -42,6 +42,7 @@ jvm_library(
         ["resource/**/*"],
     ),
     visibility = ["//visibility:public"],
+    runtime_deps = ["//java/basic-plugin"],
     deps = [
         # do not sort,
         "//platform/analysis-api:analysis",

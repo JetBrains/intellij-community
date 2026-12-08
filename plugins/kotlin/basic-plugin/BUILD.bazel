@@ -1,0 +1,69 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
+
+### auto-generated section `dev intellij.kotlin.basic.plugin` start
+dist_plugin(
+    content_modules = {
+        "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface": "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
+        "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation": "//libraries/kotlinc/kotlin-analysis-api-syntax-implementation:libraries-kotlinc-kotlin-analysis-api-syntax-implementation",
+        "intellij.kotlin.highlighting.minimal": "//plugins/kotlin/highlighting/highlighting-minimal:kotlin-highlighting-minimal",
+        "intellij.kotlin.formatter.minimal": "//plugins/kotlin/formatter/minimal",
+        "intellij.kotlin.base.codeInsight.minimal": "//plugins/kotlin/base/code-insight/minimal",
+        "intellij.kotlin.base.resources": "//plugins/kotlin/base/resources:kotlin-base-resources",
+        "intellij.kotlin.frontend.split": "//plugins/kotlin/kotlin.frontend:frontend-split",
+    },
+    descriptor = "resources/META-INF/plugin.xml",
+    jars = {
+        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface.jar": [
+            "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface",
+            "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface",
+        ],
+        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation.jar": [
+            "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation",
+            "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation",
+        ],
+        "lib/kotlin-basic-plugin.jar": ["intellij.kotlin.basic.plugin"],
+    },
+    library_descriptors = {
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation": "META-INF/analysis-api/analysis-api-syntax-implementation.xml",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface": "META-INF/analysis-api/analysis-api-syntax-surface.xml",
+    },
+    main_module = "intellij.kotlin.basic.plugin",
+    module_labels = {"intellij.kotlin.basic.plugin": "//plugins/kotlin/basic-plugin"},
+)
+### auto-generated section `dev intellij.kotlin.basic.plugin` end
+
+### auto-generated section `build intellij.kotlin.basic.plugin` start
+jvm_library(
+    name = "basic-plugin",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.kotlin.basic.plugin",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
+        "//libraries/kotlinc/kotlin-analysis-api-syntax-implementation:libraries-kotlinc-kotlin-analysis-api-syntax-implementation",
+        "//plugins/kotlin/highlighting/highlighting-minimal:kotlin-highlighting-minimal",
+        "//plugins/kotlin/formatter/minimal",
+        "//plugins/kotlin/base/code-insight/minimal",
+        "//plugins/kotlin/base/resources:kotlin-base-resources",
+        "//plugins/kotlin/kotlin.frontend:frontend-split",
+    ],
+)
+### auto-generated section `build intellij.kotlin.basic.plugin` end
+
+### auto-generated section `iml intellij.kotlin.basic.plugin` start
+jps_module(
+    name = "intellij.kotlin.basic.plugin",
+    descriptors = ["resources/META-INF/plugin.xml"],
+    target = "basic-plugin",
+)
+### auto-generated section `iml intellij.kotlin.basic.plugin` end

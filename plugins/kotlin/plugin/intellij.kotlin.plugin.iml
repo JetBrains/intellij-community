@@ -30,5 +30,6 @@
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.build.common" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.libraries.kotlinc.kotlin.daemon.client" scope="RUNTIME" />
     <orderEntry type="module" module-name="intellij.kotlin.jps.util.runtime" scope="RUNTIME" />
+    <orderEntry type="module" module-name="intellij.kotlin.basic.plugin" scope="RUNTIME" />
   </component>
 </module>

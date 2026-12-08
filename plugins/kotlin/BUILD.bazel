@@ -31,6 +31,7 @@ jvm_library(
     exports = [
         # do not sort,
         "//plugins/kotlin/plugin",
+        "//plugins/kotlin/basic-plugin",
         "//plugins/kotlin/base/util",
         "//plugins/kotlin/base/plugin",
         "//plugins/kotlin/base/indices",
@@ -188,11 +189,13 @@ jvm_library(
         "//plugins/kotlin/gradle/scripting",
         "//plugins/kotlin/base/kotlin.base.serialization",
         "//plugins/kotlin/references",
+        "//plugins/kotlin/kotlin.frontend:frontend-split",
     ],
     runtime_deps = [
         # do not sort,
         "//platform/bootstrap",
         "//plugins/kotlin/plugin",
+        "//plugins/kotlin/basic-plugin",
         "//plugins/kotlin/base/util",
         "//plugins/kotlin/base/plugin",
         "//plugins/kotlin/base/indices",
@@ -363,6 +366,7 @@ jvm_library(
         "//plugins/kotlin/gradle/scripting",
         "//plugins/kotlin/base/kotlin.base.serialization",
         "//plugins/kotlin/references",
+        "//plugins/kotlin/kotlin.frontend:frontend-split",
     ],
 )
 ### auto-generated section `build intellij.kotlin.plugin.community.main` end

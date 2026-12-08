@@ -1,0 +1,42 @@
+<idea-plugin visibility="internal">
+    <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
+    <dependencies>
+      <module name="intellij.kotlin.base.codeInsight.minimal"/>
+      <module name="intellij.kotlin.formatter.minimal"/>
+      <module name="intellij.kotlin.highlighting.minimal"/>
+      <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>
+      <module name="intellij.libraries.kotlinx.collections.immutable"/>
+      <module name="intellij.platform.analysis"/>
+      <module name="intellij.platform.core"/>
+      <module name="intellij.platform.core.impl"/>
+      <module name="intellij.platform.core.ui"/>
+      <module name="intellij.platform.editor.ui"/>
+      <module name="intellij.platform.ide.core"/>
+      <module name="intellij.platform.lang"/>
+      <module name="intellij.platform.lang.impl"/>
+      <module name="intellij.platform.langInjection"/>
+      <module name="intellij.platform.projectModel"/>
+    </dependencies>
+    <!-- endregion -->
+    <extensions defaultExtensionNs="com.intellij">
+        <!--suppress SplitModeXmlApiUsage -->
+        <targetElementEvaluator language="kotlin"
+                                implementationClass="org.jetbrains.kotlin.frontend.codeInsight.search.KotlinFrontendTargetElementEvaluator"
+                                id="kotlin.basic"/>
+
+        <lang.psiStructureViewFactory
+                language="kotlin"
+                implementationClass="org.jetbrains.kotlin.frontend.codeInsight.structureView.KotlinFrontendStructureViewFactory"
+                id="kotlin.basic"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="org.jetbrains.kotlin">
+        <smartEnterProcessorFixer
+                language="kotlin"
+                implementationClass="org.jetbrains.kotlin.idea.codeInsight.handlers.fixers.KotlinClassBodyFixer"
+                id="kotlin.basic"/>
+
+    </extensions>
+
+
+</idea-plugin>

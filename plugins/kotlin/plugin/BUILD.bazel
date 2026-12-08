@@ -7,10 +7,6 @@ load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
 ### auto-generated section `dev intellij.kotlin.plugin` start
 dist_plugin(
     content_modules = {
-        "intellij.kotlin.highlighting.minimal": "//plugins/kotlin/highlighting/highlighting-minimal:kotlin-highlighting-minimal",
-        "intellij.kotlin.formatter.minimal": "//plugins/kotlin/formatter/minimal",
-        "intellij.kotlin.base.codeInsight.minimal": "//plugins/kotlin/base/code-insight/minimal",
-        "intellij.kotlin.base.resources": "//plugins/kotlin/base/resources:kotlin-base-resources",
         "intellij.kotlin.formatter": "//plugins/kotlin/formatter",
         "intellij.kotlin.base.projectModel": "//plugins/kotlin/base/project-model",
         "intellij.kotlin.base.analysis.platform": "//plugins/kotlin/base/analysis-api-platform:kotlin-base-analysis-platform",
@@ -153,8 +149,6 @@ dist_plugin(
         "intellij.libraries.kotlin.gradle.plugin.idea.proto": "//libraries/kotlin/gradle-plugin-idea-proto:libraries-kotlin-gradle-plugin-idea-proto",
         "intellij.libraries.kotlin.gradle.plugin.idea.browser.debug": "//libraries/kotlin/gradle.plugin.idea.browser.debug",
         "intellij.kotlin.codeInsight.vcs": "//plugins/kotlin/code-insight/vcs",
-        "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface": "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
-        "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation": "//libraries/kotlinc/kotlin-analysis-api-syntax-implementation:libraries-kotlinc-kotlin-analysis-api-syntax-implementation",
         "intellij.libraries.kotlinc.kotlin.analysis.api.surface": "//libraries/kotlinc/kotlin-analysis-api-surface:libraries-kotlinc-kotlin-analysis-api-surface",
         "intellij.libraries.kotlinc.kotlin.analysis.api.implementation": "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation",
         "intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options": "//libraries/kotlinc/kotlin-analysis-api-implementation-cli-options:libraries-kotlinc-kotlin-analysis-api-implementation-cli-options",
@@ -193,8 +187,6 @@ dist_plugin(
 
 dist_complex_plugin(
     artifact_inputs = {
-        "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface",
-        "//libraries/kotlinc/kotlin-analysis-api-syntax-implementation:libraries-kotlinc-kotlin-analysis-api-syntax-implementation.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation",
         "//libraries/kotlinc/kotlin-analysis-api-implementation:libraries-kotlinc-kotlin-analysis-api-implementation.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.implementation",
         "//libraries/kotlinc/kotlin-analysis-api-implementation-cli-options:libraries-kotlinc-kotlin-analysis-api-implementation-cli-options.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options",
         "//libraries/kotlinc/kotlin-analysis-api-implementation-light-classes:libraries-kotlinc-kotlin-analysis-api-implementation-light-classes.jar": "intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes",
@@ -221,10 +213,6 @@ dist_complex_plugin(
     ],
     execution_version = 2,
     independent_artifacts = [
-        "//plugins/kotlin/highlighting/highlighting-minimal:kotlin-highlighting-minimal_content_module_jar",
-        "//plugins/kotlin/formatter/minimal:minimal_content_module_jar",
-        "//plugins/kotlin/base/code-insight/minimal:minimal_content_module_jar",
-        "//plugins/kotlin/base/resources:kotlin-base-resources_content_module_jar",
         "//plugins/kotlin/formatter:formatter_content_module_jar",
         "//plugins/kotlin/base/project-model:project-model_content_module_jar",
         "//plugins/kotlin/base/analysis-api-platform:kotlin-base-analysis-platform_content_module_jar",
@@ -386,8 +374,6 @@ dist_complex_plugin(
         "//plugins/kotlin/ide-kotlinc:ide-kotlinc_content_module_jar",
     ],
     libraries = {
-        "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface": "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface",
-        "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation": "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation",
         "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-kotlinc-kotlin-analysis-api-implementation": "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-kotlinc-kotlin-analysis-api-implementation",
         "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-cli-options-kotlinc-kotlin-analysis-api-implementation-cli-options": "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-cli-options-kotlinc-kotlin-analysis-api-implementation-cli-options",
         "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-light-classes-kotlinc-kotlin-analysis-api-implementation-light-classes": "@lib//:libraries-kotlinc-kotlin-analysis-api-implementation-light-classes-kotlinc-kotlin-analysis-api-implementation-light-classes",
@@ -414,8 +400,6 @@ dist_complex_plugin(
     },
     main_module = "intellij.kotlin.plugin",
     remainder_files = {
-        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"],
-        "lib/intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation"],
         "lib/modules/intellij.libraries.kotlinc.kotlin.analysis.api.implementation.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.implementation"],
         "lib/modules/intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.implementation.cli.options"],
         "lib/modules/intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes.jar": ["intellij.libraries.kotlinc.kotlin.analysis.api.implementation.light.classes"],
@@ -480,6 +464,7 @@ jvm_library(
         "//libraries/kotlinc/kotlin-build-common:libraries-kotlinc-kotlin-build-common",
         "//libraries/kotlinc/kotlin-daemon-client:libraries-kotlinc-kotlin-daemon-client",
         "//plugins/kotlin/jps/util/runtime",
+        "//plugins/kotlin/basic-plugin",
     ],
 )
 ### auto-generated section `build intellij.kotlin.plugin` end

@@ -4,18 +4,6 @@
     "variant": "",
     "assets": [
         {
-            "module": "intellij.kotlin.highlighting.minimal"
-        },
-        {
-            "module": "intellij.kotlin.formatter.minimal"
-        },
-        {
-            "module": "intellij.kotlin.base.codeInsight.minimal"
-        },
-        {
-            "module": "intellij.kotlin.base.resources"
-        },
-        {
             "module": "intellij.kotlin.formatter"
         },
         {
@@ -508,46 +496,6 @@
         },
         {
             "module": "intellij.kotlin.codeInsight.vcs"
-        },
-        {
-            "destination": "lib/intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface.jar",
-            "recipe": {
-                "sources": [
-                    {
-                        "input": "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface",
-                        "kind": "module",
-                        "filter": "module-v1"
-                    },
-                    {
-                        "input": "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface",
-                        "kind": "library",
-                        "filter": "library-v1"
-                    }
-                ],
-                "writer": {
-                    "mergeEntities": true
-                }
-            }
-        },
-        {
-            "destination": "lib/intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation.jar",
-            "recipe": {
-                "sources": [
-                    {
-                        "input": "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation",
-                        "kind": "module",
-                        "filter": "module-v1"
-                    },
-                    {
-                        "input": "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-implementation-kotlinc-kotlin-analysis-api-syntax-implementation",
-                        "kind": "library",
-                        "filter": "library-v1"
-                    }
-                ],
-                "writer": {
-                    "mergeEntities": true
-                }
-            }
         },
         {
             "destination": "lib/modules/intellij.libraries.kotlinc.kotlin.analysis.api.surface.jar",

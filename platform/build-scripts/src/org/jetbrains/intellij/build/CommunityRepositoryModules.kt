@@ -66,6 +66,7 @@ fun getCommunityRepositoryPlugins(): PersistentList<PluginLayout> {
     },
     CommunityKotlinPluginBuilder.kotlinPlugin(),
     CommunityKotlinPluginBuilder.kotlinScriptingPlugin(),
+    CommunityKotlinPluginBuilder.kotlinBasicPlugin(),
     // The relative paths below (`lib/maven3`, `lib/intellij.maven.server3`, ...) are a runtime contract, not an
     // internal packaging detail: the Maven plugin reads them back at runtime through
     // `MavenClasspathBuilder.addMavenServerLibraries` and `MavenDistributionsCache.resolveEmbeddedMavenHome`.

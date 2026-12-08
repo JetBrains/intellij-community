@@ -12,6 +12,7 @@
   <!-- The Kotlin plugin ships the same jsr223 engine and the same public intellij.kotlin.buildToolsRuntime module.
        The two plugins must never load together, so this plugin gives way to the Kotlin plugin. -->
   <incompatible-with>org.jetbrains.kotlin</incompatible-with>
+  <incompatible-with>org.jetbrains.kotlin.basic</incompatible-with>
 
   <!-- kotlin.jsr223 is included in kotlin plugin as well. To avoid conflicts, it's private and is not included in the common namespace -->
   <content>

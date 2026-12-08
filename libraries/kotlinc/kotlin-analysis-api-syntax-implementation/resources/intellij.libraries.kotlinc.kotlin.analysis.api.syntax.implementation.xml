@@ -1,5 +1,9 @@
 <idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude" visibility="public">
   <xi:include href="/META-INF/analysis-api/analysis-api-syntax-implementation.xml"/>
+  <extensions defaultExtensionNs="com.intellij">
+    <lang.parserDefinition language="kotlin" implementationClass="org.jetbrains.kotlin.parsing.KotlinParserDefinition"/>
+    <fileType name="ARCHIVE" extensions="klib"/>
+  </extensions>
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
     <module name="intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface"/>

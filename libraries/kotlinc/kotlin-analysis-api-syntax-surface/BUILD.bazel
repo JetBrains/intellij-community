@@ -23,7 +23,11 @@ jvm_library(
     ),
     visibility = ["//visibility:public"],
     exports = ["@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface"],
-    runtime_deps = ["@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface"],
+    runtime_deps = [
+        # do not sort,
+        "//java/java-frontback-psi-api:frontback-psi",
+        "@lib//:libraries-kotlinc-kotlin-analysis-api-syntax-surface-kotlinc-kotlin-analysis-api-syntax-surface",
+    ],
 )
 ### auto-generated section `build intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface` end
 

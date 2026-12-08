@@ -24,13 +24,12 @@ abstract class KotlinPluginBuilder(val kind: KotlinPluginKind = System.getProper
      * Module which contains META-INF/plugin.xml
      */
     const val MAIN_KOTLIN_PLUGIN_MODULE: String = "intellij.kotlin.plugin"
+    const val BASIC_KOTLIN_PLUGIN_MODULE: String = "intellij.kotlin.basic.plugin"
 
     private val KOTLINC_LIBRARY_MODULES = java.util.List.of(
       "intellij.libraries.kotlinc.kotlin.analysis.api.implementation",
       "intellij.libraries.kotlinc.kotlin.analysis.api.platform.interface",
       "intellij.libraries.kotlinc.kotlin.analysis.api.scripting.support",
-      "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation",
-      "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface",
       "intellij.libraries.kotlinc.kotlin.script.runtime",
       "intellij.libraries.kotlinc.kotlin.scripting.common",
       "intellij.libraries.kotlinc.kotlin.scripting.compiler.impl",
@@ -101,6 +100,14 @@ abstract class KotlinPluginBuilder(val kind: KotlinPluginKind = System.getProper
     }
   }
 
+  fun kotlinBasicPlugin(): PluginLayout {
+    return PluginLayout.pluginAuto(listOf(
+      BASIC_KOTLIN_PLUGIN_MODULE,
+      "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.implementation",
+      "intellij.libraries.kotlinc.kotlin.analysis.api.syntax.surface",
+    ))
+  }
+
   fun basePluginsAndLibraries(spec: PluginLayout.PluginLayoutSpec) {
     spec.withModules(KOTLINC_LIBRARY_MODULES)
     for (libraryName in LIBRARIES_UNPACKED) {
@@ -120,7 +127,7 @@ abstract class KotlinPluginBuilder(val kind: KotlinPluginKind = System.getProper
         options = BuildOptions(enableEmbeddedFrontend = false),
         lifetime = lifetime,
       )
-      createBuildTasks(context).buildNonBundledPlugins(listOf(MAIN_KOTLIN_PLUGIN_MODULE))
+      createBuildTasks(context).buildNonBundledPlugins(listOf(BASIC_KOTLIN_PLUGIN_MODULE, MAIN_KOTLIN_PLUGIN_MODULE))
     }
   }
 
