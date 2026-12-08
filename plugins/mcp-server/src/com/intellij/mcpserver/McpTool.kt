@@ -1,6 +1,9 @@
 package com.intellij.mcpserver
 
+import com.intellij.mcpserver.annotations.McpToolApi
+import com.intellij.mcpserver.annotations.McpToolApiVersion
 import kotlinx.serialization.json.JsonObject
+import org.jetbrains.annotations.ApiStatus
 import kotlin.coroutines.CoroutineContext
 
 interface McpTool {
@@ -21,6 +24,14 @@ interface McpTool {
    */
   val isEnabledByDefault: Boolean
     get() = true
+
+  /**
+   * The `execute_tool` command contract that the router serves this tool with. See [McpToolApi].
+   * A tool that does not come from a toolset function reads no annotation, so it must override this to be V2.
+   */
+  @get:ApiStatus.Experimental
+  val apiVersion: McpToolApiVersion
+    get() = McpToolApiVersion.V1
 
   /**
    * Descriptor of the tool: name, description, and input parameters.

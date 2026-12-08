@@ -9,8 +9,9 @@ import com.intellij.mcpserver.McpToolCallId
 import com.intellij.mcpserver.McpToolset
 import com.intellij.mcpserver.annotations.McpDescription
 import com.intellij.mcpserver.annotations.McpTool
+import com.intellij.mcpserver.annotations.McpToolApiVersion
 import com.intellij.mcpserver.impl.McpServerServiceImpl
-import com.intellij.mcpserver.impl.util.McpServerJson
+import com.intellij.mcpserver.impl.util.parseAsStructuredJson
 import com.intellij.mcpserver.mcpCallInfo
 import com.intellij.mcpserver.mcpCallOwnerIdsOf
 import com.intellij.mcpserver.mcpFail
@@ -37,7 +38,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -131,8 +131,10 @@ class UniversalToolset : McpToolset {
       val tool = findTool(parsedCommand.toolName, resolveRouterTools(), dispatchEvent)
         .also { dispatchEvent.recordFound(it.descriptor.name) }
 
-      val jsonArgs = buildArguments(tool, parsedCommand.args, dispatchEvent)
-      val result = invokeTool(tool, jsonArgs)
+      val result = when (tool.apiVersion) {
+        McpToolApiVersion.V1 -> invokeTool(tool, buildArguments(tool, parsedCommand.args, dispatchEvent))
+        McpToolApiVersion.V2 -> executeV2(tool, command, dispatchEvent)
+      }
 
       dispatchEvent.recordSuccess()
       return result
@@ -190,6 +192,34 @@ class UniversalToolset : McpToolset {
       .map { (candidate, _) -> candidate }
       .take(MAX_TOOL_NAME_SUGGESTIONS)
       .toList()
+  }
+
+  private suspend fun executeV2(tool: McpToolDef, command: String, dispatchEvent: ExecuteToolDispatchEvent): String {
+    val properties = tool.descriptor.inputSchema.propertiesSchema
+    val (args, format) = try {
+      val tokens = ExecuteToolV2.tokenizeArgs(command)
+      if (ExecuteToolV2.wantsDescription(properties, tokens)) return ExecuteToolV2.describeTool(tool)
+      ExecuteToolV2.extractFormat(properties, tokens)
+    }
+    catch (e: McpExpectedError) {
+      dispatchEvent.recordReject(McpDispatchRejectReason.ARGUMENTS_NOT_PARSEABLE)
+      throw e
+    }
+    val jsonArgs = try {
+      ExecuteToolV2.parseArgs(tool, args)
+    }
+    catch (e: McpExpectedError) {
+      dispatchEvent.recordReject(McpDispatchRejectReason.ARGUMENTS_NOT_PARSEABLE)
+      throw e
+    }
+    val (unknown, missing) = ExecuteToolV2.checkArgs(tool, jsonArgs)
+    if (unknown.isNotEmpty() || missing.isNotEmpty()) {
+      // An unknown flag has no reason of its own, so it shares ARGUMENTS_NOT_PARSEABLE.
+      dispatchEvent.recordReject(if (missing.isNotEmpty()) McpDispatchRejectReason.MISSING_REQUIRED_PARAMETERS
+                                 else McpDispatchRejectReason.ARGUMENTS_NOT_PARSEABLE)
+      mcpFail(ExecuteToolV2.usageError(tool, passed = jsonArgs.keys, unknown = unknown, missing = missing))
+    }
+    return ExecuteToolV2.render(tool, format, invokeTool(tool, jsonArgs))
   }
 
   private fun buildArguments(tool: McpToolDef, rawArgs: List<String>, dispatchEvent: ExecuteToolDispatchEvent): JsonObject {
@@ -359,24 +389,6 @@ class UniversalToolset : McpToolset {
       "object" -> parseAsStructuredJson(paramName, value, "object") { it is JsonObject || it is JsonArray }
       else -> JsonPrimitive(value)
     }
-  }
-
-  private fun parseAsStructuredJson(
-    paramName: String,
-    value: String,
-    typeName: String,
-    predicate: (JsonElement) -> Boolean,
-  ): JsonElement {
-    val parsed = try {
-      McpServerJson.parseToJsonElement(value)
-    }
-    catch (e: SerializationException) {
-      mcpFail("Parameter '$paramName' expects a JSON $typeName, got: $value (${e.message})")
-    }
-    if (!predicate(parsed)) {
-      mcpFail("Parameter '$paramName' expects a JSON $typeName, got ${parsed::class.simpleName}: $value")
-    }
-    return parsed
   }
 
   /**

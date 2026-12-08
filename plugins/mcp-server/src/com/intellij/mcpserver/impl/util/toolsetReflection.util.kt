@@ -5,6 +5,8 @@ import com.intellij.mcpserver.McpToolDescriptor
 import com.intellij.mcpserver.McpToolset
 import com.intellij.mcpserver.annotations.McpDescription
 import com.intellij.mcpserver.annotations.McpTool
+import com.intellij.mcpserver.annotations.McpToolApi
+import com.intellij.mcpserver.annotations.McpToolApiVersion
 import com.intellij.mcpserver.annotations.McpToolHintValue
 import com.intellij.mcpserver.annotations.McpToolHints
 import com.intellij.mcpserver.impl.ReflectionCallableMcpTool
@@ -16,6 +18,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import org.jetbrains.annotations.Nls
+import kotlin.reflect.KCallable
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
 import kotlin.reflect.KParameter
@@ -315,6 +318,17 @@ private fun toolAnnotationCandidates(function: KFunction<*>): Sequence<KFunction
     yield(function)
     yieldAll(getImplementedMethods(function))
   }
+}
+
+/**
+ * The command contract of a reflected tool: the [McpToolApi] on the function or on a method it implements,
+ * then the one on the class of [thisRef], then [McpToolApiVersion.V1].
+ */
+internal fun resolveToolApiVersion(callable: KCallable<*>, thisRef: Any?): McpToolApiVersion {
+  if (callable is KFunction<*>) {
+    toolAnnotationCandidates(callable).firstNotNullOfOrNull { it.findAnnotation<McpToolApi>() }?.let { return it.version }
+  }
+  return thisRef?.let { it::class.findAnnotation<McpToolApi>()?.version } ?: McpToolApiVersion.V1
 }
 
 private fun getToolMethodAndAnnotation(function: KFunction<*>): Pair<KFunction<*>, McpTool>? {
