@@ -513,6 +513,11 @@
                      groupPathKey="inspections.group.path"
                      key="inspections.jcomponent.data.provider.display.name" groupKey="inspections.group.code" enabledByDefault="true"
                      level="WARNING" implementationClass="org.jetbrains.idea.devkit.inspections.JComponentDataProviderInspection"/>
+    <localInspection language="JVM"
+                     groupPathKey="inspections.group.path"
+                     key="inspections.navigate.without.navigate.async.display.name" groupKey="inspections.group.code"
+                     enabledByDefault="true" level="WARNING"
+                     implementationClass="org.jetbrains.idea.devkit.inspections.NavigateWithoutNavigateAsyncInspection"/>
 
     <localInspection language="JVM" enabledByDefault="true" level="ERROR" shortName="ExtensionRegisteredAsServiceOrComponent"
                      key="inspection.extension.registered.as.service.or.component.display.name"

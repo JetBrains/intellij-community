@@ -205,6 +205,10 @@
       "codeQualityCategory": "Reliability"
     },
     {
+      "id": "NavigateWithoutNavigateAsync",
+      "codeQualityCategory": "Performance"
+    },
+    {
       "id": "ApplicationServiceAsStaticFinalFieldOrProperty",
       "codeQualityCategory": "Reliability"
     },

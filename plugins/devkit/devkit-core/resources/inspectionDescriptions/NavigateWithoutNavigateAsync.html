@@ -1,0 +1,27 @@
+<html>
+<body>
+Reports an override of <code>navigate</code> that the platform cannot call without a wait on the EDT.
+<p>
+  A subclass of <code>OpenFileDescriptor</code> which overrides <code>navigate(boolean)</code> and does not
+  implement <code>com.intellij.platform.ide.navigation.AsyncNavigatable</code>.
+  The base <code>OpenFileDescriptor</code> opens the file without a wait on the EDT.
+  With the override, <code>requestNavigate(boolean)</code> and <code>NavigationService</code> call the override on the EDT,
+  causing unnecessary delay.
+</p>
+<p>
+  To run code before or after the navigation, put it in the caller.
+  In Kotlin, a suspend-friendly solution is to implement <code>AsyncNavigatable</code>.
+  Its <code>navigateAsync</code> calls the suspending <code>FileNavigator.navigate(descriptor, requestFocus, requestedEditor)</code>.
+</p>
+<p>
+  A subclass of a class that implements <code>AsyncNavigatable</code>.
+  The subclass overrides <code>navigate(boolean)</code> or <code>navigate(boolean, boolean)</code>,
+  and it has no <code>navigateAsync</code> of its own.
+  The platform calls <code>navigateAsync</code> of the superclass. That function skips the new <code>navigate</code>, or it runs
+  the new <code>navigate</code> on the EDT.
+  Override both functions.
+</p>
+<!-- tooltip end -->
+<p><small>New in 2027.1</small></p>
+</body>
+</html>
