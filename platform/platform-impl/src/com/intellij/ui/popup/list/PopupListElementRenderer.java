@@ -33,6 +33,7 @@ import com.intellij.util.ui.GridBag;
 import com.intellij.util.ui.JBEmptyBorder;
 import com.intellij.util.ui.JBInsets;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.NamedColorUtil;
 import com.intellij.util.ui.UIUtil;
 import com.intellij.util.ui.UpdateScaleHelper;
 import com.intellij.util.ui.accessibility.AccessibleContextUtil;
@@ -157,8 +158,6 @@ public class PopupListElementRenderer<E> extends GroupedItemsListRenderer<E> {
     secondary.setBorder(secondaryBorder);
 
     mySecondaryTextLabel = new JLabel();
-    mySecondaryTextLabel.setEnabled(false);
-    mySecondaryTextLabel.setForeground(UIManager.getColor("MenuItem.acceleratorForeground"));
     secondary.add(mySecondaryTextLabel, BorderLayout.EAST);
 
     mySecondaryIconLabel = new JLabel();
@@ -426,8 +425,7 @@ public class PopupListElementRenderer<E> extends GroupedItemsListRenderer<E> {
       if (ExperimentalUI.isNewUI()) {
         mySecondaryTextLabel.setBorder(JBUI.Borders.emptyLeft(Strings.isEmpty(valueLabelText) ? 0 : 6));
       }
-      boolean selected = isSelected && isSelectable && !nextStepButtonSelected;
-      setForegroundSelected(mySecondaryTextLabel, selected);
+      mySecondaryTextLabel.setForeground(!isSelectable ? UIUtil.getLabelDisabledForeground() : NamedColorUtil.getInactiveTextColor());
     }
 
     if (mySecondaryIconLabel != null) {
