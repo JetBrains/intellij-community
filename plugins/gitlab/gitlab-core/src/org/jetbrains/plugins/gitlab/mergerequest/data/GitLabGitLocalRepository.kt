@@ -1,7 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.plugins.gitlab.mergerequest.data
 
-import com.intellij.collaboration.async.withInitial
 import com.intellij.collaboration.ui.codereview.commits.CodeReviewCommit
 import com.intellij.collaboration.ui.codereview.commits.toCodeReviewCommit
 import com.intellij.collaboration.util.ComputedResult
@@ -114,7 +113,7 @@ internal class GitLabGitLocalRepository(private val remote: GitRemoteUrlCoordina
     GitLabMergeRequestBranchUtil.fetchAndCheckoutBranch(remote, details)
   }
 
-  override fun isCheckedOut(details: GitLabMergeRequestFullDetails): Flow<Boolean> = changes.withInitial(Unit).map {
+  override fun isCheckedOut(details: GitLabMergeRequestFullDetails): Flow<Boolean> = repository.infoFlow().map {
     val sourceRemote = details.getSourceRemoteDescriptor(remote)
     if (sourceRemote != null) {
       GitRemoteBranchesUtil.testRemoteBranchCheckedOut(repository, sourceRemote, details.sourceBranch)
