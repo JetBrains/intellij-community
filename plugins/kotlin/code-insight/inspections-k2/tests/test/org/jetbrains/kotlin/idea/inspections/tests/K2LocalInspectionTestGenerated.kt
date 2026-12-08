@@ -15569,6 +15569,18 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("boundCallableReferenceReceiverProperty.kt")
+            fun testBoundCallableReferenceReceiverProperty() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceReceiverProperty.kt")
+            }
+
+            @Test
+            @TestMetadata("boundCallableReferenceReceiverPropertyEscapedClassName.kt")
+            fun testBoundCallableReferenceReceiverPropertyEscapedClassName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceReceiverPropertyEscapedClassName.kt")
+            }
+
+            @Test
             @TestMetadata("callableReferenceWithoutReceiver.kt")
             fun testCallableReferenceWithoutReceiver() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/callableReferenceWithoutReceiver.kt")

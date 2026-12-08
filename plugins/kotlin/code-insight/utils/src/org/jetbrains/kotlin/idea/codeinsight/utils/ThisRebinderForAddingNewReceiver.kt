@@ -42,7 +42,7 @@ object ThisRebinderForAddingNewReceiver {
                 element is KtNameReferenceExpression
                         && (element.parent as? KtCallExpression)?.calleeExpression != element
                         && (element.parent as? KtQualifiedExpression)?.selectorExpression != element
-                        && (element.parent as? KtCallableReferenceExpression)?.receiverExpression == null -> {
+                        && !element.isReferenceOfCallableReferenceWithReceiver() -> {
                     nonDotCalls += element
                 }
 
@@ -86,7 +86,7 @@ object ThisRebinderForAddingNewReceiver {
 
         for (call in context.callsToAddImplicitReceiver) {
             val psi = call.call.element ?: continue
-            val callableReference = psi.parent as? KtCallableReferenceExpression
+            val callableReference = (psi.parent as? KtCallableReferenceExpression)?.takeIf { it.callableReference == psi }
             if (callableReference != null) {
                 replacements[callableReference] = callableReference.replaced(
                     ktPsiFactory.createExpression("this@${call.labelToAdd}::${psi.text}")
@@ -110,6 +110,11 @@ object ThisRebinderForAddingNewReceiver {
         }
 
         return replacements
+    }
+
+    private fun KtNameReferenceExpression.isReferenceOfCallableReferenceWithReceiver(): Boolean {
+        val callableReference = parent as? KtCallableReferenceExpression ?: return false
+        return callableReference.callableReference == this && callableReference.receiverExpression != null
     }
 
     private fun KtPsiFactory.createQualifiedThisAccess(thisLabelName: String, selector: KtExpression): KtQualifiedExpression {
