@@ -65,6 +65,7 @@ internal class ShRunConfigurationNewEditorTest {
     source.shConfiguration.apply {
       isExecuteScriptFile = true
       scriptPath = "/work/run.sh"
+      interpreterPath = "/usr/local/bin/zsh"
       interpreterOptions = "-x"
       scriptOptions = "--fast"
       scriptWorkingDirectory = "/work"
@@ -85,6 +86,7 @@ internal class ShRunConfigurationNewEditorTest {
     val configuration = target.shConfiguration
     assertThat(configuration.isExecuteScriptFile).isTrue()
     assertThat(configuration.scriptPath).isEqualTo("/work/run.sh")
+    assertThat(configuration.interpreterPath).isEqualTo("/usr/local/bin/zsh")
     assertThat(configuration.interpreterOptions).isEqualTo("-x")
     assertThat(configuration.scriptOptions).isEqualTo("--fast")
     assertThat(configuration.scriptWorkingDirectory).isEqualTo("/work")
@@ -102,6 +104,7 @@ internal class ShRunConfigurationNewEditorTest {
     source.shConfiguration.apply {
       isExecuteScriptFile = true
       scriptPath = "/work/run.sh"
+      interpreterPath = "/usr/local/bin/zsh"
       interpreterOptions = "-x"
       scriptOptions = "--fast"
       envData = EnvironmentVariablesData.create(mapOf("MODE" to "test"), true)
@@ -110,7 +113,8 @@ internal class ShRunConfigurationNewEditorTest {
 
     withEditor { editor ->
       reset(editor, source)
-      for (key in listOf("sh.run.light.option.interpreter.options",
+      for (key in listOf("sh.run.light.option.interpreter.path",
+                         "sh.run.light.option.interpreter.options",
                          "sh.run.light.option.arguments",
                          "sh.run.light.option.environment.variables")) {
         removeOption(editor, ShBundle.message(key))
@@ -119,6 +123,7 @@ internal class ShRunConfigurationNewEditorTest {
     }
 
     val configuration = target.shConfiguration
+    assertThat(configuration.interpreterPath).isEmpty()
     assertThat(configuration.interpreterOptions).isEmpty()
     assertThat(configuration.scriptOptions).isEmpty()
     assertThat(configuration.envData).isEqualTo(EnvironmentVariablesData.DEFAULT)
@@ -126,11 +131,12 @@ internal class ShRunConfigurationNewEditorTest {
   }
 
   @Test
-  fun `a command keeps the interpreter options and the arguments of the script`(): Unit = timeoutRunBlocking {
+  fun `a command keeps the interpreter path, the interpreter options and the arguments of the script`(): Unit = timeoutRunBlocking {
     val source = createSettings()
     source.shConfiguration.apply {
       isExecuteScriptFile = false
       scriptText = "echo test"
+      interpreterPath = "/usr/local/bin/zsh"
       interpreterOptions = "-x"
       scriptOptions = "--fast"
     }
@@ -144,8 +150,26 @@ internal class ShRunConfigurationNewEditorTest {
     val configuration = target.shConfiguration
     assertThat(configuration.isExecuteScriptFile).isFalse()
     assertThat(configuration.scriptText).isEqualTo("echo test")
+    assertThat(configuration.interpreterPath).isEqualTo("/usr/local/bin/zsh")
     assertThat(configuration.interpreterOptions).isEqualTo("-x")
     assertThat(configuration.scriptOptions).isEqualTo("--fast")
+  }
+
+  @Test
+  fun `the popup shows the interpreter path between the environment variables and the interpreter options`(): Unit = timeoutRunBlocking {
+    val texts = withContext(Dispatchers.EDT) {
+      val editor = ShRunConfigurationNewEditor(project)
+      try {
+        editor.createModifyOptionsGroup().childActionsOrStubs.filterIsInstance<ToggleAction>().map { it.templateText }
+      }
+      finally {
+        Disposer.dispose(editor)
+      }
+    }
+
+    assertThat(texts).containsSequence(ShBundle.message("sh.run.light.option.environment.variables"),
+                                       ShBundle.message("sh.run.light.option.interpreter.path"),
+                                       ShBundle.message("sh.run.light.option.interpreter.options"))
   }
 
   @Test

@@ -102,6 +102,7 @@ class ShRunConfigurationNewEditor(private val project: Project) :
   private lateinit var runKindPlaceholder: Placeholder
   private val scriptPathField = createScriptPathField()
   private val scriptTextField = createScriptTextField()
+  private val interpreterPathField = createInterpreterPathField()
   private val interpreterOptionsField = createCommandLineField(ShBundle.message("sh.run.light.interpreter.options.placeholder"))
   private val argumentsField = createCommandLineField(ShBundle.message("sh.run.light.arguments.placeholder"))
   private val environmentVariablesField = EnvironmentVariablesTextFieldWithBrowseButton(project).apply {
@@ -127,12 +128,14 @@ class ShRunConfigurationNewEditor(private val project: Project) :
     runKindComboBox.item = if (configuration.isExecuteScriptFile) RunKind.SCRIPT else RunKind.COMMAND
     scriptPathField.text = configuration.scriptPath.orEmpty()
     scriptTextField.text = configuration.scriptText.orEmpty()
+    interpreterPathField.text = configuration.interpreterPath.orEmpty()
     interpreterOptionsField.text = configuration.interpreterOptions.orEmpty()
     argumentsField.text = configuration.scriptOptions.orEmpty()
     workingDirectoryField.text = configuration.scriptWorkingDirectory.orEmpty()
     val envData = configuration.envData ?: EnvironmentVariablesData.DEFAULT
     environmentVariablesField.data = envData
 
+    storeOption(ShRunOption.INTERPRETER_PATH, interpreterPathField.text.isNotEmpty())
     storeOption(ShRunOption.INTERPRETER_OPTIONS, interpreterOptionsField.text.isNotEmpty())
     storeOption(ShRunOption.ARGUMENTS, argumentsField.text.isNotEmpty())
     storeOption(ShRunOption.ENVIRONMENT_VARIABLES, envData.envs.isNotEmpty() || !envData.isPassParentEnvs)
@@ -145,6 +148,7 @@ class ShRunConfigurationNewEditor(private val project: Project) :
     configuration.isExecuteScriptFile = runKindComboBox.item == RunKind.SCRIPT
     configuration.scriptPath = scriptPathField.text
     configuration.scriptText = scriptTextField.text
+    configuration.interpreterPath = if (isOptionSelected(ShRunOption.INTERPRETER_PATH)) interpreterPathField.text else ""
     configuration.interpreterOptions = if (isOptionSelected(ShRunOption.INTERPRETER_OPTIONS)) interpreterOptionsField.text else ""
     configuration.scriptOptions = if (isOptionSelected(ShRunOption.ARGUMENTS)) argumentsField.text else ""
     configuration.scriptWorkingDirectory = workingDirectoryField.text
@@ -159,7 +163,7 @@ class ShRunConfigurationNewEditor(private val project: Project) :
    */
   private fun isOptionAvailable(option: ShRunOption): Boolean {
     return when (option) {
-      ShRunOption.INTERPRETER_OPTIONS, ShRunOption.ARGUMENTS -> runKindComboBox.item == RunKind.SCRIPT
+      ShRunOption.INTERPRETER_PATH, ShRunOption.INTERPRETER_OPTIONS, ShRunOption.ARGUMENTS -> runKindComboBox.item == RunKind.SCRIPT
       ShRunOption.ENVIRONMENT_VARIABLES, ShRunOption.BEFORE_LAUNCH -> true
     }
   }
@@ -262,6 +266,10 @@ class ShRunConfigurationNewEditor(private val project: Project) :
       updateRunKindPlaceholder()
     }
       .layout(RowLayout.LABEL_ALIGNED)
+    optionRows[ShRunOption.INTERPRETER_PATH] = row(ShBundle.message("sh.run.interpreter.path")) {
+      cell(interpreterPathField)
+        .align(AlignX.FILL)
+    }
     optionRows[ShRunOption.INTERPRETER_OPTIONS] = row(ShBundle.message("sh.run.interpreter.options")) {
       cell(interpreterOptionsField)
         .align(AlignX.FILL)
@@ -315,6 +323,13 @@ class ShRunConfigurationNewEditor(private val project: Project) :
       .withEnvironmentRestricted(true))
     textField.columns = COLUMNS_SHORT
     accessibleContext.accessibleName = ShBundle.message("sh.run.execute.script.file")
+    CommonParameterFragments.setMonospaced(textField)
+  }
+
+  private fun createInterpreterPathField(): TextFieldWithBrowseButton = TextFieldWithBrowseButton().apply {
+    addBrowseFolderListener(project, FileChooserDescriptorFactory.singleFile()
+      .withTitle(ShBundle.message("sh.label.choose.interpreter"))
+      .withEnvironmentRestricted(true))
     CommonParameterFragments.setMonospaced(textField)
   }
 
@@ -386,6 +401,9 @@ class ShRunConfigurationNewEditor(private val project: Project) :
     OptionAction(ShRunOption.ENVIRONMENT_VARIABLES,
                  ShBundle.messagePointer("sh.run.light.option.environment.variables"),
                  ShBundle.messagePointer("sh.run.light.option.environment.variables.description")),
+    OptionAction(ShRunOption.INTERPRETER_PATH,
+                 ShBundle.messagePointer("sh.run.light.option.interpreter.path"),
+                 null),
     OptionAction(ShRunOption.INTERPRETER_OPTIONS,
                  ShBundle.messagePointer("sh.run.light.option.interpreter.options"),
                  ShBundle.messagePointer("sh.run.light.option.interpreter.options.description")),
@@ -420,8 +438,8 @@ class ShRunConfigurationNewEditor(private val project: Project) :
   private inner class OptionAction(
     private val option: ShRunOption,
     text: Supplier<@Nls String>,
-    description: Supplier<@Nls String>,
-  ) : DumbAwareToggleAction(text, description, null) {
+    description: Supplier<@Nls String>?,
+  ) : DumbAwareToggleAction(text, description ?: Supplier { null }, null) {
     override fun update(e: AnActionEvent) {
       super.update(e)
       e.presentation.isEnabledAndVisible = isOptionAvailable(option)
@@ -493,6 +511,7 @@ private class ShTagsPanel : JPanel(WrapLayout(FlowLayout.LEADING, JBUI.scale(TAG
  */
 private enum class ShRunOption {
   ENVIRONMENT_VARIABLES,
+  INTERPRETER_PATH,
   INTERPRETER_OPTIONS,
   ARGUMENTS,
   BEFORE_LAUNCH
