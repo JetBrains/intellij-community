@@ -31,6 +31,10 @@ public interface BlocksDatabase extends Flushable, Closeable, DatabaseMetricsPro
   @Override
   void flush() throws IOException;
 
+  /// Forces all completed changes to the disk, regardless of the database fsync configuration.
+  /// Could be slow: chunks are fsync-ed without blocking chunk operations, but the catalog fsync blocks catalog operations
+  void fsync() throws IOException;
+
   /// @return true after the database stops accepting operations
   boolean isClosed();
 

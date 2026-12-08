@@ -241,7 +241,8 @@ public final class BlocksDatabaseImpl implements BlocksDatabase {
     }
   }
 
-  private void fsync() throws IOException {
+  @Override
+  public void fsync() throws IOException {
     databaseChunks.fsync();
     databaseCatalog.fsync();
   }

@@ -17,6 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.Closeable;
 import java.io.Flushable;
 import java.io.IOException;
+import java.nio.channels.ClosedChannelException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -521,10 +522,20 @@ final class DatabaseChunks implements Closeable, Flushable {
 
   /// Only for use from [BlocksDatabaseImpl]
   void fsync() throws IOException {
+    // fsync is slow, so call it outside the .lock
+    // Doesn't fsync the database _directory_ currently: the new chunks' directory entries may need that in the future
+    // (a file entry could be lost on OS crash even if the file content is fsync-ed)
+    List<DatabaseChunk> chunksSnapshot;
     synchronized (lock) {
       ensureNotClosed();
-      for (var chunk : chunksById.values()) {
+      chunksSnapshot = List.copyOf(chunksById.values());
+    }
+    for (var chunk : chunksSnapshot) {
+      try {
         chunk.fsync();
+      }
+      catch (ClosedChannelException e) {
+        //The chunk was retired and released (or the database was closed) after the snapshot was taken: nothing to persist
       }
     }
   }

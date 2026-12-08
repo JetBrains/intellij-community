@@ -239,6 +239,11 @@ public final class DurableDatabaseImpl implements DurableDatabase {
   }
 
   @Override
+  public void fsync() throws IOException {
+    blocksDatabase.fsync();
+  }
+
+  @Override
   public boolean isClosed() {
     synchronized (lock) {
       return closed;

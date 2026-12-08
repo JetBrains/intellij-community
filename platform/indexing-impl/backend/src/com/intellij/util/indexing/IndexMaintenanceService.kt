@@ -278,14 +278,27 @@ class IndexMaintenanceService(scope: CoroutineScope) : IndexMaintenance<DurableD
       LOG.warn("Regular index housekeeping failed", e)
       return false
     }
+
     if (!started) {
       LOG.info("Regular index housekeeping skipped because the database provider changed or maintenance is already in progress")
       return false
     }
+
     if (!completed || cancellationRequested.asBoolean) {
       LOG.info("Regular index housekeeping cancelled")
       return false
     }
+
+    try {
+      // The only regular place to fsync: the data is persisted at least once per maintenance round
+      // (a failure is not critical, and must not prevent the rest of the maintenance)
+      withContext(Dispatchers.IO) { provider.fsync() }
+    }
+    catch (e: Exception) {
+      rethrowControlFlowException(e)
+      LOG.warn("Index database fsync failed", e)
+    }
+
     val providerIsActive = synchronized(lock) {
       activeProvider === provider && activeHousekeepingRunner === housekeepingRunner
     }

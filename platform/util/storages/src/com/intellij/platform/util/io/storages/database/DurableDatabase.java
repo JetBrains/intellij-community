@@ -46,6 +46,12 @@ public interface DurableDatabase extends Flushable, Closeable, DatabaseMetricsPr
   @Override
   void flush() throws IOException;
 
+  /**
+   * Forces all completed changes to the disk, regardless of the factory fsync configuration.
+   * Could be slow: do not call it on a latency-sensitive thread
+   */
+  void fsync() throws IOException;
+
   /** @return true after the database stops accepting operations */
   boolean isClosed();
 

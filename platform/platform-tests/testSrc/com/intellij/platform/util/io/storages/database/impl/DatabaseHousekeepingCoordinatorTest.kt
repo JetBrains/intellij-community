@@ -512,6 +512,8 @@ class DatabaseHousekeepingCoordinatorTest {
 
     override fun flush() = Unit
 
+    override fun fsync() = Unit
+
     override fun isClosed(): Boolean = closed
 
     override fun metrics(snapshotMetrics: Boolean): DatabaseMetrics = DatabaseMetrics.DUMMY

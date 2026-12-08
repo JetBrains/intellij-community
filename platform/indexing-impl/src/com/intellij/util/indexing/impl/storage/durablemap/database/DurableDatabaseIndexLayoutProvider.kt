@@ -148,6 +148,18 @@ class DurableDatabaseIndexLayoutProvider @JvmOverloads constructor(
     val _ = lazyDatabaseHolder.value
   }
 
+  /**
+   * Forces the database content to disk, if the database is open: does nothing otherwise.
+   * It is slow, hence the provider lock is not held during the fsync
+   */
+  @Throws(IOException::class)
+  fun fsync() {
+    val database = synchronized(this) {
+      if (!closed && lazyDatabaseHolder.isInitialized()) lazyDatabaseHolder.value else null
+    }
+    database?.fsync()
+  }
+
   @Synchronized
   override fun <K, V> getLayout(
     extension: FileBasedIndexExtension<K, V>,
