@@ -8,10 +8,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.jetbrains.jewel.foundation.InternalJewelApi
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 @OptIn(InternalJewelApi::class)
 class GotItTooltipBalloonShapeTest {
@@ -42,9 +42,9 @@ class GotItTooltipBalloonShapeTest {
     fun `outline is non-empty for all four positions`() {
         for (position in GotItBalloonPosition.entries) {
             val o = outline(position)
-            assertTrue("Outline for $position should be Outline.Generic", o is Outline.Generic)
+            assertTrue(o is Outline.Generic, "Outline for $position should be Outline.Generic")
             val bounds = (o as Outline.Generic).path.getBounds()
-            assertFalse("Path bounds for $position should be non-empty", bounds.isEmpty)
+            assertFalse(bounds.isEmpty, "Path bounds for $position should be non-empty")
         }
     }
 

@@ -16,23 +16,21 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -45,30 +43,30 @@ import org.jetbrains.jewel.ui.component.SpeedSearchArea
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.assertCursorAtPosition
 import org.jetbrains.jewel.ui.component.interactions.performKeyPress
-import org.junit.Rule
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 @Suppress("ImplicitUnitReturnType")
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 class SpeedSearchableTreeTest {
-    @get:Rule val rule = createComposeRule()
-
     private val testDispatcher = UnconfinedTestDispatcher()
 
-    private val ComposeContentTestRule.onLazyTree
+    private val ComposeUiTest.onLazyTree
         get() = onNodeWithTag("LazyTree")
 
-    private val ComposeContentTestRule.onSpeedSearchAreaInput
+    private val ComposeUiTest.onSpeedSearchAreaInput
         get() = onNodeWithTag("SpeedSearchArea.Input")
 
-    private fun ComposeContentTestRule.onLazyTreeNode(text: String) =
+    private fun ComposeUiTest.onLazyTreeNode(text: String) =
         onNode(hasAnyAncestor(hasTestTag("LazyTree")) and hasText(text))
 
-    @BeforeTest
+    @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
     }
 
-    @AfterTest
+    @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
     }
@@ -277,53 +275,55 @@ class SpeedSearchableTreeTest {
         level2: Int = 100,
         level3: Int = 100,
         dismissOnLoseFocus: Boolean = true,
-        block: ComposeContentTestRule.() -> Unit,
+        block: ComposeUiTest.() -> Unit,
     ) {
-        val tree = buildTree {
-            repeat(level1) { root ->
-                addNode("Root ${root + 1}") {
-                    repeat(level2) { node ->
-                        addNode("Node ${root + 1}.${node + 1}") {
-                            repeat(level3) { addLeaf("Subleaf ${root + 1}.${node + 1}.${it + 1}") }
-                        }
-                    }
-                    repeat(level2) { addLeaf("Leaf ${root + 1}.${it + 1}") }
-                }
-            }
-        }
-        rule.setContent {
-            val focusRequester = remember { FocusRequester() }
-
-            IntUiTheme {
-                Column {
-                    SpeedSearchArea(
-                        modifier = Modifier.testTag("SpeedSearchArea"),
-                        dismissOnLoseFocus = dismissOnLoseFocus,
-                    ) {
-                        SpeedSearchableTree(
-                            tree = tree,
-                            modifier = Modifier.size(200.dp).testTag("LazyTree").focusRequester(focusRequester),
-                            nodeText = { it.data },
-                            dispatcher = testDispatcher,
-                        ) {
-                            Box(Modifier.fillMaxWidth()) {
-                                var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-                                Text(
-                                    it.data.highlightTextSearch(),
-                                    Modifier.padding(2.dp).highlightSpeedSearchMatches(textLayoutResult),
-                                    onTextLayout = { textLayoutResult = it },
-                                )
+        runComposeUiTest {
+            val tree = buildTree {
+                repeat(level1) { root ->
+                    addNode("Root ${root + 1}") {
+                        repeat(level2) { node ->
+                            addNode("Node ${root + 1}.${node + 1}") {
+                                repeat(level3) { addLeaf("Subleaf ${root + 1}.${node + 1}.${it + 1}") }
                             }
                         }
+                        repeat(level2) { addLeaf("Leaf ${root + 1}.${it + 1}") }
                     }
-
-                    DefaultButton(onClick = {}, modifier = Modifier.testTag("Button")) { Text("Press me") }
                 }
             }
+            setContent {
+                val focusRequester = remember { FocusRequester() }
 
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                IntUiTheme {
+                    Column {
+                        SpeedSearchArea(
+                            modifier = Modifier.testTag("SpeedSearchArea"),
+                            dismissOnLoseFocus = dismissOnLoseFocus,
+                        ) {
+                            SpeedSearchableTree(
+                                tree = tree,
+                                modifier = Modifier.size(200.dp).testTag("LazyTree").focusRequester(focusRequester),
+                                nodeText = { it.data },
+                                dispatcher = testDispatcher,
+                            ) {
+                                Box(Modifier.fillMaxWidth()) {
+                                    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+                                    Text(
+                                        it.data.highlightTextSearch(),
+                                        Modifier.padding(2.dp).highlightSpeedSearchMatches(textLayoutResult),
+                                        onTextLayout = { textLayoutResult = it },
+                                    )
+                                }
+                            }
+                        }
+
+                        DefaultButton(onClick = {}, modifier = Modifier.testTag("Button")) { Text("Press me") }
+                    }
+                }
+
+                LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            }
+
+            block()
         }
-
-        rule.block()
     }
 }

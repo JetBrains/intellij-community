@@ -13,6 +13,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -20,15 +22,11 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -38,22 +36,22 @@ import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.ui.component.SpeedSearchArea
 import org.jetbrains.jewel.ui.component.assertCursorAtPosition
 import org.jetbrains.jewel.ui.component.interactions.performKeyPress
-import org.junit.Rule
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 @Suppress("ImplicitUnitReturnType")
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 class SpeedSearchableComboBoxTest {
-    @get:Rule val rule = createComposeRule()
-
     private val testDispatcher = UnconfinedTestDispatcher()
 
-    private val comboBox: SemanticsNodeInteraction
-        get() = rule.onNodeWithTag("ComboBox")
+    private val ComposeUiTest.comboBox: SemanticsNodeInteraction
+        get() = onNodeWithTag("ComboBox")
 
-    private val ComposeContentTestRule.onSpeedSearchAreaInput
+    private val ComposeUiTest.onSpeedSearchAreaInput
         get() = onNodeWithTag("SpeedSearchArea.Input")
 
-    private fun ComposeContentTestRule.onComboBoxItem(text: String) =
+    private fun ComposeUiTest.onComboBoxItem(text: String) =
         onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.List")) and hasText(text))
 
     private fun SemanticsNodeInteraction.hover() = performMouseInput {
@@ -63,12 +61,12 @@ class SpeedSearchableComboBoxTest {
         moveBy(Offset(1f, 0f))
     }
 
-    @BeforeTest
+    @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
     }
 
-    @AfterTest
+    @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
     }
@@ -241,29 +239,32 @@ class SpeedSearchableComboBoxTest {
     private fun runComposeTest(
         entries: List<String> = List(500) { "Item ${it + 1}" },
         initialSelectedIndex: Int = 0,
-        block: ComposeContentTestRule.() -> Unit,
+        block: ComposeUiTest.() -> Unit,
     ) {
-        rule.setContent {
-            val focusRequester = remember { FocusRequester() }
+        runComposeUiTest {
+            setContent {
+                val focusRequester = remember { FocusRequester() }
 
-            IntUiTheme {
-                var selectedIndex by remember { mutableIntStateOf(initialSelectedIndex) }
-                SpeedSearchArea(
-                    modifier = Modifier.widthIn(max = 200.dp).focusRequester(focusRequester).testTag("SpeedSearchArea")
-                ) {
-                    SpeedSearchableComboBox(
-                        items = entries,
-                        selectedIndex = selectedIndex,
-                        onSelectedItemChange = { index -> selectedIndex = index },
-                        modifier = Modifier.testTag("ComboBox"),
-                        dispatcher = testDispatcher,
-                    )
+                IntUiTheme {
+                    var selectedIndex by remember { mutableIntStateOf(initialSelectedIndex) }
+                    SpeedSearchArea(
+                        modifier =
+                            Modifier.widthIn(max = 200.dp).focusRequester(focusRequester).testTag("SpeedSearchArea")
+                    ) {
+                        SpeedSearchableComboBox(
+                            items = entries,
+                            selectedIndex = selectedIndex,
+                            onSelectedItemChange = { index -> selectedIndex = index },
+                            modifier = Modifier.testTag("ComboBox"),
+                            dispatcher = testDispatcher,
+                        )
+                    }
                 }
+
+                LaunchedEffect(Unit) { focusRequester.requestFocus() }
             }
 
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            block()
         }
-
-        rule.block()
     }
 }

@@ -2,7 +2,8 @@
 package org.jetbrains.jewel.ui.component.gotit
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.jetbrains.jewel.foundation.ExperimentalJewelApi
@@ -10,8 +11,7 @@ import org.jetbrains.jewel.foundation.JewelFlags
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.ui.component.LocalPopupRenderer
 import org.jetbrains.jewel.ui.component.RecordingPopupRenderer
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * `GotItTooltip` handles Escape itself, on its anchor rather than inside the popup, so it has to declare that the
@@ -22,24 +22,22 @@ import org.junit.Test
  * the anchor's own handler never runs and the tooltip stays on screen. That was measured against the IDE bridge
  * renderer, which is the one with no window-ownership check to fall back on.
  */
-@OptIn(ExperimentalJewelApi::class)
+@OptIn(ExperimentalJewelApi::class, ExperimentalTestApi::class)
 class GotItTooltipDismissPolicyTest {
-    @get:Rule val composeRule = createComposeRule()
-
     @Test
-    fun `opts out of renderer-driven escape dismissal`() {
+    fun `opts out of renderer-driven escape dismissal`(): Unit = runComposeUiTest {
         val renderer = RecordingPopupRenderer()
         val oldUseCustomPopupRenderer = JewelFlags.useCustomPopupRenderer
         JewelFlags.useCustomPopupRenderer = true
         try {
-            composeRule.setContent {
+            setContent {
                 IntUiTheme {
                     CompositionLocalProvider(LocalPopupRenderer provides renderer) {
                         GotItTooltip(text = "Body", visible = true, onDismiss = {}) {}
                     }
                 }
             }
-            composeRule.waitForIdle()
+            waitForIdle()
         } finally {
             JewelFlags.useCustomPopupRenderer = oldUseCustomPopupRenderer
         }

@@ -18,6 +18,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.isClearFocusOnMouseDownEnabled
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -36,8 +37,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
@@ -50,11 +49,10 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import junit.framework.TestCase.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.jetbrains.jewel.foundation.lazy.rememberSelectableLazyListState
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.intui.standalone.styling.default
@@ -64,9 +62,10 @@ import org.jetbrains.jewel.ui.component.interactions.performKeyPress
 import org.jetbrains.jewel.ui.component.styling.ComboBoxMetrics
 import org.jetbrains.jewel.ui.component.styling.ComboBoxStyle
 import org.jetbrains.jewel.ui.theme.comboBoxStyle
-import org.junit.Ignore
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
 const val NUMBER_OF_ROWS = 5
 val COMBOBOX_TOTAL_VERTICAL_PADDING = 16.dp
@@ -75,40 +74,43 @@ val LIST_ITEM_DEFAULT_HEIGHT = 24.dp
 @Suppress("LargeClass")
 @OptIn(ExperimentalTestApi::class)
 class ListComboBoxUiTest {
-    @OptIn(ExperimentalCoroutinesApi::class) @get:Rule val composeRule = createJewelComposeRule()
+    @BeforeEach
+    fun disableClearFocusOnMouseDown() {
+        ComposeUiFlags.isClearFocusOnMouseDownEnabled = false
+    }
 
     // Helper properties to access common UI elements in tests
-    private val popupMenu: SemanticsNodeInteraction
-        get() = composeRule.onNodeWithTag("Jewel.ComboBox.Popup")
+    private val ComposeUiTest.popupMenu: SemanticsNodeInteraction
+        get() = onNodeWithTag("Jewel.ComboBox.Popup")
 
-    private val chevronContainer: SemanticsNodeInteraction
-        get() = composeRule.onNodeWithTag("Jewel.ComboBox.ChevronContainer", useUnmergedTree = true)
+    private val ComposeUiTest.chevronContainer: SemanticsNodeInteraction
+        get() = onNodeWithTag("Jewel.ComboBox.ChevronContainer", useUnmergedTree = true)
 
-    private val textField: SemanticsNodeInteraction
-        get() = composeRule.onNodeWithTag("Jewel.ComboBox.TextField", useUnmergedTree = true)
+    private val ComposeUiTest.textField: SemanticsNodeInteraction
+        get() = onNodeWithTag("Jewel.ComboBox.TextField", useUnmergedTree = true)
 
-    private val comboBox: SemanticsNodeInteraction
-        get() = composeRule.onNodeWithTag("ComboBox")
+    private val ComposeUiTest.comboBox: SemanticsNodeInteraction
+        get() = onNodeWithTag("ComboBox")
 
-    private val comboBoxPopupList: SemanticsNodeInteraction
-        get() = composeRule.onNodeWithTag("Jewel.ComboBox.List")
+    private val ComposeUiTest.comboBoxPopupList: SemanticsNodeInteraction
+        get() = onNodeWithTag("Jewel.ComboBox.List")
 
     @Test
-    fun `when enabled and editable clicking the chevron container opens the popup`() {
+    fun `when enabled and editable clicking the chevron container opens the popup`(): Unit = runComposeUiTest {
         editableListComboBox()
         chevronContainer.assertExists().assertHasClickAction().performClick()
         popupMenu.assertExists()
     }
 
     @Test
-    fun `when disable clicking the chevron container doesn't open the popup`() {
+    fun `when disable clicking the chevron container doesn't open the popup`(): Unit = runComposeUiTest {
         injectListComboBox(FocusRequester(), isEnabled = false)
         chevronContainer.assertExists().assertHasNoClickAction().performClick()
         popupMenu.assertDoesNotExist()
     }
 
     @Test
-    fun `when editable clicking chevron twice opens and closed the popup`() {
+    fun `when editable clicking chevron twice opens and closed the popup`(): Unit = runComposeUiTest {
         injectEditableListComboBox(FocusRequester(), isEnabled = true)
         chevronContainer.assertHasClickAction().performClick()
         popupMenu.assertExists().assertIsDisplayed()
@@ -118,9 +120,9 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `TAB navigation focuses only the editable combo box's text field`() {
+    fun `TAB navigation focuses only the editable combo box's text field`(): Unit = runComposeUiTest {
         val focusRequester = FocusRequester()
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 Box(modifier = Modifier.size(20.dp).focusRequester(focusRequester).testTag("Pre-Box").focusable(true))
                 EditableListComboBox(
@@ -132,54 +134,54 @@ class ListComboBoxUiTest {
             }
         }
         focusRequester.requestFocus()
-        composeRule.onNodeWithTag("Pre-Box").assertIsDisplayed().assertIsFocused()
+        onNodeWithTag("Pre-Box").assertIsDisplayed().assertIsFocused()
 
-        composeRule.onNodeWithTag("Pre-Box").performKeyInput {
+        onNodeWithTag("Pre-Box").performKeyInput {
             keyDown(Key.Tab)
             keyUp(Key.Tab)
         }
 
-        composeRule.onNodeWithTag("Jewel.ComboBox.TextField", useUnmergedTree = true).assertIsFocused()
+        onNodeWithTag("Jewel.ComboBox.TextField", useUnmergedTree = true).assertIsFocused()
 
         textField.performKeyInput {
             keyDown(Key.Tab)
             keyUp(Key.Tab)
         }
 
-        composeRule.onNodeWithTag("Pre-Box").assertIsFocused()
+        onNodeWithTag("Pre-Box").assertIsFocused()
     }
 
     @Test
-    fun `when not-editable click opens popup`() {
+    fun `when not-editable click opens popup`(): Unit = runComposeUiTest {
         val comboBox = focusedListComboBox()
         comboBox.performClick()
         popupMenu.assertIsDisplayed()
-        composeRule.onAllNodesWithText("Item 2", useUnmergedTree = true).onLast().assertIsDisplayed()
+        onAllNodesWithText("Item 2", useUnmergedTree = true).onLast().assertIsDisplayed()
     }
 
     @Test
-    fun `when not-editable click on comboBox opens popup`() {
-        val comboBox = focusedListComboBox()
-
-        comboBox.performClick()
-        popupMenu.assertIsDisplayed()
-    }
-
-    @Test
-    fun `when not-editable double click on comboBox opens and closes popup`() {
+    fun `when not-editable click on comboBox opens popup`(): Unit = runComposeUiTest {
         val comboBox = focusedListComboBox()
 
         comboBox.performClick()
         popupMenu.assertIsDisplayed()
+    }
 
-        composeRule.waitForIdle()
+    @Test
+    fun `when not-editable double click on comboBox opens and closes popup`(): Unit = runComposeUiTest {
+        val comboBox = focusedListComboBox()
+
+        comboBox.performClick()
+        popupMenu.assertIsDisplayed()
+
+        waitForIdle()
 
         comboBox.performClick()
         popupMenu.assertDoesNotExist()
     }
 
     @Test
-    fun `when not-editable pressing spacebar opens popup`() {
+    fun `when not-editable pressing spacebar opens popup`(): Unit = runComposeUiTest {
         val comboBox = focusedListComboBox()
 
         popupMenu.assertDoesNotExist()
@@ -191,9 +193,9 @@ class ListComboBoxUiTest {
         popupMenu.assertIsDisplayed()
     }
 
-    @Ignore("Due to https://youtrack.jetbrains.com/issue/CMP-3710")
+    @Disabled("Due to https://youtrack.jetbrains.com/issue/CMP-3710")
     @Test
-    fun `when editable pressing spacebar does not open popup`() {
+    fun `when editable pressing spacebar does not open popup`(): Unit = runComposeUiTest {
         injectEditableListComboBox(FocusRequester(), isEnabled = true)
         popupMenu.assertDoesNotExist()
 
@@ -208,7 +210,7 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when not-editable pressing enter does not open popup`() {
+    fun `when not-editable pressing enter does not open popup`(): Unit = runComposeUiTest {
         val comboBox = focusedListComboBox()
 
         popupMenu.assertDoesNotExist()
@@ -218,11 +220,11 @@ class ListComboBoxUiTest {
             keyUp(Key.Enter)
         }
         popupMenu.assertDoesNotExist()
-        composeRule.onNodeWithTag("Item 1", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("Item 1", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
-    fun `when editable, pressing enter does not open popup`() {
+    fun `when editable, pressing enter does not open popup`(): Unit = runComposeUiTest {
         val comboBox = editableListComboBox()
 
         popupMenu.assertDoesNotExist()
@@ -236,10 +238,10 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when editable, textField is displayed and can receive input`() {
+    fun `when editable, textField is displayed and can receive input`(): Unit = runComposeUiTest {
         injectEditableListComboBox(FocusRequester(), isEnabled = true)
 
-        composeRule.onNodeWithTag("ComboBox").assertIsDisplayed().performClick()
+        onNodeWithTag("ComboBox").assertIsDisplayed().performClick()
 
         textField.assertIsDisplayed().assertIsFocused().performTextClearance()
         textField.performTextInput("Item 1 edited")
@@ -249,15 +251,15 @@ class ListComboBoxUiTest {
 
     @Suppress("SwallowedException")
     @Test
-    fun `when not editable, non editable text is displayed`() {
+    fun `when not editable, non editable text is displayed`(): Unit = runComposeUiTest {
         injectListComboBox(FocusRequester(), isEnabled = true)
 
         comboBox.assertIsDisplayed()
-        composeRule.onNodeWithTag("Jewel.ComboBox.NonEditableText", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithTag("Jewel.ComboBox.NonEditableText", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
-    fun `when disabled, ComboBox cannot be interacted with`() {
+    fun `when disabled, ComboBox cannot be interacted with`(): Unit = runComposeUiTest {
         val comboBox = disabledEditableListComboBox()
         comboBox.assertIsDisplayed().assertHasNoClickAction().performClick()
         popupMenu.assertDoesNotExist()
@@ -269,15 +271,14 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when editable divider is displayed`() {
+    fun `when editable divider is displayed`(): Unit = runComposeUiTest {
         injectEditableListComboBox(FocusRequester(), isEnabled = true)
 
-        composeRule.onNode(hasTestTag("Jewel.ComboBox.Divider"), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("Jewel.ComboBox.Divider"), useUnmergedTree = true).assertExists()
 
         // We can't use assertIsDisplayed() on unmerged nodes, so let's check its bounds instead
         val bounds =
-            composeRule
-                .onNode(hasTestTag("Jewel.ComboBox.Divider"), useUnmergedTree = true)
+            this@runComposeUiTest.onNode(hasTestTag("Jewel.ComboBox.Divider"), useUnmergedTree = true)
                 .fetchSemanticsNode()
                 .boundsInRoot
 
@@ -287,10 +288,9 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when not-editable divider is not displayed`() {
+    fun `when not-editable divider is not displayed`(): Unit = runComposeUiTest {
         injectListComboBox(FocusRequester(), isEnabled = true)
-        composeRule
-            .onNode(
+        this@runComposeUiTest.onNode(
                 hasTestTag("Jewel.ComboBox.Divider") and hasContentDescription("Jewel.ComboBox.Divider"),
                 useUnmergedTree = true,
             )
@@ -298,7 +298,7 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when not-editable the ChevronContainer is clickable and opens popup`() {
+    fun `when not-editable the ChevronContainer is clickable and opens popup`(): Unit = runComposeUiTest {
         injectListComboBox(FocusRequester(), isEnabled = true)
 
         chevronContainer.assertExists()
@@ -316,7 +316,7 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when focused and editable pressing arrow down opens the popup`() {
+    fun `when focused and editable pressing arrow down opens the popup`(): Unit = runComposeUiTest {
         editableListComboBox()
         popupMenu.assertDoesNotExist()
         textField.performKeyInput {
@@ -327,32 +327,34 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when focused and editable pressing arrow down twice opens the popup and selects the second item`() {
-        editableListComboBox()
-        popupMenu.assertDoesNotExist()
-        textField.performKeyInput {
-            keyDown(Key.DirectionDown)
-            keyUp(Key.DirectionDown)
-            keyDown(Key.DirectionDown)
-            keyUp(Key.DirectionDown)
+    fun `when focused and editable pressing arrow down twice opens the popup and selects the second item`(): Unit =
+        runComposeUiTest {
+            editableListComboBox()
+            popupMenu.assertDoesNotExist()
+            textField.performKeyInput {
+                keyDown(Key.DirectionDown)
+                keyUp(Key.DirectionDown)
+                keyDown(Key.DirectionDown)
+                keyUp(Key.DirectionDown)
+            }
+            popupMenu.assertIsDisplayed()
+            onAllNodesWithText("Item 2", useUnmergedTree = true).onLast().assertIsDisplayed()
         }
-        popupMenu.assertIsDisplayed()
-        composeRule.onAllNodesWithText("Item 2", useUnmergedTree = true).onLast().assertIsDisplayed()
-    }
 
     @Test
-    fun `when enabled but not editable clicking on the comboBox focuses it and open the popup`() {
-        val focusRequester = FocusRequester()
-        injectListComboBox(focusRequester, isEnabled = true)
-        val comboBox = comboBox
+    fun `when enabled but not editable clicking on the comboBox focuses it and open the popup`(): Unit =
+        runComposeUiTest {
+            val focusRequester = FocusRequester()
+            injectListComboBox(focusRequester, isEnabled = true)
+            val comboBox = comboBox
 
-        comboBox.performClick()
-        comboBox.assertIsFocused()
-        popupMenu.assertIsDisplayed()
-    }
+            comboBox.performClick()
+            comboBox.assertIsFocused()
+            popupMenu.assertIsDisplayed()
+        }
 
     @Test
-    fun `when enabled but not editable spacebar opens the popup`() {
+    fun `when enabled but not editable spacebar opens the popup`(): Unit = runComposeUiTest {
         val comboBox = focusedListComboBox()
         comboBox.performKeyInput {
             keyDown(Key.Spacebar)
@@ -362,7 +364,7 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when enabled but not editable pressing spacebar twice opens and closes the popup`() {
+    fun `when enabled but not editable pressing spacebar twice opens and closes the popup`(): Unit = runComposeUiTest {
         val comboBox = focusedListComboBox()
         comboBox.performKeyInput {
             keyDown(Key.Spacebar)
@@ -377,7 +379,7 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when enabled and editable with open popup losing focus closes the popup`() {
+    fun `when enabled and editable with open popup losing focus closes the popup`(): Unit = runComposeUiTest {
         val focusRequester = FocusRequester()
         injectEditableListComboBox(focusRequester, isEnabled = true)
         focusRequester.requestFocus()
@@ -387,14 +389,14 @@ class ListComboBoxUiTest {
         chevronContainer.performClick()
         popupMenu.assertIsDisplayed()
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
         focusRequester.freeFocus()
         popupMenu.assertIsDisplayed()
     }
 
     @Test
-    fun `when editable pressing enter on opened popup closes it`() {
+    fun `when editable pressing enter on opened popup closes it`(): Unit = runComposeUiTest {
         val comboBox = editableListComboBox()
 
         chevronContainer.performClick()
@@ -410,7 +412,7 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when editable on opened popup clicking the textfield doesn't close the popup`() {
+    fun `when editable on opened popup clicking the textfield doesn't close the popup`(): Unit = runComposeUiTest {
         val comboBox = editableListComboBox()
 
         chevronContainer.performClick()
@@ -421,12 +423,12 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when editable clicking chevron open the popup and select the first item`() {
+    fun `when editable clicking chevron open the popup and select the first item`(): Unit = runComposeUiTest {
         // Use the direct composition so we can track the selection state
         val focusRequester = FocusRequester()
         var selectedIndex = 0
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 EditableListComboBox(
                     items = comboBoxItems,
@@ -439,19 +441,19 @@ class ListComboBoxUiTest {
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         comboBox.assertIsDisplayed()
         textField.assertIsDisplayed().assertIsFocused()
 
         chevronContainer.performClick()
-        composeRule.waitForIdle()
+        waitForIdle()
         popupMenu.assertIsDisplayed()
 
-        composeRule.onAllNodesWithText("Item 1", useUnmergedTree = true).onLast().assertIsDisplayed()
+        onAllNodesWithText("Item 1", useUnmergedTree = true).onLast().assertIsDisplayed()
 
         // Verify selection state through selectedIndex and text field
         assert(selectedIndex == 0) { "Expected selectedIndex to be 0, but was $selectedIndex" }
@@ -459,12 +461,12 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when editable pressing down twice selects the second element`() {
+    fun `when editable pressing down twice selects the second element`(): Unit = runComposeUiTest {
         // Use the direct composition so we can track the selection state
         val focusRequester = FocusRequester()
         var selectedIndex = 0
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 EditableListComboBox(
                     items = comboBoxItems,
@@ -478,10 +480,10 @@ class ListComboBoxUiTest {
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         textField.assertIsDisplayed().assertIsFocused()
         popupMenu.assertDoesNotExist()
@@ -490,26 +492,26 @@ class ListComboBoxUiTest {
             keyDown(Key.DirectionDown)
             keyUp(Key.DirectionDown)
         }
-        composeRule.waitForIdle()
+        waitForIdle()
 
         popupMenu.assertIsDisplayed()
-        composeRule.onAllNodesWithText("Item 1", useUnmergedTree = true).onLast().assertIsDisplayed()
+        onAllNodesWithText("Item 1", useUnmergedTree = true).onLast().assertIsDisplayed()
         assert(selectedIndex == 0) { "Expected selectedIndex to be 0 after opening popup, but was $selectedIndex" }
 
         textField.performKeyInput {
             keyDown(Key.DirectionDown)
             keyUp(Key.DirectionDown)
         }
-        composeRule.waitForIdle()
+        waitForIdle()
 
-        composeRule.onAllNodesWithText("Item 2", useUnmergedTree = true).onLast().assertIsDisplayed()
+        onAllNodesWithText("Item 2", useUnmergedTree = true).onLast().assertIsDisplayed()
         assert(selectedIndex == 1) { "Expected selectedIndex to be 1 after second down press, but was $selectedIndex" }
 
         textField.assertTextEquals("Item 2")
     }
 
     @Test
-    fun `when not editable pressing enter selects the preview selection if any`() {
+    fun `when not editable pressing enter selects the preview selection if any`(): Unit = runComposeUiTest {
         injectListComboBox(FocusRequester(), isEnabled = true)
         comboBox.performClick()
         popupMenu.assertIsDisplayed()
@@ -519,25 +521,25 @@ class ListComboBoxUiTest {
             keyDown(Key.DirectionDown)
             keyUp(Key.DirectionDown)
         }
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Verify second item is visible and selected
-        composeRule.onAllNodesWithText("Item 2", useUnmergedTree = true).onLast().assertIsDisplayed()
+        onAllNodesWithText("Item 2", useUnmergedTree = true).onLast().assertIsDisplayed()
 
         // Press enter to select
         comboBox.performKeyInput { pressKey(Key.Enter) }
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Verify final state
         comboBox.assertTextEquals("Item 2", includeEditableText = false)
     }
 
     @Test
-    fun `stateless ListComboBox displays and selects initial selectedIndex item`() {
+    fun `stateless ListComboBox displays and selects initial selectedIndex item`(): Unit = runComposeUiTest {
         var selectedIndex = 2
         var selectedText = "Item 3"
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = comboBoxItems,
@@ -553,17 +555,17 @@ class ListComboBoxUiTest {
         }
 
         // Wait for LaunchedEffect to complete
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Verify initial selection
-        composeRule.onNodeWithTag("ComboBox").assertTextEquals("Item 3")
+        onNodeWithTag("ComboBox").assertTextEquals("Item 3")
 
         // Click to open popup
-        composeRule.onNodeWithTag("ComboBox").performClick()
+        onNodeWithTag("ComboBox").performClick()
 
         // Select first item
         comboBoxPopupList.performScrollToIndex(0)
-        composeRule.onNodeWithText("Item 1").performScrollTo().performClick()
+        onNodeWithText("Item 1").performScrollTo().performClick()
 
         // Verify selection updated
         assertEquals(0, selectedIndex)
@@ -571,10 +573,10 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when selectedIndex changes externally ListComboBox updates`() {
+    fun `when selectedIndex changes externally ListComboBox updates`(): Unit = runComposeUiTest {
         var selectedIndex by mutableIntStateOf(0)
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = comboBoxItems,
@@ -587,11 +589,11 @@ class ListComboBoxUiTest {
         }
 
         // Verify initial state
-        composeRule.onNode(hasTestTag("ComboBox")).assertTextEquals("Item 1", includeEditableText = false)
+        onNode(hasTestTag("ComboBox")).assertTextEquals("Item 1", includeEditableText = false)
 
         // Open popup
         comboBox.performClick()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Navigate to Book (3 down presses)
         repeat(3) {
@@ -599,24 +601,24 @@ class ListComboBoxUiTest {
                 keyDown(Key.DirectionDown)
                 keyUp(Key.DirectionDown)
             }
-            composeRule.waitForIdle()
+            waitForIdle()
         }
 
         // Press enter to select
         comboBox.performKeyInput { pressKey(Key.Enter) }
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Verify ComboBox text is updated
-        composeRule.onNode(hasTestTag("ComboBox")).assertTextEquals("Book", includeEditableText = false)
+        onNode(hasTestTag("ComboBox")).assertTextEquals("Book", includeEditableText = false)
         assert(selectedIndex == 3) { "Expected selectedIndex to be 3, but was $selectedIndex" }
     }
 
     @Test
-    fun `when editable ListComboBox text is edited then selectedIndex remains unchanged`() {
+    fun `when editable ListComboBox text is edited then selectedIndex remains unchanged`(): Unit = runComposeUiTest {
         var selectedIndex = 2
         val focusRequester = FocusRequester()
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 EditableListComboBox(
                     items = comboBoxItems,
@@ -631,7 +633,7 @@ class ListComboBoxUiTest {
 
         // Request focus and wait for it
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Clear text field and input new text
         textField.assertIsDisplayed().assertIsFocused().performTextClearance()
@@ -642,11 +644,11 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when editable ListComboBox selectedIndex changes then text field updates`() {
+    fun `when editable ListComboBox selectedIndex changes then text field updates`(): Unit = runComposeUiTest {
         var selectedIndex by mutableIntStateOf(0)
         val focusRequester = FocusRequester()
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 EditableListComboBox(
                     items = comboBoxItems,
@@ -659,9 +661,9 @@ class ListComboBoxUiTest {
         }
 
         // Wait for initial composition and request focus
-        composeRule.waitForIdle()
+        waitForIdle()
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Verify initial text and focus
         textField.assertIsDisplayed().assertIsFocused()
@@ -672,7 +674,7 @@ class ListComboBoxUiTest {
             keyDown(Key.DirectionDown)
             keyUp(Key.DirectionDown)
         }
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Press down three more times to get to "Book"
         repeat(3) {
@@ -680,11 +682,11 @@ class ListComboBoxUiTest {
                 keyDown(Key.DirectionDown)
                 keyUp(Key.DirectionDown)
             }
-            composeRule.waitForIdle()
+            waitForIdle()
         }
 
         // Verify popup item is selected
-        composeRule.onAllNodesWithText("Book", useUnmergedTree = true).onLast().assertIsDisplayed()
+        onAllNodesWithText("Book", useUnmergedTree = true).onLast().assertIsDisplayed()
 
         // Verify text field updates and selection state
         textField.assertTextEquals("Book")
@@ -692,11 +694,11 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `when opening the popup for the first time, the selected item is visible`() {
+    fun `when opening the popup for the first time, the selected item is visible`(): Unit = runComposeUiTest {
         var selectedIndex by mutableIntStateOf(comboBoxItems.lastIndex)
         val focusRequester = FocusRequester()
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = comboBoxItems,
@@ -710,28 +712,29 @@ class ListComboBoxUiTest {
         }
 
         // Wait for initial composition and request focus
-        composeRule.waitForIdle()
+        waitForIdle()
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Open the combobox
         comboBox.assertIsDisplayed().performClick()
         popupMenu.assertExists().assertIsDisplayed()
 
         // The last item should be visible and selected
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText(comboBoxItems.last()))
+        this@runComposeUiTest.onNode(
+                hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText(comboBoxItems.last())
+            )
             .assertExists()
             .assertIsDisplayed()
             .assertIsSelected()
     }
 
     @Test
-    fun `when closing the popup, scroll back to the selected item`() {
+    fun `when closing the popup, scroll back to the selected item`(): Unit = runComposeUiTest {
         var selectedIndex by mutableIntStateOf(1) // Item 2
         val focusRequester = FocusRequester()
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = comboBoxItems,
@@ -745,23 +748,21 @@ class ListComboBoxUiTest {
         }
 
         // Wait for initial composition and request focus
-        composeRule.waitForIdle()
+        waitForIdle()
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Open the combobox
         comboBox.assertIsDisplayed().performClick()
         popupMenu.assertExists().assertIsDisplayed()
 
         // Scroll to last item and ensure selected item is not visible
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 2"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 2"))
             .assertExists()
             .assertIsDisplayed()
             .assertIsSelected()
         comboBoxPopupList.performScrollToIndex(comboBoxItems.lastIndex)
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 2"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 2"))
             .assertDoesNotExist()
 
         // Close it
@@ -772,121 +773,116 @@ class ListComboBoxUiTest {
         popupMenu.assertExists().assertIsDisplayed()
 
         // Ensure the selected item is visible
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 2"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 2"))
             .assertExists()
             .assertIsDisplayed()
             .assertIsSelected()
     }
 
     @Test
-    fun `when closing the popup, but the selected index is smaller than zero, scroll to first item `() {
-        var selectedIndex by mutableIntStateOf(-1)
-        val focusRequester = FocusRequester()
+    fun `when closing the popup, but the selected index is smaller than zero, scroll to first item `(): Unit =
+        runComposeUiTest {
+            var selectedIndex by mutableIntStateOf(-1)
+            val focusRequester = FocusRequester()
 
-        composeRule.setContent {
-            IntUiTheme {
-                ListComboBox(
-                    items = comboBoxItems,
-                    selectedIndex = selectedIndex,
-                    onSelectedItemChange = { index: Int -> selectedIndex = index },
-                    modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
-                    itemKeys = { index: Int, _: String -> index },
-                    maxPopupHeight = 100.dp,
-                )
+            setContent {
+                IntUiTheme {
+                    ListComboBox(
+                        items = comboBoxItems,
+                        selectedIndex = selectedIndex,
+                        onSelectedItemChange = { index: Int -> selectedIndex = index },
+                        modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
+                        itemKeys = { index: Int, _: String -> index },
+                        maxPopupHeight = 100.dp,
+                    )
+                }
             }
+
+            // Wait for initial composition and request focus
+            waitForIdle()
+            focusRequester.requestFocus()
+            waitForIdle()
+
+            // Open the combobox
+            comboBox.assertIsDisplayed().performClick()
+            popupMenu.assertExists().assertIsDisplayed()
+
+            // Scroll to last item and ensure selected item is not visible
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+                .assertExists()
+                .assertIsDisplayed()
+            comboBoxPopupList.performScrollToIndex(comboBoxItems.lastIndex)
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+                .assertDoesNotExist()
+
+            // Close it
+            popupMenu.performKeyPress(Key.Escape)
+
+            // Open the combobox again
+            comboBox.assertIsDisplayed().performClick()
+            popupMenu.assertExists().assertIsDisplayed()
+
+            // Ensure the selected item is visible
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+                .assertExists()
+                .assertIsDisplayed()
         }
 
-        // Wait for initial composition and request focus
-        composeRule.waitForIdle()
-        focusRequester.requestFocus()
-        composeRule.waitForIdle()
+    @Test
+    fun `when closing the popup, but the selected index is greater than the last index, scroll to first item`(): Unit =
+        runComposeUiTest {
+            var selectedIndex by mutableIntStateOf(comboBoxItems.size)
+            val focusRequester = FocusRequester()
 
-        // Open the combobox
-        comboBox.assertIsDisplayed().performClick()
-        popupMenu.assertExists().assertIsDisplayed()
+            setContent {
+                IntUiTheme {
+                    ListComboBox(
+                        items = comboBoxItems,
+                        selectedIndex = selectedIndex,
+                        onSelectedItemChange = { index: Int -> selectedIndex = index },
+                        modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
+                        itemKeys = { index: Int, _: String -> index },
+                        maxPopupHeight = 100.dp,
+                    )
+                }
+            }
 
-        // Scroll to last item and ensure selected item is not visible
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
-            .assertExists()
-            .assertIsDisplayed()
-        comboBoxPopupList.performScrollToIndex(comboBoxItems.lastIndex)
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
-            .assertDoesNotExist()
+            // Wait for initial composition and request focus
+            waitForIdle()
+            focusRequester.requestFocus()
+            waitForIdle()
 
-        // Close it
-        popupMenu.performKeyPress(Key.Escape)
+            // Open the combobox
+            comboBox.assertIsDisplayed().performClick()
+            popupMenu.assertExists().assertIsDisplayed()
 
-        // Open the combobox again
-        comboBox.assertIsDisplayed().performClick()
-        popupMenu.assertExists().assertIsDisplayed()
+            // Scroll to last item and ensure selected item is not visible
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+                .assertExists()
+                .assertIsDisplayed()
+            comboBoxPopupList.performScrollToIndex(comboBoxItems.lastIndex)
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+                .assertDoesNotExist()
 
-        // Ensure the selected item is visible
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
-            .assertExists()
-            .assertIsDisplayed()
-    }
+            // Close it
+            popupMenu.performKeyPress(Key.Escape)
+
+            // Open the combobox again
+            comboBox.assertIsDisplayed().performClick()
+            popupMenu.assertExists().assertIsDisplayed()
+
+            // Ensure the selected item is visible
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+                .assertExists()
+                .assertIsDisplayed()
+        }
 
     @Test
-    fun `when closing the popup, but the selected index is greater than the last index, scroll to first item`() {
+    fun `when closing the popup that has no items, no crash should happen`(): Unit = runComposeUiTest {
         var selectedIndex by mutableIntStateOf(comboBoxItems.size)
         val focusRequester = FocusRequester()
 
-        composeRule.setContent {
-            IntUiTheme {
-                ListComboBox(
-                    items = comboBoxItems,
-                    selectedIndex = selectedIndex,
-                    onSelectedItemChange = { index: Int -> selectedIndex = index },
-                    modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
-                    itemKeys = { index: Int, _: String -> index },
-                    maxPopupHeight = 100.dp,
-                )
-            }
-        }
-
-        // Wait for initial composition and request focus
-        composeRule.waitForIdle()
-        focusRequester.requestFocus()
-        composeRule.waitForIdle()
-
-        // Open the combobox
-        comboBox.assertIsDisplayed().performClick()
-        popupMenu.assertExists().assertIsDisplayed()
-
-        // Scroll to last item and ensure selected item is not visible
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
-            .assertExists()
-            .assertIsDisplayed()
-        comboBoxPopupList.performScrollToIndex(comboBoxItems.lastIndex)
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
-            .assertDoesNotExist()
-
-        // Close it
-        popupMenu.performKeyPress(Key.Escape)
-
-        // Open the combobox again
-        comboBox.assertIsDisplayed().performClick()
-        popupMenu.assertExists().assertIsDisplayed()
-
-        // Ensure the selected item is visible
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
-            .assertExists()
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun `when closing the popup that has no items, no crash should happen`() {
-        var selectedIndex by mutableIntStateOf(comboBoxItems.size)
-        val focusRequester = FocusRequester()
-
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = emptyList(),
@@ -900,9 +896,9 @@ class ListComboBoxUiTest {
         }
 
         // Wait for initial composition and request focus
-        composeRule.waitForIdle()
+        waitForIdle()
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Open the combobox
         comboBox.assertIsDisplayed().performClick()
@@ -912,9 +908,9 @@ class ListComboBoxUiTest {
         popupMenu.performKeyPress(Key.Escape)
 
         // Wait for initial composition and request focus
-        composeRule.waitForIdle()
+        waitForIdle()
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Open the combobox
         comboBox.assertIsDisplayed().performClick()
@@ -925,8 +921,8 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `popup width equals combobox width when nothing is set`() {
-        composeRule.setContent {
+    fun `popup width equals combobox width when nothing is set`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = comboBoxItems,
@@ -940,15 +936,15 @@ class ListComboBoxUiTest {
 
         comboBox.assertIsDisplayed().performClick()
         popupMenu.assertIsDisplayed()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // The popup should have the same width as the combobox (200dp)
         popupMenu.assertWidthIsEqualTo(200.dp)
     }
 
     @Test
-    fun `popup can have a width that is bigger than the combo box`() {
-        composeRule.setContent {
+    fun `popup can have a width that is bigger than the combo box`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = comboBoxItems,
@@ -969,54 +965,56 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `popup cannot be smaller than the combo box width when setting maxPopupWidth to a smaller value`() {
-        composeRule.setContent {
-            IntUiTheme {
-                ListComboBox(
-                    items = comboBoxItems,
-                    selectedIndex = 0,
-                    onSelectedItemChange = {},
-                    modifier = Modifier.testTag("ComboBox").width(200.dp),
-                    itemKeys = { index: Int, _: String -> index },
-                    // Will be ignored as it cannot be smaller than the combobox width
-                    maxPopupHeight = 100.dp,
-                )
+    fun `popup cannot be smaller than the combo box width when setting maxPopupWidth to a smaller value`(): Unit =
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ListComboBox(
+                        items = comboBoxItems,
+                        selectedIndex = 0,
+                        onSelectedItemChange = {},
+                        modifier = Modifier.testTag("ComboBox").width(200.dp),
+                        itemKeys = { index: Int, _: String -> index },
+                        // Will be ignored as it cannot be smaller than the combobox width
+                        maxPopupHeight = 100.dp,
+                    )
+                }
             }
+
+            comboBox.assertIsDisplayed().performClick()
+            popupMenu.assertIsDisplayed()
+
+            // The popup should have the combobox width (200dp) as minimum, not the smaller popupModifier width (100dp)
+            popupMenu.assertWidthIsEqualTo(200.dp)
         }
 
-        comboBox.assertIsDisplayed().performClick()
-        popupMenu.assertIsDisplayed()
-
-        // The popup should have the combobox width (200dp) as minimum, not the smaller popupModifier width (100dp)
-        popupMenu.assertWidthIsEqualTo(200.dp)
-    }
-
     @Test
-    fun `popup cannot be smaller than the combo box width by setting width in the popup modifier`() {
-        composeRule.setContent {
-            IntUiTheme {
-                ListComboBox(
-                    items = comboBoxItems,
-                    selectedIndex = 0,
-                    onSelectedItemChange = {},
-                    modifier = Modifier.testTag("ComboBox").width(200.dp),
-                    itemKeys = { index: Int, _: String -> index },
-                    // Will be ignored as it cannot be smaller than the combobox width
-                    popupModifier = Modifier.width(100.dp),
-                )
+    fun `popup cannot be smaller than the combo box width by setting width in the popup modifier`(): Unit =
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    ListComboBox(
+                        items = comboBoxItems,
+                        selectedIndex = 0,
+                        onSelectedItemChange = {},
+                        modifier = Modifier.testTag("ComboBox").width(200.dp),
+                        itemKeys = { index: Int, _: String -> index },
+                        // Will be ignored as it cannot be smaller than the combobox width
+                        popupModifier = Modifier.width(100.dp),
+                    )
+                }
             }
+
+            comboBox.assertIsDisplayed().performClick()
+            popupMenu.assertIsDisplayed()
+
+            // The popup should have the combobox width (200dp) as minimum, not the smaller popupModifier width (100dp)
+            popupMenu.assertWidthIsEqualTo(200.dp)
         }
 
-        comboBox.assertIsDisplayed().performClick()
-        popupMenu.assertIsDisplayed()
-
-        // The popup should have the combobox width (200dp) as minimum, not the smaller popupModifier width (100dp)
-        popupMenu.assertWidthIsEqualTo(200.dp)
-    }
-
     @Test
-    fun `popup max height from parameters should be respected`() {
-        composeRule.setContent {
+    fun `popup max height from parameters should be respected`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = List(10) { comboBoxItems }.flatten(),
@@ -1043,8 +1041,8 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `popup height should be calculated based on maxPopupRowCount`() {
-        composeRule.setContent {
+    fun `popup height should be calculated based on maxPopupRowCount`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = List(20) { "Item $it" }, // More items than maxPopupRowCount
@@ -1074,8 +1072,8 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `popup height must be at least as big as the combo box height`() {
-        composeRule.setContent {
+    fun `popup height must be at least as big as the combo box height`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = emptyList(),
@@ -1105,13 +1103,13 @@ class ListComboBoxUiTest {
     }
 
     @Test
-    fun `commit mapped selection to external on popup close after delete and re-add`() {
+    fun `commit mapped selection to external on popup close after delete and re-add`(): Unit = runComposeUiTest {
         val focusRequester = FocusRequester()
         // Hoist states outside composition to mutate during the test
         var items by mutableStateOf((1..5).map { "Item $it" })
         var selectedIndex by mutableIntStateOf(2) // start at "Item 3"
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = items,
@@ -1130,28 +1128,29 @@ class ListComboBoxUiTest {
         popupMenu.assertIsDisplayed()
 
         // Simulate delete + re-add while popup is open
-        composeRule.runOnUiThread { items = emptyList() }
-        composeRule.waitForIdle()
-        composeRule.runOnUiThread { items = (1..5).map { "Item $it" } }
-        composeRule.waitForIdle()
+        runOnUiThread { items = emptyList() }
+        waitForIdle()
+        runOnUiThread { items = (1..5).map { "Item $it" } }
+        waitForIdle()
 
         // Drive: Down then Enter
-        comboBox.performKeyPress(Key.DirectionDown, rule = composeRule)
-        comboBox.performKeyPress(Key.Enter, rule = composeRule)
+        comboBox.performKeyPress(Key.DirectionDown, rule = this@runComposeUiTest)
+        comboBox.performKeyPress(Key.Enter, rule = this@runComposeUiTest)
 
         // Popup should close and selection should advance to Item 4 (index 3)
         popupMenu.assertDoesNotExist()
         assertEquals(3, selectedIndex)
-        composeRule.onNode(hasTestTag("ComboBox")).assertTextEquals("Item 4", includeEditableText = false)
+        onNode(hasTestTag("ComboBox")).assertTextEquals("Item 4", includeEditableText = false)
     }
 
     @Test
-    fun `external selection is reconciled to mapped keys on popup close when changed programmatically while visible`() {
+    fun `external selection is reconciled to mapped keys on popup close when changed programmatically while visible`():
+        Unit = runComposeUiTest {
         val focusRequester = FocusRequester()
         val items by mutableStateOf((1..5).map { "Item $it" })
         var selectedIndex by mutableIntStateOf(2) // start at "Item 3"
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = items,
@@ -1169,23 +1168,23 @@ class ListComboBoxUiTest {
         popupMenu.assertIsDisplayed()
 
         // Programmatic external change while popup is visible (should be gated by ListComboBoxImpl)
-        composeRule.runOnUiThread { selectedIndex = 3 } // "Item 4"
-        composeRule.waitForIdle()
+        runOnUiThread { selectedIndex = 3 } // "Item 4"
+        waitForIdle()
 
         // Close without selecting anything from the popup so that commit-on-close logic reconciles divergence
-        comboBox.performKeyPress(Key.Enter, rule = composeRule)
+        comboBox.performKeyPress(Key.Enter, rule = this@runComposeUiTest)
 
         // After close, external selection should be reconciled to mapped keys (back to index 2 -> "Item 3")
         popupMenu.assertDoesNotExist()
         assertEquals(2, selectedIndex)
-        composeRule.onNode(hasTestTag("ComboBox")).assertTextEquals("Item 3", includeEditableText = false)
+        onNode(hasTestTag("ComboBox")).assertTextEquals("Item 3", includeEditableText = false)
     }
 
     @Test
-    fun `popup item click must trigger even for faster taps`() {
+    fun `popup item click must trigger even for faster taps`(): Unit = runComposeUiTest {
         var selectedItemChangeTriggered = false
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = comboBoxItems,
@@ -1200,8 +1199,7 @@ class ListComboBoxUiTest {
         comboBox.assertIsDisplayed().performClick()
         popupMenu.assertIsDisplayed()
 
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 2"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 2"))
             .assertExists()
             .assertIsDisplayed()
             .performMouseInput {
@@ -1214,17 +1212,18 @@ class ListComboBoxUiTest {
                 release(MouseButton.Primary)
             }
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
         assertTrue(selectedItemChangeTriggered, "Item click should be detected for faster taps")
     }
 
     @Test
-    fun `when ListComboBox selectedIndex is reset externally while popup is closed, selection updates correctly`() {
+    fun `when ListComboBox selectedIndex is reset externally while popup is closed, selection updates correctly`():
+        Unit = runComposeUiTest {
         var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
         val focusRequester = FocusRequester()
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 ListComboBox(
                     items = comboBoxItems,
@@ -1242,7 +1241,7 @@ class ListComboBoxUiTest {
         assertEquals(4, selectedIndex)
 
         // Reset selectedIndex externally while popup is closed
-        composeRule.runOnUiThread { selectedIndex = 0 }
+        runOnUiThread { selectedIndex = 0 }
 
         // Verify combo box label updated
         comboBox.assertTextEquals("Item 1", includeEditableText = false)
@@ -1253,79 +1252,77 @@ class ListComboBoxUiTest {
 
         comboBoxPopupList.performScrollToIndex(0)
 
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
             .assertExists()
             .assertIsDisplayed()
             .assertIsSelected()
 
         // Previously selected item should not be selected anymore
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
             .assertExists()
             .assertIsDisplayed()
             .assertIsNotSelected()
     }
 
     @Test
-    fun `when ListComboBox selectedIndex is reset externally while popup is open, selection is not disrupted`() {
-        var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
-        val focusRequester = FocusRequester()
+    fun `when ListComboBox selectedIndex is reset externally while popup is open, selection is not disrupted`(): Unit =
+        runComposeUiTest {
+            var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
+            val focusRequester = FocusRequester()
 
-        composeRule.setContent {
-            IntUiTheme {
-                ListComboBox(
-                    items = comboBoxItems,
-                    selectedIndex = selectedIndex,
-                    onSelectedItemChange = { index -> selectedIndex = index },
-                    modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
-                    itemKeys = { _, item -> item },
-                )
+            setContent {
+                IntUiTheme {
+                    ListComboBox(
+                        items = comboBoxItems,
+                        selectedIndex = selectedIndex,
+                        onSelectedItemChange = { index -> selectedIndex = index },
+                        modifier = Modifier.testTag("ComboBox").width(200.dp).focusRequester(focusRequester),
+                        itemKeys = { _, item -> item },
+                    )
+                }
             }
+
+            focusRequester.requestFocus()
+
+            // Verify initial state
+            comboBox.assertTextEquals("Laughter", includeEditableText = false)
+            assertEquals(4, selectedIndex)
+
+            // Open popup
+            comboBox.performClick()
+            popupMenu.assertIsDisplayed()
+
+            // Verify "Laughter" is selected in the popup
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+                .assertExists()
+                .assertIsDisplayed()
+                .assertIsSelected()
+
+            // Reset selectedIndex externally while popup is open
+            runOnUiThread { selectedIndex = 0 }
+
+            // Verify popup still shows "Laughter" as selected (not disrupted by external change)
+            this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+                .assertExists()
+                .assertIsDisplayed()
+                .assertIsSelected()
+
+            // Press Enter to commit current selection (should reconcile to internal listState)
+            comboBox.performKeyPress(Key.Enter, rule = this@runComposeUiTest)
+            popupMenu.assertDoesNotExist()
+
+            // After closing, selectedIndex should be reconciled back to "Laughter" (index 4)
+            assertEquals(4, selectedIndex)
+            comboBox.assertTextEquals("Laughter", includeEditableText = false)
         }
 
-        focusRequester.requestFocus()
-
-        // Verify initial state
-        comboBox.assertTextEquals("Laughter", includeEditableText = false)
-        assertEquals(4, selectedIndex)
-
-        // Open popup
-        comboBox.performClick()
-        popupMenu.assertIsDisplayed()
-
-        // Verify "Laughter" is selected in the popup
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
-            .assertExists()
-            .assertIsDisplayed()
-            .assertIsSelected()
-
-        // Reset selectedIndex externally while popup is open
-        composeRule.runOnUiThread { selectedIndex = 0 }
-
-        // Verify popup still shows "Laughter" as selected (not disrupted by external change)
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
-            .assertExists()
-            .assertIsDisplayed()
-            .assertIsSelected()
-
-        // Press Enter to commit current selection (should reconcile to internal listState)
-        comboBox.performKeyPress(Key.Enter, rule = composeRule)
-        popupMenu.assertDoesNotExist()
-
-        // After closing, selectedIndex should be reconciled back to "Laughter" (index 4)
-        assertEquals(4, selectedIndex)
-        comboBox.assertTextEquals("Laughter", includeEditableText = false)
-    }
-
     @Test
-    fun `when EditableListComboBox selectedIndex is reset externally while popup is closed, selection updates correctly`() {
+    fun `when EditableListComboBox selectedIndex is reset externally while popup is closed, selection updates correctly`():
+        Unit = runComposeUiTest {
         var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
         val focusRequester = FocusRequester()
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 EditableListComboBox(
                     items = comboBoxItems,
@@ -1338,14 +1335,14 @@ class ListComboBoxUiTest {
         }
 
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         textField.assertTextEquals("Laughter")
         assertEquals(4, selectedIndex)
 
         // Reset selectedIndex externally while popup is closed
-        composeRule.runOnUiThread { selectedIndex = 0 }
-        composeRule.waitForIdle()
+        runOnUiThread { selectedIndex = 0 }
+        waitForIdle()
 
         // Verify text field updated
         textField.assertTextEquals("Item 1")
@@ -1356,26 +1353,25 @@ class ListComboBoxUiTest {
 
         comboBoxPopupList.performScrollToIndex(0)
 
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Item 1"))
             .assertExists()
             .assertIsDisplayed()
             .assertIsSelected()
 
         // Previously selected item should not be selected anymore
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
             .assertExists()
             .assertIsDisplayed()
             .assertIsNotSelected()
     }
 
     @Test
-    fun `when EditableListComboBox selectedIndex is reset externally while popup is open, selection is not disrupted`() {
+    fun `when EditableListComboBox selectedIndex is reset externally while popup is open, selection is not disrupted`():
+        Unit = runComposeUiTest {
         var selectedIndex by mutableIntStateOf(4) // Start at "Laughter"
         val focusRequester = FocusRequester()
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 EditableListComboBox(
                     items = comboBoxItems,
@@ -1388,7 +1384,7 @@ class ListComboBoxUiTest {
         }
 
         focusRequester.requestFocus()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Verify initial state
         textField.assertTextEquals("Laughter")
@@ -1399,25 +1395,23 @@ class ListComboBoxUiTest {
         popupMenu.assertIsDisplayed()
 
         // Verify "Laughter" is selected in the popup
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
             .assertExists()
             .assertIsDisplayed()
             .assertIsSelected()
 
         // Reset selectedIndex externally while popup is open
-        composeRule.runOnUiThread { selectedIndex = 0 }
-        composeRule.waitForIdle()
+        runOnUiThread { selectedIndex = 0 }
+        waitForIdle()
 
         // Verify popup still shows "Laughter" as selected (not disrupted by external change)
-        composeRule
-            .onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
+        this@runComposeUiTest.onNode(hasAnyAncestor(hasTestTag("Jewel.ComboBox.Popup")) and hasText("Laughter"))
             .assertExists()
             .assertIsDisplayed()
             .assertIsSelected()
 
         // Press Enter to commit current selection (should reconcile to internal listState)
-        comboBox.performKeyPress(Key.Enter, rule = composeRule)
+        comboBox.performKeyPress(Key.Enter, rule = this@runComposeUiTest)
         popupMenu.assertDoesNotExist()
 
         // After closing, selectedIndex should be reconciled back to "Laughter" (index 4)
@@ -1425,9 +1419,9 @@ class ListComboBoxUiTest {
         textField.assertTextEquals("Laughter")
     }
 
-    private fun editableListComboBox(): SemanticsNodeInteraction {
+    private fun ComposeUiTest.editableListComboBox(): SemanticsNodeInteraction {
         val focusRequester = FocusRequester()
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 EditableListComboBox(
                     items = comboBoxItems,
@@ -1447,7 +1441,7 @@ class ListComboBoxUiTest {
         return comboBox
     }
 
-    private fun disabledEditableListComboBox(): SemanticsNodeInteraction {
+    private fun ComposeUiTest.disabledEditableListComboBox(): SemanticsNodeInteraction {
         val focusRequester = FocusRequester()
         injectEditableListComboBox(focusRequester, isEnabled = false)
         focusRequester.requestFocus()
@@ -1457,7 +1451,7 @@ class ListComboBoxUiTest {
         return comboBox
     }
 
-    private fun focusedListComboBox(
+    private fun ComposeUiTest.focusedListComboBox(
         focusRequester: FocusRequester = FocusRequester(),
         isEnabled: Boolean = true,
     ): SemanticsNodeInteraction {
@@ -1468,8 +1462,8 @@ class ListComboBoxUiTest {
         return comboBox
     }
 
-    private fun injectListComboBox(focusRequester: FocusRequester, isEnabled: Boolean) {
-        composeRule.setContent {
+    private fun ComposeUiTest.injectListComboBox(focusRequester: FocusRequester, isEnabled: Boolean) {
+        setContent {
             IntUiTheme {
                 var selectedIndex by remember { mutableIntStateOf(0) }
                 ListComboBox(
@@ -1484,8 +1478,8 @@ class ListComboBoxUiTest {
         }
     }
 
-    private fun injectEditableListComboBox(focusRequester: FocusRequester, isEnabled: Boolean) {
-        composeRule.setContent {
+    private fun ComposeUiTest.injectEditableListComboBox(focusRequester: FocusRequester, isEnabled: Boolean) {
+        setContent {
             IntUiTheme {
                 var selectedIndex by remember { mutableIntStateOf(0) }
                 EditableListComboBox(
@@ -1513,9 +1507,4 @@ class ListComboBoxUiTest {
             "Umbrella",
             "Joy",
         )
-}
-
-private fun createJewelComposeRule(): ComposeContentTestRule {
-    ComposeUiFlags.isClearFocusOnMouseDownEnabled = false
-    return createComposeRule()
 }

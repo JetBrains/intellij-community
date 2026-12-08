@@ -1,11 +1,12 @@
 package org.jetbrains.jewel.ui.component.banners
 
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -14,10 +15,11 @@ import androidx.compose.ui.test.printToLog
 import org.jetbrains.jewel.ui.component.banner.BannerIconActionScope
 import org.jetbrains.jewel.ui.component.banner.BannerLinkActionScope
 import org.jetbrains.jewel.ui.icons.AllIconsKeys
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalTestApi::class)
 abstract class SharedBannerTest {
     @Test
     fun `when there is only one link actions, render it normally`() {
@@ -86,12 +88,12 @@ abstract class SharedBannerTest {
             }
 
             // Visible items are clicked
-            assertTrue("Action 1 was not clicked", clickedItems[0])
-            assertTrue("Action 2 was not clicked", clickedItems[1])
+            assertTrue(clickedItems[0], "Action 1 was not clicked")
+            assertTrue(clickedItems[1], "Action 2 was not clicked")
 
             // Hidden items can't be accessed, so they are not clicked
-            assertFalse("Action 3 was not clicked", clickedItems[2])
-            assertFalse("Action 4 was not clicked", clickedItems[3])
+            assertFalse(clickedItems[2], "Action 3 was not clicked")
+            assertFalse(clickedItems[3], "Action 4 was not clicked")
         }
     }
 
@@ -115,10 +117,10 @@ abstract class SharedBannerTest {
             onNode(hasText("Action 4").and(hasAnyAncestor(isPopup()))).performClick()
 
             // All items got clicked
-            assertTrue("Action 1 was not clicked", clickedItems[0])
-            assertTrue("Action 2 was not clicked", clickedItems[1])
-            assertTrue("Action 3 was not clicked", clickedItems[2])
-            assertTrue("Action 4 was not clicked", clickedItems[3])
+            assertTrue(clickedItems[0], "Action 1 was not clicked")
+            assertTrue(clickedItems[1], "Action 2 was not clicked")
+            assertTrue(clickedItems[2], "Action 3 was not clicked")
+            assertTrue(clickedItems[3], "Action 4 was not clicked")
         }
     }
 
@@ -172,8 +174,8 @@ abstract class SharedBannerTest {
             onNodeWithContentDescription("Close").performClick()
 
             // Both buttons are clicked
-            assertTrue("Settings button was not clicked", settingsClicked)
-            assertTrue("Close button was not clicked", closeClicked)
+            assertTrue(settingsClicked, "Settings button was not clicked")
+            assertTrue(closeClicked, "Close button was not clicked")
         }
     }
 
@@ -200,6 +202,6 @@ abstract class SharedBannerTest {
         text: String = "Lipsum.",
         linkActions: (BannerLinkActionScope.() -> Unit)? = null,
         iconActions: (BannerIconActionScope.() -> Unit)? = null,
-        block: ComposeContentTestRule.() -> Unit,
+        block: ComposeUiTest.() -> Unit,
     )
 }

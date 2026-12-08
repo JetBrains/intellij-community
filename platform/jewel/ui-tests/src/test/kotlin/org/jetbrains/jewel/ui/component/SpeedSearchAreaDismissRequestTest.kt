@@ -2,21 +2,20 @@
 package org.jetbrains.jewel.ui.component
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.jetbrains.jewel.foundation.ExperimentalJewelApi
 import org.jetbrains.jewel.foundation.JewelFlags
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
-@OptIn(ExperimentalJewelApi::class)
+@OptIn(ExperimentalJewelApi::class, ExperimentalTestApi::class)
 class SpeedSearchAreaDismissRequestTest {
-    @get:Rule val composeRule = createComposeRule()
-
     @Test
-    fun `suppresses outside dismissal when dismiss on lose focus is disabled`() {
+    fun `suppresses outside dismissal when dismiss on lose focus is disabled`(): Unit = runComposeUiTest {
         val renderer = recordSpeedSearchPopup(dismissOnLoseFocus = false)
 
         assertTrue(renderer.properties.isNotEmpty(), "The popup was never rendered")
@@ -24,14 +23,14 @@ class SpeedSearchAreaDismissRequestTest {
     }
 
     @Test
-    fun `allows outside dismissal when dismiss on lose focus is enabled`() {
+    fun `allows outside dismissal when dismiss on lose focus is enabled`(): Unit = runComposeUiTest {
         val renderer = recordSpeedSearchPopup(dismissOnLoseFocus = true)
 
         assertTrue(renderer.properties.last().dismissOnClickOutside, "Outside dismissal should be allowed")
     }
 
     @Test
-    fun `keeps escape enabled regardless of dismiss on lose focus`() {
+    fun `keeps escape enabled regardless of dismiss on lose focus`(): Unit = runComposeUiTest {
         for (dismissOnLoseFocus in listOf(false, true)) {
             val renderer = recordSpeedSearchPopup(dismissOnLoseFocus = dismissOnLoseFocus)
 
@@ -43,13 +42,13 @@ class SpeedSearchAreaDismissRequestTest {
         }
     }
 
-    private fun recordSpeedSearchPopup(dismissOnLoseFocus: Boolean): RecordingPopupRenderer {
+    private fun ComposeUiTest.recordSpeedSearchPopup(dismissOnLoseFocus: Boolean): RecordingPopupRenderer {
         val renderer = RecordingPopupRenderer()
         var speedSearchState: SpeedSearchState? = null
         val oldUseCustomPopupRenderer = JewelFlags.useCustomPopupRenderer
         JewelFlags.useCustomPopupRenderer = true
         try {
-            composeRule.setContent {
+            setContent {
                 IntUiTheme {
                     CompositionLocalProvider(LocalPopupRenderer provides renderer) {
                         val state = rememberSpeedSearchState()
@@ -61,8 +60,8 @@ class SpeedSearchAreaDismissRequestTest {
                     }
                 }
             }
-            composeRule.runOnIdle { speedSearchState?.isVisible = true }
-            composeRule.waitForIdle()
+            runOnIdle { speedSearchState?.isVisible = true }
+            waitForIdle()
         } finally {
             JewelFlags.useCustomPopupRenderer = oldUseCustomPopupRenderer
         }

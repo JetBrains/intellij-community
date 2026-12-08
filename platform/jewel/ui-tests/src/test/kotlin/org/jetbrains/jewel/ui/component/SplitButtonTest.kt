@@ -5,38 +5,38 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.foundation.util.JewelLogger
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.ui.theme.outlinedSplitButtonStyle
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalTestApi::class)
 class SplitButtonTest {
-    @get:Rule val composeRule = createComposeRule()
+    private val ComposeUiTest.popupMenu: SemanticsNodeInteraction
+        get() = onNodeWithTag("Jewel.SplitButton.Popup")
 
-    private val popupMenu: SemanticsNodeInteraction
-        get() = composeRule.onNodeWithTag("Jewel.SplitButton.Popup")
+    private val ComposeUiTest.splitButton: SemanticsNodeInteraction
+        get() = onNodeWithTag("SplitButton")
 
-    private val splitButton: SemanticsNodeInteraction
-        get() = composeRule.onNodeWithTag("SplitButton")
-
-    private val splitButtonSecondaryAction: SemanticsNodeInteraction
-        get() = composeRule.onNodeWithTag("Jewel.SplitButton.SecondaryAction")
+    private val ComposeUiTest.splitButtonSecondaryAction: SemanticsNodeInteraction
+        get() = onNodeWithTag("Jewel.SplitButton.SecondaryAction")
 
     @Test
-    fun `popup width can be bigger than button width when nothing is set`() {
-        composeRule.setContent {
+    fun `popup width can be bigger than button width when nothing is set`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 DefaultSplitButton(
                     onClick = {},
@@ -56,82 +56,85 @@ class SplitButtonTest {
 
         splitButton.assertIsDisplayed()
         splitButtonSecondaryAction.performClick()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         popupMenu.assertIsDisplayed()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // The popup should have at least the same width as the combobox (200dp)
         popupMenu.assertWidthIsAtLeast(200.dp)
     }
 
     @Test
-    fun `popup width cannot be smaller than the button width when setting maxPopupWidth to a smaller value`() {
-        composeRule.setContent {
-            IntUiTheme {
-                DefaultSplitButton(
-                    onClick = {},
-                    content = { Text("Split button") },
-                    modifier = Modifier.width(200.dp).testTag("SplitButton"),
-                    menuContent = {
-                        items(
-                            items = popupItems,
-                            isSelected = { false },
-                            onItemClick = { JewelLogger.getInstance("Jewel").warn("Item clicked: $it") },
-                            content = { Text(it) },
-                        )
-                    },
-                    maxPopupWidth = 100.dp, // Will be coerced to be at least 200dp as the button width
-                )
+    fun `popup width cannot be smaller than the button width when setting maxPopupWidth to a smaller value`(): Unit =
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    DefaultSplitButton(
+                        onClick = {},
+                        content = { Text("Split button") },
+                        modifier = Modifier.width(200.dp).testTag("SplitButton"),
+                        menuContent = {
+                            items(
+                                items = popupItems,
+                                isSelected = { false },
+                                onItemClick = { JewelLogger.getInstance("Jewel").warn("Item clicked: $it") },
+                                content = { Text(it) },
+                            )
+                        },
+                        maxPopupWidth = 100.dp, // Will be coerced to be at least 200dp as the button width
+                    )
+                }
             }
+
+            splitButton.assertIsDisplayed()
+            splitButtonSecondaryAction.performClick()
+            waitForIdle()
+
+            popupMenu.assertIsDisplayed()
+            waitForIdle()
+
+            // The popup should have at least the same width as the combobox (200dp)
+            popupMenu.assertWidthIsEqualTo(200.dp)
         }
 
-        splitButton.assertIsDisplayed()
-        splitButtonSecondaryAction.performClick()
-        composeRule.waitForIdle()
-
-        popupMenu.assertIsDisplayed()
-        composeRule.waitForIdle()
-
-        // The popup should have at least the same width as the combobox (200dp)
-        popupMenu.assertWidthIsEqualTo(200.dp)
-    }
-
     @Test
-    fun `popup width cannot be smaller than the button width when setting width in the popupModifier`() {
-        composeRule.setContent {
-            IntUiTheme {
-                DefaultSplitButton(
-                    onClick = {},
-                    content = { Text("Split button") },
-                    modifier = Modifier.width(200.dp).testTag("SplitButton"),
-                    popupModifier = Modifier.width(100.dp), // Will be coerced to be at least 200dp as the button width
-                    menuContent = {
-                        items(
-                            items = popupItems,
-                            isSelected = { false },
-                            onItemClick = { JewelLogger.getInstance("Jewel").warn("Item clicked: $it") },
-                            content = { Text(it) },
-                        )
-                    },
-                )
+    fun `popup width cannot be smaller than the button width when setting width in the popupModifier`(): Unit =
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    DefaultSplitButton(
+                        onClick = {},
+                        content = { Text("Split button") },
+                        modifier = Modifier.width(200.dp).testTag("SplitButton"),
+                        popupModifier =
+                            Modifier.width(100.dp), // Will be coerced to be at least 200dp as the button width
+                        menuContent = {
+                            items(
+                                items = popupItems,
+                                isSelected = { false },
+                                onItemClick = { JewelLogger.getInstance("Jewel").warn("Item clicked: $it") },
+                                content = { Text(it) },
+                            )
+                        },
+                    )
+                }
             }
+
+            splitButton.assertIsDisplayed()
+            splitButtonSecondaryAction.performClick()
+            waitForIdle()
+
+            popupMenu.assertIsDisplayed()
+            waitForIdle()
+
+            // The popup should have at least the same width as the combobox (200dp)
+            popupMenu.assertWidthIsEqualTo(200.dp)
         }
 
-        splitButton.assertIsDisplayed()
-        splitButtonSecondaryAction.performClick()
-        composeRule.waitForIdle()
-
-        popupMenu.assertIsDisplayed()
-        composeRule.waitForIdle()
-
-        // The popup should have at least the same width as the combobox (200dp)
-        popupMenu.assertWidthIsEqualTo(200.dp)
-    }
-
     @Test
-    fun `popup max height from parameters should be respected`() {
-        composeRule.setContent {
+    fun `popup max height from parameters should be respected`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 DefaultSplitButton(
                     onClick = {},
@@ -152,18 +155,18 @@ class SplitButtonTest {
 
         splitButton.assertIsDisplayed()
         splitButtonSecondaryAction.performClick()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         popupMenu.assertIsDisplayed()
-        composeRule.waitForIdle()
+        waitForIdle()
 
         popupMenu.assertHeightIsEqualTo(100.dp)
     }
 
     @Test
-    fun `chevron does not get squashed when width-constrained (JEWEL-1061)`() {
+    fun `chevron does not get squashed when width-constrained (JEWEL-1061)`(): Unit = runComposeUiTest {
         var expectedWidthDp: Dp = Dp.Unspecified
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 expectedWidthDp = JewelTheme.outlinedSplitButtonStyle.button.metrics.minSize.height
 
@@ -178,26 +181,27 @@ class SplitButtonTest {
         }
 
         // The chevron should be as wide as the min height of the button
-        composeRule.onNodeWithTag("Jewel.SplitButton.SecondaryAction").assertWidthIsEqualTo(expectedWidthDp)
+        onNodeWithTag("Jewel.SplitButton.SecondaryAction").assertWidthIsEqualTo(expectedWidthDp)
     }
 
     @Test
-    fun `chevron and divider scale beyond the minimum button height if the button is taller (JEWEL-1061)`() {
-        composeRule.setContent {
-            IntUiTheme {
-                OutlinedSplitButton(
-                    onClick = {},
-                    secondaryOnClick = {},
-                    content = { Text("My text", maxLines = 1) },
-                    menuContent = {},
-                    modifier = Modifier.height(80.dp),
-                )
+    fun `chevron and divider scale beyond the minimum button height if the button is taller (JEWEL-1061)`(): Unit =
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    OutlinedSplitButton(
+                        onClick = {},
+                        secondaryOnClick = {},
+                        content = { Text("My text", maxLines = 1) },
+                        menuContent = {},
+                        modifier = Modifier.height(80.dp),
+                    )
+                }
             }
-        }
 
-        // The chevron should be as wide as the min height of the button
-        composeRule.onNodeWithTag("Jewel.SplitButton.SecondaryAction").assertHeightIsEqualTo(80.dp)
-    }
+            // The chevron should be as wide as the min height of the button
+            onNodeWithTag("Jewel.SplitButton.SecondaryAction").assertHeightIsEqualTo(80.dp)
+        }
 
     private val popupItems =
         listOf(

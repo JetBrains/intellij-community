@@ -7,10 +7,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.jetbrains.jewel.foundation.JewelFlags
@@ -21,14 +23,12 @@ import org.jetbrains.jewel.ui.component.LocalPopupRenderer
 import org.jetbrains.jewel.ui.component.MenuSubmenuItem
 import org.jetbrains.jewel.ui.component.RecordingPopupRenderer
 import org.jetbrains.jewel.ui.component.Text
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalTestApi::class)
 class SubmenuDismissRequestTest {
-    @get:Rule val rule = createComposeRule()
-
     @Test
-    fun `escape closes the whole menu tree while the parent item is hovered`() {
+    fun `escape closes the whole menu tree while the parent item is hovered`(): Unit = runComposeUiTest {
         val closedWith = openSubmenuWithHoveredParent { dismiss -> dismiss(InputMode.Keyboard) }
 
         assertEquals(
@@ -39,7 +39,7 @@ class SubmenuDismissRequestTest {
     }
 
     @Test
-    fun `a pointer dismissal is still refused while the parent item is hovered`() {
+    fun `a pointer dismissal is still refused while the parent item is hovered`(): Unit = runComposeUiTest {
         val closedWith = openSubmenuWithHoveredParent { dismiss -> dismiss(InputMode.Touch) }
 
         assertTrue(
@@ -53,7 +53,7 @@ class SubmenuDismissRequestTest {
      *
      * @return the input modes that reached the root menu controller.
      */
-    private fun openSubmenuWithHoveredParent(dismiss: ((InputMode) -> Unit) -> Unit): List<InputMode> {
+    private fun ComposeUiTest.openSubmenuWithHoveredParent(dismiss: ((InputMode) -> Unit) -> Unit): List<InputMode> {
         val closedWith = mutableListOf<InputMode>()
         val rootController =
             DefaultMenuController(
@@ -67,7 +67,7 @@ class SubmenuDismissRequestTest {
         val previousRenderer = JewelFlags.useCustomPopupRenderer
         JewelFlags.useCustomPopupRenderer = true
         try {
-            rule.setContent {
+            setContent {
                 IntUiTheme {
                     CompositionLocalProvider(
                         LocalMenuController provides rootController,
@@ -86,17 +86,17 @@ class SubmenuDismissRequestTest {
             }
 
             // moveTo, not updatePointerTo: the hovered state keys off Enter, which only a dispatched move produces.
-            rule.onNodeWithText("Open submenu").performMouseInput { moveTo(center) }
-            rule.waitForIdle()
-            rule.onNodeWithText("Open submenu").performClick()
-            rule.waitForIdle()
+            onNodeWithText("Open submenu").performMouseInput { moveTo(center) }
+            waitForIdle()
+            onNodeWithText("Open submenu").performClick()
+            waitForIdle()
 
             check(renderer.dismissRequests.isNotEmpty()) { "The submenu did not open, so there is nothing to dismiss" }
             val dismissRequest =
                 requireNotNull(renderer.dismissRequests.last()) { "A submenu must always be able to dismiss" }
 
-            rule.runOnIdle { dismiss(dismissRequest) }
-            rule.waitForIdle()
+            runOnIdle { dismiss(dismissRequest) }
+            waitForIdle()
         } finally {
             JewelFlags.useCustomPopupRenderer = previousRenderer
         }

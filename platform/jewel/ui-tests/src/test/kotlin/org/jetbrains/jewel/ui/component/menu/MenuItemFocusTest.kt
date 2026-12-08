@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -22,13 +23,13 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -39,19 +40,16 @@ import org.jetbrains.jewel.ui.component.IsHoveredKey
 import org.jetbrains.jewel.ui.component.PopupMenu
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.separator
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalTestApi::class)
 class MenuItemFocusTest {
-    @get:Rule val composeRule = createComposeRule()
-
     @Test
-    fun `menu items can be clicked`() {
+    fun `menu items can be clicked`(): Unit = runComposeUiTest {
         var selectedItem by mutableStateOf<Int?>(null)
         var isOpen by mutableStateOf(true)
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 if (isOpen) {
                     Box(modifier = Modifier.size(400.dp, 300.dp)) {
@@ -77,17 +75,17 @@ class MenuItemFocusTest {
             }
         }
 
-        composeRule.onNodeWithText("Item 2").performClick()
+        onNodeWithText("Item 2").performClick()
 
         assertEquals(1, selectedItem)
     }
 
     @Test
-    fun `keyboard navigation and selection works`() {
+    fun `keyboard navigation and selection works`(): Unit = runComposeUiTest {
         var selectedItem by mutableStateOf<Int?>(null)
         var isOpen by mutableStateOf(true)
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 if (isOpen) {
                     Box(modifier = Modifier.size(400.dp, 300.dp).testTag("container")) {
@@ -112,26 +110,26 @@ class MenuItemFocusTest {
                 }
             }
         }
-        composeRule.waitForIdle()
+        waitForIdle()
 
-        composeRule.onNodeWithTag("container").performKeyInput {
+        onNodeWithTag("container").performKeyInput {
             pressKey(Key.DirectionDown) // Highlights first item in list
             pressKey(Key.DirectionDown)
             pressKey(Key.Enter)
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
         assertNotNull(selectedItem)
         assertEquals(1, selectedItem)
     }
 
     @Test
-    fun `key press down focuses the first item when the menu was opened by a button`() {
+    fun `key press down focuses the first item when the menu was opened by a button`(): Unit = runComposeUiTest {
         var selectedItem by mutableStateOf<Int?>(null)
         var isOpen by mutableStateOf(false)
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 Box(modifier = Modifier.size(400.dp, 300.dp).testTag("container")) {
                     DefaultButton(onClick = { isOpen = true }) { Text("Open menu") }
@@ -156,25 +154,25 @@ class MenuItemFocusTest {
             }
         }
 
-        composeRule.onNodeWithText("Open menu").performClick()
-        composeRule.waitForIdle()
+        onNodeWithText("Open menu").performClick()
+        waitForIdle()
 
-        composeRule.onNodeWithTag("container").performKeyInput {
+        onNodeWithTag("container").performKeyInput {
             pressKey(Key.DirectionDown) // Highlights first item in list
             pressKey(Key.Enter)
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
         assertEquals(0, selectedItem)
     }
 
     @Test
-    fun `menu with separators key press down should ignore separator`() {
+    fun `menu with separators key press down should ignore separator`(): Unit = runComposeUiTest {
         var selectedItem by mutableStateOf<Int?>(null)
         var isOpen by mutableStateOf(true)
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 if (isOpen) {
                     Box(modifier = Modifier.size(400.dp, 300.dp).testTag("container")) {
@@ -198,9 +196,9 @@ class MenuItemFocusTest {
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
-        composeRule.onNodeWithTag("container").performKeyInput {
+        onNodeWithTag("container").performKeyInput {
             pressKey(Key.DirectionDown)
             pressKey(Key.DirectionDown) // Should jump over the separator and go to Item 2
             pressKey(Key.Enter)
@@ -210,11 +208,11 @@ class MenuItemFocusTest {
     }
 
     @Test
-    fun `hover highlights menu item`() {
+    fun `hover highlights menu item`(): Unit = runComposeUiTest {
         var selectedItem by mutableStateOf<Int?>(null)
         var isOpen by mutableStateOf(true)
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 if (isOpen) {
                     Box(modifier = Modifier.size(400.dp, 300.dp)) {
@@ -240,10 +238,9 @@ class MenuItemFocusTest {
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
-        composeRule
-            .onNodeWithText("Item 2")
+        this@runComposeUiTest.onNodeWithText("Item 2")
             .assertIsNotHovered()
             .performMouseInput { enter(center) }
             .assertIsHovered()
@@ -255,11 +252,11 @@ class MenuItemFocusTest {
     }
 
     @Test
-    fun `hover then keyboard navigation works`() {
+    fun `hover then keyboard navigation works`(): Unit = runComposeUiTest {
         var selectedItem by mutableStateOf<Int?>(null)
         var isOpen by mutableStateOf(true)
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 if (isOpen) {
                     Box(modifier = Modifier.size(400.dp, 300.dp).testTag("container")) {
@@ -285,13 +282,13 @@ class MenuItemFocusTest {
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
         // Hover over Item 2 to set initial focus
-        composeRule.onNodeWithText("Item 2").performMouseInput { enter(center) }
+        onNodeWithText("Item 2").performMouseInput { enter(center) }
 
         // Use keyboard to navigate down from Item 2 to Item 3
-        composeRule.onNodeWithTag("container").performKeyInput {
+        onNodeWithTag("container").performKeyInput {
             pressKey(Key.DirectionDown)
             pressKey(Key.Enter)
         }
@@ -300,11 +297,11 @@ class MenuItemFocusTest {
     }
 
     @Test
-    fun `hover over different items without selecting doesnt update selectedItem`() {
+    fun `hover over different items without selecting doesnt update selectedItem`(): Unit = runComposeUiTest {
         var selectedItem by mutableStateOf<Int?>(null)
         var isOpen by mutableStateOf(true)
 
-        composeRule.setContent {
+        setContent {
             IntUiTheme {
                 if (isOpen) {
                     Box(modifier = Modifier.size(400.dp, 300.dp)) {
@@ -330,16 +327,14 @@ class MenuItemFocusTest {
             }
         }
 
-        composeRule.waitForIdle()
+        waitForIdle()
 
-        composeRule
-            .onNodeWithText("Item 1")
+        this@runComposeUiTest.onNodeWithText("Item 1")
             .performMouseInput { enter(center) }
             .assertIsHovered()
             .performMouseInput { exit() }
 
-        composeRule
-            .onNodeWithText("Item 2")
+        this@runComposeUiTest.onNodeWithText("Item 2")
             .performMouseInput { enter(center) }
             .assertIsHovered()
             .performMouseInput { exit() }
@@ -349,260 +344,260 @@ class MenuItemFocusTest {
     }
 
     @Test
-    fun `pointer leaving a menu item clears its focus`() {
-        composeRule.setContent { IntUiTheme { SimpleMenu() } }
-        composeRule.waitForIdle()
+    fun `pointer leaving a menu item clears its focus`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { SimpleMenu() } }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Item 2").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Item 2").assertIsFocused()
+        onNodeWithText("Item 2").performMouseInput { enter(center) }
+        waitForIdle()
+        onNodeWithText("Item 2").assertIsFocused()
 
-        composeRule.onNodeWithText("Item 2").performMouseInput { exit() }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Item 2").assertIsNotFocused()
+        onNodeWithText("Item 2").performMouseInput { exit() }
+        waitForIdle()
+        onNodeWithText("Item 2").assertIsNotFocused()
     }
 
     @Test
-    fun `pointer moving between items moves focus rather than clearing it`() {
-        composeRule.setContent { IntUiTheme { SimpleMenu() } }
-        composeRule.waitForIdle()
+    fun `pointer moving between items moves focus rather than clearing it`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { SimpleMenu() } }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Item 1").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
+        onNodeWithText("Item 1").performMouseInput { enter(center) }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Item 1").performMouseInput { exit() }
-        composeRule.onNodeWithText("Item 2").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
+        onNodeWithText("Item 1").performMouseInput { exit() }
+        onNodeWithText("Item 2").performMouseInput { enter(center) }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Item 1").assertIsNotFocused()
-        composeRule.onNodeWithText("Item 2").assertIsFocused()
+        onNodeWithText("Item 1").assertIsNotFocused()
+        onNodeWithText("Item 2").assertIsFocused()
     }
 
     @Test
-    fun `pointer moving backwards between items moves focus rather than clearing it`() {
-        composeRule.setContent { IntUiTheme { SimpleMenu() } }
-        composeRule.waitForIdle()
+    fun `pointer moving backwards between items moves focus rather than clearing it`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { SimpleMenu() } }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Item 2").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
+        onNodeWithText("Item 2").performMouseInput { enter(center) }
+        waitForIdle()
 
         // One continuous move, so the exit from Item 2 and the enter into Item 1 land in the same frame the way a real
         // pointer move does. Item 1 sits directly above, so -center.y is its centre.
-        composeRule.onNodeWithText("Item 2").performMouseInput { moveTo(Offset(center.x, -center.y)) }
-        composeRule.waitForIdle()
+        onNodeWithText("Item 2").performMouseInput { moveTo(Offset(center.x, -center.y)) }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Item 2").assertIsNotFocused()
-        composeRule.onNodeWithText("Item 1").assertIsFocused()
+        onNodeWithText("Item 2").assertIsNotFocused()
+        onNodeWithText("Item 1").assertIsFocused()
     }
 
     @Test
-    fun `key press down after the pointer leaves the menu focuses the first item`() {
+    fun `key press down after the pointer leaves the menu focuses the first item`(): Unit = runComposeUiTest {
         var selectedItem by mutableStateOf<Int?>(null)
 
-        composeRule.setContent { IntUiTheme { SimpleMenu(onSelect = { selectedItem = it }) } }
-        composeRule.waitForIdle()
+        setContent { IntUiTheme { SimpleMenu(onSelect = { selectedItem = it }) } }
+        waitForIdle()
 
         // Item 1 rather than the last item: without the disarm, focus would still be here and the press below would
         // move on to Item 2 instead of landing on the first item.
-        composeRule.onNodeWithText("Item 1").performMouseInput { enter(center) }
-        composeRule.onNodeWithText("Item 1").performMouseInput { exit() }
-        composeRule.waitForIdle()
+        onNodeWithText("Item 1").performMouseInput { enter(center) }
+        onNodeWithText("Item 1").performMouseInput { exit() }
+        waitForIdle()
 
-        composeRule.onNodeWithTag("container").performKeyInput {
+        onNodeWithTag("container").performKeyInput {
             pressKey(Key.DirectionDown)
             pressKey(Key.Enter)
         }
-        composeRule.waitForIdle()
+        waitForIdle()
 
         assertEquals(0, selectedItem)
     }
 
     @Test
-    fun `hovering the parent item clears focus in the open submenu`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
-        composeRule.waitForIdle()
+    fun `hovering the parent item clears focus in the open submenu`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
+        waitForIdle()
 
-        composeRule.onNodeWithText("More options").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Submenu item 1").assertIsDisplayed()
+        onNodeWithText("More options").performMouseInput { enter(center) }
+        waitForIdle()
+        onNodeWithText("Submenu item 1").assertIsDisplayed()
 
-        composeRule.onNodeWithText("More options").performMouseInput { exit() }
-        composeRule.onNodeWithText("Submenu item 1").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Submenu item 1").assertIsFocused()
+        onNodeWithText("More options").performMouseInput { exit() }
+        onNodeWithText("Submenu item 1").performMouseInput { enter(center) }
+        waitForIdle()
+        onNodeWithText("Submenu item 1").assertIsFocused()
 
-        composeRule.onNodeWithText("Submenu item 1").performMouseInput { exit() }
-        composeRule.onNodeWithText("More options").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
+        onNodeWithText("Submenu item 1").performMouseInput { exit() }
+        onNodeWithText("More options").performMouseInput { enter(center) }
+        waitForIdle()
 
         // The submenu stays open, but nothing inside it stays armed (a.k.a, does not have a blue background)
-        composeRule.onNodeWithText("Submenu item 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Submenu item 1").assertIsNotFocused()
-        composeRule.onNodeWithText("Submenu item 2").assertIsNotFocused()
+        onNodeWithText("Submenu item 1").assertIsDisplayed()
+        onNodeWithText("Submenu item 1").assertIsNotFocused()
+        onNodeWithText("Submenu item 2").assertIsNotFocused()
     }
 
     @Test
-    fun `key press down does not open a submenu`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
-        composeRule.waitForIdle()
+    fun `key press down does not open a submenu`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
+        waitForIdle()
 
-        composeRule.onNodeWithTag("container").performKeyInput {
+        onNodeWithTag("container").performKeyInput {
             pressKey(Key.DirectionDown) // Item 1
             pressKey(Key.DirectionDown) // More options
         }
-        composeRule.waitForIdle()
+        waitForIdle()
 
-        composeRule.onNode(hasText("Submenu item 1").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
+        onNode(hasText("Submenu item 1").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
     }
 
     @Test
-    fun `key press right opens the submenu of the focused item`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
-        composeRule.waitForIdle()
+    fun `key press right opens the submenu of the focused item`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
+        waitForIdle()
 
-        composeRule.onNodeWithTag("container").performKeyInput {
-            pressKey(Key.DirectionDown) // Item 1
-            pressKey(Key.DirectionDown) // More options
-            pressKey(Key.DirectionRight)
-        }
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText("Submenu item 1").assertIsDisplayed()
-    }
-
-    @Test
-    fun `key press left closes an open submenu`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithTag("container").performKeyInput {
+        onNodeWithTag("container").performKeyInput {
             pressKey(Key.DirectionDown) // Item 1
             pressKey(Key.DirectionDown) // More options
             pressKey(Key.DirectionRight)
         }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Submenu item 1").assertIsDisplayed()
+        waitForIdle()
 
-        composeRule.onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionLeft) }
-        composeRule.waitForIdle()
-
-        composeRule.onNode(hasText("Submenu item 1").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
+        onNodeWithText("Submenu item 1").assertIsDisplayed()
     }
 
     @Test
-    fun `key press down in a submenu opened by keyboard focuses its first item`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
+    fun `key press left closes an open submenu`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
+        waitForIdle()
+
+        onNodeWithTag("container").performKeyInput {
+            pressKey(Key.DirectionDown) // Item 1
+            pressKey(Key.DirectionDown) // More options
+            pressKey(Key.DirectionRight)
+        }
+        waitForIdle()
+        onNodeWithText("Submenu item 1").assertIsDisplayed()
+
+        onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionLeft) }
+        waitForIdle()
+
+        onNode(hasText("Submenu item 1").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
+    }
+
+    @Test
+    fun `key press down in a submenu opened by keyboard focuses its first item`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
         openSubmenuWithKeyboard()
 
-        composeRule.onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionDown) }
-        composeRule.waitForIdle()
+        onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Submenu item 1").assertIsFocused()
-        composeRule.onNodeWithText("Submenu item 2").assertIsNotFocused()
+        onNodeWithText("Submenu item 1").assertIsFocused()
+        onNodeWithText("Submenu item 2").assertIsNotFocused()
     }
 
     @Test
-    fun `key press up in a submenu opened by keyboard focuses its last item`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
+    fun `key press up in a submenu opened by keyboard focuses its last item`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
         openSubmenuWithKeyboard()
 
-        composeRule.onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionUp) }
-        composeRule.waitForIdle()
+        onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionUp) }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Submenu item 2").assertIsFocused()
-        composeRule.onNodeWithText("Submenu item 1").assertIsNotFocused()
+        onNodeWithText("Submenu item 2").assertIsFocused()
+        onNodeWithText("Submenu item 1").assertIsNotFocused()
     }
 
     @Test
-    fun `key press down in a submenu opened by hover focuses its first item`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
+    fun `key press down in a submenu opened by hover focuses its first item`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
         openSubmenuByHover()
 
-        composeRule.onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionDown) }
-        composeRule.waitForIdle()
+        onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Submenu item 1").assertIsFocused()
-        composeRule.onNodeWithText("Submenu item 2").assertIsNotFocused()
+        onNodeWithText("Submenu item 1").assertIsFocused()
+        onNodeWithText("Submenu item 2").assertIsNotFocused()
     }
 
     @Test
-    fun `key press up in a submenu opened by hover focuses its last item`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
+    fun `key press up in a submenu opened by hover focuses its last item`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
         openSubmenuByHover()
 
-        composeRule.onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionUp) }
-        composeRule.waitForIdle()
+        onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionUp) }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Submenu item 2").assertIsFocused()
-        composeRule.onNodeWithText("Submenu item 1").assertIsNotFocused()
+        onNodeWithText("Submenu item 2").assertIsFocused()
+        onNodeWithText("Submenu item 1").assertIsNotFocused()
     }
 
     /** Arms "More options" with the arrow keys and opens its submenu, leaving nothing in the submenu focused. */
-    private fun openSubmenuWithKeyboard() {
-        composeRule.waitForIdle()
+    private fun ComposeUiTest.openSubmenuWithKeyboard() {
+        waitForIdle()
 
-        composeRule.onNodeWithTag("container").performKeyInput {
+        onNodeWithTag("container").performKeyInput {
             pressKey(Key.DirectionDown) // Item 1
             pressKey(Key.DirectionDown) // More options
             pressKey(Key.DirectionRight)
         }
-        composeRule.waitForIdle()
+        waitForIdle()
 
-        composeRule.onNodeWithText("Submenu item 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Submenu item 1").assertIsNotFocused()
-        composeRule.onNodeWithText("Submenu item 2").assertIsNotFocused()
+        onNodeWithText("Submenu item 1").assertIsDisplayed()
+        onNodeWithText("Submenu item 1").assertIsNotFocused()
+        onNodeWithText("Submenu item 2").assertIsNotFocused()
     }
 
     /** Opens the submenu by hovering "More options", leaving the pointer there and nothing in the submenu focused. */
-    private fun openSubmenuByHover() {
-        composeRule.waitForIdle()
+    private fun ComposeUiTest.openSubmenuByHover() {
+        waitForIdle()
 
-        composeRule.onNodeWithText("More options").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
+        onNodeWithText("More options").performMouseInput { enter(center) }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Submenu item 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Submenu item 1").assertIsNotFocused()
-        composeRule.onNodeWithText("Submenu item 2").assertIsNotFocused()
+        onNodeWithText("Submenu item 1").assertIsDisplayed()
+        onNodeWithText("Submenu item 1").assertIsNotFocused()
+        onNodeWithText("Submenu item 2").assertIsNotFocused()
     }
 
     @Test
-    fun `leaving the menu keeps the owner armed when its submenu was opened by keyboard`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
-        composeRule.waitForIdle()
+    fun `leaving the menu keeps the owner armed when its submenu was opened by keyboard`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
+        waitForIdle()
 
         // The pointer stays on Item 1 the whole time
-        composeRule.onNodeWithText("Item 1").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("container").performKeyInput {
+        onNodeWithText("Item 1").performMouseInput { enter(center) }
+        waitForIdle()
+        onNodeWithTag("container").performKeyInput {
             pressKey(Key.DirectionDown) // More options
             pressKey(Key.DirectionRight) // opens the submenu
         }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Submenu item 1").assertIsDisplayed()
+        waitForIdle()
+        onNodeWithText("Submenu item 1").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Item 1").performMouseInput { exit() }
-        composeRule.waitForIdle()
+        onNodeWithText("Item 1").performMouseInput { exit() }
+        waitForIdle()
 
-        composeRule.onNodeWithText("More options").assertIsFocused()
+        onNodeWithText("More options").assertIsFocused()
     }
 
     @Test
-    fun `leaving the menu disarms the owner after its submenu was closed by keyboard`() {
-        composeRule.setContent { IntUiTheme { MenuWithSubmenu() } }
-        composeRule.waitForIdle()
+    fun `leaving the menu disarms the owner after its submenu was closed by keyboard`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { MenuWithSubmenu() } }
+        waitForIdle()
 
-        composeRule.onNodeWithText("More options").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Submenu item 1").assertIsDisplayed()
+        onNodeWithText("More options").performMouseInput { enter(center) }
+        waitForIdle()
+        onNodeWithText("Submenu item 1").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionLeft) }
-        composeRule.waitForIdle()
-        composeRule.onNode(hasText("Submenu item 1").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
+        onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionLeft) }
+        waitForIdle()
+        onNode(hasText("Submenu item 1").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
 
-        composeRule.onNodeWithText("More options").performMouseInput { exit() }
-        composeRule.waitForIdle()
+        onNodeWithText("More options").performMouseInput { exit() }
+        waitForIdle()
 
-        composeRule.onNodeWithText("More options").assertIsNotFocused()
+        onNodeWithText("More options").assertIsNotFocused()
     }
 
     @Composable

@@ -33,10 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlin.test.assertFailsWith
@@ -54,18 +55,17 @@ import org.jetbrains.jewel.ui.component.styling.TrackClickBehavior
 import org.jetbrains.jewel.ui.theme.scrollbarStyle
 import org.jetbrains.skiko.OS
 import org.jetbrains.skiko.hostOs
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.Test
 
 @Suppress("LargeClass") // Big test suite is big
+@OptIn(ExperimentalTestApi::class)
 class ScrollableContainerTest {
-    @get:Rule val rule = createComposeRule()
-
     @Test
-    fun `content should be as wide as container when scrollbar is always visible and content is too short to scroll (non-lazy)`() {
+    fun `content should be as wide as container when scrollbar is always visible and content is too short to scroll (non-lazy)`():
+        Unit = runComposeUiTest {
         val scrollState = ScrollState(0)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -85,17 +85,18 @@ class ScrollableContainerTest {
 
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(200.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("column").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
     }
 
     @Test
-    fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`():
+        Unit = runComposeUiTest {
+        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
         val scrollState = ScrollState(0)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -115,19 +116,20 @@ class ScrollableContainerTest {
 
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
 
         val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(200.dp - scrollbarWidth)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp - scrollbarWidth)
+        onNodeWithTag("column").assertWidthIsEqualTo(200.dp - scrollbarWidth)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp - scrollbarWidth)
     }
 
     @Test
-    fun `content should not leave room for vScrollbar when scrollbar is always visible and content can scroll (non-lazy) (Win+Linux)`() {
-        if (hostOs == OS.MacOS) return
+    fun `content should not leave room for vScrollbar when scrollbar is always visible and content can scroll (non-lazy) (Win+Linux)`():
+        Unit = runComposeUiTest {
+        if (hostOs == OS.MacOS) return@runComposeUiTest
 
         val scrollState = ScrollState(0)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -147,15 +149,16 @@ class ScrollableContainerTest {
 
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(200.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("column").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
     }
 
     @Test
-    fun `content should be as wide as container when scrollbar is always visible and content is too short to scroll (lazy)`() {
+    fun `content should be as wide as container when scrollbar is always visible and content is too short to scroll (lazy)`():
+        Unit = runComposeUiTest {
         val scrollState = LazyListState()
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -175,17 +178,18 @@ class ScrollableContainerTest {
 
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-        rule.onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
     }
 
     @Test
-    fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `content should leave room for vScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`():
+        Unit = runComposeUiTest {
+        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
         val scrollState = LazyListState()
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -205,19 +209,20 @@ class ScrollableContainerTest {
 
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
 
         val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp - scrollbarWidth)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp - scrollbarWidth)
+        onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp - scrollbarWidth)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp - scrollbarWidth)
     }
 
     @Test
-    fun `content should not leave room for vScrollbar when scrollbar is always visible and content can scroll (lazy) (Win+Linux)`() {
-        if (hostOs == OS.MacOS) return
+    fun `content should not leave room for vScrollbar when scrollbar is always visible and content can scroll (lazy) (Win+Linux)`():
+        Unit = runComposeUiTest {
+        if (hostOs == OS.MacOS) return@runComposeUiTest
 
         val scrollState = LazyListState()
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -237,15 +242,16 @@ class ScrollableContainerTest {
 
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
-        rule.onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("lazyColumn").assertWidthIsEqualTo(200.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(200.dp)
     }
 
     @Test
-    fun `content should be as tall as container when scrollbar is always visible and content is too narrow to scroll (non-lazy)`() {
+    fun `content should be as tall as container when scrollbar is always visible and content is too narrow to scroll (non-lazy)`():
+        Unit = runComposeUiTest {
         val scrollState = ScrollState(0)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -261,16 +267,17 @@ class ScrollableContainerTest {
 
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (non-lazy) (macOS only)`():
+        Unit = runComposeUiTest {
+        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
         val scrollState = ScrollState(0)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -287,16 +294,17 @@ class ScrollableContainerTest {
         assertTrue(scrollState.canScrollForward)
 
         val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
-        rule.onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
+        onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `content should not leave room for hScrollbar when scrollbar is always visible and content can scroll (non-lazy) (Win+Linux)`() {
-        if (hostOs == OS.MacOS) return
+    fun `content should not leave room for hScrollbar when scrollbar is always visible and content can scroll (non-lazy) (Win+Linux)`():
+        Unit = runComposeUiTest {
+        if (hostOs == OS.MacOS) return@runComposeUiTest
 
         val scrollState = ScrollState(0)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -312,16 +320,17 @@ class ScrollableContainerTest {
 
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("text").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `content should be as tall as container when scrollbar is always visible and content is too narrow to scroll (lazy)`() {
+    fun `content should be as tall as container when scrollbar is always visible and content is too narrow to scroll (lazy)`():
+        Unit = runComposeUiTest {
         val scrollState = LazyListState()
         val words = loremIpsum.split(' ').filter { it.isNotBlank() }.take(3)
 
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -348,19 +357,20 @@ class ScrollableContainerTest {
 
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `content should leave room for hScrollbar when scrollbar is always visible and content can scroll (lazy) (macOS only)`():
+        Unit = runComposeUiTest {
+        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
         val scrollState = LazyListState()
         val words = loremIpsum.split(' ').filter { it.isNotBlank() }
 
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -388,19 +398,20 @@ class ScrollableContainerTest {
         assertTrue(scrollState.canScrollForward)
 
         val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
-        rule.onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
+        onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `content should not leave room for hScrollbar when scrollbar is always visible and content can scroll (lazy) (Win+Linux)`() {
-        if (hostOs == OS.MacOS) return
+    fun `content should not leave room for hScrollbar when scrollbar is always visible and content can scroll (lazy) (Win+Linux)`():
+        Unit = runComposeUiTest {
+        if (hostOs == OS.MacOS) return@runComposeUiTest
 
         val scrollState = LazyListState()
         val words = loremIpsum.split(' ').filter { it.isNotBlank() }
 
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -427,18 +438,19 @@ class ScrollableContainerTest {
 
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("lazyRow").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `vertical container should make room for the scrollbar when is AlwaysVisible and width is not constrained (macOS only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `vertical container should make room for the scrollbar when is AlwaysVisible and width is not constrained (macOS only)`():
+        Unit = runComposeUiTest {
+        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
         val scrollState = ScrollState(0)
         val count = mutableIntStateOf(3)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -459,28 +471,29 @@ class ScrollableContainerTest {
         // Check when not scrollable first
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
 
         // Then add items to ensure it's scrollable and check again
         count.value = 100
-        rule.mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
         assertTrue(scrollState.canScrollForward)
 
         val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp + scrollbarWidth)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(50.dp + scrollbarWidth)
+        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
     }
 
     @Test
-    fun `vertical container should not make room for the scrollbar when is AlwaysVisible and width is not constrained (Win+Linux)`() {
-        if (hostOs == OS.MacOS) return
+    fun `vertical container should not make room for the scrollbar when is AlwaysVisible and width is not constrained (Win+Linux)`():
+        Unit = runComposeUiTest {
+        if (hostOs == OS.MacOS) return@runComposeUiTest
 
         val scrollState = ScrollState(0)
         val count = mutableIntStateOf(3)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -501,25 +514,26 @@ class ScrollableContainerTest {
         // Check when not scrollable first
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
 
         // Then add items to ensure it's scrollable and check again
         count.value = 100
-        rule.mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
     }
 
     @Test
-    fun `vertical container should not make room for the scrollbar when is WhenScrolling and width is not constrained`() {
+    fun `vertical container should not make room for the scrollbar when is WhenScrolling and width is not constrained`():
+        Unit = runComposeUiTest {
         val scrollState = ScrollState(0)
         val count = mutableIntStateOf(3)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
 
@@ -540,27 +554,28 @@ class ScrollableContainerTest {
         // Check when not scrollable first
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
 
         // Then add items to ensure it's scrollable and check again
         count.value = 100
-        rule.mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
     }
 
     @Test
-    fun `horizontal container should make room for the scrollbar when is AlwaysVisible and height is not constrained (macOS only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `horizontal container should make room for the scrollbar when is AlwaysVisible and height is not constrained (macOS only)`():
+        Unit = runComposeUiTest {
+        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
         val scrollState = ScrollState(0)
         val count = mutableIntStateOf(3)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -581,28 +596,29 @@ class ScrollableContainerTest {
         // Check when not scrollable first
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
 
         // Then add items to ensure it's scrollable and check again
         count.value = 100
-        rule.mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
         assertTrue(scrollState.canScrollForward)
 
         val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
-        rule.onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp + scrollbarHeight)
+        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `horizontal container should not make room for the scrollbar when is AlwaysVisible and height is not constrained (Win+Linux)`() {
-        if (hostOs == OS.MacOS) return
+    fun `horizontal container should not make room for the scrollbar when is AlwaysVisible and height is not constrained (Win+Linux)`():
+        Unit = runComposeUiTest {
+        if (hostOs == OS.MacOS) return@runComposeUiTest
 
         val scrollState = ScrollState(0)
         val count = mutableIntStateOf(3)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
@@ -623,25 +639,26 @@ class ScrollableContainerTest {
         // Check when not scrollable first
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
 
         // Then add items to ensure it's scrollable and check again
         count.value = 100
-        rule.mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `horizontal container should not make room for the scrollbar when is WhenScrolling and height is not constrained`() {
+    fun `horizontal container should not make room for the scrollbar when is WhenScrolling and height is not constrained`():
+        Unit = runComposeUiTest {
         val scrollState = ScrollState(0)
         val count = mutableIntStateOf(3)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
 
@@ -662,643 +679,653 @@ class ScrollableContainerTest {
         // Check when not scrollable first
         assertFalse(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
 
         // Then add items to ensure it's scrollable and check again
         count.value = 100
-        rule.mainClock.advanceTimeByFrame()
+        mainClock.advanceTimeByFrame()
         assertTrue(scrollState.canScrollForward)
 
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("container").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("column").assertHeightIsEqualTo(20.dp)
+        onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
     }
 
     @Test
-    fun `non-scrolling vertical container should respect width constraints when is AlwaysVisible`() {
-        val scrollState = ScrollState(0)
-        val itemWidth = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+    fun `non-scrolling vertical container should respect width constraints when is AlwaysVisible`(): Unit =
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            val itemWidth = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-                VerticallyScrollableContainer(
-                    modifier = Modifier.testTag("container").widthIn(min = 30.dp, max = 50.dp).height(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(3) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.testTag("container").widthIn(min = 30.dp, max = 50.dp).height(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(3) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertFalse(scrollState.canScrollForward)
+
+            // Start with an item narrower than the minWidth of 30.dp
+            onNodeWithTag("container").assertWidthIsEqualTo(30.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minWidth of 30.dp
+            itemWidth.value = 30
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(30.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(30.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(30.dp)
+
+            // Then make the item exactly as wide as the maxWidth of 50.dp
+            itemWidth.value = 50
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+
+            // Lastly, make the item wider than the maxWidth of 50.dp
+            itemWidth.value = 60
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
         }
 
-        assertFalse(scrollState.canScrollForward)
-
-        // Start with an item narrower than the minWidth of 30.dp
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(30.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minWidth of 30.dp
-        itemWidth.value = 30
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(30.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(30.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(30.dp)
-
-        // Then make the item exactly as wide as the maxWidth of 50.dp
-        itemWidth.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-
-        // Lastly, make the item wider than the maxWidth of 50.dp
-        itemWidth.value = 60
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-    }
-
     @Test
-    fun `scrolling vertical container should respect width constraints when is AlwaysVisible (macOS only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `scrolling vertical container should respect width constraints when is AlwaysVisible (macOS only)`(): Unit =
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        val scrollState = ScrollState(0)
-        val itemWidth = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+            val scrollState = ScrollState(0)
+            val itemWidth = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-                VerticallyScrollableContainer(
-                    modifier = Modifier.testTag("container").widthIn(min = 50.dp, max = 150.dp).height(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(100) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.testTag("container").widthIn(min = 50.dp, max = 150.dp).height(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(100) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            // Start with an item narrower than the minWidth of 50.dp
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minWidth of 50.dp
+            itemWidth.value = 50
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp + scrollbarWidth)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+
+            // Then make the item exactly as wide as the maxWidth of 150.dp
+            itemWidth.value = 150
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(150.dp - scrollbarWidth)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp - scrollbarWidth)
+
+            // Lastly, make the item wider than the maxWidth of 150.dp
+            itemWidth.value = 160
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(150.dp - scrollbarWidth)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp - scrollbarWidth)
         }
 
-        assertTrue(scrollState.canScrollForward)
-
-        // Start with an item narrower than the minWidth of 50.dp
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minWidth of 50.dp
-        itemWidth.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp + scrollbarWidth)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-
-        // Then make the item exactly as wide as the maxWidth of 150.dp
-        itemWidth.value = 150
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(150.dp - scrollbarWidth)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp - scrollbarWidth)
-
-        // Lastly, make the item wider than the maxWidth of 150.dp
-        itemWidth.value = 160
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(150.dp - scrollbarWidth)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp - scrollbarWidth)
-    }
-
     @Test
-    fun `scrolling vertical container should respect width constraints when is AlwaysVisible (Win+Linux)`() {
-        if (hostOs == OS.MacOS) return
+    fun `scrolling vertical container should respect width constraints when is AlwaysVisible (Win+Linux)`(): Unit =
+        runComposeUiTest {
+            if (hostOs == OS.MacOS) return@runComposeUiTest
 
-        val scrollState = ScrollState(0)
-        val itemWidth = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+            val scrollState = ScrollState(0)
+            val itemWidth = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-                VerticallyScrollableContainer(
-                    modifier = Modifier.testTag("container").widthIn(min = 50.dp, max = 150.dp).height(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(100) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.testTag("container").widthIn(min = 50.dp, max = 150.dp).height(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(100) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            // Start with an item narrower than the minWidth of 50.dp
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minWidth of 50.dp
+            itemWidth.value = 50
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+
+            // Then make the item exactly as wide as the maxWidth of 150.dp
+            itemWidth.value = 150
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
+
+            // Lastly, make the item wider than the maxWidth of 150.dp
+            itemWidth.value = 160
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
         }
 
-        assertTrue(scrollState.canScrollForward)
-
-        // Start with an item narrower than the minWidth of 50.dp
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minWidth of 50.dp
-        itemWidth.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-
-        // Then make the item exactly as wide as the maxWidth of 150.dp
-        itemWidth.value = 150
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
-
-        // Lastly, make the item wider than the maxWidth of 150.dp
-        itemWidth.value = 160
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
-    }
-
     @Test
-    fun `non-scrolling vertical container should respect width constraints when is WhenScrolling`() {
-        val scrollState = ScrollState(0)
-        val itemWidth = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
+    fun `non-scrolling vertical container should respect width constraints when is WhenScrolling`(): Unit =
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            val itemWidth = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
 
-                VerticallyScrollableContainer(
-                    modifier = Modifier.testTag("container").widthIn(min = 30.dp, max = 50.dp).height(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(3) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.testTag("container").widthIn(min = 30.dp, max = 50.dp).height(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(3) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertFalse(scrollState.canScrollForward)
+
+            // Start with an item narrower than the minWidth of 30.dp
+            onNodeWithTag("container").assertWidthIsEqualTo(30.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minWidth of 30.dp
+            itemWidth.value = 30
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(30.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(30.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(30.dp)
+
+            // Then make the item exactly as wide as the maxWidth of 50.dp
+            itemWidth.value = 50
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+
+            // Lastly, make the item wider than the maxWidth of 50.dp
+            itemWidth.value = 60
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
         }
 
-        assertFalse(scrollState.canScrollForward)
-
-        // Start with an item narrower than the minWidth of 30.dp
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(30.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minWidth of 30.dp
-        itemWidth.value = 30
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(30.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(30.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(30.dp)
-
-        // Then make the item exactly as wide as the maxWidth of 50.dp
-        itemWidth.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-
-        // Lastly, make the item wider than the maxWidth of 50.dp
-        itemWidth.value = 60
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-    }
-
     @Test
-    fun `scrolling vertical container should respect width constraints when is WhenScrolling`() {
-        val scrollState = ScrollState(0)
-        val itemWidth = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
+    fun `scrolling vertical container should respect width constraints when is WhenScrolling`(): Unit =
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            val itemWidth = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
 
-                VerticallyScrollableContainer(
-                    modifier = Modifier.testTag("container").widthIn(min = 50.dp, max = 150.dp).height(200.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Column(modifier = Modifier.testTag("column")) {
-                        repeat(100) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    VerticallyScrollableContainer(
+                        modifier = Modifier.testTag("container").widthIn(min = 50.dp, max = 150.dp).height(200.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Column(modifier = Modifier.testTag("column")) {
+                            repeat(100) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(itemWidth.value.dp, 20.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            // Start with an item narrower than the minWidth of 50.dp
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minWidth of 50.dp
+            itemWidth.value = 50
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
+
+            // Then make the item exactly as wide as the maxWidth of 150.dp
+            itemWidth.value = 150
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
+
+            // Lastly, make the item wider than the maxWidth of 150.dp
+            itemWidth.value = 160
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
+            onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
         }
 
-        assertTrue(scrollState.canScrollForward)
-
-        // Start with an item narrower than the minWidth of 50.dp
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minWidth of 50.dp
-        itemWidth.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(50.dp)
-
-        // Then make the item exactly as wide as the maxWidth of 150.dp
-        itemWidth.value = 150
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
-
-        // Lastly, make the item wider than the maxWidth of 150.dp
-        itemWidth.value = 160
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(150.dp)
-        rule.onNodeWithTag("item-0").assertWidthIsEqualTo(150.dp)
-    }
-
     @Test
-    fun `non-scrolling horizontal container should respect height constraints when is AlwaysVisible`() {
-        val scrollState = ScrollState(0)
-        val itemHeight = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+    fun `non-scrolling horizontal container should respect height constraints when is AlwaysVisible`(): Unit =
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            val itemHeight = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 30.dp, max = 50.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Row(modifier = Modifier.testTag("row")) {
-                        repeat(3) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 30.dp, max = 50.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Row(modifier = Modifier.testTag("row")) {
+                            repeat(3) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertFalse(scrollState.canScrollForward)
+
+            // Start with an item shorter than the minHeight of 30.dp
+            onNodeWithTag("container").assertHeightIsEqualTo(30.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minHeight of 30.dp
+            itemHeight.value = 30
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(30.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(30.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(30.dp)
+
+            // Then make the item exactly as wide as the maxHeight of 50.dp
+            itemHeight.value = 50
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
+
+            // Lastly, make the item taller than the maxHeight of 50.dp
+            itemHeight.value = 60
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
         }
 
-        assertFalse(scrollState.canScrollForward)
-
-        // Start with an item shorter than the minHeight of 30.dp
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(30.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minHeight of 30.dp
-        itemHeight.value = 30
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(30.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(30.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(30.dp)
-
-        // Then make the item exactly as wide as the maxHeight of 50.dp
-        itemHeight.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
-
-        // Lastly, make the item taller than the maxHeight of 50.dp
-        itemHeight.value = 60
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
-    }
-
     @Test
-    fun `scrolling horizontal container should respect height constraints when is AlwaysVisible (macOS only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `scrolling horizontal container should respect height constraints when is AlwaysVisible (macOS only)`(): Unit =
+        runComposeUiTest {
+            assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        val scrollState = ScrollState(0)
-        val itemHeight = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+            val scrollState = ScrollState(0)
+            val itemHeight = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 50.dp, max = 150.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Row(modifier = Modifier.testTag("row")) {
-                        repeat(100) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 50.dp, max = 150.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Row(modifier = Modifier.testTag("row")) {
+                            repeat(100) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            // Start with an item shorter than the minHeight of 50.dp
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minHeight of 50.dp
+            itemHeight.value = 50
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp + scrollbarHeight)
+            onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
+
+            // Then make the item exactly as wide as the maxHeight of 150.dp
+            itemHeight.value = 150
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(150.dp - scrollbarHeight)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp - scrollbarHeight)
+
+            // Lastly, make the item taller than the maxHeight of 150.dp
+            itemHeight.value = 160
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(150.dp - scrollbarHeight)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp - scrollbarHeight)
         }
 
-        assertTrue(scrollState.canScrollForward)
-
-        // Start with an item shorter than the minHeight of 50.dp
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minHeight of 50.dp
-        itemHeight.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp + scrollbarHeight)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
-
-        // Then make the item exactly as wide as the maxHeight of 150.dp
-        itemHeight.value = 150
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(150.dp - scrollbarHeight)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp - scrollbarHeight)
-
-        // Lastly, make the item taller than the maxHeight of 150.dp
-        itemHeight.value = 160
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(150.dp - scrollbarHeight)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp - scrollbarHeight)
-    }
-
     @Test
-    fun `scrolling horizontal container should respect height constraints when is AlwaysVisible (Win+Linux)`() {
-        if (hostOs == OS.MacOS) return
+    fun `scrolling horizontal container should respect height constraints when is AlwaysVisible (Win+Linux)`(): Unit =
+        runComposeUiTest {
+            if (hostOs == OS.MacOS) return@runComposeUiTest
 
-        val scrollState = ScrollState(0)
-        val itemHeight = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
+            val scrollState = ScrollState(0)
+            val itemHeight = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = true)
 
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 50.dp, max = 150.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Row(modifier = Modifier.testTag("row")) {
-                        repeat(100) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 50.dp, max = 150.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Row(modifier = Modifier.testTag("row")) {
+                            repeat(100) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            // Start with an item shorter than the minHeight of 50.dp
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minHeight of 50.dp
+            itemHeight.value = 50
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
+
+            // Then make the item exactly as wide as the maxHeight of 150.dp
+            itemHeight.value = 150
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
+
+            // Lastly, make the item taller than the maxHeight of 150.dp
+            itemHeight.value = 160
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
         }
 
-        assertTrue(scrollState.canScrollForward)
-
-        // Start with an item shorter than the minHeight of 50.dp
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minHeight of 50.dp
-        itemHeight.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
-
-        // Then make the item exactly as wide as the maxHeight of 150.dp
-        itemHeight.value = 150
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
-
-        // Lastly, make the item taller than the maxHeight of 150.dp
-        itemHeight.value = 160
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
-    }
-
     @Test
-    fun `non-scrolling horizontal container should respect height constraints when is WhenScrolling`() {
-        val scrollState = ScrollState(0)
-        val itemHeight = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
+    fun `non-scrolling horizontal container should respect height constraints when is WhenScrolling`(): Unit =
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            val itemHeight = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
 
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 30.dp, max = 50.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Row(modifier = Modifier.testTag("row")) {
-                        repeat(3) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 30.dp, max = 50.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Row(modifier = Modifier.testTag("row")) {
+                            repeat(3) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertFalse(scrollState.canScrollForward)
+
+            // Start with an item shorter than the minHeight of 30.dp
+            onNodeWithTag("container").assertHeightIsEqualTo(30.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minHeight of 30.dp
+            itemHeight.value = 30
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(30.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(30.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(30.dp)
+
+            // Then make the item exactly as wide as the maxHeight of 50.dp
+            itemHeight.value = 50
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
+
+            // Lastly, make the item taller than the maxHeight of 50.dp
+            itemHeight.value = 60
+            mainClock.advanceTimeByFrame()
+            assertFalse(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
         }
 
-        assertFalse(scrollState.canScrollForward)
-
-        // Start with an item shorter than the minHeight of 30.dp
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(30.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minHeight of 30.dp
-        itemHeight.value = 30
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(30.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(30.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(30.dp)
-
-        // Then make the item exactly as wide as the maxHeight of 50.dp
-        itemHeight.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
-
-        // Lastly, make the item taller than the maxHeight of 50.dp
-        itemHeight.value = 60
-        rule.mainClock.advanceTimeByFrame()
-        assertFalse(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
-    }
-
     @Test
-    fun `scrolling horizontal container should respect height constraints when is WhenScrolling`() {
-        val scrollState = ScrollState(0)
-        val itemHeight = mutableIntStateOf(20)
-        rule.setContent {
-            IntUiTheme {
-                val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
+    fun `scrolling horizontal container should respect height constraints when is WhenScrolling`(): Unit =
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            val itemHeight = mutableIntStateOf(20)
+            setContent {
+                IntUiTheme {
+                    val scrollbarStyle by rememberScrollbarStyle(alwaysVisible = false)
 
-                HorizontallyScrollableContainer(
-                    modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 50.dp, max = 150.dp),
-                    scrollState = scrollState,
-                    style = scrollbarStyle,
-                ) {
-                    Row(modifier = Modifier.testTag("row")) {
-                        repeat(100) {
-                            Text(
-                                "Item $it",
-                                modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
-                                maxLines = 1,
-                            )
+                    HorizontallyScrollableContainer(
+                        modifier = Modifier.testTag("container").width(200.dp).heightIn(min = 50.dp, max = 150.dp),
+                        scrollState = scrollState,
+                        style = scrollbarStyle,
+                    ) {
+                        Row(modifier = Modifier.testTag("row")) {
+                            repeat(100) {
+                                Text(
+                                    "Item $it",
+                                    modifier = Modifier.size(20.dp, itemHeight.value.dp).testTag("item-$it"),
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            assertTrue(scrollState.canScrollForward)
+
+            // Start with an item shorter than the minHeight of 50.dp
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
+
+            // Then make the item exactly as wide as the minHeight of 50.dp
+            itemHeight.value = 50
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
+
+            // Then make the item exactly as wide as the maxHeight of 150.dp
+            itemHeight.value = 150
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
+
+            // Lastly, make the item taller than the maxHeight of 150.dp
+            itemHeight.value = 160
+            mainClock.advanceTimeByFrame()
+            assertTrue(scrollState.canScrollForward)
+
+            onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
+            onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
         }
 
-        assertTrue(scrollState.canScrollForward)
-
-        // Start with an item shorter than the minHeight of 50.dp
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(20.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(20.dp)
-
-        // Then make the item exactly as wide as the minHeight of 50.dp
-        itemHeight.value = 50
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(50.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(50.dp)
-
-        // Then make the item exactly as wide as the maxHeight of 150.dp
-        itemHeight.value = 150
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
-
-        // Lastly, make the item taller than the maxHeight of 150.dp
-        itemHeight.value = 160
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue(scrollState.canScrollForward)
-
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(150.dp)
-        rule.onNodeWithTag("item-0").assertHeightIsEqualTo(150.dp)
-    }
-
     @Test
-    fun `minWidth smaller than scrollbar width should not crash`() {
-        rule.setContent {
+    fun `minWidth smaller than scrollbar width should not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ForceConstraints(
                     Constraints(
@@ -1316,12 +1343,12 @@ class ScrollableContainerTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `minHeight smaller than scrollbar height should not crash`() {
-        rule.setContent {
+    fun `minHeight smaller than scrollbar height should not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ForceConstraints(
                     Constraints(
@@ -1339,12 +1366,12 @@ class ScrollableContainerTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `maxWidth smaller than scrollbar width should not crash`() {
-        rule.setContent {
+    fun `maxWidth smaller than scrollbar width should not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 // Use Layout to explicitly force minWidth > 0
                 ForceConstraints(
@@ -1363,12 +1390,12 @@ class ScrollableContainerTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `maxHeight smaller than scrollbar height should not crash`() {
-        rule.setContent {
+    fun `maxHeight smaller than scrollbar height should not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ForceConstraints(
                     Constraints(
@@ -1386,12 +1413,12 @@ class ScrollableContainerTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `both minWidth and minHeight smaller than scrollbar should not crash`() {
-        rule.setContent {
+    fun `both minWidth and minHeight smaller than scrollbar should not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ForceConstraints(
                     Constraints(
@@ -1409,12 +1436,12 @@ class ScrollableContainerTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `both maxWidth and maxHeight smaller than scrollbar should not crash`() {
-        rule.setContent {
+    fun `both maxWidth and maxHeight smaller than scrollbar should not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ForceConstraints(
                     Constraints(
@@ -1432,12 +1459,12 @@ class ScrollableContainerTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `zero-size constraints should not crash`() {
-        rule.setContent {
+    fun `zero-size constraints should not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ForceConstraints(
                     Constraints(minWidth = 0, maxWidth = 0, minHeight = 0, maxHeight = 0),
@@ -1450,12 +1477,12 @@ class ScrollableContainerTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `forced tiny constraints through custom layout should not crash`() {
-        rule.setContent {
+    fun `forced tiny constraints through custom layout should not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ForceConstraints(
                     Constraints(minWidth = 5, maxWidth = 12, minHeight = 5, maxHeight = 12),
@@ -1468,12 +1495,12 @@ class ScrollableContainerTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `normal size constraints should still work correctly`() {
-        rule.setContent {
+    fun `normal size constraints should still work correctly`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 ForceConstraints(
                     Constraints(minWidth = 200, maxWidth = 400, minHeight = 200, maxHeight = 300),
@@ -1486,24 +1513,24 @@ class ScrollableContainerTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `vertical container inside column with IntrinsicSize Max does not crash`() {
-        rule.setContent {
+    fun `vertical container inside column with IntrinsicSize Max does not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 Column(Modifier.width(IntrinsicSize.Max).height(300.dp)) {
                     VerticallyScrollableContainer { Column { repeat(50) { Text("Item $it") } } }
                 }
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `horizontal container inside row with IntrinsicSize Max does not crash`() {
-        rule.setContent {
+    fun `horizontal container inside row with IntrinsicSize Max does not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 Row(Modifier.height(IntrinsicSize.Max).width(300.dp)) {
                     HorizontallyScrollableContainer(scrollState = rememberScrollState()) {
@@ -1512,32 +1539,34 @@ class ScrollableContainerTest {
                 }
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `vertical container reports content intrinsic width inside IntrinsicSize Max column`() {
-        rule.setContent {
-            IntUiTheme {
-                val style by rememberScrollbarStyle(alwaysVisible = false)
-                Column(Modifier.width(IntrinsicSize.Max)) {
-                    VerticallyScrollableContainer(
-                        modifier = Modifier.height(300.dp).testTag("container"),
-                        style = style,
-                    ) {
-                        Spacer(Modifier.requiredWidth(100.dp).height(1.dp))
+    fun `vertical container reports content intrinsic width inside IntrinsicSize Max column`(): Unit =
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val style by rememberScrollbarStyle(alwaysVisible = false)
+                    Column(Modifier.width(IntrinsicSize.Max)) {
+                        VerticallyScrollableContainer(
+                            modifier = Modifier.height(300.dp).testTag("container"),
+                            style = style,
+                        ) {
+                            Spacer(Modifier.requiredWidth(100.dp).height(1.dp))
+                        }
                     }
                 }
             }
+            onNodeWithTag("container").assertWidthIsEqualTo(100.dp)
         }
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(100.dp)
-    }
 
     @Test
-    fun `IntrinsicSize Max column is wide enough to fit vertical container with AlwaysVisible scrollbar(macOs only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `IntrinsicSize Max column is wide enough to fit vertical container with AlwaysVisible scrollbar(macOs only)`():
+        Unit = runComposeUiTest {
+        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val style = alwaysVisibleScrollbarStyle()
                 // Tag the Column: its width is what IntrinsicSize.Max resolves to. The container's
@@ -1551,73 +1580,76 @@ class ScrollableContainerTest {
             }
         }
         val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(100.dp + scrollbarWidth)
+        onNodeWithTag("column").assertWidthIsEqualTo(100.dp + scrollbarWidth)
     }
 
     @Test
-    fun `horizontal container reports content intrinsic height inside IntrinsicSize Max row`() {
-        rule.setContent {
-            IntUiTheme {
-                val style by rememberScrollbarStyle(alwaysVisible = false)
-                Row(Modifier.height(IntrinsicSize.Max)) {
-                    HorizontallyScrollableContainer(
-                        scrollState = rememberScrollState(),
-                        modifier = Modifier.width(300.dp).testTag("container"),
-                        style = style,
-                    ) {
-                        Spacer(Modifier.width(1.dp).height(100.dp))
+    fun `horizontal container reports content intrinsic height inside IntrinsicSize Max row`(): Unit =
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val style by rememberScrollbarStyle(alwaysVisible = false)
+                    Row(Modifier.height(IntrinsicSize.Max)) {
+                        HorizontallyScrollableContainer(
+                            scrollState = rememberScrollState(),
+                            modifier = Modifier.width(300.dp).testTag("container"),
+                            style = style,
+                        ) {
+                            Spacer(Modifier.width(1.dp).height(100.dp))
+                        }
                     }
                 }
             }
+            onNodeWithTag("container").assertHeightIsEqualTo(100.dp)
         }
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(100.dp)
-    }
 
     @Test
-    fun `vertical container inside IntrinsicSize Max column with bounded height still allows scrolling`() {
-        val scrollState = ScrollState(0)
-        rule.setContent {
-            IntUiTheme {
-                Column(Modifier.width(IntrinsicSize.Max).height(300.dp)) {
-                    VerticallyScrollableContainer(scrollState = scrollState) {
-                        Column { repeat(100) { Text("Item $it") } }
+    fun `vertical container inside IntrinsicSize Max column with bounded height still allows scrolling`(): Unit =
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            setContent {
+                IntUiTheme {
+                    Column(Modifier.width(IntrinsicSize.Max).height(300.dp)) {
+                        VerticallyScrollableContainer(scrollState = scrollState) {
+                            Column { repeat(100) { Text("Item $it") } }
+                        }
                     }
                 }
             }
+            assertTrue(scrollState.canScrollForward)
         }
-        assertTrue(scrollState.canScrollForward)
-    }
 
     @Test
-    fun `horizontal container inside IntrinsicSize Max row with bounded width still allows scrolling`() {
-        val scrollState = ScrollState(0)
-        rule.setContent {
-            IntUiTheme {
-                Row(Modifier.height(IntrinsicSize.Max).width(300.dp)) {
-                    HorizontallyScrollableContainer(scrollState = scrollState) {
-                        Row { repeat(100) { Text("Item $it") } }
+    fun `horizontal container inside IntrinsicSize Max row with bounded width still allows scrolling`(): Unit =
+        runComposeUiTest {
+            val scrollState = ScrollState(0)
+            setContent {
+                IntUiTheme {
+                    Row(Modifier.height(IntrinsicSize.Max).width(300.dp)) {
+                        HorizontallyScrollableContainer(scrollState = scrollState) {
+                            Row { repeat(100) { Text("Item $it") } }
+                        }
                     }
                 }
             }
+            assertTrue(scrollState.canScrollForward)
         }
-        assertTrue(scrollState.canScrollForward)
-    }
 
     @Test
-    fun `vertical container inside column with IntrinsicSize Min does not crash`() {
-        rule.setContent {
+    fun `vertical container inside column with IntrinsicSize Min does not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 Column(Modifier.width(IntrinsicSize.Min).height(300.dp)) {
                     VerticallyScrollableContainer { Column { repeat(50) { Text("Item $it") } } }
                 }
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `horizontal container inside row with IntrinsicSize Min does not crash`() {
-        rule.setContent {
+    fun `horizontal container inside row with IntrinsicSize Min does not crash`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 Row(Modifier.height(IntrinsicSize.Min).width(300.dp)) {
                     HorizontallyScrollableContainer(scrollState = rememberScrollState()) {
@@ -1626,32 +1658,34 @@ class ScrollableContainerTest {
                 }
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Test
-    fun `vertical container reports content intrinsic width inside IntrinsicSize Min column`() {
-        rule.setContent {
-            IntUiTheme {
-                val style by rememberScrollbarStyle(alwaysVisible = false)
-                Column(Modifier.width(IntrinsicSize.Min)) {
-                    VerticallyScrollableContainer(
-                        modifier = Modifier.height(300.dp).testTag("container"),
-                        style = style,
-                    ) {
-                        Spacer(Modifier.requiredWidth(100.dp).height(1.dp))
+    fun `vertical container reports content intrinsic width inside IntrinsicSize Min column`(): Unit =
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val style by rememberScrollbarStyle(alwaysVisible = false)
+                    Column(Modifier.width(IntrinsicSize.Min)) {
+                        VerticallyScrollableContainer(
+                            modifier = Modifier.height(300.dp).testTag("container"),
+                            style = style,
+                        ) {
+                            Spacer(Modifier.requiredWidth(100.dp).height(1.dp))
+                        }
                     }
                 }
             }
+            onNodeWithTag("container").assertWidthIsEqualTo(100.dp)
         }
-        rule.onNodeWithTag("container").assertWidthIsEqualTo(100.dp)
-    }
 
     @Test
-    fun `IntrinsicSize Min column is wide enough to fit vertical container with AlwaysVisible scrollbar (macOs only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `IntrinsicSize Min column is wide enough to fit vertical container with AlwaysVisible scrollbar (macOs only)`():
+        Unit = runComposeUiTest {
+        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val style = alwaysVisibleScrollbarStyle()
                 Column(Modifier.width(IntrinsicSize.Min).testTag("column")) {
@@ -1662,31 +1696,32 @@ class ScrollableContainerTest {
             }
         }
         val scrollbarWidth = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(100.dp + scrollbarWidth)
+        onNodeWithTag("column").assertWidthIsEqualTo(100.dp + scrollbarWidth)
     }
 
     @Test
-    fun `horizontal container reports content intrinsic height inside IntrinsicSize Min row`() {
-        rule.setContent {
-            IntUiTheme {
-                val style by rememberScrollbarStyle(alwaysVisible = false)
-                Row(Modifier.height(IntrinsicSize.Min)) {
-                    HorizontallyScrollableContainer(
-                        scrollState = rememberScrollState(),
-                        modifier = Modifier.width(300.dp).testTag("container"),
-                        style = style,
-                    ) {
-                        Spacer(Modifier.width(1.dp).height(100.dp))
+    fun `horizontal container reports content intrinsic height inside IntrinsicSize Min row`(): Unit =
+        runComposeUiTest {
+            setContent {
+                IntUiTheme {
+                    val style by rememberScrollbarStyle(alwaysVisible = false)
+                    Row(Modifier.height(IntrinsicSize.Min)) {
+                        HorizontallyScrollableContainer(
+                            scrollState = rememberScrollState(),
+                            modifier = Modifier.width(300.dp).testTag("container"),
+                            style = style,
+                        ) {
+                            Spacer(Modifier.width(1.dp).height(100.dp))
+                        }
                     }
                 }
             }
+            onNodeWithTag("container").assertHeightIsEqualTo(100.dp)
         }
-        rule.onNodeWithTag("container").assertHeightIsEqualTo(100.dp)
-    }
 
     @Test
-    fun `horizontal container reports no intrinsic width inside IntrinsicSize Max column`() {
-        rule.setContent {
+    fun `horizontal container reports no intrinsic width inside IntrinsicSize Max column`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 val style by rememberScrollbarStyle(alwaysVisible = false)
                 Column(Modifier.width(IntrinsicSize.Max).testTag("column")) {
@@ -1701,12 +1736,12 @@ class ScrollableContainerTest {
                 }
             }
         }
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
     }
 
     @Test
-    fun `horizontal container reports no intrinsic width inside IntrinsicSize Min column`() {
-        rule.setContent {
+    fun `horizontal container reports no intrinsic width inside IntrinsicSize Min column`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 val style by rememberScrollbarStyle(alwaysVisible = false)
                 Column(Modifier.width(IntrinsicSize.Min).testTag("column")) {
@@ -1721,14 +1756,15 @@ class ScrollableContainerTest {
                 }
             }
         }
-        rule.onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
+        onNodeWithTag("column").assertWidthIsEqualTo(50.dp)
     }
 
     @Test
-    fun `IntrinsicSize Min row is tall enough to fit horizontal container with AlwaysVisible scrollbar (macOs only)`() {
-        assumeTrue("The lanes are only reserved on macOS", hostOs == OS.MacOS)
+    fun `IntrinsicSize Min row is tall enough to fit horizontal container with AlwaysVisible scrollbar (macOs only)`():
+        Unit = runComposeUiTest {
+        assumeTrue(hostOs == OS.MacOS, "The lanes are only reserved on macOS")
 
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 val style = alwaysVisibleScrollbarStyle()
                 Row(Modifier.height(IntrinsicSize.Min).testTag("row")) {
@@ -1743,27 +1779,27 @@ class ScrollableContainerTest {
             }
         }
         val scrollbarHeight = ScrollbarVisibility.AlwaysVisible.default().trackThicknessExpanded
-        rule.onNodeWithTag("row").assertHeightIsEqualTo(100.dp + scrollbarHeight)
+        onNodeWithTag("row").assertHeightIsEqualTo(100.dp + scrollbarHeight)
     }
 
     @Test
-    fun `vertical container throws when nested inside vertically scrollable parent`() {
+    fun `vertical container throws when nested inside vertically scrollable parent`(): Unit = runComposeUiTest {
         assertFailsWith<IllegalStateException> {
-            rule.setContent {
+            setContent {
                 IntUiTheme {
                     Box(Modifier.verticalScroll(rememberScrollState())) {
                         VerticallyScrollableContainer(modifier = Modifier.fillMaxWidth()) { Text("content") }
                     }
                 }
             }
-            rule.waitForIdle()
+            waitForIdle()
         }
     }
 
     @Test
-    fun `horizontal container throws when nested inside horizontally scrollable parent`() {
+    fun `horizontal container throws when nested inside horizontally scrollable parent`(): Unit = runComposeUiTest {
         assertFailsWith<IllegalStateException> {
-            rule.setContent {
+            setContent {
                 IntUiTheme {
                     Box(Modifier.horizontalScroll(rememberScrollState())) {
                         HorizontallyScrollableContainer(
@@ -1775,67 +1811,67 @@ class ScrollableContainerTest {
                     }
                 }
             }
-            rule.waitForIdle()
+            waitForIdle()
         }
     }
 
     @Test
-    fun `vertical container throws when height is unbounded via ForceConstraints`() {
+    fun `vertical container throws when height is unbounded via ForceConstraints`(): Unit = runComposeUiTest {
         assertFailsWith<IllegalStateException> {
-            rule.setContent {
+            setContent {
                 IntUiTheme {
                     ForceConstraints(Constraints(maxWidth = 400, maxHeight = Constraints.Infinity)) {
                         VerticallyScrollableContainer { Text("content") }
                     }
                 }
             }
-            rule.waitForIdle()
+            waitForIdle()
         }
     }
 
     @Test
-    fun `horizontal container throws when width is unbounded via ForceConstraints`() {
+    fun `horizontal container throws when width is unbounded via ForceConstraints`(): Unit = runComposeUiTest {
         assertFailsWith<IllegalStateException> {
-            rule.setContent {
+            setContent {
                 IntUiTheme {
                     ForceConstraints(Constraints(maxWidth = Constraints.Infinity, maxHeight = 400)) {
                         HorizontallyScrollableContainer(scrollState = rememberScrollState()) { Text("content") }
                     }
                 }
             }
-            rule.waitForIdle()
+            waitForIdle()
         }
     }
 
     @Test
-    fun `vertical container exception message mentions component name and cause`() {
+    fun `vertical container exception message mentions component name and cause`(): Unit = runComposeUiTest {
         val exception =
             assertFailsWith<IllegalStateException> {
-                rule.setContent {
+                setContent {
                     IntUiTheme {
                         ForceConstraints(Constraints(maxWidth = 400, maxHeight = Constraints.Infinity)) {
                             VerticallyScrollableContainer { Text("content") }
                         }
                     }
                 }
-                rule.waitForIdle()
+                waitForIdle()
             }
         assertTrue(exception.message!!.contains("VerticallyScrollableContainer"))
         assertTrue(exception.message!!.contains("unbounded"))
     }
 
     @Test
-    fun `horizontal container exception message mentions component name and cause`() {
+    fun `horizontal container exception message mentions component name and cause`(): Unit = runComposeUiTest {
         val exception =
             assertFailsWith<IllegalStateException> {
-                rule.setContent {
+                setContent {
                     IntUiTheme {
                         ForceConstraints(Constraints(maxWidth = Constraints.Infinity, maxHeight = 400)) {
                             HorizontallyScrollableContainer(scrollState = rememberScrollState()) { Text("content") }
                         }
                     }
                 }
-                rule.waitForIdle()
+                waitForIdle()
             }
         assertTrue(exception.message!!.contains("HorizontallyScrollableContainer"))
         assertTrue(exception.message!!.contains("unbounded"))

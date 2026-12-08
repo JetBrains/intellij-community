@@ -13,18 +13,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.math.max
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
@@ -33,14 +33,11 @@ import org.jetbrains.jewel.ui.icons.AllIconsKeys
 import org.jetbrains.jewel.ui.painter.hints.Stateful
 import org.jetbrains.jewel.ui.painter.rememberResourcePainterProvider
 import org.jetbrains.jewel.ui.theme.defaultTabStyle
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 @Suppress("ImplicitUnitReturnType")
 @OptIn(ExperimentalTestApi::class)
 class TabStripTest {
-    @get:Rule val rule = createComposeRule()
-
     @Test
     fun `clicking on a tab selects it`() = runComposeTest {
         onNodeWithText("Test Tab 1").assertIsSelected()
@@ -146,55 +143,57 @@ class TabStripTest {
         closeable: Boolean = true,
         initiallyOpenTabs: List<Int> = (1..12).toList(),
         initiallySelectedTabIndex: Int = 0,
-        block: ComposeContentTestRule.() -> Unit,
+        block: ComposeUiTest.() -> Unit,
     ) {
-        rule.setContent {
-            val focusRequester = remember { FocusRequester() }
-            var selectedTabIndex by remember { mutableIntStateOf(initiallySelectedTabIndex) }
-            val tabIds = remember { initiallyOpenTabs.toMutableStateList() }
+        runComposeUiTest {
+            setContent {
+                val focusRequester = remember { FocusRequester() }
+                var selectedTabIndex by remember { mutableIntStateOf(initiallySelectedTabIndex) }
+                val tabIds = remember { initiallyOpenTabs.toMutableStateList() }
 
-            val tabs by
-                remember(selectedTabIndex) {
-                    derivedStateOf {
-                        tabIds.mapIndexed { index, id ->
-                            TabData.Default(
-                                selected = index == selectedTabIndex,
-                                content = { tabState ->
-                                    val iconProvider = rememberResourcePainterProvider(AllIconsKeys.Actions.Find)
-                                    val icon by iconProvider.getPainter(Stateful(tabState))
-                                    SimpleTabContent(label = "Test Tab $id", state = tabState, icon = icon)
-                                },
-                                onClose = {
-                                    tabIds.removeAt(index)
-                                    if (selectedTabIndex >= index) {
-                                        val maxPossibleIndex = max(0, tabIds.lastIndex)
-                                        selectedTabIndex = (selectedTabIndex - 1).coerceIn(0..maxPossibleIndex)
-                                    }
-                                },
-                                onClick = { selectedTabIndex = index },
-                                closable = closeable,
-                            )
+                val tabs by
+                    remember(selectedTabIndex) {
+                        derivedStateOf {
+                            tabIds.mapIndexed { index, id ->
+                                TabData.Default(
+                                    selected = index == selectedTabIndex,
+                                    content = { tabState ->
+                                        val iconProvider = rememberResourcePainterProvider(AllIconsKeys.Actions.Find)
+                                        val icon by iconProvider.getPainter(Stateful(tabState))
+                                        SimpleTabContent(label = "Test Tab $id", state = tabState, icon = icon)
+                                    },
+                                    onClose = {
+                                        tabIds.removeAt(index)
+                                        if (selectedTabIndex >= index) {
+                                            val maxPossibleIndex = max(0, tabIds.lastIndex)
+                                            selectedTabIndex = (selectedTabIndex - 1).coerceIn(0..maxPossibleIndex)
+                                        }
+                                    },
+                                    onClick = { selectedTabIndex = index },
+                                    closable = closeable,
+                                )
+                            }
                         }
+                    }
+
+                IntUiTheme {
+                    Column {
+                        TabStrip(
+                            tabs = tabs,
+                            style = JewelTheme.defaultTabStyle,
+                            modifier = Modifier.focusRequester(focusRequester).testTag("TabStrip"),
+                        )
+                    }
+
+                    DefaultButton(onClick = { tabIds.add(tabIds.size + 1) }, modifier = Modifier.testTag("AddTab")) {
+                        Text("Add Tab")
                     }
                 }
 
-            IntUiTheme {
-                Column {
-                    TabStrip(
-                        tabs = tabs,
-                        style = JewelTheme.defaultTabStyle,
-                        modifier = Modifier.focusRequester(focusRequester).testTag("TabStrip"),
-                    )
-                }
-
-                DefaultButton(onClick = { tabIds.add(tabIds.size + 1) }, modifier = Modifier.testTag("AddTab")) {
-                    Text("Add Tab")
-                }
+                LaunchedEffect(Unit) { focusRequester.requestFocus() }
             }
 
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            block()
         }
-
-        rule.block()
     }
 }

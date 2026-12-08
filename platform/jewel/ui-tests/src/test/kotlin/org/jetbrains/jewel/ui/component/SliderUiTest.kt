@@ -14,11 +14,13 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -32,18 +34,16 @@ import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.ui.component.styling.SliderColors
 import org.jetbrains.jewel.ui.component.styling.SliderMetrics
 import org.jetbrains.jewel.ui.component.styling.SliderStyle
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalTestApi::class)
 class SliderUiTest {
-    @get:Rule val rule = createComposeRule()
-
     @Test
-    fun `tall thumb centers the track vertically on the thumb`() {
+    fun `tall thumb centers the track vertically on the thumb`(): Unit = runComposeUiTest {
         val thumbSize = DpSize(14.dp, 24.dp)
         setSliderForPixelCheck(value = 0f, thumbSize = thumbSize)
 
-        val pixels = rule.onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+        val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
         val thumbX = ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * 1f).roundToInt()
         val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
         val trackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_COLOR)
@@ -53,11 +53,11 @@ class SliderUiTest {
     }
 
     @Test
-    fun `wide thumb centers the track vertically on the thumb`() {
+    fun `wide thumb centers the track vertically on the thumb`(): Unit = runComposeUiTest {
         val thumbSize = DpSize(24.dp, 14.dp)
         setSliderForPixelCheck(value = 0f, thumbSize = thumbSize)
 
-        val pixels = rule.onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+        val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
         val thumbX = ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * 1f).roundToInt()
         val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
         val trackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_COLOR)
@@ -67,11 +67,11 @@ class SliderUiTest {
     }
 
     @Test
-    fun `filled track centers vertically on a non-square thumb`() {
+    fun `filled track centers vertically on a non-square thumb`(): Unit = runComposeUiTest {
         val thumbSize = DpSize(14.dp, 24.dp)
         setSliderForPixelCheck(value = 1f, thumbSize = thumbSize)
 
-        val pixels = rule.onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+        val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
         val thumbX = pixels.width - ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * 1f).roundToInt()
         val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
         val filledTrackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_FILLED_COLOR)
@@ -81,12 +81,12 @@ class SliderUiTest {
     }
 
     @Test
-    fun `tall thumb centers the track vertically at 2x density`() {
+    fun `tall thumb centers the track vertically at 2x density`(): Unit = runComposeUiTest {
         val density = 2f
         val thumbSize = DpSize(14.dp, 24.dp)
         setSliderForPixelCheck(value = 0f, thumbSize = thumbSize, density = density)
 
-        val pixels = rule.onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
+        val pixels = onNodeWithTag(CONTAINER_TAG).captureToImage().toPixelMap()
         val thumbX = ((THUMB_BORDER_WIDTH + thumbSize.width / 2).value * density).roundToInt()
         val thumbCenterY = pixels.verticalCenterY(x = thumbX, color = THUMB_FILL_COLOR)
         val trackCenterY = pixels.verticalCenterY(x = pixels.width / 2, color = TRACK_COLOR)
@@ -96,68 +96,64 @@ class SliderUiTest {
     }
 
     @Test
-    fun `wide thumb expands slider past container narrower than doubled thumb width`() {
+    fun `wide thumb expands slider past container narrower than doubled thumb width`(): Unit = runComposeUiTest {
         val style = testSliderStyle(thumbSize = DpSize(60.dp, 14.dp))
-        rule.setContent {
+        setContent {
             IntUiTheme { Box(Modifier.width(110.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
         }
 
         val bounds =
-            rule
-                .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
                 .getUnclippedBoundsInRoot()
         assertEquals(120.dp, bounds.width)
         assertEquals(16.dp, bounds.height)
     }
 
     @Test
-    fun `tall thumb does not expand slider past container wider than doubled thumb width`() {
+    fun `tall thumb does not expand slider past container wider than doubled thumb width`(): Unit = runComposeUiTest {
         val style = testSliderStyle(thumbSize = DpSize(14.dp, 60.dp))
-        rule.setContent {
+        setContent {
             IntUiTheme { Box(Modifier.width(110.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
         }
 
         val bounds =
-            rule
-                .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
                 .getUnclippedBoundsInRoot()
         assertEquals(110.dp, bounds.width)
         assertEquals(62.dp, bounds.height)
     }
 
     @Test
-    fun `narrow container enforces doubled tall thumb width as minimum width`() {
+    fun `narrow container enforces doubled tall thumb width as minimum width`(): Unit = runComposeUiTest {
         val style = testSliderStyle(thumbSize = DpSize(14.dp, 24.dp))
-        rule.setContent {
+        setContent {
             IntUiTheme { Box(Modifier.width(10.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
         }
 
         val width =
-            rule
-                .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
                 .getUnclippedBoundsInRoot()
                 .width
         assertEquals(28.dp, width)
     }
 
     @Test
-    fun `narrow container enforces doubled wide thumb width as minimum width`() {
+    fun `narrow container enforces doubled wide thumb width as minimum width`(): Unit = runComposeUiTest {
         val style = testSliderStyle(thumbSize = DpSize(24.dp, 14.dp))
-        rule.setContent {
+        setContent {
             IntUiTheme { Box(Modifier.width(10.dp)) { Slider(value = 0.5f, onValueChange = {}, style = style) } }
         }
 
         val width =
-            rule
-                .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            this@runComposeUiTest.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
                 .getUnclippedBoundsInRoot()
                 .width
         assertEquals(48.dp, width)
     }
 
-    private fun setSliderForPixelCheck(value: Float, thumbSize: DpSize, density: Float = 1f) {
+    private fun ComposeUiTest.setSliderForPixelCheck(value: Float, thumbSize: DpSize, density: Float = 1f) {
         val style = testSliderStyle(thumbSize = thumbSize)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 CompositionLocalProvider(LocalDensity provides Density(density)) {
                     PixelCheckContainer {
@@ -166,7 +162,7 @@ class SliderUiTest {
                 }
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
     }
 
     @Composable

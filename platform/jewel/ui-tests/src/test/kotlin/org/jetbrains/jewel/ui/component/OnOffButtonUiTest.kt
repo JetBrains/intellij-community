@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -17,10 +18,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertWidthIsEqualTo
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
@@ -32,129 +33,127 @@ import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.ui.component.styling.OnOffButtonMetrics
 import org.jetbrains.jewel.ui.component.styling.OnOffButtonStyle
 import org.jetbrains.jewel.ui.theme.onOffButtonStyle
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalTestApi::class)
 class OnOffButtonUiTest {
-    @get:Rule val rule = createComposeRule()
-
     @Test
-    fun `should have switch role`() {
-        rule.setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
+    fun `should have switch role`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
 
-        rule.onNodeWithTag(TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        onNodeWithTag(TAG).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
     }
 
     @Test
-    fun `checked button should report on state`() {
-        rule.setContent { IntUiTheme { OnOffButton(checked = true, onCheckedChange = {}, modifier = tagged) } }
+    fun `checked button should report on state`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { OnOffButton(checked = true, onCheckedChange = {}, modifier = tagged) } }
 
-        rule.onNodeWithTag(TAG).assertIsOn()
+        onNodeWithTag(TAG).assertIsOn()
     }
 
     @Test
-    fun `unchecked button should report off state`() {
-        rule.setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
+    fun `unchecked button should report off state`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
 
-        rule.onNodeWithTag(TAG).assertIsOff()
+        onNodeWithTag(TAG).assertIsOff()
     }
 
     @Test
-    fun `clicking unchecked button should request checked`() {
+    fun `clicking unchecked button should request checked`(): Unit = runComposeUiTest {
         var requested: Boolean? = null
-        rule.setContent {
+        setContent {
             IntUiTheme { OnOffButton(checked = false, onCheckedChange = { requested = it }, modifier = tagged) }
         }
 
-        rule.onNodeWithTag(TAG).performClick()
-        rule.waitForIdle()
+        onNodeWithTag(TAG).performClick()
+        waitForIdle()
 
         assertEquals(true, requested)
     }
 
     @Test
-    fun `clicking checked button should request unchecked`() {
+    fun `clicking checked button should request unchecked`(): Unit = runComposeUiTest {
         var requested: Boolean? = null
-        rule.setContent {
+        setContent {
             IntUiTheme { OnOffButton(checked = true, onCheckedChange = { requested = it }, modifier = tagged) }
         }
 
-        rule.onNodeWithTag(TAG).performClick()
-        rule.waitForIdle()
+        onNodeWithTag(TAG).performClick()
+        waitForIdle()
 
         assertEquals(false, requested)
     }
 
     @Test
-    fun `hoisted state should follow clicks`() {
+    fun `hoisted state should follow clicks`(): Unit = runComposeUiTest {
         var checked by mutableStateOf(false)
-        rule.setContent {
+        setContent {
             IntUiTheme { OnOffButton(checked = checked, onCheckedChange = { checked = it }, modifier = tagged) }
         }
 
-        rule.onNodeWithTag(TAG).performClick()
-        rule.waitForIdle()
+        onNodeWithTag(TAG).performClick()
+        waitForIdle()
         assertTrue(checked)
-        rule.onNodeWithTag(TAG).assertIsOn()
+        onNodeWithTag(TAG).assertIsOn()
 
-        rule.onNodeWithTag(TAG).performClick()
-        rule.waitForIdle()
+        onNodeWithTag(TAG).performClick()
+        waitForIdle()
         assertFalse(checked)
-        rule.onNodeWithTag(TAG).assertIsOff()
+        onNodeWithTag(TAG).assertIsOff()
     }
 
     @Test
-    fun `enabled button should be enabled`() {
-        rule.setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
+    fun `enabled button should be enabled`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
 
-        rule.onNodeWithTag(TAG).assertIsEnabled()
+        onNodeWithTag(TAG).assertIsEnabled()
     }
 
     @Test
-    fun `disabled button should not be enabled`() {
-        rule.setContent {
+    fun `disabled button should not be enabled`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged, enabled = false) }
         }
 
-        rule.onNodeWithTag(TAG).assertIsNotEnabled()
+        onNodeWithTag(TAG).assertIsNotEnabled()
     }
 
     @Test
-    fun `clicking disabled button should not call onCheckedChange`() {
+    fun `clicking disabled button should not call onCheckedChange`(): Unit = runComposeUiTest {
         var requested: Boolean? = null
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 OnOffButton(checked = false, onCheckedChange = { requested = it }, modifier = tagged, enabled = false)
             }
         }
 
-        rule.onNodeWithTag(TAG).performClick()
-        rule.waitForIdle()
+        onNodeWithTag(TAG).performClick()
+        waitForIdle()
 
         assertNull(requested)
     }
 
     @Test
-    fun `default size should include room for the focus ring`() {
-        rule.setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
+    fun `default size should include room for the focus ring`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { OnOffButton(checked = false, onCheckedChange = {}, modifier = tagged) } }
 
         // The size of the IJP toggle*.svg images, which include the focus ring area
-        rule.onNodeWithTag(TAG).assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(22.dp)
+        onNodeWithTag(TAG).assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(22.dp)
     }
 
     @Test
-    fun `gaining focus should not change size`() {
-        rule.setContent { IntUiTheme { OnOffButton(checked = true, onCheckedChange = {}, modifier = tagged) } }
+    fun `gaining focus should not change size`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { OnOffButton(checked = true, onCheckedChange = {}, modifier = tagged) } }
 
-        rule.onNodeWithTag(TAG).requestFocus()
-        rule.waitForIdle()
+        onNodeWithTag(TAG).requestFocus()
+        waitForIdle()
 
-        rule.onNodeWithTag(TAG).assertIsFocused().assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(22.dp)
+        onNodeWithTag(TAG).assertIsFocused().assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(22.dp)
     }
 
     @Test
-    fun `size should follow custom metrics`() {
-        rule.setContent {
+    fun `size should follow custom metrics`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 val style =
                     OnOffButtonStyle(
@@ -165,7 +164,7 @@ class OnOffButtonUiTest {
             }
         }
 
-        rule.onNodeWithTag(TAG).assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(33.dp)
+        onNodeWithTag(TAG).assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(33.dp)
     }
 
     @Test

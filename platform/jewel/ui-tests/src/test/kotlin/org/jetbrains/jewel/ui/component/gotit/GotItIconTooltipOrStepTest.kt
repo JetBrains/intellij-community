@@ -1,23 +1,24 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.jewel.ui.component.gotit
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class GotItIconTooltipOrStepTest {
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `Step with 0 throws`() {
-        GotItIconOrStep.Step(0)
+        assertThrows<IllegalArgumentException> { GotItIconOrStep.Step(0) }
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `Step with 100 throws`() {
-        GotItIconOrStep.Step(100)
+        assertThrows<IllegalArgumentException> { GotItIconOrStep.Step(100) }
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun `Step with negative number throws`() {
-        GotItIconOrStep.Step(-1)
+        assertThrows<IllegalArgumentException> { GotItIconOrStep.Step(-1) }
     }
 
     @Test

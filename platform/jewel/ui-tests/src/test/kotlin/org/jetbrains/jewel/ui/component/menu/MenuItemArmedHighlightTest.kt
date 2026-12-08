@@ -10,18 +10,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -29,8 +31,7 @@ import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.ui.component.IsHoveredKey
 import org.jetbrains.jewel.ui.component.PopupMenu
 import org.jetbrains.jewel.ui.component.Text
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * Swing arms exactly one menu item at a time. Jewel gets there through [JewelTheme.isSwingCompatMode]: with it on,
@@ -40,29 +41,29 @@ import org.junit.Test
  * These tests pin that difference at the menu level, since the pointer/keyboard interplay is not visible from
  * `chooseValue` alone.
  */
+@OptIn(ExperimentalTestApi::class)
 class MenuItemArmedHighlightTest {
-    @get:Rule val composeRule = createComposeRule()
+    @Test
+    fun `with swing compat off the hovered item stays armed after the keyboard arms another`(): Unit =
+        runComposeUiTest {
+            setContent { IntUiTheme(swingCompatMode = false) { Menu() } }
+            hoverSecondItemThenPressDown()
+
+            val unarmed = onNodeWithText("Item 1").backgroundColor()
+
+            assertNotEquals(unarmed, onNodeWithText("Item 2").backgroundColor(), "hovered item is armed")
+            assertNotEquals(unarmed, onNodeWithText("Item 3").backgroundColor(), "focused item is armed")
+        }
 
     @Test
-    fun `with swing compat off the hovered item stays armed after the keyboard arms another`() {
-        composeRule.setContent { IntUiTheme(swingCompatMode = false) { Menu() } }
+    fun `with swing compat on only the keyboard armed item is highlighted`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme(swingCompatMode = true) { Menu() } }
         hoverSecondItemThenPressDown()
 
-        val unarmed = composeRule.onNodeWithText("Item 1").backgroundColor()
+        val unarmed = onNodeWithText("Item 1").backgroundColor()
 
-        assertNotEquals(unarmed, composeRule.onNodeWithText("Item 2").backgroundColor(), "hovered item is armed")
-        assertNotEquals(unarmed, composeRule.onNodeWithText("Item 3").backgroundColor(), "focused item is armed")
-    }
-
-    @Test
-    fun `with swing compat on only the keyboard armed item is highlighted`() {
-        composeRule.setContent { IntUiTheme(swingCompatMode = true) { Menu() } }
-        hoverSecondItemThenPressDown()
-
-        val unarmed = composeRule.onNodeWithText("Item 1").backgroundColor()
-
-        assertEquals(unarmed, composeRule.onNodeWithText("Item 2").backgroundColor(), "hovered item is not armed")
-        assertNotEquals(unarmed, composeRule.onNodeWithText("Item 3").backgroundColor(), "focused item is armed")
+        assertEquals(unarmed, onNodeWithText("Item 2").backgroundColor(), "hovered item is not armed")
+        assertNotEquals(unarmed, onNodeWithText("Item 3").backgroundColor(), "focused item is armed")
     }
 
     /**
@@ -70,19 +71,19 @@ class MenuItemArmedHighlightTest {
      * They come out the same in both compat modes, which is why the tests above have to read pixels, since only the
      * colour `chooseValue` picks differs, and that never reaches the semantics tree.
      */
-    private fun hoverSecondItemThenPressDown() {
-        composeRule.waitForIdle()
+    private fun ComposeUiTest.hoverSecondItemThenPressDown() {
+        waitForIdle()
 
-        composeRule.onNodeWithText("Item 2").performMouseInput { enter(center) }
-        composeRule.waitForIdle()
+        onNodeWithText("Item 2").performMouseInput { enter(center) }
+        waitForIdle()
 
-        composeRule.onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionDown) }
-        composeRule.waitForIdle()
+        onNodeWithTag("container").performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
 
-        composeRule.onNodeWithText("Item 2").assert(SemanticsMatcher.expectValue(IsHoveredKey, true))
-        composeRule.onNodeWithText("Item 2").assertIsNotFocused()
-        composeRule.onNodeWithText("Item 3").assert(SemanticsMatcher.expectValue(IsHoveredKey, false))
-        composeRule.onNodeWithText("Item 3").assertIsFocused()
+        onNodeWithText("Item 2").assert(SemanticsMatcher.expectValue(IsHoveredKey, true))
+        onNodeWithText("Item 2").assertIsNotFocused()
+        onNodeWithText("Item 3").assert(SemanticsMatcher.expectValue(IsHoveredKey, false))
+        onNodeWithText("Item 3").assertIsFocused()
     }
 
     private fun SemanticsNodeInteraction.backgroundColor(): Color {

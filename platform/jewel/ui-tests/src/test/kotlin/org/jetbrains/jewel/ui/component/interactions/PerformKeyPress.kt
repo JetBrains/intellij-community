@@ -1,8 +1,9 @@
 package org.jetbrains.jewel.ui.component.interactions
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performKeyInput
 import java.awt.event.KeyEvent as AWTKeyEvent
 
@@ -37,6 +38,7 @@ private val CHAR_KEY_MAP = buildMap {
     put(' ', Key.Spacebar)
 }
 
+@OptIn(ExperimentalTestApi::class)
 internal fun SemanticsNodeInteraction.performKeyPress(
     key: Key,
     ctrl: Boolean = false,
@@ -44,7 +46,7 @@ internal fun SemanticsNodeInteraction.performKeyPress(
     alt: Boolean = false,
     meta: Boolean = false,
     duration: Long = 50L,
-    rule: ComposeTestRule? = null,
+    rule: ComposeUiTest? = null,
 ): SemanticsNodeInteraction = performKeyInput {
     rule?.waitForIdle()
     if (ctrl) keyDown(Key.CtrlLeft)
@@ -63,10 +65,11 @@ internal fun SemanticsNodeInteraction.performKeyPress(
     rule?.waitForIdle()
 }
 
+@OptIn(ExperimentalTestApi::class)
 internal fun SemanticsNodeInteraction.performKeyPress(
     letter: Char,
     duration: Long = 50L,
-    rule: ComposeTestRule? = null,
+    rule: ComposeUiTest? = null,
 ): SemanticsNodeInteraction {
     rule?.waitForIdle()
     val result =
@@ -80,10 +83,11 @@ internal fun SemanticsNodeInteraction.performKeyPress(
     return result
 }
 
+@OptIn(ExperimentalTestApi::class)
 internal fun SemanticsNodeInteraction.performKeyPress(
     text: String,
     duration: Long = 50L,
-    rule: ComposeTestRule? = null,
+    rule: ComposeUiTest? = null,
 ): SemanticsNodeInteraction {
     rule?.waitForIdle()
     val result = text.toCharArray().fold(this) { acc, c -> acc.performKeyPress(c, duration, rule) }

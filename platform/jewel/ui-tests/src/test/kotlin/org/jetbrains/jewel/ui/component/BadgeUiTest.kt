@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
@@ -12,46 +13,44 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalTestApi::class)
 class BadgeUiTest {
-    @get:Rule val rule = createComposeRule()
-
     @Test
-    fun `should render badge with text`() {
-        rule.setContent { IntUiTheme { Badge { Text("New") } } }
+    fun `should render badge with text`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { Badge { Text("New") } } }
 
-        rule.onNodeWithText("New").assertExists().assertIsDisplayed()
+        onNodeWithText("New").assertExists().assertIsDisplayed()
     }
 
     @Test
-    fun `should apply provided modifier correctly`() {
-        rule.setContent { IntUiTheme { Badge(modifier = Modifier.testTag("badge-tag")) { Text("Beta") } } }
+    fun `should apply provided modifier correctly`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { Badge(modifier = Modifier.testTag("badge-tag")) { Text("Beta") } } }
 
-        rule.onNodeWithText("Beta").assertExists()
-        rule.onNodeWithTag("badge-tag").assertExists()
+        onNodeWithText("Beta").assertExists()
+        onNodeWithTag("badge-tag").assertExists()
     }
 
     @Test
-    fun `non-clickable badge should not have click action`() {
-        rule.setContent { IntUiTheme { Badge(onClick = null) { Text("New") } } }
+    fun `non-clickable badge should not have click action`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { Badge(onClick = null) { Text("New") } } }
 
-        rule.onNodeWithText("New").assertHasNoClickAction()
+        onNodeWithText("New").assertHasNoClickAction()
     }
 
     @Test
-    fun `non-clickable badge should not have button role`() {
-        rule.setContent { IntUiTheme { Badge(onClick = null) { Text("New") } } }
+    fun `non-clickable badge should not have button role`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { Badge(onClick = null) { Text("New") } } }
 
-        val node = rule.onNodeWithText("New")
+        val node = onNodeWithText("New")
         node.assertExists()
 
         val hasRole = node.fetchSemanticsNode().config.contains(SemanticsProperties.Role)
@@ -59,53 +58,53 @@ class BadgeUiTest {
     }
 
     @Test
-    fun `clickable badge should have click action`() {
-        rule.setContent { IntUiTheme { Badge(onClick = {}) { Text("New") } } }
+    fun `clickable badge should have click action`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { Badge(onClick = {}) { Text("New") } } }
 
-        rule.onNodeWithText("New").assertHasClickAction()
+        onNodeWithText("New").assertHasClickAction()
     }
 
     @Test
-    fun `clickable badge should have button role`() {
-        rule.setContent { IntUiTheme { Badge(onClick = {}) { Text("New") } } }
+    fun `clickable badge should have button role`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { Badge(onClick = {}) { Text("New") } } }
 
-        rule.onNodeWithText("New").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        onNodeWithText("New").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
     }
 
     @Test
-    fun `clicking badge should trigger onClick`() {
+    fun `clicking badge should trigger onClick`(): Unit = runComposeUiTest {
         var clicked = false
-        rule.setContent { IntUiTheme { Badge(onClick = { clicked = true }) { Text("New") } } }
+        setContent { IntUiTheme { Badge(onClick = { clicked = true }) { Text("New") } } }
 
         assertFalse(clicked, "Badge should not be clicked initially")
 
-        rule.onNodeWithText("New").performClick()
-        rule.waitForIdle()
+        onNodeWithText("New").performClick()
+        waitForIdle()
 
         assertTrue(clicked, "Badge onClick should have been triggered")
     }
 
     @Test
-    fun `enabled badge should be enabled`() {
-        rule.setContent { IntUiTheme { Badge(onClick = {}, enabled = true) { Text("New") } } }
+    fun `enabled badge should be enabled`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { Badge(onClick = {}, enabled = true) { Text("New") } } }
 
-        rule.onNodeWithText("New").assertIsEnabled()
+        onNodeWithText("New").assertIsEnabled()
     }
 
     @Test
-    fun `disabled badge should not be enabled`() {
-        rule.setContent { IntUiTheme { Badge(onClick = {}, enabled = false) { Text("New") } } }
+    fun `disabled badge should not be enabled`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { Badge(onClick = {}, enabled = false) { Text("New") } } }
 
-        rule.onNodeWithText("New").assertIsNotEnabled()
+        onNodeWithText("New").assertIsNotEnabled()
     }
 
     @Test
-    fun `disabled badge should not trigger onClick`() {
+    fun `disabled badge should not trigger onClick`(): Unit = runComposeUiTest {
         var clicked = false
-        rule.setContent { IntUiTheme { Badge(onClick = { clicked = true }, enabled = false) { Text("New") } } }
+        setContent { IntUiTheme { Badge(onClick = { clicked = true }, enabled = false) { Text("New") } } }
 
-        rule.onNodeWithText("New").performClick()
-        rule.waitForIdle()
+        onNodeWithText("New").performClick()
+        waitForIdle()
 
         assertFalse(clicked, "Disabled badge should not trigger onClick")
     }

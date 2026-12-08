@@ -6,7 +6,8 @@ import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -17,57 +18,58 @@ import java.awt.Rectangle
 import java.awt.Shape
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 /**
  * A [PopupRenderer] may implement only the `Popup` overload whose `onDismissRequest` takes no [InputMode]. Jewel calls
  * the overload that does take one, so its default has to reach that implementation and report a mode on its behalf.
  */
+@OptIn(ExperimentalTestApi::class)
 class PopupRendererWithoutInputModeTest {
-    @get:Rule val rule = createComposeRule()
-
     @Test
-    fun `a renderer that accepts no input mode is reached, and its dismissals report a pointer gesture`() {
-        val renderer = RendererWithoutInputMode()
-        var reported: InputMode? = null
+    fun `a renderer that accepts no input mode is reached, and its dismissals report a pointer gesture`(): Unit =
+        runComposeUiTest {
+            val renderer = RendererWithoutInputMode()
+            var reported: InputMode? = null
 
-        rule.setContent {
-            renderer.Popup(
-                popupPositionProvider = ZeroPosition,
-                properties = PopupProperties(),
-                onDismissRequest = { mode: InputMode -> reported = mode },
-                onPreviewKeyEvent = null,
-                onKeyEvent = null,
-                cornerSize = ZeroCornerSize,
-            ) {}
+            setContent {
+                renderer.Popup(
+                    popupPositionProvider = ZeroPosition,
+                    properties = PopupProperties(),
+                    onDismissRequest = { mode: InputMode -> reported = mode },
+                    onPreviewKeyEvent = null,
+                    onKeyEvent = null,
+                    cornerSize = ZeroCornerSize,
+                ) {}
+            }
+
+            val dismissRequest =
+                requireNotNull(renderer.dismissRequest) { "The implemented overload was never reached" }
+            runOnIdle { dismissRequest() }
+
+            assertEquals(InputMode.Touch, reported, "Such a renderer cannot tell a key from a pointer")
         }
 
-        val dismissRequest = requireNotNull(renderer.dismissRequest) { "The implemented overload was never reached" }
-        rule.runOnIdle { dismissRequest() }
-
-        assertEquals(InputMode.Touch, reported, "Such a renderer cannot tell a key from a pointer")
-    }
-
     @Test
-    fun `a renderer that accepts a window shape but no input mode still receives that shape`() {
-        val renderer = ShapedRendererWithoutInputMode()
-        val shape: (IntSize) -> Shape = { Rectangle(0, 0, it.width, it.height) }
+    fun `a renderer that accepts a window shape but no input mode still receives that shape`(): Unit =
+        runComposeUiTest {
+            val renderer = ShapedRendererWithoutInputMode()
+            val shape: (IntSize) -> Shape = { Rectangle(0, 0, it.width, it.height) }
 
-        rule.setContent {
-            renderer.Popup(
-                popupPositionProvider = ZeroPosition,
-                properties = PopupProperties(),
-                onDismissRequest = { _: InputMode -> },
-                onPreviewKeyEvent = null,
-                onKeyEvent = null,
-                cornerSize = ZeroCornerSize,
-                windowShape = shape,
-            ) {}
+            setContent {
+                renderer.Popup(
+                    popupPositionProvider = ZeroPosition,
+                    properties = PopupProperties(),
+                    onDismissRequest = { _: InputMode -> },
+                    onPreviewKeyEvent = null,
+                    onKeyEvent = null,
+                    cornerSize = ZeroCornerSize,
+                    windowShape = shape,
+                ) {}
+            }
+
+            assertSame(shape, renderer.windowShape, "The caller's windowShape must survive the delegation")
         }
-
-        assertSame(shape, renderer.windowShape, "The caller's windowShape must survive the delegation")
-    }
 
     /** Implements only the shaped overload whose `onDismissRequest` takes no [InputMode]. */
     private class ShapedRendererWithoutInputMode : PopupRenderer {

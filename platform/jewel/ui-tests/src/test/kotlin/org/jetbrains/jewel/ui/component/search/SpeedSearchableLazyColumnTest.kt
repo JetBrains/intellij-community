@@ -15,22 +15,20 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -44,30 +42,30 @@ import org.jetbrains.jewel.ui.component.SpeedSearchArea
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.assertCursorAtPosition
 import org.jetbrains.jewel.ui.component.interactions.performKeyPress
-import org.junit.Rule
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 @Suppress("ImplicitUnitReturnType")
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 class SpeedSearchableLazyColumnTest {
-    @get:Rule val rule = createComposeRule()
-
     private val testDispatcher = UnconfinedTestDispatcher()
 
-    private val ComposeContentTestRule.onLazyColumn
+    private val ComposeUiTest.onLazyColumn
         get() = onNodeWithTag("LazyColumn")
 
-    private val ComposeContentTestRule.onSpeedSearchAreaInput
+    private val ComposeUiTest.onSpeedSearchAreaInput
         get() = onNodeWithTag("SpeedSearchArea.Input")
 
-    private fun ComposeContentTestRule.onLazyColumnItem(text: String) =
+    private fun ComposeUiTest.onLazyColumnItem(text: String) =
         onNode(hasAnyAncestor(hasTestTag("LazyColumn")) and hasText(text))
 
-    @BeforeTest
+    @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
     }
 
-    @AfterTest
+    @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
     }
@@ -322,47 +320,49 @@ class SpeedSearchableLazyColumnTest {
     private fun runComposeTest(
         listEntries: List<String> = List(500) { "Item ${it + 1}" },
         dismissOnLoseFocus: Boolean = true,
-        block: ComposeContentTestRule.() -> Unit,
+        block: ComposeUiTest.() -> Unit,
     ) {
-        rule.setContent {
-            val focusRequester = remember { FocusRequester() }
+        runComposeUiTest {
+            setContent {
+                val focusRequester = remember { FocusRequester() }
 
-            IntUiTheme {
-                Column {
-                    SpeedSearchArea(
-                        modifier = Modifier.testTag("SpeedSearchArea"),
-                        dismissOnLoseFocus = dismissOnLoseFocus,
-                    ) {
-                        SpeedSearchableLazyColumn(
-                            modifier = Modifier.size(200.dp).testTag("LazyColumn").focusRequester(focusRequester),
-                            dispatcher = testDispatcher,
+                IntUiTheme {
+                    Column {
+                        SpeedSearchArea(
+                            modifier = Modifier.testTag("SpeedSearchArea"),
+                            dismissOnLoseFocus = dismissOnLoseFocus,
                         ) {
-                            items(listEntries, textContent = { it }) { item ->
-                                var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+                            SpeedSearchableLazyColumn(
+                                modifier = Modifier.size(200.dp).testTag("LazyColumn").focusRequester(focusRequester),
+                                dispatcher = testDispatcher,
+                            ) {
+                                items(listEntries, textContent = { it }) { item ->
+                                    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
-                                SimpleListItem(
-                                    text = item.highlightTextSearch(),
-                                    selected = isSelected,
-                                    active = isActive,
-                                    onTextLayout = { textLayoutResult = it },
-                                    modifier =
-                                        Modifier.fillMaxWidth().selectable(isSelected) {
-                                            JewelLogger.getInstance("ChipsAndTree").info("Click on $item")
-                                        },
-                                    textModifier = Modifier.highlightSpeedSearchMatches(textLayoutResult),
-                                )
+                                    SimpleListItem(
+                                        text = item.highlightTextSearch(),
+                                        selected = isSelected,
+                                        active = isActive,
+                                        onTextLayout = { textLayoutResult = it },
+                                        modifier =
+                                            Modifier.fillMaxWidth().selectable(isSelected) {
+                                                JewelLogger.getInstance("ChipsAndTree").info("Click on $item")
+                                            },
+                                        textModifier = Modifier.highlightSpeedSearchMatches(textLayoutResult),
+                                    )
+                                }
                             }
                         }
-                    }
-                    DefaultButton(onClick = { println("Button Clicked") }, modifier = Modifier.testTag("Button")) {
-                        Text("Press me")
+                        DefaultButton(onClick = { println("Button Clicked") }, modifier = Modifier.testTag("Button")) {
+                            Text("Press me")
+                        }
                     }
                 }
+
+                LaunchedEffect(Unit) { focusRequester.requestFocus() }
             }
 
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            block()
         }
-
-        rule.block()
     }
 }

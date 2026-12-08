@@ -11,89 +11,87 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration.Companion.milliseconds
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.ui.component.interactions.performKeyPress
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalTestApi::class)
 class GotItTooltipTest {
-    @get:Rule val rule = createComposeRule()
-
     @Test
-    fun `should not show tooltip popup when visible is false`() {
-        rule.setContent { IntUiTheme { GotItTooltip(text = "Body text", visible = false, onDismiss = {}) {} } }
+    fun `should not show tooltip popup when visible is false`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { GotItTooltip(text = "Body text", visible = false, onDismiss = {}) {} } }
 
         inPopup("Body text").assertDoesNotExist()
     }
 
     @Test
-    fun `should show tooltip popup when visible is true`() {
-        rule.setContent { IntUiTheme { GotItTooltip(text = "Body text", visible = true, onDismiss = {}) {} } }
+    fun `should show tooltip popup when visible is true`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { GotItTooltip(text = "Body text", visible = true, onDismiss = {}) {} } }
 
         inPopup("Body text").assertIsDisplayed()
     }
 
     @Test
-    fun `should hide tooltip when visible changes to false`() {
+    fun `should hide tooltip when visible changes to false`(): Unit = runComposeUiTest {
         var visible by mutableStateOf(true)
-        rule.setContent { IntUiTheme { GotItTooltip(text = "Body text", visible = visible, onDismiss = {}) {} } }
+        setContent { IntUiTheme { GotItTooltip(text = "Body text", visible = visible, onDismiss = {}) {} } }
 
         inPopup("Body text").assertIsDisplayed()
 
         visible = false
-        rule.waitForIdle()
+        waitForIdle()
 
         inPopup("Body text").assertDoesNotExist()
     }
 
     @Test
-    fun `tooltip appears when visible changes from false to true`() {
+    fun `tooltip appears when visible changes from false to true`(): Unit = runComposeUiTest {
         var visible by mutableStateOf(false)
-        rule.setContent { IntUiTheme { GotItTooltip(text = "Body text", visible = visible, onDismiss = {}) {} } }
+        setContent { IntUiTheme { GotItTooltip(text = "Body text", visible = visible, onDismiss = {}) {} } }
 
         inPopup("Body text").assertDoesNotExist()
 
         visible = true
-        rule.waitForIdle()
+        waitForIdle()
 
         inPopup("Body text").assertIsDisplayed()
     }
 
     @Test
-    fun `should render text in popup for plain string overload`() {
-        rule.setContent { IntUiTheme { GotItTooltip(text = "Hello world", visible = true, onDismiss = {}) {} } }
+    fun `should render text in popup for plain string overload`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { GotItTooltip(text = "Hello world", visible = true, onDismiss = {}) {} } }
 
         inPopup("Hello world").assertIsDisplayed()
     }
 
     @Test
-    fun `plain string overload renders correctly when body is empty string`() {
-        rule.setContent { IntUiTheme { GotItTooltip(text = "", visible = true, onDismiss = {}) {} } }
+    fun `plain string overload renders correctly when body is empty string`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { GotItTooltip(text = "", visible = true, onDismiss = {}) {} } }
         // The popup exists but the body text node may be empty — just verify popup is shown
 
-        rule.onNode(isPopup()).assertIsDisplayed()
+        onNode(isPopup()).assertIsDisplayed()
     }
 
     @Test
-    fun `should render plain segment text`() {
-        rule.setContent {
+    fun `should render plain segment text`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(body = buildGotItBody { append("Plain segment") }, visible = true, onDismiss = {}) {}
             }
@@ -103,8 +101,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `body with bold segment text appears in popup`() {
-        rule.setContent {
+    fun `body with bold segment text appears in popup`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme { GotItTooltip(body = buildGotItBody { bold("Bold text") }, visible = true, onDismiss = {}) {} }
         }
 
@@ -112,8 +110,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `body with code segment text appears in popup`() {
-        rule.setContent {
+    fun `body with code segment text appears in popup`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(body = buildGotItBody { code("someFunction()") }, visible = true, onDismiss = {}) {}
             }
@@ -123,8 +121,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `body with inline link segment text appears in popup`() {
-        rule.setContent {
+    fun `body with inline link segment text appears in popup`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(body = buildGotItBody { link("click here") {} }, visible = true, onDismiss = {}) {}
             }
@@ -134,8 +132,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `should show browser link text segment in body when declared`() {
-        rule.setContent {
+    fun `should show browser link text segment in body when declared`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     body = buildGotItBody { browserLink("open docs", "https://example.com") },
@@ -149,8 +147,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `should render all texts when body has multiple mixed segments`() {
-        rule.setContent {
+    fun `should render all texts when body has multiple mixed segments`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     body =
@@ -170,8 +168,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `should preserve segment order when body is built with chained calls`() {
-        rule.setContent {
+    fun `should preserve segment order when body is built with chained calls`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     body =
@@ -190,8 +188,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `should show header text when non-empty`() {
-        rule.setContent {
+    fun `should show header text when non-empty`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = {}, header = "My Header") {} }
         }
 
@@ -199,24 +197,24 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `should not render header when it is an empty string`() {
-        rule.setContent { IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = {}, header = "") {} } }
+    fun `should not render header when it is an empty string`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = {}, header = "") {} } }
 
         // Popup is shown but there's no header node
         inPopup("Body").assertIsDisplayed()
-        rule.onNodeWithText("").assertDoesNotExist()
+        onNodeWithText("").assertDoesNotExist()
     }
 
     @Test
-    fun `should show default Got It button if button not provided`() {
-        rule.setContent { IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = {}) {} } }
+    fun `should show default Got It button if button not provided`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = {}) {} } }
 
         inPopup("Got It").assertIsDisplayed()
     }
 
     @Test
-    fun `should show correct custom primary button label`() {
-        rule.setContent {
+    fun `should show correct custom primary button label`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -231,8 +229,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `should display secondary button when provided`() {
-        rule.setContent {
+    fun `should display secondary button when provided`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -247,8 +245,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `should not render primary button when button primary is null`() {
-        rule.setContent {
+    fun `should not render primary button when button primary is null`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(text = "Body", visible = true, onDismiss = {}, buttons = GotItButtons(primary = null)) {}
             }
@@ -258,23 +256,21 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `should call onDismiss when primary button is clicked`() {
+    fun `should call onDismiss when primary button is clicked`(): Unit = runComposeUiTest {
         var dismissed = false
-        rule.setContent {
-            IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = { dismissed = true }) {} }
-        }
+        setContent { IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = { dismissed = true }) {} } }
 
         inPopup("Got It").performClick()
 
-        rule.waitForIdle()
+        waitForIdle()
 
         assertTrue(dismissed)
     }
 
     @Test
-    fun `clicking secondary button calls onDismiss`() {
+    fun `clicking secondary button calls onDismiss`(): Unit = runComposeUiTest {
         var dismissed = false
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -287,15 +283,15 @@ class GotItTooltipTest {
 
         inPopup("Skip").performClick()
 
-        rule.waitForIdle()
+        waitForIdle()
 
         assertTrue(dismissed)
     }
 
     @Test
-    fun `primary button side effect runs before onDismiss`() {
+    fun `primary button side effect runs before onDismiss`(): Unit = runComposeUiTest {
         val order = mutableListOf<String>()
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -308,15 +304,15 @@ class GotItTooltipTest {
 
         inPopup("OK").performClick()
 
-        rule.waitForIdle()
+        waitForIdle()
 
         assertEquals(listOf("side_effect", "dismiss"), order)
     }
 
     @Test
-    fun `secondary button side effect runs before onDismiss`() {
+    fun `secondary button side effect runs before onDismiss`(): Unit = runComposeUiTest {
         val order = mutableListOf<String>()
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -333,14 +329,14 @@ class GotItTooltipTest {
 
         inPopup("Skip").performClick()
 
-        rule.waitForIdle()
+        waitForIdle()
 
         assertEquals(listOf("side_effect", "dismiss"), order)
     }
 
     @Test
-    fun `regular link label is shown when link is provided`() {
-        rule.setContent {
+    fun `regular link label is shown when link is provided`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -355,8 +351,8 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `browser link label is shown when link is provided`() {
-        rule.setContent {
+    fun `browser link label is shown when link is provided`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -371,18 +367,18 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `no link section when link is null`() {
-        rule.setContent { IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = {}, link = null) {} } }
+    fun `no link section when link is null`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = {}, link = null) {} } }
 
         // Popup is present but no extra link node
         inPopup("Body").assertIsDisplayed()
-        rule.onNodeWithText("Learn more").assertDoesNotExist()
+        onNodeWithText("Learn more").assertDoesNotExist()
     }
 
     @Test
-    fun `clicking regular link calls its action`() {
+    fun `clicking regular link calls its action`(): Unit = runComposeUiTest {
         var clicked = false
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -395,14 +391,14 @@ class GotItTooltipTest {
 
         inPopup("Click me").performClick()
 
-        rule.waitForIdle()
+        waitForIdle()
 
         assertTrue(clicked)
     }
 
     @Test
-    fun `buttons are hidden when timeout is set`() {
-        rule.setContent {
+    fun `buttons are hidden when timeout is set`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = {}, timeout = 5000.milliseconds) {} }
         }
 
@@ -410,10 +406,10 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `onDismiss is called after timeout elapses`() {
+    fun `onDismiss is called after timeout elapses`(): Unit = runComposeUiTest {
         var dismissed = false
-        rule.mainClock.autoAdvance = false
-        rule.setContent {
+        mainClock.autoAdvance = false
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -423,43 +419,43 @@ class GotItTooltipTest {
                 ) {}
             }
         }
-        rule.waitForIdle()
+        waitForIdle()
 
         assertFalse(dismissed)
 
-        rule.mainClock.advanceTimeBy(600)
-        rule.waitForIdle()
+        mainClock.advanceTimeBy(600)
+        waitForIdle()
 
         assertTrue(dismissed)
     }
 
     @Test
-    fun `onShown is called when tooltip becomes visible`() {
+    fun `onShown is called when tooltip becomes visible`(): Unit = runComposeUiTest {
         var shown = false
-        rule.setContent {
+        setContent {
             IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = {}, onShow = { shown = true }) {} }
         }
-        rule.waitForIdle()
+        waitForIdle()
 
         assertTrue(shown)
     }
 
     @Test
-    fun `onShown is not called when tooltip starts hidden`() {
+    fun `onShown is not called when tooltip starts hidden`(): Unit = runComposeUiTest {
         var shown = false
-        rule.setContent {
+        setContent {
             IntUiTheme { GotItTooltip(text = "Body", visible = false, onDismiss = {}, onShow = { shown = true }) {} }
         }
-        rule.waitForIdle()
+        waitForIdle()
 
         assertFalse(shown)
     }
 
     @Test
-    fun `escape key triggers onEscapePressed and onDismiss when set`() {
+    fun `escape key triggers onEscapePressed and onDismiss when set`(): Unit = runComposeUiTest {
         var escapedPressed = false
         var dismissed = false
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -471,20 +467,20 @@ class GotItTooltipTest {
                 }
             }
         }
-        rule.waitForIdle()
-        rule.onNodeWithTag("anchor").requestFocus()
-        rule.waitForIdle()
-        rule.onNodeWithTag("anchor").performKeyPress(Key.Escape)
-        rule.waitForIdle()
+        waitForIdle()
+        onNodeWithTag("anchor").requestFocus()
+        waitForIdle()
+        onNodeWithTag("anchor").performKeyPress(Key.Escape)
+        waitForIdle()
 
         assertTrue(escapedPressed)
         assertTrue(dismissed)
     }
 
     @Test
-    fun `escape key calls onDismiss when no buttons are shown and onEscapePress is not set`() {
+    fun `escape key calls onDismiss when no buttons are shown and onEscapePress is not set`(): Unit = runComposeUiTest {
         var dismissed = false
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     text = "Body",
@@ -496,58 +492,57 @@ class GotItTooltipTest {
                 }
             }
         }
-        rule.waitForIdle()
-        rule.onNodeWithTag("anchor").requestFocus()
-        rule.waitForIdle()
-        rule.onNodeWithTag("anchor").performKeyPress(Key.Escape)
-        rule.waitForIdle()
+        waitForIdle()
+        onNodeWithTag("anchor").requestFocus()
+        waitForIdle()
+        onNodeWithTag("anchor").performKeyPress(Key.Escape)
+        waitForIdle()
 
         assertTrue(dismissed)
     }
 
     @Test
-    fun `escape key calls onEscapePress and onDismiss when no buttons and onEscapePress is set`() {
-        var escapePressed = false
-        var dismissed = false
-        rule.setContent {
-            IntUiTheme {
-                GotItTooltip(
-                    text = "Body",
-                    visible = true,
-                    onDismiss = { dismissed = true },
-                    buttons = GotItButtons.None,
-                    onEscapePress = { escapePressed = true },
-                ) {
-                    Box(Modifier.size(1.dp).semantics { testTag = "anchor" }.focusable())
+    fun `escape key calls onEscapePress and onDismiss when no buttons and onEscapePress is set`(): Unit =
+        runComposeUiTest {
+            var escapePressed = false
+            var dismissed = false
+            setContent {
+                IntUiTheme {
+                    GotItTooltip(
+                        text = "Body",
+                        visible = true,
+                        onDismiss = { dismissed = true },
+                        buttons = GotItButtons.None,
+                        onEscapePress = { escapePressed = true },
+                    ) {
+                        Box(Modifier.size(1.dp).semantics { testTag = "anchor" }.focusable())
+                    }
                 }
             }
-        }
-        rule.waitForIdle()
-        rule.onNodeWithTag("anchor").requestFocus()
-        rule.waitForIdle()
-        rule.onNodeWithTag("anchor").performKeyPress(Key.Escape)
-        rule.waitForIdle()
+            waitForIdle()
+            onNodeWithTag("anchor").requestFocus()
+            waitForIdle()
+            onNodeWithTag("anchor").performKeyPress(Key.Escape)
+            waitForIdle()
 
-        assertTrue(escapePressed)
-        assertTrue(dismissed)
-    }
+            assertTrue(escapePressed)
+            assertTrue(dismissed)
+        }
 
     @Test
-    fun `escape key does not dismiss when buttons are shown and onEscapePress is not set`() {
+    fun `escape key does not dismiss when buttons are shown and onEscapePress is not set`(): Unit = runComposeUiTest {
         var dismissed = false
-        rule.setContent {
-            IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = { dismissed = true }) {} }
-        }
-        rule.waitForIdle()
-        rule.onNode(isPopup()).performKeyPress(Key.Escape)
-        rule.waitForIdle()
+        setContent { IntUiTheme { GotItTooltip(text = "Body", visible = true, onDismiss = { dismissed = true }) {} } }
+        waitForIdle()
+        onNode(isPopup()).performKeyPress(Key.Escape)
+        waitForIdle()
 
         assertFalse(dismissed)
     }
 
     @Test
-    fun `step number is rendered inside the popup`() {
-        rule.setContent {
+    fun `step number is rendered inside the popup`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 GotItTooltip(text = "Body", visible = true, onDismiss = {}, iconOrStep = GotItIconOrStep.Step(3)) {}
             }
@@ -557,37 +552,37 @@ class GotItTooltipTest {
     }
 
     @Test
-    fun `default width is 280dp for short content`() {
-        rule.setContent { IntUiTheme { GotItTooltip(text = "Short", visible = true, onDismiss = {}) {} } }
-        rule.waitForIdle()
+    fun `default width is 280dp for short content`(): Unit = runComposeUiTest {
+        setContent { IntUiTheme { GotItTooltip(text = "Short", visible = true, onDismiss = {}) {} } }
+        waitForIdle()
         // The body text node is constrained to currentWidth (280dp for short content).
-        val bounds = rule.onNode(hasText("Short").and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
+        val bounds = onNode(hasText("Short").and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
         val nodeWidth = bounds.right - bounds.left
 
-        assertTrue("Expected text width to be less than 328dp for short content, was $nodeWidth", nodeWidth < 328.dp)
+        assertTrue(nodeWidth < 328.dp, "Expected text width to be less than 328dp for short content, was $nodeWidth")
     }
 
     @Test
-    fun `width extends to 328dp when body text spans 5 or more lines`() {
+    fun `width extends to 328dp when body text spans 5 or more lines`(): Unit = runComposeUiTest {
         // Long repeating text guarantees 5+ lines at 280dp and fills lines close to the extended 328dp max
         val longText = "The quick brown fox jumps over the lazy dog. ".repeat(10)
-        rule.setContent {
+        setContent {
             IntUiTheme { GotItTooltip(body = buildGotItBody { append(longText) }, visible = true, onDismiss = {}) {} }
         }
-        rule.waitForIdle()
-        val bounds = rule.onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
+        waitForIdle()
+        val bounds = onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
         val nodeWidth = bounds.right - bounds.left
 
         // Extension was triggered (width exceeded 280dp) and stayed within the extended max of 328dp
-        assertTrue("Expected text wider than 280dp after extension, was $nodeWidth", nodeWidth > 280.dp)
-        assertTrue("Expected text within 328dp extended max, was $nodeWidth", nodeWidth <= 328.dp)
+        assertTrue(nodeWidth > 280.dp, "Expected text wider than 280dp after extension, was $nodeWidth")
+        assertTrue(nodeWidth <= 328.dp, "Expected text within 328dp extended max, was $nodeWidth")
     }
 
     @Test
-    fun `width stays at maxWidth when maxWidth is explicitly set`() {
+    fun `width stays at maxWidth when maxWidth is explicitly set`(): Unit = runComposeUiTest {
         // maxWidth disables auto-extension, so the content is capped at maxWidth regardless of line count
         val longText = "The quick brown fox jumps over the lazy dog. ".repeat(10)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     body = buildGotItBody { append(longText) },
@@ -597,19 +592,19 @@ class GotItTooltipTest {
                 ) {}
             }
         }
-        rule.waitForIdle()
-        val bounds = rule.onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
+        waitForIdle()
+        val bounds = onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
         val nodeWidth = bounds.right - bounds.left
 
-        assertTrue("Expected text to not exceed maxWidth=300dp, was $nodeWidth", nodeWidth <= 300.dp)
-        assertTrue("Expected text to fill close to maxWidth=300dp, was $nodeWidth", nodeWidth > 250.dp)
+        assertTrue(nodeWidth <= 300.dp, "Expected text to not exceed maxWidth=300dp, was $nodeWidth")
+        assertTrue(nodeWidth > 250.dp, "Expected text to fill close to maxWidth=300dp, was $nodeWidth")
     }
 
     @Test
-    fun `popup text width matches image width when image is present`() {
+    fun `popup text width matches image width when image is present`(): Unit = runComposeUiTest {
         // Long text fills the image-width column (300dp), confirming image drives content width
         val longText = "The quick brown fox jumps over the lazy dog. ".repeat(10)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     body = buildGotItBody { append(longText) },
@@ -619,19 +614,19 @@ class GotItTooltipTest {
                 ) {}
             }
         }
-        rule.waitForIdle()
-        val bounds = rule.onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
+        waitForIdle()
+        val bounds = onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
         val nodeWidth = bounds.right - bounds.left
 
-        assertTrue("Expected text to fill close to image width (300dp), was $nodeWidth", nodeWidth > 250.dp)
-        assertTrue("Expected text to not exceed image width (300dp), was $nodeWidth", nodeWidth <= 300.dp)
+        assertTrue(nodeWidth > 250.dp, "Expected text to fill close to image width (300dp), was $nodeWidth")
+        assertTrue(nodeWidth <= 300.dp, "Expected text to not exceed image width (300dp), was $nodeWidth")
     }
 
     @Test
-    fun `width does not extend beyond image width even with 5 or more lines`() {
+    fun `width does not extend beyond image width even with 5 or more lines`(): Unit = runComposeUiTest {
         // Long text produces 5+ lines but extension is blocked — image width (300dp) wins
         val longText = "The quick brown fox jumps over the lazy dog. ".repeat(10)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     body = buildGotItBody { append(longText) },
@@ -641,19 +636,19 @@ class GotItTooltipTest {
                 ) {}
             }
         }
-        rule.waitForIdle()
-        val bounds = rule.onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
+        waitForIdle()
+        val bounds = onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
         val nodeWidth = bounds.right - bounds.left
 
-        assertTrue("Expected no extension beyond image width (300dp), was $nodeWidth", nodeWidth <= 300.dp)
-        assertTrue("Expected text to fill close to image width (300dp), was $nodeWidth", nodeWidth > 250.dp)
+        assertTrue(nodeWidth <= 300.dp, "Expected no extension beyond image width (300dp), was $nodeWidth")
+        assertTrue(nodeWidth > 250.dp, "Expected text to fill close to image width (300dp), was $nodeWidth")
     }
 
     @Test
-    fun `image width overrides maxWidth for content width`() {
+    fun `image width overrides maxWidth for content width`(): Unit = runComposeUiTest {
         // Image is 300dp wide; maxWidth=50dp is ignored because image always takes priority
         val longText = "The quick brown fox jumps over the lazy dog. ".repeat(10)
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 GotItTooltip(
                     body = buildGotItBody { append(longText) },
@@ -664,14 +659,14 @@ class GotItTooltipTest {
                 ) {}
             }
         }
-        rule.waitForIdle()
-        val bounds = rule.onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
+        waitForIdle()
+        val bounds = onNode(hasText(longText).and(hasAnyAncestor(isPopup()))).getBoundsInRoot()
         val nodeWidth = bounds.right - bounds.left
 
         // Text width should be close to image width (300dp), well above the ignored maxWidth (50dp)
-        assertTrue("Expected text wider than ignored maxWidth=50dp, was $nodeWidth", nodeWidth > 50.dp)
-        assertTrue("Expected text within image width (300dp), was $nodeWidth", nodeWidth <= 300.dp)
+        assertTrue(nodeWidth > 50.dp, "Expected text wider than ignored maxWidth=50dp, was $nodeWidth")
+        assertTrue(nodeWidth <= 300.dp, "Expected text within image width (300dp), was $nodeWidth")
     }
 
-    private fun inPopup(text: String) = rule.onNode(hasText(text).and(hasAnyAncestor(isPopup())))
+    private fun ComposeUiTest.inPopup(text: String) = onNode(hasText(text).and(hasAnyAncestor(isPopup())))
 }

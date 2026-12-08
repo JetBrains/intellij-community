@@ -9,32 +9,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.jetbrains.jewel.foundation.JewelFlags
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.ui.component.interactions.performKeyPress
-import org.junit.Assert.assertEquals
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalTestApi::class)
 class MenuSubmenuItemTest {
-    @get:Rule val rule = createComposeRule()
-
     @Test
-    fun `clicking submenu item opens submenu`() {
+    fun `clicking submenu item opens submenu`(): Unit = runComposeUiTest {
         val selected = mutableStateOf(false)
 
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 CompositionLocalProvider(LocalMenuController provides FakeMenuController()) {
                     MenuSubmenuItem(
@@ -49,20 +48,20 @@ class MenuSubmenuItemTest {
         }
 
         // submenu not yet visible
-        rule.onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
+        onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
 
-        rule.onNodeWithText("Parent").performClick()
-        rule.waitForIdle()
+        onNodeWithText("Parent").performClick()
+        waitForIdle()
 
-        rule.onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
+        onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
     }
 
     @Test
-    fun `disabling while submenu is open closes the submenu`() {
+    fun `disabling while submenu is open closes the submenu`(): Unit = runComposeUiTest {
         val enabled = mutableStateOf(true)
         val selected = mutableStateOf(false)
 
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 CompositionLocalProvider(LocalMenuController provides FakeMenuController()) {
                     MenuSubmenuItem(
@@ -77,19 +76,19 @@ class MenuSubmenuItemTest {
             }
         }
 
-        rule.onNodeWithText("Parent").performClick()
-        rule.waitForIdle()
-        rule.onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
+        onNodeWithText("Parent").performClick()
+        waitForIdle()
+        onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
 
         enabled.value = false
-        rule.waitForIdle()
+        waitForIdle()
 
-        rule.onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
+        onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
     }
 
     @Test
-    fun `disabled items cannot be opened`() {
-        rule.setContent {
+    fun `disabled items cannot be opened`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 CompositionLocalProvider(LocalMenuController provides FakeMenuController()) {
                     MenuSubmenuItem(
@@ -104,17 +103,17 @@ class MenuSubmenuItemTest {
             }
         }
 
-        rule.onNodeWithText("Parent").performClick()
-        rule.waitForIdle()
+        onNodeWithText("Parent").performClick()
+        waitForIdle()
 
-        rule.onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
+        onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertDoesNotExist()
     }
 
     @Test
-    fun `right arrow opens submenu`() {
+    fun `right arrow opens submenu`(): Unit = runComposeUiTest {
         val selected = mutableStateOf(false)
 
-        rule.setContent {
+        setContent {
             IntUiTheme {
                 CompositionLocalProvider(LocalMenuController provides FakeMenuController()) {
                     MenuSubmenuItem(
@@ -128,18 +127,18 @@ class MenuSubmenuItemTest {
             }
         }
 
-        rule.onNodeWithText("Parent").performSemanticsAction(SemanticsActions.RequestFocus)
-        rule.waitForIdle()
+        onNodeWithText("Parent").performSemanticsAction(SemanticsActions.RequestFocus)
+        waitForIdle()
 
-        rule.onNodeWithText("Parent").performKeyPress(Key.DirectionRight)
-        rule.waitForIdle()
+        onNodeWithText("Parent").performKeyPress(Key.DirectionRight)
+        waitForIdle()
 
-        rule.onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
+        onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
     }
 
     @Test
-    fun `clicking hovered submenu item in PopupMenu keeps submenu open`() {
-        rule.setContent {
+    fun `clicking hovered submenu item in PopupMenu keeps submenu open`(): Unit = runComposeUiTest {
+        setContent {
             IntUiTheme {
                 PopupMenu(onDismissRequest = { true }, horizontalAlignment = Alignment.Start) {
                     submenu(submenu = { selectableItem(selected = false, onClick = {}) { Text("Submenu") } }) {
@@ -149,21 +148,21 @@ class MenuSubmenuItemTest {
             }
         }
 
-        rule.onNodeWithText("Parent").performMouseInput { moveTo(center) }
-        rule.waitForIdle()
-        rule.onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
+        onNodeWithText("Parent").performMouseInput { moveTo(center) }
+        waitForIdle()
+        onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
 
-        rule.onNodeWithText("Parent").performClick()
-        rule.waitForIdle()
-        rule.onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
+        onNodeWithText("Parent").performClick()
+        waitForIdle()
+        onNode(hasText("Submenu").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
     }
 
     @Test
-    fun `nested submenus align vertically and sit flush horizontally with parent menu`() {
+    fun `nested submenus align vertically and sit flush horizontally with parent menu`(): Unit = runComposeUiTest {
         val previousFlag = JewelFlags.useCustomPopupRenderer
         JewelFlags.useCustomPopupRenderer = false
         try {
-            rule.setContent {
+            setContent {
                 IntUiTheme {
                     Box(modifier = Modifier.size(600.dp, 300.dp)) {
                         PopupMenu(
@@ -189,20 +188,20 @@ class MenuSubmenuItemTest {
                 }
             }
 
-            rule.waitForIdle()
-            rule.onNodeWithText("Level 1").performClick()
-            rule.waitForIdle()
-            rule.onNodeWithText("Level 2").performClick()
-            rule.waitForIdle()
-            rule.onNode(hasText("Leaf 1").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
+            waitForIdle()
+            onNodeWithText("Level 1").performClick()
+            waitForIdle()
+            onNodeWithText("Level 2").performClick()
+            waitForIdle()
+            onNode(hasText("Leaf 1").and(hasAnyAncestor(isPopup()))).assertIsDisplayed()
 
-            val rootMenu = rule.onNodeWithTag("rootMenu").fetchSemanticsNode().boundsInWindow
-            val level1Row = rule.onNodeWithText("Level 1").fetchSemanticsNode().boundsInWindow
-            val level2Row = rule.onNodeWithText("Level 2").fetchSemanticsNode().boundsInWindow
-            val leaf1Row = rule.onNodeWithText("Leaf 1").fetchSemanticsNode().boundsInWindow
+            val rootMenu = onNodeWithTag("rootMenu").fetchSemanticsNode().boundsInWindow
+            val level1Row = onNodeWithText("Level 1").fetchSemanticsNode().boundsInWindow
+            val level2Row = onNodeWithText("Level 2").fetchSemanticsNode().boundsInWindow
+            val leaf1Row = onNodeWithText("Leaf 1").fetchSemanticsNode().boundsInWindow
 
-            val horizontalPaddingPx = with(rule.density) { 2.dp.toPx() }
-            val verticalPaddingPx = with(rule.density) { 7.dp.toPx() }
+            val horizontalPaddingPx = with(density) { 2.dp.toPx() }
+            val verticalPaddingPx = with(density) { 7.dp.toPx() }
             assertEquals(horizontalPaddingPx, level1Row.left - rootMenu.left, 0.5f)
             assertEquals(horizontalPaddingPx, rootMenu.right - level1Row.right, 0.5f)
             assertEquals(verticalPaddingPx, level1Row.top - rootMenu.top, 0.5f)

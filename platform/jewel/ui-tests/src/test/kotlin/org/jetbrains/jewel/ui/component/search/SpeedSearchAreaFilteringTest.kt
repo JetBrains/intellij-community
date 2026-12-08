@@ -15,21 +15,19 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.onFirstVisible
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +47,9 @@ import org.jetbrains.jewel.ui.component.SpeedSearchState
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.interactions.performKeyPress
 import org.jetbrains.jewel.ui.component.rememberSpeedSearchState
-import org.junit.Rule
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
  * Tests for [SpeedSearchArea] focusing on the filtering pattern where non-matching items are hidden from view.
@@ -69,29 +69,27 @@ import org.junit.Rule
  * - Tests the complete user workflow: type → filter → navigate → clear
  */
 @Suppress("ImplicitUnitReturnType")
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 class SpeedSearchAreaFilteringTest {
-    @get:Rule val rule = createComposeRule()
-
     private val testDispatcher = UnconfinedTestDispatcher()
 
     private var capturedListState: SelectableLazyListState? = null
 
-    private val ComposeContentTestRule.onLazyColumn
+    private val ComposeUiTest.onLazyColumn
         get() = onNodeWithTag("LazyColumn")
 
-    private val ComposeContentTestRule.onSpeedSearchAreaInput
+    private val ComposeUiTest.onSpeedSearchAreaInput
         get() = onNodeWithTag("SpeedSearchArea.Input")
 
-    private fun ComposeContentTestRule.onLazyColumnItem(text: String) =
+    private fun ComposeUiTest.onLazyColumnItem(text: String) =
         onNode(hasAnyAncestor(hasTestTag("LazyColumn")) and hasText(text))
 
-    @BeforeTest
+    @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
     }
 
-    @AfterTest
+    @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
     }
@@ -451,58 +449,60 @@ class SpeedSearchAreaFilteringTest {
     private fun runFilteringComposeTest(
         listEntries: List<String> = TEST_FRAMEWORKS,
         dismissOnLoseFocus: Boolean = true,
-        block: ComposeContentTestRule.(SpeedSearchState) -> Unit,
+        block: ComposeUiTest.(SpeedSearchState) -> Unit,
     ) {
-        var capturedSpeedSearchState: SpeedSearchState? = null
-        rule.setContent {
-            val focusRequester = remember { FocusRequester() }
-            val speedSearchState = rememberSpeedSearchState()
-            capturedSpeedSearchState = speedSearchState
-            val listState = rememberSelectableLazyListState()
-            capturedListState = listState
+        runComposeUiTest {
+            var capturedSpeedSearchState: SpeedSearchState? = null
+            setContent {
+                val focusRequester = remember { FocusRequester() }
+                val speedSearchState = rememberSpeedSearchState()
+                capturedSpeedSearchState = speedSearchState
+                val listState = rememberSelectableLazyListState()
+                capturedListState = listState
 
-            // Filter the list based on the current matcher - same pattern as showcase
-            val filteredItems by remember { derivedStateOf { listEntries.filter(speedSearchState.currentMatcher) } }
+                // Filter the list based on the current matcher - same pattern as showcase
+                val filteredItems by remember { derivedStateOf { listEntries.filter(speedSearchState.currentMatcher) } }
 
-            IntUiTheme {
-                Column {
-                    SpeedSearchArea(
-                        state = speedSearchState,
-                        modifier = Modifier.testTag("SpeedSearchArea"),
-                        dismissOnLoseFocus = dismissOnLoseFocus,
-                    ) {
-                        SpeedSearchableLazyColumn(
-                            modifier =
-                                Modifier.size(200.dp, 400.dp)
-                                    .testTag("LazyColumn")
-                                    .focusRequester(focusRequester)
-                                    .onFirstVisible { focusRequester.requestFocus() },
-                            state = listState,
-                            dispatcher = testDispatcher,
-                            // Don't pass dispatcher to avoid circular dependency with filtering
+                IntUiTheme {
+                    Column {
+                        SpeedSearchArea(
+                            state = speedSearchState,
+                            modifier = Modifier.testTag("SpeedSearchArea"),
+                            dismissOnLoseFocus = dismissOnLoseFocus,
                         ) {
-                            items(filteredItems, textContent = { it }, key = { it }) { item ->
-                                var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+                            SpeedSearchableLazyColumn(
+                                modifier =
+                                    Modifier.size(200.dp, 400.dp)
+                                        .testTag("LazyColumn")
+                                        .focusRequester(focusRequester)
+                                        .onFirstVisible { focusRequester.requestFocus() },
+                                state = listState,
+                                dispatcher = testDispatcher,
+                                // Don't pass dispatcher to avoid circular dependency with filtering
+                            ) {
+                                items(filteredItems, textContent = { it }, key = { it }) { item ->
+                                    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
-                                SimpleListItem(
-                                    text = item.highlightTextSearch(),
-                                    selected = isSelected,
-                                    active = isActive,
-                                    onTextLayout = { textLayoutResult = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textModifier = Modifier.highlightSpeedSearchMatches(textLayoutResult),
-                                )
+                                    SimpleListItem(
+                                        text = item.highlightTextSearch(),
+                                        selected = isSelected,
+                                        active = isActive,
+                                        onTextLayout = { textLayoutResult = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textModifier = Modifier.highlightSpeedSearchMatches(textLayoutResult),
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    DefaultButton(onClick = {}, modifier = Modifier.testTag("Button")) { Text("Press me") }
+                        DefaultButton(onClick = {}, modifier = Modifier.testTag("Button")) { Text("Press me") }
+                    }
                 }
             }
-        }
 
-        rule.waitForIdle()
-        rule.block(capturedSpeedSearchState!!)
+            waitForIdle()
+            block(capturedSpeedSearchState!!)
+        }
     }
 }
 

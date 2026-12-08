@@ -7,8 +7,8 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import org.jetbrains.jewel.foundation.InternalJewelApi
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 @OptIn(InternalJewelApi::class)
 class GotItTooltipBalloonPositionProviderTest {

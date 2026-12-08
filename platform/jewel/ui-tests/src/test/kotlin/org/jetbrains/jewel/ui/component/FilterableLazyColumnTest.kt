@@ -11,20 +11,18 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.onFirstVisible
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,7 +32,9 @@ import kotlinx.coroutines.test.setMain
 import org.jetbrains.jewel.foundation.lazy.rememberSelectableLazyListState
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.ui.component.interactions.performKeyPress
-import org.junit.Rule
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
  * Tests for [FilterableLazyColumn] validating the built-in filtering functionality.
@@ -55,27 +55,25 @@ import org.junit.Rule
  * - Tests the complete user workflow: type → filter → navigate → clear
  */
 @Suppress("ImplicitUnitReturnType")
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 internal class FilterableLazyColumnTest {
-    @get:Rule val rule = createComposeRule()
-
     private val testDispatcher = UnconfinedTestDispatcher()
 
-    private val ComposeContentTestRule.onLazyColumn
+    private val ComposeUiTest.onLazyColumn
         get() = onNodeWithTag("LazyColumn")
 
-    private val ComposeContentTestRule.onSearchAreaInput
+    private val ComposeUiTest.onSearchAreaInput
         get() = onNodeWithTag("Jewel.Search.Input")
 
-    private fun ComposeContentTestRule.onLazyColumnItem(text: String) =
+    private fun ComposeUiTest.onLazyColumnItem(text: String) =
         onNode(hasAnyAncestor(hasTestTag("LazyColumn")) and hasText(text))
 
-    @BeforeTest
+    @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
     }
 
-    @AfterTest
+    @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
     }
@@ -376,7 +374,7 @@ internal class FilterableLazyColumnTest {
 
     @Test
     fun `item function should properly filter single items`() = runFilterableComposeTest {
-        rule.setContent {
+        setContent {
             val focusRequester = remember { FocusRequester() }
             val searchState = rememberSearchAreaState()
             val state = rememberSelectableLazyListState()
@@ -406,7 +404,7 @@ internal class FilterableLazyColumnTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
 
         // Initially all items should be visible
         onLazyColumnItem("First Item").assertExists()
@@ -424,7 +422,7 @@ internal class FilterableLazyColumnTest {
     fun `onSelectedIndexesChange reports original unfiltered indices`() = runFilterableComposeTest {
         var reportedIndexes: List<Int> = emptyList()
 
-        rule.setContent {
+        setContent {
             val focusRequester = remember { FocusRequester() }
             val searchState = rememberSearchAreaState()
             val state = rememberSelectableLazyListState()
@@ -453,7 +451,7 @@ internal class FilterableLazyColumnTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
 
         // Type "Gamma", only Gamma matches, which is at original index 2
         onLazyColumn.performKeyPress("Gamma", rule = this)
@@ -465,7 +463,7 @@ internal class FilterableLazyColumnTest {
     @Test
     fun `null textContent items are shown when filter is empty and hidden when filter is active`() =
         runFilterableComposeTest {
-            rule.setContent {
+            setContent {
                 val focusRequester = remember { FocusRequester() }
                 val searchState = rememberSearchAreaState()
                 val state = rememberSelectableLazyListState()
@@ -496,7 +494,7 @@ internal class FilterableLazyColumnTest {
                 }
             }
 
-            rule.waitForIdle()
+            waitForIdle()
 
             // Initially both items should be visible (no filter active)
             onLazyColumnItem("Searchable Item").assertExists()
@@ -510,7 +508,7 @@ internal class FilterableLazyColumnTest {
 
     @Test
     fun `stickyHeader items are filtered like regular items`() = runFilterableComposeTest {
-        rule.setContent {
+        setContent {
             val focusRequester = remember { FocusRequester() }
             val searchState = rememberSearchAreaState()
             val state = rememberSelectableLazyListState()
@@ -542,7 +540,7 @@ internal class FilterableLazyColumnTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
 
         // Initially all items and the header are visible
         onLazyColumnItem("Spring Section").assertExists()
@@ -565,7 +563,7 @@ internal class FilterableLazyColumnTest {
 
     @Test
     fun `fallback selection skips non-selectable items`() = runFilterableComposeTest {
-        rule.setContent {
+        setContent {
             val focusRequester = remember { FocusRequester() }
             val searchState = rememberSearchAreaState()
             val state = rememberSelectableLazyListState()
@@ -595,7 +593,7 @@ internal class FilterableLazyColumnTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
 
         // Type "My", all items match, but fallback must skip the non-selectable header
         onLazyColumn.performKeyPress("My", rule = this)
@@ -608,7 +606,7 @@ internal class FilterableLazyColumnTest {
 
     @Test
     fun `mixed DSL usage with items, item, and stickyHeader filters correctly`() = runFilterableComposeTest {
-        rule.setContent {
+        setContent {
             val focusRequester = remember { FocusRequester() }
             val searchState = rememberSearchAreaState()
             val state = rememberSelectableLazyListState()
@@ -640,7 +638,7 @@ internal class FilterableLazyColumnTest {
             }
         }
 
-        rule.waitForIdle()
+        waitForIdle()
 
         // Initially all items are visible
         onLazyColumnItem("Spring Frameworks").assertExists()
@@ -664,45 +662,44 @@ internal class FilterableLazyColumnTest {
         onLazyColumnItem("Spring Data").assertDoesNotExist()
     }
 
-    private fun runFilterableComposeTest(
-        listEntries: List<String> = TEST_FRAMEWORKS,
-        block: ComposeContentTestRule.() -> Unit,
-    ) {
-        rule.setContent {
-            val focusRequester = remember { FocusRequester() }
-            val searchState = rememberSearchAreaState()
-            val state = rememberSelectableLazyListState()
+    private fun runFilterableComposeTest(listEntries: List<String> = TEST_FRAMEWORKS, block: ComposeUiTest.() -> Unit) {
+        runComposeUiTest {
+            setContent {
+                val focusRequester = remember { FocusRequester() }
+                val searchState = rememberSearchAreaState()
+                val state = rememberSelectableLazyListState()
 
-            IntUiTheme {
-                Column {
-                    FilterableLazyColumn(
-                        modifier = Modifier.testTag("FilterableLazyColumn"),
-                        lazyColumnModifier =
-                            Modifier.size(200.dp, 400.dp)
-                                .testTag("LazyColumn")
-                                .focusRequester(focusRequester)
-                                .onFirstVisible { focusRequester.requestFocus() },
-                        state = state,
-                        searchState = searchState,
-                        dispatcher = testDispatcher,
-                    ) {
-                        items(items = listEntries, textContent = { it }, key = { it }) { item ->
-                            SimpleListItem(
-                                text = AnnotatedString(item),
-                                selected = isSelected,
-                                active = isActive,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                IntUiTheme {
+                    Column {
+                        FilterableLazyColumn(
+                            modifier = Modifier.testTag("FilterableLazyColumn"),
+                            lazyColumnModifier =
+                                Modifier.size(200.dp, 400.dp)
+                                    .testTag("LazyColumn")
+                                    .focusRequester(focusRequester)
+                                    .onFirstVisible { focusRequester.requestFocus() },
+                            state = state,
+                            searchState = searchState,
+                            dispatcher = testDispatcher,
+                        ) {
+                            items(items = listEntries, textContent = { it }, key = { it }) { item ->
+                                SimpleListItem(
+                                    text = AnnotatedString(item),
+                                    selected = isSelected,
+                                    active = isActive,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
-                    }
 
-                    DefaultButton(onClick = {}, modifier = Modifier.testTag("Button")) { Text("Press me") }
+                        DefaultButton(onClick = {}, modifier = Modifier.testTag("Button")) { Text("Press me") }
+                    }
                 }
             }
-        }
 
-        rule.waitForIdle()
-        rule.block()
+            waitForIdle()
+            block()
+        }
     }
 }
 

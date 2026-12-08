@@ -5,9 +5,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.font.FontWeight
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalTextApi::class)
 class GotItTooltipBodyTest {
@@ -222,8 +222,8 @@ class GotItTooltipBodyTest {
         val annotations = result.getStringAnnotations(0, result.length)
         assertEquals(2, annotations.size)
         assertTrue(
-            "Expected distinct annotation ids but got: ${annotations.map { it.item }}",
             annotations[0].item != annotations[1].item,
+            "Expected distinct annotation ids but got: ${annotations.map { it.item }}",
         )
     }
 }
