@@ -1,7 +1,6 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.daemon.impl.quickfix;
 
-import com.intellij.codeInsight.FileModificationService;
 import com.intellij.codeInsight.daemon.QuickFixBundle;
 import com.intellij.codeInsight.generation.ConstructorBodyGenerator;
 import com.intellij.codeInsight.generation.GenerateMembersUtil;
@@ -9,9 +8,17 @@ import com.intellij.codeInsight.generation.OverrideImplementUtil;
 import com.intellij.codeInsight.generation.PsiGenerationInfo;
 import com.intellij.codeInsight.generation.PsiMethodMember;
 import com.intellij.codeInsight.intention.impl.BaseIntentionAction;
-import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import com.intellij.codeInspection.options.OptMultiSelector;
+import com.intellij.codeInspection.options.OptPane;
+import com.intellij.codeInspection.options.OptionContainer;
+import com.intellij.codeInspection.options.PropertiesComponentOptionControllerProvider;
+import com.intellij.ide.IdeBundle;
 import com.intellij.ide.util.MemberChooser;
 import com.intellij.lang.jvm.JvmModifier;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommand;
+import com.intellij.modcommand.Presentation;
+import com.intellij.modcommand.PsiBasedModCommandAction;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.undo.UndoUtil;
 import com.intellij.openapi.diagnostic.Logger;
@@ -23,7 +30,6 @@ import com.intellij.psi.JVMElementFactories;
 import com.intellij.psi.JVMElementFactory;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
-import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiParameter;
@@ -31,24 +37,29 @@ import com.intellij.psi.PsiSubstitutor;
 import com.intellij.psi.codeStyle.CodeStyleManager;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
 import com.intellij.psi.javadoc.PsiDocComment;
-import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtil;
 import com.intellij.psi.util.TypeConversionUtil;
 import com.intellij.util.IncorrectOperationException;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 
-public class CreateConstructorMatchingSuperFix extends BaseIntentionAction {
+/**
+ * Creates a constructor for each chosen constructor of the super class, with the same parameters, which calls it.
+ * When the super class has more than one constructor, a form asks for the constructors and the "Copy JavaDoc" option,
+ * as {@link MemberChooser} did; otherwise, the fix creates the constructor at once and copies its Javadoc.
+ * The fix also serves Groovy, so the constructors come from the factory of the language of the class.
+ */
+public class CreateConstructorMatchingSuperFix extends PsiBasedModCommandAction<PsiClass> {
   private static final Logger LOG = Logger.getInstance(CreateConstructorMatchingSuperFix.class);
-
-  private final PsiClass myClass;
+  private static final String COPY_JAVADOC_OPTION = PropertiesComponentOptionControllerProvider.applicationBindId(MemberChooser.PROP_COPYJAVADOC);
 
   public CreateConstructorMatchingSuperFix(@NotNull PsiClass aClass) {
-    myClass = aClass;
-    setText(QuickFixBundle.message("create.constructor.matching.super"));
+    super(aClass);
   }
 
   @Override
@@ -57,32 +68,46 @@ public class CreateConstructorMatchingSuperFix extends BaseIntentionAction {
   }
 
   @Override
-  public boolean isAvailable(@NotNull Project project, Editor editor, PsiFile psiFile) {
-    if (!myClass.isValid() || !canModify(myClass)) return false;
-    PsiClass base = myClass.getSuperClass();
-    if (base == null) return false;
-    PsiSubstitutor substitutor = TypeConversionUtil.getSuperClassSubstitutor(base, myClass, PsiSubstitutor.EMPTY);
+  protected @Nullable Presentation getPresentation(@NotNull ActionContext context, @NotNull PsiClass aClass) {
+    if (!BaseIntentionAction.canModify(aClass)) return null;
+    PsiClass base = aClass.getSuperClass();
+    if (base == null) return null;
+    PsiSubstitutor substitutor = TypeConversionUtil.getSuperClassSubstitutor(base, aClass, PsiSubstitutor.EMPTY);
     for (PsiMethod baseConstructor: base.getConstructors()) {
-      if (PsiUtil.isAccessible(baseConstructor, myClass, null)) {
-        PsiMethod derived = GenerateMembersUtil.substituteGenericMethod(baseConstructor, substitutor, myClass);
-        String className = myClass.getName();
+      if (PsiUtil.isAccessible(baseConstructor, aClass, null)) {
+        PsiMethod derived = GenerateMembersUtil.substituteGenericMethod(baseConstructor, substitutor, aClass);
+        String className = aClass.getName();
         LOG.assertTrue(className != null);
         derived.setName(className);
-        if (myClass.findMethodBySignature(derived, false) == null) {
-          return true;
+        if (aClass.findMethodBySignature(derived, false) == null) {
+          return Presentation.of(getFamilyName());
         }
       }
     }
-    return false;
-    
+    return null;
   }
 
   @Override
-  public void invoke(final @NotNull Project project, final Editor editor, PsiFile psiFile) {
-    if (!FileModificationService.getInstance().prepareFileForWrite(myClass.getContainingFile())) return;
-    chooseConstructor2Delegate(project, editor, myClass);
+  protected @NotNull ModCommand perform(@NotNull ActionContext context, @NotNull PsiClass aClass) {
+    List<PsiMethodMember> constructors = List.of(calculateConstructors(aClass));
+    if (constructors.size() == 1) return insert(aClass, constructors, true);
+    return ModCommand.editOptions(
+      aClass, QuickFixBundle.message("super.class.constructors.chooser.title"),
+      () -> new ConstructorOptions(constructors, PropertiesComponentOptionControllerProvider.getBoolean(aClass, COPY_JAVADOC_OPTION)),
+      true,
+      (cls, options) -> insert(cls, ContainerUtil.filter(constructors, options.constructors::contains), options.copyJavadoc)
+        .andThen(PropertiesComponentOptionControllerProvider.setValue(cls, COPY_JAVADOC_OPTION, options.copyJavadoc)));
   }
-  
+
+  private static @NotNull ModCommand insert(@NotNull PsiClass aClass, @NotNull List<PsiMethodMember> constructors, boolean copyJavadoc) {
+    return ModCommand.psiUpdate(aClass, (cls, updater) -> {
+      PsiMethod last = insertConstructor(cls.getProject(), cls, copyJavadoc, constructors.toArray(PsiMethodMember[]::new));
+      if (last != null) {
+        updater.moveCaretTo(last);
+      }
+    });
+  }
+
   private static PsiMethodMember @NotNull[] calculateConstructors(PsiClass aClass) {
     PsiClass baseClass = aClass.getSuperClass();
     LOG.assertTrue(baseClass != null);
@@ -101,13 +126,6 @@ public class CreateConstructorMatchingSuperFix extends BaseIntentionAction {
       }
     }
     return constructors;
-  }
-
-  @Override
-  public @NotNull IntentionPreviewInfo generatePreview(@NotNull Project project, @NotNull Editor editor, @NotNull PsiFile psiFile) {
-    PsiClass targetClass = PsiTreeUtil.findSameElementInCopy(myClass, psiFile);
-    insertConstructor(project, editor, targetClass, false, calculateConstructors(targetClass));
-    return IntentionPreviewInfo.DIFF;
   }
 
   public static void chooseConstructor2Delegate(final Project project,
@@ -132,18 +150,24 @@ public class CreateConstructorMatchingSuperFix extends BaseIntentionAction {
     
     ApplicationManager.getApplication().runWriteAction (
       () -> {
-        insertConstructor(project, editor, targetClass, isCopyJavadoc, constructors1);
+        PsiMethod last = insertConstructor(project, targetClass, isCopyJavadoc, constructors1);
+        if (last != null) {
+          editor.getCaretModel().moveToOffset(last.getTextRange().getStartOffset());
+          editor.getScrollingModel().scrollToCaret(ScrollType.RELATIVE);
+        }
 
         UndoUtil.markPsiFileForUndo(targetClass.getContainingFile());
       }
     );
   }
 
-  private static void insertConstructor(Project project,
-                                        Editor editor,
-                                        PsiClass targetClass,
-                                        boolean isCopyJavadoc,
-                                        PsiMethodMember[] constructors) {
+  /**
+   * @return the last inserted constructor, or null when the class got no constructor
+   */
+  private static @Nullable PsiMethod insertConstructor(Project project,
+                                                       PsiClass targetClass,
+                                                       boolean isCopyJavadoc,
+                                                       PsiMethodMember[] constructors) {
     try {
       if (targetClass.getLBrace() == null) {
         PsiClass psiClass = JavaPsiFacade.getElementFactory(targetClass.getProject()).createClass("X");
@@ -185,18 +209,34 @@ public class CreateConstructorMatchingSuperFix extends BaseIntentionAction {
         info.insert(targetClass, null, true);
         derived = info.getPsiMember();
       }
-      if (derived != null) {
-        editor.getCaretModel().moveToOffset(derived.getTextRange().getStartOffset());
-        editor.getScrollingModel().scrollToCaret(ScrollType.RELATIVE);
-      }
+      return derived;
     }
     catch (IncorrectOperationException e) {
       LOG.error(e);
+      return null;
     }
   }
 
-  @Override
-  public boolean startInWriteAction() {
-    return false;
+  /**
+   * The form of the constructors of the super class. The default option controller binds a control to the field with the name of its bind ID.
+   * The first constructor is selected at first, as in {@link MemberChooser}.
+   */
+  private static final class ConstructorOptions implements OptionContainer {
+    private final @NotNull List<PsiMethodMember> myAllConstructors;
+
+    @SuppressWarnings("FieldMayBeFinal") private @NotNull List<PsiMethodMember> constructors;
+    @SuppressWarnings("FieldMayBeFinal") private boolean copyJavadoc;
+
+    private ConstructorOptions(@NotNull List<PsiMethodMember> allConstructors, boolean copyJavadoc) {
+      myAllConstructors = allConstructors;
+      constructors = new ArrayList<>(List.of(allConstructors.getFirst()));
+      this.copyJavadoc = copyJavadoc;
+    }
+
+    @Override
+    public @NotNull OptPane getOptionsPane() {
+      return OptPane.pane(OptPane.multiSelector("constructors", myAllConstructors, OptMultiSelector.SelectionMode.MULTIPLE),
+                          OptPane.checkbox("copyJavadoc", IdeBundle.message("checkbox.copy.javadoc")));
+    }
   }
 }

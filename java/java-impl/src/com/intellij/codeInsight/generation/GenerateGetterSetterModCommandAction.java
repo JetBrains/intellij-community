@@ -1,6 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.generation;
 
+import com.intellij.codeInsight.options.JavaConfigurationDialogKind;
 import com.intellij.codeInspection.options.OptDropdown;
 import com.intellij.codeInspection.options.OptMultiSelector;
 import com.intellij.codeInspection.options.OptPane;
@@ -39,10 +40,10 @@ import java.util.Objects;
  * Generates getters, setters, or both, with a {@link ModEditOptions} form instead of the Swing dialog of {@link GenerateGetterSetterHandlerBase}.
  * Thus, the action works in each client that shows a {@link ModEditOptions} form, for example, in LSP.
  * <p>
- * The form has a field selector, a template drop-down for each kind of accessor, and the "Copy all annotations" checkbox.
+ * The form has a field selector, a template drop-down with the button to edit the templates for each kind of accessor,
+ * and the "Copy all annotations" checkbox.
  * The field selector of the setters has only the fields that can have a setter, thus it has no final field.
- * Unlike the dialog, the form has no button to edit the templates.
- * The form does not change the default templates and the default of the checkbox.
+ * As the dialog, the action makes the selected templates the default ones and stores the checkbox.
  */
 public final class GenerateGetterSetterModCommandAction implements ModCommandAction {
   private final @NotNull Mode myMode;
@@ -92,16 +93,33 @@ public final class GenerateGetterSetterModCommandAction implements ModCommandAct
 
     boolean annotationsAvailable = aClass.getLanguage() == JavaLanguage.INSTANCE;
     boolean copyAllAnnotations = annotationsAvailable && JavaRefactoringSettings.getInstance().GENERATE_ALL_ANNOTATIONS;
-    TemplateChoice getterTemplates = myMode.myGetters ? TemplateChoice.of(GetterTemplatesManager.getInstance()) : null;
-    TemplateChoice setterTemplates = myMode.mySetters ? TemplateChoice.of(SetterTemplatesManager.getInstance()) : null;
+    String getterTemplate = myMode.myGetters ? GetterTemplatesManager.getInstance().getDefaultTemplate().getName() : null;
+    String setterTemplate = myMode.mySetters ? SetterTemplatesManager.getInstance().getDefaultTemplate().getName() : null;
 
     int offset = context.offset();
     return ModCommand.editOptions(aClass,
                                   JavaBundle.message(myMode.myTitleKey),
-                                  () -> new AccessorOptions(myMode, members, getterTemplates, setterTemplates, annotationsAvailable,
-                                                            List.of(preselection), copyAllAnnotations),
+                                  () -> new AccessorOptions(myMode, members, annotationsAvailable, List.of(preselection),
+                                                            getterTemplate, setterTemplate, copyAllAnnotations),
                                   true,
-                                  (cls, options) -> generate(cls, offset, members, options));
+                                  (cls, options) -> storeOptions(cls, options).andThen(generate(cls, offset, members, options)));
+  }
+
+  /**
+   * Makes the selected templates the default ones and stores the checkbox, as the Swing dialog does.
+   */
+  private static @NotNull ModCommand storeOptions(@NotNull PsiClass aClass, @NotNull AccessorOptions options) {
+    ModCommand command = ModCommand.nop();
+    if (options.getterTemplate != null) {
+      command = command.andThen(GetterTemplatesManager.getInstance().updateDefaultTemplate(aClass, options.getterTemplate));
+    }
+    if (options.setterTemplate != null) {
+      command = command.andThen(SetterTemplatesManager.getInstance().updateDefaultTemplate(aClass, options.setterTemplate));
+    }
+    if (options.myAnnotationsAvailable && options.copyAllAnnotations != JavaRefactoringSettings.getInstance().GENERATE_ALL_ANNOTATIONS) {
+      command = command.andThen(ModCommand.updateOption(aClass, "JavaRefactoringSettings.GENERATE_ALL_ANNOTATIONS", options.copyAllAnnotations));
+    }
+    return command;
   }
 
   /**
@@ -170,21 +188,25 @@ public final class GenerateGetterSetterModCommandAction implements ModCommandAct
   }
 
   private enum Mode {
-    GETTERS("generate.getter.action.name", "generate.getter.fields.chooser.title", true, false),
-    SETTERS("generate.setter.action.name", "generate.setter.fields.chooser.title", false, true),
-    GETTERS_AND_SETTERS("generate.getter.setter.action.name", "generate.getter.setter.title", true, true);
+    GETTERS("generate.getter.action.name", "generate.getter.fields.chooser.title", "Generate_Getter_Dialog", true, false),
+    SETTERS("generate.setter.action.name", "generate.setter.fields.chooser.title", "Generate_Setter_Dialog", false, true),
+    GETTERS_AND_SETTERS("generate.getter.setter.action.name", "generate.getter.setter.title", "Getter_and_Setter_Templates_Dialog",
+                        true, true);
 
     private final @PropertyKey(resourceBundle = JavaBundle.BUNDLE) String myNameKey;
     private final @PropertyKey(resourceBundle = JavaBundle.BUNDLE) String myTitleKey;
+    private final @NotNull String myHelpId;
     private final boolean myGetters;
     private final boolean mySetters;
 
     Mode(@PropertyKey(resourceBundle = JavaBundle.BUNDLE) String nameKey,
          @PropertyKey(resourceBundle = JavaBundle.BUNDLE) String titleKey,
+         @NotNull String helpId,
          boolean getters,
          boolean setters) {
       myNameKey = nameKey;
       myTitleKey = titleKey;
+      myHelpId = helpId;
       myGetters = getters;
       mySetters = setters;
     }
@@ -210,16 +232,28 @@ public final class GenerateGetterSetterModCommandAction implements ModCommandAct
   }
 
   /**
-   * The templates of a {@link TemplatesManager} for a drop-down.
+   * Adds the template drop-down with the button to edit the templates.
+   * The key and the label of an option are the name of the template.
    *
-   * @param options         an option for each template. The key and the label are the name of the template.
-   * @param defaultTemplate the name of the default template of the manager
+   * @param template        the name of the selected template
+   * @param defaultTemplate the name of the default template when the pane was built last time
+   * @return the name of the selected template, or of the default template when the manager has no template with this name anymore
+   * or the default template has changed. The dialog of the button makes its selected template the default one, and the Swing dialog
+   * selects it then.
    */
-  private record TemplateChoice(@NotNull List<OptDropdown.Option> options, @NotNull String defaultTemplate) {
-    static @NotNull TemplateChoice of(@NotNull TemplatesManager manager) {
-      List<OptDropdown.Option> options = ContainerUtil.map(manager.getAllTemplates(), t -> OptPane.option(t.getName(), t.getName()));
-      return new TemplateChoice(options, manager.getDefaultTemplate().getName());
-    }
+  private static @NotNull String addTemplateDropdown(@NotNull List<OptRegularComponent> components,
+                                                     @NotNull String bindId,
+                                                     @NotNull @NlsContexts.Label String label,
+                                                     @NotNull TemplatesManager manager,
+                                                     @NotNull JavaConfigurationDialogKind settingsKind,
+                                                     @NotNull String template,
+                                                     @NotNull String defaultTemplate) {
+    List<OptDropdown.Option> options = ContainerUtil.map(manager.getAllTemplates(), t -> OptPane.option(t.getName(), t.getName()));
+    components.add(OptPane.horizontalStack(OptPane.dropdown(bindId, label, options.toArray(OptDropdown.Option[]::new)),
+                                           settingsKind.button()));
+    String currentDefault = manager.getDefaultTemplate().getName();
+    if (!currentDefault.equals(defaultTemplate)) return currentDefault;
+    return ContainerUtil.exists(options, option -> option.key().equals(template)) ? template : currentDefault;
   }
 
   /**
@@ -241,36 +275,41 @@ public final class GenerateGetterSetterModCommandAction implements ModCommandAct
   /**
    * The state of the form. The default option controller binds a control to the field with the name of its bind ID.
    * <p>
-   * The constructor gets the data of the form from a read action.
-   * Thus, {@link #getOptionsPane()} needs no PSI access, and the IDE can call it on the EDT.
+   * The constructor gets the fields from a read action.
+   * {@link #getOptionsPane()} reads the current templates. Thus, the drop-downs show the changes of the template settings
+   * after the renderer refreshes the pane. It needs no PSI access, and the IDE can call it on the EDT.
    */
   private static final class AccessorOptions implements OptionContainer {
     private final @NotNull Mode myMode;
     private final @NotNull List<FieldElement> myAllMembers;
-    private final @Nullable TemplateChoice myGetterTemplates;
-    private final @Nullable TemplateChoice mySetterTemplates;
     private final boolean myAnnotationsAvailable;
 
     @SuppressWarnings("FieldMayBeFinal") private @NotNull List<FieldElement> members;
-    @SuppressWarnings("FieldMayBeFinal") private @Nullable String getterTemplate;
-    @SuppressWarnings("FieldMayBeFinal") private @Nullable String setterTemplate;
+    private @Nullable String getterTemplate;
+    private @Nullable String setterTemplate;
+    private @Nullable String myGetterDefault;
+    private @Nullable String mySetterDefault;
     @SuppressWarnings("FieldMayBeFinal") private boolean copyAllAnnotations;
 
+    /**
+     * @param getterTemplate the name of the initial getter template, or null when the mode has no getters
+     * @param setterTemplate the name of the initial setter template, or null when the mode has no setters
+     */
     private AccessorOptions(@NotNull Mode mode,
                             @NotNull List<FieldElement> allMembers,
-                            @Nullable TemplateChoice getterTemplates,
-                            @Nullable TemplateChoice setterTemplates,
                             boolean annotationsAvailable,
                             @NotNull List<FieldElement> members,
+                            @Nullable String getterTemplate,
+                            @Nullable String setterTemplate,
                             boolean copyAllAnnotations) {
       myMode = mode;
       myAllMembers = allMembers;
-      myGetterTemplates = getterTemplates;
-      mySetterTemplates = setterTemplates;
       myAnnotationsAvailable = annotationsAvailable;
       this.members = new ArrayList<>(members);
-      this.getterTemplate = getterTemplates == null ? null : getterTemplates.defaultTemplate();
-      this.setterTemplate = setterTemplates == null ? null : setterTemplates.defaultTemplate();
+      this.getterTemplate = getterTemplate;
+      this.setterTemplate = setterTemplate;
+      myGetterDefault = getterTemplate;
+      mySetterDefault = setterTemplate;
       this.copyAllAnnotations = copyAllAnnotations;
     }
 
@@ -278,19 +317,23 @@ public final class GenerateGetterSetterModCommandAction implements ModCommandAct
     public @NotNull OptPane getOptionsPane() {
       List<OptRegularComponent> components = new ArrayList<>();
       components.add(OptPane.multiSelector("members", myAllMembers, OptMultiSelector.SelectionMode.MULTIPLE));
-      if (myGetterTemplates != null) {
-        components.add(OptPane.dropdown("getterTemplate", myMode.templateLabel(true),
-                                        myGetterTemplates.options().toArray(OptDropdown.Option[]::new)));
+      if (getterTemplate != null && myGetterDefault != null) {
+        TemplatesManager manager = GetterTemplatesManager.getInstance();
+        getterTemplate = addTemplateDropdown(components, "getterTemplate", myMode.templateLabel(true), manager,
+                                             JavaConfigurationDialogKind.GETTER_TEMPLATES, getterTemplate, myGetterDefault);
+        myGetterDefault = manager.getDefaultTemplate().getName();
       }
-      if (mySetterTemplates != null) {
-        components.add(OptPane.dropdown("setterTemplate", myMode.templateLabel(false),
-                                        mySetterTemplates.options().toArray(OptDropdown.Option[]::new)));
+      if (setterTemplate != null && mySetterDefault != null) {
+        TemplatesManager manager = SetterTemplatesManager.getInstance();
+        setterTemplate = addTemplateDropdown(components, "setterTemplate", myMode.templateLabel(false), manager,
+                                             JavaConfigurationDialogKind.SETTER_TEMPLATES, setterTemplate, mySetterDefault);
+        mySetterDefault = manager.getDefaultTemplate().getName();
       }
       if (myAnnotationsAvailable) {
         components.add(OptPane.checkbox("copyAllAnnotations", JavaBundle.message("generate.getter.setter.generate.all.annotations"))
                          .description(JavaBundle.message("generate.getter.setter.generate.all.annotations.tooltip")));
       }
-      return new OptPane(components);
+      return new OptPane(components, myMode.myHelpId);
     }
   }
 }

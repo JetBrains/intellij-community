@@ -20,6 +20,7 @@ import com.intellij.modcommand.ModEditOptions;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcommand.Presentation;
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.pom.java.JavaFeature;
 import com.intellij.psi.CommonClassNames;
@@ -120,12 +121,14 @@ public final class GenerateToStringModCommandAction implements ModCommandAction 
    * Thus, a template that the user adds in the template settings does not change the result.
    */
   private static @NotNull Set<String> findUnavailableClasses(@NotNull PsiClass psiClass, @NotNull Collection<TemplateResource> templates) {
-    JavaPsiFacade facade = JavaPsiFacade.getInstance(psiClass.getProject());
+    Project project = psiClass.getProject();
+    JavaPsiFacade facade = JavaPsiFacade.getInstance(project);
+    DumbService dumbService = DumbService.getInstance(project);
     GlobalSearchScope resolveScope = psiClass.getResolveScope();
     return StreamEx.of(templates)
       .map(TemplateResource::getClassName)
       .nonNull()
-      .filter(className -> facade.findClass(className, resolveScope) == null)
+      .filter(className -> dumbService.computeWithAlternativeResolveEnabled(() -> facade.findClass(className, resolveScope)) == null)
       .toSet();
   }
 

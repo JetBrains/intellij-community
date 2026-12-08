@@ -19,6 +19,7 @@ import com.intellij.modcommand.ModEditOptions;
 import com.intellij.modcommand.ModPsiUpdater;
 import com.intellij.modcommand.Presentation;
 import com.intellij.openapi.application.ApplicationBundle;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiAnonymousClass;
 import com.intellij.psi.PsiClass;
@@ -82,7 +83,8 @@ public final class GenerateConstructorModCommandAction implements ModCommandActi
 
     boolean recordKindVisible = aClass.isRecord() &&
                                 JavaPsiRecordUtil.findCanonicalConstructor(aClass) instanceof LightRecordCanonicalConstructor;
-    List<PsiMethodMember> superConstructors = findSuperConstructors(aClass);
+    List<PsiMethodMember> superConstructors =
+      DumbService.getInstance(aClass.getProject()).computeWithAlternativeResolveEnabled(() -> findSuperConstructors(aClass));
     List<PsiFieldMember> fields = findFields(aClass);
     int offset = context.offset();
     if (!recordKindVisible && superConstructors.size() <= 1 && fields.isEmpty()) {
@@ -293,7 +295,9 @@ public final class GenerateConstructorModCommandAction implements ModCommandActi
       myAllFields = allFields;
       // The Swing dialog selects the first super class constructor.
       superConstructors = mySuperConstructorsVisible ? new ArrayList<>(List.of(allSuperConstructors.getFirst())) : new ArrayList<>();
-      fields = new ArrayList<>(preselectFields(allFields));
+      // Without a final field, the Swing dialog selects the first field.
+      List<PsiFieldMember> preselectedFields = preselectFields(allFields);
+      fields = new ArrayList<>(preselectedFields.isEmpty() && !allFields.isEmpty() ? List.of(allFields.getFirst()) : preselectedFields);
       this.copyJavadoc = copyJavadoc;
     }
 

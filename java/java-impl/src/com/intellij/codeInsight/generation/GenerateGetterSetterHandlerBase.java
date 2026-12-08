@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.generation;
 
 import com.intellij.codeInsight.hint.HintManager;
@@ -20,6 +20,7 @@ import com.intellij.util.IncorrectOperationException;
 import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.indexing.DumbModeAccessType;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -33,6 +34,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.Collection;
@@ -117,20 +119,7 @@ public abstract class GenerateGetterSetterHandlerBase extends GenerateMembersHan
       new ComponentWithBrowseButton<>(comboBox, new ActionListener() {
         @Override
         public void actionPerformed(ActionEvent e) {
-          final TemplatesPanel ui = new TemplatesPanel(project, templatesManager) {
-            @Override
-            protected boolean onMultipleFields() {
-              return false;
-            }
-
-            @Override
-            public @Nls String getDisplayName() {
-              return StringUtil.capitalizeWords(UIUtil.removeMnemonic(StringUtil.trimEnd(templatesTitle, ":")), true);
-            }
-          };
-          ui.setHint(JavaBundle.message("generate.getter.setter.header.visibility.hint."));
-          ui.selectNodeInTree(templatesManager.getDefaultTemplate());
-          if (ShowSettingsUtil.getInstance().editConfigurable(panel, ui)) {
+          if (editTemplates(panel, project, templatesManager, templatesTitle)) {
             setComboboxModel(templatesManager, comboBox);
           }
         }
@@ -146,6 +135,34 @@ public abstract class GenerateGetterSetterHandlerBase extends GenerateMembersHan
 
     panel.add(comboBoxWithBrowseButton, BorderLayout.CENTER);
     return panel;
+  }
+
+  /**
+   * Shows the settings of the getter or setter templates.
+   *
+   * @param templatesTitle the label of the template drop-down, for example, "Getter template:"
+   * @return true when the user applied the settings
+   */
+  @ApiStatus.Internal
+  public static boolean editTemplates(@Nullable Component parent,
+                                      @NotNull Project project,
+                                      @NotNull TemplatesManager templatesManager,
+                                      @Nls String templatesTitle) {
+    TemplatesPanel ui = new TemplatesPanel(project, templatesManager) {
+      @Override
+      protected boolean onMultipleFields() {
+        return false;
+      }
+
+      @Override
+      public @Nls String getDisplayName() {
+        return StringUtil.capitalizeWords(UIUtil.removeMnemonic(StringUtil.trimEnd(templatesTitle, ":")), true);
+      }
+    };
+    ui.setHint(JavaBundle.message("generate.getter.setter.header.visibility.hint."));
+    ui.selectNodeInTree(templatesManager.getDefaultTemplate());
+    return parent == null ? ShowSettingsUtil.getInstance().editConfigurable(project, ui)
+                          : ShowSettingsUtil.getInstance().editConfigurable(parent, ui);
   }
 
   private static void setComboboxModel(TemplatesManager templatesManager, ComboBox<TemplateResource> comboBox) {

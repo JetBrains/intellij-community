@@ -2,6 +2,9 @@
 package com.intellij.java.ui.inspections;
 
 import com.intellij.codeInsight.CodeInsightBundle;
+import com.intellij.codeInsight.generation.GenerateGetterSetterHandlerBase;
+import com.intellij.codeInsight.generation.GetterTemplatesManager;
+import com.intellij.codeInsight.generation.SetterTemplatesManager;
 import com.intellij.codeInsight.options.JavaConfigurationDialogInfo;
 import com.intellij.codeInsight.options.JavaConfigurationDialogKind;
 import com.intellij.codeInspection.ex.EntryPointsManagerBase;
@@ -14,7 +17,6 @@ import com.intellij.lang.Language;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.project.Project;
 import com.intellij.packageDependencies.ui.DependencyConfigurable;
-import com.intellij.psi.PsiElement;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -41,21 +43,23 @@ public final class JavaConfigurationDialogs extends CustomComponentExtensionWith
     JButton button = new JButton(getButtonLabel(info.kind()));
     button.addActionListener(_ -> {
       showDialog(button, info, project);
-      if (info.kind() == JavaConfigurationDialogKind.TO_STRING_TEMPLATE_SETTINGS) {
+      if (info.kind() == JavaConfigurationDialogKind.TO_STRING_TEMPLATE_SETTINGS ||
+          info.kind() == JavaConfigurationDialogKind.GETTER_TEMPLATES ||
+          info.kind() == JavaConfigurationDialogKind.SETTER_TEMPLATES) {
         // The dialog can add, remove or rename the templates that the pane shows.
         refreshPane.run();
       }
     });
     return button;
   }
-  
+
   private static @Nls String getButtonLabel(@NotNull JavaConfigurationDialogKind data) {
     return switch (data) {
       case NULLABILITY_ANNOTATIONS, NULLABILITY_ANNOTATIONS_INSTRUMENTATION -> JavaBundle.message("configure.annotations.option");
       case IMPLICIT_WRITE_ANNOTATIONS, ENTRY_POINT_ANNOTATIONS -> JavaBundle.message("button.annotations");
       case ENTRY_POINT_CODE_PATTERNS -> JavaBundle.message("button.code.patterns");
       case DEPENDENCY_CONFIGURATION -> CodeInsightBundle.message("jvm.inspections.dependency.configure.button.text");
-      case TO_STRING_TEMPLATE_SETTINGS -> JavaBundle.message("button.text.settings");
+      case TO_STRING_TEMPLATE_SETTINGS, GETTER_TEMPLATES, SETTER_TEMPLATES -> JavaBundle.message("button.text.settings");
     };
   } 
   
@@ -68,6 +72,10 @@ public final class JavaConfigurationDialogs extends CustomComponentExtensionWith
       case ENTRY_POINT_ANNOTATIONS -> EntryPointsManagerBase.getInstance(project).configureAnnotations(false);
       case DEPENDENCY_CONFIGURATION -> ShowSettingsUtil.getInstance().editConfigurable(parent, new DependencyConfigurable(project));
       case TO_STRING_TEMPLATE_SETTINGS -> GenerateToStringSettingsDialog.show(parent, project, data.language());
+      case GETTER_TEMPLATES -> GenerateGetterSetterHandlerBase.editTemplates(parent, project, GetterTemplatesManager.getInstance(),
+                                                                             JavaBundle.message("generate.getter.template"));
+      case SETTER_TEMPLATES -> GenerateGetterSetterHandlerBase.editTemplates(parent, project, SetterTemplatesManager.getInstance(),
+                                                                             JavaBundle.message("generate.setter.template"));
     }
   }
 

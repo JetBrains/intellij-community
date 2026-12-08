@@ -25,7 +25,15 @@ public enum JavaConfigurationDialogKind {
   /**
    * The toString generation settings and the toString templates of the language
    */
-  TO_STRING_TEMPLATE_SETTINGS;
+  TO_STRING_TEMPLATE_SETTINGS,
+  /**
+   * The getter templates
+   */
+  GETTER_TEMPLATES,
+  /**
+   * The setter templates
+   */
+  SETTER_TEMPLATES;
 
   /**
    * @return an {@link OptRegularComponent} component that represents the button to show a configuration dialog.

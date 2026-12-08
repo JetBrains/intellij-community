@@ -606,7 +606,7 @@ public final class QuickFixFactoryImpl extends QuickFixFactory {
 
   @Override
   public @NotNull IntentionAction createCreateConstructorMatchingSuperFix(@NotNull PsiClass aClass) {
-    return new CreateConstructorMatchingSuperFix(aClass);
+    return new CreateConstructorMatchingSuperFix(aClass).asIntention();
   }
 
   @Override

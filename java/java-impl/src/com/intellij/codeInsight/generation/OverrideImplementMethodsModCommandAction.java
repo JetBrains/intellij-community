@@ -132,11 +132,16 @@ public final class OverrideImplementMethodsModCommandAction implements ModComman
   @Override
   public @NotNull ModCommand perform(@NotNull ActionContext context) {
     Target target = findTarget(context);
-    if (target == null) return ModCommand.nop();
+    if (target == null) {
+      if (myTarget != null) return ModCommand.nop();
+      return ModCommand.error(JavaBundle.message(myToImplement ? "implement.method.no.methods.to.implement" : "override.methods.error.no.methods"));
+    }
     JavaOverrideImplementMemberChooserContainer container = target.container();
     List<PsiMethodMember> members = target.members();
     ClassMember[] selectElements = container.selectElements();
-    List<ClassMember> preselection = selectElements == null ? List.of() : Arrays.asList(selectElements);
+    // Without a preselection, the legacy chooser selects its first member.
+    List<ClassMember> preselection = selectElements != null && selectElements.length > 0 ? Arrays.asList(selectElements) :
+                                     members.isEmpty() ? List.of() : List.of(members.get(0));
     boolean insertOverride = container.overrideVisible() &&
                              JavaCodeStyleSettings.getInstance(container.file()).INSERT_OVERRIDE_ANNOTATION;
     boolean javadocVisible = container.file().getLanguage().is(JavaLanguage.INSTANCE);
@@ -345,7 +350,7 @@ public final class OverrideImplementMethodsModCommandAction implements ModComman
     @Override
     public @NotNull OptPane getOptionsPane() {
       List<OptRegularComponent> components = new ArrayList<>();
-      components.add(OptPane.multiSelector("members", myAllMembers, OptMultiSelector.SelectionMode.MULTIPLE_OR_EMPTY));
+      components.add(OptPane.multiSelector("members", myAllMembers, OptMultiSelector.SelectionMode.MULTIPLE));
       components.add(OptPane.checkbox("copyJavadoc", IdeBundle.message("checkbox.copy.javadoc")));
       if (myGenerateJavadocVisible) {
         components.add(OptPane.checkbox("generateJavadoc", JavaBundle.message("methods.to.override.generate.javadoc")));

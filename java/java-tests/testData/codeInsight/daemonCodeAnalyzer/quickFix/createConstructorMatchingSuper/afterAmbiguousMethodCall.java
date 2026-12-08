@@ -8,8 +8,4 @@ class Y extends X {
     Y(int... a) {
         super(a);
     }
-
-    Y(String... b) {
-        super(b);
-    }
 }

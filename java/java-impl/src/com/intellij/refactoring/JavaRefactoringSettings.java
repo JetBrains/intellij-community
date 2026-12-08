@@ -1,11 +1,14 @@
-// Copyright 2000-2021 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.refactoring;
 
+import com.intellij.codeInspection.options.OptionController;
+import com.intellij.codeInspection.options.OptionControllerProvider;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.SettingsCategory;
 import com.intellij.openapi.components.State;
 import com.intellij.openapi.components.Storage;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiModifier;
 import com.intellij.util.xmlb.XmlSerializerUtil;
 import org.jetbrains.annotations.NotNull;
@@ -150,5 +153,23 @@ public class JavaRefactoringSettings implements PersistentStateComponent<JavaRef
 
   public void setRenameTestMethods(boolean renameTestMethods) {
     RENAME_TEST_METHODS = renameTestMethods;
+  }
+
+  /**
+   * Provides the bindId {@code JavaRefactoringSettings.GENERATE_ALL_ANNOTATIONS}.
+   * Thus, a {@link com.intellij.modcommand.ModCommand} action can store the "Copy all annotations" checkbox of its form.
+   */
+  public static final class Provider implements OptionControllerProvider {
+    @Override
+    public @NotNull OptionController forContext(@NotNull PsiElement context) {
+      JavaRefactoringSettings settings = getInstance();
+      return OptionController.empty().onValue("GENERATE_ALL_ANNOTATIONS", () -> settings.GENERATE_ALL_ANNOTATIONS,
+                                              (Boolean value) -> settings.GENERATE_ALL_ANNOTATIONS = value);
+    }
+
+    @Override
+    public @NotNull String name() {
+      return "JavaRefactoringSettings";
+    }
   }
 }
