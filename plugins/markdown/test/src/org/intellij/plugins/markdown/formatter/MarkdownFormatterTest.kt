@@ -3,6 +3,7 @@ package org.intellij.plugins.markdown.formatter
 
 import com.intellij.application.options.CodeStyle
 import com.intellij.application.options.codeStyle.properties.LanguageCodeStylePropertyMapper
+import com.intellij.idea.TestFor
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.project.Project
@@ -111,6 +112,10 @@ class MarkdownFormatterTest {
 
   @Test
   fun `test html code block`(): Unit = doTest()
+
+  @TestFor(issues = ["IJPL-94602"])
+  @Test
+  fun `test keep text inside pre`(): Unit = doTest(singleFile = true)
 
   @Test
   fun `test codespan`(): Unit = doTest()

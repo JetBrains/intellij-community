@@ -11,12 +11,16 @@ import com.intellij.formatting.Wrap
 import com.intellij.lang.ASTNode
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.util.TextRange
+import com.intellij.psi.PsiFile
+import com.intellij.psi.SyntaxTraverser
 import com.intellij.psi.codeStyle.CodeStyleSettings
 import com.intellij.psi.formatter.common.AbstractBlock
 import com.intellij.psi.formatter.common.InjectedLanguageBlockBuilder
 import com.intellij.psi.formatter.common.MultiFragmentInjectedLanguageBlockBuilder
 import com.intellij.psi.formatter.common.SettingsAwareBlock
 import com.intellij.psi.tree.TokenSet
+import com.intellij.psi.util.CachedValueProvider
+import com.intellij.psi.util.CachedValuesManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.util.text.CharArrayUtil
 import org.intellij.plugins.markdown.injection.MarkdownCodeFenceUtils
@@ -31,6 +35,34 @@ import org.intellij.plugins.markdown.lang.psi.util.hasType
 import org.intellij.plugins.markdown.lang.psi.util.parents
 
 private fun ASTNode.isBlockQuoteContinuationMarker(): Boolean = elementType == MarkdownTokenTypes.BLOCK_QUOTE
+
+private val PRE_TAG = Regex("<(/?)pre(?:\\s[^>]*)?>", RegexOption.IGNORE_CASE)
+
+private val HTML_TOKENS = TokenSet.create(MarkdownTokenTypes.HTML_BLOCK_CONTENT, MarkdownTokenTypes.HTML_TAG)
+
+private fun findPreContentRanges(file: PsiFile): List<TextRange> {
+  return CachedValuesManager.getCachedValue(file) {
+    CachedValueProvider.Result.create(collectPreContentRanges(file), file)
+  }
+}
+
+private fun collectPreContentRanges(file: PsiFile): List<TextRange> {
+  val result = ArrayList<TextRange>()
+  var contentStart = -1
+  for (token in SyntaxTraverser.astTraverser(file.node).traverse().filter { it.hasType(HTML_TOKENS) }) {
+    for (match in PRE_TAG.findAll(token.chars)) {
+      val isClosing = match.groupValues[1].isNotEmpty()
+      if (!isClosing && contentStart == -1) {
+        contentStart = token.startOffset + match.range.last + 1
+      }
+      else if (isClosing && contentStart != -1) {
+        result.add(TextRange(contentStart, token.startOffset + match.range.first))
+        contentStart = -1
+      }
+    }
+  }
+  return result
+}
 
 /**
  * Formatting block used by markdown plugin
@@ -90,6 +122,9 @@ internal open class MarkdownFormattingBlock(
   override fun getTextRange(): TextRange = actualTextRange
 
   override fun getSpacing(child1: Block?, child2: Block): Spacing? {
+    if (child1 != null && isInsidePreContent(child1.textRange.endOffset, child2.textRange.startOffset)) {
+      return Spacing.getReadOnlySpacing()
+    }
     if (node.elementType == MarkdownElementTypes.CODE_FENCE) {
       return Spacing.getReadOnlySpacing()
     }
@@ -103,6 +138,10 @@ internal open class MarkdownFormattingBlock(
       return Spacing.createSpacing(0, 0, 0, false, 0)
     }
     return result
+  }
+
+  private fun isInsidePreContent(gapStart: Int, gapEnd: Int): Boolean {
+    return findPreContentRanges(node.psi.containingFile).any { it.startOffset <= gapStart && gapEnd <= it.endOffset }
   }
 
   private fun isTextGluedToInline(child1: Block?, child2: Block): Boolean {
