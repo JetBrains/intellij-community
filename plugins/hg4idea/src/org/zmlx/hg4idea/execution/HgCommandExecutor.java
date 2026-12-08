@@ -168,13 +168,13 @@ public class HgCommandExecutor {
     if (!ignoreDefaultOptions) {
       cmdLine.addAll(DEFAULT_OPTIONS);
     }
-    cmdLine.add(operation);
-    if (arguments != null && !arguments.isEmpty()) {
-      cmdLine.addAll(arguments);
-    }
     if (HgVcs.HGENCODING == null) {
       cmdLine.add("--encoding");
       cmdLine.add(HgEncodingUtil.getNameFor(myCharset));
+    }
+    cmdLine.add(operation);
+    if (arguments != null && !arguments.isEmpty()) {
+      cmdLine.addAll(arguments);
     }
 
     String workingDir = repo != null ? repo.getPath() : null;
