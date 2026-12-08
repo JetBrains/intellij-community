@@ -73,9 +73,7 @@ import com.jetbrains.python.psi.PyNoneLiteralExpression;
 import com.jetbrains.python.psi.PyParameter;
 import com.jetbrains.python.psi.PyPossibleClassMember;
 import com.jetbrains.python.psi.PyPsiFacade;
-import com.jetbrains.python.psi.PyRecursiveElementVisitor;
 import com.jetbrains.python.psi.PyReferenceExpression;
-import com.jetbrains.python.psi.PyStatementList;
 import com.jetbrains.python.psi.PyStringLiteralExpression;
 import com.jetbrains.python.psi.PySubscriptionExpression;
 import com.jetbrains.python.psi.PyTargetExpression;
@@ -1390,41 +1388,39 @@ public class PyClassImpl extends PyBaseElementImpl<PyClassStub> implements PyCla
       return Arrays.asList(stub.getChildrenByType(PyElementTypes.TARGET_EXPRESSION, PyTargetExpression.EMPTY_ARRAY));
     }
     else {
-      final PyStatementList statementList = function.getStatementList();
       final List<PyTargetExpression> result = new ArrayList<>();
-      statementList.accept(new PyRecursiveElementVisitor() {
-        @Override
-        public void visitPyClass(@NotNull PyClass node) {
+      var stack = new ArrayDeque<PsiElement>();
+      stack.push(function.getStatementList());
+      while (!stack.isEmpty()) {
+        var element = stack.pop();
+        if (element instanceof PyClass || element instanceof PyExpression) {
+          continue;
         }
-
-        @Override
-        public void visitPyAssignmentStatement(final @NotNull PyAssignmentStatement node) {
-          for (PyExpression expression : node.getTargets()) {
+        if (element instanceof PyAssignmentStatement assignment) {
+          for (PyExpression expression : assignment.getTargets()) {
             if (expression instanceof PyTargetExpression targetExpression) {
               result.add(targetExpression);
             }
           }
+          continue;
         }
-
-        @Override
-        public void visitPyTypeDeclarationStatement(@NotNull PyTypeDeclarationStatement node) {
-          final PyExpression target = node.getTarget();
-          if (target instanceof PyTargetExpression expression) {
+        if (element instanceof PyTypeDeclarationStatement declaration) {
+          if (declaration.getTarget() instanceof PyTargetExpression expression) {
             result.add(expression);
           }
+          continue;
         }
-
-        @Override
-        public void visitPyWithStatement(@NotNull PyWithStatement node) {
-          StreamEx
-            .of(node.getWithItems())
-            .map(PyWithItem::getTarget)
-            .select(PyTargetExpression.class)
-            .forEach(result::add);
-
-          super.visitPyWithStatement(node);
+        if (element instanceof PyWithStatement withStatement) {
+          for (PyWithItem item : withStatement.getWithItems()) {
+            if (item.getTarget() instanceof PyTargetExpression expression) {
+              result.add(expression);
+            }
+          }
         }
-      });
+        for (var child = element.getLastChild(); child != null; child = child.getPrevSibling()) {
+          stack.push(child);
+        }
+      }
       return result;
     }
   }

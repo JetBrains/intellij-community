@@ -11,11 +11,13 @@ import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.ui.LayeredIcon;
 import com.jetbrains.python.PyNames;
 import com.jetbrains.python.psi.PyAssignmentStatement;
+import com.jetbrains.python.psi.PyCallExpression;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyElement;
-import com.jetbrains.python.psi.PyElementVisitor;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
+import com.jetbrains.python.psi.PyReferenceExpression;
+import com.jetbrains.python.psi.PySubscriptionExpression;
 import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.PyTypeAliasStatement;
 import com.jetbrains.python.psi.icons.PythonPsiApiIcons;
@@ -25,9 +27,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.Icon;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -162,17 +166,17 @@ public class PyStructureViewElement implements StructureViewTreeElement {
   private Collection<PyElement> getElementChildren(final PyElement element) {
     Collection<PyElement> children = new LinkedHashSet<>();
     PyPsiUtils.assertValid(element);
-    element.acceptChildren(new PyElementVisitor() {
-      @Override
-      public void visitElement(@NotNull PsiElement e) {
-        if (isWorthyItem(e, element)) {
-          children.add((PyElement)e);
-        }
-        else {
-          e.acceptChildren(this);
-        }
+    var stack = new ArrayDeque<PsiElement>();
+    pushChildren(stack, element);
+    while (!stack.isEmpty()) {
+      var child = stack.pop();
+      if (isWorthyItem(child, element)) {
+        children.add((PyElement)child);
       }
-    });
+      else if (canContainStructureItems(child)) {
+        pushChildren(stack, child);
+      }
+    }
     if (element instanceof PyClass) {
       final List<PyElement> attrs = getClassAttributes((PyClass)element);
       final List<PyElement> filtered = new ArrayList<>();
@@ -194,6 +198,23 @@ public class PyStructureViewElement implements StructureViewTreeElement {
       children.addAll(filtered);
     }
     return children;
+  }
+
+  private static void pushChildren(Deque<PsiElement> stack, PsiElement element) {
+    for (var child = element.getLastChild(); child != null; child = child.getPrevSibling()) {
+      stack.push(child);
+    }
+  }
+
+  /**
+   * Tells if the traversal visits the descendants of {@code element}, when {@link #isWorthyItem} rejects it.
+   * The default skips calls, references and subscriptions.
+   * Override it together with {@link #isWorthyItem} when a worthy item can occur inside such an expression.
+   */
+  protected boolean canContainStructureItems(@NotNull PsiElement element) {
+    return !(element instanceof PyCallExpression ||
+             element instanceof PyReferenceExpression ||
+             element instanceof PySubscriptionExpression);
   }
 
   protected List<PyElement> getClassAttributes(PyClass cls) {

@@ -9,6 +9,9 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.ThrowableComputable;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.SyntaxTraverser;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.StructureViewComponentTestUtil;
@@ -21,8 +24,10 @@ import com.jetbrains.python.allure.Layers;
 import com.jetbrains.python.allure.Subsystems;
 import com.jetbrains.python.fixtures.PyTestFixture;
 import com.jetbrains.python.psi.PyClass;
+import com.jetbrains.python.psi.PyElement;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
+import com.jetbrains.python.psi.PyReferenceExpression;
 import com.jetbrains.python.psi.PyTypeAliasStatement;
 import com.jetbrains.python.structureView.PyStructureViewElement;
 import org.junit.jupiter.api.Test;
@@ -30,7 +35,9 @@ import org.junit.jupiter.api.Test;
 import javax.swing.Icon;
 import javax.swing.JTree;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.FutureTask;
 
 import static com.intellij.testFramework.PlatformTestUtil.assertTreeEqual;
 import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestFixture;
@@ -53,6 +60,86 @@ public class PyStructureViewTest {
   private final TestFixture<PyTestFixture> py = pyTestFixture(moduleFixture);
 
   private static final String TEST_DIRECTORY = "structureView/";
+
+  @Test
+  @TestFor(issues = "PY-94801", classes = PyStructureViewElement.class)
+  public void testDeepAttributeChain() throws Exception {
+    var fixture = py.get().getFixture();
+    int depth = 12_000;
+    String chain = "root" + ".part".repeat(depth);
+    var file = (PyFile)fixture.configureByText("deep.py", """
+      first = second = %1$s
+      assert check(value=(%1$s))
+      assert %1$s[0]
+
+      if True:
+          def visible():
+              pass
+      """.formatted(chain));
+
+    var visitedReferences = new ArrayList<PyReferenceExpression>();
+    var structure = new PyStructureViewElement(file) {
+      @Override
+      protected boolean isWorthyItem(PsiElement element, PsiElement parent) {
+        if (element instanceof PyReferenceExpression reference) {
+          visitedReferences.add(reference);
+        }
+        return super.isWorthyItem(element, parent);
+      }
+    };
+    int referenceCount = ReadAction.computeBlocking(() -> SyntaxTraverser.psiTraverser(file).filter(PyReferenceExpression.class).size());
+    assertThat(referenceCount).isEqualTo(3 * (depth + 1) + 1);
+    var names = computeWithSmallStack(file, () -> childNames(structure));
+    assertThat(names).containsExactly("first", "second", "visible");
+    assertThat(visitedReferences).hasSize(1);
+  }
+
+  @Test
+  @TestFor(issues = "PY-94801", classes = PyStructureViewElement.class)
+  public void testDeepBinaryExpression() throws Exception {
+    var fixture = py.get().getFixture();
+    var file = (PyFile)fixture.configureByText("deep.py", """
+      total = 1%s
+
+      def visible():
+          pass
+      """.formatted(" + 1".repeat(12_000)));
+
+    var names = computeWithSmallStack(file, () -> childNames(new PyStructureViewElement(file)));
+    assertThat(names).containsExactly("total", "visible");
+  }
+
+  @Test
+  @TestFor(issues = "PY-94801", classes = PyStructureViewElement.class)
+  public void testDeepAttributeChainInMethod() throws Exception {
+    var fixture = py.get().getFixture();
+    var file = (PyFile)fixture.configureByText("deep.py", """
+      class Holder:
+          def method(self):
+              self.attr = %1$s
+              assert %1$s
+      """.formatted("root" + ".part".repeat(12_000)));
+
+    var names = computeWithSmallStack(file, () -> childNames(new PyStructureViewElement(file).getChildren()[0]));
+    assertThat(names).startsWith("method", "attr");
+  }
+
+  /**
+   * Loads all PSI of {@code file}, then runs {@code computation} in a read action on a thread with a 256 KB stack.
+   * A recursion over a deep PSI tree overflows this stack.
+   */
+  private static <T> T computeWithSmallStack(PyFile file, ThrowableComputable<T, RuntimeException> computation) throws Exception {
+    ReadAction.computeBlocking(() -> SyntaxTraverser.psiTraverser(file).traverse().size());
+    var task = new FutureTask<T>(() -> ReadAction.computeBlocking(computation));
+    new Thread(null, task, "PyStructureViewTest small stack", 256 * 1024).start();
+    return task.get();
+  }
+
+  private static List<String> childNames(TreeElement element) {
+    return Arrays.stream(element.getChildren())
+      .map(node -> ((PyElement)((PyStructureViewElement)node).getValue()).getName())
+      .toList();
+  }
 
   @Test
   public void testBaseClassNames() {
