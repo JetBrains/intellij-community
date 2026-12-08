@@ -10,8 +10,6 @@ use anyhow::{Context as _, Result, anyhow, bail};
 use zip::read::HasZipMetadata;
 use zip::{CompressionMethod, System, ZipArchive};
 
-use crate::layout::LayoutScratch;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum EntryKind {
     File,
@@ -77,21 +75,21 @@ pub(crate) enum LayoutArchive {
 
 impl LayoutArchive {
     /// Selects the reader by the lower-cased file name: `.zip` and `.jar`, `.zip.zst`, and `.tar.gz`.
-    pub(crate) fn open(file: &Path, scratch: &mut LayoutScratch) -> Result<Self> {
+    pub(crate) fn open(file: &Path) -> Result<Self> {
         let name = file
             .file_name()
             .map(|name| name.to_string_lossy().to_lowercase())
             .unwrap_or_default();
         if name.ends_with(".zip") || name.ends_with(".jar") {
+            let input = File::open(file).with_context(|| file.display().to_string())?;
             return Ok(Self::Zip {
-                archive: open_zip(file)?,
+                archive: open_zip(input, file)?,
                 streamed: false,
             });
         }
         if name.ends_with(".zip.zst") {
-            let decoded = decode_zstd_archive(file, scratch)?;
             return Ok(Self::Zip {
-                archive: open_zip(&decoded)?,
+                archive: open_zip(decode_zstd_archive(file)?, file)?,
                 streamed: true,
             });
         }
@@ -118,18 +116,20 @@ impl LayoutArchive {
     }
 }
 
-fn open_zip(file: &Path) -> Result<ZipArchive<BufReader<File>>> {
-    let input = File::open(file).with_context(|| file.display().to_string())?;
+/// Reads the zip `input`. The path `file` names the archive in an error.
+fn open_zip(input: File, file: &Path) -> Result<ZipArchive<BufReader<File>>> {
+    // The zip reader seeks before each read, so the second handle can share the file position.
+    let names = input.try_clone().with_context(|| file.display().to_string())?;
     // A zip error, a zstd error and a tar I/O error can repeat their text in their source, so these keep `Display` only.
     let archive = ZipArchive::new(BufReader::new(input)).map_err(|error| anyhow!("{}: {error}", file.display()))?;
-    refuse_repeated_names(file, archive.central_directory_start())?;
+    refuse_repeated_names(names, file, archive.central_directory_start())?;
     Ok(archive)
 }
 
 /// Refuses a zip with two central-directory records of one name. The `zip` crate keeps only the last record of a name,
 /// so the function refuses the archive and does not choose a record. No real input repeats a name.
-fn refuse_repeated_names(file: &Path, directory_start: u64) -> Result<()> {
-    let mut input = BufReader::new(File::open(file).with_context(|| file.display().to_string())?);
+fn refuse_repeated_names(input: File, file: &Path, directory_start: u64) -> Result<()> {
+    let mut input = BufReader::new(input);
     input
         .seek(SeekFrom::Start(directory_start))
         .with_context(|| file.display().to_string())?;
@@ -155,15 +155,14 @@ fn refuse_repeated_names(file: &Path, directory_start: u64) -> Result<()> {
     Ok(())
 }
 
-/// Writes the decoded zip into the scratch directory, so the central directory can be read. The file must hold one
-/// zstd frame, because `zstd` writes one frame. The function refuses data after that frame.
-fn decode_zstd_archive(file: &Path, scratch: &mut LayoutScratch) -> Result<PathBuf> {
+/// Decodes the zip into an unnamed temporary file, so the central directory can be read. The system removes the file
+/// when the last handle closes. The archive must hold one zstd frame, because `zstd` writes one frame. The function
+/// refuses data after that frame.
+fn decode_zstd_archive(file: &Path) -> Result<File> {
     let input = File::open(file).with_context(|| file.display().to_string())?;
     let mut input = BufReader::new(input);
     let mut decoder = ruzstd::decoding::StreamingDecoder::new(&mut input).map_err(|error| anyhow!("{}: {error}", file.display()))?;
-    let directory = scratch.directory("archive")?;
-    let decoded = directory.join("archive.zip");
-    let mut output = File::create_new(&decoded).with_context(|| decoded.display().to_string())?;
+    let mut output = tempfile::tempfile().context("cannot create the temporary file of a decoded archive")?;
     io::copy(&mut decoder, &mut output).map_err(|error| anyhow!("{}: {error}", file.display()))?;
     let frame = decoder.into_frame_decoder();
     if let Some(expected) = frame.get_checksum_from_data()
@@ -174,7 +173,7 @@ fn decode_zstd_archive(file: &Path, scratch: &mut LayoutScratch) -> Result<PathB
     if !input.fill_buf().with_context(|| file.display().to_string())?.is_empty() {
         bail!("{}: the archive holds data after its zstd frame", file.display());
     }
-    Ok(decoded)
+    Ok(output)
 }
 
 /// The zip entry at one index, read on request.

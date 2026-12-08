@@ -338,3 +338,66 @@ fn an_unsupported_archive_name_fails() {
         );
     }
 }
+
+/// Two archive entries spell one name in two ways. The names conflict on every file system, and the check runs before
+/// the first write.
+#[test]
+fn two_spellings_of_one_archive_name_fail_before_the_first_write() {
+    let root = temp();
+    let archive = root.path().join("assets.zip");
+    write_zip(&archive, &[zip_entry("bin/Tool", "upper"), zip_entry("bin/tool", "lower")]);
+    let execution = plan(
+        &layout_tree_recipe("payload", one_archive(archive_tree(0, Vec::new()))),
+        &archive_catalogue(&archive),
+    )
+    .unwrap();
+    let (output, inventory) = (root.path().join("output"), root.path().join("inventory.json"));
+    let error = execution.write(&output, &inventory).unwrap_err();
+    assert_eq!(
+        format!("{error:#}"),
+        r#"conflicting output destinations "payload/bin/Tool" and "payload/bin/tool""#
+    );
+    assert_no_outputs(&output, &inventory);
+}
+
+/// The shape of the `kotlinc` tree: an archive with links to a directory and to a file. The record holds the inventory
+/// bytes of the former packer, which wrote the tree into a scratch directory and copied it.
+#[test]
+fn an_archive_tree_with_a_directory_link_keeps_its_inventory_bytes() {
+    let root = temp();
+    let archive = root.path().join("kotlinc.zip");
+    write_zip(
+        &archive,
+        &[
+            unix_zip_entry("kotlinc/", "", 0o755, 3),
+            unix_zip_entry("kotlinc/bin/", "", 0o755, 3),
+            unix_zip_entry("kotlinc/bin/kotlinc", "#!/bin/sh", 0o755, 3),
+            zip_link("kotlinc/bin/lib", "../lib", 3),
+            zip_link("kotlinc/current", "lib", 3),
+            unix_zip_entry("kotlinc/lib/", "", 0o755, 3),
+            unix_zip_entry("kotlinc/lib/kotlin-stdlib.jar", "stdlib", 0o644, 3),
+            zip_link("kotlinc/lib/stdlib.jar", "kotlin-stdlib.jar", 3),
+            unix_zip_entry("kotlinc/license/README.txt", "readme", 0o644, 3),
+        ],
+    );
+    let written = write_execution(
+        &layout_tree_recipe("kotlinc", one_archive(archive_tree(1, Vec::new()))),
+        &archive_catalogue(&archive),
+    );
+    assert_link(&written.output.join("kotlinc/current"), "lib");
+    assert_content(&written.output.join("kotlinc/current/kotlin-stdlib.jar"), "stdlib");
+    let inventory = read_bytes(written.output.parent().unwrap().join("inventory.json"));
+    let want = [
+        r#"{"relativePath":"kotlinc","type":"directory","size":0,"mode":493,"executable":false}"#,
+        r#"{"relativePath":"kotlinc/bin","type":"directory","size":0,"mode":493,"executable":false}"#,
+        r#"{"relativePath":"kotlinc/bin/kotlinc","type":"file","hash":5108921881435804409,"size":9,"mode":493,"executable":true}"#,
+        r#"{"relativePath":"kotlinc/bin/lib","type":"symlink","hash":-7418996407736896717,"size":0,"mode":0,"executable":false,"symlinkTarget":"../lib"}"#,
+        r#"{"relativePath":"kotlinc/current","type":"symlink","hash":-2846974879997547712,"size":0,"mode":0,"executable":false,"symlinkTarget":"lib"}"#,
+        r#"{"relativePath":"kotlinc/lib","type":"directory","size":0,"mode":493,"executable":false}"#,
+        r#"{"relativePath":"kotlinc/lib/kotlin-stdlib.jar","type":"file","hash":4992520736966536147,"size":6,"mode":420,"executable":false}"#,
+        r#"{"relativePath":"kotlinc/lib/stdlib.jar","type":"symlink","hash":757595808864697555,"size":0,"mode":0,"executable":false,"symlinkTarget":"kotlin-stdlib.jar"}"#,
+        r#"{"relativePath":"kotlinc/license","type":"directory","size":0,"mode":493,"executable":false}"#,
+        r#"{"relativePath":"kotlinc/license/README.txt","type":"file","hash":-3151966577964225959,"size":6,"mode":420,"executable":false}"#,
+    ];
+    assert_eq!(text(&inventory), format!("{{\"entries\":[{}]}}\n", want.join(",")));
+}

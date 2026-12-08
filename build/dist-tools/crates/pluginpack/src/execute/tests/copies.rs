@@ -133,6 +133,25 @@ fn copy_tree_rejects_declared_descendant_collision_before_writing() {
     expect_write_failure(&recipe, &catalogue, "conflicting output destination");
 }
 
+/// A tree entry and a jar spell one directory in two ways. The names conflict on every file system, and the check runs
+/// before the first write.
+#[test]
+fn two_spellings_of_one_name_fail_before_the_first_write() {
+    let root = temp();
+    let source = root.path().join("source");
+    write_file(source.join("Lib/compiler.jar"), b"tree content");
+    let (mut recipe, catalogue) = tree_plan(&source);
+    recipe.assets[1] = Asset::remainder("kotlinc/lib/plugin.jar");
+    recipe.operations.push(jar("kotlinc/lib/plugin.jar", Vec::new()));
+    let (output, inventory) = (root.path().join("output"), root.path().join("inventory.json"));
+    let error = plan(&recipe, &catalogue).unwrap().write(&output, &inventory).unwrap_err();
+    assert_eq!(
+        format!("{error:#}"),
+        r#"conflicting output destinations "kotlinc/Lib" and "kotlinc/lib""#
+    );
+    assert_no_outputs(&output, &inventory);
+}
+
 #[test]
 fn copy_tree_rejects_unsafe_bazel_transport_files_before_writing() {
     type Prepare = fn(&Path, &Path);
@@ -171,7 +190,7 @@ fn copy_tree_rejects_unsafe_bazel_transport_files_before_writing() {
                 .is_err(),
             "{name}: accepted an unsafe transport tree"
         );
-        assert_no_published_outputs(root.path());
+        assert_no_foreign_entries(root.path());
     }
 }
 

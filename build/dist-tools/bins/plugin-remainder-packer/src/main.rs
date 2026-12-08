@@ -233,8 +233,8 @@ fn modules(options: &mut cli::Options, name: &str) -> anyhow::Result<Vec<String>
 }
 
 /// Derives the recipe from the plan file, packs it against the Starlark input catalogue, then writes the asset rows. A
-/// refusal happens before any write. Only an I/O failure after `Execution::write` can
-/// leave the plugin directory behind, and Bazel discards the outputs of a failed action.
+/// refusal of the plan happens before any write. A failed write can leave a partial plugin directory, and Bazel discards
+/// the outputs of a failed action.
 fn project(options: &Options) -> anyhow::Result<()> {
     let file = planfile::read(&options.projection)?;
     let catalogue: Catalogue = planfile::json::read(&options.input_catalogue)?;

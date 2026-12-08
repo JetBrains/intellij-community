@@ -621,6 +621,38 @@ fn pack_takes_a_single_file_as_one_entry_at_the_stated_name() {
     assert_eq!(read_entry(&data, "META-INF/plugin.xml"), descriptor);
 }
 
+/// A source of bytes in memory writes the jar of a file source with the same bytes. The entity list and a duplicate
+/// name follow the same rules.
+#[test]
+fn a_bytes_source_writes_the_jar_of_a_file_source() {
+    let scratch = Scratch::new();
+    let module = module_source(&scratch, "module.jar");
+    let entries = [
+        ("META-INF/plugin.xml", "<idea-plugin/>"),
+        ("META-INF/listOfEntities.txt", " Entity "),
+        ("messages/Bundle.properties", "key=overwritten"),
+    ];
+    let mut files = Vec::new();
+    let mut bytes = Vec::new();
+    for (index, (name, data)) in entries.iter().enumerate() {
+        files.push(Source::file(*name, scratch.file(&index.to_string(), data.as_bytes())).with_manifest(ManifestMode::Keep));
+        bytes.push(Source::bytes(*name, data.as_bytes().to_vec()).with_manifest(ManifestMode::Keep));
+    }
+    let mut results = Vec::new();
+    for (jar, mut sources) in [("files.jar", files), ("bytes.jar", bytes)] {
+        sources.insert(0, Source::module(&module));
+        let spec = MergeSpec {
+            merge_entities: true,
+            ..spec(jar, sources)
+        };
+        results.push(pack(&scratch, spec));
+    }
+    assert_eq!(results[1], results[0]);
+    let (data, duplicates) = &results[1];
+    assert_eq!(duplicates, &["messages/Bundle.properties"]);
+    assert_eq!(read_entry(data, "META-INF/listOfEntities.txt"), "Entity");
+}
+
 #[test]
 fn pack_reports_a_file_source_whose_name_an_earlier_source_took() {
     let scratch = Scratch::new();

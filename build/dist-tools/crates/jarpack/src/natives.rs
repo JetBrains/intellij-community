@@ -96,7 +96,7 @@ impl MergeSpec {
     /// The position of the one `library=` source of the native library. Zero or two are an error. With zero, the
     /// recipe writes an empty tree for nothing. With two, the natives of one library stay in the jar.
     pub(crate) fn native_source_index(&self, native: &NativeSpec) -> Result<usize> {
-        let mut index: Option<usize> = None;
+        let mut index: Option<(usize, &Path)> = None;
         for (i, source) in self.sources.iter().enumerate() {
             let Source::Jar {
                 path,
@@ -109,18 +109,18 @@ impl MergeSpec {
             if nativelib::lib_name_from_file(&file_name(path)) != native.lib_name {
                 continue;
             }
-            if let Some(previous) = index {
+            if let Some((_, previous)) = index {
                 bail!(
                     "{}: two library sources of the native library {}: {} and {}",
                     self.output.display(),
                     native.lib_name,
-                    self.sources[previous].path().display(),
+                    previous.display(),
                     path.display()
                 );
             }
-            index = Some(i);
+            index = Some((i, path));
         }
-        index.ok_or_else(|| {
+        index.map(|(i, _)| i).ok_or_else(|| {
             anyhow!(
                 "{}: no library source of the native library {}",
                 self.output.display(),
@@ -178,7 +178,10 @@ impl MergeSpec {
     /// layout are the rules of [`nativelib`], and [`NativeTree::file_mode`] states the modes.
     pub(crate) fn write_native_tree(&self, natives: &NativeMerge<'_>, tree: &NativeTree, jar: &Jar) -> Result<()> {
         let lib_name = &self.native.as_ref().expect("a native tree requires a native spec").lib_name;
-        let source_path = self.sources[natives.index].path().display();
+        let Source::Jar { path: source_path, .. } = &self.sources[natives.index] else {
+            bail!("{}: the native source is not a jar", self.output.display());
+        };
+        let source_path = source_path.display();
         let names: Vec<&str> = natives.entries.iter().map(|entry| entry.name).collect();
         let by_name: HashMap<&str, Entry<'_>> = natives.entries.iter().map(|entry| (entry.name, *entry)).collect();
         // The agents of `ALL_PLATFORMS_LIB` go into the tree of every platform, as `unpackNativeLibraries` keeps them.

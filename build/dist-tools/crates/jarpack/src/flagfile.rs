@@ -308,7 +308,7 @@ fn check_destinations(spec: &MergeSpec, trace: Option<&Path>, main_jar: Option<&
         if destinations[..index].iter().any(|(_, other)| other == &Some(*path)) {
             bail!("{kind} is another output of the recipe: {}", path.display());
         }
-        if spec.sources.iter().any(|source| source.path() == *path) || main_jar_inputs.contains(path) {
+        if spec.sources.iter().any(|source| source.path() == Some(*path)) || main_jar_inputs.contains(path) {
             bail!("{kind} is an input: {}", path.display());
         }
     }

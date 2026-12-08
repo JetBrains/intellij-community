@@ -41,12 +41,14 @@ their contracts.
 
 - `.zip` and `.jar`: the `zip` crate, in central-directory order. A creator platform 3 or 19 gives the Unix mode and the
   link type of an entry.
-- `.zip.zst`: `ruzstd` decodes the zip into the scratch directory. The entries have mode zero and no links.
+- `.zip.zst`: `ruzstd` decodes the zip into an unnamed temporary file. The entries have mode zero and no links.
 - `.tar.gz`: `flate2` and the `tar` crate, in stream order, the first gzip member only. A hard link is a file with the
   bytes of its target.
 
-A transform without mappings reads the archive once. With mappings, a first visit selects the mapping. A single visit
-that meets a hard link scans the archive once more for every target, and reads it again up to the link.
+A layout tree visits each archive twice: the first visit lists the entries, and the second writes the files. A jar
+layout source visits each archive once. With mappings, one more visit selects the mapping first. A single visit that
+meets a hard link scans the archive once more for every target, and reads it again up to the link. The second visit of
+a layout tree knows every target from the first.
 
 ## Modes
 

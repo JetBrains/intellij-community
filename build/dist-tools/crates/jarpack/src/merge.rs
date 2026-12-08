@@ -1,5 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
+use std::borrow::Cow;
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
@@ -36,6 +37,14 @@ pub enum Source {
         patch: bool,
         /// The manifest policy of this source. `None` uses [`MergeSpec::keep_manifest`]. A file source is never a module
         /// manifest, so the two manifest refusals of [`MergeSpec::merge`] do not apply to it.
+        manifest: Option<ManifestMode>,
+    },
+    /// The bytes of one file in memory as the entry `name`. It writes the same entry as a [`Source::File`] that holds
+    /// these bytes. The remainder packer gives the entries of a layout archive this way.
+    Bytes {
+        name: String,
+        data: Vec<u8>,
+        /// The manifest policy of this source, as of a [`Source::File`].
         manifest: Option<ManifestMode>,
     },
 }
@@ -79,25 +88,35 @@ impl Source {
         }
     }
 
+    /// A source of the bytes `data` as one entry.
+    pub fn bytes(name: impl Into<String>, data: Vec<u8>) -> Self {
+        Self::Bytes {
+            name: name.into(),
+            data,
+            manifest: None,
+        }
+    }
+
     /// Returns this source with the manifest policy `mode`.
     #[must_use]
     pub const fn with_manifest(mut self, mode: ManifestMode) -> Self {
         match &mut self {
-            Self::Jar { manifest, .. } | Self::File { manifest, .. } => *manifest = Some(mode),
+            Self::Jar { manifest, .. } | Self::File { manifest, .. } | Self::Bytes { manifest, .. } => *manifest = Some(mode),
         }
         self
     }
 
-    /// The jar or the file that this source reads.
-    pub fn path(&self) -> &Path {
+    /// The jar or the file that this source reads. A source of bytes in memory reads no file, so it has `None`.
+    pub fn path(&self) -> Option<&Path> {
         match self {
-            Self::Jar { path, .. } | Self::File { path, .. } => path,
+            Self::Jar { path, .. } | Self::File { path, .. } => Some(path),
+            Self::Bytes { .. } => None,
         }
     }
 
     pub(crate) const fn manifest(&self) -> Option<ManifestMode> {
         match self {
-            Self::Jar { manifest, .. } | Self::File { manifest, .. } => *manifest,
+            Self::Jar { manifest, .. } | Self::File { manifest, .. } | Self::Bytes { manifest, .. } => *manifest,
         }
     }
 
@@ -270,12 +289,33 @@ impl MergeSpec {
                         entities.push(trim_entity_list(&data, path)?.to_string());
                         continue;
                     }
-                    if add_file_source(&mut writer, name, path, *patch, &mut seen, output, keep_manifest)? {
+                    let read = || fs::read(path).map(Cow::Owned).with_context(|| path.display().to_string());
+                    if add_single_entry(&mut writer, name, read, *patch, &mut seen, output, keep_manifest)? {
                         if !patched.remove(name.as_str()) {
                             duplicates.push(name.clone());
                         }
                     } else if *patch {
                         patched.insert(name);
+                    }
+                    continue;
+                }
+                Source::Bytes { name, data, .. } => {
+                    if let Some(native) = &self.native
+                        && nativelib::is_native_entry(name)
+                    {
+                        bail!(
+                            "the bytes of {name} are a native entry outside the native library {}",
+                            native.lib_name
+                        );
+                    }
+                    if self.merge_entities && name == ENTITIES_ENTRY_NAME {
+                        entities.push(trim_entity_list(data, Path::new(name))?.to_string());
+                        continue;
+                    }
+                    let read = || Ok(Cow::Borrowed(data.as_slice()));
+                    if add_single_entry(&mut writer, name, read, false, &mut seen, output, keep_manifest)? && !patched.remove(name.as_str())
+                    {
+                        duplicates.push(name.clone());
                     }
                     continue;
                 }
@@ -436,6 +476,11 @@ impl MergeSpec {
                         bail!("invalid file source {name:?}");
                     }
                 }
+                Source::Bytes { name, .. } => {
+                    if self.validate_entry_names {
+                        distpath::validate_entry_name(name)?;
+                    }
+                }
                 Source::Jar { path, .. } => {
                     if path.as_os_str().is_empty() {
                         bail!("invalid archive source {path:?}");
@@ -462,15 +507,14 @@ impl MergeSpec {
             if rule.id.is_empty() || rule.entry.is_empty() || rule.target.as_ref().is_some_and(String::is_empty) {
                 bail!("{}: an entry rule states an empty id or entry name", self.output.display());
             }
-            if !matches!(
-                self.sources.get(rule.source),
-                Some(Source::Jar {
-                    filter: EntryFilter::Library,
-                    ..
-                })
-            ) {
+            let Some(Source::Jar {
+                path: source,
+                filter: EntryFilter::Library,
+                ..
+            }) = self.sources.get(rule.source)
+            else {
                 bail!("{}: the entry rule {} names no library source", self.output.display(), rule.id);
-            }
+            };
             if rule.target.as_deref() == Some(rule.entry.as_str()) {
                 bail!(
                     "{}: the entry rule {} renames '{}' to the same name",
@@ -484,7 +528,7 @@ impl MergeSpec {
                     "{}: two entry rules name '{}' of {}",
                     self.output.display(),
                     rule.entry,
-                    self.sources[rule.source].path().display()
+                    source.display()
                 );
             }
             if self.validate_entry_names
@@ -509,16 +553,18 @@ fn at_output<T>(result: Result<T>, output: &Path) -> Result<T> {
     })
 }
 
-/// Writes a single-file source as one entry, and reports whether an earlier source already took the name.
+/// Writes a single-entry source as one entry, and reports whether an earlier source already took the name. `read` gives
+/// the bytes of the entry, and the function calls it only to write the entry.
 ///
-/// It reads the whole file and does not map it. A single-file source is one small entry, so a map saves nothing.
+/// A file source reads the whole file and does not map it. A single-file source is one small entry, so a map saves
+/// nothing.
 ///
 /// The manifest rules of the merge apply unchanged, so a file source cannot add a manifest that `keep_manifest` drops.
 /// No source states a CRC for a file, so its CRC is always calculated, and no CRC check applies.
-fn add_file_source<'a>(
+fn add_single_entry<'a, 'd>(
     writer: &mut Writer<impl Write>,
     name: &'a str,
-    path: &Path,
+    read: impl FnOnce() -> Result<Cow<'d, [u8]>>,
     patch: bool,
     seen: &mut HashSet<&'a str>,
     output: &Path,
@@ -534,7 +580,7 @@ fn add_file_source<'a>(
         return Ok(true);
     }
 
-    let data = fs::read(path).with_context(|| path.display().to_string())?;
+    let data = read()?;
     at_output(writer.add(name, &data, crc32fast::hash(&data), true), output)?;
     Ok(false)
 }

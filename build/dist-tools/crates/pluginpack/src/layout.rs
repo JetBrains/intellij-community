@@ -1,19 +1,19 @@
 //! The layout assets: the trees and jar entries that a layout-assets operation of the plan file writes from its raw
-//! inputs. The remainder copies a layout tree like a raw tree, and packs layout entries as jar sources.
+//! inputs. The remainder lists a layout tree first, and then writes its files in place. It packs layout entries as jar
+//! sources.
 
 use std::collections::HashSet;
+use std::collections::hash_map::Entry;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use javaglob::JavaGlob;
-use planfile::contract::{
-    ArtifactKind, LayoutAsset, LayoutAssets, LayoutTransform, LayoutTransformKind, Operation, Recipe, Reference, Source,
-};
+use planfile::contract::{ArtifactKind, LayoutAsset, LayoutAssets, LayoutTransform, LayoutTransformKind, Reference};
 
-use crate::execute::{Resolved, Resolver, resolve_directory_tree, resolve_transport_file};
+use crate::execute::{Action, Resolved, Resolver, resolve_transport_file};
 use crate::layout_archive::{EntryKind, LayoutArchive};
-use crate::layout_writer::{Content, EntriesWriter, LayoutWriter, TreeWriter};
+use crate::layout_writer::{Content, EntriesWriter, LayoutWriter, TreeFiles, TreeNode, TreeWriter};
 use crate::paths;
 use crate::plan::{compile_globs, compile_includes, includes_entry, mapping_pattern};
 
@@ -28,77 +28,6 @@ fn strip_layout_path(name: &str, components: u32) -> Option<String> {
     let parts: Vec<&str> = name.split('/').collect();
     let components = components as usize;
     (components < parts.len()).then(|| parts[components..].join("/"))
-}
-
-/// The directory beside the output that holds the trees, the entries and the decoded archives of the layout assets. The
-/// write removes it before the stage rename, and a drop removes it too.
-pub(crate) struct LayoutScratch {
-    root: Option<PathBuf>,
-    count: usize,
-}
-
-impl LayoutScratch {
-    pub(crate) fn new(recipe: &Recipe, output: &Path) -> Result<Self> {
-        let has_layout = recipe.operations.iter().any(|operation| match operation {
-            Operation::LayoutTree { .. } => true,
-            Operation::Jar { sources, .. } => sources.iter().any(|source| matches!(source, Source::Layout(_))),
-            _ => false,
-        });
-        if !has_layout {
-            return Ok(Self { root: None, count: 0 });
-        }
-        let parent = output.parent().unwrap_or(output);
-        filemeta::create_dir_all_0755(parent)?;
-        let root = tempfile::Builder::new()
-            .prefix(".plugin-layout-")
-            .tempdir_in(parent)
-            .with_context(|| parent.display().to_string())?
-            .keep();
-        Ok(Self {
-            root: Some(root),
-            count: 0,
-        })
-    }
-
-    /// A scratch without a directory, for a reader that never decodes an archive.
-    pub(crate) const fn unavailable() -> Self {
-        Self { root: None, count: 0 }
-    }
-
-    /// Creates one numbered directory with mode 0755.
-    pub(crate) fn directory(&mut self, prefix: &str) -> Result<PathBuf> {
-        let Some(root) = &self.root else {
-            bail!("layout scratch is not available");
-        };
-        self.count += 1;
-        let directory = root.join(format!("{prefix}-{}", self.count));
-        paths::create_directory(&directory).with_context(|| directory.display().to_string())?;
-        fscopy::set_mode(&directory, 0o755)?;
-        Ok(directory)
-    }
-
-    pub(crate) fn remove(&mut self) -> Result<()> {
-        match self.root.take() {
-            Some(root) => remove_writable_tree(&root),
-            None => Ok(()),
-        }
-    }
-}
-
-impl Drop for LayoutScratch {
-    fn drop(&mut self) {
-        let _ = self.remove();
-    }
-}
-
-/// Restores owner access on every directory first, because a layout asset can write a read-only directory.
-fn remove_writable_tree(root: &Path) -> Result<()> {
-    for entry in walkdir::WalkDir::new(root).into_iter().flatten() {
-        if entry.file_type().is_dir() {
-            let _ = fscopy::set_mode(entry.path(), 0o700);
-        }
-    }
-    fs::remove_dir_all(root).with_context(|| root.display().to_string())
 }
 
 /// One resolved layout input.
@@ -176,25 +105,46 @@ fn copy_layout_entry(source: &Path, metadata: &fs::Metadata, destination: &str, 
 }
 
 impl Resolver<'_> {
-    /// Writes the layout assets of a layout-tree operation into a scratch directory and resolves it like a copy-tree.
-    pub(crate) fn layout_tree(&mut self, destination: &str, layout: &LayoutAssets) -> Result<(Vec<Resolved>, Option<PathBuf>)> {
-        let root = self.scratch.directory("tree")?;
-        let mut writer = TreeWriter::new(root.clone());
+    /// Lists the entries of a layout-tree operation and writes nothing. The root of a destination that is not empty is
+    /// an entry too. A directory gets [`filemeta::DIRECTORY_MODE`], and a file gets [`filemeta::file_mode`] of its
+    /// declared executable flag.
+    pub(crate) fn layout_tree(&mut self, destination: &str, layout: &LayoutAssets) -> Result<Vec<Resolved>> {
+        let mut writer = TreeWriter::default();
         self.execute_layout(layout, &mut writer)?;
-        writer.finish()?;
-        resolve_directory_tree(destination, &root, writer.executables())
+        let mut operations = Vec::new();
+        if !destination.is_empty() {
+            operations.push(Resolved {
+                destination: destination.to_owned(),
+                mode: filemeta::DIRECTORY_MODE,
+                action: Action::Directory,
+            });
+        }
+        for (name, node) in writer.into_entries() {
+            let (mode, action) = match node {
+                TreeNode::Directory => (filemeta::DIRECTORY_MODE, Action::Directory),
+                TreeNode::File { executable } => (filemeta::file_mode(executable), Action::LayoutFile),
+                TreeNode::Symlink(target) => (0, Action::Symlink(target)),
+            };
+            operations.push(Resolved {
+                destination: distpath::join(destination, &name),
+                mode,
+                action,
+            });
+        }
+        Ok(operations)
     }
 
-    /// Writes the file entries of a layout source and returns one single-file jar source per entry.
+    /// Writes the files of a layout-tree operation below `root`, as [`Resolver::layout_tree`] listed them. The
+    /// directories must exist, and the caller creates the links.
+    pub(crate) fn write_layout_tree(&mut self, root: &Path, layout: &LayoutAssets) -> Result<()> {
+        self.execute_layout(layout, &mut TreeFiles::new(root))
+    }
+
+    /// Reads the file entries of a layout source and returns one single-entry jar source per entry.
     pub(crate) fn layout_entries(&mut self, layout: &LayoutAssets) -> Result<Vec<jarpack::Source>> {
-        let root = self.scratch.directory("entries")?;
-        let mut writer = EntriesWriter::new(root);
+        let mut writer = EntriesWriter::default();
         self.execute_layout(layout, &mut writer)?;
-        Ok(writer
-            .into_entries()
-            .into_iter()
-            .map(|(name, file)| jarpack::Source::file(name, file).with_manifest(jarpack::ManifestMode::Keep))
-            .collect())
+        Ok(writer.into_sources())
     }
 
     fn execute_layout(&mut self, layout: &LayoutAssets, writer: &mut dyn LayoutWriter) -> Result<()> {
@@ -292,7 +242,11 @@ impl Resolver<'_> {
         };
         let includes = compile_includes(&transform.includes)?;
         let executables = compile_globs(&transform.executables, "invalid executable pattern")?;
-        let mut archive = LayoutArchive::open(file, self.scratch)?;
+        // A layout tree visits each archive twice: once to list the entries, and once to write the files.
+        let archive = match self.archives.entry(file.clone()) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => entry.insert(LayoutArchive::open(file)?),
+        };
         let strip = transform.strip_components;
         let mut selected = None;
         if !transform.mappings.is_empty() {
@@ -346,9 +300,9 @@ impl Resolver<'_> {
             match entry.kind {
                 EntryKind::Directory => writer.directory(&target),
                 EntryKind::File => {
-                    let content = entry.content().with_context(|| format!("{}: {}", file.display(), entry.name))?;
                     let executable = has_executable_bit(mode) || executables.iter().any(|matcher| matcher.matches(&stripped));
-                    writer.file(&target, Content::Bytes(content), executable)
+                    let mut read = || entry.content().with_context(|| format!("{}: {}", file.display(), entry.name));
+                    writer.file(&target, Content::Read(&mut read), executable)
                 }
                 EntryKind::Symlink => writer.symlink(&target, &entry.target),
             }

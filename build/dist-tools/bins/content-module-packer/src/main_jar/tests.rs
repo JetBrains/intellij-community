@@ -1,6 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use jarpack::{MainJarMerge, MergeCandidate, MergeSpec, Source};
 use testkit::{TempDir, read_text, require_error, write_file};
@@ -46,7 +46,11 @@ fn the_layout_selects_the_merged_candidates_in_its_order() {
     };
     let merge = merge(&dir, &["intellij.cron.a", "intellij.cron.b", "intellij.cron.c"]);
     resolve(&mut spec, &merge).expect("the layout resolves");
-    let paths: Vec<PathBuf> = spec.sources.iter().map(|source| source.path().to_path_buf()).collect();
+    let paths: Vec<PathBuf> = spec
+        .sources
+        .iter()
+        .filter_map(|source| source.path().map(Path::to_path_buf))
+        .collect();
     assert_eq!(
         paths,
         [main, dir.path().join("intellij.cron.b.jar"), dir.path().join("intellij.cron.a.jar")]

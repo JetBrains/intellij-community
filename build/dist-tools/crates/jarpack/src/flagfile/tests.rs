@@ -114,7 +114,7 @@ fn parse_flag_file_reads_one_jar_and_keeps_source_order() {
     );
     assert!(spec.keep_manifest && !spec.merge_entities);
     // The order is the precedence of the merge, so it is part of the grammar.
-    assert_eq!(spec.sources[0].path(), at_root("lib/one.jar"));
+    assert_eq!(spec.sources[0].path(), Some(at_root("lib/one.jar").as_path()));
     assert!(is_library(&spec.sources[0]) && !is_library(&spec.sources[1]));
 }
 
@@ -194,7 +194,7 @@ fn parse_flag_file_reads_lines_with_carriage_returns_and_blank_lines() {
     let scratch = Scratch::new();
     let spec = parse_recipe(&scratch, "\r\n  \noutput=out/a.jar\r\r\nmodule=mod/a.jar\r\n\n").unwrap();
     assert_eq!(spec.output, at_root("out/a.jar"));
-    assert_eq!(spec.sources[0].path(), at_root("mod/a.jar"));
+    assert_eq!(spec.sources[0].path(), Some(at_root("mod/a.jar").as_path()));
 }
 
 #[test]
@@ -256,7 +256,7 @@ fn parse_flag_file_takes_absolute_paths_as_written() {
     .unwrap();
     assert_eq!(spec.output, Path::new("/tmp/a.jar"));
     assert_eq!(spec.metadata_file.as_deref(), Some(Path::new("/tmp/a.metadata.json")));
-    assert_eq!(spec.sources[0].path(), Path::new("/tmp/module.jar"));
+    assert_eq!(spec.sources[0].path(), Some(Path::new("/tmp/module.jar")));
 }
 
 #[test]

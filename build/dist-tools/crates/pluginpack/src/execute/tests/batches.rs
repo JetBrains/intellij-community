@@ -263,7 +263,7 @@ fn batch_writes_only_its_assets_in_layout_order() {
 }
 
 #[test]
-fn failed_merge_publishes_nothing() {
+fn a_failed_merge_returns_an_error_and_writes_no_inventory() {
     for name in [
         "missing input",
         "late patch",
@@ -296,10 +296,9 @@ fn failed_merge_publishes_nothing() {
         let inventory = root.path().join("inventory.json");
         let result = plan(&recipe, &catalogue).and_then(|execution| execution.write(&output, &inventory));
         assert!(result.is_err(), "{name}: accepted an invalid merge");
-        for file in [&output, &inventory, &root.path().join("outside")] {
-            assert!(!exists(file), "{name}: published partial output {}", file.display());
-        }
-        assert_no_published_outputs(root.path());
+        assert!(!exists(&root.path().join("outside")), "{name}: wrote outside the output");
+        assert!(!exists(&inventory), "{name}: wrote the inventory");
+        assert_no_foreign_entries(root.path());
     }
 }
 
@@ -433,24 +432,58 @@ fn default_field_recipe_plans_and_writes() {
 }
 
 /// Bazel creates the parent of each declared output and each declared tree before the action runs. The packer writes
-/// over these empty directories, and it refuses a file that a former run left there.
+/// into these empty directories, removes none of them, and gives the inventory of a write without them. It refuses a
+/// file that a former run left there.
 #[test]
-fn write_accepts_the_parents_of_declared_outputs_and_refuses_a_stale_file() {
+fn write_accepts_the_directories_that_bazel_created_and_refuses_a_stale_file() {
     let root = temp();
     let source = root.path().join("source");
     write_file(source.join("bin/tool"), b"executable");
     let (recipe, catalogue) = tree_plan(&source);
     let execution = plan(&recipe, &catalogue).unwrap();
 
+    let fresh = (root.path().join("fresh"), root.path().join("fresh.json"));
+    execution.write(&fresh.0, &fresh.1).unwrap();
     let output = root.path().join("plugin");
-    fs::create_dir_all(output.join("kotlinc")).unwrap();
+    fs::create_dir_all(output.join("kotlinc/bin")).unwrap();
     fs::create_dir_all(output.join("lib/modules")).unwrap();
-    execution.write(&output, &root.path().join("metadata.json")).unwrap();
+    let inventory = root.path().join("metadata.json");
+    execution.write(&output, &inventory).unwrap();
     assert!(exists(&output.join("kotlinc/bin/tool")));
-    assert!(!exists(&output.join("lib")), "a directory that Bazel created stays after the write");
+    assert!(
+        exists(&output.join("lib/modules")),
+        "the write removed a directory that Bazel created"
+    );
+    assert_eq!(
+        read_bytes(&inventory),
+        read_bytes(&fresh.1),
+        "the directories of Bazel changed the inventory"
+    );
+    assert_mode(&output.join("kotlinc/bin"), 0o755);
 
     let stale = root.path().join("stale");
     write_file(stale.join("lib/modules/old.jar"), b"stale");
     let error = execution.write(&stale, &root.path().join("stale-metadata.json")).unwrap_err();
     assert!(format!("{error:#}").contains("output directory is not empty"), "{error:#}");
+}
+
+/// A directory that Bazel created has one spelling, and an entry with another spelling of its name fails before the
+/// first write.
+#[test]
+fn write_refuses_another_spelling_of_a_directory_that_bazel_created() {
+    let root = temp();
+    let source = root.path().join("source");
+    write_file(source.join("bin/tool"), b"executable");
+    let (recipe, catalogue) = tree_plan(&source);
+    let output = root.path().join("plugin");
+    fs::create_dir_all(output.join("Kotlinc")).unwrap();
+    let inventory = root.path().join("metadata.json");
+    let error = plan(&recipe, &catalogue).unwrap().write(&output, &inventory).unwrap_err();
+    assert_eq!(format!("{error:#}"), r#"conflicting output destinations "Kotlinc" and "kotlinc""#);
+    assert_eq!(
+        materialization_record(&output),
+        ["Kotlinc\tdirectory\t0755\t-"],
+        "the refusal wrote files"
+    );
+    assert!(!exists(&inventory), "the refusal wrote the inventory");
 }

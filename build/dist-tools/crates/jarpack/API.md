@@ -37,9 +37,11 @@ plan files through pluginpack. Each other input fails with an error that names i
 The packer writes no directory record, and it refuses `directory-entries=` as an unknown option. A directory of a
 non-class file is an index row of `__index__`.
 
-The types state the rest of the grammar. A `Source` is a `Jar` with an `EntryFilter` or a `File` with an entry name, so
-a jar without a filter or a patch of a jar cannot occur. A `NativeSpec` has a `NativeTree` with the family and the
-architecture, or no tree, so a platform without a tree cannot occur. The types replace a run-time check of these mixes.
+The types state the rest of the grammar. A `Source` is a `Jar` with an `EntryFilter`, a `File` with an entry name, or
+`Bytes` with an entry name and the bytes in memory, so a jar without a filter or a patch of a jar cannot occur. A flag
+file cannot state `Bytes`. Only the remainder packer gives this source, for the entries of a layout archive. A
+`NativeSpec` has a `NativeTree` with the family and the architecture, or no tree, so a platform without a tree cannot
+occur. The types replace a run-time check of these mixes.
 
 ## Manifests
 

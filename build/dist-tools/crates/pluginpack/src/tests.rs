@@ -200,7 +200,7 @@ pub(crate) fn jar_sources(recipe: &mut Recipe, index: usize) -> &mut Vec<Source>
 
 // The execution of the tests.
 
-/// The published plugin directory and inventory of one write. The temporary directory lives as long as the value.
+/// The written plugin directory and inventory of one write. The temporary directory lives as long as the value.
 pub(crate) struct Written {
     _root: tempfile::TempDir,
     pub(crate) output: PathBuf,
@@ -230,19 +230,20 @@ pub(crate) fn expect_plan_error(recipe: &Recipe, catalogue: &Catalogue, message:
     }
 }
 
-/// Plans the recipe, expects the write to fail with the message, and expects no published output.
+/// Plans the recipe and expects the write to fail with the message.
 pub(crate) fn expect_write_failure(recipe: &Recipe, catalogue: &Catalogue, message: &str) {
     expect_case_write_failure("the recipe", recipe, catalogue, message);
 }
 
-/// Plans the recipe, fails unless its write fails with `message` and publishes nothing. A failure names the case `case`.
+/// Plans the recipe, fails unless its write fails with `message` and leaves no foreign entry beside the output. A
+/// failure names the case `case`. The write can leave a partial output, which Bazel discards.
 #[track_caller]
 pub(crate) fn expect_case_write_failure(case: &str, recipe: &Recipe, catalogue: &Catalogue, message: &str) {
     let execution = plan(recipe, catalogue).unwrap_or_else(|error| panic!("{case}: plan: {error:#}"));
     let root = temp();
     let result = execution.write(&root.path().join("output"), &root.path().join("inventory.json"));
     require_case_error(case, result, message);
-    assert_no_published_outputs(root.path());
+    assert_no_foreign_entries(root.path());
 }
 
 /// A tree recipe of the plugin `plugin` that copies the directory `tree` to `destination`, and its catalogue.
@@ -269,16 +270,22 @@ pub(crate) fn tree_plan(root: &Path) -> (Recipe, Catalogue) {
     )
 }
 
-pub(crate) fn assert_no_published_outputs(root: &Path) {
-    for name in ["output", "inventory.json"] {
-        assert!(!exists(&root.join(name)), "published partial output {name}");
-    }
-    let stages: Vec<String> = fs::read_dir(root)
+/// Fails when the directory `root` of the output holds a hidden entry. No test input has a hidden name, so such an
+/// entry is a stage, a scratch or a temporary file of the write.
+pub(crate) fn assert_no_foreign_entries(root: &Path) {
+    let hidden: Vec<String> = fs::read_dir(root)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .filter(|name| name.starts_with(".plugin-"))
+        .filter(|name| name.starts_with('.'))
         .collect();
-    assert!(stages.is_empty(), "left staging files {stages:?}");
+    assert!(hidden.is_empty(), "left foreign entries {hidden:?}");
+}
+
+/// Fails when the write created the output directory `output` or the inventory `inventory`.
+pub(crate) fn assert_no_outputs(output: &Path, inventory: &Path) {
+    for path in [output, inventory] {
+        assert!(!exists(path), "the write created {}", path.display());
+    }
 }
 
 pub(crate) fn assert_content(file: &Path, want: &str) {

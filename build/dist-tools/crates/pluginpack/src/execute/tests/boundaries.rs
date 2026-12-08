@@ -55,7 +55,7 @@ fn filesystem_aliases_cannot_put_outputs_inside_inputs() {
 }
 
 #[test]
-fn output_and_inventory_reserve_aliased_roots_before_writing() {
+fn output_and_inventory_refuse_aliased_roots() {
     for (name, alias_name) in [("Output", "output"), ("Caf\u{e9}", "Cafe\u{301}")] {
         for existing in [false, true] {
             let root = temp();
@@ -79,7 +79,15 @@ fn output_and_inventory_reserve_aliased_roots_before_writing() {
                 format!("{error:#}").contains("outside the payload"),
                 "{name}/existing={existing}: {error:#}"
             );
-            assert_eq!(materialization_record(root.path()), before, "the boundary failure wrote files");
+            // An absent output exists before the check of the file system alias, so the failure leaves it empty.
+            let added: Vec<String> = (materialization_record(root.path()).into_iter())
+                .filter(|line| !before.contains(line))
+                .collect();
+            let empty_output = [format!("{name}\tdirectory\t0755\t-")];
+            assert!(
+                added.is_empty() || (!existing && added == empty_output),
+                "{name}/existing={existing}: the boundary failure wrote {added:?}"
+            );
         }
     }
 }
@@ -289,7 +297,7 @@ fn write_rejects_aliases_before_opening_jar_inputs() {
             plan(&recipe, &catalogue).is_err(),
             "accepted the aliased destinations {destinations:?}"
         );
-        assert_no_published_outputs(root.path());
+        assert_no_foreign_entries(root.path());
     }
 }
 
@@ -315,7 +323,7 @@ fn write_rejects_file_directory_collisions_across_independent_assets() {
             }
             let error = plan(&recipe, &catalogue).map(|_| ()).unwrap_err();
             assert!(format!("{error:#}").contains("destination collision"), "{error:#}");
-            assert_no_published_outputs(root.path());
+            assert_no_foreign_entries(root.path());
         }
     }
 }

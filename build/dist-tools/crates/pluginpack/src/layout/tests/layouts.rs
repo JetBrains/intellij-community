@@ -71,21 +71,52 @@ fn layout_entries_take_the_first_destination_skip_directories_and_refuse_a_link(
     expect_write_failure(&recipe, &archive_catalogue(&linked), "cannot contain the symbolic link");
 }
 
+/// The write puts each byte into its output: a layout tree from a decoded `.zip.zst`, a jar of layout entries and a
+/// tree copy leave no other entry beside the output.
 #[test]
-fn the_scratch_directory_is_gone_after_a_write() {
-    let root = temp();
-    write_file(root.path().join("source/resource.txt"), b"resource");
-    let layout = layout(&[Reference::artifact("tree")], vec![layout_asset("", &[0], None)]);
-    let written = write_execution(
-        &layout_tree_recipe("payload", layout),
-        &catalogue(vec![directory_artifact("tree", root.path().join("source"))]),
+fn the_parent_of_the_output_holds_only_the_outputs_after_a_write() {
+    let inputs = temp();
+    write_file(inputs.path().join("source/resource.txt"), b"resource");
+    let archive = inputs.path().join("assets.zip.zst");
+    write_zstd(
+        &archive,
+        &zip_bytes(&[zip_entry("bin/tool", "tool"), zip_entry("messages/Bundle.properties", "key")]),
     );
-    let leftovers: Vec<String> = fs::read_dir(written.output.parent().unwrap())
+    let tree = layout(
+        &[Reference::artifact("tree"), Reference::artifact("archive")],
+        vec![
+            layout_asset("", &[0], None),
+            layout_asset("", &[1], Some(archive_tree(0, Vec::new()))),
+        ],
+    );
+    let mut recipe = layout_tree_recipe("payload", tree);
+    recipe.assets.push(Asset::remainder("lib/layout.jar"));
+    recipe.operations.push(jar(
+        "lib/layout.jar",
+        vec![planfile::contract::Source::Layout(layout(
+            &[Reference::artifact("archive")],
+            vec![layout_asset("", &[0], Some(archive_tree(1, Vec::new())))],
+        ))],
+    ));
+    let catalogue = catalogue(vec![
+        directory_artifact("tree", inputs.path().join("source")),
+        file_artifact("archive", &archive),
+    ]);
+    let execution = plan(&recipe, &catalogue).unwrap_or_else(|error| panic!("plan: {error:#}"));
+    let root = temp();
+    execution
+        .write(&root.path().join("plugin"), &root.path().join("inventory.json"))
+        .unwrap_or_else(|error| panic!("write: {error:#}"));
+    let mut names: Vec<String> = fs::read_dir(root.path())
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .filter(|name| name.starts_with(".plugin-layout-"))
         .collect();
-    assert!(leftovers.is_empty(), "left a layout scratch directory: {leftovers:?}");
+    names.sort();
+    assert_eq!(names, ["inventory.json", "plugin"]);
+    assert_content(&root.path().join("plugin/payload/bin/tool"), "tool");
+    assert_content(&root.path().join("plugin/payload/resource.txt"), "resource");
+    let (entries, _) = read_archive(&root.path().join("plugin/lib/layout.jar"));
+    assert_eq!(entries, ["tool", "Bundle.properties", "__index__"]);
 }
 
 /// The CIDR `filePatterns` rules: an ordered list where `!` excludes, the last match decides, and a list with a positive
