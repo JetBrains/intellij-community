@@ -33,7 +33,11 @@ jvm_library(
         ["resources/**/*"],
     ),
     visibility = ["//visibility:public"],
-    exports = ["//plugins/gradle"],
+    exports = [
+        # do not sort,
+        "//plugins/gradle",
+        "//plugins/gradle/java/execution/events",
+    ],
     runtime_deps = [
         # do not sort,
         "//java/java-indexing-api:indexing",
@@ -49,6 +53,7 @@ jvm_library(
         # do not sort,
         "@lib//:kotlin-stdlib",
         "//plugins/gradle",
+        "//plugins/gradle/java/execution/events",
         "//plugins/gradle/jps-plugin:jps",
         "//platform/analysis-api:analysis",
         "//platform/code-style-api:codeStyle",

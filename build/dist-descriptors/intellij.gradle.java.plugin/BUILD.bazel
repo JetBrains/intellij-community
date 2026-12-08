@@ -39,6 +39,7 @@ dist_plugin_descriptor(
         "@community//plugins/gradle/gradle-dependency-updater:resources/intellij.gradle.dependencyUpdater.xml",
         "@community//plugins/gradle/intellij.gradle.analysis:resources/intellij.gradle.analysis.xml",
         "@community//plugins/gradle/java/coverage:resources/intellij.gradle.java.coverage.xml",
+        "@community//plugins/gradle/java/execution/events:resources/intellij.gradle.java.execution.events.xml",
         "@community//plugins/gradle/java/groovy/ml:resources/intellij.gradle.java.groovy.ml.xml",
         "@community//plugins/gradle/java/groovy/toml:resources/intellij.gradle.java.groovy.toml.xml",
         "@community//plugins/gradle/java/groovy:resources/intellij.gradle.java.groovy.xml",
@@ -60,6 +61,7 @@ dev_plugin(
         "//plugins/gradle/gradle-dependency-updater:dependencyUpdater_content_module_jar",
         "//plugins/gradle/intellij.gradle.analysis:analysis_content_module_jar",
         "//plugins/gradle/java/coverage:coverage_content_module_jar",
+        "//plugins/gradle/java/execution/events:events_content_module_jar",
         "//plugins/gradle/java/groovy/ml:ml_content_module_jar",
         "//plugins/gradle/java/groovy/toml:toml_content_module_jar",
         "//plugins/gradle/java/groovy:groovy_content_module_jar",
@@ -84,6 +86,7 @@ dev_plugin(
     main_module = "intellij.gradle.java.plugin",
     module_jar_paths = {
         "intellij.gradle.java": "lib/intellij.gradle.java.jar",
+        "intellij.gradle.java.execution.events": "lib/intellij.gradle.java.execution.events.jar",
     },
     modules = {
         "//plugins/gradle/java/plugin": "intellij.gradle.java.plugin",

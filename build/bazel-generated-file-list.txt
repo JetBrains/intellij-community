@@ -1470,6 +1470,7 @@ plugins/gradle/intellij.gradle.tests.quarantine.main intellij.gradle.tests.quara
 plugins/gradle/java intellij.gradle.java intellij.gradle.java.tests
 plugins/gradle/java/coverage intellij.gradle.java.coverage
 plugins/gradle/java/coverage/tests intellij.gradle.java.coverage.tests
+plugins/gradle/java/execution/events intellij.gradle.java.execution.events
 plugins/gradle/java/groovy intellij.gradle.java.groovy
 plugins/gradle/java/groovy/ml intellij.gradle.java.groovy.ml
 plugins/gradle/java/groovy/toml intellij.gradle.java.groovy.toml

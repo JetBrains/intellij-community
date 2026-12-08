@@ -18,6 +18,7 @@ dist_plugin(
         "intellij.gradle.java.groovy.ml": "//plugins/gradle/java/groovy/ml",
         "intellij.gradle.java.coverage": "//plugins/gradle/java/coverage",
         "intellij.gradle.java.properties": "//plugins/gradle/java/properties",
+        "intellij.gradle.java.execution.events": "//plugins/gradle/java/execution/events",
     },
     main_module = "intellij.gradle.java.plugin",
     module_labels = {"intellij.gradle.java.plugin": "//plugins/gradle/java/plugin"},
@@ -58,6 +59,7 @@ ij_plugin(
         "//plugins/gradle/java/groovy/ml",
         "//plugins/gradle/java/coverage",
         "//plugins/gradle/java/properties",
+        "//plugins/gradle/java/execution/events",
     ] + select({
         "@community//build:is_inside_ultimate": [
             "@@//plugins/gradle/profiler",

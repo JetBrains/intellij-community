@@ -1,0 +1,49 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.gradle.java.execution.events` start
+content_module_jar(module = ":events")
+### auto-generated section `dev intellij.gradle.java.execution.events` end
+
+### auto-generated section `build intellij.gradle.java.execution.events` start
+jvm_library(
+    name = "events",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.gradle.java.execution.events",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//platform/core-api:core",
+        "//platform/core-impl",
+        "//platform/extensions",
+        "//platform/util",
+        "//platform/platform-api:ide",
+        "//platform/smRunner",
+        "//platform/external-system-api:externalSystem",
+        "//java/execution/impl",
+        "//java/java-psi-api:psi",
+    ],
+)
+### auto-generated section `build intellij.gradle.java.execution.events` end
+
+### auto-generated section `iml intellij.gradle.java.execution.events` start
+jps_module(
+    name = "intellij.gradle.java.execution.events",
+    descriptors = ["resources/intellij.gradle.java.execution.events.xml"],
+    target = "events",
+)
+### auto-generated section `iml intellij.gradle.java.execution.events` end
