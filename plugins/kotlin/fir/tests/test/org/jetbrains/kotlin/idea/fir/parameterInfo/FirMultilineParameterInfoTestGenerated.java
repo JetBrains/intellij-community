@@ -308,9 +308,34 @@ public abstract class FirMultilineParameterInfoTestGenerated extends AbstractFir
             runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithReceiverArgument.kt");
         }
 
+        @TestMetadata("FunctionalValueWithReceiverBacktickName.kt")
+        public void testFunctionalValueWithReceiverBacktickName() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithReceiverBacktickName.kt");
+        }
+
         @TestMetadata("FunctionalValueWithReceiverExplicitInvoke.kt")
         public void testFunctionalValueWithReceiverExplicitInvoke() throws Exception {
             runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithReceiverExplicitInvoke.kt");
+        }
+
+        @TestMetadata("FunctionalValueWithReceiverNamedParameter.kt")
+        public void testFunctionalValueWithReceiverNamedParameter() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithReceiverNamedParameter.kt");
+        }
+
+        @TestMetadata("FunctionalValueWithReceiverNullable.kt")
+        public void testFunctionalValueWithReceiverNullable() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithReceiverNullable.kt");
+        }
+
+        @TestMetadata("FunctionalValueWithReceiverSuspend.kt")
+        public void testFunctionalValueWithReceiverSuspend() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithReceiverSuspend.kt");
+        }
+
+        @TestMetadata("FunctionalValueWithReceiverTypeAlias.kt")
+        public void testFunctionalValueWithReceiverTypeAlias() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/FunctionalValueWithReceiverTypeAlias.kt");
         }
 
         @TestMetadata("InheritedFunctions.kt")
