@@ -241,7 +241,7 @@ public class EntityStorageSerializerImpl(
         val storage = ImmutableEntityStorageImpl(entitiesBarrel, refsTable, storageIndexes)
         val builder = MutableEntityStorageImpl(storage)
 
-        if (populateChangeLog) {
+        if (populateChangeLog) { // todo: looks like it can be dropped completely
           builder.entitiesByType.entityFamilies.forEach { family ->
             family?.entities?.asSequence()?.filterNotNull()?.forEach { entityData ->
               builder.changeLog.addAddEvent(entityData.createEntityId(), entityData)
