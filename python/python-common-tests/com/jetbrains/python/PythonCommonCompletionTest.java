@@ -863,6 +863,12 @@ public abstract class PythonCommonCompletionTest extends PythonCommonTestCase {
     doTest();
   }
 
+  // PY-91608
+  @Test
+  public void testLazyModulesReferenceImport() {
+    doTest();
+  }
+
   @Test
   public void testOldStyleClassAttributes() {
     doTest();

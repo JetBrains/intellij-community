@@ -4,10 +4,8 @@ package com.jetbrains.python.documentation.docstrings
 import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.lang.injection.InjectedLanguageManager
 import com.intellij.openapi.util.TextRange
-import com.intellij.psi.ElementManipulators
 import com.intellij.psi.PsiComment
 import com.intellij.psi.PsiElement
-import com.intellij.psi.PsiPolyVariantReferenceBase
 import com.intellij.psi.PsiReference
 import com.intellij.psi.ResolveResult
 import com.intellij.psi.impl.source.resolve.ResolveCache
@@ -21,6 +19,7 @@ import com.jetbrains.python.psi.PyFile
 import com.jetbrains.python.psi.PyQualifiedNameOwner
 import com.jetbrains.python.psi.PyStringLiteralExpression
 import com.jetbrains.python.psi.impl.ResolveResultList
+import com.jetbrains.python.psi.impl.references.PyQualifiedNameTextReferenceBase
 import com.jetbrains.python.psi.resolve.PyResolveUtil
 import com.jetbrains.python.psi.resolve.QualifiedNameFinder
 import com.jetbrains.python.psi.resolve.RatedResolveResult
@@ -43,11 +42,10 @@ import java.util.regex.Pattern
 internal class PySphinxReference(
   element: PsiElement,
   rangeInElement: TextRange,
-  /** The range of the target from its first component through this component. A move rewrites it. */
-  private val prefixRange: TextRange,
+  prefixRange: TextRange,
   private val qualifiedName: QualifiedName,
   private val soft: Boolean,
-) : PsiPolyVariantReferenceBase<PsiElement>(element, rangeInElement), PsiReferenceEx {
+) : PyQualifiedNameTextReferenceBase<PsiElement>(element, rangeInElement, prefixRange), PsiReferenceEx {
 
   /**
    * The reference to the first component of a dotted target, or `null` when the target has one component.
@@ -82,27 +80,11 @@ internal class PySphinxReference(
 
   override fun isSoft(): Boolean = soft
 
-  override fun handleElementRename(newElementName: String): PsiElement {
-    // A module rename carries a ".py" or a ".pyi" suffix that must not appear in the qualified name.
-    val name = newElementName.removeSuffix(PyNames.DOT_PY).removeSuffix(PyNames.DOT_PYI)
-    return super.handleElementRename(name)
-  }
-
-  /**
-   * Rewrites the target path when the referenced object moves to another module. Only the components up to this one
-   * change, so a move of the module in `` :py:class:`pkg.mod.Foo` `` keeps the `Foo` tail.
-   */
-  override fun bindToElement(element: PsiElement): PsiElement? {
-    if (element == resolve()) return getElement()
-    val newName = canonicalName(element) ?: return null
-    return ElementManipulators.handleContentChange(getElement(), prefixRange, newName.toString())
-  }
-
   /**
    * Returns the path through which [target] is imported. A class that `pkg/_impl.py` defines and `pkg/__init__.py`
    * re-exports gets `pkg.Foo`, not `pkg._impl.Foo`. A class member keeps its path inside the top-level declaration.
    */
-  private fun canonicalName(target: PsiElement): QualifiedName? {
+  override fun computeQualifiedName(target: PsiElement): QualifiedName? {
     if (target is PyFile) return QualifiedNameFinder.findCanonicalImportPath(target, element)
     if (target !is PyQualifiedNameOwner) return null
     val path = ArrayDeque<String>()

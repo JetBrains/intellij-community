@@ -46,6 +46,7 @@ import static com.jetbrains.python.fixtures.PyTestFixtures.pyTestProjectFixture;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestApplication
 @TestDataPath("$PROJECT_ROOT/community/python/testData")
@@ -305,6 +306,14 @@ public class PyFindUsagesTest {
   public void testChildClassAttributeHasPyiStub() {
     final Collection<UsageInfo> usages = findMultiFileUsages("child.py");
     assertEquals(2, usages.size());
+  }
+
+  @TestFor(issues = "PY-91608")
+  @Test
+  public void testModuleInLazyModules() {
+    final Collection<UsageInfo> usages = findMultiFileUsages("main.py");
+    assertEquals(2, usages.size());
+    assertTrue(ContainerUtil.exists(usages, u -> "helper.py".equals(u.getFile().getName())));
   }
 
   @TestFor(issues = "PY-92744", classes = PyQualifiedReference.class)

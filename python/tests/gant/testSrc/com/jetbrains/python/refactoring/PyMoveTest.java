@@ -584,6 +584,27 @@ public class PyMoveTest {
     doMoveFileTest("b.py", "pkg");
   }
 
+  @TestFor(issues = "PY-91608")
+  @Test
+  public void testMoveModuleInLazyModules() {
+    doMoveFileTest("pkg1/m1.py", "pkg2");
+  }
+
+  @TestFor(issues = "PY-91608")
+  @Test
+  public void testMovePackageInLazyModules() {
+    doMoveFileTest("pkg1", "pkg2");
+  }
+
+  @TestFor(issues = "PY-91608")
+  @Test
+  // Modules cannot be re-exported as classes and functions
+  // `pkg` re-exporting `mod` from `pkg/subpkg/mod.py` doesn't
+  // make it available for importing as `import pkg.mod` for `from pkg.mod import smth`.
+  public void testMoveReexportedModuleInLazyModules() {
+    doMoveFileTest("pkg/subpkg1/m1.py", "pkg/subpkg2");
+  }
+
   // PY-20100
   @Test
   public void testMoveDoesntMergeFromImportsAccordingToCodeStyle() {

@@ -54,6 +54,14 @@ public final class PyStdReferenceContributor extends PsiReferenceContributor {
       }
     });
 
+    registerClassAttributeReference(registrar, PyNames.LAZY_MODULES, new PsiReferenceProvider() {
+      @Override
+      public PsiReference @NotNull [] getReferencesByElement(@NotNull PsiElement element,
+                                                             @NotNull ProcessingContext context) {
+        return PyLazyModulesReference.createReferences((PyStringLiteralExpression)element);
+      }
+    });
+
     registerClassAttributeReference(registrar, PyNames.SLOTS, new PsiReferenceProvider() {
       @Override
       public PsiReference @NotNull [] getReferencesByElement(@NotNull PsiElement element,

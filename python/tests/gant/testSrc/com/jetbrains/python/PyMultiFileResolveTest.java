@@ -539,6 +539,12 @@ public class PyMultiFileResolveTest {
     resolve.get().assertResolvesTo(PyFile.class, "m1.py");
   }
 
+  // PY-91608
+  @Test
+  public void testLazyModulesReference() {
+    resolve.get().assertResolvesTo(PyFile.class, "m1.py");
+  }
+
   // PY-17941
   @Test
   public void testEmptyModuleNamesake() {

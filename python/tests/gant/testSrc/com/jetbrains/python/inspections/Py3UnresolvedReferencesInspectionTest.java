@@ -784,4 +784,10 @@ public class Py3UnresolvedReferencesInspectionTest {
     );
   }
 
+  @TestFor(issues="PY-91608")
+  @Test
+  public void testUnknownModuleInLazyModules() {
+    inspectionFixture.get().doTest();
+  }
+
 }

@@ -249,6 +249,24 @@ public class PyRenameTest {
     doMultiFileTest("module.py", "__init__.py");
   }
 
+  @TestFor(issues = "PY-91608")
+  @Test
+  public void testRenameModuleInLazyModules() {
+    doMultiFileTest("renamed.py", "__init__.py");
+  }
+
+  @TestFor(issues = "PY-91608")
+  @Test
+  public void testRenameSubmoduleInLazyModules() {
+    doMultiFileTest("renamed.py", "main.py");
+  }
+
+  @TestFor(issues = "PY-91608")
+  @Test
+  public void testRenamePackageInLazyModules() {
+    doMultiFileTest("pkg2", "main.py");
+  }
+
   // PY-3991
   @Test
   public void testRenamePackageUpdatesFirstFormImports() {
