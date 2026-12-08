@@ -6536,6 +6536,26 @@ class PyTypeAnnotationTest : PyCodeInsightTestCase() {
   )
 
   @Test
+  @TestFor(issues = ["PY-94137"])
+  fun `generic base with a quoted bare reference to its subclass`() = test(
+    """
+    from model import Node
+
+    node: Node
+    #\ TYPE Node[int]
+    """.trimIndent(),
+    "model.py" to """
+      from typing import Generic, TypeVar
+
+      T = TypeVar("T", default=int)
+      U = TypeVar("U")
+
+      class Base(Generic[U, T]): ...
+      class Node(Base["Node", T]): ...
+      """.trimIndent(),
+  )
+
+  @Test
   @TestFor(issues = ["PY-87570"])
   fun `nested function uses type variables from return type of outer function through generic alias`() = test(
     """

@@ -1818,17 +1818,15 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
             // we want to parameterize it with its type parameters defaults already here.
             // We need this check for the type argument list because getParameterizedType() relies on getClassType() for
             // getting the type corresponding to the subscription expression operand.
-            val stubRetainedContext: PsiElement = getStubRetainedTypeHintContext(typeHint)
             val shouldParameterize = run {
               val isTopLevelExpression = PsiTreeUtil.skipParentsOfType(typeHint, PyParenthesizedExpression::class.java) is PyStatement
               (!isTopLevelExpression || parameterizeTopLevel) // old style alias
             }
             if (
               shouldParameterize &&
-              type is PyClassType
-              && !(stubRetainedContext is PyClass ||
-                   PsiTreeUtil.getStubOrPsiParentOfType(stubRetainedContext, ScopeOwner::class.java) is PyClass)
-              && (typeHint.parent as? PySubscriptionExpression)?.operand != typeHint &&
+              type is PyClassType &&
+              (typeHint.parent as? PySubscriptionExpression)?.operand != typeHint &&
+              !isTypeHintInClassScope(typeHint) &&
               isGeneric(type, context.typeContext)
             ) {
               val parameterized = parameterizeType(type, context.typeContext)
@@ -1842,6 +1840,16 @@ class PyTypingTypeProvider : PyTypeProviderWithCustomContext<Context?>() {
         }
       }
       return null
+    }
+
+    private fun isTypeHintInClassScope(typeHint: PsiElement): Boolean {
+      var anchor = getStubRetainedTypeHintContext(typeHint)
+      // A quoted base argument has its own fragment inside the fragment for the base class expression.
+      while (true) {
+        val fragment = anchor.containingFile as? PyExpressionCodeFragment ?: break
+        anchor = fragment.context ?: break
+      }
+      return anchor is PyClass || PsiTreeUtil.getStubOrPsiParentOfType(anchor, ScopeOwner::class.java) is PyClass
     }
 
     private fun getOptionalType(element: PsiElement, context: Context): Ref<PyType?>? {
