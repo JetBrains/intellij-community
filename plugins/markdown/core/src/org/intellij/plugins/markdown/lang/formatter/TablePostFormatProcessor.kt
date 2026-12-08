@@ -50,10 +50,8 @@ internal class TablePostFormatProcessor : PostFormatProcessor {
       .asSequence()
       .filterIsInstance<MarkdownTable>()
       .filter { rangeToReformat.intersects(it.textRange) }
-      .forEach { table ->
-        processTable(table, document, tableStyle)
-        PsiDocumentManager.getInstance(source.project).commitDocument(document)
-      }
+      .forEach { table -> processTable(table, document, tableStyle) }
+    PsiDocumentManager.getInstance(source.project).commitDocument(document)
     return source.textRange
   }
 

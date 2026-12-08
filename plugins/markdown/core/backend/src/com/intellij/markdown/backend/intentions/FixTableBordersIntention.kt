@@ -64,13 +64,7 @@ internal class FixTableBordersIntention: IntentionAndQuickFixAction() {
     val document = editor?.document ?: file.viewProvider.document ?: return
     if (!table.isCorrectlyFormatted(tableStyle)) {
       PsiDocumentManager.getInstance(project).doPostponedOperationsAndUnblockDocument(document)
-      TableFormattingUtils.reformatAllColumns(
-        table,
-        document,
-        tableStyle,
-        trimToMaxContent = true,
-        preventExpand = false,
-      )
+      TableFormattingUtils.reformatAllColumns(table, document, tableStyle, trimToMaxContent = true)
     }
   }
 

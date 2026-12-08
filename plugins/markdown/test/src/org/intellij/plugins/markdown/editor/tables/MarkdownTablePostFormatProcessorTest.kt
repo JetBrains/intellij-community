@@ -125,6 +125,20 @@ class MarkdownTablePostFormatProcessorTest {
   }
 
   @Test
+  fun `tab width uses start column after previous columns are realigned`(): Unit = timeoutRunBlocking {
+    withContext(Dispatchers.EDT) {
+      runWithTemporaryStyleSettings(myFixture.project) { settings ->
+        settings.getIndentOptions(MarkdownFileType.INSTANCE).TAB_SIZE = 4
+        checkStyle(
+          TableStyle.ALIGNED,
+          "| aaaaaaaa | x |\n|---|---|\n| b | `p\tq` |",
+          "| aaaaaaaa | x     |\n|----------|-------|\n| b        | `p\tq` |",
+        )
+      }
+    }
+  }
+
+  @Test
   fun `compact table`(): Unit = doStyleTest(
     TableStyle.COMPACT,
     """

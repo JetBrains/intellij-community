@@ -7,11 +7,10 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.util.TextRange
-import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.util.startOffset
 import com.intellij.util.DocumentUtil
 import com.intellij.util.SmartList
-import org.intellij.plugins.markdown.editor.tables.TableUtils.columnsIndices
+import org.intellij.plugins.markdown.editor.tables.TableUtils.columnsCount
 import org.intellij.plugins.markdown.editor.tables.TableUtils.getColumnAlignment
 import org.intellij.plugins.markdown.editor.tables.TableUtils.getColumnCells
 import org.intellij.plugins.markdown.editor.tables.TableUtils.isHeaderRow
@@ -40,8 +39,13 @@ object TableFormattingUtils {
       TableCharacterWidthUtils.calculateDisplayWidth(content, startColumn + padding, tabSize)
   }
 
-  private fun buildCellState(range: TextRange, document: Document, carets: Iterable<Caret>, tabSize: Int): CellContentState {
-    val startColumn = TableCharacterWidthUtils.calculateStartColumn(document, range.startOffset, tabSize)
+  private fun buildCellState(
+    range: TextRange,
+    document: Document,
+    carets: Iterable<Caret>,
+    tabSize: Int,
+    startColumn: Int = TableCharacterWidthUtils.calculateStartColumn(document, range.startOffset, tabSize),
+  ): CellContentState {
     val caretsInside = carets.filter { range.containsOffset(it.offset) }.sortedBy { it.offset }.toTypedArray()
     val content = document.charsSequence.substring(range.startOffset, range.endOffset)
     if (caretsInside.isEmpty()) {
@@ -199,19 +203,61 @@ object TableFormattingUtils {
     document: Document,
     tableStyle: TableStyle,
     trimToMaxContent: Boolean = true,
-    preventExpand: Boolean = false,
     carets: Iterable<Caret> = emptyList(),
   ) {
-    val columnsIndices = table.columnsIndices
-    val tableOffset = table.startOffset
-    for (columnIndex in columnsIndices) {
-      PsiDocumentManager.getInstance(table.project).commitDocument(document)
-      val currentTable = TableUtils.findTable(table.containingFile, tableOffset) ?: break
-      if (columnIndex !in currentTable.columnsIndices) {
-        break
-      }
-      currentTable.reformatColumnOnChange(document, carets, columnIndex, trimToMaxContent, tableStyle, preventExpand)
+    val separatorRow = table.separatorRow ?: return
+    val columnsCount = table.columnsCount
+    val tabSize = CodeStyle.getIndentOptions(table.containingFile).TAB_SIZE
+    val rows = table.getRows(true).map { it.cells.take(columnsCount) }
+    val rowStartColumns = rows.map { cells ->
+      val firstCell = cells.firstOrNull() ?: return@map 0
+      TableCharacterWidthUtils.calculateStartColumn(document, firstCell.startOffset, tabSize)
     }
+    val states = rows.map { arrayOfNulls<CellContentState>(it.size) }
+    val widths = IntArray(columnsCount)
+    var columnShift = 0
+    for (columnIndex in 0 until columnsCount) {
+      val cells = ArrayList<MarkdownTableCell>(rows.size)
+      val cellsStates = ArrayList<CellContentState>(rows.size)
+      for ((rowIndex, rowCells) in rows.withIndex()) {
+        val cell = rowCells.getOrNull(columnIndex) ?: continue
+        val state = buildCellState(cell.textRange, document, carets, tabSize, rowStartColumns[rowIndex] + columnShift)
+        states[rowIndex][columnIndex] = state
+        cells.add(cell)
+        cellsStates.add(state)
+      }
+      if (tableStyle == TableStyle.ALIGNED) {
+        val separatorCellRange = separatorRow.getCellRange(columnIndex)!!
+        val separatorRangeWithCaret = separatorCellRange.takeIf { carets.any { separatorCellRange.containsOffset(it.offset) } }
+        widths[columnIndex] = calculateContentsMaxWidth(cells, cellsStates, separatorRangeWithCaret, trimToMaxContent)
+      }
+      columnShift += widths[columnIndex] + 1
+    }
+    val alignments = (0 until columnsCount).map { table.getColumnAlignment(it) }
+    val useBulkMode = rows.sumOf { it.size } > BULK_REFORMAT_CELL_COUNT_THRESHOLD
+    val delayedCaretMoves = if (useBulkMode) DelayedCaretMoves(document) else null
+    DocumentUtil.executeInBulk(document, useBulkMode) {
+      for (rowIndex in rows.indices.reversed()) {
+        if (rowIndex == 0) {
+          for (columnIndex in (0 until columnsCount).reversed()) {
+            processSeparator(document, separatorRow, columnIndex, widths[columnIndex], tableStyle, preventExpand = false)
+          }
+        }
+        for (columnIndex in rows[rowIndex].indices.reversed()) {
+          processCell(
+            document,
+            rows[rowIndex][columnIndex],
+            checkNotNull(states[rowIndex][columnIndex]),
+            widths[columnIndex],
+            alignments[columnIndex],
+            tableStyle,
+            preventExpand = false,
+            delayedCaretMoves,
+          )
+        }
+      }
+    }
+    delayedCaretMoves?.moveCarets()
   }
 
   fun MarkdownTable.isSoftWrapping(editor: Editor): Boolean {
