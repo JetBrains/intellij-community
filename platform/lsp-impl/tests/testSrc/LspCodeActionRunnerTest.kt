@@ -62,7 +62,7 @@ internal class LspCodeActionRunnerTest {
     val virtualFile = codeInsightFixture.configureByText("supported.txt", "foo bar").virtualFile
     awaitFileOpenedByLspServer(project, virtualFile)
     val runner = LspCodeActionRunner.getInstance()
-    val client = clients(virtualFile).single()
+    val client = fakeLspIntegration.client
     assertTrue(runner.supportsCodeActionKind(client, virtualFile, ACCESSORS))
     assertTrue(runner.supportsCodeActionKind(client, virtualFile, GETTERS))
     assertFalse(runner.supportsCodeActionKind(client, virtualFile, "source.generate.constructors"))
