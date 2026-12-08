@@ -268,7 +268,9 @@ final class DocumentFoldingInfo implements CodeFoldingState {
         expanded = true;
       }
     }
-    ZOMBIE_REGION_KEY.set(region, null);
+    if (!CodeFoldingManagerImpl.isFrontendCreated(region)) {
+      ZOMBIE_REGION_KEY.set(region, null);
+    }
     region.setExpanded(expanded);
   }
 

@@ -276,6 +276,38 @@ class DocumentFoldingInfoTest {
     }
   }
 
+  @Test
+  fun `the restore keeps the zombie mark of a folding pass region`(): Unit = timeoutRunBlocking {
+    val passStart = TEXT.indexOf("System.out.println(1)")
+    val otherStart = TEXT.indexOf("System.out.println(2)")
+    val length = "System".length
+    withEditor { editor ->
+      initializeFoldings(editor)
+      withContext(Dispatchers.EDT) {
+        var passZombie: FoldRegion? = null
+        var otherZombie: FoldRegion? = null
+        editor.foldingModel.runBatchFoldingOperation {
+          passZombie = editor.foldingModel.addFoldRegion(passStart, passStart + length, "pass")
+          otherZombie = editor.foldingModel.addFoldRegion(otherStart, otherStart + length, "other")
+        }
+        val pass = requireNotNull(passZombie)
+        val other = requireNotNull(otherZombie)
+        pass.putUserData(FoldingKeys.ZOMBIE_REGION_KEY, true)
+        CodeFoldingManagerImpl.markAsFrontendCreated(pass)
+        other.putUserData(FoldingKeys.ZOMBIE_REGION_KEY, true)
+        val infos = listOf(
+          DocumentFoldingInfo.FoldingInfo("pass", pass.textRange, false),
+          DocumentFoldingInfo.FoldingInfo("other", other.textRange, false),
+        )
+        editor.foldingModel.runBatchFoldingOperation {
+          DocumentFoldingInfo.applyFoldingExpandedState(editor, infos)
+        }
+        assertThat(FoldingKeys.ZOMBIE_REGION_KEY.isIn(pass)).isTrue()
+        assertThat(FoldingKeys.ZOMBIE_REGION_KEY.isIn(other)).isFalse()
+      }
+    }
+  }
+
   private suspend fun collapsedState(): Element = withEditor { editor ->
     initializeFoldings(editor)
     withContext(Dispatchers.EDT) {
