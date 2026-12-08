@@ -32,7 +32,7 @@ import kotlinx.serialization.json.JsonObject
  * call runs, a document of the IDE merges a change on the disk, as it does for an MCP session.
  */
 internal suspend fun callToolInProcess(
-  service: McpServerServiceImpl,
+  service: McpServerService,
   options: McpServerService.McpSessionOptions,
   projectPath: String,
   clientInfo: ClientInfo,
@@ -40,7 +40,7 @@ internal suspend fun callToolInProcess(
   arguments: JsonObject,
   elicitationProvider: McpElicitationProvider?,
 ): McpToolCallResult {
-  val invocationMode = options.invocationMode ?: McpToolFilterSettings.getInstance().effectiveInvocationMode
+  val invocationMode = options.invocationMode ?: McpToolFilterSettings.getInstance().invocationMode
   val tools = sessionTools(service, options, invocationMode)
   // A routed tool is reachable only through the router, as in a session, which lists only the direct tools.
   val tool = tools.direct.firstOrNull { it.descriptor.name == toolName } ?: return McpToolCallResult.error("Tool '$toolName' not found")
@@ -60,7 +60,7 @@ internal suspend fun callToolInProcess(
     return McpToolCallResult.error(t.message ?: "The project $projectPath of the call does not resolve")
   }
   val callInfo = McpCallInfo(
-    callId = McpServerServiceImpl.callId.getAndAdd(1),
+    callId = McpServerService.callId.getAndAdd(1),
     clientInfo = clientInfo,
     project = project,
     mcpToolDescriptor = tool.descriptor,
@@ -91,7 +91,7 @@ private class SessionTools(@JvmField val direct: List<McpTool>, @JvmField val ro
 
 /** The tools of a session of [options] in [invocationMode], as `McpSessionHandler` reads them. */
 private suspend fun sessionTools(
-  service: McpServerServiceImpl,
+  service: McpServerService,
   options: McpServerService.McpSessionOptions,
   invocationMode: McpSessionInvocationMode,
 ): SessionTools {

@@ -17,7 +17,6 @@ import com.intellij.mcpserver.elicitation.TextElicitationFormRenderer
 import com.intellij.mcpserver.elicitation.buildElicitationForm
 import com.intellij.mcpserver.elicitation.elicitationProvider
 import com.intellij.mcpserver.mcpDispatchedToolOrNull
-import com.intellij.mcpserver.setRouterControls
 import com.intellij.mcpserver.testFramework.withRegisteredTestTools
 import com.intellij.mcpserver.toolsets.general.UniversalToolset
 import kotlinx.coroutines.Dispatchers
@@ -30,24 +29,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.serializer
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 /** [McpServerService.callTool] runs a tool of a session in this process, with no server and no MCP session. */
 class McpInProcessToolCallTest : GeneralMcpToolsetTestBase() {
-  private var routerControls: AutoCloseable? = null
-
-  @BeforeEach
-  fun enableRouter() {
-    routerControls = setRouterControls(true)
-  }
-
-  @AfterEach
-  fun restoreRouter() {
-    routerControls?.close()
-  }
-
   @Test
   fun the_router_reaches_a_tool_of_the_allow_list(): Unit = runBlocking(Dispatchers.Default) {
     val result = call(UniversalToolset::execute_tool.name, command("reformat_file --files '[\"src/Main.java\"]'"))
