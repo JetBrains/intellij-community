@@ -503,6 +503,8 @@ class FrontendXDebuggerSession(
   override fun setCurrentStackFrame(executionStack: XExecutionStack, frame: XStackFrame, isTopFrame: Boolean) {
     frame as FrontendXStackFrame
     executionStack as FrontendXExecutionStack
+    val suspendContext = getCurrentSuspendContext() ?: return
+    if (!suspendContext.hasExecutionStack(executionStack)) return
     isTopFrameSelected = isTopFrame
     currentExecutionStack = executionStack
 
@@ -515,7 +517,6 @@ class FrontendXDebuggerSession(
     // That's why callers should call this method only if the 'frame change' event is actually needed
     // or check whether the frame is currently the same instead.
     currentStackFrame.value = StackFrameUpdate.notifyChanged(frame)
-    val suspendContext = getCurrentSuspendContext() ?: return
     suspendContext.lifetimeScope.launch {
       XDebugSessionApi.getInstance().setCurrentStackFrame(id, suspendContext.id, executionStack.id, frame.id, isTopFrame)
     }

@@ -23,6 +23,11 @@ internal class FrontendXExecutionStacksStorage : AbstractCoroutineContextElement
   fun getOrCreateExecutionStack(id: XExecutionStackId, create: () -> FrontendXExecutionStack): FrontendXExecutionStack {
     return cache.computeIfAbsent(id) { create() }
   }
+
+  /** Returns whether this storage holds [stack]. */
+  fun hasExecutionStack(stack: FrontendXExecutionStack): Boolean {
+    return cache[stack.id] === stack
+  }
 }
 
 internal fun CoroutineScope.getOrCreateExecutionStack(stackDto: XExecutionStackDto, project: Project): FrontendXExecutionStack {
@@ -32,4 +37,11 @@ internal fun CoroutineScope.getOrCreateExecutionStack(stackDto: XExecutionStackD
   return storage.getOrCreateExecutionStack(stackDto.executionStackId) {
     FrontendXExecutionStack(stackDto, project, this)
   }
+}
+
+internal fun CoroutineScope.hasExecutionStack(stack: FrontendXExecutionStack): Boolean {
+  val storage = coroutineContext[FrontendXExecutionStacksStorage]
+  requireNotNull(storage) { "ExecutionStacksStorage not found" }
+
+  return storage.hasExecutionStack(stack)
 }

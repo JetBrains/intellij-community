@@ -6,6 +6,7 @@ import com.intellij.platform.debugger.impl.frontend.storage.FrontendXExecutionSt
 import com.intellij.platform.debugger.impl.frontend.storage.FrontendXStackFramesStorage
 import com.intellij.platform.debugger.impl.frontend.storage.getOrCreateExecutionStack
 import com.intellij.platform.debugger.impl.frontend.storage.getOrCreateStackFrame
+import com.intellij.platform.debugger.impl.frontend.storage.hasExecutionStack
 import com.intellij.platform.debugger.impl.rpc.ErrorOccurredEvent
 import com.intellij.platform.debugger.impl.rpc.NewExecutionStacksEvent
 import com.intellij.platform.debugger.impl.rpc.XDebugSessionApi
@@ -56,6 +57,10 @@ internal class FrontendXSuspendContext(
 
   fun getOrCreateExecutionStack(stackDto: XExecutionStackDto): FrontendXExecutionStack {
     return lifetimeScope.getOrCreateExecutionStack(stackDto, project)
+  }
+
+  fun hasExecutionStack(stack: FrontendXExecutionStack): Boolean {
+    return lifetimeScope.hasExecutionStack(stack)
   }
 
   fun cancel() {
