@@ -220,12 +220,12 @@ public class PyStatementListElementType extends IReparseableElementType implemen
 
   @Override
   public ASTNode createNode(CharSequence text) {
-    return PyPsiElementFactory.current().createStatementListNode(this, text);
+    return PyPsiElementFactory.getInstance().createStatementListNode(this, text);
   }
 
   @Override
   public @NotNull ASTNode createCompositeNode() {
-    return PyPsiElementFactory.current().createStatementListNode(this, null);
+    return PyPsiElementFactory.getInstance().createStatementListNode(this, null);
   }
 
   /**

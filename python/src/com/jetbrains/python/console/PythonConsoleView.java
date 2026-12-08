@@ -141,7 +141,7 @@ public final class PythonConsoleView extends LanguageConsoleImpl implements Obse
   }
 
   private static @NotNull Helper createHelper(@NotNull Project project, String title) {
-    return new Helper(project, Objects.requireNonNull(PsiUtilCore.getVirtualFile(PyPsiElementFactory.current().createExpressionCodeFragment(project, title + ".py", "", true))));
+    return new Helper(project, Objects.requireNonNull(PsiUtilCore.getVirtualFile(PyPsiElementFactory.getInstance().createExpressionCodeFragment(project, title + ".py", "", true))));
   }
 
 
@@ -152,7 +152,7 @@ public final class PythonConsoleView extends LanguageConsoleImpl implements Obse
   public PythonConsoleView(final Project project, final String title, final @Nullable PythonInterpreter interpreter, final boolean testMode) {
     super(createHelper(project, title));
     try {
-      myHistoryPsiFile = PyPsiElementFactory.current().createExpressionCodeFragment(project, "dummy.py", "", true);
+      myHistoryPsiFile = PyPsiElementFactory.getInstance().createExpressionCodeFragment(project, "dummy.py", "", true);
       if (PsiUtilCore.getPsiFile(project, getVirtualFile()) instanceof PyAstExpressionCodeFragment codeFragment) {
         codeFragment.setContext(myHistoryPsiFile);
       }

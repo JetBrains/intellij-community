@@ -87,7 +87,7 @@ internal class PyConsoleSpecificOptionsPanel(private val project: Project) {
   }
 
   private fun createDocument(project: Project, text: String): Document {
-    val fragment = PyPsiElementFactory.current().createExpressionCodeFragment(project, "start_script.py", text.trim(), true)
+    val fragment = PyPsiElementFactory.getInstance().createExpressionCodeFragment(project, "start_script.py", text.trim(), true)
     return requireNotNull(PsiDocumentManager.getInstance(project).getDocument(fragment))
   }
 }

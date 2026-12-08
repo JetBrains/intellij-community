@@ -31,7 +31,7 @@ open class PyAstFileElementType(language: Language) : IFileElementType(language)
     fun parseFileContents(fileElementType: IFileElementType, chameleon: ASTNode): ASTNode? {
       val psi = chameleon.psi ?: return null
       val languageLevel = languageLevelOf(psi)
-      PyPsiElementFactory.current().parseFileContents(chameleon, languageLevel)?.let { return it }
+      PyPsiElementFactory.getInstance().parseFileContents(chameleon, languageLevel)?.let { return it }
 
       val project = psi.project
       val language = fileElementType.language

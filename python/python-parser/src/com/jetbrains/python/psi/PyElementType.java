@@ -36,14 +36,14 @@ public class PyElementType extends IElementType implements PyPsiCreatingElementT
   }
 
   /**
-   * An element type that asks {@link PyPsiElementFactory#current()} for its PSI class each time it creates an element.
+   * An element type that asks {@link PyPsiElementFactory#getInstance()} for its PSI class each time it creates an element.
    * {@code constructor} picks the creator from the factory, for example {@code PyPsiElementFactory::getArgumentListConstructor}.
    */
   public static @NotNull PyElementType viaFactory(
     @NotNull @NonNls String debugName,
     @NotNull Function<? super PyPsiElementFactory, ? extends Function<? super ASTNode, ? extends PsiElement>> constructor
   ) {
-    return new PyElementType(debugName, node -> constructor.apply(PyPsiElementFactory.current()).apply(node));
+    return new PyElementType(debugName, node -> constructor.apply(PyPsiElementFactory.getInstance()).apply(node));
   }
 
   @Override

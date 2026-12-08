@@ -13,7 +13,7 @@ import org.jetbrains.annotations.ApiStatus
 class PythonASTFactory : ASTFactory() {
   override fun createLeaf(type: IElementType, text: CharSequence): LeafElement? {
     if (PyTokenTypes.STRING_NODES.contains(type)) {
-      return PyPsiElementFactory.current().createStringLeaf(type, text)
+      return PyPsiElementFactory.getInstance().createStringLeaf(type, text)
     }
     return super.createLeaf(type, text)
   }

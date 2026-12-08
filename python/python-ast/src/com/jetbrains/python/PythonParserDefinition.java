@@ -67,7 +67,7 @@ public class PythonParserDefinition implements ParserDefinition {
 
   @Override
   public @NotNull PsiFile createFile(@NotNull FileViewProvider viewProvider) {
-    return PyPsiElementFactory.current().createPythonFile(viewProvider);
+    return PyPsiElementFactory.getInstance().createPythonFile(viewProvider);
   }
 
   @Override

@@ -18,7 +18,7 @@ public final class PyiParserDefinition extends PythonParserDefinition {
 
   @Override
   public @NotNull PsiFile createFile(@NotNull FileViewProvider viewProvider) {
-    return PyPsiElementFactory.current().createPyiFile(viewProvider);
+    return PyPsiElementFactory.getInstance().createPyiFile(viewProvider);
   }
 
   @Override

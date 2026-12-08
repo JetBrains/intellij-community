@@ -141,6 +141,6 @@ abstract class PyPsiElementFactory {
 
   companion object {
     @JvmStatic
-    fun current(): PyPsiElementFactory = ApplicationManager.getApplication().service<PyPsiElementFactory>()
+    fun getInstance(): PyPsiElementFactory = ApplicationManager.getApplication().service<PyPsiElementFactory>()
   }
 }
