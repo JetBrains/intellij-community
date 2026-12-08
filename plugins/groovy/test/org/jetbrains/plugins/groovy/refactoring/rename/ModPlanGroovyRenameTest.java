@@ -223,6 +223,30 @@ public class ModPlanGroovyRenameTest {
     });
   }
 
+  /** The label of a map constructor is found by the search of the field and by the one of its setter, and is renamed. */
+  @Test
+  public void testPropertyInANamedArgumentIsRenamed() {
+    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.addFileToProject("Item.groovy", """
+      class Item {
+        int quantity
+      }
+      """);
+    PsiFile user = myFixture.addFileToProject("user.groovy", """
+      def item = new Item(quantity: 3)
+      println item.quantity
+      """);
+    PsiField quantity = findField("Item", "quantity");
+
+    rename(quantity, "amount");
+
+    ReadAction.runBlocking(() -> {
+      assertNotNull(findClass("Item").findFieldByName("amount", false), "the field kept the old name");
+      assertFileContains(user, "new Item(amount: 3)");
+      assertFileContains(user, "println item.amount");
+    });
+  }
+
   /** A caller that does not substitute gets a refusal too: no edit can write an implicit accessor. */
   @Test
   public void testImplicitAccessorWithNoSubstitutionIsRefused() {

@@ -1,6 +1,8 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.plugins.groovy.lang.resolve.references
 
+import com.intellij.openapi.util.TextRange
+import com.intellij.psi.ElementManipulators
 import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiClassType
@@ -31,6 +33,12 @@ class GrMapConstructorPropertyReference(element: GrArgumentLabel) : GroovyProper
     }
 
   override val propertyName: String get() = requireNotNull(element.name)
+
+  /**
+   * Computed on each call: the reference lives as long as its label, and a rename of the label changes the length of its name.
+   * The cached range of the base would keep the old length, so the ModPlan rename would not find the reference again after the write.
+   */
+  override fun getRangeInElement(): TextRange = ElementManipulators.getValueTextRange(element)
 
   override val argument: Argument? get() = (element.parent as GrNamedArgument).expression?.let(::ExpressionArgument)
 
