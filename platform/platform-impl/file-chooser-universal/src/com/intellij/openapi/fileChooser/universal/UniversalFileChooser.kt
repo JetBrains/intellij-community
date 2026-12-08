@@ -69,6 +69,7 @@ import com.intellij.platform.util.progress.ProgressState
 import com.intellij.platform.util.progress.RawProgressReporter
 import com.intellij.platform.util.progress.createProgressPipe
 import com.intellij.platform.util.progress.reportRawProgress
+import com.intellij.ui.ClientProperty
 import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.OnePixelSplitter
 import com.intellij.ui.PopupHandler
@@ -82,6 +83,7 @@ import com.intellij.ui.components.panels.VerticalLayout
 import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.AlignY
 import com.intellij.ui.dsl.builder.panel
+import com.intellij.ui.tree.ui.DefaultTreeUI
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.Consumer
 import com.intellij.util.SystemProperties
@@ -126,6 +128,7 @@ import java.awt.event.MouseEvent
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import java.util.function.Function
 import java.util.function.Predicate
 import java.util.function.Supplier
 import javax.swing.Icon
@@ -1159,6 +1162,8 @@ object UniversalFileChooser {
 
         tree.isRootVisible = false
         tree.showsRootHandles = true
+        // The tree must not expand a node whose expansion mounts a root.
+        ClientProperty.put(tree, DefaultTreeUI.AUTO_EXPAND_FILTER, Function<Any, Boolean> { isMountingNode(it) })
         tree.selectionModel.selectionMode = TreeSelectionModel.DISCONTIGUOUS_TREE_SELECTION
         contributor.getNoEntriesText()?.let { tree.emptyText.text = it }
         tree.addTreeWillExpandListener(object : TreeWillExpandListener {
@@ -1547,6 +1552,17 @@ object UniversalFileChooser {
       private fun isUnmountedRoot(nioPath: Path): Boolean? {
         val rootPath = findRootPath(nioPath) ?: return false
         return mountStatusCache[rootPath]?.let{ it == MountStatus.Unmounted }
+      }
+
+      /**
+       * Tells if an expansion of [node] mounts a root.
+       * This holds for a virtual root, for a node under an unmounted root, and for a node under a root with an unknown status.
+       */
+      private fun isMountingNode(node: Any?): Boolean {
+        if (node !is NioFileNode) return false
+        if (fileTree.isVirtualRoot(node)) return true
+        val nioPath = node.path ?: return false
+        return isUnmountedRoot(nioPath) ?: true
       }
 
       private fun isUnderUnmountedRoot(treePath: TreePath): Boolean? {

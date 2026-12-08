@@ -331,6 +331,8 @@ class NioFileSystemTree(
     return fileTreeModel.getVirtualRoot(component)
   }
 
+  internal fun isVirtualRoot(node: NioFileNode): Boolean = fileTreeModel.getVirtualRoot(node) != null
+
   fun getVirtualRoot(treePath: TreePath): UniversalFileChooserContributor.Root? {
     val component = treePath.lastPathComponent as? NioFileNode ?: return null
     return fileTreeModel.getVirtualRoot(component)

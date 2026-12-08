@@ -9,6 +9,7 @@ import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.Icon
+import javax.swing.tree.TreePath
 
 /**
  * A tree node backed by a [Path].
@@ -52,6 +53,13 @@ open class NioFileNode internal constructor(val path: Path?) {
   internal fun updateSymlink(symlink: Boolean): Boolean = symlink != symlinkRef.getAndSet(symlink)
 
   internal class Visitor(path: Path) : TreeVisitor.ByComponent<Path, Path>(path, { (it as? NioFileNode)?.path }) {
+    override fun visit(path: TreePath): Action {
+      // A virtual root has a node without a path. The model root is not a node, so it continues.
+      val node = path.lastPathComponent
+      if (node is NioFileNode && node.path == null) return Action.SKIP_CHILDREN
+      return super.visit(path)
+    }
+
     override fun visit(path: Path?): Action = if (path == null) Action.CONTINUE else super.visit(path)
 
     override fun contains(pathFile: Path, thisFile: Path): Boolean = thisFile.startsWith(pathFile) && thisFile != pathFile
