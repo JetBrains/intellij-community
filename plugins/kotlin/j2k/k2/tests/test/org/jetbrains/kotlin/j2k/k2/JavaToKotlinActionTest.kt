@@ -9,15 +9,26 @@ import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext
 import com.intellij.openapi.application.WriteAction
+import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.TestActionEvent
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class JavaToKotlinActionTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class JavaToKotlinActionTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
+
     private val actionManager: ActionManager
         get() = ActionManager.getInstance()
 
+    @Test
     fun testStandaloneActionVisibleWhenNoAiPlugin() {
         myFixture.configureByText(
             "Test.java", """
@@ -36,26 +47,27 @@ class JavaToKotlinActionTest : KotlinLightCodeInsightFixtureTestCase() {
         val standaloneEvent = createActionEvent()
         val groupEvent = createActionEvent()
 
-        standaloneAction.update(standaloneEvent)
-        actionGroup.update(groupEvent)
+        runReadAction { standaloneAction.update(standaloneEvent) }
+        runReadAction { actionGroup.update(groupEvent) }
 
         assertTrue(
-            "Standalone action should be visible when group has only 1 action",
-            standaloneEvent.presentation.isEnabledAndVisible
+            standaloneEvent.presentation.isEnabledAndVisible,
+            "Standalone action should be visible when group has only 1 action"
         )
 
         assertFalse(
-            "Action group should be hidden when it has only 1 child",
-            groupEvent.presentation.isEnabledAndVisible
+            groupEvent.presentation.isEnabledAndVisible,
+            "Action group should be hidden when it has only 1 child"
         )
 
         assertEquals(
-            "Standalone action should have the default text",
             "Convert Java to Kotlin",
-            standaloneAction.templatePresentation.text
+            standaloneAction.templatePresentation.text,
+            "Standalone action should have the default text"
         )
     }
 
+    @Test
     fun testActionGroupVisibleWhenAiPluginPresent() {
         myFixture.configureByText(
             "Test.java", """
@@ -87,34 +99,35 @@ class JavaToKotlinActionTest : KotlinLightCodeInsightFixtureTestCase() {
             val standaloneEvent = createActionEvent()
             val groupEvent = createActionEvent()
 
-            standaloneAction.update(standaloneEvent)
-            actionGroup.update(groupEvent)
+            runReadAction { standaloneAction.update(standaloneEvent) }
+            runReadAction { actionGroup.update(groupEvent) }
 
             assertFalse(
-                "Standalone action should be hidden when group has 2+ actions",
-                standaloneEvent.presentation.isVisible
+                standaloneEvent.presentation.isVisible,
+                "Standalone action should be hidden when group has 2+ actions"
             )
 
             assertTrue(
-                "Action group should be visible when it has 2+ children",
-                groupEvent.presentation.isEnabledAndVisible
+                groupEvent.presentation.isEnabledAndVisible,
+                "Action group should be visible when it has 2+ children"
             )
 
             assertTrue(
-                "Action group should be a popup",
-                groupEvent.presentation.isPopupGroup
+                groupEvent.presentation.isPopupGroup,
+                "Action group should be a popup"
             )
 
             assertEquals(
-                "Static Analysis action in group should have 'Static Analysis' text",
                 "Static Analysis",
-                builtInActionInGroup.templatePresentation.text
+                builtInActionInGroup.templatePresentation.text,
+                "Static Analysis action in group should have 'Static Analysis' text"
             )
         } finally {
             actionGroup.remove(mockAiAction)
         }
     }
 
+    @Test
     fun testStandaloneActionHiddenWithNonJavaFile() {
         myFixture.configureByText(
             "Test.kt", """
@@ -131,14 +144,15 @@ class JavaToKotlinActionTest : KotlinLightCodeInsightFixtureTestCase() {
             )
 
         val event = createActionEvent()
-        standaloneAction.update(event)
+        runReadAction { standaloneAction.update(event) }
 
         assertFalse(
-            "Standalone action should be disabled for non-Java files",
-            event.presentation.isEnabledAndVisible
+            event.presentation.isEnabledAndVisible,
+            "Standalone action should be disabled for non-Java files"
         )
     }
 
+    @Test
     fun testActionHiddenForEmptyDirectory() {
         myFixture.configureByText("Dummy.java", "class Dummy {}")
 
@@ -147,40 +161,42 @@ class JavaToKotlinActionTest : KotlinLightCodeInsightFixtureTestCase() {
         }
         try {
             val event = createActionEventForFiles(emptyDir)
-            standaloneAction().update(event)
+            runReadAction { standaloneAction().update(event) }
 
             assertFalse(
-                "Action should not be visible for an empty package directory",
-                event.presentation.isEnabledAndVisible
+                event.presentation.isEnabledAndVisible,
+                "Action should not be visible for an empty package directory"
             )
         } finally {
             WriteAction.runAndWait<Exception> { emptyDir.delete(this) }
         }
     }
 
+    @Test
     fun testActionHiddenForPackageWithoutJavaFiles() {
         val kotlinFile = myFixture.addFileToProject("kotlinOnlyPkg/subPkg/Foo.kt", "class Foo")
         val packageDir = kotlinFile.virtualFile.parent.parent
 
         val event = createActionEventForFiles(packageDir)
-        standaloneAction().update(event)
+        runReadAction { standaloneAction().update(event) }
 
         assertFalse(
-            "Action should not be visible for a package whose subpackages contain no Java files",
-            event.presentation.isEnabledAndVisible
+            event.presentation.isEnabledAndVisible,
+            "Action should not be visible for a package whose subpackages contain no Java files"
         )
     }
 
+    @Test
     fun testActionVisibleForPackageWithJavaFileInSubpackage() {
         val javaFile = myFixture.addFileToProject("javaPkg/subPkg/Foo.java", "public class Foo {}")
         val packageDir = javaFile.virtualFile.parent.parent
 
         val event = createActionEventForFiles(packageDir)
-        standaloneAction().update(event)
+        runReadAction { standaloneAction().update(event) }
 
         assertTrue(
-            "Action should be visible for a package with a Java file in a subpackage",
-            event.presentation.isEnabledAndVisible
+            event.presentation.isEnabledAndVisible,
+            "Action should be visible for a package with a Java file in a subpackage"
         )
     }
 
@@ -190,7 +206,7 @@ class JavaToKotlinActionTest : KotlinLightCodeInsightFixtureTestCase() {
 
     private fun createActionEventForFiles(vararg files: VirtualFile): AnActionEvent {
         val dataContext = SimpleDataContext.builder()
-            .add(CommonDataKeys.PROJECT, project)
+            .add(CommonDataKeys.PROJECT, myFixture.project)
             .add(CommonDataKeys.VIRTUAL_FILE_ARRAY, arrayOf(*files))
             .add(DataKey.create<Module>("module"), myFixture.module)
             .build()
@@ -200,12 +216,16 @@ class JavaToKotlinActionTest : KotlinLightCodeInsightFixtureTestCase() {
 
     private fun createActionEvent(): AnActionEvent {
         val dataContext = SimpleDataContext.builder()
-            .add(CommonDataKeys.PROJECT, project)
+            .add(CommonDataKeys.PROJECT, myFixture.project)
             .add(CommonDataKeys.VIRTUAL_FILE_ARRAY, arrayOf(myFixture.file.virtualFile))
             .add(CommonDataKeys.PSI_FILE, myFixture.file)
             .add(CommonDataKeys.EDITOR, myFixture.editor)
             .build()
 
         return TestActionEvent.createTestEvent(dataContext)
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

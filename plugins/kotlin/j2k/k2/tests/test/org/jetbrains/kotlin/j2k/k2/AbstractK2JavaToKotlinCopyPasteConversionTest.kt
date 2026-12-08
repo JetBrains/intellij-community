@@ -1,11 +1,29 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.j2k.k2
 
-import org.jetbrains.kotlin.idea.base.test.KotlinRoot
-import org.jetbrains.kotlin.j2k.AbstractJavaToKotlinCopyPasteConversionTest
-import java.io.File
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
+import org.jetbrains.kotlin.j2k.J2K_PROJECT_DESCRIPTOR
+import org.jetbrains.kotlin.j2k.JavaToKotlinCopyPasteConversionTester
+import org.jetbrains.kotlin.j2k.javaToKotlinCopyPasteConversionFixture
 
-abstract class AbstractK2JavaToKotlinCopyPasteConversionTest : AbstractJavaToKotlinCopyPasteConversionTest() {
-    override val testDataDirectory: File
-        get() = KotlinRoot.DIR.resolve("j2k/shared/tests/testData/copyPaste")
+/**
+ * Runs the J2K copy-paste tests of [JavaToKotlinCopyPasteConversionTester] that copy Java code from a Java file.
+ */
+abstract class AbstractK2JavaToKotlinCopyPasteConversionTest {
+    private val codeInsightFixture = kotlinLightCodeInsightFixture(projectFixture, descriptor = J2K_PROJECT_DESCRIPTOR)
+    private val copyPaste by javaToKotlinCopyPasteConversionFixture(codeInsightFixture)
+
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ copyPaste.doJavaTest(it) }, javaClass, testDataFilePath)
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(J2K_PROJECT_DESCRIPTOR)
+    }
 }

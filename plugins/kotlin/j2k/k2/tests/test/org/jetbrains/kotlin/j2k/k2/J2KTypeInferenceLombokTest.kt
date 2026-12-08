@@ -6,6 +6,7 @@ import com.intellij.codeInspection.dataFlow.interpreter.RunnerResult
 import com.intellij.codeInspection.dataFlow.java.JavaDfaListener
 import com.intellij.codeInspection.dataFlow.memory.DfaMemoryState
 import com.intellij.codeInspection.dataFlow.value.DfaValue
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiAssignmentExpression
 import com.intellij.psi.PsiClassOwner
 import com.intellij.psi.PsiExpression
@@ -15,18 +16,22 @@ import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiReferenceExpression
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtil
-import com.intellij.testFramework.LightProjectDescriptor
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.ThreeState
-import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
-import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.j2k.J2KTypeInference
 import org.jetbrains.kotlin.j2k.J2K_LOMBOK_PROJECT_DESCRIPTOR
 import org.jetbrains.kotlin.j2k.Nullability
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class J2KTypeInferenceLombokTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): LightProjectDescriptor = J2K_LOMBOK_PROJECT_DESCRIPTOR
+@TestApplication
+class J2KTypeInferenceLombokTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = J2K_LOMBOK_PROJECT_DESCRIPTOR)
 
+    @Test
     fun testGeneratedMembersHaveBodiesInConversionCopy() {
         val file = myFixture.configureByText(
             "Pojo.java", """
@@ -42,19 +47,21 @@ class J2KTypeInferenceLombokTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val pojo = (file.copy() as PsiClassOwner).classes.single()
-        val name = checkNotNull(pojo.findFieldByName("name", false))
+        runReadAction {
+            val pojo = (file.copy() as PsiClassOwner).classes.single()
+            val name = checkNotNull(pojo.findFieldByName("name", false))
 
-        assertAssignsParameterToField(pojo.constructors.single(), name)
-        assertAssignsParameterToField(pojo.findMethodsByName("setName", false).single(), name)
+            assertAssignsParameterToField(pojo.constructors.single(), name)
+            assertAssignsParameterToField(pojo.findMethodsByName("setName", false).single(), name)
 
-        val getter = pojo.findMethodsByName("getName", false).single()
-        val returned = PsiUtil.findReturnStatements(getter).single().returnValue as PsiReferenceExpression
-        assertEquals(name, returned.resolve())
-        assertTrue(returned in pushedByDfa(getter))
+            val getter = pojo.findMethodsByName("getName", false).single()
+            val returned = PsiUtil.findReturnStatements(getter).single().returnValue as PsiReferenceExpression
+            assertEquals(name, returned.resolve())
+            assertTrue(returned in pushedByDfa(getter))
+        }
     }
 
-    @OptIn(KaAllowAnalysisOnEdt::class)
+    @Test
     fun testGeneratedConstructorCallsReachFields() {
         val file = myFixture.configureByText(
             "Pojo.java", """
@@ -72,8 +79,10 @@ class J2KTypeInferenceLombokTest : KotlinLightCodeInsightFixtureTestCase() {
             }
             """.trimIndent()
         )
-        val decisions = allowAnalysisOnEdt { J2KTypeInference(file.copy() as PsiFile).decisions }
-            .entries.filter { it.key is PsiField }.associate { (it.key as PsiField).name to it.value }
+        val decisions = runReadAction {
+            J2KTypeInference(file.copy() as PsiFile).decisions
+                .entries.filter { it.key is PsiField }.associate { (it.key as PsiField).name to it.value }
+        }
 
         assertEquals(Nullability.NotNull, decisions["name"])
         assertEquals(Nullability.Nullable, decisions["nickname"])
@@ -94,8 +103,12 @@ class J2KTypeInferenceLombokTest : KotlinLightCodeInsightFixtureTestCase() {
                 pushed += expression
             }
         }
-        val result = StandardDataFlowRunner(project, ThreeState.UNSURE).analyzeMethodRecursively(checkNotNull(method.body), listener)
+        val result = StandardDataFlowRunner(myFixture.project, ThreeState.UNSURE).analyzeMethodRecursively(checkNotNull(method.body), listener)
         assertEquals(RunnerResult.OK, result)
         return pushed
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(J2K_LOMBOK_PROJECT_DESCRIPTOR)
     }
 }

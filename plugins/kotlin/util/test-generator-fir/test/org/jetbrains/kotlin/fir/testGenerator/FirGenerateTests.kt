@@ -843,27 +843,27 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
     }
 
     testGroup("j2k/k2/tests", testDataPath = "../../shared/tests/testData", category = J2K) {
-        testClass<AbstractK2JavaToKotlinConverterSingleFileTest> {
+        testClass<AbstractK2JavaToKotlinConverterSingleFileTest>(junit5 = Junit5Suite()) {
             model("newJ2k", pattern = Patterns.forRegex("""^([^.]+)\.java$"""))
         }
 
-        testClass<AbstractK2JavaToKotlinConverterSingleFileFullJDKTest> {
+        testClass<AbstractK2JavaToKotlinConverterSingleFileFullJDKTest>(junit5 = Junit5Suite()) {
             model("fullJDK", pattern = Patterns.forRegex("""^([^.]+)\.java$"""))
         }
 
-        testClass<AbstractK2JavaToKotlinConverterPartialTest> {
+        testClass<AbstractK2JavaToKotlinConverterPartialTest>(junit5 = Junit5Suite()) {
             model("partialConverter", pattern = Patterns.forRegex("""^([^.]+)\.java$"""))
         }
 
-        testClass<AbstractK2JavaToKotlinConverterMultiFileTest>(commonSuite = false) {
+        testClass<AbstractK2JavaToKotlinConverterMultiFileTest>(commonSuite = false, junit5 = Junit5Suite()) {
             model("multiFile", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractK2JavaToKotlinCopyPasteConversionTest>(commonSuite = false) {
+        testClass<AbstractK2JavaToKotlinCopyPasteConversionTest>(commonSuite = false, junit5 = Junit5Suite()) {
             model("copyPaste", pattern = Patterns.forRegex("""^([^.]+)\.java$"""))
         }
 
-        testClass<AbstractK2TextJavaToKotlinCopyPasteConversionTest>(commonSuite = false) {
+        testClass<AbstractK2TextJavaToKotlinCopyPasteConversionTest>(commonSuite = false, junit5 = Junit5Suite()) {
             model("copyPastePlainText", pattern = Patterns.forRegex("""^([^.]+)\.txt$"""))
         }
     }

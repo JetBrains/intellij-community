@@ -5,6 +5,7 @@ package org.jetbrains.kotlin.j2k
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ModifiableRootModel
 import com.intellij.testFramework.IdeaTestUtil
+import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.fixtures.DefaultLightProjectDescriptor
 import de.plushnikov.intellij.plugin.LombokTestUtil
 import org.jetbrains.kotlin.analysis.api.diagnostics.KaSeverity
@@ -13,6 +14,7 @@ import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests.DIRECTIVES.IGNORE_K2
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.KotlinWithJdkAndRuntimeLightProjectDescriptor
 import org.jetbrains.kotlin.idea.test.util.trimTrailingWhitespacesAndAddNewlineAtEOF
 import org.jetbrains.kotlin.psi.KtFile
@@ -36,6 +38,15 @@ val J2K_LOMBOK_PROJECT_DESCRIPTOR: KotlinWithJdkAndRuntimeLightProjectDescriptor
             LombokTestUtil.addLombokDependency(model)
         }
     }
+
+/**
+ * Returns the descriptor of the single-file J2K test of [mainFile].
+ * It is [J2K_LOMBOK_PROJECT_DESCRIPTOR] when the file has the `ADD_LOMBOK_ANNOTATIONS` directive, and [J2K_PROJECT_DESCRIPTOR] otherwise.
+ */
+fun j2kSingleFileProjectDescriptor(mainFile: File): LightProjectDescriptor {
+    val usesLombok = mainFile.exists() && KotlinTestUtils.parseDirectives(mainFile.readText()).contains(LOMBOK_ANNOTATIONS_DIRECTIVE)
+    return if (usesLombok) J2K_LOMBOK_PROJECT_DESCRIPTOR else J2K_PROJECT_DESCRIPTOR
+}
 
 private val ignoreDirectives: Set<String> = setOf(IGNORE_K2)
 

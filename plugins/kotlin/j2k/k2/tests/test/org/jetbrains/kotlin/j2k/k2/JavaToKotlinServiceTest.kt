@@ -2,13 +2,22 @@
 package org.jetbrains.kotlin.j2k.k2
 
 import com.intellij.openapi.components.service
-import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.psi.PsiJavaFile
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.j2k.JavaToKotlinService
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 
-class JavaToKotlinServiceTest : KotlinLightCodeInsightFixtureTestCase() {
+@TestApplication
+class JavaToKotlinServiceTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
+    @Test
     fun testConvertReportsTheFilesTheExternalUsagePassRewrote() {
         // A Kotlin caller of a Java getter is rewritten to property access when the getter becomes a property, so
         // the call edits a file the caller never named. Reporting only a boolean would hide it.
@@ -20,25 +29,29 @@ class JavaToKotlinServiceTest : KotlinLightCodeInsightFixtureTestCase() {
             }
         """.trimIndent()) as PsiJavaFile
 
-        (val failed, val externalUsageFiles) = runWithModalProgressBlocking(project, "") {
-            project.service<JavaToKotlinService>().convert(listOf(javaFile), module)
+        (val failed, val externalUsageFiles) = timeoutRunBlocking(1.minutes) {
+            myFixture.project.service<JavaToKotlinService>().convert(listOf(javaFile), myFixture.module)
         }
 
-        assertEmpty(failed)
+        assertThat(failed).isEmpty()
         val rewritten = externalUsageFiles.map { it.name }
-        assertContainsElements(rewritten, "Caller.kt")
-        assertFalse("Converted files must not be reported as external", rewritten.contains("Model.kt"))
+        assertThat(rewritten).contains("Caller.kt")
+        assertFalse(rewritten.contains("Model.kt"), "Converted files must not be reported as external")
     }
 
+    @Test
     fun testConvertReportsNoExternalFilesWhenNothingReferencesTheConvertedCode() {
         val javaFile = myFixture.addFileToProject("Lonely.java", "public class Lonely {}") as PsiJavaFile
 
-        (val failed, val externalUsageFiles) = runWithModalProgressBlocking(project, "") {
-            project.service<JavaToKotlinService>().convert(listOf(javaFile), module)
+        (val failed, val externalUsageFiles) = timeoutRunBlocking(1.minutes) {
+            myFixture.project.service<JavaToKotlinService>().convert(listOf(javaFile), myFixture.module)
         }
 
-        assertEmpty(failed)
-        assertEmpty(externalUsageFiles)
+        assertThat(failed).isEmpty()
+        assertThat(externalUsageFiles).isEmpty()
     }
 
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
+    }
 }

@@ -1,18 +1,22 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.j2k.k2
 
+import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiNamedElement
-import com.intellij.testFramework.LightProjectDescriptor
-import org.jetbrains.kotlin.analysis.api.permissions.KaAllowAnalysisOnEdt
-import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.j2k.J2KTypeInference
 import org.jetbrains.kotlin.j2k.J2K_PROJECT_DESCRIPTOR
 import org.jetbrains.kotlin.j2k.Nullability
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-class J2KTypeInferenceTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun getProjectDescriptor(): LightProjectDescriptor = J2K_PROJECT_DESCRIPTOR
+@TestApplication
+class J2KTypeInferenceTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture, descriptor = J2K_PROJECT_DESCRIPTOR)
 
+    @Test
     fun testFieldAssignedOnOnePathStaysNullable() {
         val decisions = decisionsByName(
             """
@@ -31,6 +35,7 @@ class J2KTypeInferenceTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(Nullability.NotNull, decisions["assignedOnEveryPath"])
     }
 
+    @Test
     fun testLibraryMethodAnnotationReachesLocal() {
         val decisions = decisionsByName(
             """
@@ -44,6 +49,7 @@ class J2KTypeInferenceTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(Nullability.NotNull, decisions["boxed"])
     }
 
+    @Test
     fun testThrowingContractBranchGivesNoValue() {
         val decisions = decisionsByName(
             """
@@ -59,6 +65,7 @@ class J2KTypeInferenceTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(Nullability.Default, decisions["first"])
     }
 
+    @Test
     fun testWildcardElementsLinkOneWay() {
         val decisions = decisionsByName(
             """
@@ -84,6 +91,7 @@ class J2KTypeInferenceTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(Nullability.Nullable, decisions["fromTarget"])
     }
 
+    @Test
     fun testPackagePrivateMembersUseTheWholePackage() {
         myFixture.addFileToProject(
             "p/Other.java", """
@@ -121,9 +129,12 @@ class J2KTypeInferenceTest : KotlinLightCodeInsightFixtureTestCase() {
         assertEquals(Nullability.Nullable, decisions["packageField"])
     }
 
-    @OptIn(KaAllowAnalysisOnEdt::class)
     private fun decisionsByName(javaCode: String, path: String = "C.java"): Map<String?, Nullability> {
         val file = myFixture.addFileToProject(path, javaCode.trimIndent())
-        return allowAnalysisOnEdt { J2KTypeInference(file).decisions }.mapKeys { (it.key as? PsiNamedElement)?.name }
+        return runReadAction { J2KTypeInference(file).decisions.mapKeys { (it.key as? PsiNamedElement)?.name } }
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture(J2K_PROJECT_DESCRIPTOR)
     }
 }
