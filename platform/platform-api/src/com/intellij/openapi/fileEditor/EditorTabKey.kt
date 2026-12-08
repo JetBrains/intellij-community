@@ -5,6 +5,7 @@ import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.awt.RelativePoint
+import com.intellij.ui.tabs.TabInfo
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import org.jetbrains.annotations.ApiStatus
 
@@ -39,3 +40,8 @@ interface EditorTabKey : UiDataProvider {
   /** Gives `VIRTUAL_FILE`, `VIRTUAL_FILE_ARRAY` and `PROJECT` of the tab. */
   override fun uiDataSnapshot(sink: DataSink)
 }
+
+/** The key of an editor tab. `null` for a tab that is not an editor tab. */
+@get:ApiStatus.Experimental
+val TabInfo.editorTabKey: EditorTabKey?
+  get() = `object` as? EditorTabKey

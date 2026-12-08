@@ -4,7 +4,6 @@ package com.intellij.ui.tabs
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.editor.markup.TextAttributes
-import com.intellij.openapi.fileEditor.EditorTabKey
 import com.intellij.openapi.ui.Queryable
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.HtmlChunk
@@ -17,7 +16,6 @@ import com.intellij.ui.content.AlertIcon
 import com.intellij.ui.tabs.impl.JBTabsImpl
 import com.intellij.ui.tabs.impl.TabLabel
 import com.intellij.util.ui.JBUI
-import org.jetbrains.annotations.ApiStatus.Experimental
 import org.jetbrains.annotations.ApiStatus.Internal
 import org.jetbrains.annotations.NonNls
 import java.awt.Color
@@ -64,11 +62,6 @@ class TabInfo(var component: JComponent) : Queryable, PlaceProvider {
 
   var `object`: Any? = null
     private set
-
-  /** The key of an editor tab. `null` for a tab that is not an editor tab. */
-  @get:Experimental
-  val editorTabKey: EditorTabKey?
-    get() = `object` as? EditorTabKey
 
   var sideComponent: JComponent? = null
     private set

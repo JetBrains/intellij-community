@@ -2393,6 +2393,7 @@ f:com.intellij.openapi.fileEditor.CreatedFileEditorSinkKt
 com.intellij.openapi.fileEditor.DocumentsEditor
 - com.intellij.openapi.fileEditor.FileEditor
 - a:getDocuments():com.intellij.openapi.editor.Document[]
+f:com.intellij.openapi.fileEditor.EditorTabKeyKt
 a:com.intellij.openapi.fileEditor.FileDocumentManagerAdapter
 - com.intellij.openapi.fileEditor.FileDocumentManagerListener
 - <init>():V
