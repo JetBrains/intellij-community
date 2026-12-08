@@ -2,6 +2,7 @@
 package com.intellij.configurationStore.statistics.eventLog
 
 import com.intellij.configurationStore.getStateSpec
+import com.intellij.configurationStore.iprProjectFixture
 import com.intellij.configurationStore.statistic.eventLog.FeatureUsageSettingsEventPrinter
 import com.intellij.configurationStore.statistic.eventLog.SettingsChangesCollector
 import com.intellij.configurationStore.statistic.eventLog.SettingsCollector
@@ -14,18 +15,20 @@ import com.intellij.openapi.components.SkipReportingStatistics
 import com.intellij.openapi.components.State
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.ProjectManager
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.xmlb.annotations.Attribute
 import org.jetbrains.annotations.NonNls
-import org.junit.Assert
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class FeatureUsageSettingsEventsTest {
   companion object {
-    @JvmField @ClassRule val projectRule = ProjectRule()
+    private val projectFixture = iprProjectFixture()
   }
+
+  private val project get() = projectFixture.get()
 
   @Test
   fun `record all default application component with enabled default recording`() {
@@ -68,7 +71,7 @@ class FeatureUsageSettingsEventsTest {
     val component = TestComponent()
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(true)
-    printer.logConfigurationState(spec.name, component.state, projectRule.project)
+    printer.logConfigurationState(spec.name, component.state, project)
     assertDefaultState(printer, withProject = true, defaultProject = false)
   }
 
@@ -77,7 +80,7 @@ class FeatureUsageSettingsEventsTest {
     val component = TestComponent()
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(false)
-    printer.logConfigurationState(spec.name, component.state, projectRule.project)
+    printer.logConfigurationState(spec.name, component.state, project)
     assertDefaultWithoutDefaultRecording(printer, withProject = true, defaultProject = false)
   }
 
@@ -86,7 +89,7 @@ class FeatureUsageSettingsEventsTest {
     val component = TestComponent()
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(true)
-    printer.logDefaultConfigurationState(spec.name, ComponentState::class.java, projectRule.project)
+    printer.logDefaultConfigurationState(spec.name, ComponentState::class.java, project)
     assertDefaultState(printer, withProject = true, defaultProject = false)
   }
 
@@ -95,7 +98,7 @@ class FeatureUsageSettingsEventsTest {
     val component = TestComponent()
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(false)
-    printer.logDefaultConfigurationState(spec.name, ComponentState::class.java, projectRule.project)
+    printer.logDefaultConfigurationState(spec.name, ComponentState::class.java, project)
     assertDefaultWithoutDefaultRecording(printer, withProject = true, defaultProject = false)
   }
 
@@ -105,7 +108,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(MultiComponentState())
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(true)
-    printer.logDefaultConfigurationState(spec.name, MultiComponentState::class.java, projectRule.project)
+    printer.logDefaultConfigurationState(spec.name, MultiComponentState::class.java, project)
 
     val withProject = true
     val defaultProject = false
@@ -120,7 +123,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(MultiComponentState())
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(false)
-    printer.logDefaultConfigurationState(spec.name, MultiComponentState::class.java, projectRule.project)
+    printer.logDefaultConfigurationState(spec.name, MultiComponentState::class.java, project)
 
     assertThat(printer.result).hasSize(1)
     assertDefaultWithoutDefaultRecording(printer, withProject = true, defaultProject = false)
@@ -178,7 +181,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(ComponentState(bool = true))
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(true)
-    printer.logConfigurationState(spec.name, component.state, projectRule.project)
+    printer.logConfigurationState(spec.name, component.state, project)
     assertNotDefaultState(printer, withRecordDefault = true, withProject = true, defaultProject = false)
   }
 
@@ -189,7 +192,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(ComponentState(bool = true))
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(false)
-    printer.logConfigurationState(spec.name, component.state, projectRule.project)
+    printer.logConfigurationState(spec.name, component.state, project)
 
     val withProject = true
     val defaultProject = false
@@ -206,7 +209,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(MultiComponentState(bool = true, secondBool = true))
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(true)
-    printer.logConfigurationState(spec.name, component.state, projectRule.project)
+    printer.logConfigurationState(spec.name, component.state, project)
 
     val withProject = true
     val defaultProject = false
@@ -224,7 +227,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(MultiComponentState(bool = true, secondBool = true))
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(false)
-    printer.logConfigurationState(spec.name, component.state, projectRule.project)
+    printer.logConfigurationState(spec.name, component.state, project)
 
     val withProject = true
     val defaultProject = false
@@ -242,7 +245,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(MultiComponentState(bool = true, secondBool = false))
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(true)
-    printer.logConfigurationState(spec.name, component.state, projectRule.project)
+    printer.logConfigurationState(spec.name, component.state, project)
 
     val withProject = true
     val defaultProject = false
@@ -260,7 +263,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(MultiComponentState(bool = true, secondBool = false))
     val spec = getStateSpec(component)
     val printer = TestFeatureUsageSettingsEventsPrinter(false)
-    printer.logConfigurationState(spec.name, component.state, projectRule.project)
+    printer.logConfigurationState(spec.name, component.state, project)
 
     val withProject = true
     val defaultProject = false
@@ -282,7 +285,7 @@ class FeatureUsageSettingsEventsTest {
 
     val withProject = false
     val defaultProject = false
-    Assert.assertEquals(1, printer.result.size)
+    Assertions.assertEquals(1, printer.result.size)
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
   }
 
@@ -296,7 +299,7 @@ class FeatureUsageSettingsEventsTest {
 
     val withProject = false
     val defaultProject = false
-    Assert.assertEquals(5, printer.result.size)
+    Assertions.assertEquals(5, printer.result.size)
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
     assertNotDefaultState(printer.getOptionByName("integerOption"), "integerOption", null,
                           SettingsFields.Companion.Types.INT, false, withProject, defaultProject)
@@ -318,7 +321,7 @@ class FeatureUsageSettingsEventsTest {
 
     val withProject = false
     val defaultProject = false
-    Assert.assertEquals(5, printer.result.size)
+    Assertions.assertEquals(5, printer.result.size)
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
     assertNotDefaultState(printer.getOptionByName("absIntegerOption"), "absIntegerOption", 10,
                           SettingsFields.Companion.Types.INT, false, withProject, defaultProject)
@@ -340,7 +343,7 @@ class FeatureUsageSettingsEventsTest {
 
     val withProject = false
     val defaultProject = false
-    Assert.assertEquals(5, printer.result.size)
+    Assertions.assertEquals(5, printer.result.size)
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
     assertNotDefaultState(printer.getOptionByName("absIntegerOption"), "absIntegerOption", 10,
                           SettingsFields.Companion.Types.INT, false, withProject, defaultProject)
@@ -362,7 +365,7 @@ class FeatureUsageSettingsEventsTest {
 
     val withProject = false
     val defaultProject = false
-    Assert.assertEquals(3, printer.result.size)
+    Assertions.assertEquals(3, printer.result.size)
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
     assertNotDefaultState(printer.getOptionByName("enumOption"), "enumOption", null,
                           SettingsFields.Companion.Types.ENUM, false, withProject, defaultProject)
@@ -380,7 +383,7 @@ class FeatureUsageSettingsEventsTest {
 
     val withProject = false
     val defaultProject = false
-    Assert.assertEquals(3, printer.result.size)
+    Assertions.assertEquals(3, printer.result.size)
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
     assertNotDefaultState(printer.getOptionByName("stringOption"), "stringOption", null,
                           SettingsFields.Companion.Types.STRING, false, withProject, defaultProject)
@@ -398,7 +401,7 @@ class FeatureUsageSettingsEventsTest {
 
     val withProject = false
     val defaultProject = false
-    Assert.assertEquals(2, printer.result.size)
+    Assertions.assertEquals(2, printer.result.size)
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
     assertNotDefaultState(printer.getOptionByName("absStringOption"), "absStringOption", null,
                           SettingsFields.Companion.Types.STRING, false, withProject, defaultProject)
@@ -414,7 +417,7 @@ class FeatureUsageSettingsEventsTest {
 
     val withProject = false
     val defaultProject = false
-    Assert.assertEquals(2, printer.result.size)
+    Assertions.assertEquals(2, printer.result.size)
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
     assertNotDefaultState(printer.getOptionByName("absStringOptionWithoutPossibleValues"), "absStringOptionWithoutPossibleValues", null,
                           SettingsFields.Companion.Types.STRING, recordDefault, withProject, defaultProject)
@@ -435,7 +438,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(MultiComponentState())
     val printer = TestFeatureUsageSettingsChangedPrinter(false)
     val state = getStateSpec(component)
-    printer.logConfigurationStateChanged(state.name, component.state, projectRule.project)
+    printer.logConfigurationStateChanged(state.name, component.state, project)
 
     assertThat(printer.result).hasSize(1)
     validateChangedComponent(state, printer.result.first())
@@ -462,7 +465,7 @@ class FeatureUsageSettingsEventsTest {
     component.loadState(MultiComponentState(secondBool = false))
     val printer = TestFeatureUsageSettingsChangedPrinter(false)
     val state = getStateSpec(component)
-    printer.logConfigurationStateChanged(state.name, component.state, projectRule.project)
+    printer.logConfigurationStateChanged(state.name, component.state, project)
 
     assertThat(printer.result).hasSize(2)
     val (eventFunction, usageData) = printer.result[0]
@@ -504,7 +507,7 @@ class FeatureUsageSettingsEventsTest {
     val withProject = false
     val defaultProject = false
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
-    Assert.assertEquals(1, printer.result.size)
+    Assertions.assertEquals(1, printer.result.size)
   }
 
   @Test
@@ -518,7 +521,7 @@ class FeatureUsageSettingsEventsTest {
     val withProject = false
     val defaultProject = false
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
-    Assert.assertEquals(1, printer.result.size)
+    Assertions.assertEquals(1, printer.result.size)
     assertThat(isComponentOptionNameWhitelisted("setOption")).isFalse()
     assertThat(isComponentOptionNameWhitelisted("mapOption")).isFalse()
     assertThat(isComponentOptionNameWhitelisted("listOption")).isFalse()
@@ -535,7 +538,7 @@ class FeatureUsageSettingsEventsTest {
     val withProject = false
     val defaultProject = false
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
-    Assert.assertEquals(1, printer.result.size)
+    Assertions.assertEquals(1, printer.result.size)
     assertThat(isComponentOptionNameWhitelisted("stringOption")).isFalse()
   }
 
@@ -550,7 +553,7 @@ class FeatureUsageSettingsEventsTest {
     val withProject = false
     val defaultProject = false
     assertInvokedRecorded(printer.getInvokedEvent(), withProject, defaultProject)
-    Assert.assertEquals(1, printer.result.size)
+    Assertions.assertEquals(1, printer.result.size)
   }
 
   @Test
@@ -562,7 +565,7 @@ class FeatureUsageSettingsEventsTest {
 
     val invokedEvent = printer.getInvokedEvent()
     val optionEvent = printer.getOptionByName("boolOption")
-    Assert.assertEquals(invokedEvent.id, optionEvent.id)
+    Assertions.assertEquals(invokedEvent.id, optionEvent.id)
   }
 
   private fun assertDefaultWithoutDefaultRecording(printer: TestFeatureUsageSettingsEventsPrinter,

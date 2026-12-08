@@ -11,7 +11,7 @@ import com.intellij.util.xmlb.annotations.OptionTag
 import com.intellij.util.xmlb.annotations.Property
 import com.intellij.util.xmlb.annotations.Tag
 import com.intellij.util.xmlb.annotations.XMap
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class StoredPropertyStateTest {
   private class Foo : BaseState() {

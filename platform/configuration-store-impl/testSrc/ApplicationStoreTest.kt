@@ -5,6 +5,7 @@ import com.intellij.concurrency.currentTemporaryThreadContextOrNull
 import com.intellij.configurationStore.schemeManager.ROOT_CONFIG
 import com.intellij.diagnostic.PluginException
 import com.intellij.ide.plugins.PluginManagerCore
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.ComponentManagerEx
 import com.intellij.openapi.components.PersistentStateComponent
@@ -28,14 +29,14 @@ import com.intellij.openapi.util.io.BufferExposingByteArrayOutputStream
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.platform.settings.SettingsController
 import com.intellij.platform.settings.local.clearCacheStore
-import com.intellij.testFramework.ApplicationRule
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.ExtensionTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.refreshVfs
 import com.intellij.testFramework.registerServiceInstance
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.xmlb.SettingsInternalApi
 import com.intellij.util.xmlb.XmlSerializerUtil
 import com.intellij.util.xmlb.annotations.Attribute
@@ -49,14 +50,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.assertj.core.data.MapEntry
 import org.intellij.lang.annotations.Language
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -80,18 +80,17 @@ import kotlin.properties.Delegates
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(SettingsInternalApi::class)
+@TestApplication
 class ApplicationStoreTest {
-  companion object {
-    @JvmField @ClassRule val appRule = ApplicationRule()
-  }
+  @JvmField @RegisterExtension val fsRule = InMemoryFsExtension()
 
-  @JvmField @Rule val fsRule = InMemoryFsRule()
-  @JvmField @Rule val disposableRule = DisposableRule()
+  @TestDisposable
+  private lateinit var disposable: Disposable
 
   private var testAppConfig: Path by Delegates.notNull()
   private var componentStore: TestComponentStore by Delegates.notNull()
 
-  @Before
+  @BeforeEach
   fun setUp() {
     testAppConfig = fsRule.fs.getPath("/app-config")
     componentStore = TestComponentStore(testAppConfig)
@@ -133,12 +132,12 @@ class ApplicationStoreTest {
   }
 
   @Test
-  fun `remove deprecated storage on write`() = runBlocking {
+  fun `remove deprecated storage on write`(): Unit = runBlocking {
     doRemoveDeprecatedStorageOnWrite(SeveralStoragesConfigured())
   }
 
   @Test
-  fun `remove deprecated storage on write 2`() = runBlocking {
+  fun `remove deprecated storage on write 2`(): Unit = runBlocking {
     doRemoveDeprecatedStorageOnWrite(ActualStorageLast())
   }
 
@@ -173,7 +172,7 @@ class ApplicationStoreTest {
     assertThat(map).isNotEmpty
 
     fun test(item: ExportableItem) {
-      assertNotNull("Map doesn't contain item for ${item.fileSpec}. Whole map: \n${map.entries.joinToString("\n")}", map[item.fileSpec])
+      assertNotNull(map[item.fileSpec], "Map doesn't contain item for ${item.fileSpec}. Whole map: \n${map.entries.joinToString("\n")}")
     }
 
     test(ExportableItem(FileSpec("filetypes", "filetypes", true), "File types (schemes)"))
@@ -510,7 +509,7 @@ class ApplicationStoreTest {
       app.service<PreloadedService>()
       assertThat(streamProvider.readsInPreparation).containsExactly(MapEntry.entry(PRELOADED_FILE_SPEC, true))
 
-      Registry.get("ide.service.preload.state").setValue(false, disposableRule.disposable)
+      Registry.get("ide.service.preload.state").setValue(false, disposable)
       app.service<NotPreloadedService>()
       assertThat(streamProvider.readsInPreparation).containsExactly(
         MapEntry.entry(PRELOADED_FILE_SPEC, true),
@@ -530,7 +529,7 @@ class ApplicationStoreTest {
   }
 
   @Test
-  fun `parent scope is used if passed`() = runBlocking(Dispatchers.Default) {
+  fun `parent scope is used if passed`(): Unit = runBlocking(Dispatchers.Default) {
     writeConfig("a.xml", """<application><component name="A" foo="old" deprecated="old"/></application>""")
     testAppConfig.refreshVfs()
 
@@ -599,7 +598,7 @@ class ApplicationStoreTest {
     val obsoleteStorageBean = ObsoleteStorageBean()
     obsoleteStorageBean.file = "i_do_not_want_to_be_deleted_but.xml"
     obsoleteStorageBean.components.addAll(listOf("loser1", "loser2", "lucky"))
-    ExtensionTestUtil.maskExtensions(ObsoleteStorageBean.EP_NAME, listOf(obsoleteStorageBean), disposableRule.disposable)
+    ExtensionTestUtil.maskExtensions(ObsoleteStorageBean.EP_NAME, listOf(obsoleteStorageBean), disposable)
 
     @State(name = "loser1", storages = [(Storage(value = "i_do_not_want_to_be_deleted_but.xml"))])
     class AOther : A()
@@ -658,7 +657,7 @@ class ApplicationStoreTest {
     val obsoleteStorageBean = ObsoleteStorageBean()
     obsoleteStorageBean.file = "i_will_be_not_deleted.xml"
     obsoleteStorageBean.components.addAll(listOf("Loser"))
-    ExtensionTestUtil.maskExtensions(ObsoleteStorageBean.EP_NAME, listOf(obsoleteStorageBean), disposableRule.disposable)
+    ExtensionTestUtil.maskExtensions(ObsoleteStorageBean.EP_NAME, listOf(obsoleteStorageBean), disposable)
 
     testAppConfig.resolve(obsoleteStorageBean.file).createParentDirectories().writeText("""
       <application>
@@ -704,7 +703,7 @@ class ApplicationStoreTest {
   }
 
   @Test
-  fun `test per-os components are stored in subfolder`() = runBlocking(Dispatchers.Default) {
+  fun `test per-os components are stored in subfolder`(): Unit = runBlocking(Dispatchers.Default) {
     val component = PerOsComponent()
     componentStore.initComponent(component, null, PluginManagerCore.CORE_ID)
     component.foo = "bar"
@@ -713,12 +712,12 @@ class ApplicationStoreTest {
 
     val osCode = getPerOsSettingsStorageFolderName()
     val fs = testAppConfig.fileSystem
-    assertTrue("${osCode}/per-os.xml doesn't exist", testAppConfig.resolve(fs.getPath(osCode, "per-os.xml")).exists())
-    assertFalse("Old per-os.xml without os prefix was not removed", testAppConfig.resolve("per-os.xml").exists())
+    assertTrue(testAppConfig.resolve(fs.getPath(osCode, "per-os.xml")).exists(), "${osCode}/per-os.xml doesn't exist")
+    assertFalse(testAppConfig.resolve("per-os.xml").exists(), "Old per-os.xml without os prefix was not removed")
   }
 
   @Test
-  fun `test per-os component is read from deprecated top-level storage and moved to new location`() = runBlocking {
+  fun `test per-os component is read from deprecated top-level storage and moved to new location`(): Unit = runBlocking {
     writeConfig("per-os.xml", "<application>${createComponentData("new")}</application>")
 
     testAppConfig.refreshVfs()
@@ -731,8 +730,8 @@ class ApplicationStoreTest {
 
     val osCode = getPerOsSettingsStorageFolderName()
     val fs = testAppConfig.fileSystem
-    assertTrue("${osCode}/per-os.xml doesn't exist", testAppConfig.resolve(fs.getPath(osCode, "per-os.xml")).exists())
-    assertFalse("Old per-os.xml without os prefix was not removed", testAppConfig.resolve("per-os.xml").exists())
+    assertTrue(testAppConfig.resolve(fs.getPath(osCode, "per-os.xml")).exists(), "${osCode}/per-os.xml doesn't exist")
+    assertFalse(testAppConfig.resolve("per-os.xml").exists(), "Old per-os.xml without os prefix was not removed")
   }
 
   @Test
@@ -749,7 +748,7 @@ class ApplicationStoreTest {
   }
 
   @Test
-  fun `can keep xml file name when deprecating roaming type`() = runBlocking {
+  fun `can keep xml file name when deprecating roaming type`(): Unit = runBlocking {
     @State(name = "Comp", storages = [
       Storage("old.xml", roamingType = RoamingType.PER_OS, deprecated = true),
       Storage("old.xml", roamingType = RoamingType.DEFAULT)
@@ -767,12 +766,12 @@ class ApplicationStoreTest {
     componentStore.save()
 
     val fs = testAppConfig.fileSystem
-    assertFalse("$os/old.xml was not removed", testAppConfig.resolve(fs.getPath(os, "old.xml")).exists())
-    assertTrue("New old.xml without os prefix not found", testAppConfig.resolve("old.xml").exists())
+    assertFalse(testAppConfig.resolve(fs.getPath(os, "old.xml")).exists(), "$os/old.xml was not removed")
+    assertTrue(testAppConfig.resolve("old.xml").exists(), "New old.xml without os prefix not found")
   }
 
   @Test
-  fun `reload components`() = runBlocking(Dispatchers.Default) {
+  fun `reload components`(): Unit = runBlocking(Dispatchers.Default) {
     @State(name = "A", storages = [Storage(value = "a.xml")])
     class Component : FooComponent()
 

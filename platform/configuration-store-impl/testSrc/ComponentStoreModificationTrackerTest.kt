@@ -8,30 +8,26 @@ import com.intellij.openapi.components.PersistentStateComponentWithModificationT
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.util.SimpleModificationTracker
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.util.ExceptionUtil
 import kotlinx.coroutines.runBlocking
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.properties.Delegates
 
+@TestApplication
 internal class ComponentStoreModificationTrackerTest {
-  companion object {
-    @JvmField @ClassRule val projectRule = ApplicationRule()
-  }
-
   private var testAppConfig: Path by Delegates.notNull()
   private var componentStore: TestComponentStore by Delegates.notNull()
 
-  @JvmField @Rule val fsRule = InMemoryFsRule()
+  @JvmField @RegisterExtension val fsRule = InMemoryFsExtension()
 
-  @Before
+  @BeforeEach
   fun setUp() {
     testAppConfig = fsRule.fs.getPath("/config")
     componentStore = TestComponentStore(testAppConfig)

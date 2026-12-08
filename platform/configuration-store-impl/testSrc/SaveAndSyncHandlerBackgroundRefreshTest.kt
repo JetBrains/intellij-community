@@ -9,12 +9,13 @@ import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.common.waitUntil
 import com.intellij.testFramework.junit5.RegistryKey
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -25,7 +26,6 @@ import kotlinx.coroutines.launch
 import org.assertj.core.api.Assertions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Files
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.writeText
@@ -37,13 +37,15 @@ import kotlin.time.Duration.Companion.seconds
 @RegistryKey(key = "vfs.background.refresh.on.idle", value = "true")
 internal class SaveAndSyncHandlerBackgroundRefreshTest {
 
-  @RegisterExtension
-  private val projectModel = ProjectModelExtension()
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  private val project: Project get() = projectModel.project
+  private val project: Project get() = projectFixture.get()
 
   @BeforeEach
   fun `set settings`() {
+    IndexingTestUtil.waitUntilIndexesAreReady(project)
     GeneralSettings.getInstance().apply {
       isBackgroundSync = true
       isSyncOnFrameActivation = false

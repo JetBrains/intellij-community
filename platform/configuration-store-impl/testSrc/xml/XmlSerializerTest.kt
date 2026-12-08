@@ -10,7 +10,7 @@ import com.intellij.configurationStore.serialize
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.serialization.SerializationException
-import com.intellij.testFramework.UsefulTestCase
+import com.intellij.testFramework.TeamCityLogger
 import com.intellij.testFramework.assertConcurrent
 import com.intellij.util.xmlb.Accessor
 import com.intellij.util.xmlb.RootBinding
@@ -64,7 +64,7 @@ internal class XmlSerializerTest {
 
   @Test
   fun testClearBindingCache() {
-    if (!UsefulTestCase.IS_UNDER_TEAMCITY) {
+    if (!TeamCityLogger.isUnderTC) {
       clearBindingCache()
     }
   }

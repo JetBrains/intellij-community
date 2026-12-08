@@ -3,23 +3,19 @@ package com.intellij.configurationStore
 
 import com.intellij.codeInsight.template.impl.TemplateSettings
 import com.intellij.configurationStore.schemeManager.SchemeManagerFactoryBase
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
+@TestApplication
 class LiveTemplateSchemeTest {
-  companion object {
-    @JvmField @ClassRule val projectRule = ProjectRule()
-  }
-
-  @JvmField @Rule val fsRule = InMemoryFsRule()
+  @JvmField @RegisterExtension val fsRule = InMemoryFsExtension()
 
   // https://youtrack.jetbrains.com/issue/IDEA-155623#comment=27-1721029
   @Test fun `do not remove unknown context`() {

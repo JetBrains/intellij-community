@@ -4,7 +4,7 @@ import com.intellij.configurationStore.XmlSerializer;
 import com.intellij.util.xmlb.annotations.Transient;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import static com.intellij.testFramework.assertions.Assertions.assertThat;
 

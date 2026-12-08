@@ -157,7 +157,6 @@ jvm_library(
         "//platform/lang-api:lang",
         "//platform/lang-core",
         "//platform/vcs/plugin",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//platform/structure-view-impl/plugin",
         "//xml/plugin",

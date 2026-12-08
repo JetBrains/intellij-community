@@ -3,25 +3,23 @@ package com.intellij.configurationStore
 
 import com.intellij.openapi.components.RoamingType
 import com.intellij.openapi.util.io.FileUtil
-import com.intellij.testFramework.ProjectRule
+import com.intellij.testFramework.junit5.TestApplication
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.Before
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import kotlin.properties.Delegates
 
+@TestApplication
 class StorageManagerTest {
   companion object {
     private const val MACRO = $$"$MACRO1$"
-
-    @JvmField @ClassRule val projectRule = ProjectRule()
   }
 
   private var storageManager: StateStorageManagerImpl by Delegates.notNull()
 
-  @Before
+  @BeforeEach
   fun setUp() {
     storageManager = StateStorageManagerImpl("foo", componentManager = null, controller = null)
     storageManager.setMacros(listOf(Macro(MACRO, Path.of("/temp/m1"))))

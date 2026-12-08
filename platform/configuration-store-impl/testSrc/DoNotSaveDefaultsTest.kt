@@ -9,42 +9,38 @@ import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.impl.stores.stateStore
 import com.intellij.openapi.project.Project
 import com.intellij.project.ProjectStoreOwner
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.PlatformTestUtil.useAppConfigDir
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.createOrLoadProject
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.util.io.getDirectoryTree
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jdom.Element
-import org.junit.ClassRule
-import org.junit.Ignore
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Disabled
+import org.junit.jupiter.api.Test
 
-@Ignore
+@Disabled
+@TestApplication
 internal class DoNotSaveDefaultsTest {
-  companion object {
-    @JvmField @ClassRule val appRule = ApplicationRule()
-  }
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir get() = tempDirFixture.get()
 
-  @JvmField @Rule val tempDir = TemporaryDirectory()
-
-  @Test fun testApp() = useAppConfigDir {
+  @Test fun testApp(): Unit = useAppConfigDir {
     runBlocking {
       doTest(ApplicationManager.getApplication() as ComponentManagerEx)
     }
   }
 
-  @Test fun testProject() = runBlocking {
+  @Test fun testProject(): Unit = runBlocking {
     createOrLoadProject(tempDir, directoryBased = false) { project ->
       doTest(project as ComponentManagerEx)
     }
   }
 
-  @Test fun `project - load empty state`() = runBlocking {
+  @Test fun `project - load empty state`(): Unit = runBlocking {
     createOrLoadProject(tempDir, directoryBased = false) { project ->
       doTest(project as ComponentManagerEx, isTestEmptyState = true)
     }

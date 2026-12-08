@@ -13,21 +13,21 @@ import com.intellij.openapi.roots.ModuleRootManager
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.roots.impl.storage.ClasspathStorage
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.impl.storage.ClasspathStorageProvider
 import com.intellij.openapi.util.text.Strings
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.project.isDirectoryBased
 import com.intellij.project.stateStore
-import com.intellij.testFramework.ActiveStoreRule
-import com.intellij.testFramework.DisposeModulesRule
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
-import com.intellij.testFramework.RunsInActiveStoreMode
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.loadAndUseProjectInLoadComponentStateMode
+import com.intellij.testFramework.newVirtualDirectory
+import com.intellij.testFramework.newVirtualFile
 import com.intellij.testFramework.writeChild
+import com.intellij.util.containers.forEachGuaranteed
 import com.intellij.util.io.Ksuid
 import com.intellij.workspaceModel.ide.legacyBridge.impl.java.JAVA_MODULE_ENTITY_TYPE_ID_NAME
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap
@@ -35,48 +35,63 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.assertj.core.api.SoftAssertions
-import org.junit.Assume
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.readText
 
 const val ESCAPED_MODULE_DIR = "\$MODULE_DIR$"
 
-@RunsInActiveStoreMode
+@TestApplication
 class ModuleStoreTest {
   companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule()
+    private val projectFixture = iprProjectFixture()
   }
 
-  private val tempDirManager = TemporaryDirectory()
+  private val project get() = projectFixture.get()
 
-  @JvmField
-  @Rule
-  val ruleChain = RuleChain(tempDirManager, ActiveStoreRule(projectRule), DisposeModulesRule(projectRule))
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir get() = tempDirFixture.get()
+
+  @BeforeEach
+  fun setUp() {
+    project.stateStore.isOptimiseTestLoadSpeed = false
+  }
+
+  @AfterEach
+  fun tearDown() {
+    val moduleManager = ModuleManager.getInstance(project)
+    ApplicationManager.getApplication().invokeAndWait {
+      moduleManager.modules.forEachGuaranteed {
+        if (!it.isDisposed) {
+          moduleManager.disposeModule(it)
+        }
+      }
+    }
+    project.stateStore.isOptimiseTestLoadSpeed = true
+  }
 
   @Test
   @Suppress("DEPRECATION")
-  fun `set option`() = runBlocking {
-    val moduleFile = tempDirManager.createVirtualFile("test.iml", """
+  fun `set option`(): Unit = runBlocking {
+    val moduleFile = tempDir.newVirtualFile("test.iml", """
         <?xml version="1.0" encoding="UTF-8"?>
         <module type="JAVA_MODULE" foo="bar" version="4">
             <component name="NewModuleRootManager" />
         </module>
-        """.trimIndent())
+        """.trimIndent().toByteArray())
 
-    projectRule.loadModule(moduleFile).useAndDispose {
+    project.loadModule(moduleFile).useAndDispose {
       assertThat(getOptionValue("foo")).isEqualTo("bar")
 
       setOption("foo", "not bar")
       project.stateStore.save()
     }
 
-    projectRule.loadModule(moduleFile).useAndDispose {
+    project.loadModule(moduleFile).useAndDispose {
       assertThat(getOptionValue("foo")).isEqualTo("not bar")
 
       setOption("foo", "not bar")
@@ -87,21 +102,21 @@ class ModuleStoreTest {
 
   @Test
   @Suppress("DEPRECATION")
-  fun `newModule should always create a new module from scratch`() = runBlocking {
-    val moduleFile = tempDirManager.createVirtualFile("test.iml", "<module type=\"JAVA_MODULE\" foo=\"bar\" version=\"4\" />")
-    projectRule.createModule(moduleFile.toNioPath()).useAndDispose {
+  fun `newModule should always create a new module from scratch`(): Unit = runBlocking {
+    val moduleFile = tempDir.newVirtualFile("test.iml", "<module type=\"JAVA_MODULE\" foo=\"bar\" version=\"4\" />".toByteArray())
+    project.createModule(moduleFile.toNioPath()).useAndDispose {
       assertThat(getOptionValue("foo")).isNull()
     }
   }
 
   @Test
   fun `must be empty if classpath storage`() {
-    Assume.assumeTrue("eclipse plugin is not found in classpath",
-                      ClasspathStorageProvider.EXTENSION_POINT_NAME.extensionList.any { it.id == "eclipse" })
+    assumeTrue(ClasspathStorageProvider.EXTENSION_POINT_NAME.extensionList.any { it.id == "eclipse" },
+               "eclipse plugin is not found in classpath")
     runBlocking<Unit> {
       // we must not use VFS here, file must not be created
-      val moduleFile = tempDirManager.newPath("module", refreshVfs = true).resolve("test.iml")
-      projectRule.createModule(moduleFile).useAndDispose {
+      val moduleFile = tempDir.resolve("module").resolve("test.iml")
+      project.createModule(moduleFile).useAndDispose {
         ModuleRootModificationUtil.addContentRoot(this, moduleFile.parent.invariantSeparatorsPathString)
         project.stateStore.save()
         assertThat(moduleFile).isRegularFile
@@ -121,7 +136,7 @@ class ModuleStoreTest {
   @Test
   fun `one batch update session if several modules changed`(): Unit = runBlocking {
     val nameToCount = Object2IntOpenHashMap<String>()
-    val root = tempDirManager.newPath()
+    val root = tempDir.resolve("root")
 
     fun addContentRoot(module: Module) {
       val moduleName = module.name
@@ -152,10 +167,10 @@ class ModuleStoreTest {
       assertThat(module.contentRootUrls).isEmpty()
     }
 
-    val m1 = projectRule.createModule(root.resolve("m1/m1.iml"))
-    val m2 = projectRule.createModule(root.resolve("m2/m2.iml"))
+    val m1 = project.createModule(root.resolve("m1/m1.iml"))
+    val m2 = project.createModule(root.resolve("m2/m2.iml"))
 
-    projectRule.project.messageBus.connect(m1).subscribe(BatchUpdateListener.TOPIC, object : BatchUpdateListener {
+    project.messageBus.connect(m1).subscribe(BatchUpdateListener.TOPIC, object : BatchUpdateListener {
       override fun onBatchUpdateStarted() {
         nameToCount.addTo("p", 1)
       }
@@ -163,14 +178,14 @@ class ModuleStoreTest {
 
     addContentRoot(m1)
     addContentRoot(m2)
-    projectRule.project.stateStore.save()
+    project.stateStore.save()
 
     withContext(Dispatchers.EDT) {
       removeContentRoot(m1)
       removeContentRoot(m2)
     }
 
-    StoreReloadManager.getInstance(projectRule.project).reloadChangedStorageFiles()
+    StoreReloadManager.getInstance(project).reloadChangedStorageFiles()
 
     assertChangesApplied(m1)
     assertChangesApplied(m2)
@@ -182,7 +197,7 @@ class ModuleStoreTest {
   }
 
   @Test
-  fun `non-persistent module`() = runBlocking {
+  fun `non-persistent module`(): Unit = runBlocking {
     val iprFileContent = """
       |<?xml version="1.0" encoding="UTF-8"?>
       |<project version="4">
@@ -193,11 +208,11 @@ class ModuleStoreTest {
       Path.of(it.path)
     }
 
-    loadAndUseProjectInLoadComponentStateMode(tempDirManager, projectCreator) { project ->
+    loadAndUseProjectInLoadComponentStateMode(tempDir, projectCreator) { project ->
       // creating a persistent module to make non-empty valid modules.xml
       withContext(Dispatchers.EDT) {
         ApplicationManager.getApplication().runWriteAction {
-          ModuleManager.getInstance(project).newModule(tempDirManager.newPath().resolve("persistent.iml"), JAVA_MODULE_ENTITY_TYPE_ID_NAME)
+          ModuleManager.getInstance(project).newModule(tempDir.resolve("persistent").resolve("persistent.iml"), JAVA_MODULE_ENTITY_TYPE_ID_NAME)
         }
       }
       project.stateStore.save()
@@ -207,7 +222,7 @@ class ModuleStoreTest {
       val modulesFileAtStart = modulesFilePath.readText()
 
       val moduleName = "tmp-module-${Ksuid.generate()}"
-      val contentRoot = tempDirManager.createVirtualDir()
+      val contentRoot = tempDir.newVirtualDirectory("contentRoot")
 
 
       val module = edtWriteAction {
@@ -235,7 +250,7 @@ class ModuleStoreTest {
   }
 
   @Test
-  fun `do not fix format of iml if nothing was changed`() = runBlocking {
+  fun `do not fix format of iml if nothing was changed`(): Unit = runBlocking {
     val testData = Path.of(PathManagerEx.getCommunityHomePath(), "platform/configuration-store-impl/testData/moduleWithBlankLineAtEnd")
     val imlFileText = testData.resolve("module.iml").readText()
     val projectCreator: (VirtualFile) -> Path = {
@@ -244,7 +259,7 @@ class ModuleStoreTest {
       Path.of(it.path)
     }
 
-    loadAndUseProjectInLoadComponentStateMode(tempDirManager, projectCreator) { project ->
+    loadAndUseProjectInLoadComponentStateMode(tempDir, projectCreator) { project ->
       project.stateStore.save()
       val moduleFilePath = Path.of(project.basePath!!).resolve("module.iml")
       assertThat(moduleFilePath.readText()).isEqualTo(imlFileText)
@@ -253,7 +268,7 @@ class ModuleStoreTest {
 
   @Test
   @Suppress("DEPRECATION")
-  fun `custom module options in iml attributes are preserved on save`() = runBlocking {
+  fun `custom module options in iml attributes are preserved on save`(): Unit = runBlocking {
     val imlFileText = """
       |<?xml version="1.0" encoding="UTF-8"?>
       |<module type="JAVA_MODULE" uml-param="show" version="4">
@@ -274,7 +289,7 @@ class ModuleStoreTest {
       Path.of(it.path)
     }
 
-    loadAndUseProjectInLoadComponentStateMode(tempDirManager, projectCreator) { project ->
+    loadAndUseProjectInLoadComponentStateMode(tempDir, projectCreator) { project ->
       val module = ModuleManager.getInstance(project).modules.single()
       assertThat(module.getOptionValue("uml-param")).isEqualTo("show")
 
@@ -298,16 +313,16 @@ suspend inline fun <T> Module.useAndDispose(task: Module.() -> T): T {
   }
 }
 
-suspend fun ProjectRule.loadModule(file: VirtualFile): Module {
-  val project = project
+suspend fun Project.loadModule(file: VirtualFile): Module {
+  val project = this
   return edtWriteAction { ModuleManager.getInstance(project).loadModule(file.toNioPath()) }
 }
 
 val Module.contentRootUrls: Array<String>
   get() = ModuleRootManager.getInstance(this).contentRootUrls
 
-internal suspend fun ProjectRule.createModule(path: Path): Module {
-  val project = project
+internal suspend fun Project.createModule(path: Path): Module {
+  val project = this
   return edtWriteAction {
     ModuleManager.getInstance(project).newModule(path, JAVA_MODULE_ENTITY_TYPE_ID_NAME)
   }

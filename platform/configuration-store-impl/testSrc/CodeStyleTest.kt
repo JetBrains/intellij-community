@@ -2,31 +2,24 @@
 package com.intellij.configurationStore
 
 import com.intellij.application.options.CodeStyle
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.psi.codeStyle.CodeStyleSettings
 import com.intellij.psi.codeStyle.CodeStyleSettingsProvider
 import com.intellij.psi.codeStyle.CustomCodeStyleSettings
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.util.containers.ContainerUtil
 import org.jdom.Element
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
+@TestApplication
 internal class CodeStyleTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val projectRule = ProjectRule(runPostStartUpActivities = false)
-  }
-
-  @JvmField
-  @Rule
-  val disposableRule = DisposableRule()
+  @TestDisposable
+  private lateinit var disposable: Disposable
 
   @Test
   fun `do not remove unknown`() {
@@ -123,7 +116,7 @@ internal class CodeStyleTest {
       }
     }
 
-    ExtensionTestUtil.maskExtensions(CodeStyleSettingsProvider.EXTENSION_POINT_NAME, listOf(newProvider), disposableRule.disposable)
+    ExtensionTestUtil.maskExtensions(CodeStyleSettingsProvider.EXTENSION_POINT_NAME, listOf(newProvider), disposable)
     val settings = CodeStyle.createTestSettings()
     fun text(param: String): String {
       return """

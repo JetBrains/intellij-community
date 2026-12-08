@@ -4,13 +4,13 @@ package com.intellij.configurationStore.xml
 import com.intellij.application.options.PathMacrosImpl
 import com.intellij.configurationStore.XmlDataWriter
 import com.intellij.openapi.components.PathMacroManager
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.util.LineSeparator
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.io.UnsyncByteArrayOutputStream
-import org.junit.Assert.assertEquals
-import org.junit.ClassRule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
+@TestApplication
 class XmlDataWriterTest {
   @Test
   fun `xml data writer escapes ampersand correctly`() {
@@ -30,11 +30,5 @@ class XmlDataWriterTest {
     val target = UnsyncByteArrayOutputStream()
     dataWriter.writeTo(target, LineSeparator.LF)
     assertEquals("<test path=\"\$MY_PATH\$/README.md\" />", target.toString())
-  }
-
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
   }
 }

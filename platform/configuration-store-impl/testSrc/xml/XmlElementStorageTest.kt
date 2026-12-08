@@ -13,7 +13,7 @@ import com.intellij.util.LineSeparator
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.jdom.Element
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class XmlElementStorageTest {
   @Test

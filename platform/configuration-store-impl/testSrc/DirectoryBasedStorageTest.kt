@@ -5,37 +5,30 @@ import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.components.MainConfigurationStateSplitter
 import com.intellij.openapi.util.JDOMUtil
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.RuleChain
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import kotlinx.coroutines.runBlocking
 import org.jdom.Element
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
 
+@TestApplication
 class DirectoryBasedStorageTest {
-  companion object {
-    @ClassRule @JvmField val projectRule = ProjectRule()
-  }
-
-  val tempDirManager = TemporaryDirectory()
-
-  @Rule @JvmField val ruleChain = RuleChain(tempDirManager)
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir get() = tempDirFixture.get()
 
   @Test
   fun readEmptyFile() {
-    val dir = tempDirManager.newPath(refreshVfs = false)
+    val dir = tempDir.resolve("dir")
     dir.createDirectories().resolve("empty.xml").writeBytes(ByteArray(0))
     DirectoryBasedStorage(dir, TestStateSplitter()).loadData()
   }
 
   @Test
-  fun saveNIO() = runBlocking<Unit> {
-    val dir = tempDirManager.newPath(refreshVfs = false)
+  fun saveNIO(): Unit = runBlocking<Unit> {
+    val dir = tempDir.resolve("dir")
     val storage = DirectoryBasedStorage(dir, TestStateSplitter())
     val componentName = "test"
 

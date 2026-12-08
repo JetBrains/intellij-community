@@ -9,7 +9,7 @@ import com.intellij.util.xmlb.annotations.CollectionBean
 import com.intellij.util.xmlb.annotations.Tag
 import com.intellij.util.xmlb.annotations.XCollection
 import org.jdom.Element
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.util.Collections
 
 internal class XmlSerializerCollectionTest {

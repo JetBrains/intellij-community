@@ -9,6 +9,7 @@ import com.intellij.configurationStore.schemeManager.SchemeFileTracker
 import com.intellij.configurationStore.schemeManager.SchemeManagerImpl
 import com.intellij.configurationStore.schemeManager.UpdateScheme
 import com.intellij.configurationStore.schemeManager.sortSchemeChangeEvents
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.RoamingType
 import com.intellij.openapi.diagnostic.DefaultLogger
@@ -20,14 +21,14 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
-import com.intellij.testFramework.DisposableRule
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.PlatformTestUtil
-import com.intellij.testFramework.ProjectRule
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.rethrowLoggedErrorsIn
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.util.io.directoryStreamIfExists
 import com.intellij.util.xmlb.annotations.Attribute
@@ -35,9 +36,8 @@ import com.intellij.util.xmlb.annotations.Tag
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jdom.Element
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -53,16 +53,23 @@ import kotlin.time.Duration.Companion.minutes
 /**
  * Functionality without stream providers is covered, ICS has own test suite.
  */
+@TestApplication
 class SchemeManagerTest {
   companion object {
     private const val FILE_SPEC = "REMOTE"
 
-    @JvmField @ClassRule val projectRule = ProjectRule()
+    private val projectFixture = iprProjectFixture()
   }
 
-  @Rule @JvmField val tempDirManager = TemporaryDirectory()
-  @Rule @JvmField val fsRule = InMemoryFsRule()
-  @Rule @JvmField val disposableRule = DisposableRule()
+  private val project get() = projectFixture.get()
+
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir get() = tempDirFixture.get()
+
+  @JvmField @RegisterExtension val fsRule = InMemoryFsExtension()
+
+  @TestDisposable
+  private lateinit var disposable: Disposable
 
   private var localBaseDir: Path? = null
   private var remoteBaseDir: Path? = null
@@ -163,7 +170,7 @@ class SchemeManagerTest {
   }
 
   private fun doDifferentExtensionTest(fileNames: List<String>) {
-    val dir = tempDirManager.newPath()
+    val dir = tempDir.resolve("dir")
 
     val scheme = TestScheme("local", "true")
     JDOMUtil.write(serialize(scheme)!!, dir.resolve("1.icls"))
@@ -174,7 +181,7 @@ class SchemeManagerTest {
     }
 
     // use provider to specify the exact order of files (it is critical to test both variants - old, new or new, old)
-    val schemeManager = SchemeManagerImpl(projectRule.project, FILE_SPEC, ATestSchemeProcessor(), object : StreamProvider {
+    val schemeManager = SchemeManagerImpl(project, FILE_SPEC, ATestSchemeProcessor(), object : StreamProvider {
       override val isExclusive = true
 
       override fun write(fileSpec: String, content: ByteArray, roamingType: RoamingType) {
@@ -223,7 +230,7 @@ class SchemeManagerTest {
   @Test
   fun setSchemes() {
     val dir = fsRule.fs.getPath("/test")
-    val schemeManager = SchemeManagerImpl(projectRule.project, FILE_SPEC, TestSchemeProcessor(), provider = null, dir, schemeNameToFileName = MODERN_NAME_CONVERTER)
+    val schemeManager = SchemeManagerImpl(project, FILE_SPEC, TestSchemeProcessor(), provider = null, dir, schemeNameToFileName = MODERN_NAME_CONVERTER)
     schemeManager.loadSchemes()
     assertThat(schemeManager.allSchemes).isEmpty()
 
@@ -296,7 +303,7 @@ class SchemeManagerTest {
       }
     }
 
-    schemeManager = SchemeManagerImpl(projectRule.project, FILE_SPEC, SaveDuringLoadProcessor(), provider = null, dir)
+    schemeManager = SchemeManagerImpl(project, FILE_SPEC, SaveDuringLoadProcessor(), provider = null, dir)
     schemeManager.loadSchemes()
     assertThat(schemeManager.allSchemes).containsExactly(TestScheme("s1", "data"))
 
@@ -380,7 +387,7 @@ class SchemeManagerTest {
     /**
      * A simple schemes processor that names its scheme keys with a custom suffix.
      */
-    val dir = tempDirManager.newPath()
+    val dir = tempDir.resolve("dir")
 
     /**
      * 1. Create a [StreamProvider] that will later be used to load scheme elements with custom scheme names.
@@ -402,7 +409,7 @@ class SchemeManagerTest {
      * 3. Create a [SchemeManagerImpl] with the [StreamProvider] from #1 and [com.intellij.openapi.options.SchemeProcessor] from #2.
      *    We now have a SchemeManager that can be manipulated to exhibit the error.
      */
-    val schemeManager = SchemeManagerImpl(projectRule.project, FILE_SPEC, schemeProcessor, streamProvider, dir)
+    val schemeManager = SchemeManagerImpl(project, FILE_SPEC, schemeProcessor, streamProvider, dir)
 
     /**
      * 4. Add a scheme and save it. The scheme manager will now have a scheme named in the style of our
@@ -458,7 +465,7 @@ class SchemeManagerTest {
   }
 
   @Test fun `save only if scheme differs from bundled`() {
-    val dir = tempDirManager.newPath()
+    val dir = tempDir.resolve("dir")
     var schemeManager = createSchemeManager(dir)
     val bundledPath = "/com/intellij/configurationStore/bundledSchemes/default.xml"
     schemeManager.loadBundledScheme(bundledPath, this, null)
@@ -486,7 +493,7 @@ class SchemeManagerTest {
   }
 
   @Test fun `don't remove dir if no schemes but at least one non-hidden file exists`() {
-    val dir = tempDirManager.newPath()
+    val dir = tempDir.resolve("dir")
     val schemeManager = createSchemeManager(dir)
 
     val scheme = TestScheme("s1")
@@ -508,7 +515,7 @@ class SchemeManagerTest {
   }
 
   @Test fun `remove empty directory only if some file was deleted`() {
-    val dir = tempDirManager.newPath()
+    val dir = tempDir.resolve("dir")
     val schemeManager = createSchemeManager(dir)
     schemeManager.loadSchemes()
 
@@ -526,7 +533,7 @@ class SchemeManagerTest {
   }
 
   @Test fun rename() {
-    val dir = tempDirManager.newPath()
+    val dir = tempDir.resolve("dir")
     val schemeManager = createSchemeManager(dir)
     schemeManager.loadSchemes()
     assertThat(schemeManager.allSchemes).isEmpty()
@@ -553,7 +560,7 @@ class SchemeManagerTest {
   }
 
   @Test fun `rename A to B and B to A`() {
-    val dir = tempDirManager.newPath()
+    val dir = tempDir.resolve("dir")
     val schemeManager = createSchemeManager(dir)
 
     val a = TestScheme("a", "a")
@@ -575,13 +582,13 @@ class SchemeManagerTest {
 
   @Test
   fun `VFS - rename A to B and B to A`() {
-    val dir = tempDirManager.newPath(refreshVfs = true)
+    val dir = tempDir.resolve("dir")
     val busDisposable = Disposer.newDisposable()
     try {
       timeoutRunBlocking(1.minutes) {
-        val schemeManager = SchemeManagerImpl(projectRule.project, FILE_SPEC, TestSchemeProcessor(), provider = null, dir, fileChangeSubscriber = { schemeManager ->
+        val schemeManager = SchemeManagerImpl(project, FILE_SPEC, TestSchemeProcessor(), provider = null, dir, fileChangeSubscriber = { schemeManager ->
           @Suppress("UNCHECKED_CAST")
-          val schemeFileTracker = SchemeFileTracker(schemeManager as SchemeManagerImpl<TestScheme, TestScheme>, projectRule.project)
+          val schemeFileTracker = SchemeFileTracker(schemeManager as SchemeManagerImpl<TestScheme, TestScheme>, project)
           ApplicationManager.getApplication().messageBus.connect(busDisposable).subscribe(VirtualFileManager.VFS_CHANGES_BG, schemeFileTracker)
         }, coroutineScope = this)
 
@@ -613,7 +620,7 @@ class SchemeManagerTest {
   }
 
   @Test fun `path must be system-independent`() {
-    DefaultLogger.disableStderrDumping(disposableRule.disposable)
+    DefaultLogger.disableStderrDumping(disposable)
     @Suppress("DEPRECATION")
     rethrowLoggedErrorsIn {
       assertThatThrownBy { SchemeManagerFactory.getInstance().create("foo\\bar", TestSchemeProcessor()) }
@@ -623,7 +630,7 @@ class SchemeManagerTest {
 
   @Test
   fun `iterator retains its snapshot before bundled loading`() {
-    val dir = tempDirManager.newPath()
+    val dir = tempDir.resolve("dir")
     val schemeManager = createSchemeManager(dir)
 
     val first = TestScheme("first")
@@ -641,7 +648,7 @@ class SchemeManagerTest {
 
   @Test
   fun `iterator retains its snapshot after bundled loading`() {
-    val dir = tempDirManager.newPath()
+    val dir = tempDir.resolve("dir")
     val schemeManager = createSchemeManager(dir)
 
     schemeManager.loadBundledSchemes(emptySequence())
@@ -660,7 +667,7 @@ class SchemeManagerTest {
   }
 
   private fun createSchemeManager(dir: Path): SchemeManagerImpl<TestScheme, TestScheme> =
-    SchemeManagerImpl(projectRule.project, FILE_SPEC, TestSchemeProcessor(), provider = null, dir)
+    SchemeManagerImpl(project, FILE_SPEC, TestSchemeProcessor(), provider = null, dir)
 
   private fun createAndLoad(testData: String): SchemeManagerImpl<TestScheme, TestScheme> {
     createTempFiles(testData)
@@ -680,13 +687,13 @@ class SchemeManagerTest {
   }
 
   private fun createAndLoad(): SchemeManagerImpl<TestScheme, TestScheme> {
-    val schemesManager = SchemeManagerImpl(projectRule.project, FILE_SPEC, TestSchemeProcessor(), MockStreamProvider(remoteBaseDir!!), localBaseDir!!)
+    val schemesManager = SchemeManagerImpl(project, FILE_SPEC, TestSchemeProcessor(), MockStreamProvider(remoteBaseDir!!), localBaseDir!!)
     schemesManager.loadSchemes()
     return schemesManager
   }
 
   private fun createTempFiles(testData: String) {
-    val temp = tempDirManager.newPath()
+    val temp = tempDir.resolve("dir")
     localBaseDir = temp.resolve("__local")
     remoteBaseDir = temp
     FileUtil.copyDir(getTestDataPath().resolve(testData).toFile(), temp.resolve("REMOTE").toFile())

@@ -2,11 +2,13 @@
 package com.intellij.configurationStore
 
 import com.intellij.ide.highlighter.ModuleFileType
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.components.StoragePathMacros
 import com.intellij.openapi.components.impl.stores.stateStore
 import com.intellij.openapi.components.service
 import com.intellij.openapi.module.Module
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.project.ModuleListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.modifyModules
@@ -16,21 +18,19 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.project.stateStore
-import com.intellij.testFramework.ActiveStoreRule
-import com.intellij.testFramework.DisposeModulesRule
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.PsiTestUtil
-import com.intellij.testFramework.RuleChain
-import com.intellij.testFramework.RunsInActiveStoreMode
 import com.intellij.testFramework.VfsTestUtil
 import com.intellij.testFramework.assertions.Assertions.assertThat
-import com.intellij.testFramework.rules.TempDirectory
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.vfsDeletedTempPathFixture
+import com.intellij.testFramework.newVirtualDirectory
 import com.intellij.util.Function
+import com.intellij.util.containers.forEachGuaranteed
 import kotlinx.coroutines.runBlocking
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.ExternalResource
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isRegularFile
@@ -40,11 +40,13 @@ import kotlin.properties.Delegates
 internal val Module.storage: FileBasedStorage
   get() = (stateStore.storageManager as StateStorageManagerImpl).getCachedFileStorages(listOf(StoragePathMacros.MODULE_FILE)).first()
 
-@RunsInActiveStoreMode
+@TestApplication
 class ChangeModuleStorePathTest {
   companion object {
-    @JvmField @ClassRule val projectRule = ProjectRule()
+    private val projectFixture = iprProjectFixture()
   }
+
+  private val project get() = projectFixture.get()
 
   var module: Module by Delegates.notNull()
   var dependentModule: Module by Delegates.notNull()
@@ -52,42 +54,46 @@ class ChangeModuleStorePathTest {
   // we test fireModuleRenamedByVfsEvent
   private val oldModuleNames = mutableListOf<String>()
 
-  private val tempDirManager = TempDirectory()
+  private val tempDirFixture = vfsDeletedTempPathFixture()
+  private val tempDir get() = tempDirFixture.get()
 
-  @Rule
-  @JvmField
-  val ruleChain = RuleChain(
-    tempDirManager,
-    ActiveStoreRule(projectRule),
-    object : ExternalResource() {
-      override fun before() {
-        runBlocking {
-          val moduleFileParent = tempDirManager.newDirectoryPath("dir")
-          module = projectRule.createModule(moduleFileParent.resolve("m.iml"))
-          dependentModule = projectRule.createModule(moduleFileParent.resolve("dependent-module.iml"))
-          ModuleRootModificationUtil.addDependency(dependentModule, module)
-        }
+  @BeforeEach
+  fun setUp() {
+    project.stateStore.isOptimiseTestLoadSpeed = false
+    runBlocking {
+      val moduleFileParent = Files.createDirectories(tempDir.resolve("dir"))
+      module = project.createModule(moduleFileParent.resolve("m.iml"))
+      dependentModule = project.createModule(moduleFileParent.resolve("dependent-module.iml"))
+      ModuleRootModificationUtil.addDependency(dependentModule, module)
+    }
 
-        projectRule.project.messageBus.connect(module).subscribe(ModuleListener.TOPIC, object : ModuleListener {
-          override fun modulesRenamed(project: Project, modules: List<Module>, @Suppress("UsagesOfObsoleteApi") oldNameProvider: Function<in Module, String>) {
-            assertThat(modules).containsOnly(module)
-            oldModuleNames.add(oldNameProvider.`fun`(module))
-          }
-        })
+    project.messageBus.connect(module).subscribe(ModuleListener.TOPIC, object : ModuleListener {
+      override fun modulesRenamed(project: Project, modules: List<Module>, @Suppress("UsagesOfObsoleteApi") oldNameProvider: Function<in Module, String>) {
+        assertThat(modules).containsOnly(module)
+        oldModuleNames.add(oldNameProvider.`fun`(module))
       }
+    })
+  }
 
-      // should be invoked after project tearDown
-      override fun after() {
-        service<StorageVirtualFileTracker>().remove {
-          if (it.storageManager.componentManager === module) {
-            throw AssertionError("Storage manager is not disposed, module $module, storage $it")
-          }
-          false
+  @AfterEach
+  fun tearDown() {
+    val moduleManager = ModuleManager.getInstance(project)
+    ApplicationManager.getApplication().invokeAndWait {
+      moduleManager.modules.forEachGuaranteed {
+        if (!it.isDisposed) {
+          moduleManager.disposeModule(it)
         }
       }
-    },
-    DisposeModulesRule(projectRule)
-  )
+    }
+    // should be invoked after project tearDown
+    service<StorageVirtualFileTracker>().remove {
+      if (it.storageManager.componentManager === module) {
+        throw AssertionError("Storage manager is not disposed, module $module, storage $it")
+      }
+      false
+    }
+    project.stateStore.isOptimiseTestLoadSpeed = true
+  }
 
   // project structure
   @Test
@@ -102,7 +108,7 @@ class ChangeModuleStorePathTest {
     val newName = "foo"
 
     edtWriteAction {
-      projectRule.project.modifyModules { renameModule(module, newName) }
+      project.modifyModules { renameModule(module, newName) }
     }
     assertModuleFileRenamed(newName, oldFile)
     assertThat(oldModuleNames).containsOnly(oldName)
@@ -110,7 +116,7 @@ class ChangeModuleStorePathTest {
 
   // project view
   @Test
-  fun `rename module using rename virtual file`() = runBlocking {
+  fun `rename module using rename virtual file`(): Unit = runBlocking {
     testRenameModule()
   }
 
@@ -142,19 +148,19 @@ class ChangeModuleStorePathTest {
 
     saveProjectState()
     assertThat(dependentModule.storage.file.readText()).contains("""<orderEntry type="module" module-name="${newName}" />""")
-    val stateStore = projectRule.project.stateStore
+    val stateStore = project.stateStore
     assertThat(stateStore.projectFilePath.readText())
       .contains("""<module fileurl="file://${'$'}PROJECT_DIR${'$'}/${stateStore.projectBasePath.relativize(newFile).invariantSeparatorsPathString}"""")
   }
 
   @Test
-  fun `rename module parent virtual dir`() = testChangeModuleParentVirtualDir { parentVirtualDir -> 
+  fun `rename module parent virtual dir`(): Unit = testChangeModuleParentVirtualDir { parentVirtualDir -> 
     parentVirtualDir.rename(null, "module2") 
   }
 
   @Test
-  fun `move module parent virtual dir`() = testChangeModuleParentVirtualDir { parentVirtualDir ->
-    val newParent = tempDirManager.newVirtualDirectory("newParent")
+  fun `move module parent virtual dir`(): Unit = testChangeModuleParentVirtualDir { parentVirtualDir ->
+    val newParent = tempDir.newVirtualDirectory("newParent")
     parentVirtualDir.move(null, newParent)
   }
 
@@ -178,13 +184,13 @@ class ChangeModuleStorePathTest {
   }
 
   @Test
-  fun `move iml file`() = runBlocking {
+  fun `move iml file`(): Unit = runBlocking {
     saveProjectState()
     val imlFile = module.storage.getVirtualFile()!!
     val oldFile = imlFile.toNioPath()
     val moduleName = module.name
     edtWriteAction {
-      imlFile.move(null, tempDirManager.newVirtualDirectory("newParent"))
+      imlFile.move(null, tempDir.newVirtualDirectory("newParent"))
     }
     val newFile = imlFile.toNioPath()
     assertThat(newFile.isRegularFile())
@@ -215,6 +221,6 @@ class ChangeModuleStorePathTest {
   }
 
   private suspend fun saveProjectState() {
-    projectRule.project.stateStore.save()
+    project.stateStore.save()
   }
 }

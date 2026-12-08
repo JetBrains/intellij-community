@@ -4,6 +4,7 @@ package com.intellij.configurationStore
 import com.intellij.ide.SaveAndSyncHandler
 import com.intellij.ide.SaveAndSyncHandlerListener
 import com.intellij.ide.util.PropertiesComponent
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.ComponentManager
@@ -14,10 +15,12 @@ import com.intellij.openapi.components.impl.stores.stateStore
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.project.Project
+import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.LoggedErrorProcessor
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.rules.ProjectModelExtension
+import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,9 +33,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import org.junit.jupiter.api.extension.RegisterExtension
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -42,15 +45,26 @@ import kotlin.time.Duration.Companion.seconds
 @TestApplication
 @Timeout(30)
 internal class SaveAndSyncHandlerApplicationSaveTest {
-  @RegisterExtension
-  private val firstModel = ProjectModelExtension()
+  companion object {
+    private val firstProjectFixture = projectFixture(openAfterCreation = true)
+    private val secondProjectFixture = projectFixture(openAfterCreation = true)
+  }
 
-  @RegisterExtension
-  private val secondModel = ProjectModelExtension()
+  private val firstProject get() = firstProjectFixture.get()
+  private val secondProject get() = secondProjectFixture.get()
+
+  @TestDisposable
+  private lateinit var disposable: Disposable
+
+  @BeforeEach
+  fun setUp() {
+    IndexingTestUtil.waitUntilIndexesAreReady(firstProject)
+    IndexingTestUtil.waitUntilIndexesAreReady(secondProject)
+  }
 
   @Test
   fun `the batch saves the application and both project workspaces`(): Unit = timeoutRunBlocking {
-    val projects = listOf(firstModel.project, secondModel.project)
+    val projects = listOf(firstProject, secondProject)
     for (project in projects) {
       PropertiesComponent.getInstance(project).setValue("exit.save.test", project.name)
     }
@@ -69,11 +83,11 @@ internal class SaveAndSyncHandlerApplicationSaveTest {
   fun `the batch attempts each store once after another store fails`(): Unit = timeoutRunBlocking {
     val failedSaves = AtomicInteger()
     val successfulSaves = AtomicInteger()
-    val failed = target(firstModel.project) {
+    val failed = target(firstProject) {
       failedSaves.incrementAndGet()
       throw IOException("expected save failure")
     }
-    val successful = target(secondModel.project) { successfulSaves.incrementAndGet() }
+    val successful = target(secondProject) { successfulSaves.incrementAndGet() }
     val errors = AtomicInteger()
     LoggedErrorProcessor.executeWith(object : LoggedErrorProcessor() {
       override fun processError(category: String, message: String, details: Array<out String?>, t: Throwable?): Set<Action> {
@@ -100,8 +114,8 @@ internal class SaveAndSyncHandlerApplicationSaveTest {
   fun `a cancelled store does not interrupt another save`(): Unit = timeoutRunBlocking {
     val cancellation = ProcessCanceledException()
     var saved = false
-    val failed = target(firstModel.project) { throw cancellation }
-    val successful = target(secondModel.project) {
+    val failed = target(firstProject) { throw cancellation }
+    val successful = target(secondProject) {
       yield()
       saved = true
     }
@@ -116,7 +130,7 @@ internal class SaveAndSyncHandlerApplicationSaveTest {
   fun `cancelling the batch still cancels its stores`(): Unit = timeoutRunBlocking {
     val started = List(2) { CompletableDeferred<Unit>() }
     val stopped = List(2) { CompletableDeferred<Unit>() }
-    val stores = listOf(firstModel.project, secondModel.project).mapIndexed { index, project ->
+    val stores = listOf(firstProject, secondProject).mapIndexed { index, project ->
       target(project) {
         started[index].complete(Unit)
         try {
@@ -138,7 +152,7 @@ internal class SaveAndSyncHandlerApplicationSaveTest {
   @Test
   fun `the headless handler uses the same batch save`(): Unit = timeoutRunBlocking {
     val saves = AtomicInteger()
-    val store = target(firstModel.project) { saves.incrementAndGet() }
+    val store = target(firstProject) { saves.incrementAndGet() }
     val saved = withContext(Dispatchers.EDT) {
       HeadlessSaveAndSyncHandler().saveSettingsUnderModalProgress(listOf(store, store))
     }
@@ -151,7 +165,7 @@ internal class SaveAndSyncHandlerApplicationSaveTest {
     val saves = AtomicInteger()
     withHandler { handler ->
       val saved = withContext(Dispatchers.EDT) {
-        handler.saveSettingsUnderModalProgress(target(firstModel.project) { saves.incrementAndGet() })
+        handler.saveSettingsUnderModalProgress(target(firstProject) { saves.incrementAndGet() })
       }
       assertThat(saved).isTrue()
     }
@@ -185,16 +199,16 @@ internal class SaveAndSyncHandlerApplicationSaveTest {
             }
           }
         }
-      }, firstModel.disposableRule.disposable)
+      }, disposable)
     withHandler { handler ->
-      handler.scheduleSave(SaveAndSyncHandler.SaveTask(firstModel.project), forceExecuteImmediately = true)
+      handler.scheduleSave(SaveAndSyncHandler.SaveTask(firstProject), forceExecuteImmediately = true)
       started.await()
       launch {
         cleanupStarted.await()
         releaseCleanup.complete(Unit)
       }
       withContext(Dispatchers.EDT) {
-        handler.saveSettingsUnderModalProgress(target(secondModel.project) {
+        handler.saveSettingsUnderModalProgress(target(secondProject) {
           assertThat(cleanupFinished.get()).isTrue()
         })
       }
@@ -210,10 +224,10 @@ internal class SaveAndSyncHandlerApplicationSaveTest {
         override suspend fun beforeSave(task: SaveAndSyncHandler.SaveTask, forceExecuteImmediately: Boolean) {
           saved.complete(Unit)
         }
-      }, firstModel.disposableRule.disposable)
+      }, disposable)
     withHandler { handler ->
       handler.withDisabledAutoSaveBlocking {
-        handler.scheduleSave(SaveAndSyncHandler.SaveTask(firstModel.project), forceExecuteImmediately = true)
+        handler.scheduleSave(SaveAndSyncHandler.SaveTask(firstProject), forceExecuteImmediately = true)
         assertThat(saved.isCompleted).isFalse()
       }
       saved.await()

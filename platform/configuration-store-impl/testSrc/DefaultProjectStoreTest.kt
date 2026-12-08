@@ -13,30 +13,26 @@ import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.project.impl.ProjectManagerImpl
 import com.intellij.openapi.util.JDOMUtil
-import com.intellij.testFramework.ProjectRule
 import com.intellij.testFramework.assertions.Assertions.assertThat
 import com.intellij.testFramework.createTestOpenProjectOptions
-import com.intellij.testFramework.rules.InMemoryFsRule
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.rules.InMemoryFsExtension
 import com.intellij.testFramework.rules.checkDefaultProjectAsTemplate
 import com.intellij.testFramework.useProject
 import com.intellij.util.io.getDirectoryTree
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import java.nio.file.Path
 
+@TestApplication
 class DefaultProjectStoreTest {
-  companion object {
-    @JvmField @ClassRule val projectRule = ProjectRule()
-  }
-
-  @JvmField @Rule val fsRule = InMemoryFsRule()
+  @JvmField @RegisterExtension val fsRule = InMemoryFsExtension()
 
   @Test
-  fun `new project from default - file-based storage`() = runBlocking(Dispatchers.Default) {
+  fun `new project from default - file-based storage`(): Unit = runBlocking(Dispatchers.Default) {
     checkDefaultProjectAsTemplate { checkTask ->
       val project = openAsNewProjectAndUseDefaultSettings(fsRule.fs.getPath("/test${ProjectFileType.DOT_DEFAULT_EXTENSION}"))
       project.useProject {
@@ -46,7 +42,7 @@ class DefaultProjectStoreTest {
   }
 
   @Test
-  fun `new project from default - directory-based storage`() = runBlocking(Dispatchers.Default) {
+  fun `new project from default - directory-based storage`(): Unit = runBlocking(Dispatchers.Default) {
     checkDefaultProjectAsTemplate { checkTask ->
       // obviously, the project must be directory-based also
       val project = openAsNewProjectAndUseDefaultSettings(fsRule.fs.getPath("/test"))

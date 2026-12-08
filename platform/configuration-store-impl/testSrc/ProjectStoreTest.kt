@@ -17,10 +17,10 @@ import com.intellij.openapi.vcs.readOnlyHandler.ReadonlyStatusHandlerImpl
 import com.intellij.openapi.vfs.ReadonlyStatusHandler
 import com.intellij.openapi.vfs.limits.FileSizeLimit
 import com.intellij.project.stateStore
-import com.intellij.testFramework.ApplicationRule
 import com.intellij.testFramework.ExtensionTestUtil
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.testFramework.assertions.Assertions.assertThat
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.loadAndUseProjectInLoadComponentStateMode
 import com.intellij.testFramework.refreshProjectConfigDir
 import com.intellij.testFramework.useProjectAsync
@@ -29,25 +29,17 @@ import com.intellij.util.PathUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.intellij.lang.annotations.Language
-import org.junit.ClassRule
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.properties.Delegates
 
+@TestApplication
 class ProjectStoreTest {
-  companion object {
-    @JvmField
-    @ClassRule
-    val appRule = ApplicationRule()
-  }
-
-  @Rule
-  @JvmField
-  val tempDirManager = TemporaryDirectory()
+  private val tempDirFixture = tempPathFixture()
+  private val tempDir get() = tempDirFixture.get()
 
   @Language("XML")
   private val iprFileContent = """
@@ -73,8 +65,8 @@ class ProjectStoreTest {
   private data class TestState(var AAValue: String = "default")
 
   @Test
-  fun directoryBasedStorage() = runBlocking {
-    loadAndUseProjectInLoadComponentStateMode(tempDirManager, {
+  fun directoryBasedStorage(): Unit = runBlocking {
+    loadAndUseProjectInLoadComponentStateMode(tempDir, {
       it.writeChild("${Project.DIRECTORY_STORE_FOLDER}/misc.xml", iprFileContent)
       it.toNioPath()
     }) { project ->
@@ -101,8 +93,8 @@ class ProjectStoreTest {
   }
 
   @Test
-  fun fileBasedStorage() = runBlocking {
-    loadAndUseProjectInLoadComponentStateMode(tempDirManager, {
+  fun fileBasedStorage(): Unit = runBlocking {
+    loadAndUseProjectInLoadComponentStateMode(tempDir, {
       it.writeChild("test${ProjectFileType.DOT_DEFAULT_EXTENSION}", iprFileContent).toNioPath()
     }) { project ->
       test(project)
@@ -112,8 +104,8 @@ class ProjectStoreTest {
   }
 
   @Test
-  fun saveProjectName() = runBlocking {
-    loadAndUseProjectInLoadComponentStateMode(tempDirManager, {
+  fun saveProjectName(): Unit = runBlocking {
+    loadAndUseProjectInLoadComponentStateMode(tempDir, {
       // test BOM
       val out = ByteArrayOutputStream()
       out.write(0xef)
@@ -154,9 +146,9 @@ class ProjectStoreTest {
   }
 
   @Test
-  fun `saved project name must be not removed just on open`() = runBlocking {
+  fun `saved project name must be not removed just on open`(): Unit = runBlocking {
     var name: String by Delegates.notNull()
-    loadAndUseProjectInLoadComponentStateMode(tempDirManager, {
+    loadAndUseProjectInLoadComponentStateMode(tempDir, {
       it.writeChild("${Project.DIRECTORY_STORE_FOLDER}/misc.xml", iprFileContent)
       name = it.name
       it.writeChild("${Project.DIRECTORY_STORE_FOLDER}/.name", name)
@@ -194,8 +186,8 @@ class ProjectStoreTest {
   }
 
   @Test
-  fun `remove stalled data`() = runBlocking {
-    loadAndUseProjectInLoadComponentStateMode(tempDirManager, {
+  fun `remove stalled data`(): Unit = runBlocking {
+    loadAndUseProjectInLoadComponentStateMode(tempDir, {
       it.writeChild("${Project.DIRECTORY_STORE_FOLDER}/misc.xml", iprFileContent)
       @Language("XML")
       val expected = """<?xml version="1.0" encoding="UTF-8"?>
@@ -241,14 +233,14 @@ class ProjectStoreTest {
 
   // heavy test that uses ProjectManagerImpl directly to test (opposite to DefaultProjectStoreTest)
   @Test
-  fun `just created project must inherit settings from the default project`() = runBlocking<Unit>(Dispatchers.Default) {
+  fun `just created project must inherit settings from the default project`(): Unit = runBlocking<Unit>(Dispatchers.Default) {
     val projectManager = ProjectManagerEx.getInstanceEx()
 
     val testComponent = TestComponent()
     testComponent.loadState(TestState(AAValue = "foo"))
     (projectManager.defaultProject as ComponentManager).stateStore.initComponent(component = testComponent, serviceDescriptor = null, pluginId = PluginManagerCore.CORE_ID)
 
-    val newProjectPath = tempDirManager.newPath()
+    val newProjectPath = tempDir.resolve("newProject")
     val newProject = projectManager.openProjectAsync(newProjectPath, OpenProjectTask { isNewProject = true })!!
     newProject.useProjectAsync {
       newProject.stateStore.save(forceSavingAllSettings = true)
