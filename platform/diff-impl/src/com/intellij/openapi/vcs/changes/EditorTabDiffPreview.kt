@@ -65,7 +65,6 @@ abstract class EditorTabDiffPreview(val project: Project) : CheckedDisposable, D
     for (request in openRequests) {
       request.cancel(false)
     }
-    openRequests.clear()
     DiffPreview.closePreviewFile(project, previewFile)
   }
 
@@ -79,8 +78,8 @@ abstract class EditorTabDiffPreview(val project: Project) : CheckedDisposable, D
     if (!hasContent()) return null
     val request = submitOpenRequest(requestFocus)
     // closePreview cancels the kept requests
-    openRequests.removeAll { it.isDone }
     openRequests.add(request)
+    request.whenComplete { _, _ -> openRequests.remove(request) }
     return request
   }
 
