@@ -22,6 +22,9 @@ import com.intellij.testFramework.PerformanceUnitTest;
 import com.intellij.testFramework.junit5.StressTestApplication;
 import com.intellij.tools.ide.metrics.benchmark.Benchmark;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
+
+import java.lang.reflect.Method;
 
 import static com.intellij.testFramework.EdtTestUtil.runInEdtAndWait;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -96,20 +99,22 @@ public class FoldingStressTest {
 
   @PerformanceUnitTest
   @Test
-  public void testRestoreManyFoldRegionsPerformance() {
+  public void testRestoreManyFoldRegionsPerformance(TestInfo testInfo) {
+    Method testMethod = testInfo.getTestMethod().orElseThrow();
     runInEdtAndWait(() -> {
       int N = 100_000;
       DocumentImpl doc = new DocumentImpl(StringUtil.repeat("x", N));
       Editor editor = EditorFactory.getInstance().createEditor(doc);
       try {
       FoldingModelEx model = (FoldingModelEx)editor.getFoldingModel();
-      Benchmark.newBenchmark("restoring many fold regions", () -> model.runBatchFoldingOperation(() -> {
+      String launchName = "restoring many fold regions";
+      Benchmark.newBenchmark(launchName, () -> model.runBatchFoldingOperation(() -> {
         for (int i = 0; i < N; i++) {
           addAndCollapseFoldRegion(model, i, i+1, "/*...*/");
         }
       }))
         .setup(()-> model.runBatchFoldingOperation(model::clearFoldRegions))
-        .start();
+        .start(testMethod, launchName);
       }
       finally {
         EditorFactory.getInstance().releaseEditor(editor);
