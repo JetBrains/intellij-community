@@ -109,7 +109,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
         testClass<AbstractNameSuggestionProviderTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.KotlinNameSuggestionProviderTestGenerated") {
             model("refactoring/nameSuggestionProvider")
         }
-        testClass<AbstractKotlinFirSurroundWithTest> {
+        testClass<AbstractKotlinFirSurroundWithTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/surroundWith/if", testMethodName = "doTestWithIfSurrounder")
             model("../../../idea/tests/testData/codeInsight/surroundWith/ifElse", testMethodName = "doTestWithIfElseSurrounder")
             model("../../../idea/tests/testData/codeInsight/surroundWith/ifElseExpression", testMethodName = "doTestWithIfElseExpressionSurrounder")
@@ -131,13 +131,13 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/codeInsight/surroundWith/doWhile", testMethodName = "doTestWithDoWhileSurrounder")
             model("../../../idea/tests/testData/codeInsight/surroundWith/for", testMethodName = "doTestWithForSurrounder")
         }
-        testClass<AbstractKotlinFirBreadcrumbsTest> {
+        testClass<AbstractKotlinFirBreadcrumbsTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/breadcrumbs", pattern = KT_OR_KTS)
         }
-        testClass<AbstractKotlinFirPairMatcherTest> {
+        testClass<AbstractKotlinFirPairMatcherTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/pairMatcher")
         }
-        testClass<AbstractKotlinFirUnwrapRemoveTest> {
+        testClass<AbstractKotlinFirUnwrapRemoveTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/unwrapAndRemove/removeExpression", testMethodName = "doTestExpressionRemover")
             model("../../../idea/tests/testData/codeInsight/unwrapAndRemove/unwrapThen", testMethodName = "doTestThenUnwrapper")
             model("../../../idea/tests/testData/codeInsight/unwrapAndRemove/unwrapElse", testMethodName = "doTestElseUnwrapper")
@@ -172,7 +172,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/codeInsight/expressionType", pattern = KT or TEST)
         }
 
-        testClass<AbstractKotlinFirMoveStatementTest> {
+        testClass<AbstractKotlinFirMoveStatementTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/moveUpDown/classBodyDeclarations", pattern = KT_OR_KTS, testMethodName = "doTestClassBodyDeclaration")
             model("../../../idea/tests/testData/codeInsight/moveUpDown/closingBraces", testMethodName = "doTestExpression")
             model("../../../idea/tests/testData/codeInsight/moveUpDown/expressions", pattern = KT_OR_KTS, testMethodName = "doTestExpression")
@@ -181,7 +181,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/codeInsight/moveUpDown/trailingComma", testMethodName = "doTestExpressionWithTrailingComma")
         }
 
-        testClass<AbstractFirMoveLeftRightTest> {
+        testClass<AbstractFirMoveLeftRightTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/moveLeftRight")
         }
 
@@ -279,7 +279,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/codeInsight/generate/testFrameworkSupport")
         }
 
-        testClass<AbstractKotlinFirJoinLinesTest> {
+        testClass<AbstractKotlinFirJoinLinesTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/joinLines")
         }
         testClass<AbstractK2InsertImportOnPasteTest> {
