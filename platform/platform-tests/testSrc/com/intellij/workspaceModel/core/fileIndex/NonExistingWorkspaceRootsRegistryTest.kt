@@ -19,6 +19,8 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.rules.ProjectModelExtension
 import com.intellij.util.io.directoryContent
 import com.intellij.util.io.generate
+import com.intellij.workspaceModel.core.fileIndex.impl.ModuleContentOrSourceRootData
+import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexEx
 import com.intellij.workspaceModel.core.fileIndex.impl.WorkspaceFileIndexImpl
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
@@ -36,6 +38,33 @@ class NonExistingWorkspaceRootsRegistryTest {
   private val fileIndex get() = WorkspaceFileIndex.getInstance(projectModel.project)
   private val urlManager
     get() = WorkspaceModel.getInstance(projectModel.project).getVirtualFileUrlManager() as VirtualFileUrlManagerImpl
+
+  @Test
+  fun `the iterator returns only missing file set roots with their data`(): Unit = timeoutRunBlocking {
+    val module = projectModel.createModule()
+    val parent = projectModel.baseProjectDir.newVirtualDirectory("parent")
+    val missingRootUrl = "${parent.url}/missing"
+    ModuleRootModificationUtil.updateModel(module) {
+      it.addContentEntry(parent).addExcludeFolder("${parent.url}/excluded")
+      it.addContentEntry(missingRootUrl)
+    }
+
+    val index = WorkspaceFileIndexEx.getInstance(projectModel.project)
+    readAction {
+      val fileSets = buildList {
+        index.iterateNonExistingFilesets { url, fileSet ->
+          if (url.url == parent.url || url.url.startsWith("${parent.url}/")) {
+            add(url.url to fileSet)
+          }
+        }
+      }
+      val (url, fileSet) = fileSets.single()
+      assertEquals(missingRootUrl, url)
+      assertEquals(WorkspaceFileKind.CONTENT, fileSet.kind)
+      assertTrue(fileSet.recursive)
+      assertEquals(module, (fileSet.data as ModuleContentOrSourceRootData).module)
+    }
+  }
 
   @Test
   fun `unrelated VFS events do not create URL nodes`(): Unit = timeoutRunBlocking {

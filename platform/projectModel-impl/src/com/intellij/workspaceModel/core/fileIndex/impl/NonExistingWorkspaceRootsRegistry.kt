@@ -25,6 +25,7 @@ import com.intellij.util.containers.MultiMap
 import com.intellij.util.io.URLUtil
 import com.intellij.workspaceModel.core.fileIndex.EntityStorageKind
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileKind
+import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetData
 import com.intellij.workspaceModel.core.fileIndex.WorkspaceFileSetExclusionCondition
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.LibraryBridgeImpl
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.ProjectLibraryTableBridgeImpl.Companion.libraryMap
@@ -60,6 +61,17 @@ internal class NonExistingWorkspaceRootsRegistry(
   }
   
   fun getFileSetsFor(url: VirtualFileUrl): Collection<NonExistingFileSetData> = nonExistingFiles.get(url)
+
+  fun iterateNonExistingFilesets(action: (VirtualFileUrl, NonExistingWorkspaceFileSet) -> Unit) {
+    for ((url, fileSets) in nonExistingFiles.entrySet()) {
+      for (fileSet in fileSets) {
+        when (fileSet) {
+          is NonExistingWorkspaceFileSet -> action(url, fileSet)
+          is NonExistingWorkspaceExclude -> Unit
+        }
+      }
+    }
+  }
 
   private inline fun <K, V> MultiMap<K, V>.removeValueIf(key: K, crossinline valuePredicate: (V) -> Boolean) {
     val collection = get(key)
@@ -297,6 +309,7 @@ data class NonExistingWorkspaceFileSet(
   override val storageKind: EntityStorageKind,
   val kind: WorkspaceFileKind,
   val recursive: Boolean,
+  val data: WorkspaceFileSetData?,
 ) : NonExistingFileSetData
 
 /**

@@ -534,6 +534,10 @@ class WorkspaceFileIndexImpl : WorkspaceFileIndexEx, Disposable.Default {
     getMainIndexData().visitFileSets(visitor)
   }
 
+  override fun iterateNonExistingFilesets(action: (VirtualFileUrl, NonExistingWorkspaceFileSet) -> Unit) {
+    getMainIndexData().iterateNonExistingFilesets(action)
+  }
+
   override fun getPackageName(fileOrDir: VirtualFile): String? = getMainIndexData().getPackageName(fileOrDir)
 
   override fun getDirectoriesByPackageName(packageName: String, includeLibrarySources: Boolean): Query<VirtualFile> =

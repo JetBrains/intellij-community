@@ -801,6 +801,11 @@ internal class WorkspaceFileIndexDataImpl(
     return nonExistingFilesRegistry.getFileSetsFor(url)
   }
 
+  override fun iterateNonExistingFilesets(action: (VirtualFileUrl, NonExistingWorkspaceFileSet) -> Unit) {
+    ensureIsUpToDate()
+    nonExistingFilesRegistry.iterateNonExistingFilesets(action)
+  }
+
   override fun getFileSetsAt(file: VirtualFile): WorkspaceFileSets {
     ensureIsUpToDate()
     return fileSets[file]?.toFileSetsAt() ?: WorkspaceFileSets.EMPTY
@@ -1065,7 +1070,7 @@ private class StoreFileSetsRegistrarImpl(
     else {
       nonExistingFilesRegistry.registerUrl(
         root,
-        NonExistingWorkspaceFileSet(entity.createPointer(), storageKind, kind, recursive),
+        NonExistingWorkspaceFileSet(entity.createPointer(), storageKind, kind, recursive, customData),
       )
     }
   }

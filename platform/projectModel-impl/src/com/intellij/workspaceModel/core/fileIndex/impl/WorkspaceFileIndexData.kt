@@ -10,6 +10,7 @@ import com.intellij.platform.workspace.storage.url.VirtualFileUrl
 import com.intellij.util.Query
 import com.intellij.util.concurrency.annotations.RequiresReadLock
 import com.intellij.workspaceModel.core.fileIndex.EntityStorageKind
+import org.jetbrains.annotations.ApiStatus
 
 /**
  * Represents computed information about workspace file sets.
@@ -80,6 +81,10 @@ interface WorkspaceFileIndexData {
    * If [url] exists, returns an empty collection.
    */
   fun getNonExistentFileSets(url: VirtualFileUrl): Collection<NonExistingFileSetData>
+
+  @ApiStatus.Internal
+  @RequiresReadLock
+  fun iterateNonExistingFilesets(action: (VirtualFileUrl, NonExistingWorkspaceFileSet) -> Unit)
 
   /**
    * Returns the file sets and the exclusions registered exactly at [file]. The parents of [file] are not checked.

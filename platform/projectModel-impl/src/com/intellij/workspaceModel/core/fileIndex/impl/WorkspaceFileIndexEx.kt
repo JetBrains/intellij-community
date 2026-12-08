@@ -159,6 +159,11 @@ interface WorkspaceFileIndexEx : WorkspaceFileIndex {
   @ApiStatus.Internal
   @RequiresReadLock(generateAssertion = false /* IJPL-115548 */)
   fun visitFileSets(visitor: WorkspaceFileSetVisitor)
+
+  /** Visits the file sets whose roots are missing from the VFS. */
+  @ApiStatus.Internal
+  @RequiresReadLock
+  fun iterateNonExistingFilesets(action: (VirtualFileUrl, NonExistingWorkspaceFileSet) -> Unit)
   
   @ApiStatus.Internal
   fun reset()

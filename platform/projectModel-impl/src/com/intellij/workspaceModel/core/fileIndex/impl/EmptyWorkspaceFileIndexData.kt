@@ -42,6 +42,7 @@ open class EmptyWorkspaceFileIndexData(private val version: Int, private val deb
   override fun resetCustomContributors() {}
   override fun ensureIsUpToDate() {}
   override fun getNonExistentFileSets(url: VirtualFileUrl): Collection<NonExistingFileSetData> = emptyList()
+  override fun iterateNonExistingFilesets(action: (VirtualFileUrl, NonExistingWorkspaceFileSet) -> Unit) {}
   override fun getFileSetsAt(file: VirtualFile): WorkspaceFileSets = WorkspaceFileSets.EMPTY
 
   override fun analyzeVfsChanges(events: List<VFileEvent>): VfsChangeApplier? = null
