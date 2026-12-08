@@ -50,7 +50,6 @@ import org.jetbrains.kotlin.psi.KtThisExpression
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtWhenConditionIsPattern
 import org.jetbrains.kotlin.psi.psiUtil.anyDescendantOfType
-import org.jetbrains.kotlin.psi.createExpressionByPattern
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 import org.jetbrains.kotlin.psi.psiUtil.getQualifiedExpressionForSelector
@@ -238,8 +237,11 @@ internal object AddTypedEqualsFixFactory {
                     ParameterCheckKind.ALWAYS_FALSE -> expression.replace(psiFactory.createExpression("false"))
                     ParameterCheckKind.SAFE_CALL -> {
                         val safeCall = expression as? KtSafeQualifiedExpression ?: continue
-                        val selector = safeCall.selectorExpression ?: continue
-                        safeCall.replace(psiFactory.createExpressionByPattern("$0.$1", safeCall.receiverExpression, selector))
+                        val operationStart = safeCall.operationTokenNode.startOffset - safeCall.textRange.startOffset
+                        val text = safeCall.text
+                        val dotCallText = text.substring(0, operationStart) + "." +
+                                text.substring(operationStart + safeCall.operationTokenNode.textLength)
+                        safeCall.replace(psiFactory.createExpression(dotCallText))
                     }
 
                     ParameterCheckKind.ELVIS -> {

@@ -12034,6 +12034,12 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("typedEqualsSafeCallChainComment.kt")
+        fun testTypedEqualsSafeCallChainComment() {
+            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainComment.kt")
+        }
+
+        @Test
         @TestMetadata("typedEqualsSafeCallChainIndexAccess.kt")
         fun testTypedEqualsSafeCallChainIndexAccess() {
             runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainIndexAccess.kt")
