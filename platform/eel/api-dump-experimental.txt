@@ -1,3 +1,8 @@
+*f:com.intellij.platform.eel.ConnectToUnixSocketArgsBuilder
+- <init>(com.intellij.platform.eel.path.EelPath):V
+- f:build():com.intellij.platform.eel.EelTunnelsApi$ConnectToUnixSocketArgs
+- *f:connectionTimeout-LRDsOJo(J):com.intellij.platform.eel.ConnectToUnixSocketArgsBuilder
+- f:path(com.intellij.platform.eel.path.EelPath):com.intellij.platform.eel.ConnectToUnixSocketArgsBuilder
 *:com.intellij.platform.eel.EelApi
 - *a:getDescriptor():com.intellij.platform.eel.EelDescriptor
 - *a:getExec():com.intellij.platform.eel.EelExecApi
@@ -406,10 +411,14 @@ f:com.intellij.platform.eel.EelPlatformKt
 f:com.intellij.platform.eel.EelProxyKtHelpersKt
 - *sf:eelProxy():com.intellij.platform.eel.eelProxyKtHelpers$EelProxy
 *:com.intellij.platform.eel.EelTunnelsApi
+- *:connectToUnixSocket(com.intellij.platform.eel.EelTunnelsApi$ConnectToUnixSocketArgs,kotlin.coroutines.Continuation):java.lang.Object
 - *a:getConnectionToRemotePort(com.intellij.platform.eel.EelTunnelsApi$GetConnectionToRemotePortArgs,kotlin.coroutines.Continuation):java.lang.Object
 - a:getDescriptor():com.intellij.platform.eel.EelDescriptor
 - *a:listenOnUnixSocket(com.intellij.platform.eel.EelTunnelsApi$ListenOnUnixSocketTemporaryPathOptions,kotlin.coroutines.Continuation):java.lang.Object
 - *a:listenOnUnixSocket(com.intellij.platform.eel.path.EelPath,kotlin.coroutines.Continuation):java.lang.Object
+*:com.intellij.platform.eel.EelTunnelsApi$ConnectToUnixSocketArgs
+- *:getConnectionTimeout-UwyO8pc():J
+- a:getPath():com.intellij.platform.eel.path.EelPath
 *:com.intellij.platform.eel.EelTunnelsApi$Connection
 - *a:close(kotlin.coroutines.Continuation):java.lang.Object
 - *a:getReceiveChannel():com.intellij.platform.eel.channels.EelReceiveChannel
@@ -461,6 +470,12 @@ f:com.intellij.platform.eel.EelProxyKtHelpersKt
 - a:getLowerBits-s-VKNKU():J
 *f:com.intellij.platform.eel.EelTunnelsApiHelpers
 - sf:INSTANCE:com.intellij.platform.eel.EelTunnelsApiHelpers
+*f:com.intellij.platform.eel.EelTunnelsApiHelpers$ConnectToUnixSocket
+- <init>(com.intellij.platform.eel.EelTunnelsApi,com.intellij.platform.eel.path.EelPath):V
+- *f:connectionTimeout-LRDsOJo(J):com.intellij.platform.eel.EelTunnelsApiHelpers$ConnectToUnixSocket
+- eelIt(kotlin.coroutines.Continuation):java.lang.Object
+- getEelDescriptor():com.intellij.platform.eel.EelDescriptor
+- f:path(com.intellij.platform.eel.path.EelPath):com.intellij.platform.eel.EelTunnelsApiHelpers$ConnectToUnixSocket
 *f:com.intellij.platform.eel.EelTunnelsApiHelpers$GetConnectionToRemotePort
 - <init>(com.intellij.platform.eel.EelTunnelsApi):V
 - eelIt(kotlin.coroutines.Continuation):java.lang.Object
@@ -480,6 +495,7 @@ f:com.intellij.platform.eel.EelProxyKtHelpersKt
 - f:prefix(java.lang.String):com.intellij.platform.eel.EelTunnelsApiHelpers$ListenOnUnixSocket
 - f:suffix(java.lang.String):com.intellij.platform.eel.EelTunnelsApiHelpers$ListenOnUnixSocket
 f:com.intellij.platform.eel.EelTunnelsApiHelpersKt
+- *sf:connectToUnixSocket(com.intellij.platform.eel.EelTunnelsApi,com.intellij.platform.eel.path.EelPath):com.intellij.platform.eel.EelTunnelsApiHelpers$ConnectToUnixSocket
 - *sf:getConnectionToRemotePort(com.intellij.platform.eel.EelTunnelsApi):com.intellij.platform.eel.EelTunnelsApiHelpers$GetConnectionToRemotePort
 - *sf:listenOnUnixSocket(com.intellij.platform.eel.EelTunnelsApi):com.intellij.platform.eel.EelTunnelsApiHelpers$ListenOnUnixSocket
 f:com.intellij.platform.eel.EelTunnelsApiKt

@@ -8,6 +8,7 @@ import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.platform.eel.EelConnectionError
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelIpPreference
+import com.intellij.platform.eel.EelTunnelsApi.ConnectToUnixSocketArgs
 import com.intellij.platform.eel.EelTunnelsApi.Connection
 import com.intellij.platform.eel.EelTunnelsApi.ConnectionAcceptor
 import com.intellij.platform.eel.EelTunnelsApi.GetAcceptorForRemotePort
@@ -81,6 +82,10 @@ private object LocalTunnelsDelegate : EelTunnelsPosixApi, EelTunnelsWindowsApi {
 
   override suspend fun listenOnUnixSocket(temporaryPathOptions: ListenOnUnixSocketTemporaryPathOptions): ListenOnUnixSocketResult {
     return listenOnUnixSocket(temporaryPathOptions.createTempFile())
+  }
+
+  override suspend fun connectToUnixSocket(args: ConnectToUnixSocketArgs): Connection {
+    return connectToUnixSocketImpl(args.path, args.connectionTimeout)
   }
 
   override suspend fun getConnectionToRemotePort(args: GetConnectionToRemotePortArgs): Connection {
@@ -162,6 +167,58 @@ private suspend fun deleteFileSilently(file: Path) {
     }
     catch (_: IOException) {
     }
+  }
+}
+
+private suspend fun connectToUnixSocketImpl(path: EelPath, connectionTimeout: Duration): Connection {
+  // a call that throws, including a cancel, leaves no open channel.
+  // it also covers a ready result that `withContext` drops on a cancel.
+  var openedChannel: SocketChannel? = null
+  try {
+    return withContext(Dispatchers.IO) {
+      val socketChannel = SocketChannel.open(StandardProtocolFamily.UNIX)
+      openedChannel = socketChannel
+      connectUnixSocketChannel(socketChannel, path, connectionTimeout)
+      UnixSocketAdapter(socketChannel)
+    }
+  }
+  catch (e: Throwable) {
+    try {
+      openedChannel?.close()
+    }
+    catch (closeError: Throwable) {
+      e.addSuppressed(closeError)
+    }
+    throw e
+  }
+}
+
+private suspend fun connectUnixSocketChannel(socketChannel: SocketChannel, path: EelPath, connectionTimeout: Duration) {
+  socketChannel.configureBlocking(false)
+  try {
+    Selector.open().use { selector ->
+      if (!socketChannel.connect(UnixDomainSocketAddress.of(Path(path.toString())))) {
+        socketChannel.register(selector, SelectionKey.OP_CONNECT)
+        val pollUntil = System.nanoTime().nanoseconds + connectionTimeout
+        do {
+          var timeout: Duration
+          do {
+            // 100 was taken just as a beautiful number with no research.
+            timeout = (pollUntil - System.nanoTime().nanoseconds).coerceAtMost(100.milliseconds)
+            currentCoroutineContext().ensureActive()
+          }
+          while (timeout.isPositive() && selector.select(timeout.inWholeMilliseconds) == 0)
+          selector.selectedKeys().clear()
+        }
+        while (!socketChannel.finishConnect() && timeout > ZERO)
+      }
+    }
+  }
+  catch (e: IOException) {
+    throw EelConnectionError.UnknownFailure(e.toString(), e)
+  }
+  if (!socketChannel.isConnected) {
+    throw EelConnectionError.ConnectionProblem("Timed out waiting $connectionTimeout")
   }
 }
 

@@ -9,6 +9,7 @@ import com.intellij.platform.eel.EelProcess
 import com.intellij.platform.eel.EelTunnelsApi
 import com.intellij.platform.eel.ReadResult
 import com.intellij.platform.eel.channels.sendWholeBuffer
+import com.intellij.platform.eel.connectToUnixSocket
 import com.intellij.platform.eel.getAcceptorForRemotePort
 import com.intellij.platform.eel.getConnectionToRemotePort
 import com.intellij.platform.eel.impl.local.tunnels.ConnectionAcceptorImpl
@@ -188,6 +189,52 @@ class EelLocalTunnelApiTest {
       client.join()
       rx.closeForReceive()
       tx.close(null)
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = [true, false])
+  fun testConnectToUnixSocket(explicitSocket: Boolean, @TempDir(factory = ShortUnixSocketTempDirFactory::class) tempDir: Path): Unit = timeoutRunBlocking {
+    val unixSocketResult =
+      if (explicitSocket)
+        localEel.tunnels.listenOnUnixSocket(tempDir.resolve("file.sock").asEelPath())
+      else
+        localEel.tunnels.listenOnUnixSocket().parentDirectory(tempDir.asEelPath()).eelIt()
+    val connection = localEel.tunnels.connectToUnixSocket(unixSocketResult.unixSocketPath).eelIt()
+    try {
+      val helloFromClient = "fromClient".encodeToByteArray()
+      val helloFromServer = "fromServer".encodeToByteArray()
+      val peer = async(Dispatchers.IO) {
+        val bufferRecv = ByteBuffer.allocate(helloFromClient.size)
+        while (bufferRecv.hasRemaining()) {
+          unixSocketResult.rx.receive(bufferRecv)
+        }
+        Assertions.assertEquals(helloFromClient.decodeToString(), bufferRecv.flip().decodeString())
+        unixSocketResult.tx.sendWholeBuffer(ByteBuffer.wrap(helloFromServer))
+      }
+      connection.sendChannel.sendWholeBuffer(ByteBuffer.wrap(helloFromClient))
+      val bufferRecv = ByteBuffer.allocate(helloFromServer.size)
+      while (bufferRecv.hasRemaining()) {
+        connection.receiveChannel.receive(bufferRecv)
+      }
+      Assertions.assertEquals(helloFromServer.decodeToString(), bufferRecv.flip().decodeString())
+      peer.join()
+    }
+    finally {
+      connection.close()
+      unixSocketResult.rx.closeForReceive()
+      unixSocketResult.tx.close(null)
+    }
+  }
+
+  @Test
+  fun testConnectToMissingUnixSocket(@TempDir(factory = ShortUnixSocketTempDirFactory::class) tempDir: Path): Unit = timeoutRunBlocking {
+    try {
+      localEel.tunnels.connectToUnixSocket(tempDir.resolve("no-such-socket.sock").asEelPath()).eelIt()
+      Assertions.fail("Connection should fail")
+    }
+    catch (_: EelConnectionError) {
+      // ok
     }
   }
 

@@ -19,7 +19,8 @@ import kotlin.time.Duration.Companion.seconds
  * opening outbound connections and accepting inbound ones. The currently supported transports are TCP and Unix-domain sockets.
  *
  * A tunnel runs in one of two directions, as seen from the environment:
- * - **connect** — open an outbound connection from the environment to a host and port resolved there ([getConnectionToRemotePort]);
+ * - **connect** — open an outbound connection from the environment to an address resolved there
+ *   ([getConnectionToRemotePort], [connectToUnixSocket]);
  * - **listen** — bind a socket inside the environment and accept incoming connections ([listenOnUnixSocket]; accepting on a TCP port
  *   is also supported).
  *
@@ -87,6 +88,54 @@ sealed interface EelTunnelsApi {
     operator fun component1(): EelPath = unixSocketPath
     operator fun component2(): EelSendChannel = tx
     operator fun component3(): EelReceiveChannel = rx
+  }
+
+  /**
+   * Opens a connection from the IDE to a Unix-domain socket inside the environment. The socket gets connected in the environment,
+   * as if the IDE process ran there.
+   *
+   * The path in [ConnectToUnixSocketArgs.path] belongs to the filesystem of the environment. The IDE host and a WSL distribution
+   * or container each have their own filesystem, so the same path means a different socket in each of them. The path must also
+   * fit the operating system limit of an `AF_UNIX` address, which is near 107 bytes on Linux.
+   *
+   * If the connection cannot be established, a subtype of [EelConnectionError] is thrown.
+   * Otherwise, a [Connection] object is returned, which means that the connection is ready to use.
+   *
+   * The connection exists as a pair of channels [Connection.sendChannel] and [Connection.receiveChannel],
+   * which allow communicating to the socket peer from the IDE side.
+   *
+   * Packets sent to the channel and received from the channel may be split and/or concatenated.
+   * The packets may be split only if their size exceeds `RECOMMENDED_MAX_PACKET_SIZE`.
+   *
+   * The local implementation works on *nix and on modern Windows, which both support Unix-domain sockets natively.
+   *
+   * Like [listenOnUnixSocket], this exposes `AF_UNIX` sockets only. Windows named pipes (`\\.\pipe\…`) are not addressed by a
+   * filesystem path and are out of scope here.
+   *
+   * [Connection.sendChannel] can be closed separately with [SendChannel.close]. In this case, the EOF is sent to the peer.
+   * Note, that [Connection.receiveChannel] is __not__ closed in this case.
+   *
+   * One should not forget to invoke [Connection.close] when the connection is not needed.
+   */
+  @Throws(EelConnectionError::class)
+  @ThrowsChecked(EelConnectionError::class)
+  @ApiStatus.Experimental
+  suspend fun connectToUnixSocket(@GeneratedBuilder args: ConnectToUnixSocketArgs): Connection = throw AbstractMethodError()
+
+  @ApiStatus.Experimental
+  interface ConnectToUnixSocketArgs {
+    val path: EelPath
+
+    /**
+     * Sets timeout for connecting to the socket.
+     * If the connection could not be established before [connectionTimeout], then an [EelConnectionError] is thrown
+     * by [connectToUnixSocket].
+     *
+     * Default value: 10 seconds.
+     * The recognizable granularity is milliseconds.
+     */
+    @get:ApiStatus.Experimental
+    val connectionTimeout: Duration get() = 10.seconds
   }
 
   /**

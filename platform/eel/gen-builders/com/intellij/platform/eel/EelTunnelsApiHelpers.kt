@@ -4,6 +4,7 @@
  */
 package com.intellij.platform.eel
 
+import com.intellij.platform.eel.EelTunnelsApi.ConnectToUnixSocketArgs
 import com.intellij.platform.eel.EelTunnelsApi.Connection
 import com.intellij.platform.eel.EelTunnelsApi.ConnectionAcceptor
 import com.intellij.platform.eel.EelTunnelsApi.GetConnectionToRemotePortArgs
@@ -15,6 +16,43 @@ import org.jetbrains.annotations.ApiStatus
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+
+/**
+ * Opens a connection from the IDE to a Unix-domain socket inside the environment. The socket gets connected in the environment,
+ * as if the IDE process ran there.
+ * 
+ * The path in [ConnectToUnixSocketArgs.path] belongs to the filesystem of the environment. The IDE host and a WSL distribution
+ * or container each have their own filesystem, so the same path means a different socket in each of them. The path must also
+ * fit the operating system limit of an `AF_UNIX` address, which is near 107 bytes on Linux.
+ * 
+ * If the connection cannot be established, a subtype of [EelConnectionError] is thrown.
+ * Otherwise, a [Connection] object is returned, which means that the connection is ready to use.
+ * 
+ * The connection exists as a pair of channels [Connection.sendChannel] and [Connection.receiveChannel],
+ * which allow communicating to the socket peer from the IDE side.
+ * 
+ * Packets sent to the channel and received from the channel may be split and/or concatenated.
+ * The packets may be split only if their size exceeds `RECOMMENDED_MAX_PACKET_SIZE`.
+ * 
+ * The local implementation works on *nix and on modern Windows, which both support Unix-domain sockets natively.
+ * 
+ * Like [listenOnUnixSocket], this exposes `AF_UNIX` sockets only. Windows named pipes (`\\.\pipe\…`) are not addressed by a
+ * filesystem path and are out of scope here.
+ * 
+ * [Connection.sendChannel] can be closed separately with [SendChannel.close]. In this case, the EOF is sent to the peer.
+ * Note, that [Connection.receiveChannel] is __not__ closed in this case.
+ * 
+ * One should not forget to invoke [Connection.close] when the connection is not needed.
+ */
+@GeneratedBuilder.Result
+@ApiStatus.Experimental
+fun EelTunnelsApi.connectToUnixSocket(
+  path: EelPath,
+): EelTunnelsApiHelpers.ConnectToUnixSocket =
+  EelTunnelsApiHelpers.ConnectToUnixSocket(
+    owner = this,
+    path = path,
+  )
 
 /**
  * **For applied usages, please consider [withConnectionToRemotePort]**.
@@ -89,6 +127,51 @@ fun EelTunnelsApi.listenOnUnixSocket(): EelTunnelsApiHelpers.ListenOnUnixSocket 
 
 @ApiStatus.Experimental
 object EelTunnelsApiHelpers {
+  /**
+   * Create it via [com.intellij.platform.eel.EelTunnelsApi.connectToUnixSocket].
+   */
+  @GeneratedBuilder.Result
+  @ApiStatus.Experimental
+  class ConnectToUnixSocket(
+    private val owner: EelTunnelsApi,
+    private var path: EelPath,
+  ) : EelOwnedBuilder<Connection> {
+    private var connectionTimeout: Duration = 10.seconds
+
+    /**
+     * Sets timeout for connecting to the socket.
+     * If the connection could not be established before [connectionTimeout], then an [EelConnectionError] is thrown
+     * by [connectToUnixSocket].
+     *
+     * Default value: 10 seconds.
+     * The recognizable granularity is milliseconds.
+     */
+    @ApiStatus.Experimental
+    fun connectionTimeout(arg: Duration): ConnectToUnixSocket = apply {
+      this.connectionTimeout = arg
+    }
+
+    fun path(arg: EelPath): ConnectToUnixSocket = apply {
+      this.path = arg
+    }
+
+    /**
+     * Complete the builder and call [com.intellij.platform.eel.EelTunnelsApi.connectToUnixSocket]
+     * with an instance of [com.intellij.platform.eel.EelTunnelsApi.ConnectToUnixSocketArgs].
+     */
+    @Throws(EelConnectionError::class)
+    @ThrowsChecked(EelConnectionError::class)
+    override suspend fun eelIt(): Connection =
+      owner.connectToUnixSocket(
+        ConnectToUnixSocketArgsImpl(
+          connectionTimeout = connectionTimeout,
+          path = path,
+        )
+      )
+
+    override val eelDescriptor: EelDescriptor get() = owner.descriptor
+  }
+
   /**
    * Create it via [com.intellij.platform.eel.EelTunnelsApi.getAcceptorForRemotePort].
    */
