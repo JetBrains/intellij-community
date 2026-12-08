@@ -1,9 +1,7 @@
 package com.intellij.grazie.cloud
 
-import com.intellij.platform.rpc.RemoteApiProviderService
 import fleet.rpc.RemoteApi
 import fleet.rpc.Rpc
-import fleet.rpc.remoteApiDescriptor
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.annotations.ApiStatus
 
@@ -25,8 +23,4 @@ interface GrazieLlmEndpointApi : RemoteApi<Unit> {
 
   /** Publishes the endpoint, reachable from the machine of the backend process, or `null` while none serves. */
   suspend fun publishEndpoint(endpoint: GrazieLlmEndpoint?)
-
-  companion object {
-    suspend fun getInstance(): GrazieLlmEndpointApi = RemoteApiProviderService.resolve(remoteApiDescriptor<GrazieLlmEndpointApi>())
-  }
 }

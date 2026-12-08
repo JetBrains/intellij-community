@@ -31,6 +31,7 @@ jvm_library(
         "//libraries/kotlinx/coroutines/core",
         "//plugins/grazie/src:core",
         "//fleet/rpc",
+        "//platform/kernel/rpc",
         "//platform/core-api:core",
         "//platform/util",
         "//platform/util/base",

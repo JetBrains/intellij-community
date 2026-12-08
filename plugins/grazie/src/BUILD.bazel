@@ -118,7 +118,6 @@ jvm_library(
         "//platform/progress/shared:ide-progress",
         "//platform/credential-store",
         "//fleet/rpc",
-        "//platform/kernel/rpc",
     ],
 )
 ### auto-generated section `build intellij.grazie.core` end

@@ -1,8 +1,8 @@
 <idea-plugin visibility="internal">
   <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
-    <module name="fleet.rpc"/>
     <module name="intellij.libraries.ai.grazie.spell.gec.engine.local"/>
+    <module name="fleet.rpc"/>
     <module name="intellij.libraries.ai.grazie.rule.engine"/>
     <module name="intellij.libraries.caffeine"/>
     <module name="intellij.libraries.commons.lang3"/>
@@ -51,7 +51,6 @@
     <module name="intellij.platform.lang.impl"/>
     <module name="intellij.platform.projectModel"/>
     <module name="intellij.platform.refactoring"/>
-    <module name="intellij.platform.rpc"/>
     <module name="intellij.platform.serviceContainer"/>
     <module name="intellij.platform.statistics"/>
     <module name="intellij.platform.util.coroutines"/>

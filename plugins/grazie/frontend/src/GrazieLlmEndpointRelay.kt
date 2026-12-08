@@ -22,7 +22,9 @@ import com.intellij.platform.eel.provider.toEelApi
 import com.intellij.platform.eel.provider.utils.acceptOnTcpPort
 import com.intellij.platform.eel.provider.utils.connectToTcpPort
 import com.intellij.platform.ide.productMode.IdeProductMode
+import com.intellij.platform.rpc.RemoteApiProviderService
 import fleet.rpc.client.durable
+import fleet.rpc.remoteApiDescriptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -52,7 +54,7 @@ internal class GrazieLlmEndpointRelay(cs: CoroutineScope) {
     cs.launch {
       try {
         durable {
-          val api = GrazieLlmEndpointApi.getInstance()
+          val api = RemoteApiProviderService.resolve(remoteApiDescriptor<GrazieLlmEndpointApi>())
           relayGrazieEndpoint(
             requested = api.endpointRequested(),
             endpoints = flow { emitAll(serviceAsync<GrazieLlmEndpointState>().endpoint) },
