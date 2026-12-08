@@ -266,11 +266,15 @@ private fun jcefCrossPlatformEmpty(): PluginLayout {
 }
 
 private fun allWebpPlugins(): Sequence<PluginLayout> {
+  fun copyWebpNativeParts(context: BuildContext, os: OsFamily, arch: JvmArchitecture, targetDir: Path) {
+    copyFileToDir(NativeBinaryDownloader.getLibWebp(context, os, arch), targetDir.resolve("lib/libwebp/${os.dirName}/${arch.dirName}"))
+  }
+
   return SUPPORTED_DISTRIBUTIONS.asSequence().map { platform ->
     plugin("intellij.webp") { spec ->
       val (os, arch) = platform
       spec.withGeneratedPlatformResources(platform, webpLayoutAssetSpec(os, arch)) { targetDir, context ->
-        copyFileToDir(NativeBinaryDownloader.getLibWebp(context, os, arch), targetDir.resolve("lib/libwebp/${os.dirName}/${arch.dirName}"))
+        copyWebpNativeParts(context, os, arch, targetDir)
       }
       spec.bundlingRestrictions.supportedOs = persistentListOf(os)
       spec.bundlingRestrictions.supportedArch = persistentListOf(arch)
@@ -278,10 +282,17 @@ private fun allWebpPlugins(): Sequence<PluginLayout> {
       spec.withCustomVersion(osArchPluginVersion(os = os, arch = arch))
     }
   } + plugin("intellij.webp") { spec ->
+    spec.bundlingRestrictions.includeInDistribution = PluginDistribution.CROSS_PLATFORM_DIST_ONLY
+    spec.withGeneratedResources(allWebpLayoutAssetSpec()) { targetDir, context ->
+      for ((os, arch, _) in SUPPORTED_DISTRIBUTIONS) {
+        copyWebpNativeParts(context, os, arch, targetDir)
+      }
+    }
+  } + plugin("intellij.webp") { spec ->
       spec.bundlingRestrictions.marketplace = true
       spec.withGeneratedResources(allWebpLayoutAssetSpec()) { targetDir, context ->
         for ((os, arch, _) in SUPPORTED_DISTRIBUTIONS) {
-          copyFileToDir(NativeBinaryDownloader.getLibWebp(context, os, arch), targetDir.resolve("lib/libwebp/${os.dirName}/${arch.dirName}"))
+          copyWebpNativeParts(context, os, arch, targetDir)
         }
       }
     }

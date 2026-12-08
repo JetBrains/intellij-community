@@ -28,7 +28,7 @@
             }
         },
         {
-            "destination": "lib/libwebp.jar.jar",
+            "destination": "lib/libwebp.jar",
             "recipe": {
                 "sources": [
                     {

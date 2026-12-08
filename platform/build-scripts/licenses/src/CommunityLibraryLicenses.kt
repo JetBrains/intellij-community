@@ -44,7 +44,7 @@ val COMMUNITY_LICENSES_LIST: List<LibraryLicense> = listOf(
 
   androidDependency("Android Layout Library", libraryName = "layoutlib"),
 
-  LibraryLicense("Android libwebp library", libraryName = "libwebp.jar", url = "https://github.com/webmproject/libwebp", version = LibraryLicense.CUSTOM_REVISION)
+  LibraryLicense("Android libwebp library", libraryName = "libwebp", url = "https://github.com/webmproject/libwebp", version = LibraryLicense.CUSTOM_REVISION)
     .newBsd("https://github.com/webmproject/libwebp/blob/main/COPYING"),
 
   androidDependency("Android Studio Platform", libraryName = "studio-platform"),

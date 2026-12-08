@@ -1,7 +1,11 @@
 load("@community//build:jps_module.bzl", "jps_module")
-load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin_module.bzl", "ij_plugin_module")
+load("@community//platform/build-scripts/bazel-rules:unpack_archive.bzl", "unpack_tar_archive")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files")
 load("//platform/build-scripts/bazel-rules:dev_plugin_remainder.bzl", "dist_complex_plugin")
 load("//platform/build-scripts/bazel-rules:dist_plugin.bzl", "dist_plugin")
+load("//platform/build-scripts/bazel-rules/ij-target-platforms:defs.bzl", "select_for_target_platform")
 
 ### auto-generated section `dev intellij.webp` start
 dist_plugin(
@@ -64,7 +68,7 @@ dist_complex_plugin(
     ],
     remainder_files = {
         "lib/webp.jar": ["intellij.webp"],
-        "lib/libwebp.jar.jar": [],
+        "lib/libwebp.jar": [],
     },
     remainder_trees = ["{platform:destination}"],
     resource_inputs = {
@@ -73,8 +77,45 @@ dist_complex_plugin(
 )
 ### auto-generated section `dev intellij.webp` end
 
+# The path of the native file of each platform in the libwebp archive, and its directory in the plugin.
+# `webpLayoutAsset` in `CommunityRepositoryModules.kt` gives the same mapping.
+_LIBWEBP_NATIVES = {
+    "darwin_aarch64": ("macOS-AArch64/libwebp_jni.dylib", "lib/libwebp/mac/aarch64"),
+    "darwin_x64": ("macOS-X86_64/libwebp_jni.dylib", "lib/libwebp/mac/amd64"),
+    "linux_aarch64": ("Linux-AArch64/libwebp_jni.so", "lib/libwebp/linux/aarch64"),
+    "linux_x64": ("Linux-X86_64/libwebp_jni.so", "lib/libwebp/linux/amd64"),
+    "windows_aarch64": ("Windows-AArch64/webp_jni.dll", "lib/libwebp/win/aarch64"),
+    "windows_x64": ("Windows-X86_64/webp_jni.dll", "lib/libwebp/win/amd64"),
+}
+
+[
+    unpack_tar_archive(
+        name = "libwebp-native-" + platform,
+        archive = "@libwebp_natives//:files",
+        entries = [entry],
+        strip_components = 1,
+    )
+    for platform, (entry, _) in _LIBWEBP_NATIVES.items()
+]
+
+[
+    pkg_files(
+        name = "libwebp-native-files-" + platform,
+        srcs = [":libwebp-native-" + platform],
+        renames = {":libwebp-native-" + platform: destination},
+    )
+    for platform, (_, destination) in _LIBWEBP_NATIVES.items()
+]
+
+# The native file of the target platform. The cross-platform variant has the files of all platforms, as the marketplace layout of
+# the build scripts gives.
+LIBWEBP_FILES = select_for_target_platform(
+    {platform: [":libwebp-native-files-" + platform] for platform in _LIBWEBP_NATIVES},
+    default = [":libwebp-native-files-" + platform for platform in _LIBWEBP_NATIVES],
+)
+
 ### auto-generated section `build intellij.webp` start
-jvm_library(
+ij_plugin_module(
     name = "webp",
     srcs = glob(
         [
@@ -85,6 +126,9 @@ jvm_library(
         allow_empty = True,
     ),
     module_name = "intellij.webp",
+    # manually written attribute
+    non_classpath_data = LIBWEBP_FILES,
+    packed_deps = ["//plugins/webp/lib:webp-libwebp"],
     resource_strip_prefix = "resources",
     resources = glob(
         ["resources/**/*"],
@@ -105,11 +149,22 @@ jvm_library(
 )
 ### auto-generated section `build intellij.webp` end
 
+### auto-generated section `plugin intellij.webp` start
+ij_plugin(
+    name = "webp_plugin",
+    descriptor_module = ":webp_plugin_module",
+    # manually written attribute
+    platform_specific = True,
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `plugin intellij.webp` end
+
 ### auto-generated section `iml intellij.webp` start
 jps_module(
     name = "intellij.webp",
     descriptors = ["resources/META-INF/plugin.xml"],
     libraries = ["//plugins/webp/lib:libwebp.jar"],
+    plugin = True,
     target = "webp",
 )
 ### auto-generated section `iml intellij.webp` end

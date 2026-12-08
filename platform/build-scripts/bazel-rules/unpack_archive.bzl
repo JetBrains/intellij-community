@@ -44,6 +44,7 @@ def _unpack_tar_archive_impl(ctx):
     arguments = ["-x", "-f", archive.path, "-C", directory.path]
     if ctx.attr.strip_components:
         arguments.extend(["--strip-components", str(ctx.attr.strip_components)])
+    arguments.extend(ctx.attr.entries)
     ctx.actions.run(
         executable = bsdtar.tarinfo.binary,
         arguments = arguments,
@@ -57,7 +58,7 @@ def _unpack_tar_archive_impl(ctx):
     return [DefaultInfo(files = depset([directory]))]
 
 unpack_tar_archive = rule(
-    doc = """Unpacks all entries of a TAR archive into a directory with the name of the target.
+    doc = """Unpacks the entries of a TAR archive into a directory with the name of the target.
 
     The `bsdtar` toolchain of `tar.bzl` unpacks the archive and detects its compression.
 """ + _USAGE,
@@ -71,6 +72,10 @@ unpack_tar_archive = rule(
         "strip_components": attr.int(
             doc = "The number of leading path components to remove from each entry. An entry with fewer components is not unpacked.",
             default = 0,
+        ),
+        "entries": attr.string_list(
+            doc = """The paths of the entries to unpack, before `strip_components` removes components. The default empty list
+            unpacks all entries. `bsdtar` fails if a path matches no entry.""",
         ),
     },
     toolchains = [_TAR_TOOLCHAIN_TYPE],
