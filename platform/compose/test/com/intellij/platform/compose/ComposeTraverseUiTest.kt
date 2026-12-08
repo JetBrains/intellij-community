@@ -26,8 +26,7 @@ import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.TextArea
 import org.jetbrains.jewel.ui.component.TextField
 import org.jetbrains.jewel.ui.component.TriStateCheckboxRow
-import org.junit.Test
-
+import org.junit.jupiter.api.Test
 
 class ComposeTraverseUiTest {
 

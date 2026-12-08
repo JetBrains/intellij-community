@@ -106,7 +106,7 @@ jvm_library(
         "//platform/ide-core",
         "//platform/analysis-api:analysis",
         "//libraries/jetbrains/annotations",
-        "//libraries/junit4",
+        "//libraries/junit6",
         "//platform/jewel/int-ui/int-ui-standalone:jewel-intUi-standalone",
     ],
 )
