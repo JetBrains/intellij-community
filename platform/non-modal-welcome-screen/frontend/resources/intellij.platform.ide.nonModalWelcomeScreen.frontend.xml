@@ -40,5 +40,11 @@
     <action id="WelcomeSaveFileAction" class="com.intellij.platform.ide.nonModalWelcomeScreen.frontend.welcomeFiles.FrontendWelcomeSaveFileAction">
       <add-to-group group-id="SaveEditorsGroup" anchor="last"/>
     </action>
+    <action id="WelcomeFileChangeLanguage"
+            class="com.intellij.platform.ide.nonModalWelcomeScreen.frontend.welcomeFiles.FrontendWelcomeChangeLanguageAction"
+            use-shortcut-of="Scratch.ChangeLanguage">
+      <add-to-group group-id="EditorPopupMenu0"/>
+      <add-to-group group-id="SaveEditorsGroup" anchor="after" relative-to-action="SaveDocument"/>
+    </action>
   </actions>
 </idea-plugin>

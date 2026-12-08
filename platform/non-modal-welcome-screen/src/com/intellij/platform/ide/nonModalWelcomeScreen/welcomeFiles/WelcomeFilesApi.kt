@@ -59,12 +59,13 @@ interface WelcomeFilesApi : RemoteApi<Unit> {
   suspend fun fileLanguage(projectId: ProjectId, file: VirtualFileId): Flow<WelcomeFileLanguage>
 
   /**
-   * Returns the languages that the user can select for a Home file.
+   * Returns the languages that the user can select for a Home file. The list does not depend on the installed plugins.
    */
   suspend fun getLanguages(): List<WelcomeLanguageItem>
 
   /**
    * Sets the language [languageId] for [file]. [languageId] is a [WelcomeLanguageItem.id] from [getLanguages].
+   * The call gives [file] the [WelcomeLanguageItem.extension], because the language of a Home file comes only from the file name.
    */
   suspend fun changeLanguage(projectId: ProjectId, file: VirtualFileId, languageId: String)
 
@@ -110,7 +111,7 @@ class WelcomeFileLanguage(val displayName: @NlsSafe String, val icon: IconId?)
 
 /**
  * A language that the user can select for a Home file.
- * [id] is the language ID, or the file type name for a file type without a language.
+ * [id] is equal to [extension].
  */
 @ApiStatus.Internal
 @Serializable

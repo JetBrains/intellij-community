@@ -1,8 +1,6 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.ide.nonModalWelcomeScreen.frontend.welcomeFiles
 
-import com.intellij.icons.AllIcons
-import com.intellij.ide.scratch.LRUPopupBuilder
 import com.intellij.ide.ui.icons.icon
 import com.intellij.ide.vfs.rpcId
 import com.intellij.ide.welcomeScreen.WelcomeUtils
@@ -10,7 +8,6 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.popup.ListPopup
 import com.intellij.openapi.ui.popup.PopupShowOptions
-import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.StatusBar
 import com.intellij.openapi.wm.StatusBarWidget
@@ -29,7 +26,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.awt.event.MouseEvent
-import javax.swing.Icon
 
 private const val ID: String = "WelcomeFileLanguage"
 
@@ -98,25 +94,7 @@ private class WelcomeFileLanguageWidget(project: Project, scope: CoroutineScope)
 
   override fun createPopup(context: DataContext): ListPopup? {
     val state = state ?: return null
-    val projectId = project.projectId()
-    val fileId = state.file.rpcId()
-    return object : LRUPopupBuilder<WelcomeLanguageItem>(project, NonModalWelcomeScreenBundle.message("welcome.file.language.popup.title")) {
-      override fun getDisplayName(item: WelcomeLanguageItem): String = item.displayName
-
-      override fun getIcon(item: WelcomeLanguageItem): Icon = item.icon?.icon() ?: AllIcons.FileTypes.Any_type
-
-      override fun getStorageId(item: WelcomeLanguageItem): String = item.id
-    }
-      .forValues(state.languages)
-      .withComparator { o1, o2 -> StringUtil.naturalCompare(o1.displayName, o2.displayName) }
-      .withExtraSpeedSearchNamer { it.extension }
-      .withSelection(null)
-      .onChosen { item ->
-        scope.launch {
-          WelcomeFilesApi.getInstance().changeLanguage(projectId, fileId, item.id)
-        }
-      }
-      .buildPopup()
+    return buildWelcomeFileLanguagePopup(project, state.file, state.languages, scope)
   }
 
   override fun showPopup(popup: ListPopup, e: MouseEvent) {

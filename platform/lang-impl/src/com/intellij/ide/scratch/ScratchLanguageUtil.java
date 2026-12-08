@@ -2,7 +2,6 @@
 package com.intellij.ide.scratch;
 
 import com.intellij.icons.AllIcons;
-import com.intellij.ide.actions.WelcomeFilesRootType;
 import com.intellij.lang.LangBundle;
 import com.intellij.lang.Language;
 import com.intellij.lang.LanguageUtil;
@@ -79,11 +78,8 @@ public final class ScratchLanguageUtil {
   /**
    * Returns true when the extension of {@code file} matches its language.
    * Then a language change also changes the extension.
-   * A Home file always matches, because its language comes only from the file name.
-   * A rename can give a Home file an extension of a file type that is not available.
    */
   public static boolean hasMatchingExtension(@NotNull Project project, @NotNull VirtualFile file) {
-    if (WelcomeFilesRootType.Util.INSTANCE.isWelcomeFile(project, file)) return true;
     String fileName = file.getName();
     if (PathUtilRt.getFileExtension(fileName) == null) return false;
     boolean caseSensitive = file.isCaseSensitive();

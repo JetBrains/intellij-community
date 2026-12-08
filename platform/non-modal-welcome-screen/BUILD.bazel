@@ -92,6 +92,8 @@ jvm_library(
         # do not sort,
         "//platform/main/intellij.platform.monolith.main:monolith-main",
         "//community-resources:customization",
+        "//platform/lvcs-impl",
+        "//platform/vcs/plugin",
     ],
     deps = [
         # do not sort,

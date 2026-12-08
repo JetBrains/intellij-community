@@ -3,12 +3,17 @@ package com.intellij.platform.ide.nonModalWelcomeScreen.frontend.welcomeFiles
 
 import com.intellij.diagnostic.rethrowControlFlowException
 import com.intellij.ide.vfs.rpcId
+import com.intellij.ide.welcomeScreen.WelcomeUtils
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
+import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.tabActions.ALWAYS_SHOW_MODIFIED_MARKER
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -124,6 +129,20 @@ internal class FrontendWelcomeFilesService(private val project: Project, private
   }
 
   /**
+   * Gets the languages from the backend and shows the language popup of the Home [file] in the center of the window.
+   */
+  fun showLanguagePopup(file: VirtualFile) {
+    scope.launch {
+      val languages = WelcomeFilesApi.getInstance().getLanguages()
+      withContext(Dispatchers.EDT) {
+        if (file.isValid) {
+          buildWelcomeFileLanguagePopup(project, file, languages, scope).showCenteredInCurrentWindow(project)
+        }
+      }
+    }
+  }
+
+  /**
    * Deletes each Home file in [files] after its tab closes. A file with an open tab stays.
    */
   fun discard(files: List<VirtualFile>) {
@@ -155,4 +174,18 @@ internal class WelcomeFilesEditorListener(private val project: Project) : FileEd
   override fun fileOpened(source: FileEditorManager, file: VirtualFile) {
     FrontendWelcomeFilesService.getInstance(project).markWelcomeFile(file)
   }
+}
+
+/**
+ * Returns the Home file of the tab under the menu. Without a tab, it returns the Home file of the editor in the context.
+ * It finds a Home file by [ALWAYS_SHOW_MODIFIED_MARKER], so it also finds a remote Home file on a split-mode frontend.
+ */
+internal fun getWelcomeFile(project: Project, e: AnActionEvent): VirtualFile? {
+  if (!WelcomeUtils.isWelcomeProject(project)) {
+    return null
+  }
+  val file = e.getData(EditorWindow.DATA_KEY)?.getContextFile()
+             ?: e.getData(CommonDataKeys.EDITOR)?.document?.let { FileDocumentManager.getInstance().getFile(it) }
+             ?: return null
+  return file.takeIf { it.getUserData(ALWAYS_SHOW_MODIFIED_MARKER) == true }
 }

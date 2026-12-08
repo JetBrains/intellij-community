@@ -1,14 +1,15 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.ide.nonModalWelcomeScreen.backend.welcomeFiles
 
+import com.intellij.core.CoreBundle
 import com.intellij.icons.AllIcons
 import com.intellij.ide.actions.WelcomeFilesRootType
 import com.intellij.ide.actions.deleteWelcomeFile
 import com.intellij.ide.actions.deleteWelcomeFilesOnClose
 import com.intellij.ide.actions.saveWelcomeFileAs
 import com.intellij.ide.actions.saveWelcomeFilesOnClose
-import com.intellij.ide.scratch.ScratchFileService
-import com.intellij.ide.scratch.ScratchLanguageUtil
+import com.intellij.ide.scratch.ScratchFileCreationHelper
+import com.intellij.ide.scratch.ScratchFileCreator
 import com.intellij.ide.ui.WindowFocusFrontendService
 import com.intellij.ide.ui.icons.rpcIdOrNull
 import com.intellij.ide.vfs.VirtualFileId
@@ -16,17 +17,21 @@ import com.intellij.ide.vfs.virtualFile
 import com.intellij.lang.LanguageUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.application.readAction
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.fileTypes.FileTypeManager
-import com.intellij.openapi.fileTypes.FileTypes
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.NlsSafe
+import com.intellij.openapi.vfs.ReadonlyStatusHandler
+import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFilePropertyChangeEvent
+import com.intellij.platform.ide.nonModalWelcomeScreen.NonModalWelcomeScreenBundle
 import com.intellij.platform.ide.nonModalWelcomeScreen.welcomeFiles.WelcomeFileLanguage
 import com.intellij.platform.ide.nonModalWelcomeScreen.welcomeFiles.WelcomeFilesApi
 import com.intellij.platform.ide.nonModalWelcomeScreen.welcomeFiles.WelcomeLanguageItem
@@ -44,6 +49,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import javax.swing.Icon
+
+private val LOG = logger<BackendWelcomeFilesApi>()
 
 internal class BackendWelcomeFilesApi : WelcomeFilesApi {
   override suspend fun isWelcomeFile(projectId: ProjectId, file: VirtualFileId): Boolean {
@@ -94,43 +103,119 @@ internal class BackendWelcomeFilesApi : WelcomeFilesApi {
         }
       })
       for (change in changes) {
-        val language = readAction { if (welcomeFile.isValid) getFileLanguage(project, welcomeFile) else null } ?: break
+        val language = if (welcomeFile.isValid) getFileLanguage(welcomeFile) else break
         send(language)
       }
     }
   }
 
   override suspend fun getLanguages(): List<WelcomeLanguageItem> {
-    return ScratchLanguageUtil.getLanguageItems().map {
-      WelcomeLanguageItem(it.id, it.displayName, it.fileExtension(), it.icon.rpcIdOrNull())
-    }
+    return WELCOME_LANGUAGE_ITEMS
   }
 
   override suspend fun changeLanguage(projectId: ProjectId, file: VirtualFileId, languageId: String) {
     val project = projectId.findProjectOrNull() ?: return
+    val extension = WELCOME_LANGUAGE_ITEMS.firstOrNull { it.id == languageId }?.extension ?: return
     withContext(Dispatchers.EDT) {
       val welcomeFile = findWelcomeFile(project, file) ?: return@withContext
-      val item = ScratchLanguageUtil.getLanguageItems().find { it.id == languageId } ?: return@withContext
-      ScratchLanguageUtil.changeLanguage(project, item, arrayOf(welcomeFile), ScratchFileService.getInstance().scratchesMapping)
+      changeExtension(project, welcomeFile, extension)
     }
   }
 }
 
 /**
- * Returns the language of the Home [file], as the "Change Language" action of the editor menu shows it.
- * A file without an extension and without a language shows plain text, as a `txt` file does.
- * The language comes from the file name, because [WelcomeFilesRootType] does not substitute the language.
+ * The languages that the user can select for a Home file. The list does not depend on the installed plugins.
  */
-private fun getFileLanguage(project: Project, file: VirtualFile): WelcomeFileLanguage {
-  val language = when {
-    // A file type without a language gets no language substitution.
-    LanguageUtil.getFileLanguage(file) != null -> LanguageUtil.getLanguageForPsi(project, file)
-    file.extension == null -> FileTypes.PLAIN_TEXT.language
-    else -> null
+private val WELCOME_LANGUAGE_ITEMS: List<WelcomeLanguageItem> = listOf(
+  createItem("txt", CoreBundle.message("filetype.plaintext.description"), AllIcons.FileTypes.Text),
+  createItem("md", "Markdown", AllIcons.FileTypes.Markdown),
+  createItem("json", "JSON", AllIcons.FileTypes.Json),
+  createItem("toml", "TOML", AllIcons.FileTypes.Toml),
+  createItem("xml", "XML", AllIcons.FileTypes.Xml),
+  createItem("html", "HTML", AllIcons.FileTypes.Html),
+  createItem("css", "CSS", AllIcons.FileTypes.Css),
+  createItem("js", "JavaScript", AllIcons.FileTypes.JavaScript),
+  createItem("ts", "TypeScript", AllIcons.FileTypes.TypeScript),
+  createItem("py", "Python", AllIcons.Language.Python),
+  createItem("java", "Java", AllIcons.FileTypes.Java),
+  createItem("kt", "Kotlin", AllIcons.Language.Kotlin),
+  createItem("go", "Go", AllIcons.Language.GO),
+  createItem("rs", "Rust", AllIcons.Language.Rust),
+  createItem("c", "C", AllIcons.FileTypes.C),
+  createItem("cpp", "C++", AllIcons.FileTypes.Cpp),
+  createItem("cs", "C#", AllIcons.FileTypes.Csharp),
+  createItem("php", "PHP", AllIcons.Language.Php),
+  createItem("rb", "Ruby", AllIcons.Language.Ruby),
+  createItem("yaml", "YAML", AllIcons.FileTypes.Yaml),
+  createItem("scala", "Scala", AllIcons.Language.Scala),
+  createItem("sql", "SQL", AllIcons.FileTypes.Sql),
+  createItem("h", NonModalWelcomeScreenBundle.message("welcome.file.language.c.header"), AllIcons.FileTypes.H),
+  createItem("groovy", "Groovy", AllIcons.FileTypes.Groovy),
+  createItem("swift", "Swift", AllIcons.FileTypes.SwiftLang),
+  createItem("pl", "Perl", AllIcons.FileTypes.Perl),
+  createItem("vue", "Vue", AllIcons.FileTypes.Vue),
+  createItem("graphql", "GraphQL", AllIcons.FileTypes.Graphql),
+  createItem("csv", "CSV", AllIcons.FileTypes.Csv),
+  createItem("properties", NonModalWelcomeScreenBundle.message("welcome.file.language.properties"), AllIcons.FileTypes.Properties),
+  createItem("http", NonModalWelcomeScreenBundle.message("welcome.file.language.http.request"), AllIcons.FileTypes.Http),
+  createItem("tf", "Terraform", AllIcons.FileTypes.Terraform),
+  createItem("rst", "reStructuredText", AllIcons.FileTypes.Rst),
+  createItem("xhtml", "XHTML", AllIcons.FileTypes.Xhtml),
+  createItem("jsp", "JSP", AllIcons.FileTypes.Jsp),
+  createItem("jspx", "JSPX", AllIcons.FileTypes.Jspx),
+  createItem("dtd", "DTD", AllIcons.FileTypes.Dtd),
+  createItem("xsd", NonModalWelcomeScreenBundle.message("welcome.file.language.xml.schema"), AllIcons.FileTypes.XsdFile),
+  createItem("wsdl", "WSDL", AllIcons.FileTypes.WsdlFile),
+  createItem("idl", "IDL", AllIcons.FileTypes.Idl),
+  createItem("as", "ActionScript", AllIcons.FileTypes.AS),
+  createItem("aj", "AspectJ", AllIcons.FileTypes.Aspectj),
+  createItem("regexp", "RegExp", AllIcons.FileTypes.Regexp),
+)
+
+private fun createItem(id: String, name: @NlsSafe String, icon: Icon): WelcomeLanguageItem {
+  return WelcomeLanguageItem(id, name, id, icon.rpcIdOrNull())
+}
+
+/**
+ * Changes the language of the Home [file] to the language of [extension]. The language of a Home file comes only from the file name.
+ * The function compares the extensions, not the file types, because one file type can have many extensions.
+ */
+private fun changeExtension(project: Project, file: VirtualFile, extension: String) {
+  val parent = file.parent ?: return
+  if (ScratchFileCreator.hasExtension(file.name, extension, file.isCaseSensitive)) {
+    return
   }
-  val fileType = language?.associatedFileType ?: FileTypeManager.getInstance().getFileTypeByFileName(file.name)
-  val icon = fileType.icon ?: AllIcons.FileTypes.Any_type
-  return WelcomeFileLanguage(language?.displayName ?: fileType.displayName, icon.rpcIdOrNull())
+  if (ReadonlyStatusHandler.getInstance(project).ensureFilesWritable(listOf(file)).hasReadonlyFiles()) {
+    return
+  }
+  val fileTypeManager = FileTypeManager.getInstance()
+  val commandName = NonModalWelcomeScreenBundle.message("welcome.file.language.popup.title")
+  WriteCommandAction.writeCommandAction(project).withName(commandName).run<RuntimeException> {
+    val name = ScratchFileCreator.getNameWithoutExtension(file, fileTypeManager)
+    try {
+      file.rename(BackendWelcomeFilesApi::class.java, VfsUtil.getNextAvailableName(parent, name, extension))
+    }
+    catch (e: IOException) {
+      LOG.warn(e)
+      return@run
+    }
+    val language = LanguageUtil.getFileTypeLanguage(fileTypeManager.getFileTypeByExtension(extension)) ?: return@run
+    ScratchFileCreationHelper.EXTENSION.forLanguage(language).afterLanguageChange(project, setOf(file))
+  }
+}
+
+/**
+ * Returns the language of the Home [file] from its extension and [WELCOME_LANGUAGE_ITEMS].
+ * A file without an extension shows the `txt` item.
+ * An extension outside the list shows the extension itself with the unknown icon.
+ */
+private fun getFileLanguage(file: VirtualFile): WelcomeFileLanguage {
+  val extension = file.extension ?: "txt"
+  val item = WELCOME_LANGUAGE_ITEMS.firstOrNull { it.extension.equals(extension, ignoreCase = !file.isCaseSensitive) }
+  if (item == null) {
+    return WelcomeFileLanguage(extension, AllIcons.FileTypes.Unknown.rpcIdOrNull())
+  }
+  return WelcomeFileLanguage(item.displayName, item.icon)
 }
 
 /**
