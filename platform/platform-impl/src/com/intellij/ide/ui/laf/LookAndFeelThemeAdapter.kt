@@ -4,11 +4,13 @@ package com.intellij.ide.ui.laf
 
 import com.intellij.icons.AllIcons
 import com.intellij.ide.IdeBundle
+import com.intellij.ide.ui.AntialiasingType
 import com.intellij.ide.ui.UITheme
 import com.intellij.idea.AppMode
 import com.intellij.openapi.client.ClientSystemInfo
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.IconLoader
+import com.intellij.ui.AppUIUtil
 import com.intellij.ui.ColorUtil
 import com.intellij.ui.TableActions
 import com.intellij.util.ResourceUtil
@@ -22,6 +24,7 @@ import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.VisibleForTesting
 import java.awt.Font
 import java.awt.GraphicsEnvironment
+import java.awt.RenderingHints
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
 import java.lang.invoke.MethodHandles
@@ -331,7 +334,12 @@ fun setEarlyNewUiDarkLaF(): AutoCloseable {
   val theme = createRawIslandsDarkTheme()
   UIManager.setLookAndFeel(LookAndFeelThemeAdapter(createBaseLaF(), UIThemeLookAndFeelInfoImpl(theme)))
   // `LafManager` sets the Inter font of the New UI; it does not exist yet, so the window would get the system font
-  initFontDefaults(UIManager.getLookAndFeelDefaults(), StartupUiUtil.getFontWithFallback("Inter", Font.PLAIN, 13f))
+  val defaults = UIManager.getLookAndFeelDefaults()
+  initFontDefaults(defaults, StartupUiUtil.getFontWithFallback("Inter", Font.PLAIN, 13f))
+  // `LafManager` sets the text hints; without them, the text has no antialiasing on Wayland
+  defaults[RenderingHints.KEY_TEXT_ANTIALIASING] = AntialiasingType.getKeyForCurrentScope(false)
+  defaults[RenderingHints.KEY_TEXT_LCD_CONTRAST] = StartupUiUtil.getLcdContrastValue()
+  defaults[RenderingHints.KEY_FRACTIONALMETRICS] = AppUIUtil.getAdjustedFractionalMetricsValue()
   return AutoCloseable {
     theme.patcher?.let(IconLoader::removePathPatcher)
     SVGLoader.colorPatcherProvider = colorPatcherProvider
