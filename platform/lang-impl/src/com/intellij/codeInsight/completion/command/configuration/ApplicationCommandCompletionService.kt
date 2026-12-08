@@ -12,6 +12,7 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.util.PlatformUtils
+import com.intellij.util.xmlb.annotations.Transient
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 
@@ -98,6 +99,7 @@ internal class AppCommandCompletionSettings(
   var useGroup: Boolean = true,
 ) {
 
+  @Transient
   fun isEnabled(): Boolean {
     if (myEnabled == CommandCompletionEnabled.DISABLED) return false
     if (myEnabled == CommandCompletionEnabled.ENABLED) return true
