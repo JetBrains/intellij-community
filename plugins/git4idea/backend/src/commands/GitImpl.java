@@ -233,9 +233,8 @@ public class GitImpl extends GitImplBase {
           handler.addParameters("--depth=" + depth);
         }
       }
-      handler.addParameters(url);
       handler.endOptions();
-      handler.addParameters(clonedDirectoryName);
+      handler.addParameters(url, clonedDirectoryName);
       addListeners(handler, listeners);
       return handler;
     });
