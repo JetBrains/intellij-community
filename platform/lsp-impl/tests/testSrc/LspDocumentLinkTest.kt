@@ -18,6 +18,9 @@ import com.intellij.platform.backend.navigation.impl.DirectoryNavigationRequest
 import com.intellij.platform.backend.navigation.impl.RawNavigationRequest
 import com.intellij.platform.backend.navigation.impl.SourceNavigationRequest
 import com.intellij.platform.backend.presentation.TargetPresentation
+import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspDocumentLinkCustomizer
+import com.intellij.platform.lsp.api.customization.LspDocumentLinkSupport
 import com.intellij.platform.lsp.common.FakeLspServerSession
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.impl.features.highlighting.LspHighlightingApplier
@@ -68,11 +71,17 @@ internal class LspDocumentLinkTest {
     private const val OFFSET_IN_LINK: Int = 6
     private const val URL: String = "https://example.com/page"
     private const val TARGET_FILE_NAME: String = "target.txt"
+    private const val DECLINED_FILE_NAME: String = "documentLinksDeclined.txt"
   }
 
   private val codeInsightFixture by codeInsightFixture(projectFixture, tempDirFixture)
 
   private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+    lspCustomization = object : LspCustomization() {
+      override val documentLinkCustomizer: LspDocumentLinkCustomizer = object : LspDocumentLinkSupport() {
+        override fun shouldAskServerForDocumentLinks(file: VirtualFile): Boolean = file.name != DECLINED_FILE_NAME
+      }
+    },
     configureServerCapabilities = {
       documentLinkProvider = DocumentLinkOptions(true)
     },
@@ -190,6 +199,23 @@ internal class LspDocumentLinkTest {
       serverSession.awaitExpected()
       // The applier labels the link before `documentLink/resolve` runs, so a link that resolves to a URL isn't labelled either.
       assertNull(label, "Expected no label before the target is known")
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForDocumentLinksFalse {
+    @Suppress("AssertBetweenInconvertibleTypes") // Qodana bug
+    @Test
+    fun `given a file that the customizer declines when it is highlighted then the server is not asked for links`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText(DECLINED_FILE_NAME, TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      val highlights = readAction {
+        LspHighlightingApplier.getInstance(project).collectHighlightInfos(codeInsightFixture.file, virtualFile, codeInsightFixture.editor.document)
+      }
+
+      assertEquals(emptyList<Any>(), highlights)
+      assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.DOCUMENT_LINK))
     }
   }
 

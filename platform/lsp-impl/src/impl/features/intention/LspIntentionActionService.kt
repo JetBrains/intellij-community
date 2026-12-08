@@ -89,7 +89,7 @@ internal class LspIntentionActionService(private val project: Project) {
       ProgressManager.checkCanceled()
       val codeActionsSupport = lspClient.descriptor.lspCustomization.codeActionsCustomizer
                                  .asSafely<LspCodeActionsSupport>()
-                                 ?.takeIf { it.intentionActionsSupport }
+                                 ?.takeIf { it.shouldAskServerForIntentionActions(file) }
                                ?: continue
       // When asking for Intentions, we are not interested in servers that support only quick fixes
       val somethingButQuickFix = lspClient.supportsCodeActions(file) { kinds ->

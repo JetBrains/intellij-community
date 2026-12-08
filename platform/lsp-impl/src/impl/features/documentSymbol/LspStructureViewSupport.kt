@@ -3,6 +3,7 @@ package com.intellij.platform.lsp.impl.features.documentSymbol
 
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.customization.LspDocumentSymbolSupport
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
 import com.intellij.platform.lsp.impl.features.navigation.navigateToLspPosition
@@ -29,8 +30,10 @@ class LspStructureViewSupport private constructor(
     @JvmStatic
     fun find(project: Project, file: VirtualFile): LspStructureViewSupport? {
       return LspClientManagerImpl.getInstanceImpl(project).getClientsWithThisFileOpen(file).firstOrNull {
-        it.descriptor.lspCustomization.documentSymbolCustomizer.structureViewSupport &&
-        it.supportsDocumentSymbol(file)
+        val customizer = it.descriptor.lspCustomization.documentSymbolCustomizer
+        customizer is LspDocumentSymbolSupport &&
+        it.supportsDocumentSymbol(file) &&
+        customizer.shouldAskServerForStructureView(file)
       }?.let { LspStructureViewSupport(it, file) }
     }
   }

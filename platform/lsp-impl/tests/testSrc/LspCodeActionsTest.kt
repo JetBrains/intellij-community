@@ -12,11 +12,14 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.lsp.api.LspBundle
 import com.intellij.platform.lsp.api.LspClient
+import com.intellij.platform.lsp.api.customization.LspCodeActionsCustomizer
 import com.intellij.platform.lsp.api.customization.LspCodeActionsSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.common.FakeLspIntegration
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.testFramework.awaitFileOpenedByLspServer
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
@@ -432,6 +435,105 @@ class LspCodeActionsTest {
       assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.CODE_ACTION_RESOLVE),
                    "Expected no codeAction/resolve when the server does not support it")
     }
+  }
+
+  @Nested
+  inner class ShouldAskServerForQuickFixesFalse {
+    private val fakeLspIntegration by codeActionsIntegrationFixture(object : LspCodeActionsSupport() {
+      override fun shouldAskServerForQuickFixes(file: VirtualFile): Boolean = false
+    })
+
+    @Test
+    fun `a diagnostic gets no quick fixes when the customizer declines the file`() = timeoutRunBlocking {
+      assertDiagnosticGetsNoQuickFixes(fakeLspIntegration, "quickFixesDeclined.txt")
+    }
+  }
+
+  @Nested
+  inner class QuickFixesSupportFalse {
+    private val fakeLspIntegration by codeActionsIntegrationFixture(object : LspCodeActionsSupport() {
+      @Suppress("OVERRIDE_DEPRECATION")
+      override val quickFixesSupport: Boolean = false
+    })
+
+    @Test
+    fun `a diagnostic gets no quick fixes when the customizer turns off quickFixesSupport`() = timeoutRunBlocking {
+      assertDiagnosticGetsNoQuickFixes(fakeLspIntegration, "quickFixesSupportOff.txt")
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForIntentionActionsFalse {
+    private val fakeLspIntegration by codeActionsIntegrationFixture(object : LspCodeActionsSupport() {
+      override fun shouldAskServerForIntentionActions(file: VirtualFile): Boolean = false
+    })
+
+    @Test
+    fun `the intention popup gets no code actions when the customizer declines the file`() = timeoutRunBlocking {
+      assertIntentionPopupGetsNoCodeActions(fakeLspIntegration, "intentionActionsDeclined.txt")
+    }
+  }
+
+  @Nested
+  inner class IntentionActionsSupportFalse {
+    private val fakeLspIntegration by codeActionsIntegrationFixture(object : LspCodeActionsSupport() {
+      @Suppress("OVERRIDE_DEPRECATION")
+      override val intentionActionsSupport: Boolean = false
+    })
+
+    @Test
+    fun `the intention popup gets no code actions when the customizer turns off intentionActionsSupport`() = timeoutRunBlocking {
+      assertIntentionPopupGetsNoCodeActions(fakeLspIntegration, "intentionActionsSupportOff.txt")
+    }
+  }
+
+  private fun codeActionsIntegrationFixture(customizer: LspCodeActionsSupport) =
+    projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = object : LspCustomization() {
+        override val codeActionsCustomizer: LspCodeActionsCustomizer = customizer
+      },
+      configureServerCapabilities = {
+        codeActionProvider = Either.forLeft(true)
+      },
+    )
+
+  @Suppress("AssertBetweenInconvertibleTypes") // Qodana bug
+  private suspend fun assertDiagnosticGetsNoQuickFixes(fakeLspIntegration: FakeLspIntegration, fileName: String) {
+    // No daemon runs in this test: instantiate the pass registrar, so it assigns LspHighlightingApplier.GROUP_ID.
+    TextEditorHighlightingPassRegistrar.getInstance(project)
+    val virtualFile = codeInsightFixture.configureByText(fileName, "hello world").virtualFile
+    val document = codeInsightFixture.editor.document
+    awaitFileOpenedByLspServer(project, virtualFile)
+    val serverSession = fakeLspIntegration.serverSession(virtualFile)
+    val fileUri = serverSession.fileUri(virtualFile)
+
+    serverSession.sendNotification(serverSession.PUBLISH_DIAGNOSTICS) {
+      PublishDiagnosticsParams(
+        fileUri,
+        listOf(Diagnostic(Range(Position(0, 0), Position(0, 5)), "problem", DiagnosticSeverity.Error, "fake"))
+      )
+    }
+    var highlight: HighlightInfo? = null
+    waitUntilAssertSucceeds(message = "the diagnostic must reach the markup") {
+      highlight = errorHighlight(document)
+      assertNotNull(highlight)
+    }
+
+    assertNull(highlight!!.findRegisteredQuickFix { descriptor, _ -> descriptor.action }, "Expected no LSP quick fixes")
+    assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.CODE_ACTION))
+  }
+
+  @Suppress("AssertBetweenInconvertibleTypes") // Qodana bug
+  private suspend fun assertIntentionPopupGetsNoCodeActions(fakeLspIntegration: FakeLspIntegration, fileName: String) {
+    val virtualFile = codeInsightFixture.configureByText(fileName, "hello world").virtualFile
+    awaitFileOpenedByLspServer(project, virtualFile)
+    val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+    val intentions = withContext(Dispatchers.EDT) { codeInsightFixture.availableIntentions }
+
+    val lspIntentionTexts = intentions.filter { it.familyName == LspBundle.message("intention.family.name") }.map { it.text }
+    assertEquals(emptyList<String>(), lspIntentionTexts)
+    assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.CODE_ACTION))
   }
 
   private suspend fun errorHighlight(document: Document): HighlightInfo? = readAction {

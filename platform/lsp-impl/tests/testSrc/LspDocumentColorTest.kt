@@ -6,6 +6,9 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.writeCommandAction
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspDocumentColorCustomizer
+import com.intellij.platform.lsp.api.customization.LspDocumentColorSupport
 import com.intellij.platform.lsp.common.FakeLspServerSession
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
@@ -41,11 +44,18 @@ internal class LspDocumentColorTest {
 
     @Suppress("unused")
     private val moduleFixture = projectFixture.moduleFixture(tempDirFixture, addPathToSourceRoot = true)
+
+    private const val DECLINED_FILE_NAME: String = "documentColorsDeclined.txt"
   }
 
   private val codeInsightFixture by codeInsightFixture(projectFixture, tempDirFixture)
 
   private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+    lspCustomization = object : LspCustomization() {
+      override val documentColorCustomizer: LspDocumentColorCustomizer = object : LspDocumentColorSupport() {
+        override fun shouldAskServerForDocumentColors(file: VirtualFile): Boolean = file.name != DECLINED_FILE_NAME
+      }
+    },
     configureServerCapabilities = {
       colorProvider = Either.forLeft(true)
     },
@@ -103,6 +113,24 @@ internal class LspDocumentColorTest {
         }
       }
       serverSession.awaitExpected()
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForDocumentColorsFalse {
+    @Suppress("AssertBetweenInconvertibleTypes") // Qodana bug
+    @Test
+    fun `no color inlays in a file that the customizer declines`(): Unit = timeoutRunBlocking {
+      (codeInsightFixture as CodeInsightTestFixtureImpl).canChangeDocumentDuringHighlighting(true)
+
+      val sourceText = "color: red"
+      val virtualFile = codeInsightFixture.configureByText(DECLINED_FILE_NAME, sourceText).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      codeInsightFixture.doHighlighting()
+
+      assertEquals(sourceText, withContext(Dispatchers.EDT) { dumpInlays(sourceText) }.trim())
+      assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.DOCUMENT_COLOR))
     }
   }
 

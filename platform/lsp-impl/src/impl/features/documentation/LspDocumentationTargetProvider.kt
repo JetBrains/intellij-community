@@ -28,8 +28,10 @@ internal class LspDocumentationTargetProvider : DocumentationTargetProvider {
     val file = hostPsiFile.virtualFile ?: return emptyList()
 
     return LspClientManagerImpl.getInstanceImpl(project).getClientsForFileRequests(file).mapNotNull { lspClient ->
-      if (lspClient.descriptor.lspCustomization.hoverCustomizer !is LspHoverSupport) return@mapNotNull null
+      val hoverCustomizer = lspClient.descriptor.lspCustomization.hoverCustomizer
+      if (hoverCustomizer !is LspHoverSupport) return@mapNotNull null
       if (!lspClient.supportsHover(file)) return@mapNotNull null
+      if (!hoverCustomizer.shouldAskServerForHover(file)) return@mapNotNull null
 
       // When `DocumentationTargetProvider.documentationTargets()` is called on hover, it is cancellable,
       // so using a bigger timeout wouldn't ever cause freezes.

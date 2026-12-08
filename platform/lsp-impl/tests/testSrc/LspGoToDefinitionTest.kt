@@ -10,9 +10,13 @@ import com.intellij.openapi.actionSystem.IdeActions.ACTION_GOTO_DECLARATION_ONLY
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspGoToDefinitionCustomizer
+import com.intellij.platform.lsp.api.customization.LspGoToDefinitionSupport
 import com.intellij.platform.lsp.api.customization.LspHoverCustomizer
 import com.intellij.platform.lsp.api.customization.LspHoverDisabled
+import com.intellij.platform.lsp.api.customization.LspHoverSupport
 import com.intellij.platform.lsp.common.FakeLspServerSession
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.common.withPerformedAction
@@ -414,6 +418,54 @@ internal class LspGoToDefinitionTest {
 
       serverSession.awaitExpected()
       assertEquals(0, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForHoverFalse {
+    private val fakeLspIntegration by definitionIntegrationFixture(object : LspCustomization() {
+      override val hoverCustomizer: LspHoverCustomizer = object : LspHoverSupport() {
+        override fun shouldAskServerForHover(file: VirtualFile): Boolean = false
+      }
+    })
+
+    @Test
+    fun `given hover declined for the file when hovering over the reference then the server is not asked`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+      val definitionRequest = serverSession.expectDefinition(fileUri, definitionInThisFile(fileUri))
+
+      val data = ctrlHover(OFFSET_IN_REFERENCE)
+
+      assertNull(data, "Expected no Ctrl+hover data in a file where the client leaves hover to the IDE's own language support")
+      assertFalse(definitionRequest.isCompleted, "Expected no textDocument/definition request on Ctrl+hover")
+      // the test scope would otherwise keep waiting for the request
+      definitionRequest.cancel()
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForDefinitionsFalse {
+    private val fakeLspIntegration by definitionIntegrationFixture(object : LspCustomization() {
+      override val goToDefinitionCustomizer: LspGoToDefinitionCustomizer = object : LspGoToDefinitionSupport() {
+        override fun shouldAskServerForDefinitions(file: VirtualFile): Boolean = false
+      }
+    })
+
+    @Suppress("AssertBetweenInconvertibleTypes") // Qodana bug
+    @Test
+    fun `given the customizer declines the file when go to declaration is invoked then the server is not asked`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.performEditorAction(ACTION_GOTO_DECLARATION)
+      }
+
+      assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.DEFINITION),
+                   "Expected no textDocument/definition for a file that the customizer declines")
+      assertEquals(OFFSET_IN_REFERENCE, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
     }
   }
 

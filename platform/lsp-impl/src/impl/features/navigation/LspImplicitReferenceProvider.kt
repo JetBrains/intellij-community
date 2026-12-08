@@ -14,7 +14,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspGoToDefinitionSupport
-import com.intellij.platform.lsp.api.customization.LspGoToTypeDefinitionDisabled
+import com.intellij.platform.lsp.api.customization.LspGoToTypeDefinitionSupport
 import com.intellij.platform.lsp.api.customization.LspHoverSupport
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
@@ -85,19 +85,24 @@ internal class LspImplicitReferenceProvider : ImplicitReferenceProvider {
    * So Ctrl+hover only asks the clients that show LSP hover, which is also where the hint of [LspDefinitionSymbol]
    * is going to come from (IJPL-252179). A performed action still asks every client.
    */
-  private fun answersCtrlHover(lspClient: LspClientImpl): Boolean =
-    lspClient.descriptor.lspCustomization.hoverCustomizer is LspHoverSupport
+  private fun answersCtrlHover(lspClient: LspClientImpl, file: VirtualFile): Boolean {
+    val hoverCustomizer = lspClient.descriptor.lspCustomization.hoverCustomizer
+    return hoverCustomizer is LspHoverSupport && hoverCustomizer.shouldAskServerForHover(file)
+  }
 
   private fun requestElementDefinitions(lspClient: LspClientImpl, file: VirtualFile, offset: Int): List<LocationLink> {
     if (!lspClient.supportsGotoDefinition(file)) return emptyList()
     val goToDefCustomizer = lspClient.descriptor.lspCustomization.goToDefinitionCustomizer
     if (goToDefCustomizer !is LspGoToDefinitionSupport) return emptyList()
+    if (!goToDefCustomizer.shouldAskServerForDefinitions(file)) return emptyList()
     return lspClient.requestExecutor.getElementDefinitions(file, offset)
   }
 
   private fun requestTypeDefinitions(lspClient: LspClientImpl, file: VirtualFile, offset: Int): List<LocationLink> {
     if (!lspClient.supportsGotoTypeDefinition(file)) return emptyList()
-    if (lspClient.descriptor.lspCustomization.goToTypeDefinitionCustomizer is LspGoToTypeDefinitionDisabled) return emptyList()
+    val goToTypeDefCustomizer = lspClient.descriptor.lspCustomization.goToTypeDefinitionCustomizer
+    if (goToTypeDefCustomizer !is LspGoToTypeDefinitionSupport) return emptyList()
+    if (!goToTypeDefCustomizer.shouldAskServerForTypeDefinitions(file)) return emptyList()
     return lspClient.requestExecutor.getTypeDefinitions(file, offset)
   }
 
@@ -122,7 +127,7 @@ internal class LspImplicitReferenceProvider : ImplicitReferenceProvider {
     val document = FileDocumentManager.getInstance().getCachedDocument(file) ?: return null
 
     val lspClients = LspClientManagerImpl.getInstanceImpl(psiFile.project).getClientsForFileRequests(file)
-      .filter { !isCtrlHover || answersCtrlHover(it) }
+      .filter { !isCtrlHover || answersCtrlHover(it, file) }
     val responses = lspClients.mapNotNull { lspClient ->
       val locationLinks = sendRequest(lspClient, file, offset)
       if (locationLinks.isNotEmpty()) LspClientAndLocationLinks(lspClient, locationLinks) else null

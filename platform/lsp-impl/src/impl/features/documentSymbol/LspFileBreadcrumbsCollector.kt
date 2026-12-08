@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.customization.LspDocumentSymbolSupport
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
 import com.intellij.platform.lsp.impl.supportsDocumentSymbol
@@ -72,8 +73,10 @@ internal class LspFileBreadcrumbsCollector(private val project: Project) : FileB
  */
 internal fun findBreadcrumbsLspClient(project: Project, file: VirtualFile): LspClientImpl? {
   return LspClientManagerImpl.getInstanceImpl(project).getClientsWithThisFileOpen(file).firstOrNull {
-    it.descriptor.lspCustomization.documentSymbolCustomizer.breadcrumbsSupport &&
-    it.supportsDocumentSymbol(file)
+    val customizer = it.descriptor.lspCustomization.documentSymbolCustomizer
+    customizer is LspDocumentSymbolSupport &&
+    it.supportsDocumentSymbol(file) &&
+    customizer.shouldAskServerForBreadcrumbs(file)
   }
 }
 

@@ -3,7 +3,11 @@ package com.intellij.platform.lsp
 import com.intellij.lang.documentation.ide.IdeDocumentationTargetProvider
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.documentation.DocumentationData
+import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspHoverCustomizer
+import com.intellij.platform.lsp.api.customization.LspHoverSupport
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -46,8 +50,9 @@ internal class LspHoverTest {
    * Each nested class declares its own fixture.
    * [DynamicRegistration] needs a server without the static hover capability.
    */
-  private fun hoverIntegrationFixture() =
+  private fun hoverIntegrationFixture(lspCustomization: LspCustomization = LspCustomization()) =
     projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = lspCustomization,
       configureServerCapabilities = {
         hoverProvider = Either.forLeft(true)
       },
@@ -215,6 +220,31 @@ internal class LspHoverTest {
       val html = readAction { (targets[0].computeDocumentation() as DocumentationData).html }
       assertTrue(html.contains("Header"), "Expected heading in: $html")
       assertTrue(html.contains("Some documentation"), "Expected paragraph in: $html")
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForHoverFalse {
+    private val fakeLspIntegration by hoverIntegrationFixture(object : LspCustomization() {
+      override val hoverCustomizer: LspHoverCustomizer = object : LspHoverSupport() {
+        override fun shouldAskServerForHover(file: VirtualFile): Boolean = false
+      }
+    })
+
+    @Suppress("AssertBetweenInconvertibleTypes") // Qodana bug
+    @Test
+    fun `hover is not requested when the customizer declines the file`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", "hello world").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      val offset = withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset }
+      val targets = readAction {
+        IdeDocumentationTargetProvider.getInstance(project).documentationTargets(codeInsightFixture.editor, codeInsightFixture.file, offset)
+      }
+
+      assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.HOVER),
+                   "Expected no textDocument/hover for a file that the customizer declines")
+      assertTrue(targets.isEmpty(), "Expected no documentation targets for a file that the customizer declines")
     }
   }
 

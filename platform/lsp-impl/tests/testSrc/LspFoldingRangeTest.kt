@@ -2,6 +2,10 @@ package com.intellij.platform.lsp
 
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.FoldRegion
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspFoldingRangeCustomizer
+import com.intellij.platform.lsp.api.customization.LspFoldingRangeSupport
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
 import com.intellij.testFramework.common.timeoutRunBlocking
@@ -31,11 +35,18 @@ internal class LspFoldingRangeTest {
 
     @Suppress("unused")
     private val moduleFixture = projectFixture.moduleFixture(tempDirFixture, addPathToSourceRoot = true)
+
+    private const val DECLINED_FILE_NAME: String = "foldingRangesDeclined.txt"
   }
 
   private val codeInsightFixture by codeInsightFixture(projectFixture, tempDirFixture)
 
   private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+    lspCustomization = object : LspCustomization() {
+      override val foldingRangeCustomizer: LspFoldingRangeCustomizer = object : LspFoldingRangeSupport() {
+        override fun shouldAskServerForFoldingRanges(file: VirtualFile): Boolean = file.name != DECLINED_FILE_NAME
+      }
+    },
     configureServerCapabilities = {
       foldingRangeProvider = Either.forLeft(true)
     },
@@ -212,6 +223,21 @@ internal class LspFoldingRangeTest {
       serverSession.awaitExpected()
 
       codeInsightFixture.checkFoldRegionsRetrying(0)
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForFoldingRangesFalse {
+    @Suppress("AssertBetweenInconvertibleTypes") // Qodana bug
+    @Test
+    fun `no folding regions in a file that the customizer declines`(): Unit = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText(DECLINED_FILE_NAME, "line 1\nline 2\nline 3").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      codeInsightFixture.doHighlighting()
+
+      codeInsightFixture.checkFoldRegionsRetrying(0)
+      assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.FOLDING_RANGE))
     }
   }
 }

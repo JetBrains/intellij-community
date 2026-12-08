@@ -4,7 +4,6 @@ package com.intellij.platform.lsp.impl.features.lineMarkers
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.lsp.api.customization.LspGoToImplementationSupport
 import com.intellij.platform.lsp.api.customization.LspInheritanceMarker
 import com.intellij.platform.lsp.api.customization.LspInheritanceMarkerKind
 import com.intellij.platform.lsp.api.customization.LspInheritanceMarkersSupport
@@ -16,8 +15,8 @@ import com.intellij.platform.lsp.impl.features.LspFeaturesRefreshing
 import com.intellij.platform.lsp.impl.features.documentSymbol.toDocumentSymbols
 import com.intellij.platform.lsp.impl.features.highlightingCommon.LspHighlightingCache
 import com.intellij.platform.lsp.impl.features.highlightingCommon.LspPullResult
+import com.intellij.platform.lsp.impl.features.navigation.isGotoImplementationEnabledFor
 import com.intellij.platform.lsp.impl.supportsDocumentSymbol
-import com.intellij.platform.lsp.impl.supportsGotoImplementation
 import com.intellij.platform.lsp.impl.supportsTypeHierarchy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -68,8 +67,7 @@ internal class LspInheritanceMarkersCache(
    * The per-symbol requests respect the customizers that gate the same requests for the other features.
    */
   private fun implementationRequestsAllowed(file: VirtualFile): Boolean =
-    lspClient.supportsGotoImplementation(file) &&
-    lspClient.descriptor.lspCustomization.goToImplementationCustomizer is LspGoToImplementationSupport
+    lspClient.isGotoImplementationEnabledFor(file)
 
   private fun typeHierarchyRequestsAllowed(file: VirtualFile): Boolean {
     val customizer = lspClient.descriptor.lspCustomization.typeHierarchyCustomizer

@@ -7,6 +7,10 @@ import com.intellij.openapi.actionSystem.IdeActions.ACTION_GOTO_TYPE_DECLARATION
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.platform.lsp.api.customization.LspCustomization
+import com.intellij.platform.lsp.api.customization.LspGoToTypeDefinitionCustomizer
+import com.intellij.platform.lsp.api.customization.LspGoToTypeDefinitionSupport
 import com.intellij.platform.lsp.common.FakeLspServerSession
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightFixture
@@ -63,8 +67,9 @@ internal class LspGoToTypeDefinitionTest {
    * Each nested class declares its own fixture.
    * [DynamicRegistration] needs a server without the static type definition capability.
    */
-  private fun typeDefinitionIntegrationFixture() =
+  private fun typeDefinitionIntegrationFixture(lspCustomization: LspCustomization = LspCustomization()) =
     projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = lspCustomization,
       configureServerCapabilities = {
         typeDefinitionProvider = Either.forLeft(true)
       },
@@ -224,6 +229,30 @@ internal class LspGoToTypeDefinitionTest {
 
       serverSession.awaitExpected()
       assertNull(data, "Expected no Ctrl+Shift+hover data when the server reports no type definition")
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForTypeDefinitionsFalse {
+    private val fakeLspIntegration by typeDefinitionIntegrationFixture(object : LspCustomization() {
+      override val goToTypeDefinitionCustomizer: LspGoToTypeDefinitionCustomizer = object : LspGoToTypeDefinitionSupport() {
+        override fun shouldAskServerForTypeDefinitions(file: VirtualFile): Boolean = false
+      }
+    })
+
+    @Suppress("AssertBetweenInconvertibleTypes") // Qodana bug
+    @Test
+    fun `go to type declaration does not request a type definition when the customizer declines the file`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test.txt", TEXT).virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.performEditorAction(ACTION_GOTO_TYPE_DECLARATION)
+      }
+
+      assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.TYPE_DEFINITION),
+                   "Expected no textDocument/typeDefinition for a file that the customizer declines")
+      assertEquals(OFFSET_IN_REFERENCE, withContext(Dispatchers.EDT) { codeInsightFixture.caretOffset })
     }
   }
 

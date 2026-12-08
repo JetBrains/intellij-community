@@ -23,8 +23,8 @@ import javax.swing.Icon
 
 /**
  * Shows the `textDocument/documentSymbol` symbols around the caret as members in the navigation bar.
- * The extension works when "Show members in navigation bar" is on and the client has
- * [breadcrumbsSupport][com.intellij.platform.lsp.api.customization.LspDocumentSymbolCustomizer.breadcrumbsSupport].
+ * The extension works when "Show members in navigation bar" is on and
+ * [shouldAskServerForBreadcrumbs][com.intellij.platform.lsp.api.customization.LspDocumentSymbolSupport.shouldAskServerForBreadcrumbs] accepts the file.
  */
 internal class LspNavBarModelExtension : AbstractNavBarModelExtension() {
   override fun getPresentableText(`object`: Any?): @NlsSafe String? = (`object` as? LspDocumentSymbolPsiElement)?.name

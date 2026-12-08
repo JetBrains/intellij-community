@@ -10,7 +10,9 @@ import com.intellij.openapi.application.QueryExecutorBase
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.util.TextRange
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspGoToImplementationSupport
+import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
 import com.intellij.platform.lsp.impl.supportsGotoImplementation
 import com.intellij.platform.lsp.util.getOffsetInDocument
@@ -54,8 +56,7 @@ internal class LspImplementationDeclarationSearcher : PomDeclarationSearcher() {
     if (file is VirtualFileWindow) return
 
     val hasSupportingClient = LspClientManagerImpl.getInstanceImpl(project).getClientsForFileRequests(file).any {
-      it.supportsGotoImplementation(file) &&
-      it.descriptor.lspCustomization.goToImplementationCustomizer is LspGoToImplementationSupport
+      it.isGotoImplementationEnabledFor(file)
     }
     if (!hasSupportingClient) return
 
@@ -165,8 +166,7 @@ internal class LspDefinitionsScopedSearcher : QueryExecutorBase<PsiElement, Defi
     val psiManager = PsiManager.getInstance(project)
 
     for (lspClient in LspClientManagerImpl.getInstanceImpl(project).getClientsForFileRequests(file)) {
-      if (!lspClient.supportsGotoImplementation(file)) continue
-      if (lspClient.descriptor.lspCustomization.goToImplementationCustomizer !is LspGoToImplementationSupport) continue
+      if (!lspClient.isGotoImplementationEnabledFor(file)) continue
 
       val completed = lspClient.requestExecutor.processImplementations(file, target.offsetInFile) { locationLink ->
         val targetFile = lspClient.dynamicFiles.findTargetFile(locationLink.targetUri)
@@ -183,4 +183,9 @@ internal class LspDefinitionsScopedSearcher : QueryExecutorBase<PsiElement, Defi
       if (!completed) return
     }
   }
+}
+
+internal fun LspClientImpl.isGotoImplementationEnabledFor(file: VirtualFile): Boolean {
+  val customizer = descriptor.lspCustomization.goToImplementationCustomizer
+  return customizer is LspGoToImplementationSupport && supportsGotoImplementation(file) && customizer.shouldAskServerForImplementations(file)
 }

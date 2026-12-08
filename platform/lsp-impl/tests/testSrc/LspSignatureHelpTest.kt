@@ -345,6 +345,26 @@ internal class LspSignatureHelpTest {
   }
 
   @Nested
+  inner class ShouldAskServerForSignatureHelpFalse {
+    private val fakeLspIntegration by signatureHelpIntegrationFixture(object : LspSignatureHelpSupport() {
+      override fun shouldAskServerForSignatureHelp(file: VirtualFile): Boolean = false
+    })
+
+    @Suppress("AssertBetweenInconvertibleTypes") // Qodana bug
+    @Test
+    fun `no request and no hint when the customizer declines the file`(): Unit = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("declined1.txt", "function(1$CARET)").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      showParameterInfo()
+      awaitParameterInfoTasks()
+
+      assertEquals(emptyList<Any>(), serverSession.receivedRequests(serverSession.SIGNATURE_HELP))
+      assertNull(hintText())
+    }
+  }
+
+  @Nested
   inner class DynamicRegistration {
     private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture()
 

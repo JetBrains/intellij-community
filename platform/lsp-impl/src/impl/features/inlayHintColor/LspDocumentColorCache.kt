@@ -16,9 +16,12 @@ import org.eclipse.lsp4j.Range
  * [textDocument/documentColor](https://microsoft.github.io/language-server-protocol/specification/#textDocument_documentColor)
  */
 internal class LspDocumentColorCache(private val lspClient: LspClientImpl) : LspHighlightingCache<Color>(lspClient.project) {
-  override fun isSupportedForFile(file: VirtualFile): Boolean =
-    lspClient.descriptor.lspCustomization.documentColorCustomizer is LspDocumentColorSupport &&
-    lspClient.supportsDocumentColor(file)
+  override fun isSupportedForFile(file: VirtualFile): Boolean {
+    val customizer = lspClient.descriptor.lspCustomization.documentColorCustomizer
+    return customizer is LspDocumentColorSupport &&
+           lspClient.supportsDocumentColor(file) &&
+           customizer.shouldAskServerForDocumentColors(file)
+  }
 
   override suspend fun sendRequest(file: VirtualFile): LspPullResult<Color> {
     val perDocument = lspClient.documentMapping.forEachDocumentInFile(file) { lspDocument ->

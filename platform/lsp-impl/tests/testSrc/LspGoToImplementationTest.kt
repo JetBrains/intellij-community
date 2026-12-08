@@ -10,9 +10,11 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.openapi.application.readAction
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspGoToImplementationCustomizer
 import com.intellij.platform.lsp.api.customization.LspGoToImplementationDisabled
+import com.intellij.platform.lsp.api.customization.LspGoToImplementationSupport
 import com.intellij.platform.lsp.common.UnansweredRequest
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.common.withPerformedAction
@@ -391,6 +393,33 @@ internal class LspGoToImplementationTest {
 
       // then
       assertNull(gotoData, "The action should not get a source element when the customizer disables the feature")
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForImplementationsFalse {
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = object : LspCustomization() {
+        override val goToImplementationCustomizer: LspGoToImplementationCustomizer = object : LspGoToImplementationSupport() {
+          override fun shouldAskServerForImplementations(file: VirtualFile): Boolean = false
+        }
+      },
+      configureServerCapabilities = {
+        implementationProvider = Either.forLeft(true)
+      },
+    )
+
+    @Test
+    fun `no request when the customizer declines the file`() = timeoutRunBlocking {
+      // given
+      val virtualFile = codeInsightFixture.configureByText("test.txt", "interface F<caret>oo").virtualFile
+      fakeLspIntegration.serverSession(virtualFile)
+
+      // when
+      val gotoData = gotoImplementationData()
+
+      // then
+      assertNull(gotoData, "The action should not get a source element when the customizer declines the file")
     }
   }
 }

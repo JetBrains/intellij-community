@@ -7,6 +7,7 @@ import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspOnTypeFormattingSupport
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
@@ -294,6 +295,42 @@ class LspOnTypeFormattingTest {
       }
       awaitLspJobs(project)
       codeInsightFixture.checkResult("abc")
+      assertTrue { requestDeferred.isActive }
+      requestDeferred.cancel()
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForOnTypeFormattingFalse {
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = object : LspCustomization() {
+        override val onTypeFormattingCustomizer = object : LspOnTypeFormattingSupport() {
+          override fun shouldAskServerForOnTypeFormatting(file: VirtualFile): Boolean = false
+        }
+      },
+      configureServerCapabilities = {
+        documentOnTypeFormattingProvider = DocumentOnTypeFormattingOptions().apply {
+          firstTriggerCharacter = triggerCharacters.first()
+          moreTriggerCharacter = triggerCharacters.tail()
+        }
+      }
+    )
+
+    @Test
+    fun `on type formatting not triggered when the customizer declines the file`(): Unit = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("test_declined.txt", "val x = 1<caret>").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+
+      val requestDeferred = serverSession.expectRequest(serverSession.ON_TYPE_FORMATTING, {
+        it.textDocument.uri == serverSession.fileUri(virtualFile) && it.ch in triggerCharacters
+      }) { listOf(TextEdit(Range(Position(0, 0), Position(0, 0)), "\t")) }
+
+      withContext(Dispatchers.EDT) {
+        codeInsightFixture.type(";")
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+      }
+      awaitLspJobs(project)
+      codeInsightFixture.checkResult("val x = 1;")
       assertTrue { requestDeferred.isActive }
       requestDeferred.cancel()
     }

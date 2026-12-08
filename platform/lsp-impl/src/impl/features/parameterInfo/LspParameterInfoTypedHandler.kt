@@ -20,6 +20,7 @@ internal class LspParameterInfoTypedHandler : TypedHandlerDelegate(), DumbAware 
 
     for (client in LspClientManagerImpl.getInstanceImpl(project).getClientsWithThisFileOpen(virtualFile)) {
       val signatureHelpSupport = client.descriptor.lspCustomization.signatureHelpCustomizer as? LspSignatureHelpSupport ?: continue
+      if (!signatureHelpSupport.shouldAskServerForSignatureHelp(virtualFile)) continue
       if (client.getSignatureHelpTriggerCharacters(file.virtualFile)?.contains(charTyped.toString()) != true) continue
       if (!signatureHelpSupport.isTriggerCharacterRespected(charTyped)) continue
 

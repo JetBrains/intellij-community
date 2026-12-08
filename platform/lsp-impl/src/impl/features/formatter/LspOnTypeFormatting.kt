@@ -107,7 +107,9 @@ private fun isOnTypeFormattingAllowed(editor: Editor): Boolean {
 }
 
 private fun isClientApplicable(client: LspClientImpl, virtualFile: VirtualFile, char: Char): Boolean {
-  if (client.descriptor.lspCustomization.onTypeFormattingCustomizer !is LspOnTypeFormattingSupport) return false
+  val customizer = client.descriptor.lspCustomization.onTypeFormattingCustomizer
+  if (customizer !is LspOnTypeFormattingSupport) return false
+  if (!customizer.shouldAskServerForOnTypeFormatting(virtualFile)) return false
   val triggerCharacters = client.getOnTypeFormattingTriggerCharacters(virtualFile) ?: return false
   return char.toString() in triggerCharacters
 }

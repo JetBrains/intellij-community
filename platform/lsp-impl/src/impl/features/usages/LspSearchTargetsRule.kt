@@ -75,8 +75,10 @@ internal class LspSearchTargetsRule : UiDataRule {
   }
 }
 
-internal fun LspClientImpl.isFindReferencesEnabledFor(file: VirtualFile): Boolean =
-  descriptor.lspCustomization.findReferencesCustomizer is LspFindReferencesSupport && supportsFindReferences(file)
+internal fun LspClientImpl.isFindReferencesEnabledFor(file: VirtualFile): Boolean {
+  val customizer = descriptor.lspCustomization.findReferencesCustomizer
+  return customizer is LspFindReferencesSupport && supportsFindReferences(file) && customizer.shouldAskServerForReferences(file)
+}
 
 /**
  * Also a [Symbol] so that [LspImplicitReferenceProvider][com.intellij.platform.lsp.impl.features.navigation.LspImplicitReferenceProvider]

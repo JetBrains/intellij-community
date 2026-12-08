@@ -15,9 +15,11 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspFindReferencesCustomizer
 import com.intellij.platform.lsp.api.customization.LspFindReferencesDisabled
+import com.intellij.platform.lsp.api.customization.LspFindReferencesSupport
 import com.intellij.platform.lsp.common.UnansweredRequest
 import com.intellij.platform.lsp.common.fakeLspIntegrationFixture
 import com.intellij.platform.lsp.common.nullResponse
@@ -518,6 +520,30 @@ internal class LspFindReferencesTest {
     @Test
     fun `no search target when the customizer disables the feature`() = timeoutRunBlocking {
       val virtualFile = codeInsightFixture.configureByText("disabled.txt", "hello wor<caret>ld").virtualFile
+      fakeLspIntegration.serverSession(virtualFile)
+
+      val enabled = isFindUsagesEnabled()
+
+      assertFalse(enabled, "Find Usages should be disabled without an LSP search target")
+    }
+  }
+
+  @Nested
+  inner class ShouldAskServerForReferencesFalse {
+    private val fakeLspIntegration by projectFixture.fakeLspIntegrationFixture(
+      lspCustomization = object : LspCustomization() {
+        override val findReferencesCustomizer: LspFindReferencesCustomizer = object : LspFindReferencesSupport() {
+          override fun shouldAskServerForReferences(file: VirtualFile): Boolean = false
+        }
+      },
+      configureServerCapabilities = {
+        referencesProvider = Either.forLeft(true)
+      },
+    )
+
+    @Test
+    fun `no search target when the customizer declines the file`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("declined.txt", "hello wor<caret>ld").virtualFile
       fakeLspIntegration.serverSession(virtualFile)
 
       val enabled = isFindUsagesEnabled()

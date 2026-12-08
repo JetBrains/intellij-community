@@ -20,9 +20,12 @@ import org.eclipse.lsp4j.Range
  * [textDocument/foldingRange](https://microsoft.github.io/language-server-protocol/specification/#textDocument_foldingRange)
  */
 internal class LspFoldingRangeCache(private val lspClient: LspClientImpl) : LspHighlightingCache<FoldingRange>(lspClient.project) {
-  override fun isSupportedForFile(file: VirtualFile): Boolean =
-    lspClient.descriptor.lspCustomization.foldingRangeCustomizer is LspFoldingRangeSupport
-    && lspClient.supportsFoldingRange(file)
+  override fun isSupportedForFile(file: VirtualFile): Boolean {
+    val customizer = lspClient.descriptor.lspCustomization.foldingRangeCustomizer
+    return customizer is LspFoldingRangeSupport &&
+           lspClient.supportsFoldingRange(file) &&
+           customizer.shouldAskServerForFoldingRanges(file)
+  }
 
   override suspend fun sendRequest(file: VirtualFile): LspPullResult<FoldingRange> {
     val perDocument = lspClient.documentMapping.forEachDocumentInFile(file) { lspDocument ->

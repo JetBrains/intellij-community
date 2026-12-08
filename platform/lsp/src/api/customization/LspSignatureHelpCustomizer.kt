@@ -1,6 +1,8 @@
 // Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.lsp.api.customization
 
+import com.intellij.openapi.vfs.VirtualFile
+
 sealed class LspSignatureHelpCustomizer
 
 /**
@@ -9,6 +11,11 @@ sealed class LspSignatureHelpCustomizer
  * Implementations may fine-tune the signature help behavior.
  */
 open class LspSignatureHelpSupport : LspSignatureHelpCustomizer() {
+
+  /**
+   * Whether the IDE asks the server for signature help in [file].
+   */
+  open fun shouldAskServerForSignatureHelp(file: VirtualFile): Boolean = true
 
   /**
    * This function is called when the user types [charTyped] in the editor,

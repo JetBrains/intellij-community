@@ -1,6 +1,7 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.platform.lsp.api.customization
 
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.lsp.api.LspClient
 import com.intellij.platform.lsp.api.LspServer
 import com.intellij.psi.PsiFile
@@ -20,7 +21,16 @@ open class LspCodeActionsSupport : LspCodeActionsCustomizer() {
    * [textDocument/codeAction](https://microsoft.github.io/language-server-protocol/specification/#textDocument_codeAction)
    * requests to the LSP server to receive quick fixes for a specific [Diagnostic] (see [CodeAction.diagnostics]).
    */
+  @Deprecated("Override or call shouldAskServerForQuickFixes(file) instead")
   open val quickFixesSupport: Boolean = true
+
+  /**
+   * Whether the IDE asks the server for quick fixes in [file].
+   * Returns [quickFixesSupport] by default.
+   */
+  open fun shouldAskServerForQuickFixes(file: VirtualFile): Boolean =
+    @Suppress("DEPRECATION")
+    quickFixesSupport
 
   /**
    * Creates quick fix for the specific [CodeAction].
@@ -51,7 +61,16 @@ open class LspCodeActionsSupport : LspCodeActionsCustomizer() {
    *
    * See [Intention actions](https://www.jetbrains.com/help/idea/intention-actions.html).
    */
+  @Deprecated("Override or call shouldAskServerForIntentionActions(file) instead")
   open val intentionActionsSupport: Boolean = true
+
+  /**
+   * Whether the IDE asks the server for intention actions in [file].
+   * Returns [intentionActionsSupport] by default.
+   */
+  open fun shouldAskServerForIntentionActions(file: VirtualFile): Boolean =
+    @Suppress("DEPRECATION")
+    intentionActionsSupport
 
   /**
    * Creates an [Intention action](https://www.jetbrains.com/help/idea/intention-actions.html) for the specific [CodeAction].

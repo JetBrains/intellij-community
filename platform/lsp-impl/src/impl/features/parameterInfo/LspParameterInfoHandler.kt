@@ -7,7 +7,7 @@ import com.intellij.lang.parameterInfo.ParameterInfoUIContext
 import com.intellij.lang.parameterInfo.UpdateParameterInfoContext
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.util.TextRange
-import com.intellij.platform.lsp.api.customization.LspSignatureHelpDisabled
+import com.intellij.platform.lsp.api.customization.LspSignatureHelpSupport
 import com.intellij.platform.lsp.impl.LspClientImpl
 import com.intellij.platform.lsp.impl.LspClientManagerImpl
 import com.intellij.platform.lsp.impl.supportsSignatureHelp
@@ -21,8 +21,9 @@ internal class LspParameterInfoHandler : ParameterInfoHandler<PsiElement, LspPar
 
     val virtualFile = context.file.virtualFile?.let { (it as? VirtualFileWindow)?.delegate ?: it } ?: return null
     for (client in LspClientManagerImpl.getInstanceImpl(context.file.project).getClientsWithThisFileOpen(virtualFile)) {
-      if (client.descriptor.lspCustomization.signatureHelpCustomizer is LspSignatureHelpDisabled) continue
+      val signatureHelpSupport = client.descriptor.lspCustomization.signatureHelpCustomizer as? LspSignatureHelpSupport ?: continue
       if (!client.supportsSignatureHelp(virtualFile)) continue
+      if (!signatureHelpSupport.shouldAskServerForSignatureHelp(virtualFile)) continue
       val signatureHelp = client.requestExecutor.getSignatureHelpCaching(virtualFile, context.offset) ?: continue
       if (signatureHelp.signatures.isNotEmpty()) {
         context.setItemsToShow(arrayOf<Any>(LspParameterInfoContext(signatureHelp, client)))

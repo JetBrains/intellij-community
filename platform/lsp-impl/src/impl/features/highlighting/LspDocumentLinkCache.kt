@@ -23,9 +23,12 @@ import java.util.Collections
  * [textDocument/documentLink](https://microsoft.github.io/language-server-protocol/specification/#textDocument_documentLink)
  */
 internal class LspDocumentLinkCache(private val lspClient: LspClientImpl) : LspHighlightingCache<LspDocumentLink>(lspClient.project) {
-  override fun isSupportedForFile(file: VirtualFile): Boolean =
-    lspClient.descriptor.lspCustomization.documentLinkCustomizer is LspDocumentLinkSupport &&
-    lspClient.supportsDocumentLink(file)
+  override fun isSupportedForFile(file: VirtualFile): Boolean {
+    val customizer = lspClient.descriptor.lspCustomization.documentLinkCustomizer
+    return customizer is LspDocumentLinkSupport &&
+           lspClient.supportsDocumentLink(file) &&
+           customizer.shouldAskServerForDocumentLinks(file)
+  }
 
   override suspend fun sendRequest(file: VirtualFile): LspPullResult<LspDocumentLink> {
     val perDocument = lspClient.documentMapping.forEachDocumentInFile(file) { lspDocument ->
