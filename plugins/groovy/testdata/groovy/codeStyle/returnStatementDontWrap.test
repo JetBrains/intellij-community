@@ -1,0 +1,7 @@
+<option>METHOD_CALL_CHAIN_WRAP=WRAP_AS_NEEDED</option>
+<option>RIGHT_MARGIN=10</option>
+<option>BINARY_OPERATION_WRAP=WRAP_AS_NEEDED</option>
+return foooooooooooooo(a,b,c) + foooooooooooooo(a,b,c)
+-----
+return foooooooooooooo(a, b, c) +
+    foooooooooooooo(a, b, c)

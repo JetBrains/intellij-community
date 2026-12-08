@@ -779,7 +779,8 @@ public class GroovyBlockGenerator {
         i++;
       }
       if (i == nodes.size()) {
-        list.add(new MethodCallWithoutQualifierBlock(wrap, topLevel, nodes, myContext));
+        Wrap w = myContext.getSettings().METHOD_CALL_CHAIN_WRAP == CommonCodeStyleSettings.WRAP_ALWAYS ? wrap : noWrap();
+        list.add(new MethodCallWithoutQualifierBlock(w, topLevel, nodes, myContext));
         return;
       }
 

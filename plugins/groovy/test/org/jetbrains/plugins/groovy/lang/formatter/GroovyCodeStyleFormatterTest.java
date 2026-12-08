@@ -52,6 +52,7 @@ public class GroovyCodeStyleFormatterTest {
   @Test public void testTryResourcesWrapAlways() { doTest(); }
   @Test public void testTryResourcesWrapAlwaysDontAlign() { doTest(); }
   @Test public void testTryResourcesWrapAlwaysNl() { doTest(); }
+  @Test public void testReturnStatementDontWrap() { doTest(); }
   @Test public void testWhile1() { doTest(); }
   @Test public void testWhile2() { doTest(); }
   @Test public void testDoWhileSpaces() { doTest(); }
