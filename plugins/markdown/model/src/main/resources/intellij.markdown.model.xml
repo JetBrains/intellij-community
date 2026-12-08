@@ -12,6 +12,7 @@
     <module name="intellij.platform.indexing"/>
     <module name="intellij.platform.lang"/>
     <module name="intellij.platform.lang.impl"/>
+    <module name="intellij.xml.analysis.impl"/>
     <module name="intellij.xml.parser"/>
     <module name="intellij.xml.psi"/>
     <module name="intellij.xml.psi.impl"/>
@@ -27,6 +28,8 @@
                                  hostLanguage="HTML"
                                  implementationClass="org.intellij.plugins.markdown.model.psi.headers.html.HtmlHeaderAnchorSelfReferenceProvider"
                                  targetClass="org.intellij.plugins.markdown.model.psi.headers.MarkdownHeaderSymbol"/>
+    <anchorReferenceProvider implementation="org.intellij.plugins.markdown.model.psi.headers.html.MarkdownHtmlAnchorReferenceProvider"
+                             order="last"/>
 
     <!--<searcher forClass="com.intellij.model.search.PsiSymbolReferenceSearchParameters"-->
     <!--          implementationClass="org.intellij.plugins.markdown.model.psi.headers.html.MarkdownHtmlAnchorPsiReferenceSearcher"/>-->

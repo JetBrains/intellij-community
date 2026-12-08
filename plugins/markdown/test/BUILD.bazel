@@ -31,6 +31,7 @@ jvm_library(
     visibility = ["//visibility:public"],
     runtime_deps = [
         # do not sort,
+        "//plugins/htmltools:html-tools",
         "//plugins/jcef/plugin",
         "//platform/structure-view-impl/plugin",
         "//plugins/sh/markdown",

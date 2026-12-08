@@ -79,10 +79,10 @@ class HeaderAnchorLinkDestinationReference(
   }
 
   companion object {
-    private val inlineAnchors = Regex("""<a\s[^>]*\b(?:name|id)="([^"]+)"""")
+    private val inlineAnchors = Regex("""<a\s(?:[^>]*\s)?(?:name|id)="([^"]+)"""", RegexOption.IGNORE_CASE)
     private val inlineHtmlAnchorKeys = Key.create<CachedValue<Map<String, List<HtmlAnchorSymbol>>>>("markdown.inlineHtmlAnchors")
 
-    private fun getCachedInlineAnchors(file: PsiFile): Map<String, List<HtmlAnchorSymbol>> =
+    internal fun getCachedInlineAnchors(file: PsiFile): Map<String, List<HtmlAnchorSymbol>> =
       CachedValuesManager.getCachedValue(file, inlineHtmlAnchorKeys) {
         val traverser = SyntaxTraverser.psiTraverser(file).asSequence()
         val htmlFiles = traverser.filter { it.node?.elementType == MarkdownTokenTypes.HTML_TAG }

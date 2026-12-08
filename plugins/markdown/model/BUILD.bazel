@@ -34,6 +34,7 @@ jvm_library(
         "//plugins/markdown/core/backend",
         "//platform/editor-ui-api:editor-ui",
         "//xml/xml-psi-api:psi",
+        "//xml/xml-analysis-impl:analysis-impl",
         "//platform/core-api:core",
         "//platform/lang-api:lang",
         "//platform/core-impl",
