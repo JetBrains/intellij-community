@@ -16,12 +16,14 @@
 package com.intellij.vcs.log.data;
 
 import com.intellij.vcs.log.TimedVcsCommit;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import static com.intellij.vcs.log.TimedCommitParser.log;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class VcsLogSorterTest {
 
@@ -102,7 +104,8 @@ public class VcsLogSorterTest {
     ));
   }
 
-  @Test(timeout = 1000)
+  @Test
+  @Timeout(value = 1000, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   public void cyclicGraph() {
     VcsLogSorter.sortByDateTopoOrder(log(
       "4|-a4|-a3",

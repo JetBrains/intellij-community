@@ -20,9 +20,9 @@ import com.intellij.vcs.log.graph.impl.facade.BaseController
 import com.intellij.vcs.log.graph.impl.facade.FilteredController
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
-import org.junit.Assert
-import org.junit.Assume.assumeFalse
-import org.junit.Test
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Assumptions.assumeFalse
+import org.junit.jupiter.api.Test
 
 class FileHistoryTest {
   fun LinearGraph.assert(startCommit: Int, startPath: FilePath, fileNamesData: FileHistoryData, result: TestGraphBuilder.() -> Unit) {
@@ -36,7 +36,7 @@ class FileHistoryTest {
     val expectedResultGraph = graph(result)
     val actualResultGraph = filteredController.collapsedGraph.compiledGraph
 
-    Assert.assertEquals(expectedResultGraph.asTestGraphString(true), actualResultGraph.asTestGraphString(true))
+    Assertions.assertEquals(expectedResultGraph.asTestGraphString(true), actualResultGraph.asTestGraphString(true))
   }
 
   @Test
@@ -223,7 +223,7 @@ class FileHistoryTest {
 
   @Test
   fun historyWithCyclicCaseOnlyRenames() {
-    assumeFalse("Case insensitive fs is required", SystemInfo.isFileSystemCaseSensitive)
+    assumeFalse(SystemInfo.isFileSystemCaseSensitive, "Case insensitive fs is required")
 
     val lowercasePath = LocalFilePath("file.txt", false)
     val uppercasePath = LocalFilePath("FILE.TXT", false)

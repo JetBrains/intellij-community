@@ -10,7 +10,7 @@ import com.intellij.vcs.log.VcsRef
 import com.intellij.vcs.log.data.VcsLogStorage
 import com.intellij.vcs.log.impl.HashImpl
 import com.intellij.vcs.log.impl.TestVcsLogProvider
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.util.function.Predicate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

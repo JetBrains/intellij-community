@@ -2,8 +2,8 @@
 package com.intellij.vcs.log
 
 import com.intellij.vcs.log.visible.filters.VcsLogFilterObject.fromBranchPatterns
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class VcsLogBranchFilterTest {
 

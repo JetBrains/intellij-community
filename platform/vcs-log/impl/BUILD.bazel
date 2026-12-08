@@ -136,7 +136,6 @@ jvm_library(
         "//platform/platform-impl:ide-impl",
         "//platform/ide-core",
         "//platform/vcs-impl",
-        "//libraries/junit4",
         "//platform/lang-impl",
         "//platform/vcs-log/graph-api:vcs-log-graph",
         "//platform/testFramework",

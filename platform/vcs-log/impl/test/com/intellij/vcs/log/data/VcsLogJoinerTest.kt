@@ -19,10 +19,10 @@ import com.intellij.vcs.log.Hash
 import com.intellij.vcs.log.TimedCommitParser
 import com.intellij.vcs.log.TimedVcsCommit
 import com.intellij.vcs.log.impl.HashImpl
-import org.junit.Assert.assertEquals
-import org.junit.Assert.fail
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import kotlin.random.Random
+import kotlin.test.fail
 
 
 class VcsLogJoinerTest {
@@ -972,9 +972,9 @@ class VcsLogJoinerTest {
 
       val scanning = VcsLogJoiner.NewCommitIntegrator(ArrayList(savedLog), newCommits).getResultList(false)
       val indexed = VcsLogJoiner.NewCommitIntegrator(ArrayList(savedLog), newCommits).getResultList(true)
-      assertEquals("run $run of ${savedLog.size} saved and ${newCommits.size} new commits",
-                   scanning.joinToString(separator = "\n") { it.id.asString() },
-                   indexed.joinToString(separator = "\n") { it.id.asString() })
+      assertEquals(scanning.joinToString(separator = "\n") { it.id.asString() },
+                   indexed.joinToString(separator = "\n") { it.id.asString() },
+                   "run $run of ${savedLog.size} saved and ${newCommits.size} new commits")
     }
   }
 }

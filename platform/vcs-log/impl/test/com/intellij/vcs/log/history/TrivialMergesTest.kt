@@ -6,7 +6,7 @@ import com.intellij.vcs.log.graph.api.LinearGraph
 import com.intellij.vcs.log.graph.collapsing.DottedFilterEdgesGenerator
 import com.intellij.vcs.log.graph.graph
 import com.intellij.vcs.log.graph.impl.assert
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class TrivialMergesTest {
 

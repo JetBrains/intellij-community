@@ -16,7 +16,7 @@
 package com.intellij.vcs.log.impl;
 
 import com.intellij.vcs.log.Hash;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -4,7 +4,7 @@ package com.intellij.vcs.log.impl;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.util.io.DataOutputStream;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.DataInputStream;
 import java.io.File;
@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class HashSerializeTest {
 

@@ -2,7 +2,7 @@
 package com.intellij.vcs.log.impl
 
 import com.intellij.openapi.vcs.changes.Change
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 class VcsStatusMergerTest {

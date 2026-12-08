@@ -5,7 +5,6 @@ import com.intellij.mock.MockVirtualFile
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.vcs.LocalFilePath
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.testFramework.TemporaryDirectory
 import com.intellij.util.Consumer
 import com.intellij.vcs.log.CommitId
 import com.intellij.vcs.log.Hash
@@ -34,17 +33,17 @@ import com.intellij.vcs.log.impl.VcsCommitMetadataImpl
 import com.intellij.vcs.log.impl.VcsRefImpl
 import com.intellij.vcs.log.util.VcsUserUtil
 import com.intellij.vcs.log.visible.filters.VcsLogFilterObject
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.api.Test
+import java.nio.file.Path
 import java.util.function.Predicate
 import kotlin.random.nextInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class VcsLogFiltererTest {
-  @Rule
-  @JvmField
-  val tempDir = TemporaryDirectory()
+  @TempDir
+  lateinit var tempDir: Path
 
   @Test
   fun `no filters`() {
@@ -171,7 +170,7 @@ class VcsLogFiltererTest {
       4()
     }
 
-    val filePath = object : LocalFilePath(tempDir.createDir(), true) {
+    val filePath = object : LocalFilePath(tempDir, true) {
       override fun getVirtualFile(): VirtualFile {
         return graph.providers.keys.first()
       }

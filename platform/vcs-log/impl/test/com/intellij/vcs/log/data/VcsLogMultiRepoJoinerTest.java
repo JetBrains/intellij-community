@@ -1,13 +1,13 @@
 package com.intellij.vcs.log.data;
 
 import com.intellij.vcs.log.TimedVcsCommit;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 
 import static com.intellij.vcs.log.TimedCommitParser.log;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Kirill Likhodedov
