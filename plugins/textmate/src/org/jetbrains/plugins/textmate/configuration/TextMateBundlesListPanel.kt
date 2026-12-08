@@ -4,16 +4,15 @@ import com.intellij.CommonBundle
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationNamesInfo
-import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
+import com.intellij.openapi.fileChooser.NioFileChooserBuilder
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.ui.MessageDialogBuilder.Companion.yesNo
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.NlsSafe
 import com.intellij.openapi.util.ThrowableComputable
-import com.intellij.openapi.util.io.FileUtil
+import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.util.text.NaturalComparator
-import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.ui.AnActionButtonRunnable
 import com.intellij.ui.CheckBoxList
 import com.intellij.ui.ListSpeedSearch
@@ -26,9 +25,11 @@ import com.intellij.util.ui.UIUtil
 import org.jetbrains.plugins.textmate.TextMateBundle
 import org.jetbrains.plugins.textmate.TextMateService
 import org.jetbrains.plugins.textmate.bundles.TextMateBundleReader
+import java.nio.file.Files
 import javax.swing.JCheckBox
 import javax.swing.JPanel
 import javax.swing.ListSelectionModel
+import kotlin.io.path.invariantSeparatorsPathString
 
 data class TextMateConfigurableBundle(@NlsSafe val name: String, val path: String, val enabled: Boolean, val builtin: Boolean)
 
@@ -92,28 +93,28 @@ class TextMateBundlesListPanel : Disposable {
               }
             })
             .setAddAction {
-              val fileToSelect = PropertiesComponent.getInstance().getValue(TEXTMATE_LAST_ADDED_BUNDLE)?.let { lastAddedBundlePath ->
-                StandardFileSystems.local().findFileByPath(lastAddedBundlePath)
+              val pathToSelect = PropertiesComponent.getInstance().getValue(TEXTMATE_LAST_ADDED_BUNDLE)?.let { lastAddedBundlePath ->
+                NioFiles.toPath(lastAddedBundlePath)?.takeIf { Files.exists(it) }
               }
-              val chooserDescriptor = FileChooserDescriptorFactory.createMultipleFoldersDescriptor()
-              val bundleDirectories = FileChooser.chooseFiles(chooserDescriptor, myBundlesList, null, fileToSelect)
+              val bundleDirectories = NioFileChooserBuilder(FileChooserDescriptorFactory.createMultipleFoldersDescriptor())
+                .chooseFiles(null, pathToSelect, myBundlesList)
               if (bundleDirectories.isNotEmpty()) {
                 var errorMessage: String? = null
                 for (bundleDirectory in bundleDirectories) {
-                  PropertiesComponent.getInstance().setValue(TEXTMATE_LAST_ADDED_BUNDLE, bundleDirectory.path)
+                  val bundleDirectoryPath = bundleDirectory.invariantSeparatorsPathString
+                  PropertiesComponent.getInstance().setValue(TEXTMATE_LAST_ADDED_BUNDLE, bundleDirectoryPath)
                   val readBundleProcess = ThrowableComputable<TextMateBundleReader?, Exception> {
-                    TextMateService.getInstance().readBundle(bundleDirectory.toNioPath())
+                    TextMateService.getInstance().readBundle(bundleDirectory)
                   }
                   val bundleReader = runCatching {
                     ProgressManager.getInstance()
                       .runProcessWithProgressSynchronously(readBundleProcess, TextMateBundle.message("button.add.bundle"), true, null)
                   }.getOrNull()
                   if (bundleReader != null) {
-                    val bundleDirectoryPath = bundleDirectory.path
                     var alreadyAdded = false
                     for (i in 0 until myBundlesList.itemsCount) {
                       val item = myBundlesList.getItemAt(i)
-                      if (item != null && FileUtil.toSystemIndependentName(bundleDirectoryPath) == item.path) {
+                      if (item != null && bundleDirectoryPath == item.path) {
                         myBundlesList.clearSelection()
                         myBundlesList.selectedIndex = i
                         UIUtil.scrollListToVisibleIfNeeded(myBundlesList)
@@ -127,7 +128,7 @@ class TextMateBundlesListPanel : Disposable {
                     }
                   }
                   else {
-                    errorMessage = TextMateBundle.message("message.textmate.bundle.error", bundleDirectory.presentableUrl)
+                    errorMessage = TextMateBundle.message("message.textmate.bundle.error", bundleDirectory.toString())
                   }
                 }
                 if (errorMessage != null) {
