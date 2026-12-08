@@ -8,8 +8,10 @@ import com.intellij.diff.requests.SimpleDiffRequest
 import com.intellij.diff.tools.util.base.IgnorePolicy
 import com.intellij.diff.tools.util.base.TextDiffSettingsHolder.TextDiffSettings
 import com.intellij.diff.util.Side
+import com.intellij.ide.impl.HeadlessDataManager
 import com.intellij.openapi.actionSystem.CustomizedDataContext
 import com.intellij.openapi.actionSystem.DataContext
+import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.application.writeIntentReadAction
@@ -20,6 +22,7 @@ import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.TextRange
+import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -206,6 +209,30 @@ internal class UnifiedSideEditorTest {
     }
   }
 
+  /**
+   * Enter runs in the injected context, and the data context gives the projection at the caret as the injected editor.
+   * The projection is a viewer, so the unified editor must take the edit.
+   */
+  @Test
+  fun `Enter on a line of the projection inserts a line`() =
+    assertEditsUnifiedEditor(IdeActions.ACTION_EDITOR_ENTER, rightTextAfterEdit = "a\nB\n\nc\nX\nd\ne")
+
+  /** The Tab handler also casts the editor to [com.intellij.openapi.editor.ex.EditorEx], which the projection is not. */
+  @Test
+  fun `Tab on a line of the projection inserts an indent`() =
+    assertEditsUnifiedEditor(IdeActions.ACTION_EDITOR_TAB, rightTextAfterEdit = "a\nB\n    c\nX\nd\ne")
+
+  private fun assertEditsUnifiedEditor(actionId: String, rightTextAfterEdit: String) = withViewer(rightEditable = true) { viewer ->
+    // the production data manager runs the PSI data rule, which puts the projection into the injected context
+    HeadlessDataManager.fallbackToProductionDataManager(viewer)
+    viewer.editor.caretModel.moveToOffset(viewer.hostOffsetOfLine("c"))
+    assertSame(viewer.projection(Side.RIGHT), EditorProjection.findAt(viewer.editor, viewer.editor.caretModel.offset))
+
+    EditorTestUtil.executeAction(viewer.editor, actionId, true)
+
+    assertEquals(rightTextAfterEdit, viewer.getDocument(Side.RIGHT).text)
+  }
+
   private fun assertResolves(viewer: UnifiedDiffViewer, line: String, side: Side, offset: Int) {
     val hostOffset = viewer.hostOffsetOfLine(line)
     viewer.editor.caretModel.moveToOffset(hostOffset)
@@ -238,13 +265,16 @@ internal class UnifiedSideEditorTest {
     leftText: String = this.leftText,
     rightText: String = this.rightText,
     settings: TextDiffSettings = TextDiffSettings(),
+    rightEditable: Boolean = false,
     block: (UnifiedDiffViewer) -> Unit,
   ) {
     timeoutRunBlocking(context = Dispatchers.EDT) {
       writeIntentReadAction {
         val contentFactory = DiffContentFactoryImpl()
         val leftContent: DocumentContent = contentFactory.create(project, leftText, PlainTextFileType.INSTANCE)
-        val rightContent: DocumentContent = contentFactory.create(project, rightText, PlainTextFileType.INSTANCE)
+        val rightContent: DocumentContent =
+          if (rightEditable) contentFactory.createEditable(project, rightText, PlainTextFileType.INSTANCE)
+          else contentFactory.create(project, rightText, PlainTextFileType.INSTANCE)
         val context = TestDiffContext(project)
         context.putUserData(TextDiffSettings.KEY, settings)
 

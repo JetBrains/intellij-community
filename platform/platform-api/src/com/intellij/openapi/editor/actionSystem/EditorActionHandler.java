@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.Caret;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.EditorProjection;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiDocumentManager;
 import org.jetbrains.annotations.ApiStatus;
@@ -86,7 +87,9 @@ public abstract class EditorActionHandler {
     if (myWorksInInjected && caretContext != null) {
       DataContext injectedCaretContext = AnActionEvent.getInjectedDataContext(caretContext);
       Caret injectedCaret = CommonDataKeys.CARET.getData(injectedCaretContext);
-      if (injectedCaret != null && injectedCaret != hostCaret && isEnabledForCaret(injectedCaret.getEditor(), injectedCaret, injectedCaretContext)) {
+      // a projection is a viewer for code insight, so an editor action runs on the host editor
+      if (injectedCaret != null && injectedCaret != hostCaret && !(injectedCaret.getEditor() instanceof EditorProjection) &&
+          isEnabledForCaret(injectedCaret.getEditor(), injectedCaret, injectedCaretContext)) {
         task.perform(injectedCaret, injectedCaretContext);
         return;
       }

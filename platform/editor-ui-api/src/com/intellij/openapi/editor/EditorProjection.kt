@@ -16,6 +16,7 @@ import org.jetbrains.annotations.ApiStatus
  * so code insight runs on a projection instead: an editor over one of those documents, whose caret, selection, scrolling and
  * geometry are the host's, mapped into the offsets of that document. The host registers a [Provider] with [registerProvider],
  * and [resolveAt] gives the projection at a host offset. A projection paints nothing; the host editor does.
+ * An editor action, such as Enter, also runs on the host editor.
  *
  * The use case is similar to the [com.intellij.injected.editor.EditorWindow].
  * An injected window creates and maintains a Document with a copy of a part of the host text.
