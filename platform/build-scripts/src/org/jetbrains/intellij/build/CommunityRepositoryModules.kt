@@ -60,22 +60,7 @@ fun getCommunityRepositoryPlugins(): PersistentList<PluginLayout> {
     plugin("intellij.laf.macos") { spec ->
       spec.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.MACOS)
     },
-    plugin("intellij.webp") { spec ->
-      for (platform in SUPPORTED_DISTRIBUTIONS) {
-        val (os, arch) = platform
-        spec.withGeneratedPlatformResources(platform, webpLayoutAssetSpec(os, arch)) { targetDir, context ->
-          copyFileToDir(NativeBinaryDownloader.getLibWebp(context, os, arch), targetDir.resolve("lib/libwebp/${os.dirName}/${arch.dirName}"))
-        }
-      }
-    },
-    plugin("intellij.webp") { spec ->
-      spec.bundlingRestrictions.marketplace = true
-      spec.withGeneratedResources(allWebpLayoutAssetSpec()) { targetDir, context ->
-        for ((os, arch, _) in SUPPORTED_DISTRIBUTIONS) {
-          copyFileToDir(NativeBinaryDownloader.getLibWebp(context, os, arch), targetDir.resolve("lib/libwebp/${os.dirName}/${arch.dirName}"))
-        }
-      }
-    },
+    *allWebpPlugins().toList().toTypedArray(),
     plugin("intellij.laf.win10") { spec ->
       spec.bundlingRestrictions.supportedOs = persistentListOf(OsFamily.WINDOWS)
     },
@@ -278,6 +263,28 @@ private fun jcefCrossPlatformEmpty(): PluginLayout {
   return plugin("intellij.jcef.plugin") { // cross-platform distribution comes without JCEF binaries
     it.bundlingRestrictions.includeInDistribution = PluginDistribution.CROSS_PLATFORM_DIST_ONLY
   }
+}
+
+private fun allWebpPlugins(): Sequence<PluginLayout> {
+  return SUPPORTED_DISTRIBUTIONS.asSequence().map { platform ->
+    plugin("intellij.webp") { spec ->
+      val (os, arch) = platform
+      spec.withGeneratedPlatformResources(platform, webpLayoutAssetSpec(os, arch)) { targetDir, context ->
+        copyFileToDir(NativeBinaryDownloader.getLibWebp(context, os, arch), targetDir.resolve("lib/libwebp/${os.dirName}/${arch.dirName}"))
+      }
+      spec.bundlingRestrictions.supportedOs = persistentListOf(os)
+      spec.bundlingRestrictions.supportedArch = persistentListOf(arch)
+      patchOsSpecificPluginXml(spec, os, arch)
+      spec.withCustomVersion(osArchPluginVersion(os = os, arch = arch))
+    }
+  } + plugin("intellij.webp") { spec ->
+      spec.bundlingRestrictions.marketplace = true
+      spec.withGeneratedResources(allWebpLayoutAssetSpec()) { targetDir, context ->
+        for ((os, arch, _) in SUPPORTED_DISTRIBUTIONS) {
+          copyFileToDir(NativeBinaryDownloader.getLibWebp(context, os, arch), targetDir.resolve("lib/libwebp/${os.dirName}/${arch.dirName}"))
+        }
+      }
+    }
 }
 
 /**

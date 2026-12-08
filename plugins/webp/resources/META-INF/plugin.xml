@@ -5,15 +5,17 @@
   <description><![CDATA[
     <p>Allows viewing images in the <a href="https://developers.google.com/speed/webp">WebP</a> format in the IDE.</p>
   ]]></description>
-  <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
   <dependencies>
+    <!-- OS/ARCH-DEPENDENCY-PLACEHOLDER -->
+
+    <!-- region Generated dependencies - run `Generate Product Layouts` to regenerate -->
     <plugin id="com.intellij.platform.images"/>
     <module name="intellij.platform.core"/>
     <module name="intellij.platform.ide.impl"/>
     <module name="intellij.platform.lang"/>
     <module name="intellij.platform.lang.impl"/>
+    <!-- endregion -->
   </dependencies>
-  <!-- endregion -->
   <extensions defaultExtensionNs="com.intellij">
     <fileType name="Image" extensions="webp"/>
     <imageReaderWriterSpi type="read" implementationClass="com.android.tools.adtui.webp.WebpImageReaderSpi"/>

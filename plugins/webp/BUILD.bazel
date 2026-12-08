@@ -8,13 +8,21 @@ dist_plugin(
     descriptor = "resources/META-INF/plugin.xml",
     main_module = "intellij.webp",
     module_labels = {"intellij.webp": "//plugins/webp"},
+    variants = [
+        "darwin_aarch64",
+        "darwin_x64",
+        "linux_aarch64",
+        "linux_x64",
+        "windows_aarch64",
+        "windows_x64",
+    ],
 )
 
 dist_complex_plugin(
     artifact_inputs = {
         "//plugins/webp:webp.jar": "intellij.webp",
     },
-    descriptor = "//plugins/webp:intellij.webp_dev_descriptor",
+    descriptor = "//plugins/webp:intellij.webp_{platform}_dev_descriptor",
     execution_version = 2,
     libraries = {
         "//plugins/webp/lib:webp-libwebp": "//plugins/webp/lib:webp-libwebp",
