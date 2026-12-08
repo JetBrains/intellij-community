@@ -50,6 +50,7 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.findFile
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiManager
 import com.intellij.util.Consumer
@@ -306,7 +307,12 @@ fun saveWelcomeFileAs(project: Project, file: VirtualFile, closeCurrentTab: Bool
         if (!file.isValid) {
           return@Runnable
         }
-        writeFile(FileDocumentManager.getInstance(), file, targetFile)
+
+        val fileDocumentManager = FileDocumentManager.getInstance()
+        writeFile(fileDocumentManager, file, targetFile)
+        fileDocumentManager.getCachedDocument(targetFile)?.let {
+          PsiDocumentManager.getInstance(project).commitDocument(it)
+        }
 
         ApplicationManager.getApplication().invokeLater(
           {
