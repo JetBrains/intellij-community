@@ -6,6 +6,7 @@ import com.intellij.execution.configurations.PathEnvironmentVariableUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
+import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.isWindows
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
@@ -221,20 +222,20 @@ object TerminalSessionTestUtil {
     }
   }
 
-  fun assumeCommandBlockShellIntegration(shellCommand: List<String>) {
+  fun assumeCommandBlockShellIntegration(shellCommand: List<String>, eelDescriptor: EelDescriptor = LocalEelDescriptor) {
     assertThat(TerminalOptionsProvider.instance.shellIntegration).isTrue()
     val shellName = PathUtil.getFileName(shellCommand.first())
-    Assumptions.assumeTrue(LocalShellIntegrationInjector.supportsBlocksShellIntegration(shellName, LocalEelDescriptor))
+    Assumptions.assumeTrue(LocalShellIntegrationInjector.supportsBlocksShellIntegration(shellName, eelDescriptor))
   }
 
   fun getShellPaths(): List<Path> {
     val traditionalUnixShells = listOf(
       "/bin/zsh",
-      "/urs/bin/zsh",
-      "/urs/local/bin/zsh",
+      "/usr/bin/zsh",
+      "/usr/local/bin/zsh",
       "/opt/homebrew/bin/zsh",
       "/bin/bash",
-      "/opt/homebrew/bin/bash"
+      "/opt/homebrew/bin/bash",
     ).mapNotNull { path ->
       Path.of(path).takeIf { Files.isRegularFile(it) }
     }
@@ -247,7 +248,7 @@ object TerminalSessionTestUtil {
       "powershell",
       "powershell.exe",
       "pwsh",
-      "pwsh.exe"
+      "pwsh.exe",
     ).mapNotNull {
       PathEnvironmentVariableUtil.findFirst(it)
     }

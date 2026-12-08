@@ -5,6 +5,7 @@ load("@rules_jvm//:jvm.bzl", "jvm_library")
 jps_test(
     name = "tests_test",
     timeout = "long",
+    jvm_flags = ["-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider"],
     tags = ["community-aggregator"],
     runtime_deps = [":tests_test_lib"],
 )
