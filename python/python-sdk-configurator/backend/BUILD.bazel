@@ -59,6 +59,7 @@ jvm_library(
         "//platform/kernel/rpc",
         "//platform/kernel/rpc.backend",
         "//platform/projectModel-impl",
+        "//platform/platform-impl:ide-impl",
     ],
 )
 ### auto-generated section `build intellij.python.sdkConfigurator.backend` end

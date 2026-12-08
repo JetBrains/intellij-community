@@ -1,5 +1,6 @@
 package com.intellij.python.sdkConfigurator.backend.impl
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.fileLogger
 import com.intellij.openapi.project.Project
@@ -30,9 +31,16 @@ import kotlin.time.Duration.Companion.seconds
  * Gives each workspace of [project] without an interpreter the environment that already exists for it, such as the
  * `.venv` of its root. It creates no files. Only the root of a workspace is configured, see [EvoWorkspace]. Every member
  * follows the root, with no detection of its own, see [setOnWorkspace].
+ *
+ * An untrusted project gets no interpreter, because its files can put any binary in the place of an environment.
+ * The configuration runs again when the user trusts the project.
  */
 @ApiStatus.Internal // Opened for tests only: we can't put tests here because configurators are in communuty.impl
 suspend fun configureSdkAutomatically(project: Project): Unit = withContext(Dispatchers.Default) {
+  if (!TrustedProjects.isProjectTrusted(project)) {
+    logger.info("Project ${project.name} is not trusted, so it gets no interpreter automatically")
+    return@withContext
+  }
   // The snapshot follows the modules asynchronously, so wait for one that holds each Python project of this walk. A
   // module that goes away or stops being a Python project meanwhile is skipped. Such a module can leave the snapshot
   // equal, and then no new snapshot comes. So the wait has a limit, and the current snapshot is used after it.
