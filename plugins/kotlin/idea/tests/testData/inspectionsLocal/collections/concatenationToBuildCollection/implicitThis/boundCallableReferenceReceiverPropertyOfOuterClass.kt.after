@@ -1,0 +1,10 @@
+// FIX: Convert to collection builder
+
+class Outer(val size: Int) {
+    inner class Inner {
+        fun build() = buildList {
+            listOf(1, 2, 3).mapTo(this, this@Outer.size::plus)
+            add(0)
+        }
+    }
+}

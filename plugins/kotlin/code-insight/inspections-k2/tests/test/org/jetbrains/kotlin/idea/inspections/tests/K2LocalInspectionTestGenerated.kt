@@ -15575,9 +15575,27 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("boundCallableReferenceReceiverPropertyBacktickName.kt")
+            fun testBoundCallableReferenceReceiverPropertyBacktickName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceReceiverPropertyBacktickName.kt")
+            }
+
+            @Test
+            @TestMetadata("boundCallableReferenceReceiverPropertyComment.kt")
+            fun testBoundCallableReferenceReceiverPropertyComment() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceReceiverPropertyComment.kt")
+            }
+
+            @Test
             @TestMetadata("boundCallableReferenceReceiverPropertyEscapedClassName.kt")
             fun testBoundCallableReferenceReceiverPropertyEscapedClassName() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceReceiverPropertyEscapedClassName.kt")
+            }
+
+            @Test
+            @TestMetadata("boundCallableReferenceReceiverPropertyOfOuterClass.kt")
+            fun testBoundCallableReferenceReceiverPropertyOfOuterClass() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/implicitThis/boundCallableReferenceReceiverPropertyOfOuterClass.kt")
             }
 
             @Test

@@ -1,0 +1,8 @@
+// FIX: Convert to collection builder
+
+class Sized(val size: Int) {
+    fun build() = buildList {
+        listOf(1, 2, 3).mapTo(this, this@Sized.size /* c */::plus)
+        add(0)
+    }
+}
