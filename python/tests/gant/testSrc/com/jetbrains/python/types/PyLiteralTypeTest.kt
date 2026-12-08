@@ -754,6 +754,46 @@ class PyLiteralTypeTest : PyCodeInsightTestCase() {
   @Nested
   inner class LiteralInferenceAndWidening {
     @Test
+    @TestFor(issues = ["PY-94805"])
+    @TestInspections(enableInspections = [PyUnreachableCodeInspection::class])
+    fun `class attribute assigned a literal in another file reads the stubs and has its class`() {
+      test("""
+        from images import by_name, Image, Rbd
+
+        def clone(name):
+            backend = by_name(name)
+            if backend.SUPPORTS_CLONE:
+                print("clone")
+            if Image.LIMIT == 2:
+                print("limit")
+            if Image.NAME == "rbd":
+                print("rbd")
+            if Image.FINAL == 2:
+                print("final")
+        #       ^^^^^^^^^^^^^^ WARNING This code is unreachable
+            if Rbd.LEVEL == 2:
+                print("level")
+        #       ^^^^^^^^^^^^^^ WARNING This code is unreachable
+        """.trimIndent(), "images.py" to """
+        from typing import Final, Literal
+
+        class Image:
+            SUPPORTS_CLONE = False
+            LIMIT = 1
+            NAME = "image"
+            FINAL: Final = 1
+            LEVEL: Literal[1] = 1
+
+        class Rbd(Image):
+            SUPPORTS_CLONE = True
+            LEVEL = 1
+
+        def by_name(name) -> Image: ...
+        """.trimIndent())
+      assertFileNotParsed("images.py")
+    }
+
+    @Test
     @TestFor(issues = ["PY-77937"])
     fun `list of int literals widens to int`() = test("""
       from typing import Literal

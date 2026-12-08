@@ -179,6 +179,11 @@ public class PyTargetExpressionImpl extends PyBaseElementImpl<PyTargetExpression
           if (literalValue != null) {
             final PyType literalType = PyLiteralType.fromLiteralKind(this, literalKind, literalValue);
             if (literalType != null) {
+              // As with the AST, a class attribute that is not Final has the declared type of an ancestor or the class of its literal
+              if (ScopeUtil.getScopeOwner(this) instanceof PyClass && !PyTypingTypeProvider.isFinal(this, context)) {
+                final PyType inheritedDeclaredType = getInheritedDeclaredAttributeType(context);
+                return inheritedDeclaredType != null ? inheritedDeclaredType : PyLiteralType.upcastLiteralToClass(literalType);
+              }
               return literalType;
             }
           }
