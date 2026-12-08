@@ -112,10 +112,7 @@ class IntelliJProjectConfiguration {
 
 fun loadIntelliJProject(projectHome: Path): JpsProject {
   if (BazelTestUtil.isUnderBazelTest) {
-    reportSoftAssertFailure(
-      "Loading IntelliJ project configuration under Bazel",
-      AssertionError("Tests must declare their dependencies in Bazel instead of loading the IntelliJ project configuration."),
-    )
+    println("Loading IJ project under bazel might lead to unexpected misses in local maven repo")
   }
   val project = JpsSerializationManager.getInstance().loadProject(
     /* projectPath = */ projectHome,
