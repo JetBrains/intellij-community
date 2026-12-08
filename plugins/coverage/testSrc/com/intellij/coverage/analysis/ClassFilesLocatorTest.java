@@ -1,10 +1,7 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.coverage.analysis;
 
-import org.junit.Assert;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -15,7 +12,8 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-@RunWith(JUnit4.class)
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 public class ClassFilesLocatorTest {
   @Test
   public void collectClassFilesIncludesNestedClassesFromDirectoryRoot() throws IOException {
@@ -29,7 +27,7 @@ public class ClassFilesLocatorTest {
 
       List<String> classFiles = collectClassFileNames(outputRoot, Set.of("Foo"));
 
-      Assert.assertEquals(List.of("Foo$Nested$Deep.class", "Foo$Nested.class", "Foo.class"), classFiles);
+      assertEquals(List.of("Foo$Nested$Deep.class", "Foo$Nested.class", "Foo.class"), classFiles);
     }
     finally {
       deleteRecursively(outputRoot);
@@ -50,7 +48,7 @@ public class ClassFilesLocatorTest {
 
       List<String> classFiles = collectClassFileNames(archiveRoot, Set.of("Foo"));
 
-      Assert.assertEquals(List.of("Foo$Nested$Deep.class", "Foo$Nested.class", "Foo.class"), classFiles);
+      assertEquals(List.of("Foo$Nested$Deep.class", "Foo$Nested.class", "Foo.class"), classFiles);
     }
     finally {
       Files.deleteIfExists(archiveRoot);

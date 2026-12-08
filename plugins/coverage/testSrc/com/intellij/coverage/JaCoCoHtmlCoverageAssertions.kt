@@ -18,8 +18,8 @@ import org.jacoco.report.FileMultiReportOutput
 import org.jacoco.report.MultiSourceFileLocator
 import org.jacoco.report.html.HTMLFormatter
 import org.jdom.Element
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
@@ -32,16 +32,16 @@ internal fun assertJaCoCoHtmlCoverage(
 ) {
   val loader = ExecFileLoader()
   loader.load(Path.of(bundle.suites.single().coverageDataFileName).toFile())
-  assertTrue("The run must record an execution session", loader.sessionInfoStore.infos.isNotEmpty())
+  assertTrue(loader.sessionInfoStore.infos.isNotEmpty(), "The run must record an execution session")
   val builder = CoverageBuilder()
   val analyzer = Analyzer(loader.executionDataStore, builder)
   val outputUrl = requireNotNull(CompilerModuleExtension.getInstance(module)?.compilerOutputUrl)
   val outputRoot = Path.of(VfsUtilCore.urlToPath(outputUrl))
   for (className in classNames) {
     val classFile = outputRoot.resolve(className.replace('.', '/') + ".class")
-    assertEquals("The native report must analyze $className", 1, analyzer.analyzeAll(classFile.toFile()))
+    assertEquals(1, analyzer.analyzeAll(classFile.toFile()), "The native report must analyze $className")
   }
-  assertTrue("The class files must match the execution data", builder.noMatchClasses.isEmpty())
+  assertTrue(builder.noMatchClasses.isEmpty(), "The class files must match the execution data")
   assertEquals(classNames.toSet(), builder.classes.map { it.name.replace('/', '.') }.toSet())
 
   val reportDir = Files.createTempDirectory("jacoco-html-comparison")
@@ -63,8 +63,8 @@ internal fun assertJaCoCoHtmlCoverage(
     assertEquals(classNames.toSet(), annotator.classesCoverage.keys)
     fun compare(page: String, row: String?, info: SummaryCoverageInfo) {
       val nativeCounters = readHtmlCounters(nativeDir.resolve(page), row)
-      assertEquals("IDEA HTML export: $page / ${row ?: "Total"}", nativeCounters, readHtmlCounters(ideaDir.resolve(page), row))
-      assertEquals("IDEA coverage view: $page / ${row ?: "Total"}", nativeCounters, counters(info))
+      assertEquals(nativeCounters, readHtmlCounters(ideaDir.resolve(page), row), "IDEA HTML export: $page / ${row ?: "Total"}")
+      assertEquals(nativeCounters, counters(info), "IDEA coverage view: $page / ${row ?: "Total"}")
     }
 
     compare("index.html", null, requireNotNull(annotator.getPackageCoverageInfo("", false)))

@@ -3,7 +3,7 @@ package com.intellij.coverage.lcov
 
 import com.intellij.openapi.application.PluginPathManager
 import com.intellij.testFramework.assertEqualsToFile
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import java.io.File
 import java.util.function.Function
 

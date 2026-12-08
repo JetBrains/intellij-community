@@ -55,6 +55,8 @@ jvm_library(
         "//libraries/kotlinc/kotlin-analysis-api-syntax-surface:libraries-kotlinc-kotlin-analysis-api-syntax-surface",
         "@lib//:kotlinc-kotlin-compiler-tests",
         "//libraries/junit4",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
         "//platform/core-api:core",
         "//platform/core-ui",
         "//platform/testFramework",

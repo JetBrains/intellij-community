@@ -1,41 +1,48 @@
 // Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.coverage.view
 
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.coverage.coverageIntegrationFixture
+import com.intellij.coverage.coverageProjectFixture
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-class PsiConditionsCoverageTest : AbstractPsiConditionsCoverageTest() {
-  @Test
-  fun `test conditions hints`() = assertHints("Conditions", true)
+@TestApplication
+class PsiConditionsCoverageTest {
+  companion object {
+    private val projectFixture = coverageProjectFixture(CONDITIONS_PROJECT_DIR)
+  }
 
-  @Test
-  fun `test switches hints`() = assertHints("Switches", true)
-
-  @Test
-  fun `test comments and parentheses`() = assertHints("CommentsAndParentheses", true)
+  private val coverage by coverageIntegrationFixture(projectFixture)
 
   @Test
-  fun `test all conditions`() = assertHints("AllConditions", true)
+  fun `test conditions hints`(): Unit = coverage.assertHints("Conditions", true)
 
   @Test
-  fun `test line breaks`() = assertHints("LineBreaks", true)
+  fun `test switches hints`(): Unit = coverage.assertHints("Switches", true)
 
   @Test
-  fun `test jacoco conditions hints`() = assertHints("Conditions", false)
+  fun `test comments and parentheses`(): Unit = coverage.assertHints("CommentsAndParentheses", true)
 
   @Test
-  fun `test jacoco switches hints`() = assertHints("Switches", false)
+  fun `test all conditions`(): Unit = coverage.assertHints("AllConditions", true)
 
   @Test
-  fun `test jacoco comments and parentheses`() = assertHints("CommentsAndParentheses", false)
+  fun `test line breaks`(): Unit = coverage.assertHints("LineBreaks", true)
 
   @Test
-  fun `test jacoco all conditions`() = assertHints("AllConditions", false)
+  fun `test jacoco conditions hints`(): Unit = coverage.assertHints("Conditions", false)
 
   @Test
-  fun `test jacoco line breaks`() = assertHints("LineBreaks", false)
+  fun `test jacoco switches hints`(): Unit = coverage.assertHints("Switches", false)
+
+  @Test
+  fun `test jacoco comments and parentheses`(): Unit = coverage.assertHints("CommentsAndParentheses", false)
+
+  @Test
+  fun `test jacoco all conditions`(): Unit = coverage.assertHints("AllConditions", false)
+
+  @Test
+  fun `test jacoco line breaks`(): Unit = coverage.assertHints("LineBreaks", false)
 }
 
 private fun generateBoolExpressions(operators: Int): Collection<Pair<String, String>> {

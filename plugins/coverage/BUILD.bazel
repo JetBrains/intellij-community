@@ -189,7 +189,6 @@ jvm_library(
         "//plugins/coverage-common/intellij.platform.coverage.agent:coverage-agent",
         "//java/java-runtime:rt",
         "//platform/execution",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//java/compiler/openapi:java-compiler",
         "//plugins/coverage/testFramework",

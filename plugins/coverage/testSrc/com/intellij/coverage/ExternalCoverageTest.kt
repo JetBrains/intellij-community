@@ -6,26 +6,32 @@ import com.intellij.rt.coverage.data.LineCoverage
 import com.intellij.rt.coverage.instrumentation.InstrumentationOptions
 import com.intellij.rt.coverage.util.CoverageReport
 import com.intellij.rt.coverage.util.ProjectDataLoader
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.io.File
 
-@RunWith(JUnit4::class)
-class ExternalCoverageTest : CoverageIntegrationBaseTest() {
+@TestApplication
+class ExternalCoverageTest {
+  companion object {
+    private val projectFixture = coverageProjectFixture()
+  }
+
+  private val coverage by coverageIntegrationFixture(projectFixture)
+  private val project get() = projectFixture.get()
+
   @Test
   fun `test watching externally added coverage`(): Unit = runBlocking {
-    assertNoSuites()
-    val ijSuite = loadIJSuiteCopy()
+    coverage.assertNoSuites()
+    val ijSuite = coverage.loadIJSuiteCopy()
     val ijSuiteFile = File(ijSuite.suites[0].coverageDataFileProvider.coverageDataFilePath)
 
-    openSuiteAndWait(ijSuite)
-    ExternalCoverageWatchManager.getInstance(myProject).addRootsToWatch(ijSuite.suites.toList())
+    coverage.openSuiteAndWait(ijSuite)
+    ExternalCoverageWatchManager.getInstance(project).addRootsToWatch(ijSuite.suites.toList())
 
     for (status in listOf(LineCoverage.FULL, LineCoverage.NONE)) {
-      waitSuiteProcessing {
+      coverage.waitSuiteProcessing {
         // modify coverage data and overwrite existing
         val projectData = ProjectDataLoader.load(ijSuiteFile)
         val classData = projectData.getClassData("foo.bar.BarClass")
@@ -38,14 +44,14 @@ class ExternalCoverageTest : CoverageIntegrationBaseTest() {
         VirtualFileManager.getInstance().asyncRefresh()
       }
 
-      Assert.assertSame(ijSuite, manager.currentSuitesBundle)
+      Assertions.assertSame(ijSuite, coverage.manager.currentSuitesBundle)
       val projectData = ijSuite.coverageData!!
       val classData = projectData.getClassData("foo.bar.BarClass")
       val lineData = classData.getLineData(9)
-      Assert.assertEquals(status, lineData.status.toByte())
+      Assertions.assertEquals(status, lineData.status.toByte())
     }
 
-    closeSuite(ijSuite)
-    assertNoSuites()
+    coverage.closeSuite(ijSuite)
+    coverage.assertNoSuites()
   }
 }

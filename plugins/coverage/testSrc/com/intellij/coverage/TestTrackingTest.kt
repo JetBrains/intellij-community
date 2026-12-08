@@ -6,14 +6,20 @@ import com.intellij.psi.JavaPsiFacade
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.rt.coverage.data.ProjectData
+import com.intellij.testFramework.junit5.TestApplication
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@RunWith(JUnit4::class)
-class TestTrackingTest : CoverageIntegrationBaseTest() {
+@TestApplication
+class TestTrackingTest {
+  companion object {
+    private val projectFixture = coverageProjectFixture()
+  }
+
+  private val coverage by coverageIntegrationFixture(projectFixture)
+  private val project get() = projectFixture.get()
 
   /**
    * @see com.intellij.coverage.listeners.java.CoverageListener.getData
@@ -23,12 +29,12 @@ class TestTrackingTest : CoverageIntegrationBaseTest() {
     val projectData = ProjectData.getProjectData()
     @Suppress("USELESS_IS_CHECK")
     // check that API does not change
-    Assert.assertTrue(projectData == null || projectData is ProjectData)
+    assertTrue(projectData == null || projectData is ProjectData)
   }
 
   @Test
   fun `test test-tracking names`(): Unit = runBlocking {
-    val suite = loadIJSuite()
+    val suite = coverage.loadIJSuite()
 
     assertEquals("""
       3 foo.bar.BarTest,testMethod3
@@ -46,10 +52,10 @@ class TestTrackingTest : CoverageIntegrationBaseTest() {
 
   @Test
   fun `test methods list extraction`() {
-    val suite = loadIJSuite()
+    val suite = coverage.loadIJSuite()
 
     val engine = suite.coverageEngine
-    val tests = engine.findTestsByNames(arrayOf("foo.FooTest,testMethod1"), myProject)
+    val tests = engine.findTestsByNames(arrayOf("foo.FooTest,testMethod1"), project)
     // junit framework is not detected correctly
     assertEquals(emptyList<PsiElement>(), tests)
   }
@@ -57,12 +63,12 @@ class TestTrackingTest : CoverageIntegrationBaseTest() {
 
   private suspend fun collectActualTests(fqn: String, suite: CoverageSuitesBundle): String {
     val lines = readAction {
-      JavaPsiFacade.getInstance(myProject).findClass(fqn, GlobalSearchScope.projectScope(myProject))!!.containingFile.fileDocument.lineCount
+      JavaPsiFacade.getInstance(project).findClass(fqn, GlobalSearchScope.projectScope(project))!!.containingFile.fileDocument.lineCount
     }
     val engine = suite.coverageEngine
     return (1..lines)
       .mapNotNull { line ->
-        engine.getTestsForLine(myProject, suite, fqn, line).sorted().takeIf { it.isNotEmpty() }?.joinToString("; ")?.let { "$line $it" }
+        engine.getTestsForLine(project, suite, fqn, line).sorted().takeIf { it.isNotEmpty() }?.joinToString("; ")?.let { "$line $it" }
       }
       .joinToString("\n")
   }

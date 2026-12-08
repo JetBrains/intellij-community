@@ -12,36 +12,46 @@ import com.intellij.execution.configurations.UnknownConfigurationType;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.target.java.JavaTargetParameter;
 import com.intellij.openapi.application.PluginPathManager;
+import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.module.Module;
+import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.options.SettingsEditor;
 import com.intellij.openapi.project.IntelliJProjectUtil;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.util.registry.RegistryManager;
-import com.intellij.testFramework.HeavyPlatformTestCase;
+import com.intellij.testFramework.junit5.RegistryKey;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.ArrayUtilRt;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.junit.Assert;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.regex.Pattern;
 
-@RunWith(JUnit4.class)
-public class JaCoCoRunnerTest extends HeavyPlatformTestCase {
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+
+@TestApplication
+public class JaCoCoRunnerTest {
+  private final TestFixture<Project> projectFixture = projectFixture();
+  private final TestFixture<Module> moduleFixture = moduleFixture(projectFixture, "main");
+
   @Test
   public void excludeIncludePatterns() {
     SimpleJavaParameters javaParameters = new SimpleJavaParameters();
     new JaCoCoCoverageRunner().appendCoverageArgument("a", null, new String[]{"org.*", "com.*"}, javaParameters, true, true, null, null);
-    Assert.assertTrue(Pattern.compile("-javaagent:(.*)jacocoagent(.*).jar=destfile=a,append=false,excludes=org\\.\\*:com\\.\\*")
+    Assertions.assertTrue(Pattern.compile("-javaagent:(.*)jacocoagent(.*).jar=destfile=a,append=false,excludes=org\\.\\*:com\\.\\*")
                         .matcher(String.join("", javaParameters.getTargetDependentParameters().toLocalParameters())).matches());
   }
 
@@ -51,96 +61,96 @@ public class JaCoCoRunnerTest extends HeavyPlatformTestCase {
                                                                                         "coverage.exec",
                                                                                         new String[]{"foo.*", "bar.Baz"},
                                                                                         new String[]{"org.*"});
-    Assert.assertEquals("-javaagent:jacocoagent.jar=destfile=coverage.exec,append=false,includes=foo.*:bar.Baz,excludes=org.*",
+    Assertions.assertEquals("-javaagent:jacocoagent.jar=destfile=coverage.exec,append=false,includes=foo.*:bar.Baz,excludes=org.*",
                         parameter.toLocalParameter());
   }
 
   @Test
+  @RegistryKey(key = "idea.jacoco.collect.coverage.for.classes.with.no.location", value = "[on|off|intellij*]")
   public void ordinaryProjectKeepsDefaultOptions() {
-    setRegistryPropertyForTest("idea.jacoco.collect.coverage.for.classes.with.no.location", "intellij");
-    assertCoverageArguments(getProject(), null, "destfile=coverage.exec,append=false");
-    assertCoverageArguments(getProject(), ArrayUtilRt.EMPTY_STRING_ARRAY, "destfile=coverage.exec,append=false");
-    assertCoverageArguments(getProject(), new String[]{"org.*"}, "destfile=coverage.exec,append=false,excludes=org.*");
+    assertCoverageArguments(projectFixture.get(), null, "destfile=coverage.exec,append=false");
+    assertCoverageArguments(projectFixture.get(), ArrayUtilRt.EMPTY_STRING_ARRAY, "destfile=coverage.exec,append=false");
+    assertCoverageArguments(projectFixture.get(), new String[]{"org.*"}, "destfile=coverage.exec,append=false,excludes=org.*");
   }
 
   @Test
+  @RegistryKey(key = "idea.jacoco.collect.coverage.for.classes.with.no.location", value = "[on|off|intellij*]")
   public void nullProjectKeepsDefaultOptions() {
-    setRegistryPropertyForTest("idea.jacoco.collect.coverage.for.classes.with.no.location", "intellij");
     assertCoverageArguments(null, null, "destfile=coverage.exec,append=false");
     assertCoverageArguments(null, ArrayUtilRt.EMPTY_STRING_ARRAY, "destfile=coverage.exec,append=false");
   }
 
   @Test
+  @RegistryKey(key = "idea.jacoco.collect.coverage.for.classes.with.no.location", value = "[on*|off|intellij]")
   public void onIncludesClassesWithoutLocationInOrdinaryProject() {
-    setRegistryPropertyForTest("idea.jacoco.collect.coverage.for.classes.with.no.location", "on");
 
-    assertCoverageArguments(getProject(), new String[]{"org.*"},
+    assertCoverageArguments(projectFixture.get(), new String[]{"org.*"},
                             "destfile=coverage.exec,append=false,inclnolocationclasses=true,excludes=org.*");
   }
 
   @Test
+  @RegistryKey(key = "idea.jacoco.collect.coverage.for.classes.with.no.location", value = "[on*|off|intellij]")
   public void onIncludesClassesWithoutLocationWithoutProject() {
-    setRegistryPropertyForTest("idea.jacoco.collect.coverage.for.classes.with.no.location", "on");
 
     assertCoverageArguments(null, null, "destfile=coverage.exec,append=false,inclnolocationclasses=true");
   }
 
   @Test
+  @RegistryKey(key = "idea.jacoco.collect.coverage.for.classes.with.no.location", value = "[on*|off|intellij]")
   public void onIncludesClassesWithoutLocationInIntelliJProject() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), true);
-    setRegistryPropertyForTest("idea.jacoco.collect.coverage.for.classes.with.no.location", "on");
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(projectFixture.get(), true);
 
-    assertCoverageArguments(getProject(), null, "destfile=coverage.exec,append=false,inclnolocationclasses=true");
+    assertCoverageArguments(projectFixture.get(), null, "destfile=coverage.exec,append=false,inclnolocationclasses=true");
   }
 
   @Test
+  @RegistryKey(key = "idea.jacoco.collect.coverage.for.classes.with.no.location", value = "[on|off*|intellij]")
   public void offKeepsDefaultOptionsInOrdinaryProjectAndWithoutProject() {
-    setRegistryPropertyForTest("idea.jacoco.collect.coverage.for.classes.with.no.location", "off");
 
-    assertCoverageArguments(getProject(), null, "destfile=coverage.exec,append=false");
+    assertCoverageArguments(projectFixture.get(), null, "destfile=coverage.exec,append=false");
     assertCoverageArguments(null, null, "destfile=coverage.exec,append=false");
   }
 
   @Test
   public void intelliJProjectPreservesUserExcludes() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), true);
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(projectFixture.get(), true);
     var excludePatterns = new String[]{"org.*"};
 
-    assertCoverageArguments(getProject(), excludePatterns,
+    assertCoverageArguments(projectFixture.get(), excludePatterns,
                             "destfile=coverage.exec,append=false,inclnolocationclasses=true,excludes=org.*");
-    Assert.assertArrayEquals(new String[]{"org.*"}, excludePatterns);
+    Assertions.assertArrayEquals(new String[]{"org.*"}, excludePatterns);
   }
 
   @Test
   public void intelliJProjectOmitsExcludesWithoutUserPatterns() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), true);
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(projectFixture.get(), true);
 
-    assertCoverageArguments(getProject(), null,
+    assertCoverageArguments(projectFixture.get(), null,
                             "destfile=coverage.exec,append=false,inclnolocationclasses=true");
   }
 
   @Test
   public void intelliJProjectOmitsExcludesWithEmptyUserPatterns() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), true);
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(projectFixture.get(), true);
 
-    assertCoverageArguments(getProject(), ArrayUtilRt.EMPTY_STRING_ARRAY,
+    assertCoverageArguments(projectFixture.get(), ArrayUtilRt.EMPTY_STRING_ARRAY,
                             "destfile=coverage.exec,append=false,inclnolocationclasses=true");
   }
 
   @Test
+  @RegistryKey(key = "idea.jacoco.collect.coverage.for.classes.with.no.location", value = "[on|off*|intellij]")
   public void preserveUserExcludesWhenClassesWithNoLocationAreIgnored() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), true);
-    setRegistryPropertyForTest("idea.jacoco.collect.coverage.for.classes.with.no.location", "off");
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(projectFixture.get(), true);
 
-    assertCoverageArguments(getProject(), new String[]{"org.*"}, "destfile=coverage.exec,append=false,excludes=org.*");
+    assertCoverageArguments(projectFixture.get(), new String[]{"org.*"}, "destfile=coverage.exec,append=false,excludes=org.*");
   }
 
   @Test
+  @RegistryKey(key = "idea.jacoco.collect.coverage.for.classes.with.no.location", value = "[on|off*|intellij]")
   public void omitExcludesWhenClassesWithNoLocationAreIgnored() {
-    IntelliJProjectUtil.markAsIntelliJPlatformProject(getProject(), true);
-    setRegistryPropertyForTest("idea.jacoco.collect.coverage.for.classes.with.no.location", "off");
+    IntelliJProjectUtil.markAsIntelliJPlatformProject(projectFixture.get(), true);
     for (String[] excludePatterns : new String[][]{null, ArrayUtilRt.EMPTY_STRING_ARRAY}) {
-      assertCoverageArguments(getProject(), excludePatterns, "destfile=coverage.exec,append=false");
+      assertCoverageArguments(projectFixture.get(), excludePatterns, "destfile=coverage.exec,append=false");
     }
   }
 
@@ -149,46 +159,51 @@ public class JaCoCoRunnerTest extends HeavyPlatformTestCase {
     new JaCoCoCoverageRunner().appendCoverageArgument("coverage.exec", null, excludePatterns, javaParameters, true, true, null, project);
     String argument = String.join("", javaParameters.getTargetDependentParameters().toLocalParameters());
 
-    Assert.assertTrue(argument, Pattern.compile("-javaagent:.*jacocoagent.*\\.jar=" + Pattern.quote(expectedOptions)).matcher(argument).matches());
+    Assertions.assertTrue(Pattern.compile("-javaagent:.*jacocoagent.*\\.jar=" + Pattern.quote(expectedOptions)).matcher(argument).matches(), argument);
   }
 
   @Test
+  @RegistryKey(key = "idea.jacoco.collect.coverage.for.classes.with.no.location", value = "[on|off*|intellij]")
   public void argFileHoldsAgentInDynamicVmOptionsMode() {
-    setRegistryPropertyForTest("idea.jacoco.collect.coverage.for.classes.with.no.location", "off");
     SimpleJavaParameters parameters = ArgFileCommandLines.argFileParameters();
-    new JaCoCoCoverageRunner().appendCoverageArgument("coverage.exec", null, null, parameters, true, true, null, getProject());
+    new JaCoCoCoverageRunner().appendCoverageArgument("coverage.exec", null, null, parameters, true, true, null, projectFixture.get());
 
     ArgFileCommandLine result = ArgFileCommandLines.build(parameters);
 
     Pattern agent = Pattern.compile("-javaagent:.*jacocoagent.*\\.jar=destfile=.*coverage\\.exec,append=false");
-    Assert.assertTrue(String.valueOf(result.getArgFileLines()),
-                      result.getArgFileLines().stream().anyMatch(line -> agent.matcher(line).matches()));
-    Assert.assertTrue(String.valueOf(result.getCommandLine()),
-                      result.getCommandLine().stream().noneMatch(line -> line.startsWith("-javaagent:")));
+    Assertions.assertTrue(result.getArgFileLines().stream().anyMatch(line -> agent.matcher(line).matches()),
+                          String.valueOf(result.getArgFileLines()));
+    Assertions.assertTrue(result.getCommandLine().stream().noneMatch(line -> line.startsWith("-javaagent:")),
+                          String.valueOf(result.getCommandLine()));
   }
 
   @Test
   public void modulesFollowRunConfigurationModuleDependencies() {
     Module dependency = createModule("dependency");
-    ModuleRootModificationUtil.addDependency(getModule(), dependency);
-    TestModuleBasedConfiguration configuration = new TestModuleBasedConfiguration(getProject(), getModule());
+    ModuleRootModificationUtil.addDependency(moduleFixture.get(), dependency);
+    TestModuleBasedConfiguration configuration = new TestModuleBasedConfiguration(projectFixture.get(), moduleFixture.get());
 
-    Assert.assertEquals(List.of(getModule(), dependency), BaseCoverageSuite.getRelatedModules(configuration));
+    Assertions.assertEquals(List.of(moduleFixture.get(), dependency), BaseCoverageSuite.getRelatedModules(configuration));
   }
 
   @Test
   public void canBeLoadedAcceptsJaCoCoExecReport() {
     File report = new File(PluginPathManager.getPluginHomePath("coverage"), "testData/simple/simple$foo_in_simple.exec");
 
-    Assert.assertTrue(new JaCoCoCoverageRunner().canBeLoaded(report.toPath()));
+    Assertions.assertTrue(new JaCoCoCoverageRunner().canBeLoaded(report.toPath()));
   }
 
   @Test
-  public void canBeLoadedRejectsInvalidReport() throws IOException {
-    File report = FileUtil.createTempFile("invalid-jacoco", ".exec", true);
+  public void canBeLoadedRejectsInvalidReport(@TempDir Path tempDir) throws IOException {
+    File report = Files.createTempFile(tempDir, "invalid-jacoco", ".exec").toFile();
     FileUtil.writeToFile(report, "not a jacoco report".getBytes(StandardCharsets.UTF_8));
 
-    Assert.assertFalse(new JaCoCoCoverageRunner().canBeLoaded(report.toPath()));
+    Assertions.assertFalse(new JaCoCoCoverageRunner().canBeLoaded(report.toPath()));
+  }
+
+  private @NotNull Module createModule(@NotNull String moduleName) {
+    Project project = projectFixture.get();
+    return WriteAction.computeAndWait(() -> ModuleManager.getInstance(project).newNonPersistentModule(moduleName, ""));
   }
 
   private static final class TestModuleBasedConfiguration

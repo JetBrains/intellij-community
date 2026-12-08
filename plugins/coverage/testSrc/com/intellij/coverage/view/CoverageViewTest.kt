@@ -1,69 +1,78 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.coverage.view
 
-import com.intellij.coverage.CoverageIntegrationBaseTest
 import com.intellij.coverage.CoverageSuitesBundle
+import com.intellij.coverage.coverageIntegrationFixture
+import com.intellij.coverage.coverageProjectFixture
 import com.intellij.coverage.analysis.JavaCoverageAnnotator
 import com.intellij.coverage.analysis.PackageAnnotator.ClassCoverageInfo
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.toolWindow.ToolWindowHeadlessManagerImpl
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import java.util.concurrent.TimeUnit
 
 private const val TIMEOUT_MS = 20_000L
 
-@RunWith(JUnit4::class)
-class CoverageViewTest : CoverageIntegrationBaseTest() {
-  @Test(timeout = TIMEOUT_MS)
+@TestApplication
+class CoverageViewTest {
+  private val projectFixture = coverageProjectFixture()
+  private val coverage by coverageIntegrationFixture(projectFixture)
+  private val project get() = projectFixture.get()
+
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test coverage toolwindow exists`() = runBlocking {
-    val bundle = loadIJSuite()
+    val bundle = coverage.loadIJSuite()
 
     assertToolWindowDoesNotExist()
-    openSuiteAndWait(bundle)
+    coverage.openSuiteAndWait(bundle)
     assertToolWindowExists()
-    Assert.assertNotNull(findCoverageView(bundle))
+    Assertions.assertNotNull(findCoverageView(bundle))
 
-    closeSuite(bundle)
+    coverage.closeSuite(bundle)
     assertToolWindowExists()
-    Assert.assertNull(findCoverageView(bundle))
+    Assertions.assertNull(findCoverageView(bundle))
   }
 
-  @Test(timeout = TIMEOUT_MS)
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test several suites`() = runBlocking {
-    val ijSuite = loadIJSuite()
-    val xmlSuite = loadXMLSuite()
+    val ijSuite = coverage.loadIJSuite()
+    val xmlSuite = coverage.loadXMLSuite()
 
     assertToolWindowDoesNotExist()
-    openSuiteAndWait(ijSuite)
+    coverage.openSuiteAndWait(ijSuite)
     assertToolWindowExists()
-    Assert.assertNotNull(findCoverageView(ijSuite))
+    Assertions.assertNotNull(findCoverageView(ijSuite))
 
-    openSuiteAndWait(xmlSuite)
+    coverage.openSuiteAndWait(xmlSuite)
     assertToolWindowExists()
-    Assert.assertNotNull(findCoverageView(ijSuite))
-    Assert.assertNotNull(findCoverageView(xmlSuite))
+    Assertions.assertNotNull(findCoverageView(ijSuite))
+    Assertions.assertNotNull(findCoverageView(xmlSuite))
 
 
-    closeSuite(ijSuite)
+    coverage.closeSuite(ijSuite)
     assertToolWindowExists()
-    Assert.assertNull(findCoverageView(ijSuite))
-    Assert.assertNotNull(findCoverageView(xmlSuite))
+    Assertions.assertNull(findCoverageView(ijSuite))
+    Assertions.assertNotNull(findCoverageView(xmlSuite))
 
-    closeSuite(xmlSuite)
+    coverage.closeSuite(xmlSuite)
     assertToolWindowExists()
-    Assert.assertNull(findCoverageView(ijSuite))
-    Assert.assertNull(findCoverageView(xmlSuite))
+    Assertions.assertNull(findCoverageView(ijSuite))
+    Assertions.assertNull(findCoverageView(xmlSuite))
   }
 
-  @Test(timeout = TIMEOUT_MS)
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test call to service does not create tool window`() {
     assertToolWindowDoesNotExist()
-    val manager = CoverageViewManager.getInstance(myProject)
+    val manager = CoverageViewManager.getInstance(project)
     assertToolWindowDoesNotExist()
     manager.openedSuite
     assertToolWindowDoesNotExist()
@@ -71,22 +80,22 @@ class CoverageViewTest : CoverageIntegrationBaseTest() {
 
   @Test
   fun `test classes without source do not create empty packages`() {
-    val annotator = JavaCoverageAnnotator(myProject)
+    val annotator = JavaCoverageAnnotator(project)
     val coverageInfo = ClassCoverageInfo().apply { totalClassCount = 1 }
     JavaCoverageAnnotator.JavaCoverageInfoCollector(annotator).addClass("missing.package.MissingClass", coverageInfo, null)
-    val structure = CoverageClassStructure(myProject, annotator, loadIJSuite())
+    val structure = CoverageClassStructure(project, annotator, coverage.loadIJSuite())
     try {
-      Assert.assertTrue(structure.getChildrenInfo(CoverageClassStructure.ROOT_ID).isEmpty())
+      Assertions.assertTrue(structure.getChildrenInfo(CoverageClassStructure.ROOT_ID).isEmpty())
     }
     finally {
       Disposer.dispose(structure)
     }
   }
 
-  private fun findCoverageView(bundle: CoverageSuitesBundle): CoverageView? = CoverageViewManager.getInstance(myProject).getView(bundle)
-  private fun getCoverageToolWindow() = ToolWindowManager.getInstance(myProject).getToolWindow(CoverageViewManager.TOOLWINDOW_ID)
-  private fun assertToolWindowExists() = Assert.assertNotNull(getCoverageToolWindow())
-  private fun assertToolWindowDoesNotExist() = Assert.assertNull(getCoverageToolWindow())
+  private fun findCoverageView(bundle: CoverageSuitesBundle): CoverageView? = CoverageViewManager.getInstance(project).getView(bundle)
+  private fun getCoverageToolWindow() = ToolWindowManager.getInstance(project).getToolWindow(CoverageViewManager.TOOLWINDOW_ID)
+  private fun assertToolWindowExists() = Assertions.assertNotNull(getCoverageToolWindow())
+  private fun assertToolWindowDoesNotExist() = Assertions.assertNull(getCoverageToolWindow())
 }
 
 internal fun registerCoverageToolWindow(project: Project) {

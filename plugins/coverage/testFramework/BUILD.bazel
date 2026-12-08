@@ -49,7 +49,6 @@ jvm_library(
         "//java/java-runtime:rt",
         "//platform/execution",
         "//plugins/coverage",
-        "//libraries/junit4",
         "//libraries/junit6",
         "//java/compiler/openapi:java-compiler",
         "//platform/testFramework/junit5",

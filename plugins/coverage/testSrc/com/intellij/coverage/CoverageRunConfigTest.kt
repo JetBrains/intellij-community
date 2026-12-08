@@ -2,6 +2,7 @@
 package com.intellij.coverage
 
 import com.intellij.compiler.JavacUtil
+import com.intellij.coverage.CoverageIntegrationFixture.Companion.SIMPLE_JACOCO_REPORT_PATH
 import com.intellij.coverage.analysis.JavaCoverageAnnotator
 import com.intellij.coverage.view.CoverageViewManager
 import com.intellij.coverage.view.CoverageViewTreeStructure
@@ -14,6 +15,7 @@ import com.intellij.execution.configurations.coverage.CoverageEnabledConfigurati
 import com.intellij.execution.configurations.coverage.JavaCoverageEnabledConfiguration
 import com.intellij.execution.impl.RunManagerImpl
 import com.intellij.ide.util.treeView.AbstractTreeNode
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.PluginPathManager
 import com.intellij.openapi.extensions.LoadingOrder
@@ -29,6 +31,8 @@ import com.intellij.rt.coverage.data.LineCoverage
 import com.intellij.testFramework.ExecutionTestUtil
 import com.intellij.testFramework.IndexingTestUtil
 import com.intellij.testFramework.PsiTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.utils.io.deleteRecursively
 import com.intellij.ui.classFilter.ClassFilter
 import kotlinx.coroutines.CompletableDeferred
@@ -37,20 +41,25 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.jdom.Element
-import org.junit.Assert
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.milliseconds
 
 
-@RunWith(JUnit4::class)
-class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
-  override fun getProjectDirOrFile(isDirectoryBasedProject: Boolean): Path =
-    Path.of(PluginPathManager.getPluginHomePath("coverage"), "testData/integration")
+@TestApplication
+class CoverageRunConfigTest {
+  companion object {
+    private val projectFixture = coverageProjectFixture(Path.of(PluginPathManager.getPluginHomePath("coverage"), "testData/integration"))
+  }
+
+  private val coverage by coverageIntegrationFixture(projectFixture)
+  private val project get() = projectFixture.get()
+
+  @TestDisposable
+  lateinit var testRootDisposable: Disposable
 
   @Test
   fun `test coverage run config creation`() {
@@ -59,28 +68,28 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
     val coverageConfig = CoverageEnabledConfiguration.getOrCreate(runConfig)
     coverageConfig as JavaCoverageEnabledConfiguration
 
-    Assert.assertFalse(coverageConfig.isTrackTestFolders)
-    Assert.assertTrue(coverageConfig.coverageRunner is JaCoCoCoverageRunner)
+    Assertions.assertFalse(coverageConfig.isTrackTestFolders)
+    Assertions.assertTrue(coverageConfig.coverageRunner is JaCoCoCoverageRunner)
     val includeConfigPattens = coverageConfig.patterns!!
-    Assert.assertEquals(1, includeConfigPattens.size)
-    Assert.assertEquals("foo.*", includeConfigPattens[0])
-    Assert.assertTrue(coverageConfig.excludePatterns.isNullOrEmpty())
-    Assert.assertNull(coverageConfig.currentCoverageSuite)
+    Assertions.assertEquals(1, includeConfigPattens.size)
+    Assertions.assertEquals("foo.*", includeConfigPattens[0])
+    Assertions.assertTrue(coverageConfig.excludePatterns.isNullOrEmpty())
+    Assertions.assertNull(coverageConfig.currentCoverageSuite)
 
     val suite = JavaCoverageEngine.getInstance().createCoverageSuite(coverageConfig)
     suite as JavaCoverageSuite
 
-    Assert.assertTrue(suite.isBranchCoverage)
-    Assert.assertFalse(suite.isCoverageByTestEnabled)
-    Assert.assertFalse(suite.isCoverageByTestApplicable)
-    Assert.assertFalse(suite.isTrackTestFolders)
-    Assert.assertTrue(suite.runner is JaCoCoCoverageRunner)
-    Assert.assertTrue(suite.coverageEngine is JavaCoverageEngine)
+    Assertions.assertTrue(suite.isBranchCoverage)
+    Assertions.assertFalse(suite.isCoverageByTestEnabled)
+    Assertions.assertFalse(suite.isCoverageByTestApplicable)
+    Assertions.assertFalse(suite.isTrackTestFolders)
+    Assertions.assertTrue(suite.runner is JaCoCoCoverageRunner)
+    Assertions.assertTrue(suite.coverageEngine is JavaCoverageEngine)
     val includePattens = suite.includeFilters!!
-    Assert.assertNotSame(includeConfigPattens, includePattens)
-    Assert.assertEquals(1, includeConfigPattens.size)
-    Assert.assertEquals("foo.*", includeConfigPattens[0])
-    Assert.assertTrue(suite.excludePatterns.isNullOrEmpty())
+    Assertions.assertNotSame(includeConfigPattens, includePattens)
+    Assertions.assertEquals(1, includeConfigPattens.size)
+    Assertions.assertEquals("foo.*", includeConfigPattens[0])
+    Assertions.assertTrue(suite.excludePatterns.isNullOrEmpty())
   }
 
   @Test
@@ -103,17 +112,17 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
 
     val defaultElement = Element("extension")
     coverageConfig.writeExternal(defaultElement)
-    Assert.assertNull(defaultElement.getAttributeValue("runner"))
+    Assertions.assertNull(defaultElement.getAttributeValue("runner"))
 
     val ideaRunner = requireNotNull(CoverageRunner.getInstance(IDEACoverageRunner::class.java))
     coverageConfig.coverageRunner = ideaRunner
     val ideaElement = Element("extension")
     coverageConfig.writeExternal(ideaElement)
-    Assert.assertEquals(ideaRunner.id, ideaElement.getAttributeValue("runner"))
+    Assertions.assertEquals(ideaRunner.id, ideaElement.getAttributeValue("runner"))
 
     val restored = JavaCoverageEnabledConfiguration(runConfig)
     restored.readExternal(ideaElement)
-    Assert.assertSame(ideaRunner, restored.coverageRunner)
+    Assertions.assertSame(ideaRunner, restored.coverageRunner)
   }
 
   @Test
@@ -130,24 +139,24 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
     CoverageRunner.EP_NAME.point.registerExtension(runner, runnerDisposable)
     val templateCoverage = CoverageEnabledConfiguration.getOrCreate(template).apply { coverageRunner = runner }
     val configurationCoverage = CoverageEnabledConfiguration.getOrCreate(configuration).apply { coverageRunner = runner }
-    Assert.assertSame(runner, templateCoverage.coverageRunner)
-    Assert.assertSame(runner, configurationCoverage.coverageRunner)
+    Assertions.assertSame(runner, templateCoverage.coverageRunner)
+    Assertions.assertSame(runner, configurationCoverage.coverageRunner)
     configurationCoverage.coverageRunner = null
-    Assert.assertNull(configurationCoverage.coverageRunner)
+    Assertions.assertNull(configurationCoverage.coverageRunner)
     configurationCoverage.coverageRunner = runner
 
     Disposer.dispose(runnerDisposable)
 
-    Assert.assertSame(templateCoverage, CoverageEnabledConfiguration.getOrNull(template))
-    Assert.assertNull(templateCoverage.coverageRunner)
-    Assert.assertNull(CoverageEnabledConfiguration.getOrNull(configuration))
-    Assert.assertNull(configurationCoverage.coverageRunner)
-    Assert.assertSame(template, runManager.getConfigurationTemplate(factory).configuration)
+    Assertions.assertSame(templateCoverage, CoverageEnabledConfiguration.getOrNull(template))
+    Assertions.assertNull(templateCoverage.coverageRunner)
+    Assertions.assertNull(CoverageEnabledConfiguration.getOrNull(configuration))
+    Assertions.assertNull(configurationCoverage.coverageRunner)
+    Assertions.assertSame(template, runManager.getConfigurationTemplate(factory).configuration)
 
     val reloadedRunner = TestCoverageRunner()
     CoverageRunner.EP_NAME.point.registerExtension(reloadedRunner, testRootDisposable)
-    Assert.assertSame(reloadedRunner, templateCoverage.coverageRunner)
-    Assert.assertSame(reloadedRunner, configurationCoverage.coverageRunner)
+    Assertions.assertSame(reloadedRunner, templateCoverage.coverageRunner)
+    Assertions.assertSame(reloadedRunner, configurationCoverage.coverageRunner)
   }
 
   @Test
@@ -159,7 +168,7 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
 
     suite.readExternal(element)
 
-    Assert.assertTrue(suite.runner is JaCoCoCoverageRunner)
+    Assertions.assertTrue(suite.runner is JaCoCoCoverageRunner)
   }
 
   @Test
@@ -184,17 +193,17 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
       val overriddenSuite = JavaCoverageEngine.getInstance().createCoverageSuite(effectiveCoverageConfig)
       val persistedSuite = JavaCoverageEngine.getInstance().createCoverageSuite(CoverageEnabledConfiguration.getOrCreate(runConfig))
 
-      Assert.assertTrue(overriddenSuite?.runner is IDEACoverageRunner)
-      Assert.assertFalse(overriddenSuite!!.isBranchCoverage)
-      Assert.assertFalse(overriddenSuite.isCoverageByTestEnabled)
-      Assert.assertTrue(overriddenSuite.isTrackTestFolders)
-      Assert.assertTrue(persistedSuite?.runner is JaCoCoCoverageRunner)
-      Assert.assertTrue(persistedSuite!!.isBranchCoverage)
-      Assert.assertFalse(persistedSuite.isTrackTestFolders)
-      Assert.assertTrue(optionsProvider.coverageRunner is JaCoCoCoverageRunner)
-      Assert.assertTrue(optionsProvider.branchCoverage)
-      Assert.assertTrue(optionsProvider.testTracking)
-      Assert.assertFalse(optionsProvider.testModulesCoverage)
+      Assertions.assertTrue(overriddenSuite?.runner is IDEACoverageRunner)
+      Assertions.assertFalse(overriddenSuite!!.isBranchCoverage)
+      Assertions.assertFalse(overriddenSuite.isCoverageByTestEnabled)
+      Assertions.assertTrue(overriddenSuite.isTrackTestFolders)
+      Assertions.assertTrue(persistedSuite?.runner is JaCoCoCoverageRunner)
+      Assertions.assertTrue(persistedSuite!!.isBranchCoverage)
+      Assertions.assertFalse(persistedSuite.isTrackTestFolders)
+      Assertions.assertTrue(optionsProvider.coverageRunner is JaCoCoCoverageRunner)
+      Assertions.assertTrue(optionsProvider.branchCoverage)
+      Assertions.assertTrue(optionsProvider.testTracking)
+      Assertions.assertFalse(optionsProvider.testModulesCoverage)
     }
     finally {
       optionsProvider.coverageRunner = persistedRunner
@@ -218,15 +227,15 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
 
     val suite = JavaCoverageEngine.getInstance().createCoverageSuite(effectiveCoverageConfig)
 
-    Assert.assertEquals(mcpReportPath.toString(), suite?.coverageDataFileName)
-    Assert.assertEquals(originalPath, persistedCoverageConfig.coverageFilePath)
+    Assertions.assertEquals(mcpReportPath.toString(), suite?.coverageDataFileName)
+    Assertions.assertEquals(originalPath, persistedCoverageConfig.coverageFilePath)
 
     effectiveCoverageConfig.setCoverageFilePathOverride(null)
     val pathBeforeRename = effectiveCoverageConfig.coverageFilePath
     effectiveRunConfig.name = "renamed coverage configuration"
     effectiveCoverageConfig.coverageRunner = effectiveCoverageConfig.coverageRunner
 
-    Assert.assertNotEquals(pathBeforeRename, effectiveCoverageConfig.coverageFilePath)
+    Assertions.assertNotEquals(pathBeforeRename, effectiveCoverageConfig.coverageFilePath)
   }
 
   @Test
@@ -246,12 +255,12 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
     CoverageDataManager.setSuppressedPresentation(runConfig, isolatedAnnotator)
     val options = CoverageOptionsProvider.getInstance(project)
     val previousOption = options.optionToReplace
-    val activeBundle = loadIJSuite()
-    openSuiteAndWait(activeBundle)
+    val activeBundle = coverage.loadIJSuite()
+    coverage.openSuiteAndWait(activeBundle)
     val activeAnnotator = JavaCoverageAnnotator.getInstance(project)
     val activeClassCoverage = activeAnnotator.classesCoverage.toMap()
     val completed = CompletableDeferred<CoverageSuitesBundle>()
-    manager.addSuiteListener(object : CoverageSuiteListener {
+    coverage.manager.addSuiteListener(object : CoverageSuiteListener {
       override fun coverageDataCalculated(bundle: CoverageSuitesBundle) {
         completed.complete(bundle)
       }
@@ -263,24 +272,24 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
       }
       val completedBundle = withTimeout(10_000.milliseconds) { completed.await() }
 
-      Assert.assertSame(activeBundle, manager.currentSuitesBundle)
-      Assert.assertNull(CoverageViewManager.getInstance(project).getView(completedBundle))
-      Assert.assertSame(isolatedAnnotator, completedBundle.getAnnotator(project))
-      Assert.assertEquals(activeClassCoverage, activeAnnotator.classesCoverage)
-      Assert.assertTrue(isolatedAnnotator.classesCoverage.isNotEmpty())
-      Assert.assertFalse(completedBundle.shouldActivateToolWindow())
-      Assert.assertEquals(CoverageOptionsProvider.ASK_ON_NEW_SUITE, options.optionToReplace)
+      Assertions.assertSame(activeBundle, coverage.manager.currentSuitesBundle)
+      Assertions.assertNull(CoverageViewManager.getInstance(project).getView(completedBundle))
+      Assertions.assertSame(isolatedAnnotator, completedBundle.getAnnotator(project))
+      Assertions.assertEquals(activeClassCoverage, activeAnnotator.classesCoverage)
+      Assertions.assertTrue(isolatedAnnotator.classesCoverage.isNotEmpty())
+      Assertions.assertFalse(completedBundle.shouldActivateToolWindow())
+      Assertions.assertEquals(CoverageOptionsProvider.ASK_ON_NEW_SUITE, options.optionToReplace)
     }
     finally {
       Disposer.dispose(isolatedAnnotator)
-      coverageConfig.currentCoverageSuite?.let(manager::removeCoverageSuite)
-      closeSuite(activeBundle)
+      coverageConfig.currentCoverageSuite?.let(coverage.manager::removeCoverageSuite)
+      coverage.closeSuite(activeBundle)
       options.setOptionsToReplace(previousOption)
     }
   }
 
   private fun doTestRunWithCoverage(coverageRunner: CoverageRunner, includeApplication: Boolean = false): Unit = runBlocking {
-    val projectDir = requireNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(getProjectDirOrFile(true)))
+    val projectDir = requireNotNull(VirtualFileManager.getInstance().refreshAndFindFileByNioPath(coverage.projectDir))
     VfsUtil.markDirtyAndRefresh(false, true, true, projectDir)
     IndexingTestUtil.waitUntilIndexesAreReady(project)
 
@@ -310,8 +319,8 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
       val coverageConfig = CoverageEnabledConfiguration.getOrCreate(runConfig) as JavaCoverageEnabledConfiguration
       coverageOptions.coverageRunner = coverageRunner
       coverageConfig.coverageRunner = coverageRunner
-      Assert.assertSame(coverageRunner, coverageOptions.coverageRunner)
-      Assert.assertSame(coverageRunner, coverageConfig.coverageRunner)
+      Assertions.assertSame(coverageRunner, coverageOptions.coverageRunner)
+      Assertions.assertSame(coverageRunner, coverageConfig.coverageRunner)
       val classNames = buildList {
         add("foo.FooClass")
         add("foo.bar.UncoveredClass")
@@ -322,29 +331,29 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
       reportPath = coverageReport
       Files.deleteIfExists(coverageReport)
 
-      waitSuiteProcessing {
+      coverage.waitSuiteProcessing {
         runBlocking(Dispatchers.EDT) {
             ExecutionTestUtil.executeConfigurationAndWait(runConfig, CoverageExecutor.EXECUTOR_ID)
         }
       }
 
       suite = coverageConfig.currentCoverageSuite as JavaCoverageSuite
-      Assert.assertSame(coverageRunner, suite.runner)
-      Assert.assertTrue(Files.isRegularFile(coverageReport))
-      Assert.assertTrue("The ${coverageRunner.presentableName} report must not be empty", Files.size(coverageReport) > 0)
-      Assert.assertTrue(manager.currentSuitesBundle.contains(suite))
+      Assertions.assertSame(coverageRunner, suite.runner)
+      Assertions.assertTrue(Files.isRegularFile(coverageReport))
+      Assertions.assertTrue(Files.size(coverageReport) > 0, "The ${coverageRunner.presentableName} report must not be empty")
+      Assertions.assertTrue(coverage.manager.currentSuitesBundle.contains(suite))
 
       val classData = requireNotNull(suite.coverageData?.getClassData("foo.FooClass"))
-      Assert.assertEquals(LineCoverage.FULL.toInt(), classData.getLineData(5).status)
+      Assertions.assertEquals(LineCoverage.FULL.toInt(), classData.getLineData(5).status)
 
-      val bundle = requireNotNull(manager.currentSuitesBundle)
+      val bundle = requireNotNull(coverage.manager.currentSuitesBundle)
       if (coverageRunner is JaCoCoCoverageRunner) {
         assertJaCoCoHtmlCoverage(project, runModule, bundle, classNames)
       }
       if (includeApplication) {
         val info = requireNotNull(JavaCoverageAnnotator.getInstance(project).classesCoverage["foo.CoverageApp"])
-        Assert.assertEquals(2, info.totalBranchCount)
-        Assert.assertEquals(1, info.coveredBranchCount)
+        Assertions.assertEquals(2, info.totalBranchCount)
+        Assertions.assertEquals(1, info.coveredBranchCount)
         return@runBlocking
       }
       val treeStructure = CoverageViewTreeStructure(project, bundle)
@@ -360,13 +369,13 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
         "report classes: ${suite.coverageData?.classesCollection?.map { it.name }}"
       }
       val uncoveredClassNode = treeStructure.getChildElements(subPackageNode).single() as JavaCoverageNode
-      Assert.assertEquals("foo", packageNode.qualifiedName)
-      Assert.assertEquals("foo.bar.UncoveredClass", uncoveredClassNode.qualifiedName)
+      Assertions.assertEquals("foo", packageNode.qualifiedName)
+      Assertions.assertEquals("foo.bar.UncoveredClass", uncoveredClassNode.qualifiedName)
 
       val viewExtension = bundle.coverageEngine.createCoverageViewExtension(project, bundle)
       fun assertStats(node: AbstractTreeNode<*>, vararg expected: String) {
         expected.forEachIndexed { index, value ->
-          Assert.assertEquals(value, viewExtension.getPercentage(index + 1, node))
+          Assertions.assertEquals(value, viewExtension.getPercentage(index + 1, node))
         }
       }
       assertStats(rootNode, "50% (1/2)", "40% (2/5)", "40% (2/5)", "0% (0/4)")
@@ -376,7 +385,7 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
       assertStats(uncoveredClassNode, "0% (0/1)", "0% (0/2)", "0% (0/2)", "0% (0/2)")
     }
     finally {
-      suite?.let(manager::removeCoverageSuite)
+      suite?.let(coverage.manager::removeCoverageSuite)
       reportPath?.let(Files::deleteIfExists)
       coverageOptions.coverageRunner = previousRunner
       coverageViewState.isFlattenPackages = previousFlattenPackages
@@ -394,27 +403,27 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
     val runConfig = ApplicationConfiguration("coverage engine switch", project)
 
     // JavaCoverageEngine applies to every ApplicationConfiguration, so it wins while the test engine stays off.
-    Assert.assertTrue(CoverageEnabledConfiguration.getOrCreate(runConfig) is JavaCoverageEnabledConfiguration)
+    Assertions.assertTrue(CoverageEnabledConfiguration.getOrCreate(runConfig) is JavaCoverageEnabledConfiguration)
 
     val engine = SwitchableCoverageEngine(runner)
     CoverageEngine.EP_NAME.point.registerExtension(engine, LoadingOrder.FIRST, testRootDisposable)
     engine.isApplicable = true
     val switched = CoverageEnabledConfiguration.getOrCreate(runConfig)
 
-    Assert.assertTrue(switched is SwitchableCoverageEnabledConfiguration)
-    Assert.assertSame(switched, CoverageEnabledConfiguration.getOrNull(runConfig))
-    Assert.assertSame(runConfig, switched.configuration)
+    Assertions.assertTrue(switched is SwitchableCoverageEnabledConfiguration)
+    Assertions.assertSame(switched, CoverageEnabledConfiguration.getOrNull(runConfig))
+    Assertions.assertSame(runConfig, switched.configuration)
 
     engine.isApplicable = false
     val switchedBack = CoverageEnabledConfiguration.getOrCreate(runConfig)
 
-    Assert.assertTrue(switchedBack is JavaCoverageEnabledConfiguration)
-    Assert.assertSame(switchedBack, CoverageEnabledConfiguration.getOrNull(runConfig))
+    Assertions.assertTrue(switchedBack is JavaCoverageEnabledConfiguration)
+    Assertions.assertSame(switchedBack, CoverageEnabledConfiguration.getOrNull(runConfig))
   }
 
   private fun compileFixture(outputDir: Path) {
     val compiler = JavacUtil.getJavac()
-    val sourceRoot = getProjectDirOrFile(true).resolve("src")
+    val sourceRoot = coverage.projectDir.resolve("src")
     val compilerOutput = ByteArrayOutputStream()
     val exitCode = compiler.run(
       null, compilerOutput, compilerOutput, "-g", "--release", "17", "-d", outputDir.toString(),
@@ -422,7 +431,7 @@ class CoverageRunConfigTest : CoverageIntegrationBaseTest() {
       sourceRoot.resolve("foo/FooClass.java").toString(),
       sourceRoot.resolve("foo/bar/UncoveredClass.java").toString(),
     )
-    Assert.assertEquals(compilerOutput.toString(Charsets.UTF_8), 0, exitCode)
+    Assertions.assertEquals(0, exitCode, compilerOutput.toString(Charsets.UTF_8))
   }
 
   private class TestCoverageRunner : CoverageRunner() {

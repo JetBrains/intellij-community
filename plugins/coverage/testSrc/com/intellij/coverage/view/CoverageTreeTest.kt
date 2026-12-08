@@ -1,12 +1,15 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.coverage.view
 
-import com.intellij.coverage.CoverageIntegrationBaseTest
+import com.intellij.coverage.CoverageIntegrationFixture.Companion.SIMPLE_FULL_IJ_REPORT_PATH
 import com.intellij.coverage.CoverageSuitesBundle
+import com.intellij.coverage.coverageIntegrationFixture
+import com.intellij.coverage.coverageProjectFixture
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.writeIntentReadAction
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.tree.StructureTreeModel
 import com.intellij.ui.tree.TreeVisitor
 import com.intellij.util.concurrency.Invoker
@@ -16,18 +19,24 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jetbrains.concurrency.await
-import org.junit.Before
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import javax.swing.JTree
 import javax.swing.tree.TreePath
 
-@RunWith(JUnit4::class)
-class CoverageTreeTest : CoverageIntegrationBaseTest() {
-  @Before
+@TestApplication
+class CoverageTreeTest {
+  companion object {
+    private val projectFixture = coverageProjectFixture()
+  }
+
+  private val coverage by coverageIntegrationFixture(projectFixture)
+  private val project get() = projectFixture.get()
+
+  @BeforeEach
   fun init() {
-    registerCoverageToolWindow(myProject)
+    registerCoverageToolWindow(project)
   }
 
   @Test
@@ -54,7 +63,7 @@ class CoverageTreeTest : CoverageIntegrationBaseTest() {
       """.trimIndent())
 
   @Test
-  fun `test xml coverage tree contains elements`() = testCoverageSuiteTree(loadXMLSuite(), """
+  fun `test xml coverage tree contains elements`() = testCoverageSuiteTree(coverage.loadXMLSuite(), """
         -all
          -foo
           FooClass
@@ -66,7 +75,7 @@ class CoverageTreeTest : CoverageIntegrationBaseTest() {
   @Test
   fun `test listener receives the loaded coverage root`() = runBlocking {
     val suite = loadFullSuite()
-    openSuiteAndWait(suite)
+    coverage.openSuiteAndWait(suite)
     try {
       withContext(Dispatchers.EDT) {
         val model = CoverageTableModel(suite, project, CoverageViewTreeStructure(project, suite))
@@ -85,14 +94,14 @@ class CoverageTreeTest : CoverageIntegrationBaseTest() {
       }
     }
     finally {
-      closeSuite(suite)
+      coverage.closeSuite(suite)
     }
   }
 
-  private fun loadFullSuite() = loadIJSuite(emptyArray(), SIMPLE_FULL_IJ_REPORT_PATH)
+  private fun loadFullSuite() = coverage.loadIJSuite(emptyArray(), SIMPLE_FULL_IJ_REPORT_PATH)
 
   private fun testCoverageSuiteTree(suite: CoverageSuitesBundle, flattenPackages: Boolean, expected: String) {
-    val stateBean = CoverageViewManager.getInstance(myProject).stateBean
+    val stateBean = CoverageViewManager.getInstance(project).stateBean
     val original = stateBean.isFlattenPackages
     try {
       stateBean.isFlattenPackages = flattenPackages
@@ -104,9 +113,9 @@ class CoverageTreeTest : CoverageIntegrationBaseTest() {
   }
 
   private fun testCoverageSuiteTree(suite: CoverageSuitesBundle, expected: String): Unit = runBlocking {
-    val stateBean = CoverageViewManager.getInstance(myProject).stateBean
+    val stateBean = CoverageViewManager.getInstance(project).stateBean
     stateBean.isShowOnlyModified = false
-    openSuiteAndWait(suite)
+    coverage.openSuiteAndWait(suite)
 
     val treeStructure = CoverageViewTreeStructure(project, suite)
     val disposable = Disposer.newDisposable()
@@ -117,7 +126,7 @@ class CoverageTreeTest : CoverageIntegrationBaseTest() {
       TreeUtil.promiseExpandAll(tree).await()
       PlatformTestUtil.assertTreeEqual(tree, expected)
       Disposer.dispose(disposable)
-      closeSuite(suite)
+      coverage.closeSuite(suite)
     }
   }
 }

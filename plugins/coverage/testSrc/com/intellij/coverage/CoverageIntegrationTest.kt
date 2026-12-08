@@ -2,6 +2,8 @@
 package com.intellij.coverage
 
 import com.intellij.codeEditor.printing.ExportToHTMLSettings
+import com.intellij.coverage.CoverageIntegrationFixture.Companion.DEFAULT_FILTER
+import com.intellij.coverage.CoverageIntegrationFixture.Companion.SIMPLE_JACOCO_REPORT_PATH
 import com.intellij.coverage.analysis.AnalysisUtils
 import com.intellij.coverage.analysis.CoverageInfoCollector
 import com.intellij.coverage.analysis.CoverageSourceResolver
@@ -31,41 +33,55 @@ import com.intellij.rt.coverage.data.LineData
 import com.intellij.rt.coverage.data.ProjectData
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.util.concurrency.ThreadingAssertions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
 
-@RunWith(JUnit4::class)
+@TestApplication
 @ExcludeFromTestDiscovery
-class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
-  @Test
-  fun `test ij statistics`(): Unit = runBlocking { actualAnnotatorTest(loadIJSuite()) }
+class CoverageIntegrationTest {
+  companion object {
+    private val projectFixture = coverageProjectFixture()
+  }
+
+  private val coverage by coverageIntegrationFixture(projectFixture)
+  private val project get() = projectFixture.get()
 
   @Test
-  fun `test jacoco statistics`(): Unit = runBlocking { actualAnnotatorTest(loadJaCoCoSuite()) }
+  fun `test ij statistics`(): Unit = runBlocking { actualAnnotatorTest(coverage.loadIJSuite()) }
 
   @Test
-  fun `test xml statistics`(): Unit = runBlocking { actualAnnotatorTest(loadXMLSuite()) }
+  fun `test jacoco statistics`(): Unit = runBlocking { actualAnnotatorTest(coverage.loadJaCoCoSuite()) }
 
   @Test
-  fun testIJSuite() = assertHits(loadIJSuite())
+  fun `test xml statistics`(): Unit = runBlocking { actualAnnotatorTest(coverage.loadXMLSuite()) }
+
+  @Test
+  fun testIJSuite() = assertHits(coverage.loadIJSuite())
 
   @Test
   fun testXMLSuite() {
-    val bundle = loadXMLSuite()
+    val bundle = coverage.loadXMLSuite()
     val consumer = PackageAnnotationConsumer()
-    XMLReportAnnotator.getInstance(myProject).annotate(bundle, manager, consumer)
+    XMLReportAnnotator.getInstance(project).annotate(bundle, coverage.manager, consumer)
     assertEquals(FULL_REPORT, consumer.collectInfo())
     assertEquals(3, consumer.myDirectoryCoverage.size)
     assertEquals(3, consumer.myClassSourceFiles.size)
@@ -73,20 +89,20 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
 
   @Test
   fun testSingleClassFilter() {
-    assertSingleClassFilter(loadIJSuite(arrayOf("foo.bar.BarClass")), 1)
+    assertSingleClassFilter(coverage.loadIJSuite(arrayOf("foo.bar.BarClass")), 1)
   }
 
   @Test
   fun testJaCoCoSingleClassFilter() {
-    assertSingleClassFilter(loadJaCoCoSuite(arrayOf("foo.bar.BarClass")), 3)
+    assertSingleClassFilter(coverage.loadJaCoCoSuite(arrayOf("foo.bar.BarClass")), 3)
   }
 
   @Test
   fun `test output roots group class filters by package`() = runBlocking {
-    val module = ModuleManager.getInstance(myProject).findModuleByName("simple") ?: error("Module 'simple' is not found")
-    val bundle = loadIJSuite(arrayOf("foo.FooClass", "foo.bar.BarClass", "foo.bar.UncoveredClass"))
+    val module = ModuleManager.getInstance(project).findModuleByName("simple") ?: error("Module 'simple' is not found")
+    val bundle = coverage.loadIJSuite(arrayOf("foo.FooClass", "foo.bar.BarClass", "foo.bar.UncoveredClass"))
 
-    val requests = collectOutputRoots(bundle, myProject)
+    val requests = collectOutputRoots(bundle, project)
 
     assertTrue(requests.isNotEmpty())
     assertTrue(requests.all { it.module == module })
@@ -99,10 +115,10 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
 
   @Test
   fun `test output roots remove packages covered by parent package`() = runBlocking {
-    val parentSuite = loadIJSuite(arrayOf("foo.*")).suites[0]
-    val childSuite = loadIJSuite(arrayOf("foo.bar.*")).suites[0]
+    val parentSuite = coverage.loadIJSuite(arrayOf("foo.*")).suites[0]
+    val childSuite = coverage.loadIJSuite(arrayOf("foo.bar.*")).suites[0]
 
-    val requests = collectOutputRoots(CoverageSuitesBundle(arrayOf(parentSuite, childSuite)), myProject)
+    val requests = collectOutputRoots(CoverageSuitesBundle(arrayOf(parentSuite, childSuite)), project)
 
     assertTrue(requests.isNotEmpty())
     assertTrue(requests.all { it.packages == listOf(PackageEntry("foo", null)) })
@@ -110,10 +126,10 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
 
   @Test
   fun `test output roots include class filters outside package filters`() = runBlocking {
-    val packageSuite = loadIJSuite(arrayOf("foo.bar.*")).suites[0]
-    val classSuite = loadIJSuite(arrayOf("foo.FooClass")).suites[0]
+    val packageSuite = coverage.loadIJSuite(arrayOf("foo.bar.*")).suites[0]
+    val classSuite = coverage.loadIJSuite(arrayOf("foo.FooClass")).suites[0]
 
-    val requests = collectOutputRoots(CoverageSuitesBundle(arrayOf(packageSuite, classSuite)), myProject)
+    val requests = collectOutputRoots(CoverageSuitesBundle(arrayOf(packageSuite, classSuite)), project)
 
     val expectedPackages = listOf(
       PackageEntry("foo.bar", null),
@@ -128,7 +144,7 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
     projectData.getClassData("foo.bar.BarClass")!!
 
     val consumer = PackageAnnotationConsumer()
-    JavaCoverageSummaryBuilder.build(bundle, myProject, consumer)
+    JavaCoverageSummaryBuilder.build(bundle, project, consumer)
     assertEquals("""
       Classes: 
       foo.bar.BarClass: TC=1 CC=1 TM=4 CM=2 TL=4 CL=2 TB=0 CB=0 
@@ -146,7 +162,7 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
 
   @Test
   fun testJaCoCoProjectData() {
-    val bundle = loadJaCoCoSuite()
+    val bundle = coverage.loadJaCoCoSuite()
     val classData = bundle.coverageData!!.getClassData("foo.FooClass")
     assertEquals("FooClass.java", classData.source)
     // getStatus() never returns full coverage; it can only distinguish between none and partial
@@ -172,7 +188,7 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
       true,
       runner,
       engine,
-      myProject,
+      project,
     )
 
     val result = runner.loadCoverageData(reportFile, suite, DummyCoverageLoadErrorReporter())
@@ -182,55 +198,55 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
   }
 
   @Test
-  fun testJaCoCo() = assertHits(loadJaCoCoSuite())
+  fun testJaCoCo() = assertHits(coverage.loadJaCoCoSuite())
 
   @Test
-  fun `test ij coverage reads classes from jar output roots`() = assertHitsWithJarOutputRoots { loadIJSuite() }
+  fun `test ij coverage reads classes from jar output roots`() = assertHitsWithJarOutputRoots { coverage.loadIJSuite() }
 
   @Test
-  fun `test ij coverage reads classes from jar filesystem roots`() = assertHitsWithJarFileSystemRoots { loadIJSuite() }
+  fun `test ij coverage reads classes from jar filesystem roots`() = assertHitsWithJarFileSystemRoots { coverage.loadIJSuite() }
 
   @Test
-  fun `test jacoco reads classes from jar output roots`() = assertHitsWithJarOutputRoots { loadJaCoCoSuite() }
+  fun `test jacoco reads classes from jar output roots`() = assertHitsWithJarOutputRoots { coverage.loadJaCoCoSuite() }
 
   @Test
-  fun `test jacoco reads classes from jar filesystem roots`() = assertHitsWithJarFileSystemRoots { loadJaCoCoSuite() }
+  fun `test jacoco reads classes from jar filesystem roots`() = assertHitsWithJarFileSystemRoots { coverage.loadJaCoCoSuite() }
 
   @Test
   fun `test corresponding output paths use jar filesystem roots`() = withJarFileSystemOutputRoot { module ->
     val sourceFile = runBlocking {
       readAction {
-        JavaPsiFacade.getInstance(myProject).findClass("foo.FooClass", GlobalSearchScope.projectScope(myProject))!!.containingFile
+        JavaPsiFacade.getInstance(project).findClass("foo.FooClass", GlobalSearchScope.projectScope(project))!!.containingFile
       }
     }
     val engine = CoverageEngine.EP_NAME.findExtensionOrFail(JavaCoverageEngine::class.java)
 
-    val outputPaths = engine.getCorrespondingOutputPaths(sourceFile, module, loadIJSuite())
+    val outputPaths = engine.getCorrespondingOutputPaths(sourceFile, module, coverage.loadIJSuite())
 
     assertTrue(outputPaths.any { it.fileName.toString() == "FooClass.class" })
   }
 
   @Test
   fun testJaCoCoWithoutUnloaded() = runBlocking {
-    val bundle = loadJaCoCoSuite()
+    val bundle = coverage.loadJaCoCoSuite()
     val consumer = PackageAnnotationConsumer()
-    JavaCoverageSummaryBuilder.build(bundle, myProject, consumer)
+    JavaCoverageSummaryBuilder.build(bundle, project, consumer)
     assertEquals(FULL_REPORT, consumer.collectInfo())
     assertEquals(3, consumer.myDirectoryCoverage.size)
   }
 
   @Test
   fun `test source lookup uses file name before class lookup`() = runBlocking {
-    val module = ModuleManager.getInstance(myProject).findModuleByName("simple") ?: error("Module 'simple' is not found")
-    val bundle = loadIJSuite()
-    val searchScope = GlobalSearchScope.moduleScope(module).intersectWith(bundle.getSearchScope(myProject))
-    val sourceFile = CoverageSourceResolver.findFile(myProject, searchScope, "foo.MissingClass", "FooClass.java")
+    val module = ModuleManager.getInstance(project).findModuleByName("simple") ?: error("Module 'simple' is not found")
+    val bundle = coverage.loadIJSuite()
+    val searchScope = GlobalSearchScope.moduleScope(module).intersectWith(bundle.getSearchScope(project))
+    val sourceFile = CoverageSourceResolver.findFile(project, searchScope, "foo.MissingClass", "FooClass.java")
     assertEquals("FooClass.java", sourceFile?.name)
   }
 
   @Test
   fun `test project data source lookup uses class data file name`() = runBlocking {
-    val bundle = loadJaCoCoSuite()
+    val bundle = coverage.loadJaCoCoSuite()
     val classData = bundle.coverageData!!.getOrCreateClassData("foo.MissingClass")
     val lineData = LineData(1, "missing()V")
     lineData.setStatus(LineCoverage.FULL)
@@ -241,14 +257,14 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
     classData.setLines(arrayOf(lineData))
 
     val consumer = PackageAnnotationConsumer()
-    JavaCoverageSummaryBuilder.build(bundle, myProject, consumer)
+    JavaCoverageSummaryBuilder.build(bundle, project, consumer)
 
     assertEquals("FooClass.java", consumer.myClassSourceFiles["foo.MissingClass"]?.name)
   }
 
   @Test
   fun `test source file name is read from class file`() {
-    val module = ModuleManager.getInstance(myProject).findModuleByName("simple") ?: error("Module 'simple' is not found")
+    val module = ModuleManager.getInstance(project).findModuleByName("simple") ?: error("Module 'simple' is not found")
     val outputUrl = CompilerModuleExtension.getInstance(module)?.compilerOutputUrl ?: error("Module output URL is not configured")
     val classFile = Path.of(VfsUtilCore.urlToPath(outputUrl)).resolve("foo/FooClass.class")
     val annotator = PackageAnnotator(ProjectData())
@@ -258,8 +274,8 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
 
   @Test
   fun testMergeIjWithJaCoCo() {
-    val ijSuite = loadIJSuite().suites[0]
-    val jacocoSuite = loadJaCoCoSuite().suites[0]
+    val ijSuite = coverage.loadIJSuite().suites[0]
+    val jacocoSuite = coverage.loadJaCoCoSuite().suites[0]
 
     val bundle = CoverageSuitesBundle(arrayOf(ijSuite, jacocoSuite))
     // When reading Jacoco report, we cannot distinguish jump and switches, so all branches are stored as switches.
@@ -270,18 +286,18 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
 
   @Test
   fun testHTMLReport() {
-    assertHTMLReportGenerated(loadIJSuite(), IDEACoverageRunner())
+    assertHTMLReportGenerated(coverage.loadIJSuite(), IDEACoverageRunner())
   }
 
   @Test
   fun testJaCoCoHTMLReport() {
-    assertHTMLReportGenerated(loadJaCoCoSuite(), JaCoCoCoverageRunner())
+    assertHTMLReportGenerated(coverage.loadJaCoCoSuite(), JaCoCoCoverageRunner())
   }
 
   @Test
   fun `test combined JaCoCo HTML report`() {
-    val fooSuite = loadJaCoCoSuite(arrayOf("foo.FooClass")).suites.single()
-    val barSuite = loadJaCoCoSuite(arrayOf("foo.bar.BarClass")).suites.single()
+    val fooSuite = coverage.loadJaCoCoSuite(arrayOf("foo.FooClass")).suites.single()
+    val barSuite = coverage.loadJaCoCoSuite(arrayOf("foo.bar.BarClass")).suites.single()
     val bundle = CoverageSuitesBundle(arrayOf(fooSuite, barSuite))
 
     assertHTMLReportGenerated(bundle, JaCoCoCoverageRunner(), listOf("FooClass", "BarClass"))
@@ -292,18 +308,18 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
     runner: JavaCoverageRunner,
     expectedClassNames: List<String> = listOf("FooClass"),
   ) {
-    val settings = ExportToHTMLSettings.getInstance(myProject)
+    val settings = ExportToHTMLSettings.getInstance(project)
     val originalOutputDirectory = settings.OUTPUT_DIRECTORY
     val htmlDir = Files.createTempDirectory("html").toFile()
     try {
       settings.OUTPUT_DIRECTORY = htmlDir.absolutePath
-      runner.generateReport(bundle, myProject)
+      runner.generateReport(bundle, project)
       assertTrue(htmlDir.exists())
       assertTrue(File(htmlDir, "index.html").exists())
       for (className in expectedClassNames) {
         assertTrue(
-          "Class $className is missing from the report",
           htmlDir.walkTopDown().filter { it.isFile }.any { it.readText().contains(className) },
+          "Class $className is missing from the report",
         )
       }
     }
@@ -313,19 +329,20 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
     }
   }
 
-  @Test(timeout = 30_000)
+  @Test
+  @Timeout(value = 30_000, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test sub coverage`(): Unit = timeoutRunBlocking {
     ThreadingAssertions.assertBackgroundThread()
 
-    val suite = loadIJSuite()
-    openSuiteAndWait(suite)
+    val suite = coverage.loadIJSuite()
+    coverage.openSuiteAndWait(suite)
 
-    waitSuiteProcessing {
-      manager.selectSubCoverage(suite, listOf("foo.bar.BarTest,testMethod3"))
+    coverage.waitSuiteProcessing {
+      coverage.manager.selectSubCoverage(suite, listOf("foo.bar.BarTest,testMethod3"))
     }
     run {
       val consumer = PackageAnnotationConsumer()
-      JavaCoverageSummaryBuilder.build(suite, myProject, consumer)
+      JavaCoverageSummaryBuilder.build(suite, project, consumer)
       assertEquals("""
         Classes: 
         foo.FooClass: TC=1 CC=0 TM=3 CM=0 TL=3 CL=0 TB=2 CB=0 
@@ -357,38 +374,38 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
         foo.bar: TC=2 CC=0 TM=9 CM=0 TL=9 CL=0 TB=0 CB=0 
 
       """.trimIndent()
-    waitSuiteProcessing {
-      manager.selectSubCoverage(suite, listOf("foo.FooTest,testMethod1"))
+    coverage.waitSuiteProcessing {
+      coverage.manager.selectSubCoverage(suite, listOf("foo.FooTest,testMethod1"))
     }
     run {
       val consumer = PackageAnnotationConsumer()
-      JavaCoverageSummaryBuilder.build(suite, myProject, consumer)
+      JavaCoverageSummaryBuilder.build(suite, project, consumer)
       assertEquals(fooTestSummary, consumer.collectInfo())
       assertEquals(2, consumer.myDirectoryCoverage.size)
     }
 
-    waitSuiteProcessing {
-      manager.selectSubCoverage(suite, listOf("foo.FooTest,testMethod2"))
+    coverage.waitSuiteProcessing {
+      coverage.manager.selectSubCoverage(suite, listOf("foo.FooTest,testMethod2"))
     }
     run {
       val consumer = PackageAnnotationConsumer()
-      JavaCoverageSummaryBuilder.build(suite, myProject, consumer)
+      JavaCoverageSummaryBuilder.build(suite, project, consumer)
       assertEquals(fooTestSummary, consumer.collectInfo())
       assertEquals(2, consumer.myDirectoryCoverage.size)
     }
 
-    assertTrue(manager.isSubCoverageActive)
+    assertTrue(coverage.manager.isSubCoverageActive)
     runSuiteActionOnEdtAndWait(suite) {
-      manager.restoreMergedCoverage(suite)
+      coverage.manager.restoreMergedCoverage(suite)
     }
-    assertFalse(manager.isSubCoverageActive)
+    assertFalse(coverage.manager.isSubCoverageActive)
     assertHits(suite)
-    closeSuite(suite)
+    coverage.closeSuite(suite)
   }
 
   @Test
   fun `test restoreCoverageData method causes reload`() {
-    val bundle = loadIJSuite()
+    val bundle = coverage.loadIJSuite()
     val suite = bundle.suites[0] as BaseCoverageSuite
     assertNull(suite.coverageData)
     assertNotNull(suite.getCoverageData(null))
@@ -398,39 +415,41 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
     assertNotNull(suite.coverageData)
   }
 
-  @Test(timeout = 30_000)
+  @Test
+  @Timeout(value = 30_000, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test jacoco suite replacement on EDT`(): Unit = timeoutRunBlocking {
-    val original = loadJaCoCoSuite()
-    openSuiteAndWait(original)
-    val replacement = loadJaCoCoSuite()
+    val original = coverage.loadJaCoCoSuite()
+    coverage.openSuiteAndWait(original)
+    val replacement = coverage.loadJaCoCoSuite()
 
     chooseSuiteOnEdtAndWait(replacement)
 
-    assertSame(replacement, manager.currentSuitesBundle)
+    assertSame(replacement, coverage.manager.currentSuitesBundle)
     assertHits(replacement)
-    closeSuite(replacement)
+    coverage.closeSuite(replacement)
   }
 
-  @Test(timeout = 30_000)
+  @Test
+  @Timeout(value = 30_000, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test suite replacement resets coverage per test`(): Unit = timeoutRunBlocking {
-    val original = loadIJSuite()
-    openSuiteAndWait(original)
-    waitSuiteProcessing {
-      manager.selectSubCoverage(original, listOf("foo.bar.BarTest,testMethod3"))
+    val original = coverage.loadIJSuite()
+    coverage.openSuiteAndWait(original)
+    coverage.waitSuiteProcessing {
+      coverage.manager.selectSubCoverage(original, listOf("foo.bar.BarTest,testMethod3"))
     }
-    assertTrue(manager.isSubCoverageActive)
-    val replacement = loadJaCoCoSuite()
+    assertTrue(coverage.manager.isSubCoverageActive)
+    val replacement = coverage.loadJaCoCoSuite()
 
     chooseSuiteOnEdtAndWait(replacement)
 
-    assertFalse(manager.isSubCoverageActive)
+    assertFalse(coverage.manager.isSubCoverageActive)
     assertHits(replacement)
-    closeSuite(replacement)
+    coverage.closeSuite(replacement)
   }
 
   private suspend fun chooseSuiteOnEdtAndWait(suite: CoverageSuitesBundle) {
     runSuiteActionOnEdtAndWait(suite) {
-      manager.chooseSuitesBundle(suite)
+      coverage.manager.chooseSuitesBundle(suite)
     }
   }
 
@@ -438,7 +457,7 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
     val completion = CompletableDeferred<Unit>()
     val disposable = Disposer.newDisposable()
     try {
-      manager.addSuiteListener(object : CoverageSuiteListener {
+      coverage.manager.addSuiteListener(object : CoverageSuiteListener {
         override fun coverageDataCalculated(bundle: CoverageSuitesBundle) {
           if (bundle === suite) completion.complete(Unit)
         }
@@ -451,7 +470,7 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
         action()
       }
       completion.await()
-      awaitGutterAnnotations()
+      coverage.awaitGutterAnnotations()
     }
     finally {
       Disposer.dispose(disposable)
@@ -460,43 +479,43 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
 
   @Test
   fun `test xml and ij suites are independent`(): Unit = runBlocking {
-    val xmlSuite = loadXMLSuite()
-    val ijSuite = loadIJSuite()
+    val xmlSuite = coverage.loadXMLSuite()
+    val ijSuite = coverage.loadIJSuite()
 
     assertAnnotator(xmlSuite, false)
     assertAnnotator(ijSuite, false)
 
-    openSuiteAndWait(xmlSuite)
+    coverage.openSuiteAndWait(xmlSuite)
     assertAnnotator(xmlSuite, true)
     assertAnnotator(ijSuite, false)
 
-    openSuiteAndWait(ijSuite)
+    coverage.openSuiteAndWait(ijSuite)
     assertAnnotator(xmlSuite, true)
     assertAnnotator(ijSuite, true)
 
-    closeSuite(ijSuite)
+    coverage.closeSuite(ijSuite)
     assertAnnotator(xmlSuite, true)
     assertAnnotator(ijSuite, false)
 
-    closeSuite(xmlSuite)
+    coverage.closeSuite(xmlSuite)
     assertAnnotator(xmlSuite, false)
     assertAnnotator(ijSuite, false)
   }
 
   private suspend fun actualAnnotatorTest(bundle: CoverageSuitesBundle) {
-    openSuiteAndWait(bundle)
+    coverage.openSuiteAndWait(bundle)
     assertAnnotator(bundle, true)
-    closeSuite(bundle)
+    coverage.closeSuite(bundle)
   }
 
   private suspend fun assertAnnotator(bundle: CoverageSuitesBundle, loaded: Boolean) {
-    val annotator = bundle.getAnnotator(myProject)
+    val annotator = bundle.getAnnotator(project)
     val classes = listOf("foo.FooClass", "foo.bar.UncoveredClass", "foo.bar.BarClass")
     for (clazz in classes) {
       readAction {
-        val psiClass = JavaPsiFacade.getInstance(myProject).findClass(clazz, GlobalSearchScope.projectScope(myProject))
+        val psiClass = JavaPsiFacade.getInstance(project).findClass(clazz, GlobalSearchScope.projectScope(project))
         val psiDir = psiClass!!.containingFile!!.containingDirectory
-        val info = annotator.getDirCoverageInformationString(psiDir, bundle, manager)
+        val info = annotator.getDirCoverageInformationString(psiDir, bundle, coverage.manager)
         assertEquals(loaded, info != null)
         assertEquals(loaded, (annotator as JavaCoverageAnnotator).getClassSourceFile(clazz) != null)
       }
@@ -504,14 +523,14 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
   }
 
   private fun assertHits(suite: CoverageSuitesBundle, ignoreBranches: Boolean = false) = runBlocking {
-    val annotator = TestJavaCoverageAnnotator(myProject)
+    val annotator = TestJavaCoverageAnnotator(project)
     annotator.collectSummaryInfo(suite)
     val expected = if (ignoreBranches) FULL_REPORT_WITHOUT_BRANCHES else FULL_REPORT
     assertEquals(expected, annotator.collectInfo(ignoreBranches))
   }
 
   private fun assertHitsWithJarOutputRoots(loadSuite: () -> CoverageSuitesBundle) {
-    val module = ModuleManager.getInstance(myProject).findModuleByName("simple") ?: error("Module 'simple' is not found")
+    val module = ModuleManager.getInstance(project).findModuleByName("simple") ?: error("Module 'simple' is not found")
     val originalOutputUrl = CompilerModuleExtension.getInstance(module)?.compilerOutputUrl ?: error("Module output URL is not configured")
     val originalOutputPath = Path.of(VfsUtilCore.urlToPath(originalOutputUrl))
     val jarOutput = Files.createTempFile("coverage-output", ".jar")
@@ -531,7 +550,7 @@ class CoverageIntegrationTest : CoverageIntegrationBaseTest() {
   }
 
   private fun withJarFileSystemOutputRoot(action: (Module) -> Unit) {
-    val module = ModuleManager.getInstance(myProject).findModuleByName("simple") ?: error("Module 'simple' is not found")
+    val module = ModuleManager.getInstance(project).findModuleByName("simple") ?: error("Module 'simple' is not found")
     val originalOutputUrl = CompilerModuleExtension.getInstance(module)?.compilerOutputUrl ?: error("Module output URL is not configured")
     val originalOutputPath = Path.of(VfsUtilCore.urlToPath(originalOutputUrl))
     val jarOutput = Files.createTempFile("coverage-output", ".jar")

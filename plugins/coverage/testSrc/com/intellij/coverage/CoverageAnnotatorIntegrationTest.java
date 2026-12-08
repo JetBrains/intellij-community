@@ -4,9 +4,13 @@ package com.intellij.coverage;
 import com.intellij.coverage.analysis.CoverageInfoCollector;
 import com.intellij.coverage.analysis.CoverageSummaryTestUtil;
 import com.intellij.coverage.analysis.PackageAnnotator;
+import com.intellij.ide.impl.OpenProjectTask;
 import com.intellij.openapi.application.PluginPathManager;
 import com.intellij.openapi.compiler.CompilerMessage;
 import com.intellij.openapi.compiler.CompilerMessageCategory;
+import com.intellij.openapi.module.JavaModuleType;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ContentEntry;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
@@ -17,52 +21,66 @@ import com.intellij.rt.coverage.data.ClassData;
 import com.intellij.rt.coverage.data.LineData;
 import com.intellij.rt.coverage.data.ProjectData;
 import com.intellij.testFramework.CompilerTester;
-import com.intellij.testFramework.JavaModuleTestCase;
+import com.intellij.testFramework.IdeaTestUtil;
+import com.intellij.testFramework.junit5.TestApplication;
+import com.intellij.testFramework.junit5.fixture.TestFixture;
 import org.jetbrains.annotations.NotNull;
-import org.junit.Assert;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.junit.runners.JUnit4;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
-@RunWith(JUnit4.class)
-public class CoverageAnnotatorIntegrationTest extends JavaModuleTestCase {
-  private CompilerTester myCompilerTester;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.moduleFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.pathInProjectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
+import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
-  protected String getTestContentRoot() {
+@TestApplication
+public class CoverageAnnotatorIntegrationTest {
+  @SuppressWarnings("deprecation")
+  private static final TestFixture<Project> projectFixture = projectFixture(tempPathFixture(), OpenProjectTask.build(), true);
+  private static final TestFixture<Module> moduleFixture =
+    moduleFixture(projectFixture, pathInProjectFixture(projectFixture, Path.of("main.iml")), false, JavaModuleType.getModuleType().getId());
+
+  private static CompilerTester myCompilerTester;
+
+  private static String getTestContentRoot() {
     return VfsUtilCore.pathToUrl(PluginPathManager.getPluginHomePath("coverage") + "/testData/annotator");
   }
 
-
-  @Override
-  protected @NotNull LanguageLevel getProjectLanguageLevel() {
-    return LanguageLevel.JDK_11;
-  }
-
-  @Override
-  protected void setUp() throws Exception {
-    super.setUp();
-    myCompilerTester = new CompilerTester(myModule);
-    List<CompilerMessage> compilerMessages = myCompilerTester.rebuild();
-    assertEmpty(compilerMessages.stream()
-                                .filter(message -> message.getCategory() == CompilerMessageCategory.ERROR)
-                                .collect(Collectors.toSet()));
-  }
-
-  @Override
-  protected void setUpModule() {
-    super.setUpModule();
-    ModuleRootModificationUtil.updateModel(myModule,
+  @BeforeAll
+  static void setUp() throws Exception {
+    Module module = moduleFixture.get();
+    ModuleRootModificationUtil.updateModel(module,
                                            model -> {
                                              ContentEntry contentEntry = model.addContentEntry(getTestContentRoot());
                                              contentEntry.addSourceFolder(getTestContentRoot() + "/src", false);
                                              contentEntry.addSourceFolder(getTestContentRoot() + "/src1", false);
                                              contentEntry.addSourceFolder(getTestContentRoot() + "/test", true);
                                            });
+    IdeaTestUtil.setProjectLanguageLevel(projectFixture.get(), LanguageLevel.JDK_11);
+    myCompilerTester = new CompilerTester(module);
+    List<CompilerMessage> compilerMessages = myCompilerTester.rebuild();
+    assertEquals(Set.of(), compilerMessages.stream()
+                                .filter(message -> message.getCategory() == CompilerMessageCategory.ERROR)
+                                .collect(Collectors.toSet()));
+  }
+
+  @AfterAll
+  static void tearDown() {
+    if (myCompilerTester != null) {
+      myCompilerTester.tearDown();
+      myCompilerTester = null;
+    }
   }
 
   @Test
@@ -77,7 +95,7 @@ public class CoverageAnnotatorIntegrationTest extends JavaModuleTestCase {
     var excludePatterns = new String[]{"*"};
     var coverageSuite = new JavaCoverageSuite(
       "", new DefaultCoverageFileProvider(""), null, excludePatterns, 0,
-      false, false, false, new IDEACoverageRunner(), engine, myProject);
+      false, false, false, new IDEACoverageRunner(), engine, projectFixture.get());
     CoverageSuitesBundle suite = new CoverageSuitesBundle(coverageSuite) {
       @NotNull
       @Override
@@ -90,10 +108,10 @@ public class CoverageAnnotatorIntegrationTest extends JavaModuleTestCase {
         };
       }
     };
-    CoverageSummaryTestUtil.build(suite, myProject, new CoverageInfoCollector() {
+    CoverageSummaryTestUtil.build(suite, projectFixture.get(), new CoverageInfoCollector() {
       @Override
       public void addClass(String classQualifiedName, PackageAnnotator.ClassCoverageInfo classCoverageInfo, VirtualFile sourceFile) {
-        Assert.fail("No classes are accepted by filter");
+        fail("No classes are accepted by filter");
       }
     });
   }
@@ -122,7 +140,7 @@ public class CoverageAnnotatorIntegrationTest extends JavaModuleTestCase {
     JavaCoverageSuite javaCoverageSuite = (JavaCoverageSuite)suite.getSuites()[0];
     javaCoverageSuite.setIncludeFilters(new String[]{"p.*"});
     Map<VirtualFile, PackageAnnotator.PackageCoverageInfo> dirs = new HashMap<>();
-    CoverageSummaryTestUtil.build(suite, myProject, new CoverageInfoCollector() {
+    CoverageSummaryTestUtil.build(suite, projectFixture.get(), new CoverageInfoCollector() {
       @Override
       public void addSourceDirectory(VirtualFile virtualFile,
                                      PackageAnnotator.PackageCoverageInfo packageCoverageInfo) {
@@ -136,19 +154,6 @@ public class CoverageAnnotatorIntegrationTest extends JavaModuleTestCase {
       assertEquals(1, coverageInfo.coveredClassCount);
       assertEquals(1, coverageInfo.coveredLineCount);
       assertEquals(1, coverageInfo.coveredMethodCount);
-    }
-  }
-
-  @Override
-  protected void tearDown() throws Exception {
-    try {
-      myCompilerTester.tearDown();
-    }
-    catch (Throwable e) {
-      addSuppressedException(e);
-    }
-    finally {
-      super.tearDown();
     }
   }
 }

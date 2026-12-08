@@ -1,20 +1,29 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.coverage
 
-import com.intellij.openapi.util.io.FileUtil
 import com.intellij.rt.coverage.data.ProjectData
 import com.intellij.rt.coverage.instrumentation.InstrumentationOptions
 import com.intellij.rt.coverage.util.CoverageReport
-import com.intellij.testFramework.HeavyPlatformTestCase
-import junit.framework.TestCase
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.regex.Pattern
 
-@RunWith(JUnit4::class)
-class PatternsTest : HeavyPlatformTestCase() {
-  override fun runInDispatchThread() = false
+@TestApplication
+class PatternsTest {
+  companion object {
+    private val projectFixture = projectFixture()
+  }
+
+  private val project get() = projectFixture.get()
+
+  @TempDir
+  lateinit var tempDir: Path
 
   @Test
   fun `test class patterns should persist in a report file and suite`() = test(listOf("c.C", "a.*"), listOf(), false)
@@ -55,7 +64,7 @@ class PatternsTest : HeavyPlatformTestCase() {
     }
     else {
       // include patterns are merged
-      TestCase.assertEquals((includes1.toSet() + includes2.toSet()).toList(), convertFromPatterns(data.includePatterns))
+      assertEquals((includes1.toSet() + includes2.toSet()).toList(), convertFromPatterns(data.includePatterns))
     }
 
     // exclude patterns are not merged
@@ -66,11 +75,11 @@ class PatternsTest : HeavyPlatformTestCase() {
     val suite = createSuite(includes, excludes, saveToSuite)
     val data = suite.getCoverageData(null)!!
     if (!saveToSuite) {
-      TestCase.assertEquals(includes.orEmpty(), convertFromPatterns(data.includePatterns))
-      TestCase.assertEquals(excludes.orEmpty(), convertFromPatterns(data.excludePatterns))
+      assertEquals(includes.orEmpty(), convertFromPatterns(data.includePatterns))
+      assertEquals(excludes.orEmpty(), convertFromPatterns(data.excludePatterns))
     }
-    TestCase.assertEquals(includes.orEmpty(), suite.includeFilters?.toList())
-    TestCase.assertEquals(excludes.orEmpty(), suite.excludePatterns?.toList())
+    assertEquals(includes.orEmpty(), suite.includeFilters?.toList())
+    assertEquals(excludes.orEmpty(), suite.excludePatterns?.toList())
   }
 
   private fun createSuite(includes: List<String>?, excludes: List<String>?, saveToSuite: Boolean = false): JavaCoverageSuite {
@@ -78,8 +87,7 @@ class PatternsTest : HeavyPlatformTestCase() {
     data.includePatterns = convertPatterns(includes)
     data.excludePatterns = convertPatterns(excludes)
 
-    val file = FileUtil.createTempFile("coverage", ".ic")
-    file.deleteOnExit()
+    val file = Files.createTempFile(tempDir, "coverage", ".ic").toFile()
     CoverageReport.save(data, InstrumentationOptions.Builder().setDataFile(file).build())
 
     val engine = JavaCoverageEngine.getInstance()
@@ -87,7 +95,7 @@ class PatternsTest : HeavyPlatformTestCase() {
     return engine.createSuite(runner, file.name, DefaultCoverageFileProvider(file.toPath()),
                               if (saveToSuite) includes?.toTypedArray() else null,
                               if (saveToSuite) excludes?.toTypedArray() else null,
-                              -1, false, true, false, myProject)
+                              -1, false, true, false, project)
   }
 
   private fun convertPatterns(includes: List<String>?): List<Pattern>? = includes?.let {

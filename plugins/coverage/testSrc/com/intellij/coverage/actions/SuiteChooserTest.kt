@@ -1,11 +1,13 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.coverage.actions
 
-import com.intellij.coverage.CoverageIntegrationBaseTest
 import com.intellij.coverage.CoverageSuite
+import com.intellij.coverage.coverageIntegrationFixture
+import com.intellij.coverage.coverageProjectFixture
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.ui.CheckboxTree
 import com.intellij.ui.CheckedTreeNode
 import com.intellij.util.containers.TreeTraversal
@@ -13,23 +15,30 @@ import com.intellij.util.ui.tree.TreeUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import org.junit.Assert
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import java.util.concurrent.TimeUnit
 
 private const val TIMEOUT_MS = 20_000L
 
-@RunWith(JUnit4::class)
-class SuiteChooserTest : CoverageIntegrationBaseTest() {
+@TestApplication
+class SuiteChooserTest {
+  companion object {
+    private val projectFixture = coverageProjectFixture()
+  }
 
-  @Test(timeout = TIMEOUT_MS)
+  private val coverage by coverageIntegrationFixture(projectFixture)
+  private val project get() = projectFixture.get()
+
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test chooser dialog includes registered suites`(): Unit = runBlocking {
-    assertNoSuites()
+    coverage.assertNoSuites()
 
-    val ijSuite = loadIJSuite().suites[0]
-    val jacocoSuite = loadJaCoCoSuite().suites[0]
-    val xmlSuite = loadXMLSuite().suites[0]
+    val ijSuite = coverage.loadIJSuite().suites[0]
+    val jacocoSuite = coverage.loadJaCoCoSuite().suites[0]
+    val xmlSuite = coverage.loadXMLSuite().suites[0]
     registerSuite(ijSuite)
     registerSuite(jacocoSuite)
     registerSuite(xmlSuite)
@@ -37,82 +46,85 @@ class SuiteChooserTest : CoverageIntegrationBaseTest() {
     val dialog = openChooserDialog()
 
     val suites = collectSuiteStates(dialog)
-    Assert.assertEquals(3, suites.size)
-    Assert.assertTrue(ijSuite in suites)
-    Assert.assertFalse(suites[ijSuite]!!)
-    Assert.assertTrue(jacocoSuite in suites)
-    Assert.assertFalse(suites[jacocoSuite]!!)
-    Assert.assertTrue(xmlSuite in suites)
-    Assert.assertFalse(suites[xmlSuite]!!)
+    Assertions.assertEquals(3, suites.size)
+    Assertions.assertTrue(ijSuite in suites)
+    Assertions.assertFalse(suites[ijSuite]!!)
+    Assertions.assertTrue(jacocoSuite in suites)
+    Assertions.assertFalse(suites[jacocoSuite]!!)
+    Assertions.assertTrue(xmlSuite in suites)
+    Assertions.assertFalse(suites[xmlSuite]!!)
 
     closeDialog(dialog)
     unregisterCoverageSuite(ijSuite)
     unregisterCoverageSuite(xmlSuite)
     unregisterCoverageSuite(jacocoSuite)
-    assertNoSuites()
+    coverage.assertNoSuites()
   }
 
-  @Test(timeout = TIMEOUT_MS)
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test chooser dialog includes opened suites selected`(): Unit = runBlocking {
-    assertNoSuites()
-    val ijBundle = loadIJSuite()
+    coverage.assertNoSuites()
+    val ijBundle = coverage.loadIJSuite()
     val ijSuite = ijBundle.suites[0]
     registerSuite(ijSuite)
-    openSuiteAndWait(ijBundle)
+    coverage.openSuiteAndWait(ijBundle)
 
-    val xmlBundle = loadXMLSuite()
+    val xmlBundle = coverage.loadXMLSuite()
     val xmlSuite = xmlBundle.suites[0]
     registerSuite(xmlSuite)
 
     val dialog = openChooserDialog()
 
     val suites = collectSuiteStates(dialog)
-    Assert.assertEquals(2, suites.size)
-    Assert.assertTrue(ijSuite in suites)
-    Assert.assertTrue(suites[ijSuite]!!)
-    Assert.assertTrue(xmlSuite in suites)
-    Assert.assertFalse(suites[xmlSuite]!!)
+    Assertions.assertEquals(2, suites.size)
+    Assertions.assertTrue(ijSuite in suites)
+    Assertions.assertTrue(suites[ijSuite]!!)
+    Assertions.assertTrue(xmlSuite in suites)
+    Assertions.assertFalse(suites[xmlSuite]!!)
 
-    closeSuite(ijBundle)
+    coverage.closeSuite(ijBundle)
     closeDialog(dialog)
     unregisterCoverageSuite(ijSuite)
     unregisterCoverageSuite(xmlSuite)
-    assertNoSuites()
+    coverage.assertNoSuites()
   }
 
-  @Test(timeout = TIMEOUT_MS)
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test suite chooser opens checked suite`(): Unit = runBlocking {
-    assertNoSuites()
-    val ijSuite = loadIJSuite().suites[0]
+    coverage.assertNoSuites()
+    val ijSuite = coverage.loadIJSuite().suites[0]
     registerSuite(ijSuite)
 
     val dialog = openChooserDialog()
     collectSuiteNodes(dialog)[ijSuite]!!.isChecked = true
 
     withContext(Dispatchers.EDT) {
-      waitSuiteProcessing {
+      coverage.waitSuiteProcessing {
         WriteIntentReadAction.run {
           dialog.doOKAction()
         }
       }
     }
 
-    val currentBundle = manager.currentSuitesBundle
-    Assert.assertEquals(1, currentBundle.suites.size)
-    Assert.assertTrue(ijSuite in currentBundle.suites)
+    val currentBundle = coverage.manager.currentSuitesBundle
+    Assertions.assertEquals(1, currentBundle.suites.size)
+    Assertions.assertTrue(ijSuite in currentBundle.suites)
 
     closeDialog(dialog)
     unregisterCoverageSuite(ijSuite)
-    assertNoSuites()
+    coverage.assertNoSuites()
   }
 
-  @Test(timeout = TIMEOUT_MS)
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test suite chooser opens all checked suites`(): Unit = runBlocking {
-    assertNoSuites()
-    val ijSuite = loadIJSuite().suites[0]
+    coverage.assertNoSuites()
+    val ijSuite = coverage.loadIJSuite().suites[0]
     registerSuite(ijSuite)
 
-    val xmlSuite = loadXMLSuite().suites[0]
+    val xmlSuite = coverage.loadXMLSuite().suites[0]
     registerSuite(xmlSuite)
 
     val dialog = openChooserDialog()
@@ -121,37 +133,38 @@ class SuiteChooserTest : CoverageIntegrationBaseTest() {
     suiteNodes[xmlSuite]!!.isChecked = true
 
     withContext(Dispatchers.EDT) {
-      waitSuiteProcessing {
+      coverage.waitSuiteProcessing {
         WriteIntentReadAction.run {
           dialog.doOKAction()
         }
       }
     }
 
-    val bundles = manager.activeSuites()
-    Assert.assertEquals(2, bundles.size)
+    val bundles = coverage.manager.activeSuites()
+    Assertions.assertEquals(2, bundles.size)
     val allSuites = bundles.flatMap { it.suites.toList() }
-    Assert.assertEquals(2, allSuites.size)
-    Assert.assertTrue(ijSuite in allSuites)
-    Assert.assertTrue(xmlSuite in allSuites)
+    Assertions.assertEquals(2, allSuites.size)
+    Assertions.assertTrue(ijSuite in allSuites)
+    Assertions.assertTrue(xmlSuite in allSuites)
 
     for (bundle in bundles) {
-      closeSuite(bundle)
+      coverage.closeSuite(bundle)
     }
 
     closeDialog(dialog)
     unregisterCoverageSuite(ijSuite)
     unregisterCoverageSuite(xmlSuite)
-    assertNoSuites()
+    coverage.assertNoSuites()
   }
 
-  @Test(timeout = TIMEOUT_MS)
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test chooser dialog closes suites if not selected`(): Unit = runBlocking {
-    assertNoSuites()
-    val ijBundle = loadIJSuite()
+    coverage.assertNoSuites()
+    val ijBundle = coverage.loadIJSuite()
     val ijSuite = ijBundle.suites[0]
     registerSuite(ijSuite)
-    openSuiteAndWait(ijBundle)
+    coverage.openSuiteAndWait(ijBundle)
 
     val dialog = openChooserDialog()
     val suiteNodes = collectSuiteNodes(dialog)
@@ -163,36 +176,37 @@ class SuiteChooserTest : CoverageIntegrationBaseTest() {
       }
     }
 
-    val bundles = manager.activeSuites()
-    Assert.assertTrue(bundles.isEmpty())
+    val bundles = coverage.manager.activeSuites()
+    Assertions.assertTrue(bundles.isEmpty())
 
     closeDialog(dialog)
     unregisterCoverageSuite(ijSuite)
-    assertNoSuites()
+    coverage.assertNoSuites()
   }
 
-  @Test(timeout = TIMEOUT_MS)
+  @Test
+  @Timeout(value = TIMEOUT_MS, unit = TimeUnit.MILLISECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
   fun `test no coverage action closes all opened suites`(): Unit = runBlocking {
-    assertNoSuites()
-    val ijBundle = loadIJSuite()
+    coverage.assertNoSuites()
+    val ijBundle = coverage.loadIJSuite()
     val ijSuite = ijBundle.suites[0]
     registerSuite(ijSuite)
-    openSuiteAndWait(ijBundle)
+    coverage.openSuiteAndWait(ijBundle)
 
-    Assert.assertFalse(manager.activeSuites().isEmpty())
+    Assertions.assertFalse(coverage.manager.activeSuites().isEmpty())
 
     withContext(Dispatchers.EDT) {
-      val dialog = CoverageSuiteChooserDialog(myProject)
+      val dialog = CoverageSuiteChooserDialog(project)
       dialog.NoCoverageAction().doAction(null)
       closeDialog(dialog)
     }
 
     unregisterCoverageSuite(ijSuite)
-    assertNoSuites()
+    coverage.assertNoSuites()
   }
 
   private suspend fun openChooserDialog(): CoverageSuiteChooserDialog =
-    withContext(Dispatchers.EDT) { return@withContext CoverageSuiteChooserDialog(myProject) }
+    withContext(Dispatchers.EDT) { return@withContext CoverageSuiteChooserDialog(project) }
 
   private suspend fun closeDialog(dialog: CoverageSuiteChooserDialog) {
     withContext(Dispatchers.EDT) {
@@ -213,8 +227,8 @@ class SuiteChooserTest : CoverageIntegrationBaseTest() {
 
   private fun registerSuite(suite: CoverageSuite) {
     // Use 'presentableName' parameter to avoid report file deletion
-    manager.addCoverageSuite(suite, suite.presentableName)
+    coverage.manager.addCoverageSuite(suite, suite.presentableName)
   }
 
-  private fun unregisterCoverageSuite(suite: CoverageSuite) = manager.unregisterCoverageSuite(suite)
+  private fun unregisterCoverageSuite(suite: CoverageSuite) = coverage.manager.unregisterCoverageSuite(suite)
 }
