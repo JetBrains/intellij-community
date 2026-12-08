@@ -450,7 +450,7 @@ private class TabMouseListener(private val window: EditorWindow, private val edi
       window.manager.closeFilesWithChecks(filesToClose)
     }
     else {
-      (info.`object` as? EditorTabKey)?.close()
+      info.editorTabKey?.close()
     }
   }
 
@@ -477,7 +477,7 @@ private class TabMouseListener(private val window: EditorWindow, private val edi
         e.isConsumed) {
       return
     }
-    (editorTabs.findInfo(e)?.`object` as? EditorTabKey)?.showFinder(RelativePoint(e))
+    editorTabs.findInfo(e)?.editorTabKey?.showFinder(RelativePoint(e))
   }
 }
 
@@ -505,7 +505,7 @@ internal class EditorTabbedContainerDragOutDelegate(private val window: EditorWi
         isSingletonEditorInWindow = isSingletonEditorInWindow,
         isNorthPanelAvailable = isNorthPanelAvailable(editors),
         isSelected = isSelected,
-        tabKey = info.`object` as EditorTabKey,
+        tabKey = info.editorTabKey,
         dragStartIndex = dragStartIndex,
         dragSourceTabsHash = System.identityHashCode(editorTabs),
       ),
@@ -734,7 +734,7 @@ open class EditorTabs(
   }
 
   override fun close() {
-    ((targetInfo ?: return).`object` as? EditorTabKey)?.close()
+    targetInfo?.editorTabKey?.close()
   }
 
   override fun getEditorWindow(): EditorWindow = window
