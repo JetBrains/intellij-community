@@ -590,7 +590,7 @@ internal fun createTabInfo(
   customizer(tab)
   tab.setTestableUi { it.put("editorTab", tab.text) }
 
-  val closeTab = CloseTab(component = component, tab = tab, editorWindow = window, parentDisposable = parentDisposable)
+  val closeTab = CloseTab(component = component, tab = tab, parentDisposable = parentDisposable)
   tab.setTabLabelActions(DefaultActionGroup(editorActionGroup, closeTab), ActionPlaces.EDITOR_TAB)
   return tab
 }

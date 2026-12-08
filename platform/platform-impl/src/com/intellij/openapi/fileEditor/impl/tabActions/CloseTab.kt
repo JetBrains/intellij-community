@@ -11,9 +11,10 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CustomShortcutSet
 import com.intellij.openapi.actionSystem.IdeActions
-import com.intellij.openapi.fileEditor.EditorTabKey
+import com.intellij.openapi.fileEditor.impl.EditorTabKeyImpl
 import com.intellij.openapi.fileEditor.impl.EditorWindow
 import com.intellij.openapi.fileEditor.impl.composite
+import com.intellij.openapi.fileEditor.impl.editorTabKeyImpl
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.ui.ShadowAction
@@ -58,9 +59,15 @@ val ALWAYS_SHOW_MODIFIED_MARKER: Key<Boolean> = Key.create("editor.tab.always.sh
 class CloseTab(
   component: JComponent,
   private val tab: TabInfo,
-  private val editorWindow: EditorWindow,
   parentDisposable: Disposable,
 ) : AnAction(), DumbAware {
+  /** The key of [tab] now. A tab that enters another window gets a new key, so each use reads the key again. */
+  private val key: EditorTabKeyImpl
+    get() = checkNotNull(tab.editorTabKeyImpl) { "The tab is no editor tab: $tab" }
+
+  /** The window that shows [tab] now. */
+  private val editorWindow: EditorWindow
+    get() = key.window
 
   init {
     ShadowAction(this, IdeActions.ACTION_CLOSE, component, parentDisposable)
@@ -113,15 +120,14 @@ class CloseTab(
 
     if (isPinned() && e.place == ActionPlaces.EDITOR_TAB) {
       if (Registry.`is`("ide.editor.tabs.interactive.pin.button")) {
-        // The tab reads its key at the click, so a moved tab uses the key of its new window.
-        (tab.`object` as EditorTabKey).setPinned(false)
+        key.setPinned(false)
         ComponentUtil.getParentOfType(TabLabel::class.java, e.inputEvent?.component)?.updateTabActions()
       }
       return
     }
 
     if (ActionPlaces.EDITOR_TAB == e.place && !isAltClick(e)) {
-      (tab.`object` as EditorTabKey).close()
+      key.close()
       closeMorePopup(e)
       return
     }
