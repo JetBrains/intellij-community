@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.analysis.api.components.resolveToSymbol
 import org.jetbrains.kotlin.analysis.api.components.scopeContext
 import org.jetbrains.kotlin.analysis.api.expressions.expressionType
 import org.jetbrains.kotlin.analysis.api.resolution.KaCallCandidate
+import org.jetbrains.kotlin.analysis.api.resolution.KaExplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaFunctionCall
 import org.jetbrains.kotlin.analysis.api.resolution.KaImplicitReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.KaReceiverValue
@@ -85,7 +86,19 @@ private fun filterCandidate(
     val candidateCall = candidateInfo.candidate
     if (candidateCall !is KaFunctionCall<*>) return false
     val signature = candidateCall.signature
-    return filterCandidateByReceiverTypeAndVisibility(signature, callElement, explicitReceiver, visibilityChecker)
+    val receiverTypes = candidateCall.implicitInvokeReceiverType(callElement)?.let(::listOf)
+        ?: collectReceiverTypesForElement(callElement, explicitReceiver)
+    return filterCandidateByReceiverTypesAndVisibility(signature, callElement, receiverTypes, visibilityChecker)
+}
+
+/**
+ * Returns the type of the callee value when this call is an implicit `invoke` on it, as in `a(1)` or `holder.a(1)`.
+ */
+private fun KaFunctionCall<*>.implicitInvokeReceiverType(callElement: KtElement): KaType? {
+    val calleeExpression = (callElement as? KtCallExpression)?.calleeExpression ?: return null
+    val receiver = extensionReceiver ?: return null
+    val explicitReceiver = receiver.unwrapSmartCasts() as? KaExplicitReceiverValue ?: return null
+    return receiver.type.takeIf { explicitReceiver.expression == calleeExpression }
 }
 
 context(_: KaSession)
@@ -93,6 +106,21 @@ fun filterCandidateByReceiverTypeAndVisibility(
     signature: KaFunctionSignature<KaFunctionSymbol>,
     callElement: KtElement,
     explicitReceiver: KtExpression?,
+    visibilityChecker: KaUseSiteVisibilityChecker,
+    subtypingErrorTypePolicy: KaSubtypingErrorTypePolicy = KaSubtypingErrorTypePolicy.STRICT,
+): Boolean = filterCandidateByReceiverTypesAndVisibility(
+    signature,
+    callElement,
+    collectReceiverTypesForElement(callElement, explicitReceiver),
+    visibilityChecker,
+    subtypingErrorTypePolicy,
+)
+
+context(_: KaSession)
+private fun filterCandidateByReceiverTypesAndVisibility(
+    signature: KaFunctionSignature<KaFunctionSymbol>,
+    callElement: KtElement,
+    receiverTypes: List<KaType>,
     visibilityChecker: KaUseSiteVisibilityChecker,
     subtypingErrorTypePolicy: KaSubtypingErrorTypePolicy = KaSubtypingErrorTypePolicy.STRICT,
 ): Boolean {
@@ -118,8 +146,6 @@ fun filterCandidateByReceiverTypeAndVisibility(
     // The available candidates are `String.foo()` and `Int.foo()`. When checking the receiver types for safe calls, we want to compare
     // the non-nullable receiver type against the candidate receiver type. E.g., that `Int` (and not the type of `i` which is `Int?`)
     // is subtype of `Int` (the candidate receiver type).
-    val receiverTypes = collectReceiverTypesForElement(callElement, explicitReceiver)
-
     val candidateReceiverType = signature.receiverType
     if (candidateReceiverType != null && receiverTypes.none {
             it.isSubtypeOf(candidateReceiverType, subtypingErrorTypePolicy) ||

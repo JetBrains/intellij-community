@@ -303,6 +303,21 @@ public abstract class FirMultilineParameterInfoTestGenerated extends AbstractFir
             runTest("../../idea/tests/testData/parameterInfo/functionCall/Invoke.kt");
         }
 
+        @TestMetadata("InvokeExtension.kt")
+        public void testInvokeExtension() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtension.kt");
+        }
+
+        @TestMetadata("InvokeExtensionOverloadsOnSubtype.kt")
+        public void testInvokeExtensionOverloadsOnSubtype() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtensionOverloadsOnSubtype.kt");
+        }
+
+        @TestMetadata("InvokeExtensionQualified.kt")
+        public void testInvokeExtensionQualified() throws Exception {
+            runTest("../../idea/tests/testData/parameterInfo/functionCall/InvokeExtensionQualified.kt");
+        }
+
         @TestMetadata("lambdaArgument.kt")
         public void testLambdaArgument() throws Exception {
             runTest("../../idea/tests/testData/parameterInfo/functionCall/lambdaArgument.kt");
