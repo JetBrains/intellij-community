@@ -28,62 +28,35 @@ public class SurroundAutoCloseableActionTest {
     codeInsightFixture.get().setTestDataPath(JavaTestUtil.getJavaTestDataPath() + "/codeInsight/surroundAutoCloseable/");
   }
 
-  @Test
-  public void testSimple() {
-    doTest();
-  }
-  @Test
-  public void testSimplePast() {
-    doTest();
-  }
-  @Test
-  public void testUsage() {
-    doTest();
-  }
-  @Test
-  public void testMixedUsages() {
-    doTest();
-  }
-  @Test
-  public void testLastDeclaration() {
-    doTest();
-  }
-  @Test
-  public void testSplitVar() {
-    doTest();
-  }
-  @Test
-  public void testExpression() {
-    doTest();
-  }
-  @Test
-  public void testExpressionIncomplete() {
-    doTest();
-  }
-  @Test
-  public void testUnrelatedVariable() {
-    doTest();
-  }
+  @Test public void testSimple() { doTest(); }
+  @Test public void testSimplePast() { doTest(); }
+  @Test public void testUsage() { doTest(); }
+  @Test public void testMixedUsages() { doTest(); }
+  @Test public void testLastDeclaration() { doTest(); }
+  @Test public void testSplitVar() { doTest(); }
+  @Test public void testExpression() { doTest(); }
+  @Test public void testExpressionIncomplete() { doTest(); }
+  @Test public void testUnrelatedVariable() { doTest(); }
+  @Test public void testImplicitlyTypedDeclaration() { doTest(); }
+  @Test public void testFinalDeclaration() { doTest(); }
+  @Test public void testNullTypeMovedVariable() { doTest(); }
+
   @Test
   public void testCommentsInVarDeclaration() {
-    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    JavaCodeStyleSettings.getInstance(myFixture.getProject()).GENERATE_FINAL_LOCALS = true;
-    doTest();
-  }
-  @Test
-  public void testImplicitlyTypedDeclaration() {
+    JavaCodeStyleSettings.getInstance(codeInsightFixture.get().getProject()).GENERATE_FINAL_LOCALS = true;
     doTest();
   }
 
   @Test
-  public void testNullTypeMovedVariable() {
+  public void testGenerateFinal() {
+    JavaCodeStyleSettings.getInstance(codeInsightFixture.get().getProject()).GENERATE_FINAL_LOCALS = true;
     doTest();
   }
 
   private void doTest() {
-    LightJavaCodeInsightTestFixture myFixture = codeInsightFixture.get();
-    String name = myFixture.getTestName(false);
+    LightJavaCodeInsightTestFixture fixture = codeInsightFixture.get();
+    String name = fixture.getTestName(false);
     String intention = JavaBundle.message("intention.surround.resource.with.ARM.block");
-    EdtTestUtil.runInEdtAndWait(() -> CodeInsightTestUtil.doIntentionTest(myFixture, intention, name + ".java", name + "_after.java"));
+    EdtTestUtil.runInEdtAndWait(() -> CodeInsightTestUtil.doIntentionTest(fixture, intention, name + ".java", name + "_after.java"));
   }
 }

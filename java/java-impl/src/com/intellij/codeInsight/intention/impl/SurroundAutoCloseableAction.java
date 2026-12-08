@@ -16,6 +16,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.pom.java.JavaFeature;
 import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.JavaPsiFacade;
+import com.intellij.psi.JavaTokenType;
 import com.intellij.psi.PsiCodeBlock;
 import com.intellij.psi.PsiDeclarationStatement;
 import com.intellij.psi.PsiElement;
@@ -31,13 +32,13 @@ import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.PsiResourceList;
 import com.intellij.psi.PsiResourceVariable;
-import com.intellij.psi.PsiStatement;
 import com.intellij.psi.PsiTryStatement;
 import com.intellij.psi.PsiType;
 import com.intellij.psi.PsiTypes;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.codeStyle.CodeStyleManager;
 import com.intellij.psi.codeStyle.JavaCodeStyleManager;
+import com.intellij.psi.codeStyle.JavaCodeStyleSettings;
 import com.intellij.psi.codeStyle.VariableKind;
 import com.intellij.psi.search.LocalSearchScope;
 import com.intellij.psi.search.searches.ReferencesSearch;
@@ -95,17 +96,13 @@ public final class SurroundAutoCloseableAction extends PsiUpdateModCommandAction
       return variable;
     }
 
-    if (variable == null && element instanceof PsiWhiteSpace) {
-      PsiElement sibling = element.getPrevSibling();
-      if (sibling instanceof PsiDeclarationStatement) {
-        PsiElement lastVar = ArrayUtil.getLastElement(((PsiDeclarationStatement)sibling).getDeclaredElements());
-        if (lastVar instanceof PsiLocalVariable) {
-          variable = (PsiLocalVariable)lastVar;
-          if (rightType(variable.getType()) && validExpression(variable.getInitializer())) {
-            return variable;
-          }
-        }
-      }
+    if (variable == null
+        && element instanceof PsiWhiteSpace
+        && element.getPrevSibling() instanceof PsiDeclarationStatement statement
+        && ArrayUtil.getLastElement(statement.getDeclaredElements()) instanceof PsiLocalVariable var
+        && rightType(var.getType())
+        && validExpression(var.getInitializer())) {
+      return var;
     }
 
     return null;
@@ -123,8 +120,8 @@ public final class SurroundAutoCloseableAction extends PsiUpdateModCommandAction
 
     if (expression == null && element instanceof PsiWhiteSpace) {
       PsiElement sibling = element.getPrevSibling();
-      if (sibling instanceof PsiExpressionStatement) {
-        expression = ((PsiExpressionStatement)sibling).getExpression();
+      if (sibling instanceof PsiExpressionStatement statement) {
+        expression = statement.getExpression();
         if (validExpression(expression)) {
           return expression;
         }
@@ -145,7 +142,6 @@ public final class SurroundAutoCloseableAction extends PsiUpdateModCommandAction
   }
 
   private static void processVariable(Project project, ModPsiUpdater updater, PsiLocalVariable variable) {
-    PsiExpression initializer = Objects.requireNonNull(variable.getInitializer());
     PsiElement declaration = variable.getParent();
     PsiElement codeBlock = declaration.getParent();
 
@@ -159,7 +155,13 @@ public final class SurroundAutoCloseableAction extends PsiUpdateModCommandAction
     }
 
     CommentTracker tracker = new CommentTracker();
-    String text = "try (" + variable.getTypeElement().getText() + " " + variable.getName() + " = " + tracker.text(initializer) + ") {}";
+    PsiElement copy = variable.copy();
+    tracker.markUnchanged(variable);
+    PsiElement token = PsiTreeUtil.findSiblingBackward(copy.getLastChild(), JavaTokenType.SEMICOLON, false, null);
+    if (token != null) {
+      token.delete();
+    }
+    String text = "try (" + copy.getText() + ") {}";
     PsiTryStatement armStatement = (PsiTryStatement)JavaPsiFacade.getElementFactory(project).createStatementFromText(text, declaration);
 
     List<PsiElement> toFormat = null;
@@ -201,21 +203,20 @@ public final class SurroundAutoCloseableAction extends PsiUpdateModCommandAction
       PsiElement child = i;
       i = PsiTreeUtil.skipWhitespacesAndCommentsForward(i);
 
-      if (!(child instanceof PsiDeclarationStatement)) continue;
+      if (!(child instanceof PsiDeclarationStatement statement)) continue;
       int endOffset = last.getTextRange().getEndOffset();
       //declared after last usage
       if (child.getTextOffset() > endOffset) break;
 
       PsiElement anchor = child;
-      PsiElement[] declaredElements = ((PsiDeclarationStatement)child).getDeclaredElements();
+      PsiElement[] declaredElements = statement.getDeclaredElements();
       for (PsiElement declared : declaredElements) {
-        if (!(declared instanceof PsiLocalVariable)) continue;
+        if (!(declared instanceof PsiLocalVariable var)) continue;
 
 
         boolean contained = ReferencesSearch.search(declared, scope).allMatch(ref -> ref.getElement().getTextOffset() <= endOffset);
 
         if (!contained) {
-          PsiLocalVariable var = (PsiLocalVariable)declared;
           PsiElementFactory factory = JavaPsiFacade.getElementFactory(declaration.getProject());
 
           String name = var.getName();
@@ -250,20 +251,24 @@ public final class SurroundAutoCloseableAction extends PsiUpdateModCommandAction
     return toFormat;
   }
 
-  private static void processExpression(final Project project, ModPsiUpdater updater, PsiExpression expression) {
+  private static void processExpression(Project project, ModPsiUpdater updater, PsiExpression expression) {
     PsiType type = Objects.requireNonNull(expression.getType());
     final PsiType[] types = Stream.of(new TypeSelectorManagerImpl(project, type, expression, PsiExpression.EMPTY_ARRAY).getTypesForAll())
       .filter(SurroundAutoCloseableAction::rightType)
       .toArray(PsiType[]::new);
     TypeExpression typeExpression = new TypeExpression(project, types);
 
-    PsiStatement statement = (PsiStatement)expression.getParent();
-
     CommentTracker commentTracker = new CommentTracker();
     final List<String> names = new VariableNameGenerator(expression, VariableKind.LOCAL_VARIABLE).byType(type).byExpression(expression)
       .generateAll(true);
-    String text = "try (" + type.getCanonicalText(true) + " " + names.get(0) + " = " + commentTracker.text(expression) + ") {}";
-    PsiTryStatement tryStatement = (PsiTryStatement)commentTracker.replaceAndRestoreComments(statement, text);
+    boolean generateFinal = JavaCodeStyleSettings.getInstance(expression.getContainingFile()).GENERATE_FINAL_LOCALS;
+    StringBuilder builder = new StringBuilder("try (");
+    if (generateFinal) {
+      builder.append("final ");
+    }
+    String text = builder.append(type.getCanonicalText(true)).append(" ").append(names.getFirst()).append(" = ")
+      .append(commentTracker.text(expression)).append(") {}").toString();
+    PsiTryStatement tryStatement = (PsiTryStatement)commentTracker.replaceAndRestoreComments(expression.getParent(), text);
 
     tryStatement = (PsiTryStatement)CodeStyleManager.getInstance(project).reformat(tryStatement);
     tryStatement = (PsiTryStatement)JavaCodeStyleManager.getInstance(project).shortenClassReferences(tryStatement);
