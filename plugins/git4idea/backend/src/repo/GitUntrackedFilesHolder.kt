@@ -5,6 +5,7 @@ import com.intellij.dvcs.ignore.IgnoredToExcludedSynchronizer
 import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.options.advanced.AdvancedSettings
 import com.intellij.openapi.progress.checkCanceled
 import com.intellij.openapi.progress.coroutineToIndicator
@@ -18,6 +19,7 @@ import com.intellij.openapi.vcs.VcsException
 import com.intellij.openapi.vcs.changes.ChangeListManagerImpl
 import com.intellij.openapi.vcs.changes.VcsManagedFilesHolder
 import com.intellij.openapi.vcs.util.paths.RecursiveFilePathSet
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.util.coroutines.childScope
 import com.intellij.platform.vcs.impl.shared.SingleTaskRunner
@@ -213,6 +215,7 @@ class GitUntrackedFilesHolder internal constructor(
       val (untracked, ignored) = refreshFiles(dirtyScope)
       activity.finished()
 
+      val newUntracked = untracked.filterNot(untrackedFiles::containsExplicitly)
       val filteredUntracked = removePathsUnderOtherRoots(untracked, "unversioned")
       val filteredIgnored = removePathsUnderOtherRoots(ignored, "ignored")
 
@@ -223,9 +226,33 @@ class GitUntrackedFilesHolder internal constructor(
       ChangeListManagerImpl.getInstanceImpl(project).notifyUnchangedFileStatusChanged()
 
       project.service<IgnoredToExcludedSynchronizer>().onIgnoredFilesUpdate(newIgnored, oldIgnored)
+      loadIntoVfs(newUntracked)
     }
     finally {
       BackgroundTaskUtil.syncPublisher(project, GitRefreshListener.TOPIC).progressStopped()
+    }
+  }
+
+  /**
+   * Loads into the VFS each file of [files] that the VFS does not know, without a refresh of its siblings.
+   *
+   * The holder learns of a deleted file only from a VFS event, and the VFS sends no event for a file that it never saw.
+   * A refresh of the whole root also finds a file that appeared after the last refresh of the VFS. Without the load, such
+   * a file stays untracked after its deletion. A file that is gone before the load is checked again by Git.
+   *
+   * The load runs apart from the update, because a synchronous VFS refresh waits for a write action, and a caller of
+   * [retrieveUntrackedFilePaths] can wait for the update under a read action.
+   */
+  private fun loadIntoVfs(files: Collection<FilePath>) {
+    if (files.isEmpty()) return
+    val fileSystem = repoRoot.fileSystem as? LocalFileSystem ?: return
+    val unknown = files.filter { fileSystem.findFileByPathIfCached(it.path) == null }
+    if (unknown.isEmpty()) return
+    cs.launch(Dispatchers.IO) {
+      LOG.debug { "Loading into the VFS ${unknown.size} untracked files that it does not know" }
+      fileSystem.refreshNioFiles(unknown.map { it.ioFile.toPath() }, /* async = */ false, /* recursive = */ false, null)
+      val gone = unknown.filter { fileSystem.findFileByPathIfCached(it.path) == null }
+      if (gone.isNotEmpty()) markPossiblyUntracked(gone)
     }
   }
 
