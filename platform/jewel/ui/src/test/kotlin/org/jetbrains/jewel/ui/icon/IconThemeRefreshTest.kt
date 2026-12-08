@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.IntSize
 import com.intellij.platform.icons.IconDescriptor
@@ -50,25 +52,26 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.jetbrains.jewel.BasicJewelUiTest
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.jetbrains.jewel.runComposeTest
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
  * A Compose icon caches its drawing. So a change of the theme digest alone does not paint it again. An update of its
  * update flow paints it again, and the paint rebuilds the layer renderers once for the new digest. The IntelliJ
  * renderer manager gives its update flows an update after each LaF change for this reason.
  */
-internal class IconThemeRefreshTest : BasicJewelUiTest() {
+@OptIn(ExperimentalTestApi::class)
+internal class IconThemeRefreshTest {
     private var previousManager: IconRendererManager? = null
     private var previousLayerManager: IconLayerManager? = null
     private var previousIconManager: IconManager? = null
     private val theme = MutableTheme()
     private lateinit var manager: CountingRendererManager
 
-    @Before
+    @BeforeEach
     fun setUp() {
         previousManager = runCatching { IconRendererManager.getInstance() }.getOrNull()
         previousLayerManager = runCatching { IconLayerManager.getInstance() }.getOrNull()
@@ -79,7 +82,7 @@ internal class IconThemeRefreshTest : BasicJewelUiTest() {
         IconManager.activate(TestIconManager())
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         previousManager?.let { IconRendererManager.activate(it) }
         previousLayerManager?.let { IconLayerManager.setInstance(it) }
@@ -90,23 +93,23 @@ internal class IconThemeRefreshTest : BasicJewelUiTest() {
     fun `a theme change paints a Compose icon again only after an update`() {
         val flow = SharedUpdateFlow()
         val renderer = manager.createRenderer(squareDescriptor(), manager.createRenderingContext(flow, null))
-        assertEquals("the first build", 1, manager.layerBuilds.get())
+        assertEquals(1, manager.layerBuilds.get(), "the first build")
 
         runComposeTest({ IconBox(renderer, flow) }) {
             waitForIdle()
-            assertEquals("the first paint", 1, manager.layerBuilds.get())
+            assertEquals(1, manager.layerBuilds.get(), "the first paint")
 
             theme.digest = "second"
             waitForIdle()
-            assertEquals("a digest change alone does not paint the icon", 1, manager.layerBuilds.get())
+            assertEquals(1, manager.layerBuilds.get(), "a digest change alone does not paint the icon")
 
             runOnIdle { flow.triggerUpdate() }
             waitForIdle()
-            assertEquals("the update paints the icon with the new digest", 2, manager.layerBuilds.get())
+            assertEquals(2, manager.layerBuilds.get(), "the update paints the icon with the new digest")
 
             runOnIdle { flow.triggerUpdate() }
             waitForIdle()
-            assertEquals("an update without a digest change does not rebuild", 2, manager.layerBuilds.get())
+            assertEquals(2, manager.layerBuilds.get(), "an update without a digest change does not rebuild")
         }
     }
 
@@ -117,12 +120,12 @@ internal class IconThemeRefreshTest : BasicJewelUiTest() {
 
         runComposeTest({ Box(Modifier.testTag(ICON_TAG).iconRender(renderer, 1f, null, flow)) }) {
             waitForIdle()
-            assertEquals("the first size", IntSize(8, 8), iconSize())
+            assertEquals(IntSize(8, 8), iconSize(), "the first size")
 
             renderer.size = Dimensions(12, 10)
             runOnIdle { flow.triggerUpdate() }
             waitForIdle()
-            assertEquals("the update measures the icon with the new size", IntSize(12, 10), iconSize())
+            assertEquals(IntSize(12, 10), iconSize(), "the update measures the icon with the new size")
         }
     }
 
@@ -139,7 +142,7 @@ internal class IconThemeRefreshTest : BasicJewelUiTest() {
 
             runComposeTest({ Box(Modifier.testTag(ICON_TAG).iconRender(renderer, 1f, null, flow)) }) {
                 waitForIdle()
-                assertEquals("the first size", IntSize(8, 8), iconSize())
+                assertEquals(IntSize(8, 8), iconSize(), "the first size")
 
                 runOnIdle {
                     renderer.size = Dimensions(12, 10)
@@ -203,8 +206,7 @@ internal class IconThemeRefreshTest : BasicJewelUiTest() {
         override fun collectDynamic(flow: Flow<IconDescriptor>, handler: (IconDescriptor) -> Unit) = Unit
     }
 
-    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.iconSize(): IntSize =
-        onNodeWithTag(ICON_TAG).fetchSemanticsNode().size
+    private fun ComposeUiTest.iconSize(): IntSize = onNodeWithTag(ICON_TAG).fetchSemanticsNode().size
 
     /** A renderer of the mutable size [size], as a theme change or a resolved deferred icon can cause. */
     private class SizedRenderer(override val iconDescriptor: IconDescriptor, @Volatile var size: Dimensions) :

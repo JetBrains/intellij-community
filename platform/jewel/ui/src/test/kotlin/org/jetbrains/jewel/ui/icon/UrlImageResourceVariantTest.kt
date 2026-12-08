@@ -10,12 +10,11 @@ import com.intellij.platform.icons.impl.rendering.DefaultScalingContext
 import com.intellij.platform.icons.modifiers.SizeVariantPolicy
 import com.intellij.platform.icons.rendering.ImageModifiers
 import java.io.File
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 /**
  * Images at a URL (e.g. a custom action icon file) in Compose: the variant for the theme and stroke is picked like for
@@ -24,7 +23,7 @@ import org.junit.rules.TemporaryFolder
  * Each file has its own size, which tells which of them was read.
  */
 internal class UrlImageResourceVariantTest {
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private val provider = ComposeImageResourceProvider()
 
@@ -65,7 +64,7 @@ internal class UrlImageResourceVariantTest {
 
     @Test
     fun `a file in a folder with a space in its name is read`() {
-        val inFolderWithSpace = File(folder.newFolder("with space"), "custom.svg")
+        val inFolderWithSpace = File(File(folder, "with space").apply { check(mkdir()) }, "custom.svg")
         inFolderWithSpace.writeText(
             """<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"><rect width="18" height="18" fill="#6C707E"/></svg>"""
         )
@@ -84,7 +83,7 @@ internal class UrlImageResourceVariantTest {
 
     @Test
     fun `a file that cannot be read draws nothing`() {
-        val missing = File(folder.root, "missing.svg")
+        val missing = File(folder, "missing.svg")
 
         val resource = provider.loadImage(UrlImageResourceLocation(missing.toURI().toString()), DefaultImageModifiers())
 
@@ -94,7 +93,7 @@ internal class UrlImageResourceVariantTest {
     @Test
     fun `a file that cannot be decoded draws nothing`() {
         // e.g. a custom icon file that the user chose by mistake
-        val corrupt = File(folder.root, "corrupt.svg").apply { writeText("not an SVG image") }
+        val corrupt = File(folder, "corrupt.svg").apply { writeText("not an SVG image") }
 
         val resource = provider.loadImage(UrlImageResourceLocation(corrupt.toURI().toString()), DefaultImageModifiers())
 
@@ -140,7 +139,7 @@ internal class UrlImageResourceVariantTest {
     }
 
     private fun svg(name: String, size: Int): File =
-        File(folder.root, name).apply {
+        File(folder, name).apply {
             writeText(
                 """<svg xmlns="http://www.w3.org/2000/svg" width="$size" height="$size"><rect width="$size" height="$size" fill="#6C707E"/></svg>"""
             )

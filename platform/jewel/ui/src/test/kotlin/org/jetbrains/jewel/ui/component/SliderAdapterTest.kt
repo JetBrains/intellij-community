@@ -7,9 +7,9 @@ import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 public class SliderAdapterTest {
     @Test
@@ -17,7 +17,7 @@ public class SliderAdapterTest {
         val targets = dragBy(trackSize = 200)
 
         assertEquals(1, targets.size)
-        assertTrue("Expected a forward target, but it is ${targets.single()}", targets.single() > 0.0)
+        assertTrue(targets.single() > 0.0, "Expected a forward target, but it is ${targets.single()}")
     }
 
     @Test

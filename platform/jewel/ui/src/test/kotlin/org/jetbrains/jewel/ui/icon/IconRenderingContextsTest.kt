@@ -14,11 +14,11 @@ import com.intellij.platform.icons.rendering.ThemeContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
  * The dark state that Jewel's `Icon(IconDescriptor)` gives its rendering context: the icons follow the theme of the
@@ -29,13 +29,13 @@ internal class IconRenderingContextsTest {
     private var previousManager: IconRendererManager? = null
     private var previousLayerManager: IconLayerManager? = null
 
-    @Before
+    @BeforeEach
     fun setUp() {
         previousManager = runCatching { IconRendererManager.getInstance() }.getOrNull()
         previousLayerManager = runCatching { IconLayerManager.getInstance() }.getOrNull()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         previousManager?.let { IconRendererManager.activate(it) }
         previousLayerManager?.let { IconLayerManager.setInstance(it) }

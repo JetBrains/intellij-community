@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.intellij.platform.icons.design.BlendMode
@@ -19,10 +20,10 @@ import com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
 import com.intellij.platform.icons.rendering.ImageResource
 import java.util.Locale
 import kotlin.math.abs
-import org.jetbrains.jewel.BasicJewelUiTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.jetbrains.jewel.runComposeTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * A Compose tint gives the color of [TintBlend] and keeps the alpha of the icon, for an SVG painter and a bitmap.
@@ -30,7 +31,8 @@ import org.junit.Test
  * Test artwork `icons/tintQuadrants.svg` and `.png`, 16x16: an opaque `#6C707E` top left, an opaque white top right,
  * `#6C707E` at the alpha 0.5 bottom left and a transparent bottom right.
  */
-internal class IconTintTest : BasicJewelUiTest() {
+@OptIn(ExperimentalTestApi::class)
+internal class IconTintTest {
     private val provider = ComposeImageResourceProvider()
 
     @Test
@@ -40,7 +42,7 @@ internal class IconTintTest : BasicJewelUiTest() {
             assertClose(0xFF6C707E.toInt(), pixels.argb(OPAQUE), "$path: opaque")
             assertClose(0xFFFFFFFF.toInt(), pixels.argb(WHITE), "$path: white")
             assertClose(0x806C707E.toInt(), pixels.argb(HALF), "$path: half transparent")
-            assertEquals("$path: transparent", 0, pixels.argb(TRANSPARENT) ushr 24)
+            assertEquals(0, pixels.argb(TRANSPARENT) ushr 24, "$path: transparent")
         }
     }
 
@@ -63,7 +65,7 @@ internal class IconTintTest : BasicJewelUiTest() {
         for (path in IMAGES) {
             for (mode in BlendMode.entries) {
                 val tinted = paint(path, TintColorFilter(TINT, mode))
-                assertEquals("$path: $mode", 0, tinted.argb(TRANSPARENT) ushr 24)
+                assertEquals(0, tinted.argb(TRANSPARENT) ushr 24, "$path: $mode")
             }
         }
     }
@@ -83,8 +85,8 @@ internal class IconTintTest : BasicJewelUiTest() {
                         val after = tinted[x, y].toArgb()
                         val alpha = before ushr 24
                         assertTrue(
-                            "$path: the alpha of ($x, $y) with $color",
                             abs(alpha - (after ushr 24)) <= TOLERANCE,
+                            "$path: the alpha of ($x, $y) with $color",
                         )
                         if (alpha == 0) continue
                         val luminosity =
@@ -92,8 +94,8 @@ internal class IconTintTest : BasicJewelUiTest() {
                         for (channel in listOf(16, 8, 0)) {
                             val value = after shr channel and 0xff
                             assertTrue(
-                                "$path: the gray of ($x, $y) with $color: $value, not $luminosity",
                                 abs(value - luminosity) <= TOLERANCE,
+                                "$path: the gray of ($x, $y) with $color: $value, not $luminosity",
                             )
                         }
                     }
@@ -125,11 +127,11 @@ internal class IconTintTest : BasicJewelUiTest() {
 
     private fun assertClose(expected: Int, actual: Int, message: String) {
         if (expected ushr 24 == 0) {
-            assertEquals("$message: expected transparent, got ${actual.toHex()}", 0, actual ushr 24)
+            assertEquals(0, actual ushr 24, "$message: expected transparent, got ${actual.toHex()}")
             return
         }
         val close = listOf(24, 16, 8, 0).all { abs((expected shr it and 0xff) - (actual shr it and 0xff)) <= TOLERANCE }
-        assertTrue("$message: expected ${expected.toHex()}, got ${actual.toHex()}", close)
+        assertTrue(close, "$message: expected ${expected.toHex()}, got ${actual.toHex()}")
     }
 
     private fun Int.toHex(): String = String.format(Locale.ROOT, "#%08X", this)

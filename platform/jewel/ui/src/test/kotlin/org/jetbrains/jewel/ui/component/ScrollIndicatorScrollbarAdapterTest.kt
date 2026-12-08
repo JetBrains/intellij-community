@@ -10,16 +10,19 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.jewel.BasicJewelUiTest
 import org.jetbrains.jewel.foundation.scroll.Scroll2DState
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-public class ScrollIndicatorScrollbarAdapterTest : BasicJewelUiTest() {
+@OptIn(ExperimentalTestApi::class)
+public class ScrollIndicatorScrollbarAdapterTest {
     @Test
     public fun `a fractional target does not move the content back and forth`() {
         val state = Scroll2DState()
@@ -51,21 +54,21 @@ public class ScrollIndicatorScrollbarAdapterTest : BasicJewelUiTest() {
     }
 
     @Test
-    public fun `a reversed layout reports the offset from the first item`() {
+    public fun `a reversed layout reports the offset from the first item`(): Unit = runComposeUiTest {
         val grid = setReversedGridContent()
         val adapter = ScrollIndicatorScrollbarAdapter(grid, checkNotNull(grid.scrollIndicatorState), true)
-        val itemHeight = with(composeRule.density) { ITEM_HEIGHT.roundToPx() }
+        val itemHeight = with(density) { ITEM_HEIGHT.roundToPx() }
 
         assertEquals(0.0, adapter.scrollOffset, 0.0)
 
-        composeRule.runOnIdle { runBlocking { grid.scrollToItem(5) } }
-        composeRule.waitForIdle()
+        runOnIdle { runBlocking { grid.scrollToItem(5) } }
+        waitForIdle()
 
         assertEquals(5.0 * itemHeight, adapter.scrollOffset, 0.0)
     }
 
     @Test
-    public fun `the thumb of a reversed layout starts at the end of the track`() {
+    public fun `the thumb of a reversed layout starts at the end of the track`(): Unit = runComposeUiTest {
         val grid = setReversedGridContent()
         val adapter = ScrollIndicatorScrollbarAdapter(grid, checkNotNull(grid.scrollIndicatorState), true)
         val slider =
@@ -84,21 +87,21 @@ public class ScrollIndicatorScrollbarAdapterTest : BasicJewelUiTest() {
     }
 
     @Test
-    public fun `scrollTo in a reversed layout moves to the offset from the first item`() {
+    public fun `scrollTo in a reversed layout moves to the offset from the first item`(): Unit = runComposeUiTest {
         val grid = setReversedGridContent()
         val adapter = ScrollIndicatorScrollbarAdapter(grid, checkNotNull(grid.scrollIndicatorState), true)
-        val itemHeight = with(composeRule.density) { ITEM_HEIGHT.roundToPx() }
+        val itemHeight = with(density) { ITEM_HEIGHT.roundToPx() }
 
-        composeRule.runOnIdle { runBlocking { adapter.scrollTo(3.0 * itemHeight) } }
-        composeRule.waitForIdle()
+        runOnIdle { runBlocking { adapter.scrollTo(3.0 * itemHeight) } }
+        waitForIdle()
 
         assertEquals(3, grid.firstVisibleItemIndex)
         assertEquals(3.0 * itemHeight, adapter.scrollOffset, 0.0)
     }
 
-    private fun setReversedGridContent(): LazyStaggeredGridState {
+    private fun ComposeUiTest.setReversedGridContent(): LazyStaggeredGridState {
         lateinit var grid: LazyStaggeredGridState
-        composeRule.setContent {
+        setContent {
             grid = rememberLazyStaggeredGridState()
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(1),
@@ -109,7 +112,7 @@ public class ScrollIndicatorScrollbarAdapterTest : BasicJewelUiTest() {
                 items(ITEM_COUNT) { Box(Modifier.fillMaxWidth().height(ITEM_HEIGHT)) }
             }
         }
-        composeRule.waitForIdle()
+        waitForIdle()
         return grid
     }
 

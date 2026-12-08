@@ -9,8 +9,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.IntSize
 import com.intellij.platform.icons.IconDescriptor
@@ -53,17 +54,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
-import org.jetbrains.jewel.BasicJewelUiTest
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.jetbrains.jewel.runComposeTest
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 /** A Compose icon measures and clips its content as a Swing icon does. */
-internal class IconLayoutTest : BasicJewelUiTest() {
-    @get:Rule val temporaryFolder = TemporaryFolder()
+@OptIn(ExperimentalTestApi::class)
+internal class IconLayoutTest {
+    @TempDir lateinit var temporaryFolder: File
 
     private var previousManager: IconRendererManager? = null
     private var previousLayerManager: IconLayerManager? = null
@@ -71,7 +72,7 @@ internal class IconLayoutTest : BasicJewelUiTest() {
     private lateinit var resizable: ResizableRenderer
     private lateinit var manager: ResizableRendererManager
 
-    @Before
+    @BeforeEach
     fun setUp() {
         previousManager = runCatching { IconRendererManager.getInstance() }.getOrNull()
         previousLayerManager = runCatching { IconLayerManager.getInstance() }.getOrNull()
@@ -84,7 +85,7 @@ internal class IconLayoutTest : BasicJewelUiTest() {
         IconRendererManager.activate(manager)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         previousManager?.let { IconRendererManager.activate(it) }
         previousLayerManager?.let { IconLayerManager.setInstance(it) }
@@ -126,7 +127,7 @@ internal class IconLayoutTest : BasicJewelUiTest() {
                             x < 4 -> RED
                             else -> BLUE
                         }
-                    assertEquals("the pixel ($x, $y)", expected.toArgbString(), pixels[x, y].toArgbString())
+                    assertEquals(expected.toArgbString(), pixels[x, y].toArgbString(), "the pixel ($x, $y)")
                 }
             }
         }
@@ -161,9 +162,9 @@ internal class IconLayoutTest : BasicJewelUiTest() {
         }) {
             waitForIdle()
             val pixels = onNodeWithTag(PARENT_TAG).captureToImage().toPixelMap()
-            assertEquals("outside the cutout", BLUE.toArgbString(), pixels[1, 1].toArgbString())
-            assertEquals("in the cutout", Color.Transparent.toArgbString(), pixels[5, 5].toArgbString())
-            assertEquals("in the image", RED.toArgbString(), pixels[7, 7].toArgbString())
+            assertEquals(BLUE.toArgbString(), pixels[1, 1].toArgbString(), "outside the cutout")
+            assertEquals(Color.Transparent.toArgbString(), pixels[5, 5].toArgbString(), "in the cutout")
+            assertEquals(RED.toArgbString(), pixels[7, 7].toArgbString(), "in the image")
         }
     }
 
@@ -171,7 +172,7 @@ internal class IconLayoutTest : BasicJewelUiTest() {
     @Test
     fun `an image that fails to load clears no cutout in Compose`() {
         val flow = TestUpdateFlow()
-        val missing = File(temporaryFolder.root, "missing.svg").toURI().toString()
+        val missing = File(temporaryFolder, "missing.svg").toURI().toString()
         val image =
             ImageIconLayer(
                 UrlImageResourceLocation(missing),
@@ -198,7 +199,7 @@ internal class IconLayoutTest : BasicJewelUiTest() {
             waitForIdle()
             val pixels = onNodeWithTag(PARENT_TAG).captureToImage().toPixelMap()
             for (point in listOf(7 to 7, 8 to 8, 6 to 9)) {
-                assertEquals("the pixel $point", BLUE.toArgbString(), pixels[point.first, point.second].toArgbString())
+                assertEquals(BLUE.toArgbString(), pixels[point.first, point.second].toArgbString(), "the pixel $point")
             }
         }
     }
@@ -246,7 +247,7 @@ internal class IconLayoutTest : BasicJewelUiTest() {
         }) {
             waitForIdle()
             for (index in layers.indices) {
-                assertEquals("${layers[index]}: the first size", IntSize(16, 8), iconSize("$ICON_TAG$index"))
+                assertEquals(IntSize(16, 8), iconSize("$ICON_TAG$index"), "${layers[index]}: the first size")
             }
 
             resizable.resize(12, 10)
@@ -254,16 +255,15 @@ internal class IconLayoutTest : BasicJewelUiTest() {
             waitForIdle()
             for (index in layers.indices) {
                 assertEquals(
-                    "${layers[index]}: the size after the update",
                     IntSize(20, 10),
                     iconSize("$ICON_TAG$index"),
+                    "${layers[index]}: the size after the update",
                 )
             }
         }
     }
 
-    private fun ComposeContentTestRule.iconSize(tag: String = ICON_TAG): IntSize =
-        onNodeWithTag(tag).fetchSemanticsNode().size
+    private fun ComposeUiTest.iconSize(tag: String = ICON_TAG): IntSize = onNodeWithTag(tag).fetchSemanticsNode().size
 
     private fun square(color: com.intellij.platform.icons.design.Color, size: Int = 8): IconLayer {
         val side = DefaultUnitsFactory.dp(size.toDouble())

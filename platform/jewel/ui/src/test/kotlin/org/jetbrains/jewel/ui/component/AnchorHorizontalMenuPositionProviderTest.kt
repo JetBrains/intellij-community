@@ -9,8 +9,8 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 public class AnchorHorizontalMenuPositionProviderTest {
     @Test
@@ -41,8 +41,8 @@ public class AnchorHorizontalMenuPositionProviderTest {
                     bottom = parentTop + verticalInset + 28,
                 )
             val rightPos = provider.calculatePosition(rightOpenAnchor, windowSize, LayoutDirection.Ltr, childSize)
-            assertEquals("LTR right-open X mismatch at scale=$scale", parentLeft + parentWidth, rightPos.x)
-            assertEquals("LTR right-open Y mismatch at scale=$scale", parentTop, rightPos.y)
+            assertEquals(parentLeft + parentWidth, rightPos.x, "LTR right-open X mismatch at scale=$scale")
+            assertEquals(parentTop, rightPos.y, "LTR right-open Y mismatch at scale=$scale")
 
             val flipParentLeft = windowSize.width - parentWidth - 20
             val leftFlipAnchor =
@@ -53,8 +53,8 @@ public class AnchorHorizontalMenuPositionProviderTest {
                     bottom = parentTop + verticalInset + 28,
                 )
             val leftPos = provider.calculatePosition(leftFlipAnchor, windowSize, LayoutDirection.Ltr, childSize)
-            assertEquals("LTR left-flip X mismatch at scale=$scale", flipParentLeft - childSize.width, leftPos.x)
-            assertEquals("LTR left-flip Y mismatch at scale=$scale", parentTop, leftPos.y)
+            assertEquals(flipParentLeft - childSize.width, leftPos.x, "LTR left-flip X mismatch at scale=$scale")
+            assertEquals(parentTop, leftPos.y, "LTR left-flip Y mismatch at scale=$scale")
         }
     }
 

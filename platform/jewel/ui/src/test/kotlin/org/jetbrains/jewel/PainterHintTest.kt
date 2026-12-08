@@ -23,12 +23,12 @@ import org.jetbrains.jewel.ui.painter.hints.Stateful
 import org.jetbrains.jewel.ui.painter.hints.Stroke
 import org.jetbrains.jewel.ui.painter.rememberResourcePainterProvider
 import org.jetbrains.jewel.ui.painter.writeToString
-import org.junit.Assert
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
 
 @Suppress("ImplicitUnitReturnType")
-public class PainterHintTest : BasicJewelUiTest() {
+public class PainterHintTest {
     @Test
     public fun `empty hint should be ignored`() {
         runComposeTest({
@@ -165,9 +165,9 @@ public class PainterHintTest : BasicJewelUiTest() {
     public fun `size painter hint should throw with wrong width or height`() {
         val basePath = "icons/github.svg"
 
-        Assert.assertThrows(IllegalArgumentException::class.java) { testScope(basePath).applyPathHints(Size(-1, 20)) }
+        assertThrows(IllegalArgumentException::class.java) { testScope(basePath).applyPathHints(Size(-1, 20)) }
 
-        Assert.assertThrows(IllegalArgumentException::class.java) { testScope(basePath).applyPathHints(Size(20, 0)) }
+        assertThrows(IllegalArgumentException::class.java) { testScope(basePath).applyPathHints(Size(20, 0)) }
     }
 
     @Test

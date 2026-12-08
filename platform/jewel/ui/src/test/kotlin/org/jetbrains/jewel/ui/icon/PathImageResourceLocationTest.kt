@@ -2,18 +2,17 @@
 package org.jetbrains.jewel.ui.icon
 
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runComposeUiTest
 import com.intellij.platform.icons.impl.design.DefaultSRGB
 import com.intellij.platform.icons.impl.rendering.DefaultImageModifiers
 import com.intellij.platform.icons.impl.rendering.DefaultScalingContext
 import java.io.InputStream
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * Pins which file a stroked icon, a dark icon and a bitmap are read from.
@@ -22,13 +21,14 @@ import org.junit.Test
  * Recoloring the base drawing is not a substitute for it — `strokeVariant.svg` is a filled shape inside an outline
  * whose color is outside the stroke palette, so no palette substitution turns it into the outlined glyph that
  * `strokeVariant_stroke.svg` holds. Icons that ship no such variant have to keep resolving to their base file.
+ *
+ * Each test runs in `runComposeUiTest`. It registers the Compose graphics, which decode a bitmap, as a Compose window
+ * does in the IDE.
  */
+@OptIn(ExperimentalTestApi::class)
 internal class PathImageResourceLocationTest {
-    /** Registers the Compose graphics, which decode a bitmap, as a Compose window does in the IDE. */
-    @get:Rule val compose: ComposeContentTestRule = createComposeRule()
-
     @Test
-    fun `a stroked icon resolves its hand-authored stroke variant`() {
+    fun `a stroked icon resolves its hand-authored stroke variant`() = runComposeUiTest {
         val resolved = location("icons/strokeVariant.svg").resolve(stroked = true, isDark = false)
 
         assertTrue(resolved.isAuthoredStrokeVariant)
@@ -36,7 +36,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a stroked icon without a variant falls back to its base file`() {
+    fun `a stroked icon without a variant falls back to its base file`() = runComposeUiTest {
         val resolved = location("icons/search.svg").resolve(stroked = true, isDark = false)
 
         assertFalse(resolved.isAuthoredStrokeVariant)
@@ -44,7 +44,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a stroked icon takes light artwork in a dark theme`() {
+    fun `a stroked icon takes light artwork in a dark theme`() = runComposeUiTest {
         // The stroke palette describes the light variants, so a stroked icon resolves the variant rather than `_dark`
         // — and falls back to the light base file, not the dark one, when it ships no variant.
         assertTrue(location("icons/strokeVariant.svg").resolve(stroked = true, isDark = true).isAuthoredStrokeVariant)
@@ -55,7 +55,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a dark icon that is not stroked still resolves its dark variant`() {
+    fun `a dark icon that is not stroked still resolves its dark variant`() = runComposeUiTest {
         val resolved = location("icons/search.svg").resolve(stroked = false, isDark = true)
 
         assertFalse(resolved.isAuthoredStrokeVariant)
@@ -63,7 +63,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a dark icon without a dark variant falls back to its base file`() {
+    fun `a dark icon without a dark variant falls back to its base file`() = runComposeUiTest {
         val resolved = location("icons/strokeVariant.svg").resolve(stroked = false, isDark = true)
 
         assertFalse(resolved.isAuthoredStrokeVariant)
@@ -71,7 +71,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `an icon without a base file is reported as missing`() {
+    fun `an icon without a base file is reported as missing`() = runComposeUiTest {
         val error =
             assertThrows(IllegalStateException::class.java) {
                 location("icons/missing.svg").resolve(stroked = false, isDark = true)
@@ -81,7 +81,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `an icon that is not stroked never resolves the variant`() {
+    fun `an icon that is not stroked never resolves the variant`() = runComposeUiTest {
         val resolved = location("icons/strokeVariant.svg").resolve(stroked = false, isDark = false)
 
         assertFalse(resolved.isAuthoredStrokeVariant)
@@ -89,7 +89,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a dark size variant without its own dark file takes the light file`() {
+    fun `a dark size variant without its own dark file takes the light file`() = runComposeUiTest {
         // `lightSizeVariant@20x20.svg` has no `_dark` file, as in the legacy icons, which then draw the light file
         val resource =
             ComposeImageResourceProvider()
@@ -101,14 +101,14 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a dark size variant reads its own dark file`() {
+    fun `a dark size variant reads its own dark file`() = runComposeUiTest {
         val resolved = location("icons/search@20x20.svg").resolve(DefaultImageModifiers(isDark = true))
 
         assertEquals(contentOf("icons/search@20x20_dark.svg"), resolved.data.decodeToString())
     }
 
     @Test
-    fun `a dark icon without its own dark file takes the base file`() {
+    fun `a dark icon without its own dark file takes the base file`() = runComposeUiTest {
         // `strokeVariant.svg` has no `_dark` file
         val resolved = location("icons/strokeVariant.svg").resolve(DefaultImageModifiers(isDark = true))
 
@@ -116,7 +116,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a bitmap takes its 2x file for a paint larger than the image`() {
+    fun `a bitmap takes its 2x file for a paint larger than the image`() = runComposeUiTest {
         // `bitmap.png` is 4x4 and `bitmap@2x.png` is 8x8. Neither has a `_dark` file.
         for (isDark in listOf(false, true)) {
             val resource =
@@ -124,16 +124,16 @@ internal class PathImageResourceLocationTest {
                     .loadImage(location("icons/bitmap.png"), DefaultImageModifiers(isDark = isDark))
                     as ComposeScaledBitmapImageResource
 
-            assertEquals("dark: $isDark", 4 to 4, resource.width to resource.height)
+            assertEquals(4 to 4, resource.width to resource.height, "dark: $isDark")
             val normal = resource.bitmapFor(4, 4)
-            assertEquals("dark: $isDark, density 1", 4 to 1, normal.first.width to normal.second)
+            assertEquals(4 to 1, normal.first.width to normal.second, "dark: $isDark, density 1")
             val retina = resource.bitmapFor(8, 8)
-            assertEquals("dark: $isDark, density 2", 8 to 2, retina.first.width to retina.second)
+            assertEquals(8 to 2, retina.first.width to retina.second, "dark: $isDark, density 2")
         }
     }
 
     @Test
-    fun `a stroked bitmap without a stroke file takes its 2x file`() {
+    fun `a stroked bitmap without a stroke file takes its 2x file`() = runComposeUiTest {
         val resource =
             ComposeImageResourceProvider().loadImage(location("icons/bitmap.png"), STROKED)
                 as ComposeScaledBitmapImageResource
@@ -144,7 +144,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a stroked bitmap with only a 2x file loads`() {
+    fun `a stroked bitmap with only a 2x file loads`() = runComposeUiTest {
         val classLoader = FileClassLoader(mapOf("icons/only@2x.png" to "icons/bitmap@2x.png"))
 
         val resource =
@@ -155,7 +155,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a stroked bitmap with a stroke file takes that file and no 2x file`() {
+    fun `a stroked bitmap with a stroke file takes that file and no 2x file`() = runComposeUiTest {
         // the stroke file is 8x8, so its size shows which file loaded
         val classLoader =
             FileClassLoader(
@@ -175,7 +175,7 @@ internal class PathImageResourceLocationTest {
     }
 
     @Test
-    fun `a dark bitmap with only a light 2x file does not mix dark and light artwork`() {
+    fun `a dark bitmap with only a light 2x file does not mix dark and light artwork`() = runComposeUiTest {
         // the dark file is 8x8, so its size shows which file loaded
         val classLoader =
             FileClassLoader(
@@ -192,11 +192,11 @@ internal class PathImageResourceLocationTest {
                 as ComposeScaledBitmapImageResource
 
         assertEquals(8 to 8, resource.width to resource.height)
-        assertEquals("the light 2x file was used", 1, resource.bitmapFor(16, 16).second)
+        assertEquals(1, resource.bitmapFor(16, 16).second, "the light 2x file was used")
     }
 
     @Test
-    fun `a bitmap in the root of the class loader takes its 2x file`() {
+    fun `a bitmap in the root of the class loader takes its 2x file`() = runComposeUiTest {
         val classLoader =
             FileClassLoader(mapOf("root.png" to "icons/bitmap.png", "root@2x.png" to "icons/bitmap@2x.png"))
         for (isDark in listOf(false, true)) {
@@ -207,13 +207,13 @@ internal class PathImageResourceLocationTest {
                         DefaultImageModifiers(isDark = isDark),
                     ) as ComposeScaledBitmapImageResource
 
-            assertEquals("dark: $isDark", 4 to 4, resource.width to resource.height)
-            assertEquals("dark: $isDark", 8 to 2, resource.bitmapFor(8, 8).let { it.first.width to it.second })
+            assertEquals(4 to 4, resource.width to resource.height, "dark: $isDark")
+            assertEquals(8 to 2, resource.bitmapFor(8, 8).let { it.first.width to it.second }, "dark: $isDark")
         }
     }
 
     @Test
-    fun `a bitmap reads each file one time at most`() {
+    fun `a bitmap reads each file one time at most`() = runComposeUiTest {
         for (isDark in listOf(false, true)) {
             val classLoader =
                 FileClassLoader(mapOf("icons/b.png" to "icons/bitmap.png", "icons/b@2x.png" to "icons/bitmap@2x.png"))
@@ -225,7 +225,7 @@ internal class PathImageResourceLocationTest {
                 )
 
             val repeated = classLoader.reads.groupingBy { it }.eachCount().filterValues { it > 1 }
-            assertEquals("dark: $isDark, the files read more than one time", emptyMap<String, Int>(), repeated)
+            assertEquals(emptyMap<String, Int>(), repeated, "dark: $isDark, the files read more than one time")
         }
     }
 

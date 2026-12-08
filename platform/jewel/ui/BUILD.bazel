@@ -138,7 +138,7 @@ jvm_library(
         "//libraries/kotlinx/coroutines/core",
         "@lib//:platform-jewel-ui-tests-org-jetbrains-compose-components-components-resources",
         "@lib//:platform-jewel-ui-tests-org-jetbrains-compose-components-components-resources-desktop",
-        "//libraries/junit4",
+        "//libraries/junit6",
         "//libraries/compose-foundation-desktop-junit:compose-foundation-desktop-junit_test_lib",
         "//platform/icons-impl",
     ],

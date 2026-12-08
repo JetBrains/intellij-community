@@ -6,11 +6,11 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import org.jetbrains.jewel.BasicJewelUiTest
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.jetbrains.jewel.runComposeTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
-public class TypographyTest : BasicJewelUiTest() {
+public class TypographyTest {
     @Test
     public fun `unspecified default text style request preserves base style values`() {
         val typography = FakeTypography(labelStyle = TextStyle(fontSize = 12.sp, lineHeight = 18.sp))
