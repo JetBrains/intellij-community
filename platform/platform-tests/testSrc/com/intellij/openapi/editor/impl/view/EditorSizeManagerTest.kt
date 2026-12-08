@@ -13,6 +13,7 @@ import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.TEST_DESCEN
 import com.intellij.openapi.editor.impl.EditorModelFixture.Companion.TEST_LINE_HEIGHT
 import com.intellij.openapi.editor.impl.editorModelFixture
 import com.intellij.platform.testFramework.junit5.codeInsight.fixture.codeInsightModuleFixture
+import com.intellij.testFramework.EditorTestUtil
 import com.intellij.testFramework.MockFontLayoutService
 import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -46,6 +47,16 @@ private const val EXACT_WIDTH = ESTIMATED_WIDTH / 2
  * A letter `w` is wider than `W`, so the editor estimates a line of letters `w` too small.
  */
 private const val WIDE_LETTER_WIDTH = 2 * TEST_CHAR_WIDTH
+
+/**
+ * The visible width at which the soft wraps keep 8 chars on a line, as [EditorTestUtil.configureSoftWraps] computes it.
+ */
+private const val SOFT_WRAP_WIDTH_FOR_8_CHARS = (8 + 1) * 10 + 1
+
+/**
+ * The width of the custom fold region of the soft wrap test. It is more than the width of each text line, also before the soft wraps.
+ */
+private const val CUSTOM_FOLD_REGION_WIDTH = 200
 
 @TestApplication
 internal class EditorSizeManagerTest {
@@ -125,6 +136,34 @@ internal class EditorSizeManagerTest {
 
     assertEquals(4 * WIDE_LETTER_WIDTH, preferredWidth())
     (editor as EditorImpl).validateState()
+  }
+
+  /**
+   * Only the last line is changed, and a smaller soft wrap width makes the soft wraps recalculate at the next mapping.
+   * [EditorView.runWithCachedSizeDuringInlayBatch] queries the size without this preparation.
+   * The recalculation then runs during the measurement, wraps the second line, and changes the numbers of all lines.
+   * The measurement still reads the old number of the changed line, which now belongs to the widest line, the custom fold region.
+   */
+  @Test
+  fun `a soft wrap recalculation during the measurement keeps the changed lines`(): Unit = fixture.runTest {
+    initText("<caret>aaaa\n" + "b".repeat(12) + "\ncc\ndd\nee")
+    configureSoftWraps(20)
+    addCustomFoldRegion(3, 3, CUSTOM_FOLD_REGION_WIDTH, TEST_LINE_HEIGHT)
+    val editorImpl = editor as EditorImpl
+    val softWrapModel = editorImpl.softWrapModel
+    assertEquals(0, softWrapModel.registeredSoftWraps.size)
+    assertEquals(CUSTOM_FOLD_REGION_WIDTH, preferredWidth())
+    val document = editorImpl.document
+    val lastLineStart = document.getLineStartOffset(4)
+    editorImpl.view.invalidateRange(document.documentText, lastLineStart, lastLineStart + 1, true)
+    val applianceManager = softWrapModel.applianceManager
+    (applianceManager.widthProvider as EditorTestUtil.TestWidthProvider).setVisibleAreaWidth(SOFT_WRAP_WIDTH_FOR_8_CHARS)
+    applianceManager.updateAvailableArea()
+
+    editorImpl.view.runWithCachedSizeDuringInlayBatch {
+      assertEquals(1, softWrapModel.registeredSoftWraps.size)
+      editorImpl.validateState()
+    }
   }
 
   @Test
