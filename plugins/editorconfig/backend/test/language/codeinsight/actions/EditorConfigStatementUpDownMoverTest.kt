@@ -2,33 +2,61 @@
 package org.editorconfig.language.codeinsight.actions
 
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class EditorConfigStatementUpDownMoverTest : BasePlatformTestCase() {
-  override fun getBasePath() =
-    "/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/actions/moveUpDown/"
+@TestApplication
+class EditorConfigStatementUpDownMoverTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  override fun isCommunity(): Boolean = true
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testName: String
 
-  fun testMoveFirstOption() = doTest()
-  fun testMoveCentralOption() = doTest()
-  fun testMoveLastOption() = doTest()
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = PathManagerEx.getCommunityHomePath() + "/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/actions/moveUpDown/"
+  }
 
-  fun testMoveOptionBetweenSections() = doTest()
 
-  fun testMoveFirstSection() = doTest()
-  fun testMoveCentralSection() = doTest()
-  fun testMoveLastSection() = doTest()
+  @Test
+  fun testMoveFirstOption(): Unit = doTest()
+  @Test
+  fun testMoveCentralOption(): Unit = doTest()
+  @Test
+  fun testMoveLastOption(): Unit = doTest()
+
+  @Test
+  fun testMoveOptionBetweenSections(): Unit = doTest()
+
+  @Test
+  fun testMoveFirstSection(): Unit = doTest()
+  @Test
+  fun testMoveCentralSection(): Unit = doTest()
+  @Test
+  fun testMoveLastSection(): Unit = doTest()
 
   private fun doTest() {
-    val testName = getTestName(true)
     with(myFixture) {
       configureByFile("$testName/before/.editorconfig")
       performEditorAction(IdeActions.ACTION_MOVE_STATEMENT_UP_ACTION)
       checkResultByFile("$testName/afterUp/.editorconfig")
     }
-    FileDocumentManager.getInstance().reloadFromDisk(myFixture.getDocument(myFixture.file))
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      FileDocumentManager.getInstance().reloadFromDisk(myFixture.getDocument(myFixture.file))
+    }
     with(myFixture) {
       configureByFile("$testName/before/.editorconfig")
       performEditorAction(IdeActions.ACTION_MOVE_STATEMENT_DOWN_ACTION)

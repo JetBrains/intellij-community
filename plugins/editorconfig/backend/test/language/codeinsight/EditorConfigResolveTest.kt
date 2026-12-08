@@ -1,31 +1,53 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.editorconfig.language.codeinsight
 
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.ex.PathManagerEx
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiUtilCore
-import com.intellij.testFramework.UsefulTestCase
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class EditorConfigResolveTest : BasePlatformTestCase() {
-  override fun getTestDataPath() =
-    "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/resolve/"
+@TestApplication
+class EditorConfigResolveTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  fun testSubcaseHeader() = doTest()
-  fun testSiblingHeader() = doTest()
-  fun testDeclarationReference() = doTest()
-  fun testInsideSection() = doTest()
-  fun testIgnoreCase() = doTest()
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/resolve/"
+  }
+
+  @Test
+  fun testSubcaseHeader(): Unit = doTest()
+  @Test
+  fun testSiblingHeader(): Unit = doTest()
+  @Test
+  fun testDeclarationReference(): Unit = doTest()
+  @Test
+  fun testInsideSection(): Unit = doTest()
+  @Test
+  fun testIgnoreCase(): Unit = doTest()
 
   fun doTest() {
-    val name = getTestName(true)
+    val name = testName
     myFixture.configureByFile("$name/.editorconfig")
-    val answerFilePath = "$testDataPath$name/resolve.txt"
-    val result = getSerializedResolveResults()
-    UsefulTestCase.assertSameLinesWithFile(answerFilePath, result, true)
+    val answerFilePath = "${myFixture.testDataPath}$name/resolve.txt"
+    val result = ReadAction.computeBlocking<String, Throwable> { getSerializedResolveResults() }
+    PlatformTestUtil.assertSameLinesWithFile(answerFilePath, result, true)
   }
 
   private fun getSerializedResolveResults(): String {

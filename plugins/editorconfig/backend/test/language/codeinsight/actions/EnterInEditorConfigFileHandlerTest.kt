@@ -2,19 +2,39 @@
 package org.editorconfig.language.codeinsight.actions
 
 import com.intellij.openapi.application.ex.PathManagerEx
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class EnterInEditorConfigFileHandlerTest : BasePlatformTestCase() {
-  override fun getTestDataPath() =
-    "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/actions/enter/"
+@TestApplication
+class EnterInEditorConfigFileHandlerTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  fun testEnterInsideOfWordInComment() = doTest()
-  fun testEnterBeforeSpaceInComment() = doTest()
-  fun testEnterAfterComment() = doTest()
-  fun testEnterBeforeComment() = doTest()
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/actions/enter/"
+  }
+
+  @Test
+  fun testEnterInsideOfWordInComment(): Unit = doTest()
+  @Test
+  fun testEnterBeforeSpaceInComment(): Unit = doTest()
+  @Test
+  fun testEnterAfterComment(): Unit = doTest()
+  @Test
+  fun testEnterBeforeComment(): Unit = doTest()
 
   private fun doTest() {
-    val testName = getTestName(true)
     myFixture.configureByFile("$testName/.editorconfig")
     myFixture.type("\n")
     myFixture.checkResultByFile("$testName/result.txt")

@@ -2,21 +2,45 @@
 package org.editorconfig.language
 
 import com.intellij.codeInsight.generation.actions.CommentByLineCommentAction
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ex.PathManagerEx
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class EditorConfigCommenterTest : BasePlatformTestCase() {
-  override fun getTestDataPath() =
-    "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/commenter/"
+@TestApplication
+class EditorConfigCommenterTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  fun testComment() = doTest()
-  fun testUncomment() = doTest()
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/commenter/"
+  }
+
+  @Test
+  fun testComment(): Unit = doTest()
+  @Test
+  fun testUncomment(): Unit = doTest()
 
   private fun doTest() {
-    val name = getTestName(true)
+    val name = testName
     val source = "$name/.editorconfig"
     myFixture.configureByFile(source)
-    CommentByLineCommentAction().actionPerformedImpl(project, myFixture.editor)
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      CommentByLineCommentAction().actionPerformedImpl(myFixture.project, myFixture.editor)
+    }
     val result = "$name/result.txt"
     myFixture.checkResultByFile(result)
   }

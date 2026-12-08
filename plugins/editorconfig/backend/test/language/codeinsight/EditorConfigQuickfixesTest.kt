@@ -5,7 +5,10 @@ import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.editorconfig.common.EditorConfigBundle
 import com.intellij.openapi.application.ex.PathManagerEx
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.junit5.TestApplication
 import org.editorconfig.language.codeinsight.inspections.EditorConfigCharClassLetterRedundancyInspection
 import org.editorconfig.language.codeinsight.inspections.EditorConfigCharClassPatternRedundancyInspection
 import org.editorconfig.language.codeinsight.inspections.EditorConfigDeprecatedDescriptorInspection
@@ -22,73 +25,103 @@ import org.editorconfig.language.codeinsight.inspections.EditorConfigSpaceInHead
 import org.editorconfig.language.codeinsight.inspections.EditorConfigUnexpectedCommaInspection
 import org.editorconfig.language.codeinsight.inspections.EditorConfigValueUniquenessInspection
 import org.jetbrains.annotations.PropertyKey
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 import kotlin.reflect.KClass
 
-class EditorConfigQuickfixesTest : BasePlatformTestCase() {
-  override fun getTestDataPath() =
-    "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/quickfixes/"
+@TestApplication
+class EditorConfigQuickfixesTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  fun testCleanupValueList() =
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/quickfixes/"
+  }
+
+  @Test
+  fun testCleanupValueList(): Unit =
     doTest(EditorConfigUnexpectedCommaInspection::class,
            "quickfix.values.list.cleanup.description")
 
-  fun testConvertToPlainPattern() =
+  @Test
+  fun testConvertToPlainPattern(): Unit =
     doTest(EditorConfigCharClassPatternRedundancyInspection::class,
            "quickfix.charclass.convert.to.plain.pattern.description")
 
-  fun testInsertStar() =
+  @Test
+  fun testInsertStar(): Unit =
     doTest(EditorConfigEmptyHeaderInspection::class,
            "quickfix.header.insert.star.description")
 
-  fun testMergeSections() =
+  @Test
+  fun testMergeSections(): Unit =
     doTest(EditorConfigHeaderUniquenessInspection::class,
            "quickfix.section.merge-duplicate.description")
 
-  fun testRemoveBraces() =
+  @Test
+  fun testRemoveBraces(): Unit =
     doTest(EditorConfigPatternEnumerationRedundancyInspection::class,
            "quickfix.pattern-enumeration.redundant.remove-braces.description")
 
-  fun testRemoveDeprecatedDescriptor() =
+  @Test
+  fun testRemoveDeprecatedDescriptor(): Unit =
     doTest(EditorConfigDeprecatedDescriptorInspection::class,
            "quickfix.deprecated.element.remove")
 
-  fun testRemoveHeaderElement() =
+  @Test
+  fun testRemoveHeaderElement(): Unit =
     doTest(EditorConfigPatternRedundancyInspection::class,
            "quickfix.header-element.remove.description")
 
-  fun testRemoveListValue() =
+  @Test
+  fun testRemoveListValue(): Unit =
     doTest(EditorConfigValueUniquenessInspection::class,
            "quickfix.value.remove.description")
 
-  fun testRemoveOption() =
+  @Test
+  fun testRemoveOption(): Unit =
     doTest(EditorConfigShadowingOptionInspection::class,
            "quickfix.option.remove.description")
 
-  fun testRemoveRootDeclaration() =
+  @Test
+  fun testRemoveRootDeclaration(): Unit =
     doTest(EditorConfigRootDeclarationCorrectnessInspection::class,
            "quickfix.root-declaration.remove.description")
 
-  fun testRemoveSection() =
+  @Test
+  fun testRemoveSection(): Unit =
     doTest(EditorConfigEmptySectionInspection::class,
            "quickfix.section.remove.description")
 
-  fun testRemoveSpaces() =
+  @Test
+  fun testRemoveSpaces(): Unit =
     doTest(EditorConfigSpaceInHeaderInspection::class,
            "quickfix.header.remove.spaces.description")
 
-  fun testRemoveUnexpectedValues() =
+  @Test
+  fun testRemoveUnexpectedValues(): Unit =
     doTest(EditorConfigListAcceptabilityInspection::class,
            "quickfix.value.list.remove.others")
 
-  fun testAddRequiredDeclaration() =
+  @Test
+  fun testAddRequiredDeclaration(): Unit =
     doTest(EditorConfigMissingRequiredDeclarationInspection::class,
            "quickfix.declaration.add-required.description")
 
-  fun testReplaceWithValidRootDeclaration() =
+  @Test
+  fun testReplaceWithValidRootDeclaration(): Unit =
     doTest(EditorConfigRootDeclarationCorrectnessInspection::class,
            "quickfix.root-declaration.replace-with-valid.description")
 
-  fun testSanitizeCharClass() =
+  @Test
+  fun testSanitizeCharClass(): Unit =
     doTest(EditorConfigCharClassLetterRedundancyInspection::class,
            "quickfix.charclass.sanitize.description")
 
@@ -97,7 +130,6 @@ class EditorConfigQuickfixesTest : BasePlatformTestCase() {
     @PropertyKey(resourceBundle = EditorConfigBundle.BUNDLE) intentionKey: String
   ) {
     myFixture.enableInspections(inspection.java)
-    val testName = getTestName(true)
     myFixture.configureByFile("$testName/.editorconfig")
     val quickFix = findIntention(intentionKey)
     myFixture.launchAction(quickFix)

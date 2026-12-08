@@ -1,19 +1,36 @@
 // Copyright 2000-2018 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.editorconfig.language
 
+import com.intellij.openapi.application.ex.PathManagerEx
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.PlatformTestUtil.assertTreeEqual
 import com.intellij.testFramework.PlatformTestUtil.expandAll
 import com.intellij.testFramework.StructureViewComponentTestUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class EditorConfigStructureViewTest : BasePlatformTestCase() {
-  override fun getBasePath() =
-    "/plugins/editorconfig/testData/org/editorconfig/language/structureview/"
+@TestApplication
+class EditorConfigStructureViewTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  override fun isCommunity(): Boolean = true
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testName: String
+
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = PathManagerEx.getCommunityHomePath() + "/plugins/editorconfig/testData/org/editorconfig/language/structureview/"
+  }
+
 
   fun doTest(expected: String) {
-    myFixture.configureByFile(getTestName(true) + "/.editorconfig")
+    myFixture.configureByFile(testName + "/.editorconfig")
     StructureViewComponentTestUtil.testStructureView(myFixture) { svc ->
       expandAll(svc.tree)
       assertTreeEqual(svc.tree, expected)
@@ -21,6 +38,7 @@ class EditorConfigStructureViewTest : BasePlatformTestCase() {
   }
 
 
+  @Test
   fun testSingleSection() {
     val expected =
       """-.editorconfig
@@ -29,6 +47,7 @@ class EditorConfigStructureViewTest : BasePlatformTestCase() {
     doTest(expected)
   }
 
+  @Test
   fun testRootDeclaration() {
     val expected =
       """-.editorconfig
@@ -39,6 +58,7 @@ class EditorConfigStructureViewTest : BasePlatformTestCase() {
     doTest(expected)
   }
 
+  @Test
   fun testQualifiedKeys() {
     val expected =
       """-.editorconfig
@@ -49,6 +69,7 @@ class EditorConfigStructureViewTest : BasePlatformTestCase() {
     doTest(expected)
   }
 
+  @Test
   fun testRealWorldExample() {
     val expected =
       """-.editorconfig

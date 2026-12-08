@@ -3,7 +3,7 @@ package org.editorconfig.mock
 
 import com.intellij.openapi.diagnostic.DefaultLogger
 import org.jetbrains.annotations.TestOnly
-import org.junit.Assert.assertEquals
+import org.junit.jupiter.api.Assertions.assertEquals
 
 @TestOnly
 class EditorConfigMockLogger : DefaultLogger("") {

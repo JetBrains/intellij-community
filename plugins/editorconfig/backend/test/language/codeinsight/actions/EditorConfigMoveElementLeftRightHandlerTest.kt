@@ -2,29 +2,54 @@
 package org.editorconfig.language.codeinsight.actions
 
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class EditorConfigMoveElementLeftRightHandlerTest : BasePlatformTestCase() {
-  override fun getBasePath() =
-    "/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/actions/moveLeftRight/"
+@TestApplication
+class EditorConfigMoveElementLeftRightHandlerTest {
+  companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+  }
 
-  override fun isCommunity(): Boolean = true
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testName: String
 
-  fun testMoveCentralValue() = doTest()
-  fun testMoveFirstValue() = doTest()
-  fun testMoveLastValue() = doTest()
-  fun testMoveElementInPair() = doTest()
-  fun testMoveFirstPattern() = doTest()
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = PathManagerEx.getCommunityHomePath() + "/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/actions/moveLeftRight/"
+  }
+
+  @Test
+  fun testMoveCentralValue(): Unit = doTest()
+  @Test
+  fun testMoveFirstValue(): Unit = doTest()
+  @Test
+  fun testMoveLastValue(): Unit = doTest()
+  @Test
+  fun testMoveElementInPair(): Unit = doTest()
+  @Test
+  fun testMoveFirstPattern(): Unit = doTest()
 
   private fun doTest() {
-    val testName = getTestName(true)
     with(myFixture) {
       configureByFile("$testName/before/.editorconfig")
       performEditorAction(IdeActions.MOVE_ELEMENT_LEFT)
       checkResultByFile("$testName/afterLeft/.editorconfig")
     }
-    FileDocumentManager.getInstance().reloadFromDisk(myFixture.getDocument(myFixture.file))
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      FileDocumentManager.getInstance().reloadFromDisk(myFixture.getDocument(myFixture.file))
+    }
     with(myFixture) {
       configureByFile("$testName/before/.editorconfig")
       performEditorAction(IdeActions.MOVE_ELEMENT_RIGHT)

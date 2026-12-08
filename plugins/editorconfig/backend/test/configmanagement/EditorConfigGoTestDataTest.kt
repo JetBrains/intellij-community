@@ -6,6 +6,13 @@ import com.intellij.openapi.application.ex.PathManagerEx
 import com.intellij.openapi.fileEditor.TrailingSpacesOptionsProvider
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Paths
 
@@ -14,23 +21,31 @@ import java.nio.file.Paths
  * The test copies that file into its fixture, so a removal of the section from the repository turns it red.
  * A Go file under a `testData` directory stays out of the formatter and keeps its whitespace.
  */
-class EditorConfigGoTestDataTest : EditorConfigFileSettingsTestCase() {
-  override fun setUp() {
-    super.setUp()
-    val repositoryConfig = Paths.get(PathManagerEx.getCommunityHomePath(), ".editorconfig")
-    Files.copy(repositoryConfig, this.testDataPath.resolve(".editorconfig"))
+@TestApplication
+class EditorConfigGoTestDataTest {
+  companion object {
+    private val projectFixture = projectFixture(openAfterCreation = true)
   }
 
-  fun testGoTestData() {
-    this.assertKeptUnchanged(this.findPsiFile("impl/testData/highlighting/source.go"))
-    this.assertKeptUnchanged(this.findPsiFile("impl/testData/go.mod"))
+  private val settingsFixture by editorConfigFileSettingsFixture(projectFixture, "plugins/editorconfig/testData/org/editorconfig/configmanagement")
 
-    val sourceFile = this.findPsiFile("impl/src/source.go")
-    assertFalse("The formatter must accept the file under src",
-                CodeStyle.getSettings(sourceFile).excludedFiles.contains(sourceFile))
+  @BeforeEach
+  fun setUp() {
+    val repositoryConfig = Paths.get(PathManagerEx.getCommunityHomePath(), ".editorconfig")
+    Files.copy(repositoryConfig, settingsFixture.testDataPath.resolve(".editorconfig"))
+  }
+
+  @Test
+  fun testGoTestData() {
+    this.assertKeptUnchanged(settingsFixture.findPsiFile("impl/testData/highlighting/source.go"))
+    this.assertKeptUnchanged(settingsFixture.findPsiFile("impl/testData/go.mod"))
+
+    val sourceFile = settingsFixture.findPsiFile("impl/src/source.go")
+    assertFalse(CodeStyle.getSettings(sourceFile).excludedFiles.contains(sourceFile),
+                "The formatter must accept the file under src")
     val sourceOptions = this.trailingSpacesOptions(sourceFile.virtualFile)
-    assertEquals("trim_trailing_whitespace must stay on under src", true, sourceOptions.stripTrailingSpaces)
-    assertEquals("insert_final_newline must stay on under src", true, sourceOptions.ensureNewLineAtEOF)
+    assertEquals(true, sourceOptions.stripTrailingSpaces, "trim_trailing_whitespace must stay on under src")
+    assertEquals(true, sourceOptions.ensureNewLineAtEOF, "insert_final_newline must stay on under src")
   }
 
   /**
@@ -38,21 +53,17 @@ class EditorConfigGoTestDataTest : EditorConfigFileSettingsTestCase() {
    */
   private fun assertKeptUnchanged(file: PsiFile) {
     val path = file.virtualFile.path
-    assertTrue("The formatter must skip $path", CodeStyle.getSettings(file).excludedFiles.contains(file))
+    assertTrue(CodeStyle.getSettings(file).excludedFiles.contains(file), "The formatter must skip $path")
     val options = this.trailingSpacesOptions(file.virtualFile)
-    assertEquals("trim_trailing_whitespace must be off for $path", false, options.stripTrailingSpaces)
-    assertEquals("insert_final_newline must be off for $path", false, options.ensureNewLineAtEOF)
+    assertEquals(false, options.stripTrailingSpaces, "trim_trailing_whitespace must be off for $path")
+    assertEquals(false, options.ensureNewLineAtEOF, "insert_final_newline must be off for $path")
   }
 
   /**
    * Trailing spaces options that the EditorConfig plugin reports for [file].
    */
   private fun trailingSpacesOptions(file: VirtualFile): TrailingSpacesOptionsProvider.Options {
-    return TrailingSpacesOptionsProvider.EP_NAME.extensionList.firstNotNullOfOrNull { it.getOptions(this.project, file) }
+    return TrailingSpacesOptionsProvider.EP_NAME.extensionList.firstNotNullOfOrNull { it.getOptions(settingsFixture.project, file) }
            ?: error("The EditorConfig plugin reports no trailing spaces options for ${file.path}")
-  }
-
-  override fun getRelativePath(): String {
-    return "plugins/editorconfig/testData/org/editorconfig/configmanagement"
   }
 }

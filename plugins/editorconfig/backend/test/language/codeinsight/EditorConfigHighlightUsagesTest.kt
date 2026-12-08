@@ -5,31 +5,57 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfoType.ELEMENT_UNDER_CARE
 import com.intellij.codeInsight.daemon.impl.HighlightInfoType.ELEMENT_UNDER_CARET_WRITE
 import com.intellij.codeInsight.daemon.impl.IdentifierHighlighterPassFactory
 import com.intellij.codeInsight.daemon.impl.SeveritiesProvider
+import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.ex.PathManagerEx
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import kotlinx.coroutines.Dispatchers
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInfo
 
-class EditorConfigHighlightUsagesTest : BasePlatformTestCase() {
-  override fun getTestDataPath() =
-    "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/highlightUsages/"
+@TestApplication
+class EditorConfigHighlightUsagesTest {
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+  private lateinit var testName: String
 
-  fun testParentlessOption() = doTest()
-  fun testSubcaseParentOption() = doTest()
-  fun testQualifiedKeyPart() = doTest()
-  fun testDeclaration() = doTest()
-  fun testReference() = doTest()
-  fun testDeclarationWithoutReferences() = doTest()
+  @BeforeEach
+  fun setUp(testInfo: TestInfo) {
+    testName = PlatformTestUtil.getTestName(testInfo.testMethod.get().name, true)
+    myFixture.testDataPath = "${PathManagerEx.getCommunityHomePath()}/plugins/editorconfig/testData/org/editorconfig/language/codeinsight/highlightUsages/"
+  }
+
+  @Test
+  fun testParentlessOption(): Unit = doTest()
+  @Test
+  fun testSubcaseParentOption(): Unit = doTest()
+  @Test
+  fun testQualifiedKeyPart(): Unit = doTest()
+  @Test
+  fun testDeclaration(): Unit = doTest()
+  @Test
+  fun testReference(): Unit = doTest()
+  @Test
+  fun testDeclarationWithoutReferences(): Unit = doTest()
 
   private fun doTest() {
-    SeveritiesProvider.EP_NAME.point.registerExtension(SEVERITIES_PROVIDER, testRootDisposable)
-    val name = getTestName(true)
-    IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled (project, Runnable {
-      myFixture.configureByFile("${name}/.editorconfig")
-      myFixture.setReadEditorMarkupModel(true)
-      myFixture.checkHighlighting()
-    })
+    SeveritiesProvider.EP_NAME.point.registerExtension(SEVERITIES_PROVIDER, myFixture.testRootDisposable)
+    val name = testName
+    timeoutRunBlocking(context = Dispatchers.EDT) {
+      IdentifierHighlighterPassFactory.doWithIdentifierHighlightingEnabled (myFixture.project, Runnable {
+        myFixture.configureByFile("${name}/.editorconfig")
+        myFixture.setReadEditorMarkupModel(true)
+        myFixture.checkHighlighting()
+      })
+    }
   }
 
   companion object {
+    private val projectFixture = sharedCodeInsightProjectFixture()
+
     private val SEVERITIES_PROVIDER = object : SeveritiesProvider() {
       override fun getSeveritiesHighlightInfoTypes() = listOf(ELEMENT_UNDER_CARET_READ, ELEMENT_UNDER_CARET_WRITE)
     }

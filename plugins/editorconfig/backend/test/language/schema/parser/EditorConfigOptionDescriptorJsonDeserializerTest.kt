@@ -11,10 +11,10 @@ import org.editorconfig.language.schema.descriptors.impl.EditorConfigPairDescrip
 import org.editorconfig.language.schema.descriptors.impl.EditorConfigQualifiedKeyDescriptor
 import org.editorconfig.language.schema.descriptors.impl.EditorConfigUnionDescriptor
 import org.editorconfig.mock.EditorConfigMockLogger
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 
 class EditorConfigOptionDescriptorJsonDeserializerTest {
@@ -23,7 +23,7 @@ class EditorConfigOptionDescriptorJsonDeserializerTest {
   private lateinit var gson: Gson
   private lateinit var logger: EditorConfigMockLogger
 
-  @Before
+  @BeforeEach
   fun initialize() {
     logger = EditorConfigMockLogger()
     gson = EditorConfigOptionDescriptorJsonDeserializer.buildGson(logger)

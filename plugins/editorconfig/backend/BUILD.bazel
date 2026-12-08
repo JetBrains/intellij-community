@@ -150,7 +150,6 @@ jvm_library(
         "//platform/testFramework/junit5",
         "//platform/testFramework/junit5/codeInsight",
         "//libraries/junit6",
-        "//libraries/junit4",
     ],
 )
 ### auto-generated section `build intellij.editorconfig.backend.tests` end

@@ -2,18 +2,31 @@
 package org.editorconfig.core
 
 import com.intellij.editorconfig.common.syntax.psi.EditorConfigSection
+import com.intellij.openapi.application.ReadAction
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightFixture
+import com.intellij.platform.testFramework.junit5.codeInsight.fixture.sharedCodeInsightProjectFixture
 import com.intellij.psi.util.PsiTreeUtil
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.junit5.TestApplication
 import dk.brics.automaton.Automaton
-import org.junit.Assert
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-class EditorConfigAutomatonBuilderTest : BasePlatformTestCase() {
+@TestApplication
+class EditorConfigAutomatonBuilderTest {
+  private val myFixture by sharedCodeInsightFixture(projectFixture)
+
   private fun automatonFor(glob: String): Automaton {
-    val file = myFixture.configureByText(".editorconfig", "[$glob]")
-    val section = PsiTreeUtil.findChildOfType(file, EditorConfigSection::class.java)!!
-    return EditorConfigAutomatonBuilder.globToAutomaton(section.header.pattern, "/")
+    val file = myFixture.addFileToProject(".editorconfig", "[$glob]")
+    myFixture.configureFromExistingVirtualFile(file.virtualFile)
+    return ReadAction.computeBlocking<Automaton, Throwable> {
+      val section = PsiTreeUtil.findChildOfType(file, EditorConfigSection::class.java)!!
+      EditorConfigAutomatonBuilder.globToAutomaton(section.header.pattern, "/")
+    }
   }
 
+  @Test
   fun `test simple`() {
     automatonFor("hello?*[abc]").run {
       assertAccepts("Star can match empty string", "/helloxa")
@@ -23,6 +36,7 @@ class EditorConfigAutomatonBuilderTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test char class negation`() {
     automatonFor("abc[!abc]").run {
       assertAccepts("/abcd")
@@ -32,6 +46,7 @@ class EditorConfigAutomatonBuilderTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test enumeration pattern`() {
     automatonFor("{*.cs,*.vb}").run {
       assertAccepts("/a.cs")
@@ -42,11 +57,13 @@ class EditorConfigAutomatonBuilderTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test prefixed enumeration pattern`() {
     val automaton = automatonFor("*.{cs,vb}")
-    Assert.assertEquals(automaton, automatonFor("{*.cs,*.vb}"))
+    assertEquals(automaton, automatonFor("{*.cs,*.vb}"))
   }
 
+  @Test
   fun `test nested enumeration pattern`() {
     automatonFor("*.{{c,h},{cpp,hpp}}").run {
       assertAccepts("/a.c")
@@ -57,6 +74,7 @@ class EditorConfigAutomatonBuilderTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test leading spaces inside enumeration patterns are not ignored`() {
     automatonFor("{a, b}").run {
       assertAccepts("/a")
@@ -65,6 +83,7 @@ class EditorConfigAutomatonBuilderTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test spaces in the middle of an enumerated pattern are not ignored`() {
     automatonFor("{a,b c}").run {
       assertAccepts("/b c")
@@ -72,6 +91,7 @@ class EditorConfigAutomatonBuilderTest : BasePlatformTestCase() {
     }
   }
 
+  @Test
   fun `test any-path pattern together with enumeration pattern`() {
     automatonFor("/a/**/{*.c,*.h}").run {
       assertAccepts("/a/b.c")
@@ -90,9 +110,11 @@ class EditorConfigAutomatonBuilderTest : BasePlatformTestCase() {
   }
 
   companion object {
-    fun Automaton.assertAccepts(string: String) = Assert.assertTrue(this.run(string))
-    fun Automaton.assertAccepts(msg: String, string: String) = Assert.assertTrue(msg, this.run(string))
-    fun Automaton.assertRejects(string: String) = Assert.assertFalse(this.run(string))
-    fun Automaton.assertRejects(msg: String, string: String) = Assert.assertFalse(msg, this.run(string))
+    private val projectFixture = sharedCodeInsightProjectFixture()
+
+    fun Automaton.assertAccepts(string: String) = assertTrue(this.run(string))
+    fun Automaton.assertAccepts(msg: String, string: String) = assertTrue(this.run(string), msg)
+    fun Automaton.assertRejects(string: String) = assertFalse(this.run(string))
+    fun Automaton.assertRejects(msg: String, string: String) = assertFalse(this.run(string), msg)
   }
 }
