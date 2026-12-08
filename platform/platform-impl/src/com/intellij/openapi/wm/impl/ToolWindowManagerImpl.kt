@@ -1956,6 +1956,9 @@ open class ToolWindowManagerImpl @NonInjectable @TestOnly internal constructor(
             " isInternal (old=${item.old.type.isInternal} new=${item.new.type.isInternal})"
           }
           hideToolWindow(item.entry.id)
+          // the hide made the info of the new layout invisible, and the tool window shows in the new place below
+          item.new.isVisible = true
+          item.entry.applyWindowInfo(item.new)
           toShowWindow = true
         }
       }
