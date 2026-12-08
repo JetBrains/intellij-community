@@ -562,6 +562,18 @@ public class PyReferenceExpressionImpl extends PyElementImpl implements PyRefere
     return null;
   }
 
+  private static boolean bindsUnresolvedImport(@NotNull PyTargetExpression target) {
+    String name = target.getName();
+    return name != null && !target.isQualified() && PyUtil.isTopLevel(target) &&
+           target.getContainingFile() instanceof PyFile module && bindsUnresolvedImport(module, name);
+  }
+
+  private static boolean bindsUnresolvedImport(@NotNull PyFile module, @NotNull String name) {
+    return StreamEx.of(module.getImportTargets())
+      .append(StreamEx.of(module.getFromImports()).flatArray(PyFromImportStatement::getImportElements))
+      .anyMatch(element -> name.equals(element.getVisibleName()) && element.multiResolve().isEmpty());
+  }
+
   private static @Nullable Ref<PyType> getTypeOfClassMember(@NotNull PyClassType classType,
                                                             @NotNull PyInstantiableType<?> selfType,
                                                             @NotNull String name,
@@ -694,6 +706,10 @@ public class PyReferenceExpressionImpl extends PyElementImpl implements PyRefere
       // and never reaches this code, so widening here only applies to cross-scope resolution.
       if (anchor.isQualified() && target instanceof PyTargetExpression targetExpr && targetExpr.isQualified()) {
         type = PyTypeUtil.upcastAttributeLiteral(targetExpr, type, context);
+      }
+      // `x = None` after `except ImportError` is `Unknown | None` in the module itself; a known object only shares the name
+      if (isNoneType(type) && target instanceof PyTargetExpression targetExpr && bindsUnresolvedImport(targetExpr)) {
+        type = PyUnionType.unionOrUnknown(type, PyAnyType.getUnknown());
       }
       return Ref.create(type);
     }
