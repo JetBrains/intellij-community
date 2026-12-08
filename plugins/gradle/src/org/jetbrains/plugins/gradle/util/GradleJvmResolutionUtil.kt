@@ -3,6 +3,7 @@
 @file:ApiStatus.Internal
 package org.jetbrains.plugins.gradle.util
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.runReadAction
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil
@@ -124,6 +125,8 @@ private class GradleJvmResolutionContext(
 )
 
 private fun GradleJvmResolutionContext.canUseGradleJavaHomeJdk(): Boolean {
+  // The validation runs `bin/java` of the path. The path of an untrusted project can point to any program.
+  if (!TrustedProjects.isProjectTrusted(project)) return false
   val properties = GradlePropertiesFile.getProperties(project, externalProjectPath)
   val javaHome = properties.javaHomeProperty?.value
   val validationStatus = validateGradleJavaHome(project, gradleVersion, javaHome)
