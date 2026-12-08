@@ -1,20 +1,27 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend.completion
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.platform.eel.EelPlatform
+import com.intellij.platform.eel.fs.separator
+import com.intellij.platform.eel.path.EelPath
+import com.intellij.platform.eel.provider.asEelPath
+import com.intellij.platform.eel.provider.asNioPath
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
+import com.intellij.terminal.tests.eel.util.listAvailablePowerShellPaths
 import com.intellij.terminal.tests.reworked.frontend.completion.TerminalCompletionFixture.Companion.doWithCompletionFixture
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.createFile
-import com.intellij.testFramework.utils.io.deleteRecursively
 import com.intellij.util.PathUtil
-import com.intellij.util.system.OS
 import com.jediterm.core.util.TermSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -27,36 +34,44 @@ import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandExecu
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalCommandFinishedEvent
 import org.jetbrains.plugins.terminal.view.shellIntegration.TerminalOutputStatus
 import org.junit.jupiter.api.Assumptions
-import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.DynamicContainer
+import org.junit.jupiter.api.DynamicNode
+import org.junit.jupiter.api.DynamicTest
+import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.params.ParameterizedClass
-import org.junit.jupiter.params.provider.MethodSource
-import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.coroutines.resume
-import kotlin.io.path.createTempDirectory
 import kotlin.time.Duration.Companion.seconds
 
-@TestApplication
-@ParameterizedClass(name = "{0}", allowZeroInvocations = true)
-@MethodSource("shells")
-internal class PowerShellCompletionTest(private val shellPath: Path) {
-  private val project get() = projectFixture.get()
+@TerminalTestApplicationWithEel
+@ParameterizedClass
+internal class PowerShellCompletionTest(private val eelHolder: EelHolder) {
+  private val project: Project by projectFixture()
+  private val tempRootDir: Path by tempPathFixture()
 
-  @TestDisposable
-  private lateinit var testRootDisposable: Disposable
+  private val separator: String
+    get() = eelHolder.eel.fs.separator.toString()
 
-  companion object {
-    private val projectFixture = projectFixture(openAfterCreation = true)
-
-    @JvmStatic
-    fun shells(): List<Path> {
-      return TerminalSessionTestUtil.getPowerShellPaths()
+  @TestFactory
+  fun powerShellCompletion(): List<DynamicNode> {
+    val shellPaths = timeoutRunBlocking {
+      listAvailablePowerShellPaths(eelHolder.eel)
+    }
+    if (shellPaths.isEmpty()) {
+      return listOf(
+        DynamicTest.dynamicTest("PowerShell unavailable") {
+          Assumptions.abort("PowerShell is not available on ${eelHolder.eel.descriptor}")
+        }
+      )
+    }
+    return shellPaths.map { shellPath ->
+      DynamicContainer.dynamicContainer(shellPath.toString(), createTestCases(shellPath))
     }
   }
 
-  @Test
-  fun `check command names are suggested and inserted correctly`() {
-    doTest { fixture ->
+  private fun createTestCases(shellPath: EelPath): List<DynamicTest> = listOf(
+    powerShellCase(shellPath, "check command names are suggested and inserted correctly") { fixture ->
       fixture.type("Get-P")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
@@ -64,12 +79,8 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("Get-Process")
       fixture.assertCommandTextState("Get-Process<cursor>")
-    }
-  }
-
-  @Test
-  fun `check built-in variables are suggested and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check built-in variables are suggested and inserted correctly") { fixture ->
       fixture.type($$"echo $PS")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
@@ -77,12 +88,8 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("PSVersionTable")
       fixture.assertCommandTextState($$"echo $PSVersionTable<cursor>")
-    }
-  }
-
-  @Test
-  fun `check method names are suggested and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check method names are suggested and inserted correctly") { fixture ->
       fixture.type("""
         "aaa".
       """.trimIndent())
@@ -94,12 +101,8 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
       fixture.assertCommandTextState("""
         "aaa".Equals(<cursor>
       """.trimIndent())
-    }
-  }
-
-  @Test
-  fun `check properties of variables are suggested and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check properties of variables are suggested and inserted correctly") { fixture ->
       fixture.type($$"$host.")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
@@ -107,12 +110,8 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("Version")
       fixture.assertCommandTextState($$"$host.Version<cursor>")
-    }
-  }
-
-  @Test
-  fun `check cmdlet options are suggested and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check cmdlet options are suggested and inserted correctly") { fixture ->
       fixture.type("Get-Content -")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
@@ -120,12 +119,8 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("Path")
       fixture.assertCommandTextState("Get-Content -Path<cursor>")
-    }
-  }
-
-  @Test
-  fun `check namespace names are suggested and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check namespace names are suggested and inserted correctly") { fixture ->
       fixture.type("[System")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
@@ -133,12 +128,8 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("SystemEvents")
       fixture.assertCommandTextState("[Microsoft.Win32.SystemEvents<cursor>")
-    }
-  }
-
-  @Test
-  fun `check type names are suggested and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check type names are suggested and inserted correctly") { fixture ->
       fixture.type("[System.Text.")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
@@ -146,12 +137,8 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("Encoder")
       fixture.assertCommandTextState("[System.Text.Encoder<cursor>")
-    }
-  }
-
-  @Test
-  fun `check static members are suggested and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check static members are suggested and inserted correctly") { fixture ->
       fixture.type("[Math]::")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
@@ -159,12 +146,8 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("Abs")
       fixture.assertCommandTextState("[Math]::Abs(<cursor>")
-    }
-  }
-
-  @Test
-  fun `check enum values are suggested and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check enum values are suggested and inserted correctly") { fixture ->
       fixture.type("Set-ExecutionPolicy ")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
@@ -172,12 +155,8 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("AllSigned")
       fixture.assertCommandTextState("Set-ExecutionPolicy AllSigned<cursor>")
-    }
-  }
-
-  @Test
-  fun `check history names are suggested and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check history names are suggested and inserted correctly") { fixture ->
       fixture.executeCommandAndAwaitNextPrompt("ls")
       fixture.executeCommandAndAwaitNextPrompt("pwd")
 
@@ -188,33 +167,21 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("pwd")
       fixture.assertCommandTextState("pwd<cursor>")
-    }
-  }
+    },
+    // PowerShell adds aliases for common Unix commands that point to PowerShell cmdlets on Windows.
+    powerShellCase(shellPath, "check PowerShell aliases are recognized") { fixture ->
+      when (eelHolder.eel.platform) {
+        is EelPlatform.Windows -> Unit
+        is EelPlatform.Posix -> Assumptions.abort("PowerShell defines Unix command aliases only on Windows")
+      }
 
-  /**
-   * PowerShell adds aliases for popular Unix commands that actually point to PowerShell cmdlets.
-   * For example, `cd` is the alias for `Set-Location`.
-   * And `ls` is the alias for `Get-ChildItem`.
-   *
-   * It is important that our completion logic recognizes these aliases
-   * to not show unrelated options from Unix command completion specifications.
-   */
-  @Test
-  fun `check PowerShell aliases are recognized`() {
-    Assumptions.assumeTrue(OS.CURRENT == OS.Windows)
-
-    doTest { fixture ->
       fixture.type("ls -")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
         .contains("Name", "Path", "Attributes")   // PowerShell `Get-ChildItem` options
         .doesNotContain("-a", "-l", "a", "l")     // Unix `ls` options
-    }
-  }
-
-  @Test
-  fun `check properties are suggested in pipeline and inserted correctly`() {
-    doTest { fixture ->
+    },
+    powerShellCase(shellPath, "check properties are suggested in pipeline and inserted correctly") { fixture ->
       fixture.type("Get-Process | Select-Object ")
       fixture.callCompletionPopup()
       assertThat(fixture.getLookupElements().map { it.lookupString })
@@ -222,13 +189,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("ProcessName")
       fixture.assertCommandTextState("Get-Process | Select-Object ProcessName<cursor>")
-    }
-  }
-
-  @Test
-  fun `check options are suggested on the next line after continuation and inserted correctly`() {
-    doTest { fixture ->
-    fixture.type("Get-Content `")
+    },
+    powerShellCase(shellPath, "check options are suggested on the next line after continuation and inserted correctly") { fixture ->
+      fixture.type("Get-Content `")
       fixture.pressEnter()
       fixture.type("-")
 
@@ -243,15 +206,14 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("Path")
       fixture.assertCommandTextState("Get-Content `\n>> -Path<cursor>")
-    }
-  }
+    },
+    powerShellCase(shellPath, "check files are suggested for absolute path with Windows file separator and inserted correctly") { fixture ->
+      when (eelHolder.eel.platform) {
+        is EelPlatform.Windows -> Unit
+        is EelPlatform.Posix -> Assumptions.abort("Backslash path separator requires a Windows target environment")
+      }
 
-  @Test
-  fun `check files are suggested for absolute path with Windows file separator and inserted correctly`() {
-    Assumptions.assumeTrue(OS.CURRENT == OS.Windows)
-
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+      val tempDir = createTempDir {
         it.createFile("file.txt")
         it.createDirectory("dir")
         it.createFile(".hidden")
@@ -264,13 +226,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("file.txt")
       fixture.assertCommandTextState("dir $tempDir\\file.txt<cursor>")
-    }
-  }
-
-  @Test
-  fun `check files are suggested for absolute path with Unix file separator and inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested for absolute path with Unix file separator and inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file.txt")
         it.createDirectory("dir")
         it.createFile(".hidden")
@@ -283,13 +241,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir $tempDir${separator}dir${separator}<cursor>")
-    }
-  }
-
-  @Test
-  fun `check files are suggested after no prefix and inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested after no prefix and inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file.txt")
         it.createDirectory("dir")
         it.createFile(".hidden")
@@ -304,13 +258,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("file.txt")
       fixture.assertCommandTextState("dir .${separator}file.txt<cursor>")
-    }
-  }
-
-  @Test
-  fun `check files are suggested after relative file prefix and inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested after relative file prefix and inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file1.txt")
         it.createFile("file2.log")
         it.createDirectory("figures")
@@ -326,13 +276,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("file1.txt")
       fixture.assertCommandTextState("dir .${separator}file1.txt<cursor>")
-    }
-  }
-
-  @Test
-  fun `check files are suggested after dot based relative path prefix and inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested after dot based relative path prefix and inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file.txt")
         it.createDirectory("dir")
         it.createFile(".hidden")
@@ -347,13 +293,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir .${separator}dir${separator}<cursor>")
-    }
-  }
-
-  @Test
-  fun `check files are suggested after double quote and directory inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested after double quote and directory inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file with spaces.txt")
         it.createFile("abcde.txt")
         it.createDirectory("dir")
@@ -366,13 +308,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir \"$tempDir${separator}dir${separator}<cursor>\"")
-    }
-  }
-
-  @Test
-  fun `check files are suggested after single quote and directory inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested after single quote and directory inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file with spaces.txt")
         it.createFile("abcde.txt")
         it.createDirectory("dir")
@@ -385,13 +323,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir '$tempDir${separator}dir${separator}<cursor>'")
-    }
-  }
-
-  @Test
-  fun `check files are suggested inside double quotes and directory inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested inside double quotes and directory inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file with spaces.txt")
         it.createFile("abcde.txt")
         it.createDirectory("dir")
@@ -407,13 +341,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir \"$tempDir${separator}dir${separator}<cursor>\"")
-    }
-  }
-
-  @Test
-  fun `check files are suggested inside single quotes and directory inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested inside single quotes and directory inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file with spaces.txt")
         it.createFile("abcde.txt")
         it.createDirectory("dir")
@@ -429,13 +359,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir '$tempDir${separator}dir${separator}<cursor>'")
-    }
-  }
-
-  @Test
-  fun `check files are suggested inside double quotes and file name is inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested inside double quotes and file name is inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file with spaces.txt")
         it.createFile("abcde.txt")
         it.createDirectory("dir")
@@ -451,13 +377,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("abcde.txt")
       fixture.assertCommandTextState("dir \"$tempDir${separator}abcde.txt<cursor>\"")
-    }
-  }
-
-  @Test
-  fun `check files are suggested inside single quotes and file name is inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested inside single quotes and file name is inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file with spaces.txt")
         it.createFile("abcde.txt")
         it.createDirectory("dir")
@@ -473,13 +395,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("dir$separator")
       fixture.assertCommandTextState("dir '$tempDir${separator}dir${separator}<cursor>'")
-    }
-  }
-
-  @Test
-  fun `check file with spaces is surrounded with single quotes on insertion`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check file with spaces is surrounded with single quotes on insertion") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file with spaces.txt")
         it.createFile("abcde.txt")
         it.createDirectory("dir")
@@ -492,13 +410,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("file with spaces.txt")
       fixture.assertCommandTextState("dir '$tempDir${separator}file with spaces.txt<cursor>'")
-    }
-  }
-
-  @Test
-  fun `check files are suggested when there is no command and inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested when there is no command and inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file.txt")
         it.createDirectory("figures")
         it.createDirectory("files")
@@ -513,13 +427,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("file.txt")
       fixture.assertCommandTextState("$tempDir${separator}file.txt<cursor>")
-    }
-  }
-
-  @Test
-  fun `check files are suggested when there is no command and file path with spaces is inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested when there is no command and file path with spaces is inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createDirectory("dir with spaces")
         it.createDirectory("director")
         it.createFile("direction.txt")
@@ -532,13 +442,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("dir with spaces$separator")
       fixture.assertCommandTextState("& '$tempDir${separator}dir with spaces${separator}<cursor>'")
-    }
-  }
-
-  @Test
-  fun `check files are suggested after unknown command and inserted correctly`() {
-    doTest { fixture ->
-      val tempDir = createTempDir().also {
+    },
+    powerShellCase(shellPath, "check files are suggested after unknown command and inserted correctly") { fixture ->
+      val tempDir = createTempDir {
         it.createFile("file.txt")
         it.createDirectory("figures")
         it.createDirectory("files")
@@ -553,10 +459,24 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       fixture.insertCompletionItem("files$separator")
       fixture.assertCommandTextState("some_unknown_command $tempDir${separator}files${separator}<cursor>")
+    },
+  )
+
+  private fun powerShellCase(
+    shellPath: EelPath,
+    name: String,
+    block: suspend (TerminalCompletionFixture) -> Unit,
+  ): DynamicTest = DynamicTest.dynamicTest(name) {
+    val disposable = Disposer.newDisposable()
+    try {
+      doTest(shellPath, disposable, block)
+    }
+    finally {
+      Disposer.dispose(disposable)
     }
   }
 
-  private fun doTest(block: suspend (TerminalCompletionFixture) -> Unit) {
+  private fun doTest(shellPath: EelPath, parentDisposable: Disposable, block: suspend (TerminalCompletionFixture) -> Unit) {
     timeoutRunBlocking(timeout = 20.seconds, context = Dispatchers.EDT) {
       // Disable PowerShell 7 Inline Completion (gray text)
       val executableName = PathUtil.getFileName(shellPath.toString())
@@ -567,7 +487,7 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
 
       val startupOptions = ShellStartupOptions.Builder()
         .shellCommand(listOf(shellPath.toString()))
-        .workingDirectory(System.getProperty("user.home"))
+        .workingDirectory(eelHolder.eel.userInfo.home.asNioPath().toString())
         .envVariables(envVariables)
         // Use the wide terminal size because ConPTY may insert sudden line breaks when inserting a completion item.
         .initialTermSize(TermSize(300, 30))
@@ -578,7 +498,7 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
         project,
         startupOptions,
         isLowLevelSession = false,
-        coroutineScope = sessionScope
+        coroutineScope = sessionScope,
       ).session
 
       val fixtureScope = childScope("TerminalCompletionFixture")
@@ -587,7 +507,7 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
           fixture.setCompletionOptions(
             showPopupAutomatically = false,
             showingMode = TerminalCommandCompletionShowingMode.ONLY_PARAMETERS,
-            parentDisposable = testRootDisposable
+            parentDisposable = parentDisposable,
           )
           fixture.awaitShellIntegrationFeaturesInitialized()
 
@@ -621,11 +541,9 @@ internal class PowerShellCompletionTest(private val shellPath: Path) {
     shellIntegration.outputStatus.first { it == TerminalOutputStatus.TypingCommand }
   }
 
-  private fun createTempDir(): Path {
-    return createTempDirectory().toRealPath().also {
-      Disposer.register(testRootDisposable) { it.deleteRecursively() }
-    }
+  private fun createTempDir(populate: (Path) -> Unit): String {
+    val nioDir = Files.createTempDirectory(tempRootDir, "ps-completion").toRealPath()
+    populate(nioDir)
+    return nioDir.asEelPath().toString()
   }
-
-  private val separator = File.separator
 }

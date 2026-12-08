@@ -1,68 +1,78 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.hyperlinks
 
-import com.intellij.openapi.util.SystemInfo
+import com.intellij.platform.eel.EelPlatform
 import com.intellij.platform.eel.path.EelPath
-import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.asEelPath
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.terminal.backend.hyperlinks.filter.TerminalFileKind
 import com.intellij.terminal.backend.hyperlinks.filter.TerminalNioFileLookup
+import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assumptions
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
-import java.io.File
+import org.junit.jupiter.params.ParameterizedClass
 import java.nio.file.Files
 import java.nio.file.Path
 
-internal class TerminalNioFileLookupTest {
+@TerminalTestApplicationWithEel
+@ParameterizedClass
+internal class TerminalNioFileLookupTest(private val eelHolder: EelHolder) {
 
-  @TempDir
-  lateinit var tempDir: Path
+  private val tempDir: Path by tempPathFixture()
 
   private val lookup = TerminalNioFileLookup()
 
-  private fun localPath(file: File): EelPath = EelPath.parse(file.absolutePath, LocalEelDescriptor)
-
   @Test
   fun `regular file`() {
-    val file = Files.createFile(tempDir.resolve("file.txt")).toFile()
-    assertThat(lookup.lookup(localPath(file))).isEqualTo(TerminalFileKind.FILE)
+    val file = Files.createFile(tempDir.resolve("file.txt"))
+    assertThat(lookup.lookup(file.asEelPath())).isEqualTo(TerminalFileKind.FILE)
   }
 
   @Test
   fun `existing directory`() {
-    val directory = Files.createDirectory(tempDir.resolve("dir")).toFile()
-    assertThat(lookup.lookup(localPath(directory))).isEqualTo(TerminalFileKind.DIRECTORY)
+    val directory = Files.createDirectory(tempDir.resolve("dir"))
+    assertThat(lookup.lookup(directory.asEelPath())).isEqualTo(TerminalFileKind.DIRECTORY)
   }
 
   @Test
   fun `missing file`() {
-    val missing = File(tempDir.toFile(), "missing.txt")
-    assertThat(lookup.lookup(localPath(missing))).isNull()
+    val missing = tempDir.resolve("missing.txt")
+    assertThat(lookup.lookup(missing.asEelPath())).isNull()
   }
 
   @Test
   fun `symbolic link to a directory is followed`() {
-    Assumptions.assumeFalse(SystemInfo.isWindows, "symbolic links need privileges on Windows")
-    val target = Files.createDirectory(tempDir.resolve("target")).toFile()
-    val link = File(tempDir.toFile(), "link")
-    Files.createSymbolicLink(link.toPath(), target.toPath())
-    assertThat(lookup.lookup(localPath(link))).isEqualTo(TerminalFileKind.DIRECTORY)
+    when (eelHolder.eel.platform) {
+      is EelPlatform.Posix -> Unit
+      is EelPlatform.Windows -> Assumptions.abort("Symbolic links need privileges on Windows")
+    }
+    val target = Files.createDirectory(tempDir.resolve("target"))
+    val link = tempDir.resolve("link")
+    Files.createSymbolicLink(link, target)
+    assertThat(lookup.lookup(link.asEelPath())).isEqualTo(TerminalFileKind.DIRECTORY)
   }
 
   @Test
   fun `symbolic link to a regular file is followed`() {
-    Assumptions.assumeFalse(SystemInfo.isWindows, "symbolic links need privileges on Windows")
-    val target = Files.createFile(tempDir.resolve("target.txt")).toFile()
-    val link = File(tempDir.toFile(), "link.txt")
-    Files.createSymbolicLink(link.toPath(), target.toPath())
-    assertThat(lookup.lookup(localPath(link))).isEqualTo(TerminalFileKind.FILE)
+    when (eelHolder.eel.platform) {
+      is EelPlatform.Posix -> Unit
+      is EelPlatform.Windows -> Assumptions.abort("Symbolic links need privileges on Windows")
+    }
+    val target = Files.createFile(tempDir.resolve("target.txt"))
+    val link = tempDir.resolve("link.txt")
+    Files.createSymbolicLink(link, target)
+    assertThat(lookup.lookup(link.asEelPath())).isEqualTo(TerminalFileKind.FILE)
   }
 
   @Test
   fun `device is not a regular file`() {
-    Assumptions.assumeFalse(SystemInfo.isWindows, "/dev/null is a Unix device")
-    val path = EelPath.parse("/dev/null", LocalEelDescriptor)
+    when (eelHolder.eel.platform) {
+      is EelPlatform.Posix -> Unit
+      is EelPlatform.Windows -> Assumptions.abort("/dev/null is a POSIX device")
+    }
+    val path = EelPath.parse("/dev/null", eelHolder.eel.descriptor)
     assertThat(lookup.lookup(path)).isEqualTo(TerminalFileKind.OTHER)
   }
 

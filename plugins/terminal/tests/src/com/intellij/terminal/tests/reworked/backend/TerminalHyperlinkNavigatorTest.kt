@@ -6,11 +6,13 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.platform.backend.navigation.NavigationRequest
+import com.intellij.platform.eel.provider.getEelDescriptor
 import com.intellij.platform.ide.navigation.NavigationOptions
 import com.intellij.platform.ide.navigation.NavigationService
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.pom.Navigatable
+import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
 import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
@@ -20,10 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.plugins.terminal.hyperlinks.TerminalHyperlinkNavigator
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedClass
 import java.util.concurrent.CompletableFuture
 
-@TestApplication
-internal class TerminalHyperlinkNavigatorTest {
+@TerminalTestApplicationWithEel
+@ParameterizedClass
+internal class TerminalHyperlinkNavigatorTest(private val eelHolder: EelHolder) {
   private val testProject = projectFixture()
   private val testModule = testProject.moduleFixture()
   private val sourceRoot = testModule.sourceRootFixture()
@@ -32,6 +36,7 @@ internal class TerminalHyperlinkNavigatorTest {
 
   @Test
   fun `directory hyperlink info base uses async file navigation`(@TestDisposable disposable: Disposable): Unit = timeoutRunBlocking(context = Dispatchers.Default) {
+    assertThat(project.getEelDescriptor()).isEqualTo(eelHolder.eel.descriptor)
     val navigationService = RecordingNavigationService()
     project.replaceService(NavigationService::class.java, navigationService, disposable)
     val hyperlinkInfo = SyncFailingFileHyperlinkInfo(project, sourceRoot.get().virtualFile)

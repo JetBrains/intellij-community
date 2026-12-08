@@ -4,55 +4,62 @@ package com.intellij.terminal.tests.reworked.hyperlinks
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.platform.eel.path.EelPath
-import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.asEelPath
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.terminal.backend.hyperlinks.filter.TerminalFileKind
 import com.intellij.terminal.backend.hyperlinks.filter.TerminalVfsFileLookup
+import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedClass
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 
-internal class TerminalVfsFileLookupTest {
+@TerminalTestApplicationWithEel
+@ParameterizedClass
+internal class TerminalVfsFileLookupTest(private val eelHolder: EelHolder) {
 
-  @TempDir
-  lateinit var tempDir: Path
-
-  private val fileSystem: LocalFileSystem = mock()
-  private val lookup = TerminalVfsFileLookup(fileSystem)
-
-  /** Puts a file named [name] into the fake VFS cache and returns its path. */
-  private fun cachedFile(name: String, isDirectory: Boolean = false, isSpecial: Boolean = false): EelPath {
-    val file = File(tempDir.toFile(), name)
-    val virtualFile: VirtualFile = mock()
-    whenever(virtualFile.isValid).thenReturn(true)
-    whenever(virtualFile.isDirectory).thenReturn(isDirectory)
-    whenever(virtualFile.`is`(VFileProperty.SPECIAL)).thenReturn(isSpecial)
-    whenever(fileSystem.findFileByPathIfCached(file.absolutePath)).thenReturn(virtualFile)
-    return EelPath.parse(file.absolutePath, LocalEelDescriptor)
-  }
+  private val tempDir: Path by tempPathFixture()
 
   @Test
   fun `regular file`() {
-    assertThat(lookup.lookup(cachedFile("file.txt"))).isEqualTo(TerminalFileKind.FILE)
+    val file = Files.createFile(tempDir.resolve("file.txt"))
+    val localFileSystem = LocalFileSystem.getInstance()
+    assertThat(localFileSystem.refreshAndFindFileByNioFile(file)).isNotNull()
+    val eelPath = file.asEelPath()
+    assertThat(eelPath.descriptor).isEqualTo(eelHolder.eel.descriptor)
+    assertThat(TerminalVfsFileLookup(localFileSystem).lookup(eelPath)).isEqualTo(TerminalFileKind.FILE)
   }
 
   @Test
   fun `existing directory`() {
-    assertThat(lookup.lookup(cachedFile("dir", isDirectory = true))).isEqualTo(TerminalFileKind.DIRECTORY)
+    val directory = Files.createDirectory(tempDir.resolve("dir"))
+    val localFileSystem = LocalFileSystem.getInstance()
+    assertThat(localFileSystem.refreshAndFindFileByNioFile(directory)).isNotNull()
+    assertThat(TerminalVfsFileLookup(localFileSystem).lookup(directory.asEelPath())).isEqualTo(TerminalFileKind.DIRECTORY)
   }
 
   @Test
   fun `special file`() {
-    assertThat(lookup.lookup(cachedFile("fifo", isSpecial = true))).isEqualTo(TerminalFileKind.OTHER)
+    val fifo = tempDir.resolve("fifo")
+    val fileSystem: LocalFileSystem = mock()
+    val virtualFile: VirtualFile = mock()
+    whenever(virtualFile.isValid).thenReturn(true)
+    whenever(virtualFile.isDirectory).thenReturn(false)
+    whenever(virtualFile.`is`(VFileProperty.SPECIAL)).thenReturn(true)
+    whenever(fileSystem.findFileByPathIfCached(fifo.toString())).thenReturn(virtualFile)
+    assertThat(TerminalVfsFileLookup(fileSystem).lookup(fifo.asEelPath())).isEqualTo(TerminalFileKind.OTHER)
   }
 
   @Test
   fun `file not in the cache`() {
-    val missing = EelPath.parse(File(tempDir.toFile(), "missing.txt").absolutePath, LocalEelDescriptor)
-    assertThat(lookup.lookup(missing)).isNull()
+    val uncached = Files.createFile(tempDir.resolve("uncached.txt"))
+    val missing = tempDir.resolve("missing.txt")
+    val lookup = TerminalVfsFileLookup(LocalFileSystem.getInstance())
+    assertThat(lookup.lookup(uncached.asEelPath())).isNull()
+    assertThat(lookup.lookup(missing.asEelPath())).isNull()
   }
 }

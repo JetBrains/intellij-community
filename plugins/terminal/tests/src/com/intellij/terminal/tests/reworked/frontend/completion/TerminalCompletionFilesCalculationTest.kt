@@ -1,22 +1,32 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.frontend.completion
 
-import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.EelOsFamily
+import com.intellij.platform.eel.fs.separator
 import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.asEelPath
+import com.intellij.platform.eel.provider.asNioPath
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
+import com.intellij.platform.util.coroutines.childScope
 import com.intellij.terminal.completion.spec.ShellFileInfo
 import com.intellij.terminal.completion.spec.ShellFileInfo.Type.DIRECTORY
 import com.intellij.terminal.completion.spec.ShellFileInfo.Type.FILE
 import com.intellij.terminal.frontend.view.completion.ShellCommandExecutorReworked
-import com.intellij.testFramework.junit5.TestApplication
-import com.intellij.testFramework.junit5.TestDisposable
+import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
+import com.intellij.terminal.tests.reworked.frontend.completion.TerminalCompletionFixture.Companion.doWithCompletionFixture
+import com.intellij.terminal.tests.reworked.util.EchoingTerminalSession
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.intellij.testFramework.utils.io.createDirectory
 import com.intellij.testFramework.utils.io.createFile
-import com.intellij.testFramework.utils.io.deleteRecursively
-import com.intellij.util.SystemProperties
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
 import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.plugins.terminal.block.completion.TerminalCommandCompletionShowingMode
 import org.jetbrains.plugins.terminal.block.completion.spec.EEL_DESCRIPTOR_KEY
 import org.jetbrains.plugins.terminal.block.completion.spec.IS_REWORKED_KEY
 import org.jetbrains.plugins.terminal.block.completion.spec.ShellFileSystemSupport
@@ -24,26 +34,31 @@ import org.jetbrains.plugins.terminal.block.completion.spec.getChildFiles
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellDataGeneratorProcessExecutorImpl
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellFileSystemSupportImpl
 import org.jetbrains.plugins.terminal.block.completion.spec.impl.ShellRuntimeContextImpl
+import org.jetbrains.plugins.terminal.session.impl.TerminalStartupOptionsImpl
+import org.jetbrains.plugins.terminal.startup.TerminalProcessType
 import org.junit.jupiter.api.Test
-import java.io.File
+import org.junit.jupiter.params.ParameterizedClass
+import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.io.path.Path
-import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.name
 
 /**
- * Test for [org.jetbrains.plugins.terminal.block.completion.spec.getChildFiles] in Reworked Terminal.
+ * Tests [org.jetbrains.plugins.terminal.block.completion.spec.getChildFiles] in the Reworked Terminal across Eel environments.
  */
-@TestApplication
-internal class TerminalCompletionFilesCalculationTest {
-  @TestDisposable
-  private lateinit var testRootDisposable: Disposable
+@TerminalTestApplicationWithEel
+@ParameterizedClass
+internal class TerminalCompletionFilesCalculationTest(private val eelHolder: EelHolder) {
+  private val project: Project by projectFixture()
+  private val tempDir: Path by tempPathFixture()
+
+  private val separator: Char
+    get() = eelHolder.eel.fs.separator
 
   @Test
   fun `get child files by absolute path`() {
-    val root = createTempDirStructure()
-    val actualFiles = getChildFiles(root.toString(), root.toString())
+    val root = createTempDirStructure().asEelPath().toString()
+    val actualFiles = getChildFiles(root, root)
     val expectedFiles = listOf(
       fileInfo("file1.txt", FILE),
       fileInfo(".file2", FILE),
@@ -58,8 +73,8 @@ internal class TerminalCompletionFilesCalculationTest {
 
   @Test
   fun `get child files by relative path`() {
-    val root = createTempDirStructure()
-    val actualFiles = getChildFiles(root.toString(), "")
+    val root = createTempDirStructure().asEelPath().toString()
+    val actualFiles = getChildFiles(root, "")
     val expectedFiles = listOf(
       fileInfo("file1.txt", FILE),
       fileInfo(".file2", FILE),
@@ -74,8 +89,8 @@ internal class TerminalCompletionFilesCalculationTest {
 
   @Test
   fun `get child files from nested dir by a relative path`() {
-    val root = createTempDirStructure()
-    val actualFiles = getChildFiles(root.toString(), "dir2")
+    val root = createTempDirStructure().asEelPath().toString()
+    val actualFiles = getChildFiles(root, "dir2")
     val expectedFiles = listOf(
       fileInfo("nestedFile1.txt", FILE),
       fileInfo(".nestedFile2", FILE),
@@ -88,8 +103,8 @@ internal class TerminalCompletionFilesCalculationTest {
 
   @Test
   fun `get child files from nested dir by a relative path with trailing path separator`() {
-    val root = createTempDirStructure()
-    val actualFiles = getChildFiles(root.toString(), "dir2" + File.separator)
+    val root = createTempDirStructure().asEelPath().toString()
+    val actualFiles = getChildFiles(root, "dir2$separator")
     val expectedFiles = listOf(
       fileInfo("nestedFile1.txt", FILE),
       fileInfo(".nestedFile2", FILE),
@@ -102,16 +117,18 @@ internal class TerminalCompletionFilesCalculationTest {
 
   @Test
   fun `get child files from home related path`() {
-    val tempFile = createTempFileInUserHome()
-    val actualFiles = getChildFiles("/", "~")
-    assertThat(actualFiles).contains(fileInfo(tempFile.name, FILE))
+    withTempFileInUserHome { tempFile ->
+      val actualFiles = getChildFiles(tempDir.asEelPath().toString(), "~")
+      assertThat(actualFiles).contains(fileInfo(tempFile.name, FILE))
+    }
   }
 
   @Test
   fun `get child files from home related path with trailing path separator`() {
-    val tempFile = createTempFileInUserHome()
-    val actualFiles = getChildFiles("/", "~" + File.separator)
-    assertThat(actualFiles).contains(fileInfo(tempFile.name, FILE))
+    withTempFileInUserHome { tempFile ->
+      val actualFiles = getChildFiles(tempDir.asEelPath().toString(), "~$separator")
+      assertThat(actualFiles).contains(fileInfo(tempFile.name, FILE))
+    }
   }
 
   @Test
@@ -138,8 +155,44 @@ internal class TerminalCompletionFilesCalculationTest {
     assertThat(resolveRequestedDirectory("relBase", "dir2\\sub\\", windowsDescriptor)).isEqualTo("relBase\\dir2\\sub")
   }
 
-  private fun getChildFiles(currentDirectory: String, path: String): List<ShellFileInfo> = runBlocking {
-    val eelDescriptor = LocalEelDescriptor
+  @Test
+  fun `reworked terminal popup lists child directories of session Eel environment`(): Unit = timeoutRunBlocking(context = Dispatchers.EDT) {
+    val root = createTempDirStructure().asEelPath().toString()
+    val disposable = Disposer.newDisposable()
+    try {
+      val fixtureScope = childScope("TerminalCompletionFixture")
+      val startupOptions = TerminalStartupOptionsImpl(
+        shellCommand = listOf("/bin/zsh", "--login", "-i"),
+        workingDirectory = root,
+        envVariables = emptyMap(),
+        processType = TerminalProcessType.SHELL,
+        pid = null,
+      )
+      val session = EchoingTerminalSession(
+        startupOptions,
+        fixtureScope.childScope("EchoingTerminalSession"),
+        eelDescriptor = eelHolder.eel.descriptor,
+      )
+      doWithCompletionFixture(project, session, fixtureScope) { fixture ->
+        fixture.setCompletionOptions(
+          showPopupAutomatically = false,
+          showingMode = TerminalCommandCompletionShowingMode.ONLY_PARAMETERS,
+          parentDisposable = disposable,
+        )
+        fixture.awaitShellIntegrationFeaturesInitialized()
+        fixture.type("cd $root$separator")
+        fixture.callCompletionPopup()
+        assertThat(fixture.getLookupElements().map { it.lookupString })
+          .containsExactlyInAnyOrder("dir1$separator", "dir with spaces$separator", "dir2$separator")
+      }
+    }
+    finally {
+      Disposer.dispose(disposable)
+    }
+  }
+
+  private fun getChildFiles(currentDirectory: String, path: String): List<ShellFileInfo> = timeoutRunBlocking {
+    val eelDescriptor = eelHolder.eel.descriptor
     val processExecutor = ShellDataGeneratorProcessExecutorImpl(eelDescriptor, baseEnvVariables = emptyMap())
     val context = ShellRuntimeContextImpl(
       currentDirectory = currentDirectory,
@@ -148,14 +201,14 @@ internal class TerminalCompletionFilesCalculationTest {
       definedShellName = null,
       generatorCommandsRunner = ShellCommandExecutorReworked(processExecutor),
       generatorProcessExecutor = processExecutor,
-      fileSystemSupport = ShellFileSystemSupportImpl(eelDescriptor)
+      fileSystemSupport = ShellFileSystemSupportImpl(eelDescriptor),
     )
     context.putUserData(IS_REWORKED_KEY, true)
     context.putUserData(EEL_DESCRIPTOR_KEY, eelDescriptor)
     context.getChildFiles(path)
   }
 
-  private fun resolveRequestedDirectory(currentDirectory: String, path: String, descriptor: EelDescriptor): String? = runBlocking {
+  private fun resolveRequestedDirectory(currentDirectory: String, path: String, descriptor: EelDescriptor): String? = timeoutRunBlocking {
     var requestedPath: String? = null
     val fileSystemSupport = object : ShellFileSystemSupport {
       override suspend fun listDirectoryFiles(path: String): List<ShellFileInfo> {
@@ -185,8 +238,7 @@ internal class TerminalCompletionFilesCalculationTest {
   }
 
   private fun createTempDirStructure(): Path {
-    val root = createTempDirectory("terminal-completion")
-    Disposer.register(testRootDisposable) { root.deleteRecursively() }
+    val root = Files.createTempDirectory(tempDir, "terminal-completion")
     return root.apply {
       createFile("file1.txt")
       createFile(".file2")
@@ -202,11 +254,16 @@ internal class TerminalCompletionFilesCalculationTest {
     }
   }
 
-  private fun createTempFileInUserHome(): Path {
-    val userHome = Path(SystemProperties.getUserHome())
-    val tempFile = userHome.createFile("terminal-completion-test-file")
-    Disposer.register(testRootDisposable) { tempFile.deleteIfExists() }
-    return tempFile
+  private inline fun withTempFileInUserHome(block: (Path) -> Unit) {
+    val userHome = eelHolder.eel.userInfo.home.asNioPath()
+    Files.createDirectories(userHome)
+    val tempFile = Files.createTempFile(userHome, "terminal-completion-test-file-", "")
+    try {
+      block(tempFile)
+    }
+    finally {
+      tempFile.deleteIfExists()
+    }
   }
 
   private fun fileInfo(name: String, type: ShellFileInfo.Type): ShellFileInfo {

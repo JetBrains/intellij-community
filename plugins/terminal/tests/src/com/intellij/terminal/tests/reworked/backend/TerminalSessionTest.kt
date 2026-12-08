@@ -1,75 +1,74 @@
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.terminal.tests.reworked.backend
 
+import com.intellij.openapi.project.Project
+import com.intellij.platform.eel.path.EelPath
+import com.intellij.platform.eel.provider.asNioPath
+import com.intellij.platform.testFramework.junit5.eel.params.api.EelHolder
 import com.intellij.platform.util.coroutines.childScope
+import com.intellij.terminal.tests.eel.TerminalTestApplicationWithEel
+import com.intellij.terminal.tests.eel.util.withShellPath
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.ENTER_BYTES
 import com.intellij.terminal.tests.reworked.util.TerminalSessionTestUtil.awaitOutputEvent
-import com.intellij.testFramework.common.timeoutRunBlocking
-import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.projectFixture
+import com.intellij.util.io.awaitExit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
+import org.assertj.core.api.Assertions.assertThat
+import org.jetbrains.plugins.terminal.LocalTerminalTtyConnector
+import org.jetbrains.plugins.terminal.ShellTerminalWidget
 import org.jetbrains.plugins.terminal.session.impl.TerminalPromptFinishedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalSession
 import org.jetbrains.plugins.terminal.session.impl.TerminalSessionTerminatedEvent
 import org.jetbrains.plugins.terminal.session.impl.TerminalWriteBytesEvent
-import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.params.ParameterizedClass
-import org.junit.jupiter.params.provider.MethodSource
-import java.nio.file.Path
 import kotlin.time.Duration.Companion.seconds
 
-@TestApplication
-@ParameterizedClass(name = "{0}")
-@MethodSource("shells")
-internal class TerminalSessionTest(private val shellPath: Path) {
+@TerminalTestApplicationWithEel
+@ParameterizedClass
+internal class TerminalSessionTest(private val eelHolder: EelHolder) {
+  private val project: Project by projectFixture()
 
-  companion object {
-    private val projectFixture = projectFixture(openAfterCreation = true)
-
-    @JvmStatic
-    fun shells(): List<Path> {
-      return TerminalSessionTestUtil.getShellPaths()
-    }
-  }
-
-  @Test
-  fun `session emit TerminalSessionTerminatedEvent on exit`(): Unit = timeoutRunBlocking(10.seconds) {
-    val session = startTerminalSession(childScope("TerminalSession"))
+  @TestFactory
+  fun `session emit TerminalSessionTerminatedEvent on exit`() = withShellPath(eelHolder.eel, timeout = 30.seconds) { shellPath, _ ->
+    val (session, _) = startTerminalSession(shellPath, childScope("TerminalSession"))
 
     launch(start = CoroutineStart.UNDISPATCHED) {
-      // The test will be finished once we receive the event and continue execution here
-      // Otherwise, it will be failed by timeout.
+      // The test finishes once the session emits the termination event.
       session.awaitOutputEvent(TerminalSessionTerminatedEvent)
     }
 
     session.getInputChannel().send(TerminalWriteBytesEvent("exit".toByteArray() + ENTER_BYTES))
   }
 
-  @Test
-  fun `the cancellation of the session scope ends the process`(): Unit = timeoutRunBlocking(10.seconds) {
+  @TestFactory
+  fun `the cancellation of the session scope ends the process`() = withShellPath(eelHolder.eel, timeout = 30.seconds) { shellPath, _ ->
     val sessionScope = childScope("TerminalSession")
-    val session = startTerminalSession(sessionScope)
-    val process = ProcessHandle.of(session.processId).orElseThrow()
+    val (_, ttyConnector) = startTerminalSession(shellPath, sessionScope)
 
     sessionScope.cancel()
 
     // TerminalSessionsManager owns the process, so the end of the scope ends it. The timeout fails the test otherwise.
-    process.onExit().await()
+    ttyConnector.processHolder.ptyProcess.awaitExit()
   }
 
-  private suspend fun startTerminalSession(scope: CoroutineScope): TerminalSession {
-    TerminalSessionTestUtil.assumeCommandBlockShellIntegration(listOf(shellPath.toString()))
-    val session = TerminalSessionTestUtil.startTestTerminalSession(
-      projectFixture.get(),
+  private suspend fun startTerminalSession(shellPath: EelPath, scope: CoroutineScope): Pair<TerminalSession, LocalTerminalTtyConnector> {
+    val eel = eelHolder.eel
+    TerminalSessionTestUtil.assumeCommandBlockShellIntegration(listOf(shellPath.toString()), eel.descriptor)
+    val sessionResult = TerminalSessionTestUtil.startTestTerminalSession(
+      project,
       shellPath.toString(),
-      System.getProperty("user.home"),
-      scope
-    ).session
-    session.awaitOutputEvent(TerminalPromptFinishedEvent)
-    return session
+      eel.userInfo.home.asNioPath().toString(),
+      scope,
+    )
+    val ttyConnector = ShellTerminalWidget.getProcessTtyConnector(sessionResult.ttyConnector) as LocalTerminalTtyConnector
+    assertThat(ttyConnector.eelDescriptor).isEqualTo(eel.descriptor)
+    TerminalSessionTestUtil.assumeTestableProcess(ttyConnector.processHolder)
+    sessionResult.session.awaitOutputEvent(TerminalPromptFinishedEvent)
+    return sessionResult.session to ttyConnector
   }
 }
