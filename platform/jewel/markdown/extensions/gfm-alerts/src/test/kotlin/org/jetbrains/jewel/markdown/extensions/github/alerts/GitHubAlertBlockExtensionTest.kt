@@ -15,9 +15,9 @@ import org.jetbrains.jewel.markdown.extensions.github.alerts.AlertBlock.Importan
 import org.jetbrains.jewel.markdown.extensions.github.alerts.AlertBlock.Note
 import org.jetbrains.jewel.markdown.extensions.github.alerts.AlertBlock.Tip
 import org.jetbrains.jewel.markdown.extensions.github.alerts.AlertBlock.Warning
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 public class GitHubAlertBlockExtensionTest {
     private val parser = Parser.builder().extensions(listOf(GitHubAlertProcessorExtension.parserExtension)).build()
@@ -35,27 +35,27 @@ public class GitHubAlertBlockExtensionTest {
                 .trimMargin()
         val parsed = parser.parse(rawMarkdown)
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
-        assertTrue("Parsed node should be a Note node, but was ${firstChild.javaClass.name}", firstChild is Note)
+        assertTrue(firstChild is Note, "Parsed node should be a Note node, but was ${firstChild.javaClass.name}")
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         (firstContent as Paragraph)
         assertEquals(
-            "Content text should be parsed correctly\n",
             "Highlights information that users should take into account, even when skimming.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly\n",
         )
     }
 
@@ -70,26 +70,26 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
-        assertTrue("Parsed node should be a Tip node, but was ${firstChild.javaClass.name}", firstChild is Tip)
+        assertTrue(firstChild is Tip, "Parsed node should be a Tip node, but was ${firstChild.javaClass.name}")
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly.\n",
             "Optional information to help a user be more successful.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly.\n",
         )
     }
 
@@ -104,29 +104,29 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
         assertTrue(
-            "Parsed node should be a Important node, but was ${firstChild.javaClass.name}",
             firstChild is Important,
+            "Parsed node should be a Important node, but was ${firstChild.javaClass.name}",
         )
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly.\n",
             "Crucial information necessary for users to succeed.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly.\n",
         )
     }
 
@@ -141,26 +141,26 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
-        assertTrue("Parsed node should be a Warning node, but was ${firstChild.javaClass.name}", firstChild is Warning)
+        assertTrue(firstChild is Warning, "Parsed node should be a Warning node, but was ${firstChild.javaClass.name}")
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly.\n",
             "Critical content demanding immediate user attention due to potential risks.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly.\n",
         )
     }
 
@@ -175,26 +175,26 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
-        assertTrue("Parsed node should be a Caution node, but was ${firstChild.javaClass.name}", firstChild is Caution)
+        assertTrue(firstChild is Caution, "Parsed node should be a Caution node, but was ${firstChild.javaClass.name}")
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly.\n",
             "Negative potential consequences of an action.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly.\n",
         )
     }
 
@@ -209,26 +209,26 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
-        assertTrue("Parsed node should be a Note node, but was ${firstChild.javaClass.name}", firstChild is Note)
+        assertTrue(firstChild is Note, "Parsed node should be a Note node, but was ${firstChild.javaClass.name}")
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly\n",
             "Highlights information that users should take into account, even when skimming.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly\n",
         )
     }
 
@@ -243,26 +243,26 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
-        assertTrue("Parsed node should be a Tip node, but was ${firstChild.javaClass.name}", firstChild is Tip)
+        assertTrue(firstChild is Tip, "Parsed node should be a Tip node, but was ${firstChild.javaClass.name}")
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly.\n",
             "Optional information to help a user be more successful.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly.\n",
         )
     }
 
@@ -277,29 +277,29 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
         assertTrue(
-            "Parsed node should be a Important node, but was ${firstChild.javaClass.name}",
             firstChild is Important,
+            "Parsed node should be a Important node, but was ${firstChild.javaClass.name}",
         )
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly.\n",
             "Crucial information necessary for users to succeed.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly.\n",
         )
     }
 
@@ -314,26 +314,26 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
-        assertTrue("Parsed node should be a Warning node, but was ${firstChild.javaClass.name}", firstChild is Warning)
+        assertTrue(firstChild is Warning, "Parsed node should be a Warning node, but was ${firstChild.javaClass.name}")
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly.\n",
             "Critical content demanding immediate user attention due to potential risks.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly.\n",
         )
     }
 
@@ -348,26 +348,26 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
-        assertTrue("Parsed node should be a Caution node, but was ${firstChild.javaClass.name}", firstChild is Caution)
+        assertTrue(firstChild is Caution, "Parsed node should be a Caution node, but was ${firstChild.javaClass.name}")
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly.\n",
             "Negative potential consequences of an action.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly.\n",
         )
     }
 
@@ -384,26 +384,26 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
-        assertTrue("Parsed node should be a Caution node, but was ${firstChild.javaClass.name}", firstChild is Caution)
+        assertTrue(firstChild is Caution, "Parsed node should be a Caution node, but was ${firstChild.javaClass.name}")
 
         val contents = firstChild.children
-        assertEquals("Parsed node should only have one direct child", 1, contents.size)
+        assertEquals(1, contents.size, "Parsed node should only have one direct child")
 
         val firstContent = contents.first()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals(
-            "Content text should be parsed correctly.\n",
             "Negative potential consequences of an action.",
             renderer.render(firstContent),
+            "Content text should be parsed correctly.\n",
         )
     }
 
@@ -418,15 +418,15 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
         assertTrue(
-            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
             firstChild is BlockQuote,
+            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
         )
     }
 
@@ -442,15 +442,15 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
         assertTrue(
-            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
             firstChild is BlockQuote,
+            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
         )
     }
 
@@ -465,15 +465,15 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
         assertTrue(
-            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
             firstChild is BlockQuote,
+            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
         )
     }
 
@@ -488,15 +488,15 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
         assertTrue(
-            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
             firstChild is BlockQuote,
+            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
         )
     }
 
@@ -510,15 +510,15 @@ public class GitHubAlertBlockExtensionTest {
                     .trimMargin()
             )
 
-        assertTrue("Parse result is not a document", parsed is Document)
+        assertTrue(parsed is Document, "Parse result is not a document")
 
         val children = parsed.children
-        assertEquals("Parsed document should only have one direct child", 1, children.size)
+        assertEquals(1, children.size, "Parsed document should only have one direct child")
 
         val firstChild = children.first()
         assertTrue(
-            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
             firstChild is BlockQuote,
+            "Parsed node should be a BlockQuote node, but was ${firstChild.javaClass.name}",
         )
     }
 
@@ -529,23 +529,23 @@ public class GitHubAlertBlockExtensionTest {
             val parsed = parser.parse(input)
             val firstChild = parsed.children.single()
             assertTrue(
-                "Expected BulletList for '$input', but was ${firstChild.javaClass.name}",
                 firstChild is BulletList,
+                "Expected BulletList for '$input', but was ${firstChild.javaClass.name}",
             )
             val listItem = firstChild.children.single()
-            assertTrue("Expected ListItem, but was ${listItem.javaClass.name}", listItem is ListItem)
+            assertTrue(listItem is ListItem, "Expected ListItem, but was ${listItem.javaClass.name}")
             val paragraph = listItem.children.single()
             assertEquals("}", renderer.render(paragraph))
         }
 
         val orderedParsed = parser.parse("1.\t}")
         val orderedList = orderedParsed.children.single()
-        assertTrue("Expected OrderedList, but was ${orderedList.javaClass.name}", orderedList is OrderedList)
+        assertTrue(orderedList is OrderedList, "Expected OrderedList, but was ${orderedList.javaClass.name}")
         assertEquals("}", renderer.render(orderedList.children.single().children.single()))
 
         val quoteParsed = parser.parse(">\t}")
         val blockQuote = quoteParsed.children.single()
-        assertTrue("Expected BlockQuote, but was ${blockQuote.javaClass.name}", blockQuote is BlockQuote)
+        assertTrue(blockQuote is BlockQuote, "Expected BlockQuote, but was ${blockQuote.javaClass.name}")
         assertEquals("}", renderer.render(blockQuote.children.single()))
     }
 
@@ -561,12 +561,12 @@ public class GitHubAlertBlockExtensionTest {
             )
 
         val firstChild = parsed.children.single()
-        assertTrue("Parsed node should be a Note node, but was ${firstChild.javaClass.name}", firstChild is Note)
+        assertTrue(firstChild is Note, "Parsed node should be a Note node, but was ${firstChild.javaClass.name}")
 
         val firstContent = firstChild.children.single()
         assertTrue(
-            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
             firstContent is Paragraph,
+            "Parsed content should be a Paragraph, but was ${firstContent.javaClass.name}",
         )
         assertEquals("Indented alert content.", renderer.render(firstContent))
     }
@@ -584,8 +584,8 @@ public class GitHubAlertBlockExtensionTest {
 
         val firstChild = parsed.children.single()
         assertTrue(
-            "Parsed node should be an IndentedCodeBlock, but was ${firstChild.javaClass.name}",
             firstChild is IndentedCodeBlock,
+            "Parsed node should be an IndentedCodeBlock, but was ${firstChild.javaClass.name}",
         )
     }
 
@@ -594,13 +594,13 @@ public class GitHubAlertBlockExtensionTest {
         val parsed = parser.parse("-\t> [!NOTE]\n \t> Alert inside list item.")
 
         val bulletList = parsed.children.single()
-        assertTrue("Expected BulletList, but was ${bulletList.javaClass.name}", bulletList is BulletList)
+        assertTrue(bulletList is BulletList, "Expected BulletList, but was ${bulletList.javaClass.name}")
 
         val listItem = bulletList.children.single()
-        assertTrue("Expected ListItem, but was ${listItem.javaClass.name}", listItem is ListItem)
+        assertTrue(listItem is ListItem, "Expected ListItem, but was ${listItem.javaClass.name}")
 
         val alert = listItem.children.single()
-        assertTrue("Expected Note, but was ${alert.javaClass.name}", alert is Note)
+        assertTrue(alert is Note, "Expected Note, but was ${alert.javaClass.name}")
 
         val paragraph = alert.children.single()
         assertEquals("Alert inside list item.", renderer.render(paragraph))

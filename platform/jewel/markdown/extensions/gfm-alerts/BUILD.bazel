@@ -103,7 +103,7 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//platform/jewel/markdown/core",
         "//libraries/compose-foundation-desktop-junit:compose-foundation-desktop-junit_test_lib",
-        "//libraries/junit4",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.platform.jewel.markdown.extensions.gfmAlerts.tests` end
