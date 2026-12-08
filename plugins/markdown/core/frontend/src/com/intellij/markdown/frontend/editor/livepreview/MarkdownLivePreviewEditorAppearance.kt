@@ -71,7 +71,7 @@ internal val LIVE_PREVIEW_GRAY_FENCE_KEYS: Set<TextAttributesKey> =
  * While live preview is on, a reset of the font size goes back to the `Preview font size`.
  * Hides line numbers, indent guides, the right margin and the line between the gutter and the text while live preview is on.
  * While live preview is on, hides the gutter icon of an alert title.
- * Adds a padding of three times the font size above the first line while live preview is on, except in a diff.
+ * Adds a padding of two times the font size above the first line while live preview is on, except in a diff.
  * A change of the font size updates the padding.
  * Keeps the caret out of the virtual space after the end of a line while live preview is on.
  * Restores the font of the global scheme and the saved settings from before live preview when live preview turns off.
@@ -83,7 +83,7 @@ internal val LIVE_PREVIEW_GRAY_FENCE_KEYS: Set<TextAttributesKey> =
  * A wrapped code line starts under the code, after the padding of the code fence.
  * While live preview is on, the markers and the language of a code fence are gray and plain, so the header of the block stays quiet.
  * The gray is the color of a line comment.
- * While live preview is on, the text takes a centered column of 65 font sizes, or the full width of a narrower editor.
+ * While live preview is on, the text takes a centered column of 55 font sizes, or the full width of a narrower editor.
  * The column is centered in the full editor width, so the gutter is a part of the left margin.
  */
 internal class MarkdownLivePreviewEditorAppearance private constructor(
@@ -328,8 +328,8 @@ internal class MarkdownLivePreviewEditorAppearance private constructor(
   companion object {
     private val KEY = Key.create<MarkdownLivePreviewEditorAppearance>("markdown.live.preview.appearance")
 
-    private const val TOP_PADDING_HEIGHT_EM = 3f
-    private const val TEXT_COLUMN_WIDTH_EM = 65
+    private const val TOP_PADDING_HEIGHT_EM = 2f
+    private const val TEXT_COLUMN_WIDTH_EM = 55
 
     private val ALERT_GUTTER_ICON_FILTER_KEY = Key.create<EditorHighlightingPredicate>("markdown.live.preview.alert.gutter.icon.filter")
     private val ALERT_GUTTER_ICON_FILTER = EditorHighlightingPredicate { it.gutterIconRenderer == null || !it.isAlertTitle() }
