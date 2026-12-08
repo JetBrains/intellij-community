@@ -28,6 +28,7 @@
 
     <virtualFileCustomDataConsumer implementation="com.intellij.lang.properties.PropertiesCodeStyleSettingsCustomDataSynchronizer"/>
     <lang.formatter language="Properties" implementationClass="com.intellij.lang.properties.formatting.PropertiesFormattingModelBuilder"/>
+    <postFormatProcessor implementation="com.intellij.lang.properties.formatting.PropertiesContinuationIndentPostFormatProcessor"/>
 
     <lang.syntaxHighlighter language="Properties" implementationClass="com.intellij.lang.properties.PropertiesHighlighterImpl"/>
     <lang.commenter language="Properties" implementationClass="com.intellij.lang.properties.PropertiesCommenter"/>

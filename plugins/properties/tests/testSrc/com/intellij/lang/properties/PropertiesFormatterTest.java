@@ -17,20 +17,26 @@ package com.intellij.lang.properties;
 
 import com.intellij.application.options.CodeStyle;
 import com.intellij.ide.impl.OpenProjectTask;
+import com.intellij.lang.properties.psi.PropertiesFile;
 import com.intellij.lang.properties.psi.codeStyle.PropertiesCodeStyleSettings;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.project.Project;
+import com.intellij.psi.codeStyle.CodeStyleManager;
 import com.intellij.psi.codeStyle.CodeStyleSettings;
 import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
 import com.intellij.psi.formatter.FormatterTestUtil;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
 import com.intellij.testFramework.junit5.TestApplication;
 import com.intellij.testFramework.junit5.fixture.TestFixture;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightModuleFixture;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author Dmitry Batkovich
@@ -45,6 +51,8 @@ public class PropertiesFormatterTest {
   private Project project;
   private CommonCodeStyleSettings mySettings;
   private PropertiesCodeStyleSettings myCustomSettings;
+  private CommonCodeStyleSettings.IndentOptions myIndentOptions;
+  private CommonCodeStyleSettings.IndentOptions mySavedIndentOptions;
 
   @BeforeEach
   void setUp() {
@@ -56,6 +64,13 @@ public class PropertiesFormatterTest {
     mySettings.ALIGN_GROUP_FIELD_DECLARATIONS = false;
     myCustomSettings.SPACES_AROUND_KEY_VALUE_DELIMITER = false;
     myCustomSettings.KEEP_BLANK_LINES = false;
+    myIndentOptions = settings.getIndentOptions(PropertiesFileType.INSTANCE);
+    mySavedIndentOptions = (CommonCodeStyleSettings.IndentOptions)myIndentOptions.clone();
+  }
+
+  @AfterEach
+  void tearDown() {
+    myIndentOptions.copyFrom(mySavedIndentOptions);
   }
 
   @Test
@@ -140,6 +155,40 @@ public class PropertiesFormatterTest {
                  key1=value1
                  key2=value2
                  """);
+  }
+
+  @Test
+  public void testTabIndentOfContinuationLines() {
+    myIndentOptions.USE_TAB_CHARACTER = false;
+    myIndentOptions.TAB_SIZE = 4;
+    doTextTest("key=first\\\n\tsecond\\\n  \tthird\\\n\t  fourth",
+               "key=first\\\n    second\\\n    third\\\n      fourth");
+  }
+
+  @Test
+  public void testSpaceIndentOfContinuationLinesWithTabs() {
+    myIndentOptions.USE_TAB_CHARACTER = true;
+    myIndentOptions.TAB_SIZE = 4;
+    doTextTest("key=first\\\n    second\\\n      third",
+               "key=first\\\n\tsecond\\\n\t  third");
+  }
+
+  @Test
+  public void testWhitespaceInValueIsKept() {
+    myIndentOptions.USE_TAB_CHARACTER = false;
+    doTextTest("key=a\tb\\\n    c\td\nkey2=x\\\\\n\ty=z",
+               "key=a\tb\\\n    c\td\nkey2=x\\\\\ny=z");
+  }
+
+  @Test
+  public void testIndentOfContinuationLinesOnReformatOfProperty() {
+    myIndentOptions.USE_TAB_CHARACTER = false;
+    myIndentOptions.TAB_SIZE = 4;
+    PropertiesFile file = (PropertiesFile)FormatterTestUtil.createFile(project, "before.properties", "key=a\\\n\tb\nkey2=c\\\n\td");
+    WriteCommandAction.runWriteCommandAction(project, () -> {
+      CodeStyleManager.getInstance(project).reformat(file.getProperties().get(0).getPsiElement());
+    });
+    assertEquals("key=a\\\n    b\nkey2=c\\\n\td", ReadAction.computeBlocking(() -> file.getContainingFile().getText()));
   }
 
   private void doTextTest(String text) {
