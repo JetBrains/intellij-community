@@ -88,14 +88,17 @@ internal class RecentLocationsDataModel(
     }
     else {
       val maxPlaces = UISettings.getInstance().recentLocationsLimit
-      // Each project has its own history, the newest place last. A place can have no timestamp, so the stable sort keeps
-      // the order of a history for such places, and one history alone keeps its order.
-      val places = projects.flatMap { project ->
-        val projectPlaces = if (changed) IdeDocumentHistory.getInstance(project).changePlaces else IdeDocumentHistory.getInstance(project).backPlaces
-        projectPlaces.asReversed().map { project to it }
-      }.let { all -> if (projects.size == 1) all else all.sortedByDescending { (_, place) -> place.timeStamp } }
-      for ((project, place) in places) {
-        // each project opens and removes its own places, so the same place of two projects gives two items
+      val owners = LinkedHashMap<PlaceInfo, Project>()
+      for (project in projects) {
+        val history = IdeDocumentHistory.getInstance(project)
+        val places = if (changed) history.changePlaces else history.backPlaces
+        for (place in places.asReversed()) {
+          owners.putIfAbsent(place, place.project ?: project)
+        }
+      }
+      val places = if (projects.size == 1) owners.entries else owners.entries.sortedByDescending { it.key.timeStamp }
+      for ((place, project) in places) {
+        if (place.isProjectGone || project !in projects) continue
         val history = IdeDocumentHistory.getInstance(project)
         if (result.none { it.project === project && history.isSame(place, it.info) }) {
           result.add(newLocationItem(project, place) ?: continue)
@@ -155,7 +158,10 @@ internal class RecentLocationsDataModel(
     for (item in items) {
       val ideDocumentHistory = IdeDocumentHistory.getInstance(item.project)
       val places = if (isChanged) ideDocumentHistory.changePlaces else ideDocumentHistory.backPlaces
-      for (place in places.filter { ideDocumentHistory.isSame(it, item.info) }) {
+      val matches = places.filter { place ->
+        !place.isProjectGone && (place.project ?: item.project) === item.project && ideDocumentHistory.isSame(place, item.info)
+      }
+      for (place in matches) {
         if (isChanged) {
           ideDocumentHistory.removeChangePlace(place)
         }
