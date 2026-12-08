@@ -152,19 +152,19 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/codeInsight/unwrapAndRemove/unwrapFunctionParameter", testMethodName = "doTestFunctionParameterUnwrapper")
         }
 
-        testClass<AbstractFirSlicerTreeTest> {
+        testClass<AbstractFirSlicerTreeTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/slicer", excludedDirectories = listOf("mpp"))
         }
 
-        testClass<AbstractFirSlicerLeafGroupingTest> {
+        testClass<AbstractFirSlicerLeafGroupingTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/slicer/inflow", flatten = true)
         }
 
-        testClass<AbstractFirSlicerNullnessGroupingTest> {
+        testClass<AbstractFirSlicerNullnessGroupingTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/slicer/inflow", flatten = true)
         }
 
-        testClass<AbstractFirSlicerMultiplatformTest> {
+        testClass<AbstractFirSlicerMultiplatformTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/slicer/mpp", isRecursive = false, pattern = DIRECTORY)
         }
 
@@ -241,7 +241,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/codeInsight/renderingKDoc")
         }
 
-        testClass<AbstractFirHierarchyTest> {
+        testClass<AbstractFirHierarchyTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/hierarchy/calls/callers", pattern = DIRECTORY, isRecursive = false, testMethodName = "doCallerHierarchyTest")
             model("../../../idea/tests/testData/hierarchy/calls/callersJava", pattern = DIRECTORY, isRecursive = false, testMethodName = "doCallerJavaHierarchyTest")
             model("../../../idea/tests/testData/hierarchy/calls/calleesJava", pattern = DIRECTORY, isRecursive = false, testMethodName = "doCalleeJavaHierarchyTest")
@@ -253,11 +253,11 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
         }
 
 
-        testClass<AbstractFirHierarchyWithLibTest> {
+        testClass<AbstractFirHierarchyWithLibTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/hierarchy/withLib", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractHierarchyMultiplatformTest> {
+        testClass<AbstractHierarchyMultiplatformTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/hierarchy/kmp/type", testMethodName = "doSubClassHierarchyTest")
             model("../../../idea/tests/testData/hierarchy/kmp/superType", testMethodName = "doSuperClassHierarchyTest")
             model("../../../idea/tests/testData/hierarchy/kmp/method", testMethodName = "doMethodHierarchyTest")

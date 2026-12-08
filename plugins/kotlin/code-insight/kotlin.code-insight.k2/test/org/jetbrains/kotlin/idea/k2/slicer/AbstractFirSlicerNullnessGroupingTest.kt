@@ -1,32 +1,39 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.k2.slicer
 
-import com.intellij.slicer.SliceLanguageSupportProvider
-import com.intellij.testFramework.common.runAll
 import com.intellij.testFramework.runInEdtAndWait
-import org.jetbrains.kotlin.idea.codeInsight.slicer.HackedSliceNullnessAnalyzerBase
 import org.jetbrains.kotlin.idea.k2.codeinsight.slicer.KotlinSliceProvider
-import org.jetbrains.kotlin.idea.slicer.AbstractSlicerNullnessGroupingTest
+import org.jetbrains.kotlin.idea.slicer.KotlinSlicerTester
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.test.util.invalidateCaches
-import java.io.File
+import org.junit.jupiter.api.AfterEach
 
-abstract class AbstractFirSlicerNullnessGroupingTest: AbstractSlicerNullnessGroupingTest() {
-    override fun createNullnessAnalyzer(sliceProvider: SliceLanguageSupportProvider): HackedSliceNullnessAnalyzerBase {
-        return (sliceProvider as KotlinSliceProvider).nullnessAnalyzer
-    }
+/**
+ * Runs the nullness grouping tests of [KotlinSlicerTester] with the nullness analyzer of [KotlinSliceProvider].
+ */
+abstract class AbstractFirSlicerNullnessGroupingTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture)
 
-    override fun getResultsFile(path: String): File {
-        val file = File(path.replace(".kt", ".k2.nullnessGroups.txt"))
-        if (file.exists()) {
-            return file
-        }
-        return super.getResultsFile(path)
-    }
-
-    override fun tearDown() {
-        runAll(
-            { runInEdtAndWait { project.invalidateCaches() } },
-            { super.tearDown() }
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest(
+            { KotlinSlicerTester(fixture).doNullnessGroupingTest(it) { sliceProvider -> (sliceProvider as KotlinSliceProvider).nullnessAnalyzer } },
+            javaClass,
+            testDataFilePath,
         )
+    }
+
+    @AfterEach
+    fun invalidateProjectCaches() {
+        runInEdtAndWait { fixture.project.invalidateCaches() }
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }
