@@ -1,4 +1,4 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.jarRepository;
 
 import com.intellij.icons.AllIcons;
@@ -292,7 +292,7 @@ public final class RepositoryAttachDialog extends DialogWrapper {
       .withTitle(JavaUiBundle.message("file.chooser.directory.for.downloaded.libraries.title"))
       .withDescription(JavaUiBundle.message("file.chooser.directory.for.downloaded.libraries.description"))
       .withEnvironmentRestricted(true);
-    descriptor.putUserData(FileChooserDialog.PREFER_LAST_OVER_TO_SELECT, Boolean.TRUE);
+    descriptor.putUserData(FileChooserDialog.PREFER_LAST_OVER_EXPLICIT, Boolean.TRUE);
     myDirectoryField.addBrowseFolderListener(project, descriptor);
     updateInfoLabel();
     myDownloadOptionsPanel.setVisible(mode == Mode.DOWNLOAD);

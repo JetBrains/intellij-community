@@ -134,17 +134,18 @@ abstract class RunAnythingChooseContextAction(private val containingPanel: JPane
       ApplicationManager.getApplication().invokeLater {
         val project = e.project!!
         val descriptor = FileChooserDescriptorFactory.createSingleFolderDescriptor().also { it.isForcedToUseIdeaFileChooser = true }
-        FileChooserFactory.getInstance().createPathChooser(descriptor, project, e.dataContext.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT))
-          .choose(project.guessProjectDir()) {
-            val recentDirectories = RunAnythingContextRecentDirectoryCache.getInstance(project).state.paths
-            val path = it.single().path
-            if (recentDirectories.size >= Registry.intValue("run.anything.context.recent.directory.number")) {
-              recentDirectories.removeAt(0)
-            }
-            recentDirectories.add(path)
+        val files = FileChooserFactory.getInstance()
+          .createFileChooser(descriptor, project, e.dataContext.getData(PlatformCoreDataKeys.CONTEXT_COMPONENT))
+          .choose(project, project.guessProjectDir())
+        val file = files.singleOrNull() ?: return@invokeLater
+        val recentDirectories = RunAnythingContextRecentDirectoryCache.getInstance(project).state.paths
+        val path = file.path
+        if (recentDirectories.size >= Registry.intValue("run.anything.context.recent.directory.number")) {
+          recentDirectories.removeAt(0)
+        }
+        recentDirectories.add(path)
 
-            selectedContext = RecentDirectoryContext(path)
-          }
+        selectedContext = RecentDirectoryContext(path)
       }
     }
   }

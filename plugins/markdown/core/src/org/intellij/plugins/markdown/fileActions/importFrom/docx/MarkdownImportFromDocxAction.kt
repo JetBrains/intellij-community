@@ -1,4 +1,4 @@
-// Copyright 2000-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.intellij.plugins.markdown.fileActions.importFrom.docx
 
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -6,7 +6,7 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
-import com.intellij.openapi.fileChooser.PathChooserDialog
+import com.intellij.openapi.fileChooser.FileChooserDialog
 import com.intellij.openapi.vfs.VirtualFile
 import org.intellij.plugins.markdown.MarkdownBundle
 import org.intellij.plugins.markdown.extensions.jcef.commandRunner.TrustedProjectUtil
@@ -18,7 +18,7 @@ internal class MarkdownImportFromDocxAction : AnAction() {
     val project = event.project ?: return
     val descriptor = FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
       .withExtensionFilter(MarkdownDocxExportProvider.format.extension)
-      .apply { putUserData(PathChooserDialog.PREFER_LAST_OVER_EXPLICIT, null) }
+      .apply { putUserData(FileChooserDialog.PREFER_LAST_OVER_EXPLICIT, null) }
 
     TrustedProjectUtil.executeIfTrusted(project) {
       FileChooser.chooseFiles(descriptor, project, null) { files: List<VirtualFile> ->

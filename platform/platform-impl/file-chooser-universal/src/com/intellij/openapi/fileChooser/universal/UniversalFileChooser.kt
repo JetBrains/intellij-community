@@ -35,6 +35,7 @@ import com.intellij.openapi.fileChooser.impl.FileChooserUsageCollector
 import com.intellij.openapi.fileChooser.impl.FileChooserUtil
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooser.Panel
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooser.toVirtualFile
+import com.intellij.openapi.fileChooser.universal.UniversalFileChooser.validateChosenFiles
 import com.intellij.openapi.fileChooser.universal.UniversalFileChooserContributor.MountStatus
 import com.intellij.openapi.observable.util.whenDisposed
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
@@ -199,7 +200,8 @@ object UniversalFileChooser {
       return chosen.toArray(VirtualFile.EMPTY_ARRAY)
     }
 
-    override fun choose(toSelect: VirtualFile?, callback: Consumer<in MutableList<VirtualFile>>) {
+    @Suppress("OVERRIDE_DEPRECATION", "UsagesOfObsoleteApi")
+    override fun choose(toSelect: VirtualFile?, callback: Consumer<in List<VirtualFile>>) {
       val explicit = toSelect?.let { toNioPathForPreselect(it) }
       deliverChosenFiles(
         chosen = chooseWithValidation(explicit),
@@ -767,7 +769,7 @@ object UniversalFileChooser {
       // stored per project, and for the default project it can come from an unrelated chooser
       // whose environment is not shown here (see IJPL-254193).
       val last = NioFileChooserUtil.getLastOpenedPath(project)?.takeIf { effectiveContributors.findOwner(it) != null }
-      if (last != null && (toSelect == null || preferLast || descriptor.getUserData(PathChooserDialog.PREFER_LAST_OVER_EXPLICIT) == true)) {
+      if (last != null && (toSelect == null || preferLast || descriptor.getUserData(FileChooserDialog.PREFER_LAST_OVER_EXPLICIT) == true)) {
         LOG.debug { "Panel.pathToSelect: the last opened path $last, toSelect=$toSelect, preferLast=$preferLast" }
         return last
       }

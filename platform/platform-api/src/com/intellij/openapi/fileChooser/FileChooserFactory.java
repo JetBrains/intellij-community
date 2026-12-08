@@ -23,9 +23,6 @@ public abstract class FileChooserFactory {
     @Nullable Component parent
   );
 
-  /// @deprecated use [#createFileChooser] instead.
-  @Deprecated(forRemoval = true)
-  @SuppressWarnings("removal")
   public abstract @NotNull PathChooserDialog createPathChooser(
     @NotNull FileChooserDescriptor descriptor,
     @Nullable Project project,

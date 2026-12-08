@@ -1,4 +1,4 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide
 
 import com.intellij.application.options.editor.CheckboxDescriptor
@@ -7,7 +7,7 @@ import com.intellij.ide.ui.search.BooleanOptionDescription
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.extensions.ExtensionPointName
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
-import com.intellij.openapi.fileChooser.PathChooserDialog
+import com.intellij.openapi.fileChooser.FileChooserDialog
 import com.intellij.openapi.help.HelpManager
 import com.intellij.openapi.options.BackedByPersistentState
 import com.intellij.openapi.options.BoundCompositeSearchableConfigurable
@@ -134,7 +134,7 @@ internal class GeneralSettingsConfigurable(private val project: Project) :
         if (showDefaultProjectDirectory) {
           row(IdeUICustomization.getInstance().projectMessage("settings.general.default.directory")) {
             textFieldWithBrowseButton(project = project, fileChooserDescriptor = FileChooserDescriptorFactory.createSingleFolderDescriptor()
-                                        .also { it.putUserData(PathChooserDialog.PREFER_LAST_OVER_EXPLICIT, false) })
+                                        .also { it.putUserData(FileChooserDialog.PREFER_LAST_OVER_EXPLICIT, false) })
               .bindText(GeneralLocalSettings.getInstance()::defaultProjectDirectory)
               .columns(COLUMNS_MEDIUM)
               .comment(IdeBundle.message("settings.general.directory.preselected"), 80)

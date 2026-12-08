@@ -12,6 +12,7 @@ import com.intellij.openapi.fileChooser.FileSaverDescriptor;
 import com.intellij.openapi.fileChooser.FileSaverDialog;
 import com.intellij.openapi.fileChooser.FileTextField;
 import com.intellij.openapi.fileChooser.NioFileChooserDialog;
+import com.intellij.openapi.fileChooser.PathChooserDialog;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -34,8 +35,7 @@ public class FileChooserFactoryImpl extends FileChooserFactory {
   }
 
   @Override
-  @SuppressWarnings({"removal", "UnnecessaryFullyQualifiedName"})
-  public com.intellij.openapi.fileChooser.@NotNull PathChooserDialog createPathChooser(
+  public @NotNull PathChooserDialog createPathChooser(
     @NotNull FileChooserDescriptor descriptor,
     @Nullable Project project,
     @Nullable Component parent
@@ -78,10 +78,10 @@ public class FileChooserFactoryImpl extends FileChooserFactory {
     return getService().createSaveFileDialog(descriptor, parent);
   }
 
-  /// @deprecated use [#createFileChooser] instead.
+  /// @deprecated use [#createPathChooser] instead.
   @Deprecated(forRemoval = true)
-  @SuppressWarnings({"removal", "UnnecessaryFullyQualifiedName"})
-  public static com.intellij.openapi.fileChooser.PathChooserDialog createNativePathChooserIfEnabled(
+  @SuppressWarnings("removal")
+  public static PathChooserDialog createNativePathChooserIfEnabled(
     @NotNull FileChooserDescriptor descriptor,
     @Nullable Project project,
     @Nullable Component parent

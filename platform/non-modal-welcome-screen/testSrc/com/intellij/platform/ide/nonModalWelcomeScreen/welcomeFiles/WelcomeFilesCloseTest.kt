@@ -18,10 +18,10 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.application.UiWithModelAccess
 import com.intellij.openapi.application.edtWriteAction
 import com.intellij.openapi.fileChooser.FileChooserDescriptor
+import com.intellij.openapi.fileChooser.FileChooserDialog
 import com.intellij.openapi.fileChooser.FileChooserFactory
 import com.intellij.openapi.fileChooser.FileSaverDescriptor
 import com.intellij.openapi.fileChooser.FileSaverDialog
-import com.intellij.openapi.fileChooser.PathChooserDialog
 import com.intellij.openapi.fileChooser.impl.FileChooserFactoryImpl
 import com.intellij.openapi.fileEditor.FileEditorManagerKeys
 import com.intellij.openapi.fileEditor.impl.EditorWindow
@@ -470,8 +470,8 @@ internal class WelcomeFilesCloseTest {
    */
   private fun replacePathChooser(targetDir: VirtualFile) {
     val factory = object : FileChooserFactoryImpl() {
-      override fun createPathChooser(descriptor: FileChooserDescriptor, project: Project?, parent: Component?): PathChooserDialog {
-        return PathChooserDialog { _, callback -> callback.consume(listOf(targetDir)) }
+      override fun createFileChooser(descriptor: FileChooserDescriptor, project: Project?, parent: Component?): FileChooserDialog {
+        return FileChooserDialog { _, _ -> arrayOf(targetDir) }
       }
     }
     ApplicationManager.getApplication().replaceService(FileChooserFactory::class.java, factory, disposable)

@@ -68,6 +68,7 @@ final class NativeFileChooserDialogImpl implements FileChooserDialog, PathChoose
   }
 
   @Override
+  @SuppressWarnings("removal")
   public void choose(@Nullable VirtualFile toSelect, @SuppressWarnings("UsagesOfObsoleteApi") @NotNull Consumer<? super List<VirtualFile>> callback) {
     if (toSelect != null) {
       if (toSelect.isDirectory()) {

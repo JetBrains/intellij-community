@@ -12,6 +12,7 @@ import com.intellij.openapi.fileChooser.FileSaverDescriptor;
 import com.intellij.openapi.fileChooser.FileSaverDialog;
 import com.intellij.openapi.fileChooser.FileTextField;
 import com.intellij.openapi.fileChooser.NioFileChooserDialog;
+import com.intellij.openapi.fileChooser.PathChooserDialog;
 import com.intellij.openapi.fileChooser.ex.FileChooserDialogImpl;
 import com.intellij.openapi.fileChooser.ex.FileSaverDialogImpl;
 import com.intellij.openapi.fileChooser.ex.FileTextFieldImpl;
@@ -21,7 +22,6 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.platform.eel.EelDescriptorWithoutNativeFileChooserSupport;
 import com.intellij.platform.eel.provider.EelProviderUtil;
-import com.intellij.util.containers.ContainerUtil;
 import com.intellij.util.system.OS;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -114,8 +114,7 @@ public class LocalFileChooserFactory implements ClientFileChooserFactory {
 
   /// @deprecated use [#createFileChooser] instead.
   @Deprecated(forRemoval = true)
-  @SuppressWarnings({"removal", "UnnecessaryFullyQualifiedName"})
-  static com.intellij.openapi.fileChooser.@Nullable PathChooserDialog createNativePathChooserIfEnabled(
+  static @Nullable PathChooserDialog createNativePathChooserIfEnabled(
     @NotNull FileChooserDescriptor descriptor,
     @Nullable Project project,
     @Nullable Component parent

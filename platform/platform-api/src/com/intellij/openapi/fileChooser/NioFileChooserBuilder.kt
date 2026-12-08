@@ -127,7 +127,7 @@ class NioFileChooserBuilder {
    * When [validator] throws an exception, the file chooser shows its message and stays open.
    * The check runs after the checks that the builder already has.
    *
-   * To reject the paths, [validator] can throw [PathValidationException] with a localised message.
+   * To reject the paths, [validator] can throw [PathValidationException] with a localized message.
    * The file chooser also accepts other exceptions, but it logs them as unexpected.
    *
    * @see PathValidationException
@@ -148,7 +148,7 @@ class NioFileChooserBuilder {
    * @param project the project of the dialogue.
    * @param toSelect the path to select when the dialogue opens.
    * @param parent the parent component of the dialogue.
-   * @return the paths that the user chose, or an empty list if the user cancelled the dialogue.
+   * @return the paths that the user chose, or an empty list if the user canceled the dialogue.
    */
   @JvmOverloads
   fun chooseFiles(project: Project?, toSelect: Path?, parent: Component? = null): List<Path> {
@@ -165,7 +165,7 @@ class NioFileChooserBuilder {
    * @param project the project of the dialogue.
    * @param toSelect the path to select when the dialogue opens.
    * @param parent the parent component of the dialogue. When `null`, the active window is the parent.
-   * @return the path that the user chose, or `null` if the user cancelled the dialogue.
+   * @return the path that the user chose, or `null` if the user canceled the dialogue.
    */
   @JvmOverloads
   fun chooseFile(project: Project?, toSelect: Path?, parent: Component? = null): Path? {

@@ -293,11 +293,10 @@ private fun showSaveFileDialog(project: Project, file: VirtualFile): VirtualFile
 }
 
 private fun doSaveFilesOnExit(project: Project, files: List<VirtualFile>): Boolean {
-  var targetDirRef: VirtualFile? = null
-  val dialog = FileChooserFactory.getInstance().createPathChooser(FileChooserDescriptorFactory.singleDir(), project, null)
-  dialog.choose(VfsUtil.getUserHomeDir(), Consumer { targetDirRef = it.firstOrNull() })
-
-  val targetDir = targetDirRef ?: return false
+  val targetDir = FileChooserFactory.getInstance()
+    .createFileChooser(FileChooserDescriptorFactory.singleDir(), project, null)
+    .choose(project, VfsUtil.getUserHomeDir())
+    .firstOrNull() ?: return false
 
   ApplicationManager.getApplication().runWriteAction(Runnable {
     val manager = FileDocumentManager.getInstance()
