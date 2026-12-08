@@ -51,6 +51,7 @@ import com.intellij.ui.components.JBScrollBar;
 import com.intellij.ui.scale.JBUIScale;
 import com.intellij.util.IconUtil;
 import com.intellij.util.concurrency.AppExecutorUtil;
+import com.intellij.util.concurrency.annotations.RequiresReadLock;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 import com.intellij.util.ui.components.BorderLayoutPanel;
@@ -177,8 +178,9 @@ public abstract class XDebuggerEditorBase implements Expandable {
 
   private CompletableFuture<@NotNull @Unmodifiable Collection<Language>> getSupportedLanguages() {
     XDebuggerEditorsProvider editorsProvider = getEditorsProvider();
-    if (myContext != null && editorsProvider instanceof XDebuggerEditorsProviderBase base) {
-      return CompletableFuture.completedFuture(base.getSupportedLanguages(myContext));
+    PsiElement context = getValidContext();
+    if (context != null && editorsProvider instanceof XDebuggerEditorsProviderBase base) {
+      return CompletableFuture.completedFuture(base.getSupportedLanguages(context));
     }
     else {
       return editorsProvider.getSupportedLanguagesAsync(myProject, mySourcePosition);
@@ -245,6 +247,12 @@ public abstract class XDebuggerEditorBase implements Expandable {
     }
   }
 
+  @RequiresReadLock
+  private @Nullable PsiElement getValidContext() {
+    PsiElement context = myContext;
+    return context != null && context.isValid() ? context : null;
+  }
+
   public void setSourcePosition(@Nullable XSourcePosition sourcePosition) {
     if (mySourcePosition != sourcePosition) {
       mySourcePosition = sourcePosition;
@@ -286,7 +294,10 @@ public abstract class XDebuggerEditorBase implements Expandable {
     Language language = text.getLanguage();
     if (language == null) {
       if (myContext != null) {
-        language = myContext.getLanguage();
+        language = ReadAction.computeBlocking(() -> {
+          PsiElement context = getValidContext();
+          return context == null ? null : context.getLanguage();
+        });
       }
       if (language == null && mySourcePosition != null) {
         language = LanguageUtil.getFileLanguage(mySourcePosition.getFile());
@@ -364,8 +375,9 @@ public abstract class XDebuggerEditorBase implements Expandable {
       return new DocumentImpl(text.getExpression());
     }
     XDebuggerEditorsProvider provider = getEditorsProvider();
-    if (myContext != null && provider instanceof XDebuggerEditorsProviderBase base) {
-      return base.createDocument(myProject, text, myContext, myMode);
+    PsiElement context = getValidContext();
+    if (context != null && provider instanceof XDebuggerEditorsProviderBase base) {
+      return base.createDocument(myProject, text, context, myMode);
     }
     else if (myPurpose == null) {
       return provider.createDocument(myProject, text, mySourcePosition, myMode);
