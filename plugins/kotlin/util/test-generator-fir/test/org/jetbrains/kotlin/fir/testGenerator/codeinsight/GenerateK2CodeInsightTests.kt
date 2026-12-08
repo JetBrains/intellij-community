@@ -263,19 +263,19 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/hierarchy/kmp/method", testMethodName = "doMethodHierarchyTest")
         }
 
-        testClass<AbstractFirGenerateHashCodeAndEqualsActionTest> {
+        testClass<AbstractFirGenerateHashCodeAndEqualsActionTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/generate/equalsWithHashCode")
         }
 
-        testClass<AbstractFirGenerateToStringActionTest> {
+        testClass<AbstractFirGenerateToStringActionTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/generate/toString")
         }
 
-        testClass<AbstractFirGenerateSecondaryConstructorActionTest> {
+        testClass<AbstractFirGenerateSecondaryConstructorActionTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/generate/secondaryConstructors")
         }
 
-        testClass<AbstractFirGenerateTestSupportMethodActionTest> {
+        testClass<AbstractFirGenerateTestSupportMethodActionTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/codeInsight/generate/testFrameworkSupport")
         }
 
