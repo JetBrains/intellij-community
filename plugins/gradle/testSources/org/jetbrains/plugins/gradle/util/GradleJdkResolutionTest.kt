@@ -1,10 +1,12 @@
 // Copyright 2000-2020 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license that can be found in the LICENSE file.
 package org.jetbrains.plugins.gradle.util
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.externalSystem.service.execution.ExternalSystemJdkUtil.*
 import com.intellij.openapi.externalSystem.service.execution.TestUnknownSdkResolver
 import com.intellij.openapi.externalSystem.service.execution.TestUnknownSdkResolver.TestUnknownSdkFixMode.TEST_DOWNLOADABLE_FIX
 import com.intellij.openapi.externalSystem.service.execution.TestUnknownSdkResolver.TestUnknownSdkFixMode.TEST_LOCAL_FIX
+import com.intellij.testFramework.PlatformTestUtil
 import org.jetbrains.plugins.gradle.util.GradleConstants.GRADLE_USER_HOME_ENV_KEY
 import org.jetbrains.plugins.gradle.util.GradleConstants.USER_HOME_PROPERTY_KEY
 import org.junit.Test
@@ -107,6 +109,21 @@ class GradleJdkResolutionTest : GradleJdkResolutionTestCase() {
     }
     withGradleProperties(externalProjectPath, java = unsupportedSdk) {
       assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+    }
+  }
+
+  @Test
+  fun `test gradle jvm resolution (gradle properties, untrusted project)`() {
+    PlatformTestUtil.withSystemProperty<Throwable>("idea.trust.headless.disabled", "false") {
+      TrustedProjects.setProjectTrusted(project, false)
+      try {
+        withGradleProperties(externalProjectPath, java = earliestSdk) {
+          assertGradleJvmSuggestion(expected = latestSdk, expectsSdkRegistration = true)
+        }
+      }
+      finally {
+        TrustedProjects.setProjectTrusted(project, true)
+      }
     }
   }
 
