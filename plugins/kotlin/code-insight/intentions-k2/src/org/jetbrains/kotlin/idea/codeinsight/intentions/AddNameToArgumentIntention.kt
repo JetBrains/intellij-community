@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.idea.codeinsight.utils.NamedArgumentUtils.addArgumen
 import org.jetbrains.kotlin.idea.codeinsight.utils.NamedArgumentUtils.getStableNameFor
 import org.jetbrains.kotlin.idea.codeinsights.impl.base.applicators.ApplicabilityRanges
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtContainerNode
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtLambdaArgument
@@ -41,7 +42,7 @@ class AddNameToArgumentIntention :
         element: KtValueArgument,
     ): Presentation? =
         getElementContext(context, element)?.let {
-            Presentation.of(KotlinBundle.message("add.0.to.argument", it.argumentName))
+            Presentation.of(KotlinBundle.message("add.0.to.argument", it.argumentName.render()))
                 .withPriority(PriorityAction.Priority.LOW)
         }
 

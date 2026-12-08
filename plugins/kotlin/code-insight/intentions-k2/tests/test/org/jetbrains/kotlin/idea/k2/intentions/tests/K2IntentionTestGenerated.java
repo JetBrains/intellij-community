@@ -467,6 +467,11 @@ public abstract class K2IntentionTestGenerated extends AbstractK2IntentionTest {
             runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterGeneric.kt");
         }
 
+        @TestMetadata("contextParameterGenericBacktickName.kt")
+        public void testContextParameterGenericBacktickName() throws Exception {
+            runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterGenericBacktickName.kt");
+        }
+
         @TestMetadata("contextParameterGenericMismatch.kt")
         public void testContextParameterGenericMismatch() throws Exception {
             runTest("../../../idea/tests/testData/intentions/addNameToArgument/contextParameterGenericMismatch.kt");
