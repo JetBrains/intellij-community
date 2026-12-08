@@ -85,8 +85,6 @@ class ImageCellViewer(private val grid: DataGrid) : CellViewer, CheckedDisposabl
         }
       }, 0)
   }
-
-  override fun dispose() { }
 }
 
 class ImageCellViewerFactory : CellViewerFactory {
