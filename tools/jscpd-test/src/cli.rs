@@ -1,17 +1,19 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 //! The command line of the runner, which `community/tools/code-gates.cmd` starts:
-//! `code-gates.cmd <system> [--unused]`. `<system>` is the directory of a `.jscpd.json`, relative to the checkout root.
+//! `code-gates.cmd <system> [--unused | --check]`. `<system>` is the directory of a `.jscpd.json`, relative to the
+//! checkout root.
 //!
-//! The command runs the same cases as the Bazel tests, with no Bazel: the copy-paste check by default, and the unused
-//! check with `--unused`. It always reads the checkout. It starts jscpd through `jscpd.cmd` and accio through
-//! `accio.cmd`, so neither tool needs Bazel once its path is in the cache of the user. It prints the failure of each
+//! The command runs the same cases as the Bazel tests, with no Bazel: the copy-paste check by default, the unused check
+//! with `--unused`, and the accio check with `--check`. It always reads the checkout. It starts jscpd through
+//! `jscpd.cmd` and accio through `accio.cmd`, so neither tool needs Bazel once its path is in the cache of the user. It prints the failure of each
 //! case, as the test does, and writes no JUnit report. The exit code is 0 when every case passes, 1 when a case fails,
 //! and [`INFRA_EXIT`] when the command could not run.
 //!
 //! The wrapper sets `BUILD_WORKSPACE_DIRECTORY` to the checkout root, as `bt.cmd` does: the path of the binary is in a
 //! cache and says nothing about the checkout.
 
+use crate::check::check_cases;
 use crate::facts::Facts;
 use crate::unused::unused_cases;
 use crate::{Case, CaseNames, Scan, copy_paste_cases, finish, wrapper_command};
@@ -36,25 +38,41 @@ const CLONE_CASE: &str = "noCopyPasteClone";
 const MARKER_CASE: &str = "everyCloneMarkerStatesItsReasonAndEnds";
 const TEST_FILE_CASE: &str = "everyRustTestFileHasAtMost1000Lines";
 const UNUSED_CASE: &str = "noUnusedDeclaration";
+const CHECK_CASE: &str = "everyRuleIsCheckedOnAFullIndex";
 
-const USAGE: &str = "usage: code-gates.cmd <directory of a .jscpd.json, relative to the checkout root> [--unused]";
+const USAGE: &str = "usage: code-gates.cmd <directory of a .jscpd.json, relative to the checkout root> [--unused | --check]";
+
+/// The check that a run does.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Gate {
+    /// The copy-paste check, the default.
+    CopyPaste,
+    /// The unused check, `--unused`.
+    Unused,
+    /// The accio check, `--check`.
+    Check,
+}
 
 /// What the command line asks for.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Request {
     /// The directory of the system, relative to the checkout root.
     pub(crate) system: String,
-    /// Run the unused check instead of the copy-paste check.
-    pub(crate) unused: bool,
+    pub(crate) gate: Gate,
 }
 
-/// Reads the arguments: one system directory, and the flag `--unused` before or after it.
+/// Reads the arguments: one system directory, and at most one of the flags `--unused` and `--check` before or after
+/// it.
 pub(crate) fn parse(args: &[String]) -> Result<Request, String> {
     let mut system = None;
-    let mut unused = false;
+    let mut gate = Gate::CopyPaste;
     for arg in args {
         match arg.as_str() {
-            "--unused" => unused = true,
+            flag @ ("--unused" | "--check") if gate != Gate::CopyPaste => {
+                return Err(format!("one check only, got also {flag}\n{USAGE}"));
+            }
+            "--unused" => gate = Gate::Unused,
+            "--check" => gate = Gate::Check,
             "-h" | "--help" => return Err(USAGE.to_owned()),
             flag if flag.starts_with('-') => return Err(format!("unknown option {flag}\n{USAGE}")),
             directory if system.is_none() => system = Some(directory.trim_end_matches(['/', '\\']).to_owned()),
@@ -62,7 +80,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Request, String> {
         }
     }
     let system = system.filter(|system| !system.is_empty()).ok_or_else(|| USAGE.to_owned())?;
-    Ok(Request { system, unused })
+    Ok(Request { system, gate })
 }
 
 /// Runs the check that `args` asks for, prints its failures, and answers whether every case passed.
@@ -80,17 +98,11 @@ pub(crate) fn run(args: &[String]) -> Result<bool, Box<dyn Error>> {
     }
     let facts = Facts::of_system(&system)?;
     let tools = tools_dir(&root);
-    let cases = if request.unused {
-        unused_cases(
-            &tools.join("accio.cmd"),
-            &root,
-            &system,
-            &facts.unused_scopes,
-            UNUSED_CASE,
-            &facts.unused_guide,
-        )
-    } else {
-        copy_paste(&tools.join("jscpd.cmd"), &root, &config_file, &facts.guide)?
+    let accio = tools.join("accio.cmd");
+    let cases = match request.gate {
+        Gate::CopyPaste => copy_paste(&tools.join("jscpd.cmd"), &root, &config_file, &facts.guide)?,
+        Gate::Unused => unused_cases(&accio, &root, &system, &facts.unused_scopes, UNUSED_CASE, &facts.unused_guide),
+        Gate::Check => check_cases(&accio, &root, &system, CHECK_CASE, &facts.check_guide),
     };
     let passed = finish(&request.system, &cases)?;
     if passed {

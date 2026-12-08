@@ -5,7 +5,7 @@
 //! of the system. A system without the file gets the defaults.
 //!
 //! ```json
-//! {"guide": "See …", "unusedGuide": "See …", "unusedScopes": [".", "!**/generated/**"]}
+//! {"guide": "See …", "unusedGuide": "See …", "unusedScopes": [".", "!**/generated/**"], "checkGuide": "See …"}
 //! ```
 
 use serde::Deserialize;
@@ -27,6 +27,8 @@ pub(crate) struct Facts {
     pub(crate) unused_guide: String,
     /// The scope entries of the unused check, relative to the directory of the system, or patterns of accio.
     pub(crate) unused_scopes: Vec<String>,
+    /// One sentence that a failure of the accio check prints, such as the guide to the rules of `.accio/rules.toml`.
+    pub(crate) check_guide: String,
 }
 
 impl Default for Facts {
@@ -35,6 +37,7 @@ impl Default for Facts {
             guide: String::new(),
             unused_guide: String::new(),
             unused_scopes: vec![".".to_owned()],
+            check_guide: String::new(),
         }
     }
 }

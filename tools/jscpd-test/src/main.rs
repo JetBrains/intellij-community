@@ -16,11 +16,13 @@
 //! `--follow-symlinks`. A target with `working_copy` scans the checkout: the runner resolves the link of the
 //! configuration file in the runfiles to the checkout, and it runs jscpd there with the file as it is.
 //!
-//! The same binary runs `accio_unused_test`, see the `unused` module: the rule of that test sets
-//! `ACCIO_UNUSED_TEST_ACCIO`, and the two tests share the report and the resolution of the root. Without the variables
-//! of either rule, the binary runs its command line, see the `cli` module.
+//! The same binary runs `accio_unused_test`, see the `unused` module, and `accio_check_test`, see the `check` module.
+//! The rule of each sets its own variable, `ACCIO_UNUSED_TEST_ACCIO` or `ACCIO_CHECK_TEST_ACCIO`, and the tests share
+//! the report and the resolution of the root. Without the variables of a rule, the binary runs its command line, see
+//! the `cli` module.
 
 mod accio;
+mod check;
 mod cli;
 mod clones;
 mod config;
@@ -94,6 +96,8 @@ pub(crate) struct Scan<'a> {
 fn main() {
     let (result, error_code) = if env::var_os(unused::ACCIO_ENV_VAR).is_some() {
         (unused::run(), 1)
+    } else if env::var_os(check::ACCIO_ENV_VAR).is_some() {
+        (check::run(), 1)
     } else if env::var_os(CONFIG_ENV_VAR).is_some() {
         (run(), 1)
     } else {

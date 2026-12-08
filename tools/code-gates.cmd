@@ -3,9 +3,9 @@
 GOTO :CMDSCRIPT
 ::CMDLITERAL
 
-# `code-gates.cmd <system> [--unused]` - the code gates of a system with no lock of Bazel: the copy-paste check by
-# default, the unused check with `--unused`. `<system>` is the directory of a `.jscpd.json`, relative to the checkout
-# root, such as `plugins/air`.
+# `code-gates.cmd <system> [--unused | --check]` - the code gates of a system with no lock of Bazel: the copy-paste
+# check by default, the unused check with `--unused`, and the accio check of `.accio/rules.toml` with `--check`.
+# `<system>` is the directory of a `.jscpd.json`, relative to the checkout root, such as `plugins/air`.
 #
 # It starts the runner of the Bazel tests of `code_gates` (`community/tools/jscpd-test`) on its command line, so the
 # cases and their failures are those of the tests on CI. The module documentation of `src/cli.rs` describes the run.
@@ -14,7 +14,7 @@ GOTO :CMDSCRIPT
 #
 # The runner comes from the `polyglot_cached_build` step of `polyglot-wrapper.sh`: the key is the content of every
 # source of the runner, and a hit starts the copy in the cache of the user with no Bazel. A Bazel test holds the lock
-# of the Bazel server of its checkout for the whole run, and the unused check can run for minutes. A toolchain change
+# of the Bazel server of its checkout for the whole run, and an accio check can run for minutes. A toolchain change
 # in `MODULE.bazel` is not in the key; it cannot change the answer of a check.
 #
 # `CODE_GATES_BIN` names an explicit runner and skips the cache and Bazel. A failure of the wrapper exits 78, as a
@@ -37,7 +37,7 @@ polyglot_find_roots "$self_dir"
 # mode of a test, and the runfiles variables of an outer invocation would only mislead.
 export BUILD_WORKSPACE_DIRECTORY="$root"
 unset JAVA_RUNFILES RUNFILES_DIR RUNFILES_MANIFEST_FILE RUNFILES_MANIFEST_ONLY TEST_SRCDIR JSCPD_TEST_CONFIG \
-  ACCIO_UNUSED_TEST_ACCIO
+  ACCIO_UNUSED_TEST_ACCIO ACCIO_CHECK_TEST_ACCIO
 
 polyglot_exec_override code-gates CODE_GATES_BIN 78 "$@"
 polyglot_cached_build code-gates "${label_prefix}tools/jscpd-test:runner" 78 runner \
@@ -64,6 +64,7 @@ set "RUNFILES_MANIFEST_ONLY="
 set "TEST_SRCDIR="
 set "JSCPD_TEST_CONFIG="
 set "ACCIO_UNUSED_TEST_ACCIO="
+set "ACCIO_CHECK_TEST_ACCIO="
 
 REM `shift` does not rewrite %*, so the forwarded arguments are collected one at a time.
 set "ARGS="

@@ -1,34 +1,40 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
-use super::{Request, parse, tools_dir};
+use super::{Gate, Request, parse, tools_dir};
 use std::fs;
 
 fn args(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
 }
 
+fn request(gate: Gate) -> Request {
+    Request {
+        system: "plugins/air".to_owned(),
+        gate,
+    }
+}
+
 #[test]
 fn the_system_and_the_flag_are_read_in_either_order() {
-    let expected = Request {
-        system: "plugins/air".to_owned(),
-        unused: true,
-    };
-    assert_eq!(parse(&args(&["plugins/air/", "--unused"])), Ok(expected));
-    let expected = Request {
-        system: "plugins/air".to_owned(),
-        unused: true,
-    };
-    assert_eq!(parse(&args(&["--unused", "plugins/air"])), Ok(expected));
-    let expected = Request {
-        system: "plugins/air".to_owned(),
-        unused: false,
-    };
-    assert_eq!(parse(&args(&["plugins/air"])), Ok(expected));
+    assert_eq!(parse(&args(&["plugins/air/", "--unused"])), Ok(request(Gate::Unused)));
+    assert_eq!(parse(&args(&["--unused", "plugins/air"])), Ok(request(Gate::Unused)));
+    assert_eq!(parse(&args(&["plugins/air", "--check"])), Ok(request(Gate::Check)));
+    assert_eq!(parse(&args(&["--check", "plugins/air/"])), Ok(request(Gate::Check)));
+    assert_eq!(parse(&args(&["plugins/air"])), Ok(request(Gate::CopyPaste)));
 }
 
 #[test]
 fn a_wrong_command_line_answers_the_usage() {
-    for wrong in [&[][..], &["--unused"], &["a", "b"], &["--fast", "a"], &["/"]] {
+    let wrong_lines: [&[&str]; 7] = [
+        &[],
+        &["--unused"],
+        &["a", "b"],
+        &["--fast", "a"],
+        &["/"],
+        &["a", "--unused", "--check"],
+        &["--check", "a", "--check"],
+    ];
+    for wrong in wrong_lines {
         let error = parse(&args(wrong)).expect_err("a wrong command line");
         assert!(error.contains("usage: code-gates.cmd"), "{wrong:?}: {error}");
     }

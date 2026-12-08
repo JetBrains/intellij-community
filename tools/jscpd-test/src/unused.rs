@@ -140,7 +140,7 @@ pub(crate) fn cases_of(json: &str, case: &str, guide: &str) -> Vec<Case> {
     cases
 }
 
-fn failed_case(name: &str, failure: String) -> Case {
+pub(crate) fn failed_case(name: &str, failure: String) -> Case {
     Case {
         name: name.to_owned(),
         failure: Some(failure),

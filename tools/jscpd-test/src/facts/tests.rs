@@ -17,13 +17,15 @@ fn a_missing_key_takes_its_default() {
 
 #[test]
 fn every_key_is_read() {
-    let facts = Facts::parse(r#"{"guide": "a", "unusedGuide": "b", "unusedScopes": ["../x", "!**/gen/**"]}"#).expect("facts");
+    let facts =
+        Facts::parse(r#"{"guide": "a", "unusedGuide": "b", "unusedScopes": ["../x", "!**/gen/**"], "checkGuide": "c"}"#).expect("facts");
     assert_eq!(
         facts,
         Facts {
             guide: "a".to_owned(),
             unused_guide: "b".to_owned(),
             unused_scopes: vec!["../x".to_owned(), "!**/gen/**".to_owned()],
+            check_guide: "c".to_owned(),
         }
     );
 }

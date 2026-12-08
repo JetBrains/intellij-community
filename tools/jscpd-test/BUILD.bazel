@@ -1,7 +1,7 @@
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 load("//build/rust-tools:defs.bzl", "optimized_binary", "rust_tool_binary")
 
-# The runner of the `jscpd_test` and `accio_unused_test` rules of `defs.bzl`. The targets are the binary, its unit
+# The runner of the `jscpd_test`, `accio_unused_test` and `accio_check_test` rules of `defs.bzl`. The targets are the binary, its unit
 # test `jscpd-test_test` and its clippy test.
 rust_tool_binary(
     name = "jscpd-test",

@@ -1,4 +1,4 @@
-"""The code gates of a system of the repository: `code_gates`, and the two tests that it declares.
+"""The code gates of a system of the repository: `code_gates`, and the three tests that it declares.
 
 - `jscpd_test` fails on a copy-paste clone. It runs the binary of this package with the pinned jscpd of
   `//tools:jscpd`, and the binary writes a JUnit report with three cases. The third case fails on a Rust test file
@@ -7,11 +7,15 @@
   `community/tools/accio.cmd` of the checkout, and writes a JUnit report with a case that fails when accio gives no
   complete answer and a failed case for each declaration that accio lists. The flag `//tools/jscpd-test:unused` turns
   it on; it is off by default.
+- `accio_check_test` fails on each violation of the rules file of the repository, `.accio/rules.toml`. It runs the same
+  binary, which runs `accio check` over the directory of the system, and writes a JUnit report with a case that fails
+  when accio gives no complete answer on a full index and a failed case for each file and rule with violations. It has
+  the tag `manual`, so only its label or `code-gates.cmd` runs it.
 
-Both read the facts file of the system, `code-gates.json` (`src/facts.rs`), when `facts` names it: the guide sentences
+All read the facts file of the system, `code-gates.json` (`src/facts.rs`), when `facts` names it: the guide sentences
 and the scope of the unused test. `community/tools/code-gates.cmd` runs the same binary on the command line with the
-same file, and with no Bazel. The module documentation of `src/main.rs`, `src/unused.rs` and `src/cli.rs` describes
-the runs.
+same file, and with no Bazel. The module documentation of `src/main.rs`, `src/unused.rs`, `src/check.rs` and
+`src/cli.rs` describes the runs.
 """
 
 # A `Label` resolves each target in the community module, so a caller of another module gets the same files.
@@ -20,9 +24,9 @@ _JSCPD = Label("//tools:jscpd")
 _ACCIO = Label("//tools:accio.cmd")
 _UNUSED_ON = Label("//tools/jscpd-test:unused_on")
 
-# The variables that an unused test takes from the environment of the client: the index home of accio and the cache of
+# The variables that an accio test takes from the environment of the client: the index home of accio and the cache of
 # the wrapper live under the home of the user, and the wrapper looks for a newer accio on the PATH.
-_UNUSED_INHERITED_ENVIRONMENT = [
+_ACCIO_INHERITED_ENVIRONMENT = [
     "ACCIO_HOME",
     "HOME",
     "LOCALAPPDATA",
@@ -167,34 +171,50 @@ def jscpd_test(
         **kwargs
     )
 
-def _accio_unused_test_impl(ctx):
+def _accio_test(ctx, prefix):
+    """The providers of a test that runs accio in the checkout of `anchor`: the variables of the runner start with
+    `prefix`, which selects its mode."""
     executable = _runner_executable(ctx)
     anchor = ctx.file.anchor
     accio = ctx.file._accio
     environment = {
-        "ACCIO_UNUSED_TEST_ACCIO": _rlocation_path(ctx, accio),
-        "ACCIO_UNUSED_TEST_ANCHOR": _rlocation_path(ctx, anchor),
-        "ACCIO_UNUSED_TEST_ANCHOR_PATH": _repository_path(anchor),
-        "ACCIO_UNUSED_TEST_CLASS": ctx.attr.junit_class,
-        "ACCIO_UNUSED_TEST_CASE": ctx.attr.case,
+        prefix + "ACCIO": _rlocation_path(ctx, accio),
+        prefix + "ANCHOR": _rlocation_path(ctx, anchor),
+        prefix + "ANCHOR_PATH": _repository_path(anchor),
+        prefix + "CLASS": ctx.attr.junit_class,
+        prefix + "CASE": ctx.attr.case,
     }
-    facts = _facts(ctx, environment, "ACCIO_UNUSED_TEST_FACTS")
+    facts = _facts(ctx, environment, prefix + "FACTS")
     return [
         DefaultInfo(executable = executable, runfiles = _runner_runfiles(ctx, [executable, accio, anchor] + facts)),
-        RunEnvironmentInfo(environment = environment, inherited_environment = _UNUSED_INHERITED_ENVIRONMENT),
+        RunEnvironmentInfo(environment = environment, inherited_environment = _ACCIO_INHERITED_ENVIRONMENT),
     ]
+
+_ACCIO_TEST_ATTRS = {
+    "anchor": attr.label(mandatory = True, allow_single_file = True),
+    "case": attr.string(mandatory = True),
+    "facts": _FACTS_ATTR,
+    "junit_class": attr.string(mandatory = True),
+    "_accio": attr.label(default = _ACCIO, allow_single_file = True, cfg = "target"),
+    "_runner": attr.label(default = _RUNNER, executable = True, cfg = "target"),
+}
+
+def _accio_unused_test_impl(ctx):
+    return _accio_test(ctx, "ACCIO_UNUSED_TEST_")
 
 _accio_unused_test = rule(
     implementation = _accio_unused_test_impl,
     test = True,
-    attrs = {
-        "anchor": attr.label(mandatory = True, allow_single_file = True),
-        "case": attr.string(mandatory = True),
-        "facts": _FACTS_ATTR,
-        "junit_class": attr.string(mandatory = True),
-        "_accio": attr.label(default = _ACCIO, allow_single_file = True, cfg = "target"),
-        "_runner": attr.label(default = _RUNNER, executable = True, cfg = "target"),
-    },
+    attrs = _ACCIO_TEST_ATTRS,
+)
+
+def _accio_check_test_impl(ctx):
+    return _accio_test(ctx, "ACCIO_CHECK_TEST_")
+
+_accio_check_test = rule(
+    implementation = _accio_check_test_impl,
+    test = True,
+    attrs = _ACCIO_TEST_ATTRS,
 )
 
 def accio_unused_test(
@@ -239,11 +259,53 @@ def accio_unused_test(
         **kwargs
     )
 
+def accio_check_test(
+        name,
+        anchor,
+        junit_class,
+        case = "everyRuleIsCheckedOnAFullIndex",
+        facts = None,
+        tags = [],
+        **kwargs):
+    """Declares a test that fails on each violation that `accio check` finds under the directory of `anchor`, with the
+    rules file of the repository, `.accio/rules.toml`.
+
+    The test reads the checkout that holds `anchor`, with the index home of the user, so it gets the tags `external`
+    and `no-sandbox`. Each file and rule with violations is a failed case named `<path> <rule>`, and each file with
+    marker faults is a failed case named `<path> marker-fault`. A name holds no line, so a CI history and a mute stay
+    with it. The case `case` fails when accio gives no complete answer, or an answer from an index without full
+    coverage. A site that accio did not decide fails no case.
+
+    The test also gets the tag `manual`, so `bazel test //...` and a broad run of `bt` skip it. Run it by its label or
+    with `code-gates.cmd <system> --check`. The tag stays until accio reports the library coverage of each language:
+    an index without the Rust libraries says that its libraries are loaded, and the check then passes without a proof.
+
+    Args:
+      name: the name of the test target.
+      anchor: a file of the directory of the system, such as its jscpd configuration; the test finds the checkout
+        through it, and checks the files under its directory.
+      junit_class: the class name of the cases in the JUnit report.
+      case: the name of the case that fails when accio gives no complete answer on a full index.
+      facts: the facts file of the system, `code-gates.json`, whose `checkGuide` a failure prints.
+      tags: the tags of the test.
+      **kwargs: the common attributes of a test, such as `size` or `timeout`.
+    """
+    _accio_check_test(
+        name = name,
+        anchor = anchor,
+        junit_class = junit_class,
+        case = case,
+        facts = facts,
+        tags = _with_working_copy_tags(tags) + ([] if "manual" in tags else ["manual"]),
+        **kwargs
+    )
+
 def code_gates(
         name,
         jscpd_config,
         junit_class,
         unused_junit_class,
+        check_junit_class = None,
         facts = None,
         srcs = [],
         working_copy = False,
@@ -251,21 +313,26 @@ def code_gates(
         clone_case = "noCopyPasteClone",
         marker_case = "everyCloneMarkerStatesItsReasonAndEnds",
         unused_case = "noUnusedDeclaration",
+        check_case = "everyRuleIsCheckedOnAFullIndex",
         size = None,
         target_compatible_with = None,
         tags = [],
         **kwargs):
-    """Declares the code gates of a system: `<name>-duplicate-code_test` and `<name>-unused-code_test`.
+    """Declares the code gates of a system: `<name>-duplicate-code_test`, `<name>-unused-code_test`, and
+    `<name>-accio-check_test` when `check_junit_class` is set.
 
     The first is a `jscpd_test` with `jscpd_config`, `srcs` and `working_copy`. The second is an `accio_unused_test`
     with `jscpd_config` as its anchor; it reads the checkout whatever `working_copy` says, and it is off until the flag
-    `//tools/jscpd-test:unused` is on. Both read `facts`, which `code-gates.cmd` reads too.
+    `//tools/jscpd-test:unused` is on. The third is an `accio_check_test` with the same anchor; it also reads the
+    checkout, and it is `manual`. All read `facts`, which `code-gates.cmd` reads too.
 
     Args:
       name: the name of the system, the prefix of both targets.
       jscpd_config: the jscpd configuration file of the system.
       junit_class: the class name of the cases of the copy-paste test in the JUnit report.
       unused_junit_class: the class name of the cases of the unused test in the JUnit report.
+      check_junit_class: the class name of the cases of the accio check in the JUnit report. Without it, the system has
+        no accio check.
       facts: the facts file of the system, `code-gates.json` beside `jscpd_config`: the guide sentences and the scope
         entries of the unused test.
       srcs: the scanned files of a hermetic copy-paste test.
@@ -275,10 +342,12 @@ def code_gates(
       clone_case: the name of the clone case of the copy-paste test.
       marker_case: the name of the marker case of the copy-paste test.
       unused_case: the name of the case of the unused test that fails when accio gives no complete answer.
+      check_case: the name of the case of the accio check that fails when accio gives no complete answer on a full
+        index.
       size: the size of the copy-paste test.
       target_compatible_with: the constraints of the copy-paste test, such as one against Windows for a hermetic one.
-      tags: the tags of both tests.
-      **kwargs: the other common attributes of both tests.
+      tags: the tags of all tests.
+      **kwargs: the other common attributes of all tests.
     """
     jscpd_test(
         name = duplicate_code_name or name + "-duplicate-code_test",
@@ -304,3 +373,14 @@ def code_gates(
         tags = tags,
         **kwargs
     )
+    if check_junit_class:
+        accio_check_test(
+            name = name + "-accio-check_test",
+            anchor = jscpd_config,
+            junit_class = check_junit_class,
+            case = check_case,
+            facts = facts,
+            timeout = "long",
+            tags = tags,
+            **kwargs
+        )
