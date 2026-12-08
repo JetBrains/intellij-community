@@ -584,7 +584,7 @@ Plan the test cases before you write the action. Then write the action until all
 ### Plan the cases
 
 Write a case list before the first line of code. Use these sources in this order:
-1. The quality checklist of the action kind. Add one case for each category that applies.
+1. The quality checklist of the action kind, and the [techniques of the QA team](#techniques-of-the-qa-team). Add one case for each category that applies.
 2. The compiler test data for the same diagnostic or construct. See [Reuse the compiler test data](#reuse-the-compiler-test-data).
 3. The YouTrack issues for the action. Search KTIJ for the action name. Add one regression case for each fixed issue.
 4. The old test data of the same action. A case with `// IGNORE_K2` is a K2 gap.
@@ -602,6 +602,28 @@ Each case is one of these kinds:
 
 A good case list has more negative cases than positive cases.
 Each negative case states one reason in its name, for example `safeCallOnNullableNoWarn.kt`.
+
+### Techniques of the QA team
+
+The JVM Kotlin Plugin QA team finds most defects with these techniques.
+The examples come from the KTIJ issues that the team reported in 2026.
+Apply each technique that fits the action, to the code that the action reads and to the code that it writes.
+
+| Technique | What to vary | Example |
+|---|---|---|
+| Names | A name that needs backticks, such as `in`, `fun`, or `` `my name` ``. The name `_`. A `this@label` with a nested or a qualified class name. Check the result and the action text. | KTIJ-41365, KTIJ-41140, KTIJ-40167 |
+| Comments and formatting | A comment inside the changed range, in a parenthesized receiver, and before an operand. A multiline declaration. A trailing comma. The modifier order. | KTIJ-41355, KTIJ-37930, KTIJ-40853 |
+| Call forms | A safe call, an infix, operator, and indexed call, a bound and an unbound callable reference, a call in a dot-qualified chain, a recursive call, and a call in a default value. | KTIJ-41142, KTIJ-40494, KTIJ-38891 |
+| Binding | The result can bind to another declaration: a shadowing local, a member of a new receiver, an overload with the same signature, or an overload that a wider type selects. | KTIJ-41161, KTIJ-41037 |
+| Language features and modes | Each feature and compiler flag off and on, and each mode of a flag, for example the modes of name-based destructuring. | KTIJ-39208, KTIJ-40820 |
+| Declaration kinds | A companion block and a companion object, an enum entry body, an anonymous function, a lambda, a local and an inner class, a value class, a data class, and an override of a library declaration. | KTIJ-40484, KTIJ-41157, KTIJ-41382 |
+| Types | A type parameter, an explicit and an inferred type argument, a type alias, a nullable type, a function type, `Nothing`, and an unsigned literal. | KTIJ-40479, KTIJ-39738, KTIJ-40552 |
+| Java | A Java caller, a Java overload, and a synthetic Java property. | KTIJ-41165, KTIJ-38076 |
+| Location | Kotlin injected into a Java string, a KDoc code block, a debugger expression, and a Gradle build script. | KTIJ-41410, KTIJ-41409 |
+| Fix All | Apply the fix to all the problems in a file. Check that one problem gets one fix, also with two diagnostics. | KTIJ-40830, KTIJ-40748 |
+| Side effects | A getter with a side effect, and a receiver expression that a bound reference evaluates. | KTIJ-40829, KTIJ-40494 |
+| Kept parts | Annotations, explicit types, and modifiers that the result must keep or must drop, and the visibility of a new declaration. | KTIJ-40822, KTIJ-40482, KTIJ-40485 |
+| Imports and typing | A missing import, an import alias, and code that the user types step by step. | KTIJ-40746, KTIJ-39580, KTIJ-41370 |
 
 ### Reuse the compiler test data
 
