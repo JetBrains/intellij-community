@@ -2,7 +2,6 @@
 package org.jetbrains.kotlin.idea.artifacts
 
 import com.intellij.openapi.module.Module
-import com.intellij.openapi.project.Project
 import com.intellij.openapi.projectRoots.Sdk
 import com.intellij.openapi.roots.ContentEntry
 import com.intellij.openapi.roots.LanguageLevelModuleExtension
@@ -22,14 +21,6 @@ class KotlinJvmLightProjectDescriptor(
     private val javaLanguageLevel: LanguageLevel,
     private val attachJdkAnnotations: Boolean
 ) : LightProjectDescriptor() {
-    override fun setUpProject(project: Project, handler: SetupHandler) {
-        if (javaLanguageLevel.isPreview || javaLanguageLevel == LanguageLevel.JDK_X) {
-            AcceptedLanguageLevelsSettings.allowLevel(project, javaLanguageLevel)
-        }
-
-        super.setUpProject(project, handler)
-    }
-
     override fun getModuleTypeId(): String {
         return JAVA_MODULE_ENTITY_TYPE_ID_NAME
     }
@@ -42,6 +33,9 @@ class KotlinJvmLightProjectDescriptor(
     override fun configureModule(module: Module, model: ModifiableRootModel, contentEntry: ContentEntry) {
         super.configureModule(module, model, contentEntry)
 
+        if (javaLanguageLevel.isPreview || javaLanguageLevel == LanguageLevel.JDK_X) {
+            AcceptedLanguageLevelsSettings.allowLevel(module.project, javaLanguageLevel)
+        }
         model.getModuleExtension(LanguageLevelModuleExtension::class.java).languageLevel = javaLanguageLevel
 
         setupTestLibraries(model)
