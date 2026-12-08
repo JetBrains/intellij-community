@@ -8,6 +8,7 @@ import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.ex.ExclusionState
 import com.intellij.openapi.vcs.ex.LineStatusTracker
 import com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
@@ -17,6 +18,7 @@ import com.intellij.util.containers.CollectionFactory
 import com.intellij.util.containers.HashingStrategy
 import com.intellij.util.ui.update.DebouncedUpdates
 import com.intellij.util.ui.update.UpdateQueue
+import com.intellij.vcsUtil.VcsUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,8 +31,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @ApiStatus.Internal
 abstract class PartiallyExcludedFilesStateHolder<T>(
-  project: Project,
-  private val hashingStrategy: HashingStrategy<T>
+  private val project: Project,
+  private val hashingStrategy: HashingStrategy<T>,
 ) : Disposable {
   private fun PartialLocalLineStatusTracker.setExcludedFromCommit(element: T, isExcluded: Boolean) {
     getChangeListId(element)?.let { setExcludedFromCommit(it, isExcluded) }
@@ -79,11 +81,22 @@ abstract class PartiallyExcludedFilesStateHolder<T>(
   protected abstract val trackableElements: Sequence<T>
   protected abstract fun getChangeListId(element: T): String?
   protected abstract fun findElementFor(tracker: PartialLocalLineStatusTracker, changeListId: String): T?
-  protected abstract fun findTrackerFor(element: T): PartialLocalLineStatusTracker?
+  protected abstract fun getFilePath(element: T): FilePath?
   protected abstract fun fireInclusionChanged()
 
+  private fun getPartialTrackersByPath(): Map<FilePath, PartialLocalLineStatusTracker> =
+    LineStatusTrackerManager.getInstanceImpl(project).getTrackers()
+      .filterIsInstance<PartialLocalLineStatusTracker>()
+      .associateBy { VcsUtil.getFilePath(it.virtualFile) }
+
   private val trackers: Sequence<Pair<T, PartialLocalLineStatusTracker>>
-    get() = trackableElements.mapNotNull { element -> findTrackerFor(element)?.let { tracker -> element to tracker } }
+    get() {
+      val trackersByPath = getPartialTrackersByPath()
+      if (trackersByPath.isEmpty()) return emptySequence()
+      return trackableElements.mapNotNull { element ->
+        getFilePath(element)?.let(trackersByPath::get)?.let { tracker -> element to tracker }
+      }
+    }
 
   private fun scheduleExclusionStatesUpdate() {
     updateQueue.queue(Unit)
@@ -212,7 +225,8 @@ abstract class PartiallyExcludedFilesStateHolder<T>(
 
   @RequiresEdt(generateAssertion = false /* IJPL-115548 */)
   fun includeElements(elements: Collection<T>) {
-    elements.forEach { findTrackerFor(it)?.setExcludedFromCommit(it, false) }
+    val trackersByPath = getPartialTrackersByPath()
+    elements.forEach { element -> getFilePath(element)?.let(trackersByPath::get)?.setExcludedFromCommit(element, false) }
 
     val newTrackerStates = computeTrackerExclusionStates()
 
@@ -228,8 +242,9 @@ abstract class PartiallyExcludedFilesStateHolder<T>(
 
   @RequiresEdt
   fun excludeElements(elements: Collection<T>) {
+    val trackersByPath = getPartialTrackersByPath()
     for (element in elements) {
-      findTrackerFor(element)?.setExcludedFromCommit(element, true)
+      getFilePath(element)?.let(trackersByPath::get)?.setExcludedFromCommit(element, true)
     }
 
     val newTrackerStates = computeTrackerExclusionStates()

@@ -8,7 +8,6 @@ import com.intellij.openapi.vcs.changes.ui.PartiallyExcludedFilesStateHolder
 import com.intellij.openapi.vcs.ex.ExclusionState
 import com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
 import com.intellij.openapi.vcs.ex.RangeExclusionState
-import com.intellij.openapi.vcs.impl.PartialChangesUtil
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.junit5.fixture.TestFixture
 import com.intellij.util.containers.HashingStrategy
@@ -56,10 +55,7 @@ class PartiallyExcludedChangesTestFixture(
       return paths.find { it.virtualFile == tracker.virtualFile }
     }
 
-    override fun findTrackerFor(element: FilePath): PartialLocalLineStatusTracker? {
-      val file = element.virtualFile ?: return null
-      return PartialChangesUtil.getPartialTracker(project, file)
-    }
+    override fun getFilePath(element: FilePath): FilePath = element
 
     override fun fireInclusionChanged() = Unit
 

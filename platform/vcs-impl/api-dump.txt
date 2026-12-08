@@ -2749,6 +2749,7 @@ f:com.intellij.openapi.vcs.impl.PartialChangesUtil
 - sf:computeUnderChangeList(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.changes.LocalChangeList,com.intellij.openapi.util.Computable):java.lang.Object
 - sf:computeUnderChangeListSync(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.changes.LocalChangeList,com.intellij.openapi.util.Computable):java.lang.Object
 - sf:convertExclusionState(com.intellij.openapi.vcs.ex.ExclusionState):com.intellij.util.ui.ThreeStateCheckBox$State
+- sf:getFilePath(com.intellij.openapi.vcs.changes.Change):com.intellij.openapi.vcs.FilePath
 - sf:getPartialTracker(com.intellij.openapi.project.Project,com.intellij.openapi.vcs.changes.Change):com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
 - sf:getPartialTracker(com.intellij.openapi.project.Project,com.intellij.openapi.vfs.VirtualFile):com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
 - sf:getVirtualFile(com.intellij.openapi.vcs.changes.Change):com.intellij.openapi.vfs.VirtualFile

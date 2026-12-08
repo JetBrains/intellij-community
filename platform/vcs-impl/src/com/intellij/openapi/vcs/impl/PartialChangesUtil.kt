@@ -44,6 +44,9 @@ object PartialChangesUtil {
   }
 
   @JvmStatic
+  fun getFilePath(change: Change): FilePath? = ((change.afterRevision as? CurrentContentRevision)?.file)
+
+  @JvmStatic
   fun processPartialChanges(project: Project,
                             changes: Collection<Change>,
                             executeOnEDT: Boolean,

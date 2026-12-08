@@ -4,6 +4,7 @@ package com.intellij.vcs.commit
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vcs.FilePath
 import com.intellij.openapi.vcs.changes.Change
 import com.intellij.openapi.vcs.changes.ChangeListChange
 import com.intellij.openapi.vcs.changes.LocalChangeList
@@ -12,8 +13,8 @@ import com.intellij.openapi.vcs.changes.ui.PartiallyExcludedFilesStateHolder
 import com.intellij.openapi.vcs.ex.PartialLocalLineStatusTracker
 import com.intellij.openapi.vcs.impl.PartialChangesUtil
 import com.intellij.openapi.vcs.impl.PartialChangesUtil.convertExclusionState
-import com.intellij.openapi.vcs.impl.PartialChangesUtil.getPartialTracker
 import com.intellij.util.ui.ThreeStateCheckBox
+import com.intellij.vcsUtil.VcsUtil
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
@@ -50,11 +51,12 @@ class PartialCommitInclusionModel(private val project: Project) : BaseInclusionM
 
     override fun getChangeListId(element: Any) = (element as? ChangeListChange)?.changeListId
 
-    override fun findElementFor(tracker: PartialLocalLineStatusTracker, changeListId: String): Any? =
-      changeLists.find { it.id == changeListId }?.changes?.find { tracker.virtualFile == PartialChangesUtil.getVirtualFile(it) }
+    override fun findElementFor(tracker: PartialLocalLineStatusTracker, changeListId: String): Any? {
+      val trackerPath = VcsUtil.getFilePath(tracker.virtualFile)
+      return changeLists.find { it.id == changeListId }?.changes?.find { PartialChangesUtil.getFilePath(it) == trackerPath }
+    }
 
-    override fun findTrackerFor(element: Any): PartialLocalLineStatusTracker? =
-      (element as? Change)?.let { getPartialTracker(project, it) }
+    override fun getFilePath(element: Any): FilePath? = (element as? Change)?.let { PartialChangesUtil.getFilePath(it) }
 
     override fun fireInclusionChanged() {
       this@PartialCommitInclusionModel.fireInclusionChanged()
