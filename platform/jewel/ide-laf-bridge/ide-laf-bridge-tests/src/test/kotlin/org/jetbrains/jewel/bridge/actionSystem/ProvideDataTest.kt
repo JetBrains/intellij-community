@@ -7,38 +7,36 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.jewel.foundation.actionSystem.provideData
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
+@OptIn(ExperimentalTestApi::class)
 public class ProvideDataTest {
-    @JvmField @Rule public val rule: ComposeContentTestRule = createComposeRule()
-
     @Test
-    public fun `one component`() {
+    public fun `one component`(): Unit = runComposeUiTest {
         runBlocking {
             val sink = TestDataSink()
             val rootDataProviderModifier = RootDataProviderModifier()
             var focusManager: FocusManager? = null
-            rule.setContent {
+            setContent {
                 focusManager = LocalFocusManager.current
                 Box(
                     modifier =
                         rootDataProviderModifier.testTag("provider").provideData { set("data", "ok") }.focusable()
                 )
             }
-            rule.awaitIdle()
+            awaitIdle()
             focusManager!!.moveFocus(FocusDirection.Next)
-            rule.awaitIdle()
+            awaitIdle()
 
-            rule.onNodeWithTag("provider").assertIsFocused()
+            onNodeWithTag("provider").assertIsFocused()
             rootDataProviderModifier.uiDataSnapshot(sink)
 
             assertEquals("ok", sink.get("data"))
@@ -47,11 +45,11 @@ public class ProvideDataTest {
     }
 
     @Test
-    public fun `component hierarchy`() {
+    public fun `component hierarchy`(): Unit = runComposeUiTest {
         runBlocking {
             val rootDataProviderModifier = RootDataProviderModifier()
             var focusManager: FocusManager? = null
-            rule.setContent {
+            setContent {
                 focusManager = LocalFocusManager.current
                 Box(
                     modifier =
@@ -77,22 +75,22 @@ public class ProvideDataTest {
                 }
             }
 
-            rule.awaitIdle()
+            awaitIdle()
             focusManager!!.moveFocus(FocusDirection.Next)
-            rule.awaitIdle()
+            awaitIdle()
 
             val sink = TestDataSink()
-            rule.onNodeWithTag("root_provider").assertIsFocused()
+            onNodeWithTag("root_provider").assertIsFocused()
             rootDataProviderModifier.uiDataSnapshot(sink)
             assertEquals("yes", sink.get("is_root"))
             assertEquals("notOk", sink.get("data"))
             assertNull(sink.get("one"))
 
             focusManager.moveFocus(FocusDirection.Next)
-            rule.awaitIdle()
+            awaitIdle()
             sink.clear()
 
-            rule.onNodeWithTag("non_data_provider").assertIsFocused()
+            onNodeWithTag("non_data_provider").assertIsFocused()
             rootDataProviderModifier.uiDataSnapshot(sink)
             // non_data_provider still should provide isRoot == true because it should be taken from
             // root
@@ -102,10 +100,10 @@ public class ProvideDataTest {
             assertNull(sink.get("one"))
 
             focusManager.moveFocus(FocusDirection.Next)
-            rule.awaitIdle()
+            awaitIdle()
             sink.clear()
 
-            rule.onNodeWithTag("data_provider_item").assertIsFocused()
+            onNodeWithTag("data_provider_item").assertIsFocused()
             rootDataProviderModifier.uiDataSnapshot(sink)
             assertEquals("yes", sink.get("is_root"))
             assertEquals("ok", sink.get("data"))

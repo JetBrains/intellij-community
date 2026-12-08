@@ -15,12 +15,12 @@ import io.mockk.justRun
 import io.mockk.mockk
 import java.awt.Color
 import java.awt.Font
-import junit.framework.TestCase.assertEquals
-import junit.framework.TestCase.assertTrue
 import org.jetbrains.annotations.NonNls
 import org.jetbrains.jewel.bridge.toAwtColorOrNull
-import org.junit.Assert.assertNotNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 internal class CodeAnnotatorTest {
     private val codeAnnotator = CodeAnnotator()
@@ -84,7 +84,7 @@ internal class CodeAnnotatorTest {
         assertEquals(code, annotatedString.text)
 
         val keywordStyle = annotatedString.spanStyles.find { it.start == 0 && it.end == 3 }
-        assertNotNull("A style should be applied to the 'fun' keyword", keywordStyle)
+        assertNotNull(keywordStyle, "A style should be applied to the 'fun' keyword")
 
         assertEquals(FontWeight.Bold, keywordStyle?.item?.fontWeight)
         assertEquals(Color.BLUE, keywordStyle?.item?.color?.toAwtColorOrNull())

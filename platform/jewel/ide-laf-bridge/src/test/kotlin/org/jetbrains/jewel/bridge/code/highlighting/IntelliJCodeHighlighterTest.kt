@@ -2,29 +2,45 @@
 package org.jetbrains.jewel.bridge.code.highlighting
 
 import androidx.compose.ui.graphics.Color
-import com.intellij.testFramework.LightPlatform4TestCase
+import com.intellij.openapi.application.EDT
+import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.fixture.moduleFixture
+import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.util.ui.UIUtil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.jetbrains.plugins.textmate.TextMateService
 import org.jetbrains.plugins.textmate.TextMateServiceImpl
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 @Suppress("RAW_RUN_BLOCKING")
-internal class IntelliJCodeHighlighterTest : LightPlatform4TestCase() {
+@TestApplication
+internal class IntelliJCodeHighlighterTest {
+    companion object {
+        private val projectFixture = projectFixture()
+
+        @Suppress("unused") private val moduleFixture = projectFixture.moduleFixture()
+    }
+
     private lateinit var highlighter: IntelliJCodeHighlighter
 
-    override fun setUp() {
-        super.setUp()
-
+    @BeforeEach
+    fun setUp() {
         val textMateService = TextMateService.getInstance() as TextMateServiceImpl
 
         // Calling this to ensure initialization happens
         textMateService.customHighlightingColors
-        UIUtil.dispatchAllInvocationEvents()
+        timeoutRunBlocking { withContext(Dispatchers.EDT) { UIUtil.dispatchAllInvocationEvents() } }
 
-        highlighter = IntelliJCodeHighlighter(project, flowOf(Unit))
+        highlighter = IntelliJCodeHighlighter(projectFixture.get(), flowOf(Unit))
     }
 
     @Test
@@ -34,10 +50,10 @@ internal class IntelliJCodeHighlighterTest : LightPlatform4TestCase() {
 
         val annotatedString = runBlocking { highlighter.highlight(code, languageName).last() }
 
-        assertTrue("HTML code should have been highlighted", annotatedString.spanStyles.isNotEmpty())
+        assertTrue(annotatedString.spanStyles.isNotEmpty(), "HTML code should have been highlighted")
         assertFalse(
-            "At least one token should have a color",
             annotatedString.spanStyles.all { it.item.color == Color.Unspecified },
+            "At least one token should have a color",
         )
     }
 
@@ -59,7 +75,7 @@ internal class IntelliJCodeHighlighterTest : LightPlatform4TestCase() {
 
         val annotatedString = runBlocking { highlighter.highlight(code, languageName).last() }
 
-        assertTrue("PHP code should be highlighted by TextMate", annotatedString.spanStyles.size > 1)
+        assertTrue(annotatedString.spanStyles.size > 1, "PHP code should be highlighted by TextMate")
     }
 
     @Test
@@ -69,7 +85,7 @@ internal class IntelliJCodeHighlighterTest : LightPlatform4TestCase() {
 
         val annotatedString = runBlocking { highlighter.highlight(code, languageName).last() }
 
-        assertTrue("Unknown language should not be highlighted", annotatedString.spanStyles.isEmpty())
+        assertTrue(annotatedString.spanStyles.isEmpty(), "Unknown language should not be highlighted")
     }
 
     @Test

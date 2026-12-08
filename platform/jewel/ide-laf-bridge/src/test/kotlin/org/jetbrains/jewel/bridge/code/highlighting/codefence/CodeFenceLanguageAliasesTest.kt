@@ -1,9 +1,9 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.jewel.bridge.code.highlighting.codefence
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
 internal class CodeFenceLanguageAliasesTest {
     @Test
@@ -29,8 +29,8 @@ internal class CodeFenceLanguageAliasesTest {
     @Test
     fun `should return null for words after an alias`() {
         assertNull(
-            "The guesser removes the words after an alias. The alias table must not match them.",
             CodeFenceLanguageAliases.findRegisteredEntry("kotlin title=x"),
+            "The guesser removes the words after an alias. The alias table must not match them.",
         )
     }
 

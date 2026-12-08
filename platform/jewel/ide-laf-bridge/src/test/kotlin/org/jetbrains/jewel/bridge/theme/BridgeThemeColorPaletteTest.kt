@@ -7,8 +7,8 @@ import javax.swing.UIManager
 import kotlin.collections.set
 import org.jetbrains.jewel.bridge.toComposeColor
 import org.jetbrains.jewel.foundation.theme.ThemeColorPalette
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 internal class BridgeThemeColorPaletteTest {
     private val colorCount = 14
@@ -296,7 +296,7 @@ internal class BridgeThemeColorPaletteTest {
         expected: androidx.compose.ui.graphics.Color,
         actual: androidx.compose.ui.graphics.Color?,
     ) {
-        assertTrue(message, actual != null && expected.value == actual.value)
+        assertTrue(actual != null && expected.value == actual.value, message)
     }
 
     private fun createNonIslandThemeColors(colorName: String, count: Int): Map<String, Color> {

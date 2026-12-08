@@ -165,11 +165,13 @@ jvm_library(
         "//platform/core-ui",
         "//libraries/compose-foundation-desktop-junit:compose-foundation-desktop-junit_test_lib",
         "//platform/testFramework",
+        "//platform/testFramework/junit5",
         "//java/testFramework",
         "//plugins/textmate",
         "//plugins/textmate/plugin",
         "//libraries/mockk/jvm",
         "//platform/util:util-ui",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.platform.jewel.ideLafBridge.tests` end

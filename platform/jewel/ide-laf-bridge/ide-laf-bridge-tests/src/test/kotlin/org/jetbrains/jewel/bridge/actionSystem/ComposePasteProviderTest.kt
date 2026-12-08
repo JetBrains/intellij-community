@@ -5,9 +5,10 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.progress.ProcessCanceledException
 import org.jetbrains.jewel.bridge.ComposeSemanticsTreeUtils
 import org.jetbrains.jewel.foundation.InternalJewelApi
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 @OptIn(InternalJewelApi::class)
 public class ComposePasteProviderTest {
@@ -25,8 +26,10 @@ public class ComposePasteProviderTest {
         )
     }
 
-    @Test(expected = ProcessCanceledException::class)
+    @Test
     public fun `focused component lookup does not swallow cancellation`() {
-        ComposeSemanticsTreeUtils.findFocusedComponent { throw ProcessCanceledException() }
+        assertThrows<ProcessCanceledException> {
+            ComposeSemanticsTreeUtils.findFocusedComponent { throw ProcessCanceledException() }
+        }
     }
 }

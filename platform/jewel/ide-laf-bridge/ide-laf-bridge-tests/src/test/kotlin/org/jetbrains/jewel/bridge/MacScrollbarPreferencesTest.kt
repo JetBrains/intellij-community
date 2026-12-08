@@ -12,19 +12,21 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import javax.swing.SwingUtilities
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 
 internal class MacScrollbarPreferencesTest {
-    @Before
+    @BeforeEach
     fun requireMacOs() {
         assumeTrue(SystemInfoRt.isMac)
     }
 
-    @Test(timeout = 30_000)
+    @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `getPreferredStyle reads zero, one, and 64-bit NSInteger values from target class`() {
         for (expected in listOf(STYLE_LEGACY, STYLE_OVERLAY, WIDE_NS_INTEGER)) {
             ScrollerStub.stubbedStyle.set(expected)
@@ -32,26 +34,28 @@ internal class MacScrollbarPreferencesTest {
         }
     }
 
-    @Test(timeout = 30_000)
+    @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `native reads match the platform preferences`() {
         ObjCTestHelper.withAutoreleasePool {
             val (expectedStyle, actualStyle) = readConsistentPreferredStyle()
             assertTrue(
-                "NSScroller.preferredScrollerStyle must be Legacy (0) or Overlay (1), got $actualStyle",
                 actualStyle == STYLE_LEGACY || actualStyle == STYLE_OVERLAY,
+                "NSScroller.preferredScrollerStyle must be Legacy (0) or Overlay (1), got $actualStyle",
             )
             assertEquals(expectedStyle, actualStyle)
 
             val expectedBehavior = ObjCTestHelper.readUserDefaultsBool(ScrollerStub.strPagingBehavior)
             assertEquals(
-                "The native click behavior must match the platform",
                 expectedBehavior,
                 FfmMacScrollbarPreferences.isJumpToSpot(),
+                "The native click behavior must match the platform",
             )
         }
     }
 
-    @Test(timeout = 30_000)
+    @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `observers remain registered and close independently`() {
         val firstCalls = AtomicInteger()
         val secondCalls = AtomicInteger()
@@ -84,7 +88,8 @@ internal class MacScrollbarPreferencesTest {
             }
     }
 
-    @Test(timeout = 30_000)
+    @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `behavior notifications read both values without changing persistent preferences`() {
         for (jumpToSpot in listOf(false, true)) {
             withPagingBehavior(jumpToSpot) {
@@ -105,7 +110,8 @@ internal class MacScrollbarPreferencesTest {
         }
     }
 
-    @Test(timeout = 30_000)
+    @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `closing an observer cancels a queued notification`() {
         val calls = AtomicInteger()
         val completed = CompletableFuture<Unit>()
@@ -125,7 +131,8 @@ internal class MacScrollbarPreferencesTest {
             }
     }
 
-    @Test(timeout = 30_000)
+    @Test
+    @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     fun `listener failures do not escape the native callback or stop other observers`() {
         val calls = AtomicInteger()
         FfmMacScrollbarPreferences.observeChanges { error("Expected listener failure") }
@@ -174,7 +181,7 @@ internal class MacScrollbarPreferencesTest {
     private fun drainEdt() {
         val completion = CountDownLatch(1)
         SwingUtilities.invokeLater { completion.countDown() }
-        assertTrue("The EDT must process the notification", completion.await(10, TimeUnit.SECONDS))
+        assertTrue(completion.await(10, TimeUnit.SECONDS), "The EDT must process the notification")
     }
 
     private fun <T> CompletableFuture<T>.completeWith(result: Result<T>) {
