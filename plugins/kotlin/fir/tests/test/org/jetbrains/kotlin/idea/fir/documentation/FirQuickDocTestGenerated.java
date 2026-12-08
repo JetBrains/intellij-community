@@ -746,6 +746,16 @@ public abstract class FirQuickDocTestGenerated extends AbstractFirQuickDocTest {
                 runTest("../../idea/tests/testData/editor/quickDoc/misc/classes/ClassModifierEInline.kt");
             }
 
+            @TestMetadata("ClassModifierEInlineValue.kt")
+            public void testClassModifierEInlineValue() throws Exception {
+                runTest("../../idea/tests/testData/editor/quickDoc/misc/classes/ClassModifierEInlineValue.kt");
+            }
+
+            @TestMetadata("ClassModifierEInlineValueUsage.kt")
+            public void testClassModifierEInlineValueUsage() throws Exception {
+                runTest("../../idea/tests/testData/editor/quickDoc/misc/classes/ClassModifierEInlineValueUsage.kt");
+            }
+
             @TestMetadata("ClassModifierEValue.kt")
             public void testClassModifierEValue() throws Exception {
                 runTest("../../idea/tests/testData/editor/quickDoc/misc/classes/ClassModifierEValue.kt");
