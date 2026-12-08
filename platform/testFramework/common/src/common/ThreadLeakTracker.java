@@ -147,6 +147,7 @@ public final class ThreadLeakTracker {
       "process reaper", // Thread[#46,process reaper(pid7496),10,InnocuousThreadGroup] (since JDK-8279488 part of InnocuousThreadGroup)
       "qtp", // used in tests for mocking via WireMock in integration testing
       "rd throttler", // daemon thread created by com.jetbrains.rd.util.AdditionalApiKt.getTimer
+      "Reference Cleaner", // org.jetbrains.skia.impl.Cleaner: one daemon for each JVM, started on the first use of Skia
       "Reference Handler",
       RegionUrlMapper.LOADER_THREAD_PREFIX,
       "Rider.Backend", // ignore process + io threads because backend follows application lifecycle and can be started during the test
