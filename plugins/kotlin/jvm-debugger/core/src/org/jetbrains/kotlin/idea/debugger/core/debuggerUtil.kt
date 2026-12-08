@@ -19,6 +19,7 @@ import com.intellij.debugger.settings.DebuggerSettings
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.runReadAction
 import com.intellij.psi.PsiElement
+import com.intellij.psi.util.parentOfType
 import com.sun.jdi.AbsentInformationException
 import com.sun.jdi.LocalVariable
 import com.sun.jdi.Location
@@ -31,6 +32,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.codegen.inline.KOTLIN_STRATA_NAME
 import org.jetbrains.kotlin.codegen.inline.dropInlineScopeInfo
 import org.jetbrains.kotlin.idea.base.psi.getLineEndOffset
+import org.jetbrains.kotlin.idea.base.psi.getLineNumber
 import org.jetbrains.kotlin.idea.base.psi.getLineStartOffset
 import org.jetbrains.kotlin.idea.base.psi.getTopmostElementAtOffset
 import org.jetbrains.kotlin.idea.base.util.KOTLIN_FILE_EXTENSIONS
@@ -50,7 +52,9 @@ import org.jetbrains.kotlin.idea.debugger.base.util.safeVariables
 import org.jetbrains.kotlin.idea.debugger.core.ClassNameProvider.Configuration.Companion.STOP_AT_LAMBDA
 import org.jetbrains.kotlin.idea.debugger.core.DebuggerUtils.getBorders
 import org.jetbrains.kotlin.load.java.JvmAbi
+import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
+import org.jetbrains.kotlin.psi.KtDeclarationWithBody
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
@@ -529,8 +533,10 @@ fun getLocationOfNextInstructionAfterResume(resumeLocation: Location?): Location
     return resumedMethod.locationOfCodeIndex(visitor.nextCallOffset.toLong())
 }
 
-internal fun hasUserCodeOnFirstLine(method: Method?): Boolean {
-    if (method == null) return false
+internal fun hasUserCodeOnFirstLine(location: Location, positionManager: PositionManager): Boolean {
+    hasUserCodeOnFirstLineFromPsi(location, positionManager)?.let { return it }
+
+    val method = location.safeMethod() ?: return false
     val allLineLocations = method.safeAllLineLocations()
     if (allLineLocations.isEmpty()) return false
     val nonFakeLocations = allLineLocations.filter { !isKotlinFakeLineNumber(it) }
@@ -546,6 +552,17 @@ internal fun hasUserCodeOnFirstLine(method: Method?): Boolean {
         .count { loc -> !inlineFunctionBorders.any { loc in it } }
     // Coroutine label switch has its own location
     return validLocations > 1
+}
+
+private fun hasUserCodeOnFirstLineFromPsi(location: Location, positionManager: PositionManager): Boolean? {
+    val sourcePosition = positionManager.safeGetSourcePosition(location) ?: return null
+    return runReadAction {
+        val declaration = sourcePosition.elementAt?.parentOfType<KtDeclarationWithBody>(withSelf = true)
+            ?: return@runReadAction null
+        val body = declaration.bodyExpression ?: return@runReadAction null
+        val firstExecutableElement = if (body is KtBlockExpression) body.statements.firstOrNull() else body
+        firstExecutableElement != null && firstExecutableElement.getLineNumber() == sourcePosition.line
+    }
 }
 
 fun findElementAtLine(file: KtFile, line: Int): PsiElement? {
