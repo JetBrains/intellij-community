@@ -14,30 +14,20 @@
 //! checkout with a ready index answers in seconds. A checkout without an index fails the first query, and the runner
 //! then builds the index and asks again.
 
-use crate::{Case, env_var, finish, resolve, root_of, rule_facts, wrapper_command};
-use runfiles::Runfiles;
+use crate::accio::{self, RuleInput};
+use crate::{Case, finish};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::error::Error;
 use std::fmt::Write as _;
-use std::io;
 use std::path::Path;
-use std::process::Output;
 
 /// The runfiles path of `community/tools/accio.cmd`. The rule sets it only for an `accio_unused_test`, so it also
 /// picks the runner of the test.
 pub(crate) const ACCIO_ENV_VAR: &str = "ACCIO_UNUSED_TEST_ACCIO";
 
-/// The runfiles path of the anchor file, and its path inside its repository.
-const ANCHOR_ENV_VAR: &str = "ACCIO_UNUSED_TEST_ANCHOR";
-const ANCHOR_PATH_ENV_VAR: &str = "ACCIO_UNUSED_TEST_ANCHOR_PATH";
-
-/// The runfiles path of the facts file of the system, see the `facts` module: its guide and its scope entries.
-const FACTS_ENV_VAR: &str = "ACCIO_UNUSED_TEST_FACTS";
-
-/// The class name and the case name of the report.
-const CLASS_ENV_VAR: &str = "ACCIO_UNUSED_TEST_CLASS";
-const CASE_ENV_VAR: &str = "ACCIO_UNUSED_TEST_CASE";
+/// The prefix of the variables of the rule, see [`RuleInput`]. The facts file gives the guide and the scope entries.
+const PREFIX: &str = "ACCIO_UNUSED_TEST_";
 
 /// A limit above any scope of the repository, so the answer is complete.
 const LIMIT: &str = "100000";
@@ -63,21 +53,17 @@ struct Hit {
 
 /// Runs the case, prints its failure, writes the report, and answers whether it passed.
 pub(crate) fn run() -> Result<bool, Box<dyn Error>> {
-    let runfiles = Runfiles::create()?;
-    let accio = fscopy::resolve_links(&resolve(&runfiles, &env_var(ACCIO_ENV_VAR)?)?)?;
-    let anchor = fscopy::resolve_links(&resolve(&runfiles, &env_var(ANCHOR_ENV_VAR)?)?)?;
-    let root = root_of(&anchor, &env_var(ANCHOR_PATH_ENV_VAR)?)?;
-    let base = anchor.parent().unwrap_or(&root);
-    let facts = rule_facts(&runfiles, FACTS_ENV_VAR)?;
+    let input = RuleInput::read(PREFIX)?;
+    let facts = &input.facts;
     let cases = unused_cases(
-        &accio,
-        &root,
-        base,
+        &input.accio,
+        &input.root,
+        &input.system,
         &facts.unused_scopes,
-        &env_var(CASE_ENV_VAR)?,
+        &input.case,
         &facts.unused_guide,
     );
-    Ok(finish(&env_var(CLASS_ENV_VAR)?, &cases)?)
+    Ok(finish(&input.class, &cases)?)
 }
 
 /// The cases of the unused check: `accio` is the wrapper `accio.cmd`, `root` the checkout, and `entries` the scope
@@ -105,33 +91,12 @@ pub(crate) fn scope_args(base: &Path, entries: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Runs `accio unused` in `root`. A failed first run, such as one without an index, builds the index and runs again.
+/// Runs `accio unused` in `root`.
 fn ask(accio: &Path, root: &Path, scopes: &[String]) -> Result<String, Box<dyn Error>> {
     let mut unused = vec!["unused".to_owned()];
     unused.extend_from_slice(scopes);
     unused.extend(["--limit", LIMIT, "--format", "json"].map(str::to_owned));
-    let first = wrapper_command(accio, root).args(&unused).output()?;
-    if first.status.success() {
-        return Ok(String::from_utf8(first.stdout)?);
-    }
-    let index = wrapper_command(accio, root).arg("index").output()?;
-    if !index.status.success() {
-        return Err(failed("accio index", &index).into());
-    }
-    let second = wrapper_command(accio, root).args(&unused).output()?;
-    if !second.status.success() {
-        return Err(failed("accio unused", &second).into());
-    }
-    Ok(String::from_utf8(second.stdout)?)
-}
-
-fn failed(what: &str, output: &Output) -> io::Error {
-    io::Error::other(format!(
-        "{what} failed with {}:\n{}{}",
-        output.status,
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    ))
+    accio::ask(accio, root, &unused, &[])
 }
 
 /// The cases of an answer of `accio unused --format json`. The case `case` fails on an answer that is not available

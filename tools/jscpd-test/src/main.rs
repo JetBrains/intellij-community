@@ -20,6 +20,7 @@
 //! `ACCIO_UNUSED_TEST_ACCIO`, and the two tests share the report and the resolution of the root. Without the variables
 //! of either rule, the binary runs its command line, see the `cli` module.
 
+mod accio;
 mod cli;
 mod clones;
 mod config;

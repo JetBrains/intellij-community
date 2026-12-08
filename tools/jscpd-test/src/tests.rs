@@ -3,6 +3,19 @@
 use super::{Case, junit_report, root_of, xml_text};
 use std::path::{Path, PathBuf};
 
+/// The cases as (name, failure) pairs, which a test of a check compares whole.
+pub(crate) fn pairs(cases: Vec<Case>) -> Vec<(String, Option<String>)> {
+    cases.into_iter().map(|case| (case.name, case.failure)).collect()
+}
+
+pub(crate) fn passed(name: &str) -> (String, Option<String>) {
+    (name.to_owned(), None)
+}
+
+pub(crate) fn failed(name: &str, failure: &str) -> (String, Option<String>) {
+    (name.to_owned(), Some(failure.to_owned()))
+}
+
 #[test]
 fn the_root_is_the_resolved_path_without_the_repository_path() {
     let root = root_of(Path::new("/c/idea/plugins/air/.jscpd.json"), "plugins/air/.jscpd.json").expect("a root");
