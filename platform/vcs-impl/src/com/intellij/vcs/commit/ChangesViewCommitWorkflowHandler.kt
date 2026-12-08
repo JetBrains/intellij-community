@@ -22,7 +22,6 @@ import com.intellij.openapi.vcs.changes.LocalChangeList
 import com.intellij.openapi.vcs.changes.author
 import com.intellij.openapi.vcs.changes.authorDate
 import com.intellij.openapi.vcs.impl.LineStatusTrackerManager
-import com.intellij.openapi.vcs.merge.MergeConflictManager
 import com.intellij.util.EventDispatcher
 import com.intellij.util.containers.CollectionFactory
 import org.jetbrains.annotations.ApiStatus
@@ -137,15 +136,23 @@ class ChangesViewCommitWorkflowHandler(
   }
 
   private fun getResolvedConflictsInclusion(): Set<Any> {
-    val mergeConflictManager = MergeConflictManager.getInstance(project)
-    val defaultChangeList = ChangeListManager.getInstance(project).defaultChangeList
+    val resolvedPaths = changeListManager.resolvedConflictPaths
+    if (resolvedPaths.isEmpty()) return emptySet()
 
-    val resolvedChanges = defaultChangeList.changes.filter(mergeConflictManager::isResolvedConflict)
-    val changesPaths = resolvedChanges.map { ChangesUtil.getFilePath(it) }.toSet()
-    val resolvedUnchanged = mergeConflictManager.getResolvedConflictPaths().filter { it !in changesPaths }
-    val included = resolvedChanges + resolvedUnchanged
+    val resolvedPathsSet = resolvedPaths.toSet()
+    val defaultChangeList = changeListManager.defaultChangeList
 
-    return included.toSet()
+    val resolvedChanges = mutableSetOf<Change>()
+    val changesPaths = mutableSetOf<FilePath>()
+    for (change in defaultChangeList.changes) {
+      val filePath = ChangesUtil.getFilePath(change)
+      if (filePath in resolvedPathsSet) {
+        resolvedChanges.add(change)
+        changesPaths.add(filePath)
+      }
+    }
+    val resolvedUnchanged = resolvedPaths.filter { it !in changesPaths }
+    return resolvedChanges + resolvedUnchanged
   }
 
   fun setCommitState(changeList: LocalChangeList, items: Collection<Any>, force: Boolean) {

@@ -49,9 +49,6 @@ class MergeConflictManager(private val project: Project, private val cs: Corouti
   fun isResolvedConflict(path: FilePath): Boolean =
     ChangeListManager.getInstance(project).isResolvedConflict(path)
 
-  fun getResolvedConflictPaths(): List<FilePath> =
-    ChangeListManager.getInstance(project).getResolvedConflictPaths()
-
   fun isMergeConflict(): Boolean =
     ChangeListManager.getInstance(project).allChanges.any { ChangesUtil.isMergeConflict(it) }
 
