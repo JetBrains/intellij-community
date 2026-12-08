@@ -31,8 +31,12 @@ Do not edit a generated test class by hand, and do not use a script instead.
 
 ## Fixing an issue
 
+- Before you start, read the State of the issue in YouTrack. It must be "In Progress".
+  If it is not, stop and ask the user. The user changes the State, or tells you to change it through the YouTrack MCP server.
 - An automated comment on the issue can name a cause and a test. Treat it as a lead, and read the code it points to.
 - Run each new test once without the fix. Each positive test must fail. A test that passes without the fix is a negative test.
+- A fix can change the expected output of an existing test. Make sure that the old output shows the bug, then update it.
+  Name each changed expectation in the report.
 - When you change shared code, for example `code-insight/utils` or the Change Signature usages, run the tests of each user of the changed code.
 - In the report to the user, give the cause, the fix, the test results, and the cases that you left out with the reason.
 
@@ -44,7 +48,7 @@ Use this subject format for a change with a ticket: `KTIJ-XXX [kotlin] <Verb> <w
 For example: `KTIJ-41252 [kotlin] Fix Kotlin Multiplatform detection in Gradle build script changes`.
 
 - Put the `[kotlin]` tag after the ticket id.
-- Start the description with a verb for the action: "Fix" for a bug, "Support" for a new case, "Report" for a new inspection, "Adopt" for an adaptation.
+- Start the description with a verb for the action: "Fix" for a bug, "Support" for a new case, "Report" for a new inspection, "Hide" for an action that must not be offered, "Adopt" for an adaptation.
 - Do not write the subject as a statement of the new behavior, such as "The inspection skips X".
 - Keep the subject on one line.
 
@@ -55,3 +59,6 @@ Keep the body short, or leave it out:
 
 Commit the fix, its test data, and the generated test classes together.
 Put a follow-up change for the same ticket in a separate commit with the same ticket id.
+
+When one fix covers two tickets, make one commit for each ticket.
+Each commit must pass its own tests, so an expectation that the fix changes goes into the commit of the fix.
