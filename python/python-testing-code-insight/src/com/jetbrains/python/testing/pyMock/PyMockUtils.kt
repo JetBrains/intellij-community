@@ -219,11 +219,14 @@ internal enum class PyPatchedFunctionCaller {
  * A decorator with a `new` argument injects no mock.
  * A test runner gives no positional arguments, so the mocks go to the first positional parameters after `self` or `cls`.
  * Other callers give their positional arguments first, so the mocks go to the last positional parameters without a default value.
+ * If only the class injects mocks, they wrap the caller and go to the first positional parameters.
  * If there are not sufficient such parameters, the mocks go to the first positional parameters.
  */
 internal class PyPatchInjection private constructor(
   /** The decorators that inject a mock, innermost first. */
   private val decorators: List<PyDecorator>,
+  /** All [decorators] are of the class. */
+  classOnly: Boolean,
   private val caller: PyPatchedFunctionCaller,
   function: PyFunction,
 ) {
@@ -242,7 +245,8 @@ internal class PyPatchInjection private constructor(
       PyPatchedFunctionCaller.UNITTEST, PyPatchedFunctionCaller.PYTEST -> positional.take(count).zip(decorators)
       PyPatchedFunctionCaller.OTHER -> {
         val required = positional.takeWhile { !it.hasDefaultValue() }
-        if (required.size >= decorators.size) required.takeLast(decorators.size).zip(decorators)
+        // `functools.wraps` copies the `patchings` of a patched function, so the class mocks join its mocks.
+        if (required.size >= decorators.size && !classOnly) required.takeLast(decorators.size).zip(decorators)
         else positional.take(count).zip(decorators)
       }
     }.toMap()
@@ -271,7 +275,8 @@ internal class PyPatchInjection private constructor(
     fun of(function: PyFunction, context: TypeEvalContext): PyPatchInjection? {
       val decorators = getInjectingDecorators(function, context)
       if (decorators.isEmpty()) return null
-      return PyPatchInjection(decorators, getCaller(function, function.containingClass, context), function)
+      val classOnly = getInjectingDecorators(function.decoratorList, context).isEmpty()
+      return PyPatchInjection(decorators, classOnly, getCaller(function, function.containingClass, context), function)
     }
 
     /** Returns `true` if a decorator of [function] or of its class injects a mock, without mapping the mocks to the parameters. */

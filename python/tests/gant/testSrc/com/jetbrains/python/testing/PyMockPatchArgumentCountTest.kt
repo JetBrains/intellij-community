@@ -220,6 +220,52 @@ class PyMockPatchArgumentCountTest : PyCodeInsightTestCase() {
     """.trimIndent())
 
   @Test
+  @TestFor(issues = ["PY-94722"])
+  fun `parameterized expand gives its values as positional arguments before the mocks`() = test("""
+    import unittest
+    from unittest import mock
+
+    from parameterized import parameterized
+
+    class FooTest(unittest.TestCase):
+        @parameterized.expand([(1, "a"), (2, "b")])
+        @mock.patch("os.path.exists")
+        def test_expand(self, number, name, exists_mock):
+    #                         │       │     ^^^^^^^^^^^ TYPE MagicMock
+    #                         │       ^^^^ TYPE Unknown
+    #                         ^^^^^^ TYPE Unknown
+            pass
+
+        @mock.patch("os.path.exists")
+        def test_extra(self, exists_mock, extra): # WARNING Function has 1 extra parameter(s) not matched by @patch decorators
+            pass
+
+    @mock.patch("os.getcwd")
+    class ClassPatchTest(unittest.TestCase):
+        @parameterized.expand([(1,), (2,)])
+        def test_class_mock(self, getcwd_mock, number):
+    #                             │            ^^^^^^ TYPE Unknown
+    #                             ^^^^^^^^^^^ TYPE MagicMock
+            pass
+
+        @parameterized.expand([(1,), (2,)])
+        @mock.patch("os.path.exists", new_callable=mock.AsyncMock)
+        def test_both(self, number, exists_mock, getcwd_mock):
+    #                       │       │            ^^^^^^^^^^^ TYPE MagicMock
+    #                       │       ^^^^^^^^^^^ TYPE AsyncMock
+    #                       ^^^^^^ TYPE Unknown
+            pass
+    """.trimIndent(), "parameterized/__init__.py" to """
+    from .parameterized import parameterized
+    """.trimIndent(), "parameterized/parameterized.py" to """
+    class parameterized:
+        def __init__(self, input, doc_func=None): ...
+        def __call__(self, test_func): ...
+        @classmethod
+        def expand(cls, input, name_func=None, doc_func=None, skip_on_empty=False, **legacy): ...
+    """.trimIndent())
+
+  @Test
   fun `other function gets the caller arguments before the mocks`() = test("""
     from unittest.mock import patch
 
