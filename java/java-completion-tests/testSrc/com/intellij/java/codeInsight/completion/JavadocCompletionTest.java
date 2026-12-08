@@ -577,6 +577,27 @@ public class JavadocCompletionTest {
   }
 
   @Test
+  @NeedsIndex.Full
+  public void test_see_super_interface_reachable_twice() {
+    LightJavaCodeInsightTestFixture myFixture = completion.get().getFixture();
+    EdtTestUtil.runInEdtAndWait(() -> {
+      myFixture.addClass("package foo; public interface Foo {}");
+      myFixture.addClass("package bar; public class Bar implements foo.Foo {} ");
+      myFixture.configureByText("a.java", """
+        import foo.*;
+        import bar.*;
+      
+        /**
+         * @se<caret>
+         */
+        class Impl extends Bar implements Foo {}
+        """);
+      myFixture.completeBasic();
+      assertThat(myFixture.getLookupElementStrings()).containsOnlyOnce("see bar.Bar", "see foo.Foo");
+    });
+  }
+
+  @Test
   public void testShortenMethodParameterTypes() {
     LightJavaCodeInsightTestFixture myFixture = completion.get().getFixture();
     javaSettings.CLASS_NAMES_IN_JAVADOC = JavaCodeStyleSettings.SHORTEN_NAMES_ALWAYS_AND_ADD_IMPORT;

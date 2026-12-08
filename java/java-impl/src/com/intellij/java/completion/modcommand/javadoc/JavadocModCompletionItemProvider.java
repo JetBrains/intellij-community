@@ -89,6 +89,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -471,13 +472,15 @@ public final class JavadocModCompletionItemProvider implements ModCompletionItem
     if ("see".equals(tagName)) {
       PsiMember member = PsiTreeUtil.getParentOfType(comment, PsiMember.class);
       if (member instanceof PsiClass aClass) {
+        Set<String> names = new LinkedHashSet<>();
         InheritanceUtil.processSupers(aClass, false, psiClass -> {
           String name = psiClass.getQualifiedName();
           if (StringUtil.isNotEmpty(name) && !CommonClassNames.JAVA_LANG_OBJECT.equals(name)) {
-            result.add("see " + name);
+            names.add("see " + name);
           }
           return true;
         });
+        result.addAll(names);
       }
     }
     return true;
