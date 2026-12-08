@@ -3,12 +3,16 @@ package com.intellij.platform.lsp
 
 import com.intellij.find.actions.FindUsagesAction
 import com.intellij.find.usages.api.Usage
+import com.intellij.find.usages.api.UsageOptions
+import com.intellij.find.usages.impl.AllSearchOptions
 import com.intellij.find.usages.impl.DefaultUsageSearchParameters
+import com.intellij.find.usages.impl.buildUsageViewQuery
 import com.intellij.model.search.SearchService
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.ex.util.EditorUtil
 import com.intellij.openapi.project.DumbService
 import com.intellij.platform.lsp.api.customization.LspCustomization
@@ -29,8 +33,10 @@ import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.junit5.fixture.moduleFixture
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
+import com.intellij.usages.UsageInfo2UsageAdapter
 import com.intellij.usages.UsageViewManager
 import com.intellij.usages.impl.UsageViewImpl
+import com.intellij.util.IconUtil
 import com.intellij.util.Processor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -272,6 +278,32 @@ internal class LspFindReferencesTest {
              2world
              3world
       """.trimIndent(), text)
+    }
+
+    @Test
+    fun `a usage row takes the icon of the file`() = timeoutRunBlocking {
+      val virtualFile = codeInsightFixture.configureByText("rowIcon.txt", "hello wor<caret>ld\nworld").virtualFile
+      val serverSession = fakeLspIntegration.serverSession(virtualFile)
+      val fileUri = serverSession.fileUri(virtualFile)
+
+      serverSession.expectRequest(serverSession.REFERENCES) {
+        listOf(Location(fileUri, Range(Position(0, 6), Position(0, 11))))
+      }
+
+      // No fixture reads a row icon, so this builds the usage view query that the Show Usages popup runs
+      val target = lspSearchTargets().single()
+      val project = codeInsightFixture.project
+      val allOptions = AllSearchOptions(UsageOptions.createOptions(GlobalSearchScope.projectScope(project)), textSearch = null)
+      val usage = withContext(Dispatchers.Default) {
+        buildUsageViewQuery(project, target, allOptions).findAll().single() as UsageInfo2UsageAdapter
+      }
+
+      serverSession.awaitExpected()
+      val (rowIcon, fileIcon) = readAction {
+        usage.updateCachedPresentation()
+        usage.icon to IconUtil.computeFileIcon(virtualFile, 0, project)
+      }
+      assertEquals(fileIcon, rowIcon, "The usage row must take the icon of the file, because the usage element has no icon")
     }
 
     @Test

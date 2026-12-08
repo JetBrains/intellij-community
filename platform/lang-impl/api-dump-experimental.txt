@@ -666,6 +666,8 @@ f:com.intellij.find.findUsages.FindUsagesManager
 - a:getTarget():com.intellij.find.usages.api.SearchTarget
 *:com.intellij.find.usages.api.UsageSearcher
 - com.intellij.model.search.Searcher
+*:com.intellij.find.usages.api.UsageWithIcon
+- a:getIcon():javax.swing.Icon
 *:com.intellij.find.usages.symbol.SearchTargetSymbol
 - com.intellij.model.Symbol
 - a:getSearchTarget():com.intellij.find.usages.api.SearchTarget

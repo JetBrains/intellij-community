@@ -12,6 +12,7 @@ import com.intellij.platform.lsp.api.LspClient
 import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.awt.RelativePoint
+import com.intellij.util.IconUtil
 import org.eclipse.lsp4j.Location
 import org.jetbrains.annotations.Nls
 import java.awt.event.MouseEvent
@@ -69,7 +70,7 @@ fun showLspNavigationPopup(client: LspClient, locations: List<Location>, @Nls ti
           append(value.uri, SimpleTextAttributes.GRAYED_ATTRIBUTES)
           return
         }
-        icon = file.fileType.icon
+        icon = IconUtil.getIcon(file, 0, client.project)
 
         val document = runReadActionBlocking {
           FileDocumentManager.getInstance().getDocument(file)

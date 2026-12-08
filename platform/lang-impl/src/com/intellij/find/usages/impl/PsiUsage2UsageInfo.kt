@@ -3,18 +3,24 @@ package com.intellij.find.usages.impl
 
 import com.intellij.find.usages.api.DynamicUsage
 import com.intellij.find.usages.api.PsiUsage
+import com.intellij.find.usages.api.UsageWithIcon
 import com.intellij.model.Pointer
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.usageView.UsageInfo
 import org.jetbrains.annotations.ApiStatus
+import javax.swing.Icon
 
 @ApiStatus.Internal
 class PsiUsage2UsageInfo(psiUsage: PsiUsage) : UsageInfo(psiUsage.file, psiUsage.range, psiUsage is PlainTextUsage) {
   init {
     isDynamicUsage = psiUsage is DynamicUsage && psiUsage.isDynamic
   }
+
+  private val icon: Icon? = (psiUsage as? UsageWithIcon)?.icon
+
+  override fun getIcon(): Icon? = icon
 
   private val pointer: Pointer<out PsiUsage> = psiUsage.createPointer()
 
