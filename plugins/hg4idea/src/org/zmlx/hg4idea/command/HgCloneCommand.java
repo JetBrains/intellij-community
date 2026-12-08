@@ -28,7 +28,8 @@ public class HgCloneCommand {
   }
 
   public @Nullable HgCommandResult executeInCurrentThread() {
-    final List<String> arguments = new ArrayList<>(2);
+    final List<String> arguments = new ArrayList<>(3);
+    arguments.add("--");
     arguments.add(repositoryURL);
     arguments.add(directory);
     final HgRemoteCommandExecutor executor = new HgRemoteCommandExecutor(project, repositoryURL);
