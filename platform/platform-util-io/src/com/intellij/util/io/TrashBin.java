@@ -2,6 +2,7 @@
 package com.intellij.util.io;
 
 import com.intellij.openapi.util.NullableLazyValue;
+import com.intellij.openapi.vfs.VFileProperty;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.util.SystemProperties;
 import com.intellij.util.system.OS;
@@ -10,15 +11,20 @@ import org.jetbrains.annotations.NotNull;
 
 import java.awt.Desktop;
 import java.io.IOException;
+import java.nio.file.FileStore;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 import static com.intellij.openapi.util.NullableLazyValue.volatileLazyNullable;
 import static java.util.Objects.requireNonNullElseGet;
@@ -67,6 +73,53 @@ public final class TrashBin {
     return path != null && canMoveToTrash(path);
   }
 
+  /**
+   * Returns a check of {@link #canMoveToTrash(VirtualFile)} for many files of one operation.
+   * The check reads the file store of the home directory once.
+   * It reads the file store of a directory once for all plain files in it.
+   * A directory and a symbolic link get their own file store.
+   * The check is not thread-safe.
+   */
+  @ApiStatus.Internal
+  public static @NotNull Predicate<@NotNull VirtualFile> createCanMoveToTrashCheck() {
+    return new CanMoveToTrashCheck();
+  }
+
+  private static final class CanMoveToTrashCheck implements Predicate<@NotNull VirtualFile> {
+    private final Map<Path, Boolean> resultByStorePath = new HashMap<>();
+    private FileStore homeStore;
+    private boolean homeStoreRead;
+
+    @Override
+    public boolean test(@NotNull VirtualFile file) {
+      var path = file.isInLocalFileSystem() ? file.getFileSystem().getNioPath(file) : null;
+      if (path == null) return false;
+      var storePath = file.isDirectory() || file.is(VFileProperty.SYMLINK) ? path : path.getParent();
+      if (storePath == null) storePath = path;
+      return resultByStorePath.computeIfAbsent(storePath, this::isOnHomeStore);
+    }
+
+    private boolean isOnHomeStore(Path path) {
+      try {
+        var home = getHomeStore();
+        return home != null && home.equals(Files.getFileStore(path));
+      }
+      catch (IOException ignored) { }
+      return false;
+    }
+
+    private FileStore getHomeStore() {
+      if (!homeStoreRead) {
+        homeStoreRead = true;
+        try {
+          homeStore = Files.getFileStore(Path.of(SystemProperties.getUserHome()));
+        }
+        catch (IOException ignored) { }
+      }
+      return homeStore;
+    }
+  }
+
   public static void moveToTrash(@NotNull Path path) throws IOException {
     Objects.requireNonNull(TRASH.getValue()).moveToTrash(path);
   }
@@ -82,7 +135,7 @@ public final class TrashBin {
       }
       catch (IllegalArgumentException ignored) { }
 
-      if (!trashed && Files.exists(path)) {
+      if (!trashed && Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
         throw new FileSystemException(path.toString(), null, IdeUtilIoBundle.message("error.message.cannot.trash"));
       }
     }
@@ -101,7 +154,7 @@ public final class TrashBin {
     @Override
     public void moveToTrash(@NotNull Path path) throws IOException {
       path = path.toAbsolutePath();
-      if (!Files.exists(path)) {
+      if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
         return;
       }
 
@@ -110,7 +163,7 @@ public final class TrashBin {
       var trashFile = filesDir.resolve(originalName);
       var trashInfo = infoDir.resolve(originalName + DOT_TRASH_INFO);
       int counter = 2;
-      while (Files.exists(trashFile) || Files.exists(trashInfo)) {
+      while (Files.exists(trashFile, LinkOption.NOFOLLOW_LINKS) || Files.exists(trashInfo, LinkOption.NOFOLLOW_LINKS)) {
         trashFile = filesDir.resolve(originalName + '.' + counter);
         trashInfo = infoDir.resolve(originalName + '.' + counter + DOT_TRASH_INFO);
         counter++;
