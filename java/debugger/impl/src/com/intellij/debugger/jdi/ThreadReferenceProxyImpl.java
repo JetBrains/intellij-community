@@ -23,8 +23,10 @@ import com.sun.jdi.IncompatibleThreadStateException;
 import com.sun.jdi.InternalException;
 import com.sun.jdi.InvalidStackFrameException;
 import com.sun.jdi.InvalidTypeException;
+import com.sun.jdi.NativeMethodException;
 import com.sun.jdi.ObjectCollectedException;
 import com.sun.jdi.ObjectReference;
+import com.sun.jdi.OpaqueFrameException;
 import com.sun.jdi.StackFrame;
 import com.sun.jdi.ThreadGroupReference;
 import com.sun.jdi.ThreadReference;
@@ -61,6 +63,7 @@ public final class ThreadReferenceProxyImpl extends ObjectReferenceProxyImpl imp
   private final EventDispatcher<ThreadListener> myListeners = EventDispatcher.create(ThreadListener.class);
 
   private volatile boolean myIsEvaluating = false;
+  private long myExplicitResumeCount;
 
   // This counter can go negative value if the engine stops the whole JVM, but resumed this particular thread
   private int myModelSuspendCount = 0;
@@ -149,6 +152,16 @@ public final class ThreadReferenceProxyImpl extends ObjectReferenceProxyImpl imp
     getVirtualMachineProxy().clearCaches();
     resumeImpl();
     myListeners.getMulticaster().threadResumed();
+  }
+
+  @ApiStatus.Internal
+  public void markExplicitlyResumed() {
+    DebuggerManagerThreadImpl.assertIsManagerThread();
+    myExplicitResumeCount++;
+  }
+
+  long getExplicitResumeCount() {
+    return myExplicitResumeCount;
   }
 
   @ApiStatus.Internal
@@ -398,6 +411,12 @@ public final class ThreadReferenceProxyImpl extends ObjectReferenceProxyImpl imp
     DebuggerManagerThreadImpl.assertIsManagerThread();
     try {
       getThreadReference().popFrames(stackFrame.getStackFrame());
+    }
+    catch (NativeMethodException e) {
+      throw e;
+    }
+    catch (OpaqueFrameException e) {
+      throw new EvaluateException(JavaDebuggerBundle.message("drop.frame.error.no.information"), e);
     }
     catch (InvalidStackFrameException | ObjectCollectedException ignored) {
     }

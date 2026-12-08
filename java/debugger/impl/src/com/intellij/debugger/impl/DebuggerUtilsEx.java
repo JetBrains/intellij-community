@@ -108,6 +108,7 @@ import com.sun.jdi.Location;
 import com.sun.jdi.Method;
 import com.sun.jdi.ObjectCollectedException;
 import com.sun.jdi.ObjectReference;
+import com.sun.jdi.OpaqueFrameException;
 import com.sun.jdi.ReferenceType;
 import com.sun.jdi.StackFrame;
 import com.sun.jdi.StringReference;
@@ -651,6 +652,9 @@ public abstract class DebuggerUtilsEx extends DebuggerUtils {
   public static List<Value> getArgumentValues(@NotNull StackFrame frame) {
     try {
       return frame.getArgumentValues();
+    }
+    catch (OpaqueFrameException ignored) {
+      return Collections.emptyList();
     }
     catch (InternalException e) {
       // From Oracle's forums:

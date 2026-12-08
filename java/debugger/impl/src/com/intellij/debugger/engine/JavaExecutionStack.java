@@ -37,6 +37,8 @@ import com.intellij.xdebugger.impl.frame.XFramesView;
 import com.intellij.xdebugger.settings.XDebuggerSettingsManager;
 import com.jetbrains.jdi.ThreadGroupReferenceImpl;
 import com.jetbrains.jdi.ThreadReferenceImpl;
+import com.sun.jdi.IncompatibleThreadStateException;
+import com.sun.jdi.InvalidStackFrameException;
 import com.sun.jdi.Method;
 import com.sun.jdi.ObjectCollectedException;
 import com.sun.jdi.ThreadReference;
@@ -459,7 +461,17 @@ public class JavaExecutionStack extends XExecutionStack {
           }
 
           schedule(suspendContext, myStackFramesIterator, relatedStack, creationStack, false);
-        }).exceptionally(throwable -> DebuggerUtilsAsync.logError(throwable));
+        }).exceptionally(error -> {
+          var cause = DebuggerUtilsAsync.unwrap(error);
+          if (framesAsync.isCompletedExceptionally() &&
+              (cause instanceof IncompatibleThreadStateException || cause instanceof InvalidStackFrameException)) {
+            if (!suspendContext.isResumed() && !myContainer.isObsolete()) {
+              myContainer.errorOccurred(JavaDebuggerBundle.message("frame.panel.frames.not.available"));
+            }
+            return null;
+          }
+          return DebuggerUtilsAsync.logError(error);
+        });
       }
       else if (myAsyncStack != null && myAddedAsync < myAsyncStack.size()) {
         appendRelatedStack(suspendContext, myAsyncStack.subList(myAddedAsync, myAsyncStack.size()));

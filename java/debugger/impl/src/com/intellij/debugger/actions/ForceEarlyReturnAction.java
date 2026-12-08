@@ -30,11 +30,14 @@ import com.intellij.xdebugger.frame.XValue;
 import com.intellij.xdebugger.impl.evaluate.XExpressionDialog;
 import com.intellij.xdebugger.impl.ui.DebuggerUIUtil;
 import com.sun.jdi.Method;
+import com.sun.jdi.OpaqueFrameException;
 import com.sun.jdi.Value;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
 
 public class ForceEarlyReturnAction extends DebuggerAction {
   @Override
@@ -119,7 +122,11 @@ public class ForceEarlyReturnAction extends DebuggerAction {
           thread.forceEarlyReturn(value);
         }
         catch (Exception e) {
-          showError(debugProcess.getProject(), JavaDebuggerBundle.message("error.early.return", e.getLocalizedMessage()));
+          rethrowControlFlowException(e);
+          String message = e instanceof OpaqueFrameException
+                           ? JavaDebuggerBundle.message("error.early.return.opaque.frame")
+                           : JavaDebuggerBundle.message("error.early.return", e.getLocalizedMessage());
+          showError(debugProcess.getProject(), message);
           return;
         }
         DebuggerInvocationUtil.invokeLaterAnyModality(() -> {

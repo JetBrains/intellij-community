@@ -88,7 +88,8 @@ internal class BackendXExecutionStackApi : XExecutionStackApi {
         }
 
         override fun errorOccurred(errorMessage: @NlsContexts.DialogMessage String) {
-          events.trySend { XStackFramesEvent.ErrorOccurred(errorMessage) }
+          events.trySend { send(XStackFramesEvent.ErrorOccurred(errorMessage)) }
+          events.close()
         }
       })
 

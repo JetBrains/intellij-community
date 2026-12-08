@@ -2622,7 +2622,7 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
         ThreadSteppingMonitor.startTrackThreadStepping(myContextThread, placeholderSuspendContext);
 
         // We need to mark this thread as explicitly resumed because underhood evaluations should leave it in resumed state at the end
-        mySuspendManager.myExplicitlyResumedThreads.add(myContextThread);
+        mySuspendManager.addExplicitlyResumedThread(myContextThread);
 
         placeholderSuspendContext.mySteppingThreadForResumeOneSteppingCurrentMode = myContextThread;
         getSuspendManager().resumeThread(placeholderSuspendContext, myContextThread);
@@ -2881,7 +2881,7 @@ public abstract class DebugProcessImpl extends UserDataHolderBase implements Deb
         else {
           DebuggerManagerEx.getInstanceEx(project).getBreakpointManager().removeThreadFilter(context.getDebugProcess());
           mySuspendManager.resumeThread(suspendContext, myThread);
-          mySuspendManager.myExplicitlyResumedThreads.add(myThread);
+          mySuspendManager.addExplicitlyResumedThread(myThread);
         }
       }
     }

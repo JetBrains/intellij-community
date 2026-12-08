@@ -7,8 +7,10 @@ package com.intellij.debugger.jdi;
 
 import com.intellij.debugger.JavaDebuggerBundle;
 import com.intellij.debugger.engine.DebuggerManagerThreadImpl;
+import com.intellij.debugger.engine.SuspendContextImpl;
 import com.intellij.debugger.engine.evaluation.EvaluateException;
 import com.intellij.debugger.engine.evaluation.EvaluateExceptionUtil;
+import com.intellij.debugger.engine.events.SuspendContextCommandImpl;
 import com.intellij.debugger.engine.jdi.LocalVariableProxy;
 import com.intellij.debugger.impl.DebuggerUtilsAsync;
 import com.intellij.debugger.impl.DebuggerUtilsEx;
@@ -27,6 +29,7 @@ import com.sun.jdi.LocalVariable;
 import com.sun.jdi.Location;
 import com.sun.jdi.ObjectCollectedException;
 import com.sun.jdi.ObjectReference;
+import com.sun.jdi.OpaqueFrameException;
 import com.sun.jdi.StackFrame;
 import com.sun.jdi.ThreadReference;
 import com.sun.jdi.Value;
@@ -263,21 +266,37 @@ public class StackFrameProxyImpl extends JdiProxy implements StackFrameProxyEx {
   }
 
   public CompletableFuture<Location> locationAsync() {
-    return locationAsync(1);
+    var command = DebuggerManagerThreadImpl.getCurrentCommand();
+    var context = command instanceof SuspendContextCommandImpl contextCommand ? contextCommand.getSuspendContext() : null;
+    if (context != null && (context.isResumed() || !context.suspends(myThreadProxy))) {
+      return getStackFrameAsync().thenApply(StackFrame::location);
+    }
+    return locationAsync(context, myThreadProxy.getExplicitResumeCount(), true);
   }
 
-  private CompletableFuture<Location> locationAsync(int attempt) {
-    return getStackFrameAsync()
-      .thenCompose(frame -> {
-        try {
-          return CompletableFuture.completedFuture(frame.location());
+  private CompletableFuture<Location> locationAsync(@Nullable SuspendContextImpl context, long explicitResumeCount, boolean retry) {
+    var frameRequest = getStackFrameAsync();
+    return frameRequest
+      .thenApply(StackFrame::location)
+      .exceptionallyCompose(error -> {
+        var cause = DebuggerUtilsAsync.unwrap(error);
+        boolean invalidLocation = cause instanceof InvalidStackFrameException && !frameRequest.isCompletedExceptionally();
+        boolean lateFrameReply = cause instanceof IncompatibleThreadStateException && context != null;
+        if (!invalidLocation && !lateFrameReply) {
+          return CompletableFuture.failedFuture(error);
         }
-        catch (InvalidStackFrameException e) {
-          if (attempt > 0) {
-            return locationAsync(attempt - 1);
-          }
-          throw new CompletionException(new EvaluateException(e.getMessage(), e));
+        if (context != null && (explicitResumeCount != myThreadProxy.getExplicitResumeCount() ||
+                                context.isResumed() || !context.suspends(myThreadProxy))) {
+          return CompletableFuture.failedFuture(error);
         }
+        if (retry) {
+          if (context != null) clearCaches();
+          return locationAsync(context, explicitResumeCount, false);
+        }
+        if (invalidLocation) {
+          return CompletableFuture.failedFuture(new EvaluateException(cause.getMessage(), cause));
+        }
+        return CompletableFuture.failedFuture(error);
       });
   }
 
@@ -519,6 +538,9 @@ public class StackFrameProxyImpl extends JdiProxy implements StackFrameProxyEx {
           myAllValues.put(variable, stackFrame.getValue(variable));
         }
         return;
+      }
+      catch (OpaqueFrameException e) {
+        throw new EvaluateException(JavaDebuggerBundle.message("evaluation.error.cannot.set.local.in.opaque.frame"), e);
       }
       catch (InvalidStackFrameException e) {
         error = e;

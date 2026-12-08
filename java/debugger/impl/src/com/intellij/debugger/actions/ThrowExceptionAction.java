@@ -28,11 +28,14 @@ import com.intellij.xdebugger.frame.XValue;
 import com.intellij.xdebugger.impl.evaluate.XExpressionDialog;
 import com.intellij.xdebugger.impl.ui.DebuggerUIUtil;
 import com.sun.jdi.ObjectReference;
+import com.sun.jdi.OpaqueFrameException;
 import com.sun.jdi.Value;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
+
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
 
 public class ThrowExceptionAction extends DebuggerAction {
   @Override
@@ -77,7 +80,11 @@ public class ThrowExceptionAction extends DebuggerAction {
           thread.stop((ObjectReference)value);
         }
         catch (Exception e) {
-          showError(debugProcess.getProject(), JavaDebuggerBundle.message("error.throw.exception", e.getLocalizedMessage()));
+          rethrowControlFlowException(e);
+          String message = e instanceof OpaqueFrameException
+                           ? JavaDebuggerBundle.message("error.throw.exception.opaque.frame")
+                           : JavaDebuggerBundle.message("error.throw.exception", e.getLocalizedMessage());
+          showError(debugProcess.getProject(), message);
           return;
         }
         DebuggerInvocationUtil.invokeLaterAnyModality(() -> {
