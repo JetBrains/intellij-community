@@ -4,14 +4,11 @@ package org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter;
 import org.gradle.tooling.model.idea.IdeaContentRoot;
 import org.gradle.tooling.model.internal.ImmutableDomainObjectSet;
 import org.jetbrains.annotations.ApiStatus;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.plugins.gradle.tooling.util.GradleVersionComparator;
 
 import java.io.File;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-import static org.jetbrains.plugins.gradle.tooling.Exceptions.unsupportedMethod;
 import static org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.AdapterUtils.wrap;
 import static org.jetbrains.plugins.gradle.tooling.util.GradleContainerUtil.emptyDomainObjectSet;
 
@@ -24,10 +21,7 @@ public final class InternalIdeaContentRoot implements IdeaContentRoot {
   private Set<InternalIdeaSourceDirectory> testResourceDirectories = emptyDomainObjectSet();
   private Set<File> excludeDirectories = new LinkedHashSet<>();
 
-  private final GradleVersionComparator myGradleVersionComparator;
-
-  public InternalIdeaContentRoot(@NotNull GradleVersionComparator gradleVersionComparator) {
-    myGradleVersionComparator = gradleVersionComparator;
+  public InternalIdeaContentRoot() {
   }
 
   @Override
@@ -59,9 +53,6 @@ public final class InternalIdeaContentRoot implements IdeaContentRoot {
 
   @Override
   public ImmutableDomainObjectSet<InternalIdeaSourceDirectory> getResourceDirectories() {
-    if (myGradleVersionComparator.lessThan("4.7")) {
-      throw unsupportedMethod("IdeaContentRoot.getResourceDirectories()");
-    }
     return wrap(resourceDirectories);
   }
 
@@ -71,9 +62,6 @@ public final class InternalIdeaContentRoot implements IdeaContentRoot {
 
   @Override
   public ImmutableDomainObjectSet<InternalIdeaSourceDirectory> getTestResourceDirectories() {
-    if (myGradleVersionComparator.lessThan("4.7")) {
-      throw unsupportedMethod("IdeaContentRoot.getTestResourceDirectories()");
-    }
     return wrap(testResourceDirectories);
   }
 

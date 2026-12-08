@@ -2,24 +2,19 @@
 //file:noinspection GrPackage
 
 import com.intellij.gradle.toolingExtension.impl.initScript.util.GradleLifecycleUtil
-import org.gradle.util.GradleVersion
 
 boolean isBuildSrcProject = IS_BUILD_SCR_PROJECT
 
 apply plugin: JetGradlePlugin
 
 if (isBuildSrcProject) {
-  def oldVersion = GradleVersion.current() < GradleVersion.version("6.0")
   GradleLifecycleUtil.beforeProject(gradle) { Project project ->
     if (project.name == 'buildSrc') {
-      if (!oldVersion) {
-        project.apply plugin: 'java-library'
-      }
+      project.apply plugin: 'java-library'
       project.apply plugin: 'groovy'
-      def configurationName = oldVersion ? 'compile' : 'api'
       def dependencies = project.dependencies
-      dependencies.add(configurationName, dependencies.gradleApi())
-      dependencies.add(configurationName, dependencies.localGroovy())
+      dependencies.add('api', dependencies.gradleApi())
+      dependencies.add('api', dependencies.localGroovy())
     }
   }
 }

@@ -7,15 +7,8 @@ import org.jetbrains.annotations.Nullable;
 
 public final class ApplicationPluginUtil {
 
-  private static final boolean is41OrBetter = GradleVersionUtil.isCurrentGradleAtLeast("4.10");
-
   private static @NotNull ApplicationPluginAccessor getApplicationPluginAccessor(@NotNull Project gradleProject) {
-    if (is41OrBetter) {
-      return new ExtensionApplicationPluginAccessor(gradleProject);
-    }
-    else {
-      return new ConventionApplicationPluginAccessor(gradleProject);
-    }
+    return new ExtensionApplicationPluginAccessor(gradleProject);
   }
 
   public static @Nullable String getMainClass(@NotNull Project gradleProject) {

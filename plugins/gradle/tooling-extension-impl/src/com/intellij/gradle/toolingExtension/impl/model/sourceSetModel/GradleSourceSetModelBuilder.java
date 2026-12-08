@@ -861,10 +861,7 @@ public class GradleSourceSetModelBuilder extends AbstractModelBuilderService {
   }
 
   private static @Nullable JavaPluginExtension getJavaPluginExtension(@NotNull Project project) {
-    if (GradleVersionSpecificsUtil.isPluginExtensionSupported(GradleVersion.current())) {
-      return project.getExtensions().findByType(JavaPluginExtension.class);
-    }
-    return null;
+    return project.getExtensions().findByType(JavaPluginExtension.class);
   }
 
   private static @Nullable JavaToolchainSpec getToolchain(@NotNull Project project) {

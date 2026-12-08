@@ -114,7 +114,6 @@ fun createMainInitScript(isBuildSrcProject: Boolean, toolingExtensionClasses: Se
       joinInitScripts(
         loadToolingExtensionProvidingInitScript(GRADLE_TOOLING_EXTENSION_CLASSES + toolingExtensionClasses),
         loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/modelFetchAction/GradleDaemonClassLoaderModelInit.gradle"),
-        loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/RegistryProcessor.gradle"),
         loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/JetGradlePlugin.gradle"),
         loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/Init.gradle", mapOf(
           "IS_BUILD_SCR_PROJECT" to isBuildSrcProject.toString()
@@ -128,7 +127,6 @@ fun createMainInitScript(isBuildSrcProject: Boolean, toolingExtensionClasses: Se
     scriptSupplier = {
       joinInitScripts(
         loadToolingExtensionProvidingInitScript(GRADLE_TOOLING_EXTENSION_CLASSES + toolingExtensionClasses),
-        loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/RegistryProcessor.gradle"),
         loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/JetGradlePlugin.gradle"),
         loadInitScript("/org/jetbrains/plugins/gradle/tooling/internal/init/Init.gradle", mapOf(
           "IS_BUILD_SCR_PROJECT" to isBuildSrcProject.toString()

@@ -11,7 +11,6 @@ import com.intellij.openapi.externalSystem.model.project.dependencies.ReferenceN
 import io.github.classgraph.ClassGraph
 import io.github.classgraph.ClassInfo
 import org.assertj.core.api.Assertions.assertThat
-import org.gradle.util.GradleVersion
 import org.jeasy.random.EasyRandom
 import org.jeasy.random.EasyRandomParameters
 import org.jeasy.random.FieldPredicates.inClass
@@ -32,12 +31,10 @@ import org.jetbrains.plugins.gradle.tooling.internal.DefaultRepositoryModels
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalBuildIdentifier
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalGradleProject
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalGradleTask
-import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalIdeaContentRoot
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalIdeaDependencyScope
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalIdeaModule
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalIdeaProject
 import org.jetbrains.plugins.gradle.tooling.serialization.internal.adapter.InternalProjectIdentifier
-import org.jetbrains.plugins.gradle.tooling.util.GradleVersionComparator
 import org.junit.Before
 import org.junit.Test
 import org.objenesis.Objenesis
@@ -113,13 +110,7 @@ class ToolingSerializerTest {
   @Test
   @Throws(Exception::class)
   fun `IDEA project serialization test`() {
-    // do not assert GradleVersion.buildTime and GradleVersion.commitId properties of GradleVersionComparator.myVersion field
-    val gradleVersion = GradleVersion.version(GradleVersion.current().version)
     myRandomParameters
-      .randomize(
-        ofType(GradleVersionComparator::class.java).and(inClass(InternalIdeaContentRoot::class.java)),
-        Randomizer { GradleVersionComparator(gradleVersion) }
-      )
       .randomize(
         ofType(InternalProjectIdentifier::class.java),
         Randomizer { InternalProjectIdentifier(InternalBuildIdentifier(File("")), "") }

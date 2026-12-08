@@ -248,7 +248,7 @@ public final class IdeaProjectSerializationService implements SerializationServi
         writer.writeInt(objectId);
         if (isAdded) {
           writeString(writer, "_type", IdeaModuleDependency.class.getSimpleName());
-          writeString(writer, "targetModuleName", new TargetModuleNameGetter(moduleDependency, context.myGradleVersionComparator).get());
+          writeString(writer, "targetModuleName", new TargetModuleNameGetter(moduleDependency).get());
           writeString(writer, "scope", moduleDependency.getScope().getScope());
           writeBoolean(writer, "exported", moduleDependency.getExported());
         }
@@ -604,7 +604,7 @@ public final class IdeaProjectSerializationService implements SerializationServi
   private InternalIdeaContentRoot readContentRoot(IonReader reader) {
     if (reader.next() == null) return null;
     reader.stepIn();
-    InternalIdeaContentRoot contentRoot = new InternalIdeaContentRoot(myReadContext.myGradleVersionComparator);
+    InternalIdeaContentRoot contentRoot = new InternalIdeaContentRoot();
     contentRoot.setRootDirectory(readFile(reader, "rootDirectory"));
     contentRoot.setSourceDirectories(readSourceDirectories(reader, "sourceDirectories"));
     contentRoot.setTestDirectories(readSourceDirectories(reader, "testDirectories"));
@@ -969,7 +969,7 @@ public final class IdeaProjectSerializationService implements SerializationServi
           }
 
           private int computeHashCode(final @NotNull IdeaModuleDependency object) {
-            return argsHashCode(new TargetModuleNameGetter(object, myGradleVersionComparator).get(), object.getScope().getScope());
+            return argsHashCode(new TargetModuleNameGetter(object).get(), object.getScope().getScope());
           }
 
           private int computeHashCode(@NotNull IdeaSingleEntryLibraryDependency object) {
@@ -982,8 +982,8 @@ public final class IdeaProjectSerializationService implements SerializationServi
 
           private boolean equals(@NotNull IdeaModuleDependency o1, @NotNull IdeaModuleDependency o2) {
             return o1.getExported() == o2.getExported() &&
-                   nullsafeEqual(new TargetModuleNameGetter(o1, myGradleVersionComparator).get(),
-                                 new TargetModuleNameGetter(o2, myGradleVersionComparator).get()) &&
+                   nullsafeEqual(new TargetModuleNameGetter(o1).get(),
+                                 new TargetModuleNameGetter(o2).get()) &&
                    nullsafeEqual(o1.getScope().getScope(), o2.getScope().getScope());
           }
 
@@ -1171,22 +1171,14 @@ public final class IdeaProjectSerializationService implements SerializationServi
 
   private static final class TargetModuleNameGetter implements Supplier<String> {
     private final IdeaModuleDependency myModuleDependency;
-    private final GradleVersionComparator myGradleVersionComparator;
 
-    private TargetModuleNameGetter(@NotNull IdeaModuleDependency moduleDependency,
-                                   @NotNull GradleVersionComparator gradleVersionComparator) {
+    private TargetModuleNameGetter(@NotNull IdeaModuleDependency moduleDependency) {
       myModuleDependency = moduleDependency;
-      myGradleVersionComparator = gradleVersionComparator;
     }
 
     @Override
     public String get() {
-      if (myModuleDependency instanceof BackwardsCompatibleIdeaModuleDependency && myGradleVersionComparator.lessThan("3.1")) {
-        return ((BackwardsCompatibleIdeaModuleDependency)myModuleDependency).getDependencyModule().getName();
-      }
-      else {
-        return myModuleDependency.getTargetModuleName();
-      }
+      return myModuleDependency.getTargetModuleName();
     }
   }
 

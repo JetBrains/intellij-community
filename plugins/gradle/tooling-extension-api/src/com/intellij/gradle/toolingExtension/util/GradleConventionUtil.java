@@ -15,7 +15,6 @@ import static com.intellij.gradle.toolingExtension.util.GradleReflectionUtil.inv
 @ApiStatus.Internal
 public final class GradleConventionUtil {
 
-  public static final @NotNull String APPLICATION_PLUGIN_CONVENTION_CLASS_FQDN = "org.gradle.api.plugins.ApplicationPluginConvention";
   public static final @NotNull String JAVA_PLUGIN_CONVENTION_CLASS_FQDN = "org.gradle.api.plugins.JavaPluginConvention";
 
   private static final @NotNull String CONVENTION_REMOVAL_VERSION = "9.0";
