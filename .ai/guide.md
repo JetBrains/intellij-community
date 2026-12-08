@@ -49,7 +49,7 @@ Read the [commits](../.agents/skills/commits/SKILL.md) skill before each commit,
 
 ## Tools
 
-Search the repository with `{{TOOLS_DIR}}/accio.cmd`, also in a lease, not with the `search_*` tools of an IDE MCP server. An answer that is not `exact` and `complete` is a lead: read the code it points to. Never cut a search output with `head`, `grep` or a similar tool, because a cut output proves no absence. The `Glob` and `Grep` tools, `find`, a recursive `grep`, and `git grep` are denied. For a log, build output, or a path outside the repository, use `{{TOOLS_DIR}}/rg.cmd` or `{{TOOLS_DIR}}/fd.cmd`. For a rename or a move, `accio locate '<regex>' --mode regex --files` lists the files to change.
+<!-- IF_EDITION:ULTIMATE -->The IDE CLI plugin writes a command table into the context at the session start. When that table lists `ide search`, search the repository with IDE CLI, the `ide` command. In each other session, and when an `ide` command exits with an error or answers `warming up` or `building`, search with `{{TOOLS_DIR}}/accio.cmd`. accio also answers each search that IDE CLI has no command for, such as `accio trace`. Follow the same search rule in a lease. Do not search with the `search_*` tools of an IDE MCP server. An accio answer<!-- /IF_EDITION:ULTIMATE --><!-- IF_EDITION:COMMUNITY -->Search the repository with `{{TOOLS_DIR}}/accio.cmd`, also in a lease. Do not search with the `search_*` tools of an IDE MCP server. An answer<!-- /IF_EDITION:COMMUNITY --> that is not `exact` and `complete` is a lead: read the code it points to. Never cut a search output with `head`, `grep` or a similar tool, because a cut output proves no absence. The `Glob` and `Grep` tools, `find`, a recursive `grep`, and `git grep` are denied. For a log, a build output or a diff, use `grep` or `{{TOOLS_DIR}}/rg.cmd`. For a path outside the repository, use `{{TOOLS_DIR}}/rg.cmd` or `{{TOOLS_DIR}}/fd.cmd`. <!-- IF_EDITION:ULTIMATE -->For a rename or a move, use `ide rename` or `ide move-file` when that command table lists them, and read `git diff` after each. Without them, `accio locate '<regex>' --mode regex --files` lists the files to change.<!-- /IF_EDITION:ULTIMATE --><!-- IF_EDITION:COMMUNITY -->For a rename or a move, `accio locate '<regex>' --mode regex --files` lists the files to change.<!-- /IF_EDITION:COMMUNITY -->
 <!-- IF_EDITION:ULTIMATE -->
 Ask the Product DSL for a plugin model answer, not `rg` or `bazel cquery`: `./bazel.cmd run //platform/buildScripts:plugin-model-tool -- --json='<request>'`. The `plugin-model-analyzer` skill holds the request shapes.
 <!-- /IF_EDITION:ULTIMATE -->
@@ -66,5 +66,7 @@ Before a plan that adds a responsibility, run the owner check of the `duplicate-
 {{PARTIAL:knowledge-mcps}}
 
 ## Individual Preferences
+
+The file `.ai/local.md` is optional and is not in Git. When it does not exist, skip it.
 
 **Local Preferences:** @./.ai/local.md
