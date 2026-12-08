@@ -5,6 +5,7 @@ package org.jetbrains.plugins.gradle.util
 
 import com.intellij.ide.impl.ProjectViewSelectInTarget
 import com.intellij.ide.projectView.impl.ProjectViewPane
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.notification.Notification
 import com.intellij.notification.NotificationListener
 import com.intellij.notification.NotificationType.INFORMATION
@@ -53,6 +54,8 @@ fun validateJavaHome(project: Project, externalProjectPath: Path, gradleVersion:
   val gradleProperties = GradlePropertiesFile.getProperties(project, externalProjectPath)
   val javaHomeProperty = gradleProperties.javaHomeProperty
   if (javaHomeProperty != null) {
+    // The validation runs `bin/java` of the path. The path of an untrusted project can point to any program.
+    if (!TrustedProjects.isProjectTrusted(project)) return
     val javaHome = javaHomeProperty.value
     when (val validationStatus = validateGradleJavaHome(project, gradleVersion, javaHome)) {
       JavaHomeValidationStatus.Invalid -> notifyInvalidGradleJavaHomeInfo(project, javaHomeProperty, validationStatus)
