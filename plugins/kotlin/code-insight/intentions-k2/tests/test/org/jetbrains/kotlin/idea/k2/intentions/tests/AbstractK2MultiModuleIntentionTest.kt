@@ -28,7 +28,7 @@ import java.io.File
 import java.nio.file.Paths
 
 /**
- * This test was written based on [org.jetbrains.kotlin.idea.quickfix.AbstractQuickFixMultiModuleTest].
+ * This test was written based on the multi-module quick fix test of the K2 fixes, `AbstractHighLevelQuickFixMultiModuleTest`.
  */
 abstract class AbstractK2MultiModuleIntentionTest : AbstractMultiModuleTest() {
 

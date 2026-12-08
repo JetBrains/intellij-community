@@ -49,6 +49,10 @@ jvm_library(
         "//platform/testFramework",
         "//libraries/junit6",
         "//platform/testFramework/junit5",
+        "//plugins/kotlin/base/analysis",
+        "//plugins/kotlin/code-insight/utils",
+        "//plugins/kotlin/base/util",
+        "//platform/projectModel-api:projectModel",
         "//plugins/kotlin/base/plugin",
         "//plugins/kotlin/tests-common:common-testFramework",
         "//plugins/kotlin/code-insight/fixes-k2:kotlin-codeInsight-fixes",
@@ -56,7 +60,6 @@ jvm_library(
         "//plugins/kotlin/intellij.kotlin.base.test:base-test_test_lib",
         "//plugins/kotlin/fir/testFramework",
         "//plugins/kotlin/frontend-independent",
-        "//libraries/junit4",
         "//platform/scratch/plugin",
     ],
 )

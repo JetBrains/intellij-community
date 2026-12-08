@@ -1,54 +1,72 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.inspections.tests
 
-import com.intellij.psi.PsiFile
+import com.intellij.openapi.application.runReadAction
+import com.intellij.testFramework.runInEdtAndGet
+import com.intellij.testFramework.runInEdtAndWait
 import org.jetbrains.kotlin.idea.base.test.IgnoreTests
 import org.jetbrains.kotlin.idea.base.test.InTextDirectivesUtils
-import org.jetbrains.kotlin.idea.inspections.runInspection
 import org.jetbrains.kotlin.idea.codeInsight.inspections.KotlinAmbiguousActualsInspection
+import org.jetbrains.kotlin.idea.inspections.runInspection
 import org.jetbrains.kotlin.idea.multiplatform.setupMppProjectFromDirStructure
-import org.jetbrains.kotlin.idea.test.AbstractMultiModuleTest
 import org.jetbrains.kotlin.idea.test.KotlinTestUtils
 import org.jetbrains.kotlin.idea.test.TestMetadataUtil
 import org.jetbrains.kotlin.idea.test.allKotlinFiles
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestFixture
+import org.jetbrains.kotlin.idea.test.kotlinMultiModuleTestProjectFixture
+import org.jetbrains.kotlin.idea.test.runSkippingUnsupportedTarget
+import org.jetbrains.kotlin.idea.test.util.slashedPath
 import org.jetbrains.kotlin.idea.test.withCustomCompilerOptions
-import org.jetbrains.kotlin.psi.KtFile
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import java.io.File
 
-abstract class AbstractK2AmbiguousActualsTest : AbstractMultiModuleTest() {
-    protected fun dataFile(fileName: String): File = File(testDataPath, fileName)
+/**
+ * Runs [KotlinAmbiguousActualsInspection] on a multiplatform project. The test data directory of a test holds a directory for each module.
+ * The `// AMBIGUOUS_ACTUALS:` directive of `top.kt` or `common-1.kt` lists the modules of the expected problem.
+ * The tests of a class share one project.
+ */
+abstract class AbstractK2AmbiguousActualsTest {
+    private val fixture by kotlinMultiModuleTestFixture(projectFixture, File(TestMetadataUtil.getTestDataPath(javaClass)).slashedPath)
 
-    protected fun dataFile(): File = dataFile(fileName())
-
-    protected open fun fileName(): String = KotlinTestUtils.getTestDataFileName(this::class.java, this.name) ?: (getTestName(false) + ".kt")
-
-    override fun getTestDataDirectory(): File {
-        return File(TestMetadataUtil.getTestDataPath(this::class.java))
+    /**
+     * Runs the test of the directory [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ path ->
+            runSkippingUnsupportedTarget { doTest(File(path)) }
+        }, javaClass, testDataFilePath)
     }
 
-
-    fun doTest(unused: String) {
-        setupMppProjectFromDirStructure(dataFile())
-        val actionFile = project.allKotlinFiles().single {
-            it.name == "top.kt" || it.name == "common-1.kt"
+    private fun doTest(dataFile: File) {
+        val project = fixture.project
+        runInEdtAndWait { fixture.setupMppProjectFromDirStructure(dataFile) }
+        val actionFile = runReadAction {
+            project.allKotlinFiles().single {
+                it.name == "top.kt" || it.name == "common-1.kt"
+            }
         }
         val virtualFilePath = actionFile.virtualFile!!.toNioPath()
 
         val ignoreDirective = IgnoreTests.DIRECTIVES.IGNORE_K2
 
         IgnoreTests.runTestIfNotDisabledByFileDirective(virtualFilePath, ignoreDirective) {
-            val directiveFileText = actionFile.text
-            withCustomCompilerOptions(directiveFileText, project, module) {
-                val fileText = actionFile.text
+            val directiveFileText = runReadAction { actionFile.text }
+            withCustomCompilerOptions(directiveFileText, project, fixture.module) {
+                val fileText = directiveFileText
                 val ambiguousActualDirective = InTextDirectivesUtils.findLineWithPrefixRemoved(fileText, "// AMBIGUOUS_ACTUALS:")
-                assertNotNull("Missing AMBIGUOUS_ACTUALS declaration in config file", ambiguousActualDirective)
+                assertNotNull(ambiguousActualDirective, "Missing AMBIGUOUS_ACTUALS declaration in config file")
                 val expectedAmbiguousActualModules = ambiguousActualDirective!!.substringAfter(":").trim()
                     .takeIf { !it.isEmpty() }?.split(",")?.map { it.trim() } ?: emptyList()
-                val problemDescriptors = runInspection(
-                    KotlinAmbiguousActualsInspection::class.java,
-                    project,
-                    settings = null
-                ).problemElements.values.map { it.descriptionTemplate }
+                val problemDescriptors = runInEdtAndGet {
+                    runInspection(
+                        KotlinAmbiguousActualsInspection::class.java,
+                        project,
+                        settings = null
+                    ).problemElements.values.map { it.descriptionTemplate }
+                }
 
 
                 val ambiguousActuals = if (problemDescriptors.isEmpty()) {
@@ -59,14 +77,15 @@ abstract class AbstractK2AmbiguousActualsTest : AbstractMultiModuleTest() {
                             it.substringAfter("in modules", "").trim().split(",").map { it.trim() }.filter { !it.isBlank() }
                         }
                             .distinct()
-                    assertTrue("Found more than one problemDescriptor", differentErrors.size <= 1)
+                    assertTrue(differentErrors.size <= 1, "Found more than one problemDescriptor")
                     differentErrors.firstOrNull() ?: emptyList()
                 }
-                assertSameElements(ambiguousActuals, expectedAmbiguousActualModules)
+                assertEquals(LinkedHashSet(expectedAmbiguousActualModules), LinkedHashSet(ambiguousActuals))
             }
         }
     }
 
-    protected open fun findAfterFile(editedFile: KtFile): PsiFile? = editedFile.containingDirectory?.findFile(editedFile.name + ".after")
-
+    companion object {
+        private val projectFixture = kotlinMultiModuleTestProjectFixture()
+    }
 }

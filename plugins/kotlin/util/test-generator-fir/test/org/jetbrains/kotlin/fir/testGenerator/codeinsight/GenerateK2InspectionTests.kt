@@ -252,11 +252,11 @@ internal fun MutableTWorkspace.generateK2InspectionTests() {
             model("code-insight/inspections-k2/tests/testData/multiFileInspectionsLocal", pattern = pattern)
         }
 
-        testClass<AbstractK2AmbiguousActualsTest> {
+        testClass<AbstractK2AmbiguousActualsTest>(junit5 = Junit5Suite()) {
             model("${idea}/multiplatform/ambiguousActuals", pattern = DIRECTORY, isRecursive = false)
         }
 
-        testClass<AbstractK2ActualExpectTest> {
+        testClass<AbstractK2ActualExpectTest>(junit5 = Junit5Suite()) {
             val pattern = Patterns.forRegex("^([\\w\\-_]+)\\.kt$")
             model("code-insight/inspections-k2/tests/testData/multiplatform/actualExpect/", pattern = pattern, isRecursive = false)
         }

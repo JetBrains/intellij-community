@@ -352,11 +352,11 @@ internal fun MutableTWorkspace.generateK2FixTests() {
             )
         }
 
-        testClass<AbstractHighLevelQuickFixMultiModuleTest> {
+        testClass<AbstractHighLevelQuickFixMultiModuleTest>(junit5 = Junit5Suite()) {
             model("$idea/multiModuleQuickFix", pattern = DIRECTORY, depth = 1, excludedDirectories = listOf("addDependency"))
         }
 
-        testClass<AbstractHighLevelWithPostponedQuickFixMultiModuleTest> {
+        testClass<AbstractHighLevelWithPostponedQuickFixMultiModuleTest>(junit5 = Junit5Suite()) {
             model("$idea/multiModuleQuickFix/addDependency", pattern = DIRECTORY, isRecursive = false)
         }
     }
