@@ -1,10 +1,14 @@
-// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.codeInsight.generation;
 
+import com.intellij.codeInsight.generation.actions.BaseGenerateAction;
 import com.intellij.codeInsight.hint.HintManager;
 import com.intellij.java.JavaBundle;
 import com.intellij.lang.ContextAwareActionHandler;
 import com.intellij.lang.LanguageCodeInsightActionHandler;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommandAction;
+import com.intellij.modcommand.ModCommandExecutor;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
@@ -31,6 +35,13 @@ public final class JavaOverrideMethodsHandler implements ContextAwareActionHandl
 
   @Override
   public void invoke(final @NotNull Project project, final @NotNull Editor editor, final @NotNull PsiFile psiFile) {
+    if (BaseGenerateAction.isModCommandEnabled()) {
+      ActionContext context = ActionContext.from(editor, psiFile);
+      ModCommandAction action = OverrideImplementMethodsModCommandAction.override();
+      ModCommandExecutor.executeInteractively(context, action.getFamilyName(), editor, () -> DumbService.getInstance(project)
+        .computeWithAlternativeResolveEnabled(() -> action.perform(context)));
+      return;
+    }
     PsiClass aClass = OverrideImplementUtil.getContextClass(project, editor, psiFile, true);
     if (aClass == null) return;
 
@@ -45,7 +56,8 @@ public final class JavaOverrideMethodsHandler implements ContextAwareActionHandl
       .finishOnUiThread(ModalityState.defaultModalityState(), container -> {
         if (container==null) {
           HintManager.getInstance().showErrorHint(editor, JavaBundle.message("override.methods.error.no.methods"));
-        } else {
+        }
+        else {
           OverrideImplementUtil.showAndPerform(project, editor, aClass, false, container);
         }
       })

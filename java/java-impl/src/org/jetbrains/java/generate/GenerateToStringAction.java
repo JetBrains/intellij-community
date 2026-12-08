@@ -16,6 +16,7 @@
 package org.jetbrains.java.generate;
 
 import com.intellij.codeInsight.generation.actions.BaseGenerateAction;
+import com.intellij.modcommand.ModCommandAction;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.psi.PsiClass;
@@ -23,6 +24,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiImplicitClass;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.util.PsiMethodUtil;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -47,5 +49,10 @@ public class GenerateToStringAction extends BaseGenerateAction implements DumbAw
       }
     }
     return null;
+  }
+
+  @Override
+  public @NotNull ModCommandAction getModCommandAction() {
+    return new GenerateToStringModCommandAction();
   }
 }

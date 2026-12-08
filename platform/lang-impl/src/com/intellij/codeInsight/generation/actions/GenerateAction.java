@@ -1,8 +1,12 @@
-// Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 
 package com.intellij.codeInsight.generation.actions;
 
 import com.intellij.codeInsight.CodeInsightBundle;
+import com.intellij.codeInsight.intention.impl.preview.PreviewHandler;
+import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
+import com.intellij.modcommand.ActionContext;
+import com.intellij.modcommand.ModCommandAction;
 import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
@@ -18,6 +22,9 @@ import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.ui.popup.ListPopup;
+import com.intellij.psi.PsiFile;
+import com.intellij.ui.popup.PopupFactoryImpl;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -45,7 +52,36 @@ public final class GenerateAction extends DumbAwareAction {
         JBPopupFactory.ActionSelectionAid.SPEEDSEARCH,
         false);
 
+    PreviewHandler<PopupFactoryImpl.ActionItem> previewHandler = installPreview(popup, project, e);
     popup.showInBestPositionFor(dataContext);
+    if (previewHandler != null) {
+      previewHandler.showInitially();
+    }
+  }
+
+  /**
+   * Installs the preview of {@link GenerateActionPopupTemplateInjector#getModCommandAction()} for the items that have it.
+   *
+   * @return the preview handler, or null when no item has a ModCommand action, so the popup stays as it is
+   */
+  private static @Nullable PreviewHandler<PopupFactoryImpl.ActionItem> installPreview(@NotNull ListPopup popup,
+                                                                                    @NotNull Project project,
+                                                                                    @NotNull AnActionEvent event) {
+    Editor editor = event.getData(CommonDataKeys.EDITOR);
+    PsiFile psiFile = event.getData(CommonDataKeys.PSI_FILE);
+    if (editor == null || psiFile == null) return null;
+    if (!ContainerUtil.exists(popup.getListStep().getValues(), value -> findModCommandAction(value) != null)) return null;
+    ActionContext context = ActionContext.from(editor, psiFile);
+    return new PreviewHandler<>(project, popup, PopupFactoryImpl.ActionItem.class, item -> {
+      ModCommandAction action = findModCommandAction(item);
+      return action == null ? IntentionPreviewInfo.EMPTY : action.generatePreview(context);
+    });
+  }
+
+  private static @Nullable ModCommandAction findModCommandAction(Object value) {
+    return value instanceof PopupFactoryImpl.ActionItem item && item.getAction() instanceof GenerateActionPopupTemplateInjector injector
+           ? injector.getModCommandAction()
+           : null;
   }
 
   @Override

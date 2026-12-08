@@ -9,6 +9,8 @@
     <registryKey key="jdk.configure.existing" defaultValue="false" description="Attempt to add an existing SDK to the SDK table."/>
     <registryKey key="java.telescope.usages.single.threaded" defaultValue="true"
                  description="Make Java usage inlays computation single-threaded"/>
+    <registryKey key="java.generate.modcommand" defaultValue="false"
+                 description="Alt+Insert runs the ModCommand actions for toString(), equals() and hashCode(), constructor, getters, setters, override and implement methods"/>
     <registryKey key="java.override.methods.enable.sort.by.overriding.action" defaultValue="false"
                  description="Enables button in Override Methods dialog to sort methods by the percentage of subclasses that override"/>
     <registryKey key="injections.java.fragment.editor.new" defaultValue="true" restartRequired="false"
