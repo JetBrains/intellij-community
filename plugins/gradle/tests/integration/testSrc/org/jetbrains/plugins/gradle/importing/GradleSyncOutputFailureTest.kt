@@ -102,10 +102,7 @@ class GradleSyncOutputFailureTest(
     assertBuildViewTree(syncView) {
       assertNode("failed") {
         assertNodeWithDeprecatedGradleWarning(gradleVersion)
-        val failureTitle = when {
-          !isTaskConfigurationAvoidanceSupported(gradleVersion) -> "Could not create task of type 'BrokenIdeaProjectTask'"
-          else -> "Could not create task ':brokenIdeaProjectTask'."
-        }
+        val failureTitle = "Could not create task ':brokenIdeaProjectTask'."
         if (GradleVersionUtil.isGradleAtLeast(gradleVersion, "9.7") && showSuppressedFailures) {
           assertNode("build.gradle.kts") {
             assertNode(failureTitle)
