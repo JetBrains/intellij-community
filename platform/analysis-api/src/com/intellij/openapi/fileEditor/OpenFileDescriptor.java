@@ -25,8 +25,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.IntSupplier;
 
-import static com.intellij.openapi.fileEditor.FileNavigatorKt.requestBlockingNavigate;
-
 /**
  * Allows opening file in editor, optionally at specific line/column position.
  */
@@ -157,8 +155,8 @@ public class OpenFileDescriptor implements FileEditorNavigatable, Comparable<Ope
   /**
    * Opens the file and navigates in its editor. It waits for the editors on the EDT, so prefer {@link #requestNavigate(boolean)}.
    * <p>
-   * Avoid an override of this method: {@link #requestNavigate(boolean)} calls the override on the EDT,
-   * and the override waits for the editors there.
+   * A subclass that overrides this method also implements {@code com.intellij.platform.ide.navigation.AsyncNavigatable}.
+   * Without it, {@link #requestNavigate(boolean)} calls the override on the EDT, and the override waits for the editors there.
    */
   @Override
   public void navigate(boolean requestFocus) {
@@ -169,13 +167,13 @@ public class OpenFileDescriptor implements FileEditorNavigatable, Comparable<Ope
    * Submits the navigation and returns at once.
    * Use it from code that cannot suspend. The future follows the rules of {@link FileNavigator#requestNavigate}.
    * <p>
-   * A subclass that overrides {@link #navigate(boolean)} keeps its navigation: the request calls it on the EDT.
+   * A subclass keeps its navigation. The {@link FileNavigator} of the platform calls {@code navigateAsync} of a subclass
+   * that implements {@code com.intellij.platform.ide.navigation.AsyncNavigatable}.
+   * In any other case, the request calls an override of {@link #navigate(boolean)} on the EDT.
    */
   @Experimental
   public @NotNull CompletableFuture<Void> requestNavigate(boolean requestFocus) {
-    return keepsBaseNavigation() ?
-           FileNavigator.getInstance().requestNavigate(this, requestFocus)
-           : requestBlockingNavigate(this, requestFocus);
+    return FileNavigator.getInstance().requestDescriptorNavigation(this, requestFocus);
   }
 
   /**

@@ -9,14 +9,13 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.components.serviceAsync
 import com.intellij.openapi.fileEditor.FileNavigator
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
-import com.intellij.openapi.fileEditor.contextNavigationEditor
 import com.intellij.openapi.fileEditor.history.IdeDocumentHistory
 import com.intellij.openapi.fileEditor.history.NavigationHistoryContext
+import com.intellij.openapi.fileEditor.navigateDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.platform.backend.navigation.impl.RawNavigationRequest
 import com.intellij.platform.ide.navigation.AsyncNavigatable
 import com.intellij.platform.ide.navigation.NavigationOptions
-import com.intellij.platform.ide.navigation.RequestedEditor
 import com.intellij.pom.Navigatable
 import com.intellij.psi.PsiElement
 import com.intellij.psi.impl.PsiElementBase
@@ -43,13 +42,13 @@ class IdeNavigationServiceExecutor {
 
   /**
    * The same as `navigatable.navigate(options.requestFocus)`.
-   * A descriptor, and a PSI element that navigates through its descriptor, do not wait for the editors on the EDT.
+   * An [AsyncNavigatable], a descriptor, and a PSI element that navigates through its descriptor do not wait for the editors on the EDT.
+   * A descriptor navigates the way [navigateDescriptor] chooses.
    */
   suspend fun navigate(navigatable: Navigatable, options: NavigationOptions) {
-    options as NavigationOptions.Impl
     when (navigatable) {
-      is OpenFileDescriptor if navigatable.keepsBaseNavigation() -> {
-        navigate(navigatable, options)
+      is OpenFileDescriptor -> {
+        serviceAsync<FileNavigator>().navigateDescriptor(navigatable, options)
       }
       is AsyncNavigatable -> {
         navigatable.navigateAsync(options)
@@ -64,24 +63,13 @@ class IdeNavigationServiceExecutor {
         }
 
         try {
-          navigate(descriptor, options)
+          serviceAsync<FileNavigator>().navigateDescriptor(descriptor, options)
         }
         finally {
           descriptor.dispose()
         }
       }
     }
-  }
-
-  private suspend fun navigate(descriptor: OpenFileDescriptor, options: NavigationOptions.Impl) {
-    val editor = when (val requestedEditor = options.requestedEditor) {
-      is RequestedEditor.Specific -> requestedEditor.editor
-      RequestedEditor.Unspecified -> withContext(Dispatchers.EDT) {
-        contextNavigationEditor()
-      }
-      RequestedEditor.None -> null
-    }
-    serviceAsync<FileNavigator>().navigate(descriptor, options.requestFocus, editor)
   }
 }
 

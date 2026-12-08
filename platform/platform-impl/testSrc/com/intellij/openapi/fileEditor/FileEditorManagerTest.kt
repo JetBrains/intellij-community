@@ -89,6 +89,7 @@ import com.intellij.openapi.wm.IdeFocusManager
 import com.intellij.openapi.wm.IdeFrame
 import com.intellij.platform.backend.navigation.NavigationRequest
 import com.intellij.platform.fileEditor.FileEntry
+import com.intellij.platform.ide.navigation.AsyncNavigatable
 import com.intellij.platform.ide.navigation.NavigationOptions
 import com.intellij.platform.ide.navigation.NavigationService
 import com.intellij.platform.ide.navigation.RequestedEditor
@@ -150,6 +151,7 @@ import java.beans.PropertyChangeListener
 import java.io.IOException
 import java.nio.file.Path
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -838,6 +840,61 @@ class FileEditorManagerTest : FileEditorManagerTestBase() {
     assertThat(navigatedOnEdt.await()).isTrue()
     withContext(Dispatchers.EDT) {
       assertThat(manager.isFileOpen(file)).isFalse()
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = [false, true])
+  fun testRequestNavigateCallsNavigateAsyncOfDescriptor(overridesNavigate: Boolean): Unit = timeoutRunBlocking {
+    val calls = CopyOnWriteArrayList<String>()
+    val descriptor = asyncDescriptor(overridesNavigate, calls)
+
+    descriptor.requestNavigate(false).await()
+    assertThat(calls).containsExactly("navigateAsync, requestFocus=false")
+  }
+
+  @Test
+  fun testRequestNavigateStartsNavigateAsyncInBackground(): Unit = timeoutRunBlocking {
+    val startedOnEdt = CompletableDeferred<Boolean>()
+    val descriptor = object : OpenFileDescriptor(project, getSourceFile("1.txt")), AsyncNavigatable {
+      override suspend fun navigateAsync(options: NavigationOptions) {
+        startedOnEdt.complete(ApplicationManager.getApplication().isDispatchThread)
+      }
+    }
+
+    withContext(Dispatchers.EDT) { descriptor.requestNavigate(false) }.await()
+    assertThat(startedOnEdt.await()).isFalse()
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = [false, true])
+  fun testNavigationServiceCallsNavigateAsyncOfDescriptor(overridesNavigate: Boolean): Unit = timeoutRunBlocking {
+    val calls = CopyOnWriteArrayList<String>()
+    val descriptor = asyncDescriptor(overridesNavigate, calls)
+    val request = readAction { assertThatNotNull(descriptor.navigationRequest()) }
+
+    val options = NavigationOptions.defaultOptions().requestFocus(false)
+    assertThat(NavigationService.getInstance(project).navigate(request, options)).isTrue()
+    assertThat(calls).containsExactly("navigateAsync, requestFocus=false")
+  }
+
+  private fun asyncDescriptor(overridesNavigate: Boolean, calls: MutableList<String>): OpenFileDescriptor {
+    val file = getSourceFile("1.txt")
+    if (!overridesNavigate) {
+      return object : OpenFileDescriptor(project, file), AsyncNavigatable {
+        override suspend fun navigateAsync(options: NavigationOptions) {
+          calls.add("navigateAsync, requestFocus=${options.requestFocus}")
+        }
+      }
+    }
+    return object : OpenFileDescriptor(project, file), AsyncNavigatable {
+      override fun navigate(requestFocus: Boolean) {
+        calls.add("navigate")
+      }
+
+      override suspend fun navigateAsync(options: NavigationOptions) {
+        calls.add("navigateAsync, requestFocus=${options.requestFocus}")
+      }
     }
   }
 

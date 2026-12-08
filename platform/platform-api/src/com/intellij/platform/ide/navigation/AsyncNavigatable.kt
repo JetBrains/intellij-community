@@ -8,7 +8,7 @@ import org.jetbrains.annotations.ApiStatus
  * A [Navigatable] that navigates in a suspending function.
  *
  * A navigatable with its own [navigate] code gives a raw request from [navigationRequest], and the platform runs [navigate] on the EDT.
- * With this interface, [NavigationService] calls [navigateAsync] instead.
+ * With this interface, the platform calls [navigateAsync] instead: in [NavigationService], and in `OpenFileDescriptor.requestNavigate`.
  * Keep [navigate] for the callers that cannot suspend.
  * A navigatable that gives a source request from [navigationRequest] does not need this interface.
  * A navigatable that delegates to another navigatable returns the request of that navigatable from [navigationRequest].

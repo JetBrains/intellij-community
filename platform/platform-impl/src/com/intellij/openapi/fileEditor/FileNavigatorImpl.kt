@@ -26,6 +26,9 @@ import com.intellij.openapi.fileTypes.ex.FileTypeChooser
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.IdeFocusManager
+import com.intellij.platform.ide.navigation.AsyncNavigatable
+import com.intellij.platform.ide.navigation.NavigationOptions
+import com.intellij.platform.ide.navigation.RequestedEditor
 import com.intellij.platform.ide.progress.runWithModalProgressBlocking
 import com.intellij.platform.ide.progress.withBackgroundProgress
 import com.intellij.util.concurrency.annotations.RequiresEdt
@@ -60,18 +63,40 @@ open class FileNavigatorImpl : FileNavigator {
   }
 
   override fun requestNavigate(descriptor: OpenFileDescriptor, requestFocus: Boolean): CompletableFuture<Void?> {
-    val editor = runIf(EDT.isCurrentThreadEdt()) {
+    val editor = callerNavigationEditor()
+    return launchTrackedNavigation(descriptor) {
+      navigate(descriptor, requestFocus, editor)
+    }
+  }
+
+  override fun requestDescriptorNavigation(descriptor: OpenFileDescriptor, requestFocus: Boolean): CompletableFuture<Void?> {
+    // the same editor as in `requestNavigate`: the one of the caller, or the choice of the platform
+    val editor = callerNavigationEditor()
+    val options = NavigationOptions.defaultOptions()
+      .requestFocus(requestFocus)
+      .requestedEditor(if (editor == null) RequestedEditor.None else RequestedEditor.Specific(editor))
+    return launchTrackedNavigation(descriptor) {
+      navigateDescriptor(descriptor, options)
+    }
+  }
+
+  private fun callerNavigationEditor(): Editor? {
+    return runIf(EDT.isCurrentThreadEdt()) {
       contextNavigationEditor()
     }
+  }
+
+  private fun launchTrackedNavigation(descriptor: OpenFileDescriptor, navigation: suspend () -> Unit): CompletableFuture<Void?> {
     val project = descriptor.project
     if (project.isDisposed) {
       // the request of a closed project gives a canceled future
       return submitEditorRequest(project) { null }
     }
     // tracker registers the request, so the pending editor open also taken into account
-    val context = Dispatchers.EDT + ModalityState.defaultModalityState().asContextElement() + ClientId.coroutineContext()
+    // the navigation starts in background and goes to the EDT only for the steps that need it
+    val context = Dispatchers.Default + ModalityState.defaultModalityState().asContextElement() + ClientId.coroutineContext()
     return EditorOpenTracker.getInstance(project).launchEditorOpenFuture(context) {
-      navigate(descriptor, requestFocus, editor)
+      navigation()
       null
     }
   }
@@ -212,6 +237,37 @@ open class FileNavigatorImpl : FileNavigator {
 
   companion object {
     private val LOG: Logger = logger<FileNavigatorImpl>()
+  }
+}
+
+/**
+ * Navigates the way [descriptor] itself navigates. Only this function chooses between the three kinds of a descriptor:
+ * - an [AsyncNavigatable] navigates in its `navigateAsync`;
+ * - a descriptor that keeps the base `navigate` navigates in the suspending `navigate` of this navigator;
+ * - any other subclass navigates in its blocking `navigate` on the EDT.
+ */
+@Internal
+suspend fun FileNavigator.navigateDescriptor(descriptor: OpenFileDescriptor, options: NavigationOptions) {
+  options as NavigationOptions.Impl
+  when {
+    descriptor is AsyncNavigatable -> {
+      descriptor.navigateAsync(options)
+    }
+    descriptor.keepsBaseNavigation() -> {
+      val editor = when (val requestedEditor = options.requestedEditor) {
+        is RequestedEditor.Specific -> requestedEditor.editor
+        RequestedEditor.Unspecified -> withContext(Dispatchers.EDT) {
+          contextNavigationEditor()
+        }
+        RequestedEditor.None -> null
+      }
+      navigate(descriptor, options.requestFocus, editor)
+    }
+    else -> {
+      withContext(Dispatchers.EDT) {
+        descriptor.navigate(options.requestFocus)
+      }
+    }
   }
 }
 
