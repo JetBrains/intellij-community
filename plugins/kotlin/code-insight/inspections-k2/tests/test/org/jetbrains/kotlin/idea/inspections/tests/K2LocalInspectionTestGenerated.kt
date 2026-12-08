@@ -15706,6 +15706,12 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("localWithBuilderMemberName.kt")
+            fun testLocalWithBuilderMemberName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/localWithBuilderMemberName.kt")
+            }
+
+            @Test
             @TestMetadata("map.kt")
             fun testMap() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/map.kt")
@@ -15739,6 +15745,12 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("topLevelFunctionReferenceWithBuilderMemberName.kt")
             fun testTopLevelFunctionReferenceWithBuilderMemberName() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionReferenceWithBuilderMemberName.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelFunctionReferenceWithBuilderMemberNameBackticks.kt")
+            fun testTopLevelFunctionReferenceWithBuilderMemberNameBackticks() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/inapplicable/topLevelFunctionReferenceWithBuilderMemberNameBackticks.kt")
             }
 
             @Test
@@ -15858,6 +15870,12 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("singleMapTo.kt")
             fun testSingleMapTo() {
                 runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/list/singleMapTo.kt")
+            }
+
+            @Test
+            @TestMetadata("topLevelFunctionReferenceWithOtherName.kt")
+            fun testTopLevelFunctionReferenceWithOtherName() {
+                runTest("../../../idea/tests/testData/inspectionsLocal/collections/concatenationToBuildCollection/list/topLevelFunctionReferenceWithOtherName.kt")
             }
 
             @Test
