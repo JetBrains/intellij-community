@@ -1,14 +1,17 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.python.junit5Tests.env.restructuredtext
 
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.idea.TestFor
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.python.junit5Tests.framework.env.PyEnvTestCase
 import com.intellij.python.junit5Tests.framework.env.pyEnvironmentFixture
 import com.intellij.python.junit5Tests.framework.pyProjectFixture
+import com.intellij.python.sdk.backend.binaryPathString
 import com.intellij.python.test.env.junit5.pyVenvFixture
 import com.intellij.restructuredtext.python.toHtml
 import com.intellij.testFramework.common.timeoutRunBlocking
+import com.intellij.testFramework.junit5.SystemProperty
 import com.intellij.testFramework.junit5.fixture.projectFixture
 import com.intellij.testFramework.junit5.fixture.tempPathFixture
 import com.jetbrains.python.allure.Layers
@@ -21,8 +24,14 @@ import kotlinx.coroutines.withContext
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.fail
+import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.Path
+import kotlin.io.path.exists
+import kotlin.io.path.name
 import kotlin.io.path.pathString
+import kotlin.io.path.readLines
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 /**
@@ -47,11 +56,61 @@ internal class RestPreviewSafetyEnvTest {
     val rst = projectPathFixture.get().resolve("README.rst").apply { writeText(text) }
     val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(rst) ?: fail("No virtual file for $rst")
 
-    val (html, _) = withContext(Dispatchers.IO) { toHtml(text, file, projectFixture.get()) } ?: fail("No preview")
+    val (html, _) = withContext(Dispatchers.IO) { toHtml(text, file, projectFixture.get()) }
 
     assertThat(html).contains(VISIBLE_TEXT).doesNotContain(SCRIPT_TEXT).doesNotContain(SECRET_TEXT)
   }
+
+  @Test // junit5-skill
+  fun `the preview of a trusted project runs on its interpreter`(): Unit = timeoutRunBlocking {
+    val marker = markEachStartOf(Path(venvFixture.get().binaryPathString))
+
+    val (html, _) = preview()
+
+    assertThat(html).contains(VISIBLE_TEXT)
+    assertThat(starts(marker)).anyMatch { REST_HELPER in it }
+  }
+
+  @Test // junit5-skill
+  @SystemProperty(TrustedProjects.TRUST_HEADLESS_DISABLED_PROPERTY, "false")
+  fun `the preview of an untrusted project does not start its interpreter`(): Unit = timeoutRunBlocking {
+    val python = Path(venvFixture.get().binaryPathString)
+    TrustedProjects.setProjectTrusted(projectFixture.get(), false)
+    val marker = markEachStartOf(python)
+
+    preview()
+
+    // The project is not open, so the exec service does not block the packaging updates that also run the venv.
+    assertThat(starts(marker)).noneMatch { REST_HELPER in it }
+  }
+
+  private suspend fun preview(): Pair<String, String> = withContext(Dispatchers.IO) {
+    val rst = projectPathFixture.get().resolve("README.rst").apply { writeText("$VISIBLE_TEXT\n") }
+    val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(rst) ?: fail("No virtual file for $rst")
+    toHtml(rst.readText(), file, projectFixture.get())
+  }
+
+  /**
+   * Puts a `sitecustomize.py` into the venv of [python]. Each run of the venv Python then adds its command line to the
+   * returned marker file when it exits.
+   */
+  private suspend fun markEachStartOf(python: Path): Path = withContext(Dispatchers.IO) {
+    val venv = python.parent.parent
+    val sitePackages = Files.walk(venv).use { paths -> paths.filter { it.name == "site-packages" }.findFirst().orElseThrow() }
+    val marker = secretPathFixture.get().resolve("interpreter-started.marker")
+    val markerString = "'" + marker.pathString.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    sitePackages.resolve("sitecustomize.py").writeText("""
+      |import atexit, sys
+      |atexit.register(lambda: open($markerString, 'a').write(' '.join(sys.argv) + '\n'))
+      |""".trimMargin())
+    marker
+  }
+
+  /** The command lines that the marker of [markEachStartOf] holds. */
+  private fun starts(marker: Path): List<String> = if (marker.exists()) marker.readLines() else emptyList()
 }
+
+private const val REST_HELPER = "rst2smth.py"
 
 /**
  * PY-90610: a package description from a package index renders no `raw` block and inserts no file, as on PyPI. The

@@ -61,6 +61,7 @@ jvm_library(
         "//python/python-exec-service:community-execService",
         "//platform/progress/shared:ide-progress",
         "//python/python-pyproject:pyproject",
+        "//python/python-exec-service/execService.python",
         ":python_codeInsight_provided",
     ],
 )
