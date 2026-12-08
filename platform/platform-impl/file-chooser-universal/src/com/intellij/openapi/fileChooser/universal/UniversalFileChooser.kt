@@ -188,6 +188,7 @@ object UniversalFileChooser {
     init {
       init()
       title = descriptor.title ?: UIBundle.message("file.chooser.default.title")
+      isKeepPopupsOpen = descriptor.isKeepPopupsOpen
     }
 
     override fun getDimensionServiceKey(): String? = if (persistLocation) "UniversalFileChooserDialog" else null

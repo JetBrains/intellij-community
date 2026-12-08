@@ -131,6 +131,7 @@ public class FileChooserDialogImpl extends DialogWrapper implements FileChooserD
     myChooserDescriptor = descriptor;
     myProject = project;
     setTitle(getChooserTitle(descriptor));
+    setKeepPopupsOpen(descriptor.isKeepPopupsOpen());
   }
 
   private static @NlsContexts.DialogTitle String getChooserTitle(final FileChooserDescriptor descriptor) {

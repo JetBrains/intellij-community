@@ -72,6 +72,7 @@ public class FileChooserDescriptor {
   private boolean myForcedToUseIdeaFileChooser = false;
   private boolean myEnvironmentRestricted = false;
   private boolean myLocalFileSystem = false;
+  private boolean myKeepPopupsOpen = false;
 
   private final Map<String, Object> myUserData = new HashMap<>();
 
@@ -567,6 +568,20 @@ public class FileChooserDescriptor {
    */
   public FileChooserDescriptor withLocalFileSystem(boolean localFileSystem) {
     myLocalFileSystem = localFileSystem;
+    return this;
+  }
+
+  /// @see #withKeepPopupsOpen
+  @ApiStatus.Internal
+  public boolean isKeepPopupsOpen() {
+    return myKeepPopupsOpen;
+  }
+
+  /// Use it for file choosers opened from popups to prevent clicking in the chooser dialog from closing the popup.
+  ///
+  /// @see com.intellij.openapi.ui.DialogWrapper#setKeepPopupsOpen
+  public FileChooserDescriptor withKeepPopupsOpen(boolean keepPopupsOpen) {
+    myKeepPopupsOpen = keepPopupsOpen;
     return this;
   }
 

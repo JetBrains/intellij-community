@@ -715,6 +715,7 @@ c:com.intellij.openapi.fileChooser.FileChooserDescriptor
 - withExtensionFilter(java.lang.String):com.intellij.openapi.fileChooser.FileChooserDescriptor
 - withFileFilter(com.intellij.openapi.util.Condition):com.intellij.openapi.fileChooser.FileChooserDescriptor
 - withHideIgnored(Z):com.intellij.openapi.fileChooser.FileChooserDescriptor
+- withKeepPopupsOpen(Z):com.intellij.openapi.fileChooser.FileChooserDescriptor
 - withLocalFileSystem():com.intellij.openapi.fileChooser.FileChooserDescriptor
 - withLocalFileSystem(Z):com.intellij.openapi.fileChooser.FileChooserDescriptor
 - withPathRoots(java.util.List):com.intellij.openapi.fileChooser.FileChooserDescriptor
