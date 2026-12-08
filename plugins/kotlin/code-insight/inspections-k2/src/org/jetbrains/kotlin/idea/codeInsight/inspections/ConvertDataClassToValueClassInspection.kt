@@ -70,7 +70,7 @@ class ConvertDataClassToValueClassInspection :
 
     override fun isApplicableByPsi(element: KtClass): Boolean {
         if (!element.isData() || element.nameIdentifier == null) return false
-        if (element.isInner()) return false
+        if (element.isInner() || element.isLocal) return false
 
         val parameters = element.primaryConstructorParameters
         if (parameters.isEmpty()) return false

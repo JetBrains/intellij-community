@@ -19989,6 +19989,18 @@ abstract class K2LocalInspectionTestGenerated {
             }
 
             @Test
+            @TestMetadata("nestedInClass.kt")
+            fun testNestedInClass() {
+                runTest("testData/inspectionsLocal/convertToValueClass/nestedInClass.kt")
+            }
+
+            @Test
+            @TestMetadata("nestedInObject.kt")
+            fun testNestedInObject() {
+                runTest("testData/inspectionsLocal/convertToValueClass/nestedInObject.kt")
+            }
+
+            @Test
             @TestMetadata("noFunctions.kt")
             fun testNoFunctions() {
                 runTest("testData/inspectionsLocal/convertToValueClass/noFunctions.kt")
@@ -20016,6 +20028,30 @@ abstract class K2LocalInspectionTestGenerated {
             @TestMetadata("notApplicable_inner.kt")
             fun testNotApplicable_inner() {
                 runTest("testData/inspectionsLocal/convertToValueClass/notApplicable_inner.kt")
+            }
+
+            @Test
+            @TestMetadata("notApplicable_local.kt")
+            fun testNotApplicable_local() {
+                runTest("testData/inspectionsLocal/convertToValueClass/notApplicable_local.kt")
+            }
+
+            @Test
+            @TestMetadata("notApplicable_localInInitializer.kt")
+            fun testNotApplicable_localInInitializer() {
+                runTest("testData/inspectionsLocal/convertToValueClass/notApplicable_localInInitializer.kt")
+            }
+
+            @Test
+            @TestMetadata("notApplicable_localInLambda.kt")
+            fun testNotApplicable_localInLambda() {
+                runTest("testData/inspectionsLocal/convertToValueClass/notApplicable_localInLambda.kt")
+            }
+
+            @Test
+            @TestMetadata("notApplicable_localInMemberFunction.kt")
+            fun testNotApplicable_localInMemberFunction() {
+                runTest("testData/inspectionsLocal/convertToValueClass/notApplicable_localInMemberFunction.kt")
             }
 
             @Test
