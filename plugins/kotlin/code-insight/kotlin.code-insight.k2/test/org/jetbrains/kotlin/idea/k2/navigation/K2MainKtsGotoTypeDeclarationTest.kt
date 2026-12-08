@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.k2.navigation
 
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.kotlin.idea.core.script.configurations.KotlinScriptService
@@ -11,9 +12,12 @@ import org.jetbrains.kotlin.idea.k2.EXPECTED_TEXT
 import org.jetbrains.kotlin.idea.test.Directives
 import org.jetbrains.kotlin.psi.KtFile
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import kotlin.io.path.Path
 
+@TestApplication
 class K2MainKtsGotoTypeDeclarationTest : AbstractScriptGotoDeclarationMultifileTest() {
+    @Test
     fun testImportedScriptCallableReturnType() {
         doTest(Path(testDataDirectory.path, "idea/tests/testData/mainKts/navigation/gotoTypeDeclaration/importedScriptReturnType.test").toString())
     }

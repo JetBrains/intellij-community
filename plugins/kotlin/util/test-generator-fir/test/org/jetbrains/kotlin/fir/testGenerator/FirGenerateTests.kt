@@ -454,7 +454,7 @@ private fun assembleWorkspace(): TWorkspace = workspace() {
             model("navigation/gotoSymbol", testMethodName = "doSymbolTest")
         }
 
-        testClass<AbstractFirGotoRelatedSymbolMultiModuleTest> {
+        testClass<AbstractFirGotoRelatedSymbolMultiModuleTest>(junit5 = Junit5Suite()) {
             model("navigation/relatedSymbols/multiModule", isRecursive = false, pattern = DIRECTORY)
         }
 

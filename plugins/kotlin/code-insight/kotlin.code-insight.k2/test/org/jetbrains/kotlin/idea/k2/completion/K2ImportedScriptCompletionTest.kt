@@ -2,6 +2,7 @@
 package org.jetbrains.kotlin.idea.k2.completion
 
 import com.intellij.psi.PsiFile
+import com.intellij.testFramework.junit5.TestApplication
 import com.intellij.testFramework.runInEdtAndWait
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.kotlin.idea.core.script.configurations.KotlinScriptService
@@ -9,6 +10,7 @@ import org.jetbrains.kotlin.idea.k2.AbstractScriptGotoDeclarationMultifileTest
 import org.jetbrains.kotlin.idea.test.Directives
 import org.jetbrains.kotlin.psi.KtFile
 import org.junit.jupiter.api.Assertions
+import org.junit.jupiter.api.Test
 import kotlin.io.path.Path
 
 /**
@@ -20,9 +22,12 @@ import kotlin.io.path.Path
  * Each test is data-driven by a multifile `.test`; the first file is completed at `<caret>` and the
  * `// EXIST:` / `// ABSENT:` directives assert presence/absence of lookup strings.
  */
+@TestApplication
 class K2ImportedScriptCompletionTest : AbstractScriptGotoDeclarationMultifileTest() {
+    @Test
     fun testImportedScriptSymbols() = doTest(testDataPath("importedScriptSymbols.test"))
 
+    @Test
     fun testTransitiveImportedScripts() = doTest(testDataPath("transitiveImportedScripts.test"))
 
     private fun testDataPath(fileName: String): String =

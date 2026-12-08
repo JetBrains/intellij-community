@@ -1,18 +1,35 @@
-// Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package org.jetbrains.kotlin.idea.navigation
 
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
-import org.jetbrains.kotlin.idea.test.invalidateLibraryCache
+import com.intellij.openapi.application.ReadAction
+import com.intellij.testFramework.runInEdtAndGet
+import org.jetbrains.kotlin.idea.test.KotlinTestUtils
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 
-abstract class AbstractKotlinGotoImplementationTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun setUp() {
-        super.setUp()
-        invalidateLibraryCache(project)
+/**
+ * Runs the "Go to Implementation" tests on one file.
+ * The `// REF:` lines of the file give the expected targets.
+ * The directives of the file select the project descriptor.
+ */
+abstract class AbstractKotlinGotoImplementationTest {
+    private val fixture by kotlinLightCodeInsightFixture(projectFixture)
+
+    /**
+     * Runs the test of [testDataFilePath] relative to the `@TestRoot` of the generated class.
+     * The generated `@Test` methods call it.
+     */
+    protected fun runTest(testDataFilePath: String) {
+        KotlinTestUtils.runTest({ doTest(it) }, javaClass, testDataFilePath)
     }
 
-    protected fun doTest(path: String) {
-        myFixture.configureByFile(path)
-        val gotoData = NavigationTestUtils.invokeGotoImplementations(editor, file)
-        NavigationTestUtils.assertGotoDataMatching(editor, gotoData)
+    private fun doTest(path: String) {
+        fixture.configureByFile(path)
+        val gotoData = runInEdtAndGet { NavigationTestUtils.invokeGotoImplementations(fixture.editor, fixture.file) }
+        ReadAction.computeBlocking<Unit, RuntimeException> { NavigationTestUtils.assertGotoDataMatching(fixture.editor, gotoData) }
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }

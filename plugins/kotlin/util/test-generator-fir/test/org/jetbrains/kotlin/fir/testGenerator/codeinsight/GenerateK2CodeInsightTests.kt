@@ -73,8 +73,8 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
     generateK2LineMarkerTests()
 
     testGroup("code-insight/kotlin.code-insight.k2", category = CODE_INSIGHT) {
-        testClass<AbstractKotlinGoToSuperDeclarationsHandlerTest> {
-            model("gotoSuperDeclarationsHandler", pattern = KT_WITHOUT_DOTS, passTestDataPath = false)
+        testClass<AbstractKotlinGoToSuperDeclarationsHandlerTest>(junit5 = Junit5Suite()) {
+            model("gotoSuperDeclarationsHandler", pattern = KT_WITHOUT_DOTS)
         }
 
         testClass<AbstractK2ExpressionSelectionTest>(junit5 = Junit5Suite()) {
@@ -89,21 +89,21 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/wordSelection", pattern = DIRECTORY)
         }
 
-        testClass<AbstractKotlinGotoSuperMultiModuleTest> {
+        testClass<AbstractKotlinGotoSuperMultiModuleTest>(junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/navigation/gotoSuper/multiModule", isRecursive = false, pattern = DIRECTORY)
         }
 
-        testClass<AbstractKotlinGotoImplementationTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigation.KotlinGotoImplementationTestGenerated") {
+        testClass<AbstractKotlinGotoImplementationTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigation.KotlinGotoImplementationTestGenerated", junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/navigation/implementations", isRecursive = false)
         }
-        testClass<AbstractKotlinGotoImplementationMultifileTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigation.KotlinGotoImplementationMultifileTestGenerated") {
+        testClass<AbstractKotlinGotoImplementationMultifileTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigation.KotlinGotoImplementationMultifileTestGenerated", junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/navigation/implementations/multifile/javaKotlin", testMethodName = "doJavaKotlinTest")
             model("../../../idea/tests/testData/navigation/implementations/multifile/kotlinJava", testMethodName = "doKotlinJavaTest")
         }
-        testClass<AbstractKotlinGotoImplementationMultiModuleTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigation.KotlinGotoImplementationMultiModuleTestGenerated") {
+        testClass<AbstractKotlinGotoImplementationMultiModuleTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigation.KotlinGotoImplementationMultiModuleTestGenerated", junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/navigation/implementations/multiModule", isRecursive = false, pattern = DIRECTORY)
         }
-        testClass<AbstractKotlinNavBarTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigationToolbar.KotlinNavBarTestGenerated") {
+        testClass<AbstractKotlinNavBarTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigationToolbar.KotlinNavBarTestGenerated", junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/navigationToolbar", isRecursive = false, pattern = KT_OR_KTS)
         }
         testClass<AbstractNameSuggestionProviderTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.KotlinNameSuggestionProviderTestGenerated") {
@@ -307,7 +307,7 @@ internal fun MutableTWorkspace.generateK2CodeInsightTests() {
             model("../../../idea/tests/testData/kotlinAndJavaChecker/javaWithKotlin")
         }
 
-        testClass<AbstractScriptGotoDeclarationMultifileTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigation.K2MainKtsGotoDeclarationTestGenerated") {
+        testClass<AbstractScriptGotoDeclarationMultifileTest>(generatedClassName = "org.jetbrains.kotlin.idea.k2.navigation.K2MainKtsGotoDeclarationTestGenerated", junit5 = Junit5Suite()) {
             model("../../../idea/tests/testData/mainKts/navigation/gotoDeclaration", pattern = TEST)
         }
     }

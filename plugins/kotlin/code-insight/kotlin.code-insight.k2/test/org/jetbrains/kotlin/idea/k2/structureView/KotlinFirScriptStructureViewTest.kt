@@ -3,6 +3,7 @@ package org.jetbrains.kotlin.idea.k2.structureView
 
 import com.intellij.ide.structureView.StructureViewTreeElement
 import com.intellij.ide.util.treeView.smartTree.TreeElement
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
@@ -10,6 +11,8 @@ import com.intellij.openapi.vfs.StandardFileSystems
 import com.intellij.platform.backend.workspace.workspaceModel
 import com.intellij.psi.PsiFile
 import com.intellij.testFramework.StructureViewComponentTestUtil
+import com.intellij.testFramework.junit5.TestApplication
+import com.intellij.testFramework.junit5.TestDisposable
 import com.intellij.testFramework.registerExtension
 import com.intellij.testFramework.runInEdtAndWait
 import com.intellij.ui.tree.LeafState
@@ -23,9 +26,18 @@ import org.jetbrains.kotlin.idea.core.script.modules.KotlinScriptEntityProvider
 import org.jetbrains.kotlin.idea.core.script.modules.modifyKotlinScriptEntity
 import org.jetbrains.kotlin.idea.core.script.definition.kotlinScriptTemplate
 import org.jetbrains.kotlin.idea.core.script.ScriptDependenciesModificationTracker
-import org.jetbrains.kotlin.idea.test.KotlinLightCodeInsightFixtureTestCase
+import org.jetbrains.kotlin.idea.test.kotlinLightCodeInsightFixture
+import org.jetbrains.kotlin.idea.test.kotlinProjectFixture
 import org.jetbrains.kotlin.scripting.definitions.findScriptDefinition
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotSame
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.jar.JarOutputStream
 import javax.swing.Icon
 import kotlin.script.experimental.api.KotlinType
@@ -46,9 +58,20 @@ import kotlin.script.experimental.jvm.JvmDependency
 import kotlin.script.experimental.jvm.defaultJvmScriptingHostConfiguration
 import kotlin.script.experimental.templates.ScriptWithArgs
 
-class KotlinFirScriptStructureViewTest : KotlinLightCodeInsightFixtureTestCase() {
-    override fun runInDispatchThread(): Boolean = false
+@TestApplication
+class KotlinFirScriptStructureViewTest {
+    private val myFixture by kotlinLightCodeInsightFixture(projectFixture)
 
+    private val project: Project
+        get() = myFixture.project
+
+    @TestDisposable
+    lateinit var disposable: Disposable
+
+    @TempDir
+    lateinit var tempDir: Path
+
+    @Test
     fun testScriptFileRootContainsContextAndDeclarations() {
         val definitionJar = createEmptyJar("definition-context-test.jar")
         val scriptJar = createEmptyJar("script-context-test.jar")
@@ -119,6 +142,7 @@ class KotlinFirScriptStructureViewTest : KotlinLightCodeInsightFixtureTestCase()
         }
     }
 
+    @Test
     fun testResolvedScriptConfigurationTakesPrecedenceOverBaseDefinitionMetadata() {
         val definitionJar = createEmptyJar("definition-metadata-test.jar")
         val scriptJar = createEmptyJar("script-metadata-test.jar")
@@ -165,6 +189,7 @@ class KotlinFirScriptStructureViewTest : KotlinLightCodeInsightFixtureTestCase()
         }
     }
 
+    @Test
     fun testScriptClasspathKeepsJarsThatAreAlsoPresentInDefinitionClasspath() {
         val sharedJar = createEmptyJar("shared-context-test.jar")
         registerScriptContextDefinition(sharedJar, sharedJar)
@@ -184,6 +209,7 @@ class KotlinFirScriptStructureViewTest : KotlinLightCodeInsightFixtureTestCase()
         }
     }
 
+    @Test
     fun testEmptyConfigurationGroupsAreOmitted() {
         val definitionJar = createEmptyJar("definition-no-receiver-test.jar")
         registerScriptContextDefinition(definitionJar, createEmptyJar("script-no-receiver-test.jar"))
@@ -214,6 +240,7 @@ class KotlinFirScriptStructureViewTest : KotlinLightCodeInsightFixtureTestCase()
         }
     }
 
+    @Test
     fun testEmptyConfigurationRootGroupIsShown() {
         val definitionJar = createEmptyJar("definition-empty-configuration-test.jar")
         registerScriptContextDefinition(definitionJar, createEmptyJar("script-empty-configuration-test.jar"))
@@ -242,13 +269,14 @@ class KotlinFirScriptStructureViewTest : KotlinLightCodeInsightFixtureTestCase()
         }
     }
 
+    @Test
     fun testImportedScriptsAreShownInConfiguration() {
         registerScriptContextDefinition(
             definitionJar = createEmptyJar("definition-import-test.jar"),
             scriptJar = createEmptyJar("script-import-test.jar"),
         )
 
-        val importedDir = FileUtil.createTempDirectory("script-imported-structure-view", null, true)
+        val importedDir = Files.createTempDirectory(tempDir, "script-imported-structure-view").toFile()
         val importedIoFile = File(importedDir, "helper.imported.kts").apply {
             writeText(
                 """
@@ -320,7 +348,7 @@ class KotlinFirScriptStructureViewTest : KotlinLightCodeInsightFixtureTestCase()
                     loadedScriptDefinitions: List<ScriptDefinition>,
                 ): Iterable<ScriptDefinition> = listOf(definition)
             },
-            testRootDisposable,
+            disposable,
         )
         runBlocking { ScriptDefinitionProviderImpl.getInstance(project).awaitLoading() }
     }
@@ -346,8 +374,8 @@ class KotlinFirScriptStructureViewTest : KotlinLightCodeInsightFixtureTestCase()
     }
 
     private fun createEmptyJar(name: String): File {
-        val tempDir = FileUtil.createTempDirectory("script-context-test", null, true)
-        val jarFile = File(tempDir, name)
+        val jarDir = Files.createTempDirectory(tempDir, "script-context-test").toFile()
+        val jarFile = File(jarDir, name)
         JarOutputStream(jarFile.outputStream().buffered()).use { }
         return jarFile
     }
@@ -375,6 +403,10 @@ class KotlinFirScriptStructureViewTest : KotlinLightCodeInsightFixtureTestCase()
             }
         }
         assertions(checkNotNull(root), isRootVisible)
+    }
+
+    companion object {
+        private val projectFixture = kotlinProjectFixture()
     }
 }
 
