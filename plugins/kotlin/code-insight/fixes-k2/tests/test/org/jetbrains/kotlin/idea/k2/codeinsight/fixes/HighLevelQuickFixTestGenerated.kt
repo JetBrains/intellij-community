@@ -12022,9 +12022,39 @@ abstract class HighLevelQuickFixTestGenerated {
         }
 
         @Test
+        @TestMetadata("typedEqualsSafeCallChain.kt")
+        fun testTypedEqualsSafeCallChain() {
+            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChain.kt")
+        }
+
+        @Test
+        @TestMetadata("typedEqualsSafeCallChainNullCheck.kt")
+        fun testTypedEqualsSafeCallChainNullCheck() {
+            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainNullCheck.kt")
+        }
+
+        @Test
+        @TestMetadata("typedEqualsSafeCallChainNullableProperty.kt")
+        fun testTypedEqualsSafeCallChainNullableProperty() {
+            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallChainNullableProperty.kt")
+        }
+
+        @Test
+        @TestMetadata("typedEqualsSafeCallElvis.kt")
+        fun testTypedEqualsSafeCallElvis() {
+            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCallElvis.kt")
+        }
+
+        @Test
         @TestMetadata("typedEqualsSafeCast.kt")
         fun testTypedEqualsSafeCast() {
             runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCast.kt")
+        }
+
+        @Test
+        @TestMetadata("typedEqualsSafeCastChain.kt")
+        fun testTypedEqualsSafeCastChain() {
+            runTest("../../../idea/tests/testData/quickfix/inlineClass/typedEqualsSafeCastChain.kt")
         }
 
         @Test

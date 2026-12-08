@@ -10,9 +10,13 @@ import org.jetbrains.kotlin.analysis.api.components.resolveToSymbol
 import org.jetbrains.kotlin.analysis.api.fir.diagnostics.KaFirDiagnostic
 import org.jetbrains.kotlin.analysis.api.rendering.KaRenderer
 import org.jetbrains.kotlin.analysis.api.rendering.renderToString
+import org.jetbrains.kotlin.analysis.api.resolution.KaSimpleCall
+import org.jetbrains.kotlin.analysis.api.resolution.resolveSuccessfulCall
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.symbol
 import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.KaTypeParameterType
+import org.jetbrains.kotlin.analysis.api.types.isMarkedNullable
 import org.jetbrains.kotlin.analysis.api.types.semanticallyEquals
 import org.jetbrains.kotlin.analysis.api.types.type
 import org.jetbrains.kotlin.idea.base.analysis.api.utils.shortenReferences
@@ -82,7 +86,8 @@ internal object AddTypedEqualsFixFactory {
 
     /**
      * Returns the checks of [parameter] in [function], with the ranges relative to [function]:
-     * the `is`, `!is` and `as` checks against [classType], the comparisons with `null` and the safe calls.
+     * the `is`, `!is` and `as` checks against [classType], the comparisons with `null`, the safe calls and the elvis operators.
+ * They apply to [parameter] and to each call chain on it that has a non-null type in the typed function, as in `other?.v?.rem(10)`.
      * Returns `null` when [function] checks [parameter] against another type, because that check does not compile on the typed parameter.
      */
     context(_: KaSession)
@@ -92,6 +97,16 @@ internal object AddTypedEqualsFixFactory {
 
         fun add(expression: KtExpression, kind: ParameterCheckKind) {
             checks += ParameterCheck(expression.textRange.shiftLeft(functionStart), kind)
+        }
+
+        fun KtExpression?.isNonNullInTypedEquals(): Boolean {
+            return when (val expression = KtPsiUtil.safeDeparenthesize(this ?: return false)) {
+                is KtQualifiedExpression -> expression.receiverExpression.isNonNullInTypedEquals() &&
+                        expression.selectorExpression.hasNonNullReturnType()
+
+                is KtBinaryExpressionWithTypeRHS -> expression.isCastOfParameter(parameter, classType)
+                else -> expression.isReferenceTo(parameter)
+            }
         }
 
         fun addTypeCheck(expression: KtExpression, checked: KtExpression?, typeReference: KtTypeReference?, kind: ParameterCheckKind): Boolean {
@@ -111,21 +126,46 @@ internal object AddTypedEqualsFixFactory {
             if (!addTypeCheck(cast, cast.left, cast.right, ParameterCheckKind.CAST)) return null
         }
         for (comparison in function.collectDescendantsOfType<KtBinaryExpression>()) {
+            val left = comparison.left ?: continue
+            val right = comparison.right ?: continue
             val kind = when (comparison.operationToken) {
                 KtTokens.EQEQ, KtTokens.EQEQEQ -> ParameterCheckKind.ALWAYS_FALSE
                 KtTokens.EXCLEQ, KtTokens.EXCLEQEQEQ -> ParameterCheckKind.ALWAYS_TRUE
+                KtTokens.ELVIS -> {
+                    if (left.isNonNullInTypedEquals() && KtPsiUtil.safeDeparenthesize(left) !is KtBinaryExpressionWithTypeRHS) {
+                        add(comparison, ParameterCheckKind.ELVIS)
+                    }
+                    continue
+                }
+
                 else -> continue
             }
-            val left = comparison.left ?: continue
-            val right = comparison.right ?: continue
-            val isNullCheck = left.isReferenceTo(parameter) && KtPsiUtil.isNullConstant(right) ||
-                    right.isReferenceTo(parameter) && KtPsiUtil.isNullConstant(left)
+            val isNullCheck = left.isNonNullInTypedEquals() && KtPsiUtil.isNullConstant(right) ||
+                    right.isNonNullInTypedEquals() && KtPsiUtil.isNullConstant(left)
             if (isNullCheck) add(comparison, kind)
         }
         for (safeCall in function.collectDescendantsOfType<KtSafeQualifiedExpression>()) {
-            if (safeCall.receiverExpression.isReferenceTo(parameter)) add(safeCall, ParameterCheckKind.SAFE_CALL)
+            if (safeCall.receiverExpression.isNonNullInTypedEquals()) add(safeCall, ParameterCheckKind.SAFE_CALL)
         }
         return checks
+    }
+
+    context(_: KaSession)
+    private fun KtExpression?.hasNonNullReturnType(): Boolean {
+        val call: KaSimpleCall<*, *> = when (this) {
+            is KtCallExpression -> resolveSuccessfulCall()
+            is KtNameReferenceExpression -> resolveSuccessfulCall()
+            else -> null
+        } ?: return false
+        val returnType = call.signature.returnType
+        return returnType !is KaTypeParameterType && !returnType.isMarkedNullable
+    }
+
+    context(_: KaSession)
+    private fun KtBinaryExpressionWithTypeRHS.isCastOfParameter(parameter: KaSymbol, classType: KaType): Boolean {
+        val operation = operationReference.getReferencedNameElementType()
+        if (operation != KtTokens.AS_KEYWORD && operation != KtTokens.AS_SAFE) return false
+        return left.isReferenceTo(parameter) && right?.type?.semanticallyEquals(classType) == true
     }
 
     context(_: KaSession)
@@ -134,7 +174,7 @@ internal object AddTypedEqualsFixFactory {
         return reference.mainReference.resolveToSymbol() == symbol
     }
 
-    private enum class ParameterCheckKind { ALWAYS_TRUE, ALWAYS_FALSE, CAST, SAFE_CALL }
+    private enum class ParameterCheckKind { ALWAYS_TRUE, ALWAYS_FALSE, CAST, SAFE_CALL, ELVIS }
 
     private data class ParameterCheck(val range: TextRange, val kind: ParameterCheckKind)
 
@@ -190,7 +230,9 @@ internal object AddTypedEqualsFixFactory {
                 val expression = expressions.firstOrNull { it.textRange.shiftLeft(functionStart) == check.range } ?: return@mapNotNull null
                 expression to check.kind
             }
-            for ((expression, kind) in targets.sortedByDescending { it.first.textRange.startOffset }) {
+            val innerFirst = compareByDescending<Pair<KtExpression, ParameterCheckKind>> { it.first.textRange.startOffset }
+                .thenBy { it.first.textLength }
+            for ((expression, kind) in targets.sortedWith(innerFirst)) {
                 when (kind) {
                     ParameterCheckKind.ALWAYS_TRUE -> expression.replace(psiFactory.createExpression("true"))
                     ParameterCheckKind.ALWAYS_FALSE -> expression.replace(psiFactory.createExpression("false"))
@@ -198,6 +240,11 @@ internal object AddTypedEqualsFixFactory {
                         val safeCall = expression as? KtSafeQualifiedExpression ?: continue
                         val selector = safeCall.selectorExpression ?: continue
                         safeCall.replace(psiFactory.createExpressionByPattern("$0.$1", safeCall.receiverExpression, selector))
+                    }
+
+                    ParameterCheckKind.ELVIS -> {
+                        val left = (expression as? KtBinaryExpression)?.left ?: continue
+                        expression.replace(left)
                     }
 
                     ParameterCheckKind.CAST -> {

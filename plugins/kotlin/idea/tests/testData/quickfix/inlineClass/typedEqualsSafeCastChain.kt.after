@@ -1,0 +1,18 @@
+// "Add 'equals(other: SafeCast)' and call it from 'equals(Any?)'" "true"
+// WITH_STDLIB
+// COMPILER_ARGUMENTS: -XXLanguage:+CustomEqualsInValueClasses
+
+@JvmInline
+value class SafeCast(val v: Int) {
+    override fun equals(other: Any?): Boolean {
+        if (other !is SafeCast) return false
+        return equals(other)
+    }
+
+    fun equals(other: SafeCast): Boolean =
+        other.v.rem(10) == v % 10
+
+    override fun hashCode(): Int = v % 10
+}
+
+// FUS_QUICKFIX_NAME: org.jetbrains.kotlin.idea.k2.codeinsight.fixes.AddTypedEqualsFixFactory$AddTypedEqualsFix
