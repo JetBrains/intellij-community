@@ -24,8 +24,10 @@ import com.intellij.testFramework.junit5.fixture.TestFixture;
 import com.intellij.util.DocumentUtil;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 
 import javax.swing.JViewport;
 import java.awt.Dimension;
@@ -34,7 +36,9 @@ import java.awt.geom.Rectangle2D;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.SplittableRandom;
 
+import static com.intellij.diagnostic.ControlFlowExceptionsKt.rethrowControlFlowException;
 import static com.intellij.openapi.editor.impl.EditorModelFixture.SURROGATE_PAIR;
 import static com.intellij.openapi.editor.impl.EditorModelFixtureKt.editorModelFixture;
 import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.CodeInsightFixtureKt.codeInsightModuleFixture;
@@ -58,13 +62,27 @@ public class EditorStressTest {
 
   private static final Logger LOG = Logger.getInstance(EditorStressTest.class);
   private static final int ITERATIONS = 10_000;
-  private static final Long SEED_OVERRIDE = null; // set non-null value to run with a specific seed
 
-  private final Random myRandom = new Random() {{
-    //noinspection ConstantConditions
-    setSeed(mySeed = SEED_OVERRIDE == null ? nextLong() : SEED_OVERRIDE);
-  }};
-  private long mySeed;
+  /**
+   * The number of seeds in one run of the test. Each seed runs {@link #ITERATIONS} random actions in a new editor.
+   */
+  private static final int SEED_COUNT = 16;
+
+  /**
+   * The base seed of the seeds of a run. It stays the same, so each run checks the same seeds, and each failure repeats.
+   * The property {@link #BASE_SEED_PROPERTY} replaces it, to check other seeds.
+   */
+  private static final long BASE_SEED = 0x5EEDL;
+
+  /**
+   * The name of the property that replaces {@link #BASE_SEED}.
+   */
+  private static final String BASE_SEED_PROPERTY = "editor.stress.base.seed";
+
+  /**
+   * The name of the property that gives the one seed of a run, to repeat a failure.
+   */
+  private static final String SEED_PROPERTY = "editor.stress.seed";
 
   private static final String CHARS_TO_USE = "a\r\n\t" + SURROGATE_PAIR;
   private static final int MAX_CHARS_TO_ADD = 10;
@@ -101,10 +119,12 @@ public class EditorStressTest {
     new MoveCaret()
   ), INLAY_PRIMITIVE_ACTIONS, CUSTOM_WRAP_ACTIONS);
 
-  @Test
-  public void testRandomActions() {
+  @RepeatedTest(SEED_COUNT)
+  public void testRandomActions(RepetitionInfo repetitionInfo) {
+    var seed = seed(repetitionInfo.getCurrentRepetition());
+    var random = new Random(seed);
     myFixture.runTest(() -> {
-      LOG.debug("Seed is " + mySeed);
+      LOG.debug("Seed is " + seed);
       int i = 0;
       try {
         myFixture.initText("");
@@ -112,16 +132,36 @@ public class EditorStressTest {
         myFixture.configureSoftWraps(10);
         EditorImpl editor = (EditorImpl)myFixture.getEditor();
         for (i = 0; i < ITERATIONS; i++) {
-          doRandomAction(editor, myRandom, ACTIONS);
+          doRandomAction(editor, random, ACTIONS);
           editor.validateState();
         }
       }
       catch (Throwable t) {
-        String message = "Failed when run with seed=" + mySeed + " in iteration " + i;
+        rethrowControlFlowException(t);
+        String message = "Failed when run with seed=" + seed + " in iteration " + i + ". Repeat it with -D" + SEED_PROPERTY + "=" + seed;
         System.err.println(message);
         throw new RuntimeException(message, t);
       }
     });
+  }
+
+  /**
+   * Gives the seed of the repetition {@code repetition}, which starts from 1.
+   * The seeds come from {@link #BASE_SEED}, or from the property {@link #BASE_SEED_PROPERTY}.
+   * The property {@link #SEED_PROPERTY} gives the seed of the first repetition, and the test then skips the other repetitions.
+   */
+  private static long seed(int repetition) {
+    var seed = Long.getLong(SEED_PROPERTY);
+    if (seed != null) {
+      Assumptions.assumeTrue(repetition == 1, "The property " + SEED_PROPERTY + " gives one seed");
+      return seed;
+    }
+    var random = new SplittableRandom(Long.getLong(BASE_SEED_PROPERTY, BASE_SEED));
+    long result = 0;
+    for (int i = 0; i < repetition; i++) {
+      result = random.nextLong();
+    }
+    return result;
   }
 
   private static void doRandomAction(EditorEx editor, Random random, List<? extends Action> actions) {
