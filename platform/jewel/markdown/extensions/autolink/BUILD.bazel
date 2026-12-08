@@ -106,7 +106,7 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//platform/jewel/markdown/core",
         "@lib//:platform-jewel-markdown-extensions-autolink-tests-commonmark-ext-autolink",
-        "//libraries/junit4",
+        "//libraries/junit6",
         "//libraries/compose-foundation-desktop-junit:compose-foundation-desktop-junit_test_lib",
         "//platform/jewel/markdown/extensions/autolink",
     ],

@@ -3,8 +3,8 @@ package org.jetbrains.jewel.markdown.extensions.autolink
 import org.jetbrains.jewel.markdown.InlineMarkdown
 import org.jetbrains.jewel.markdown.MarkdownBlock
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 public class AutolinkProcessorExtensionTest {
     // testing a simple case to assure wiring up our AutolinkProcessorExtension works correctly
