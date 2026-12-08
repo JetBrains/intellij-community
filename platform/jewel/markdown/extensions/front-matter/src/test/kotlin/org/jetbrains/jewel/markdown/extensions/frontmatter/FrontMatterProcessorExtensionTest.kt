@@ -3,9 +3,9 @@ package org.jetbrains.jewel.markdown.extensions.frontmatter
 import org.jetbrains.jewel.foundation.ExperimentalJewelApi
 import org.jetbrains.jewel.markdown.MarkdownBlock
 import org.jetbrains.jewel.markdown.processing.MarkdownProcessor
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalJewelApi::class)
 public class FrontMatterProcessorExtensionTest {
@@ -656,8 +656,8 @@ public class FrontMatterProcessorExtensionTest {
 
     private inline fun <reified T : Any> Any.assertIs(): T {
         assertTrue(
-            "An instance of ${this::class.qualifiedName} cannot be cast to ${T::class.qualifiedName}: $this",
             this is T,
+            "An instance of ${this::class.qualifiedName} cannot be cast to ${T::class.qualifiedName}: $this",
         )
         return this as T
     }

@@ -110,7 +110,7 @@ jvm_library(
         "//libraries/compose-runtime-desktop",
         "//libraries/compose-foundation-desktop-junit:compose-foundation-desktop-junit_test_lib",
         "//platform/jewel/markdown/testing:testing_test_lib",
-        "//libraries/junit4",
+        "//libraries/junit6",
     ],
 )
 ### auto-generated section `build intellij.platform.jewel.markdown.extensions.frontMatter.tests` end

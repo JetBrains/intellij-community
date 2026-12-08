@@ -3,8 +3,8 @@ package org.jetbrains.jewel.markdown.extensions.frontmatter
 import org.commonmark.parser.Parser
 import org.commonmark.renderer.text.TextContentRenderer
 import org.jetbrains.jewel.foundation.ExperimentalJewelApi
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 /**
  * Verifies how front matter surfaces in CommonMark's plain-text rendering (text extraction / search paths).
