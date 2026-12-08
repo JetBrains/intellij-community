@@ -20,6 +20,7 @@ import static com.intellij.platform.testFramework.junit5.codeInsight.fixture.Cod
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.projectFixture;
 import static com.intellij.testFramework.junit5.fixture.FixturesKt.tempPathFixture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 @TestApplication
 @TestDataPath("$PROJECT_ROOT/community/plugins/markdown/test/data/actions/toggleCodeSpan")
@@ -73,6 +74,26 @@ public class MarkdownToggleCodeSpanTest {
         | `Headings` | `yes` | `yes` |
         | React | no | yes |
         """.trim());
+    });
+  }
+
+  @Test
+  public void testDisabledWhenSelectionEndsOnClosingBacktick() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("some.md", "See `one-<selection>two`</selection> here");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      AnAction action = ActionManager.getInstance().getAction(MarkdownStylingActionIds.TOGGLE_CODE_SPAN);
+      assertFalse(EditorTestUtil.checkActionIsEnabled(myFixture.getEditor(), action));
+    });
+  }
+
+  @Test
+  public void testSelectionOfContentAndClosingBacktickRemovesCodeSpan() {
+    CodeInsightTestFixture myFixture = codeInsightFixture.get();
+    myFixture.configureByText("some.md", "See `<selection>one-two`</selection> here");
+    EdtTestUtil.runInEdtAndWait(() -> {
+      MarkdownEditorTestUtil.executeAction(myFixture, MarkdownStylingActionIds.TOGGLE_CODE_SPAN);
+      myFixture.checkResult("See <selection>one-two</selection> here");
     });
   }
 

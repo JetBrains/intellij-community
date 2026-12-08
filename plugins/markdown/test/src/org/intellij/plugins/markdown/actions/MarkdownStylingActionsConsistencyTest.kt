@@ -194,6 +194,61 @@ class MarkdownStylingActionsConsistencyTest {
         myFixture.checkResult(removed)
       }
     }
+
+    @Test
+    fun `test disabled when selection crosses code span start`(): Unit = timeoutRunBlocking {
+      assertActionDisabled("Same as `One-To-<selection>Many`, but allowing</selection> to reference")
+    }
+
+    @Test
+    fun `test disabled when selection crosses code span end`(): Unit = timeoutRunBlocking {
+      assertActionDisabled("Same <selection>as `One-To</selection>-Many`, but allowing")
+    }
+
+    @Test
+    fun `test disabled when selection crosses formatting`(): Unit = timeoutRunBlocking {
+      assertActionDisabled("Same as ${wrapPrefix}One-To-<selection>Many$wrapSuffix, but allowing</selection>")
+    }
+
+    @Test
+    fun `test disabled when selection crosses link text`(): Unit = timeoutRunBlocking {
+      assertActionDisabled("Click [Jet<selection>Brains](https://jetbrains.com) here</selection>")
+    }
+
+    @Test
+    fun `test disabled when selection ends on closing backtick`(): Unit = timeoutRunBlocking {
+      assertActionDisabled("See `one-<selection>two`</selection> here")
+    }
+
+    @Test
+    fun `test disabled when selection ends on closing marker`(): Unit = timeoutRunBlocking {
+      assertActionDisabled("See ${wrapPrefix}one-<selection>two$wrapSuffix</selection> here")
+    }
+
+    @Test
+    fun `test disabled when selection covers only link text`(): Unit = timeoutRunBlocking {
+      assertActionDisabled("See <selection>[one-two]</selection>(https://example.com) here")
+    }
+
+    @Test
+    fun `test code span inside selection`(): Unit = timeoutRunBlocking {
+      val content = "Same <selection>as `One-To-Many`, but</selection> allowing"
+      val applied = "Same $wrapPrefix<selection>as `One-To-Many`, but</selection>$wrapSuffix allowing"
+      myFixture.configureByText("some.md", content)
+      withContext(Dispatchers.EDT) {
+        myFixture.executeAction(actionId)
+        myFixture.checkResult(applied)
+        myFixture.executeAction(actionId)
+        myFixture.checkResult(content)
+      }
+    }
+
+    private suspend fun assertActionDisabled(content: String) {
+      myFixture.configureByText("some.md", content)
+      val action = ActionManager.getInstance().getAction(actionId)
+      assertFalse(withContext(Dispatchers.EDT) { EditorTestUtil.checkActionIsEnabled(myFixture.editor, action) })
+      myFixture.checkResult(content)
+    }
   }
 
   class BoldActionConsistency: BaseTest(MarkdownStylingActionIds.TOGGLE_BOLD, "**")

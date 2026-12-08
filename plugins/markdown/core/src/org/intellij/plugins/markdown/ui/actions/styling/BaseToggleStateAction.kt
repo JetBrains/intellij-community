@@ -17,6 +17,7 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.impl.source.tree.injected.InjectedLanguageEditorUtil
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.psi.util.parents
 import org.intellij.plugins.markdown.editor.runForEachCaret
 import org.intellij.plugins.markdown.editor.tables.TableUtils.findTable
 import org.intellij.plugins.markdown.lang.MarkdownElementTypes
@@ -54,7 +55,8 @@ abstract class BaseToggleStateAction: ToggleAction(), DumbAware {
 
     val caretSnapshots = SelectionUtil.obtainCaretSnapshots(this, event, editor).toList()
     val selectionElements = caretSnapshots.map { getElementsUnderCaretOrSelection(file, it.selectionStart, it.selectionEnd) }
-    if (shouldIgnoreSelectedElements(selectionElements.asSequence())) {
+    val crossesFormatting = caretSnapshots.any { selectionCrossesFormatting(file, document.charsSequence, it) }
+    if (crossesFormatting || shouldIgnoreSelectedElements(selectionElements.asSequence())) {
       event.presentation.isEnabled = false
       return false
     }
@@ -301,6 +303,47 @@ abstract class BaseToggleStateAction: ToggleAction(), DumbAware {
     }
   }
 
+  private fun selectionCrossesFormatting(file: PsiFile, text: CharSequence, caret: SelectionUtil.CaretSnapshot): Boolean {
+    val range = getFormattingRange(text, TextRange(caret.selectionStart, caret.selectionEnd))
+    if (range.isEmpty) {
+      return false
+    }
+    return sequenceOf(file.findElementAt(range.startOffset), file.findElementAt(range.endOffset - 1))
+      .filterNotNull()
+      .flatMap { it.parents(withSelf = true) }
+      .any { isCrossedBySelection(it, range) }
+  }
+
+  private fun isCrossedBySelection(element: PsiElement, range: TextRange): Boolean {
+    val elementType = element.node?.elementType ?: return false
+    val elementRange = element.textRange
+    if (range.contains(elementRange)) {
+      return false
+    }
+    if (elementType == targetNodeType) {
+      return !getContentRange(element).contains(range) && !(elementRange.contains(range) && selectionCoversContent(range, element))
+    }
+    if (elementType in elementsToProhibit) {
+      return true
+    }
+    return elementType in emphasisElementTypes && !getContentRange(element).contains(range)
+  }
+
+  private fun getContentRange(element: PsiElement): TextRange {
+    var first = element.firstChild
+    while (first != null && first.node.elementType in formattingMarkerTokenTypes) {
+      first = first.nextSibling
+    }
+    var last = element.lastChild
+    while (last != null && last.node.elementType in formattingMarkerTokenTypes) {
+      last = last.prevSibling
+    }
+    if (first == null || last == null) {
+      return TextRange.EMPTY_RANGE
+    }
+    return TextRange(first.textRange.startOffset, last.textRange.endOffset)
+  }
+
   private fun findHostEditor(event: AnActionEvent): Editor? {
     val editor = MarkdownActionUtil.findMarkdownEditor(event) ?: return null
     return InjectedLanguageEditorUtil.getTopLevelEditor(editor)
@@ -316,6 +359,7 @@ abstract class BaseToggleStateAction: ToggleAction(), DumbAware {
       MarkdownTokenTypes.EMPH,
       MarkdownTokenTypes.TILDE,
       MarkdownTokenTypes.EQUALS,
+      MarkdownTokenTypes.BACKTICK,
     )
 
     // If element is prohibited then action's presentation will be disabled
@@ -328,7 +372,18 @@ abstract class BaseToggleStateAction: ToggleAction(), DumbAware {
       MarkdownElementTypes.TEST_LINK,
       MarkdownElementTypes.AT_PATH,
       MarkdownElementTypes.AUTOLINK,
-      MarkdownTokenTypes.GFM_AUTOLINK
+      MarkdownTokenTypes.GFM_AUTOLINK,
+      MarkdownElementTypes.INLINE_LINK,
+      MarkdownElementTypes.FULL_REFERENCE_LINK,
+      MarkdownElementTypes.SHORT_REFERENCE_LINK,
+      MarkdownElementTypes.IMAGE,
+    )
+
+    private val emphasisElementTypes = setOf(
+      MarkdownElementTypes.STRONG,
+      MarkdownElementTypes.EMPH,
+      MarkdownElementTypes.STRIKETHROUGH,
+      MarkdownElementTypes.HIGHLIGHT,
     )
   }
 }
